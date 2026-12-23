@@ -3,11 +3,18 @@ package host
 import (
 	"errors"
 	"fmt"
+	"io"
+	"os"
+	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestHostAddRefusesAnRSAKeyThatIsTooShort(t *testing.T) {
@@ -18,6 +25,23 @@ func TestHostAddRefusesAnRSAKeyThatIsTooShort(t *testing.T) {
 	}
 	if len(notice.Args) != 1 || notice.Args[0].Name() != "Host" {
 		t.Fatalf("a weak key notice carries only the host, got %v", notice.Args)
+	}
+}
+
+func TestHostAddRefusesAShortRSAHostKeyAtTheKeyStep(t *testing.T) {
+	server := startTestSSHDWithHostKey(t, "-t", "rsa", "-b", "1024")
+	target, _ := matchingTarget(t, server)
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs(target, ""))
+	if err == nil {
+		t.Fatal("a short RSA host key must stop the add")
+	}
+	if _, ok := errors.AsType[cli.PartialError](outcome.stopped(err, clitext.NewMessages(), i18n.English, true)); !ok {
+		t.Fatal("a stopped add must render its step report")
+	}
+	assertStoppedAt(t, outcome, addStepKey, contracts.CodeHostKeyWeak)
+	if _, statErr := os.Stat(st.KnownHostsFile("build1")); statErr == nil {
+		t.Fatal("a refused short RSA host key must leave no pinned key behind")
 	}
 }
 

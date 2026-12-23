@@ -25,11 +25,11 @@ func listSharesRendered(ctx context.Context, cliMessages *clitext.Messages, lang
 	return cli.Render(cliMessages, res, err, input.JSON, lang)
 }
 
-type dispatcher interface {
+type renderDispatcher interface {
 	Dispatch(ctx context.Context, args []string) (contracts.Result, error)
 }
 
-func dispatchText(reg dispatcher, ctx context.Context, argv []string) (string, error) {
+func dispatchText(reg renderDispatcher, ctx context.Context, argv []string) (string, error) {
 	res, err := reg.Dispatch(ctx, argv)
 	return cli.Render(clitext.NewMessages(), res, err, cli.WantsJSON(argv), i18n.English)
 }

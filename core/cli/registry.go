@@ -321,7 +321,7 @@ type TextRenderer interface {
 	RenderText(messages *clitext.Messages, lang i18n.Language) (string, error)
 }
 
-var errNotTextual = errors.New("cli: data without a text rendering")
+var errNotTextual = errors.New("cli.data-not-textual")
 
 const flagJSON = "--json"
 

@@ -220,8 +220,8 @@ func TestProposalVerbsAreGatedByTheirKindOfAccess(t *testing.T) {
 			t.Errorf("%v: rule %+v, want operator only and never for a session", path, rule)
 		}
 	}
-	if rule := reg.Index().Verb([]string{deskFamily, "propose-put"}).Rule; rule.Sessions != contracts.SessionAll || !reg.Index().Verb([]string{deskFamily, "propose-put"}).Tool {
-		t.Errorf("desk propose-put: rule %+v, want a session propose and an agent tool", rule)
+	if rule := reg.Index().Verb([]string{deskFamily, "propose-put"}).Rule; rule.Sessions != contracts.SessionAll || rule.Role != contracts.RoleOperator {
+		t.Errorf("desk propose-put: rule %+v, want the sessions allowed to propose", rule)
 	}
 	if rule := reg.Index().Verb([]string{deskFamily, "put"}).Rule; rule.Sessions != contracts.SessionAsks {
 		t.Errorf("desk put: rule %+v, want the sessions asked", rule)

@@ -190,11 +190,11 @@ func refusedConnectorKey(err error) clitext.Key {
 }
 
 func clientFamilies() []string {
-	return slices.Concat(route.ClientNames(), RootTerminalFamilies(), hostMountedFamilies, []string{"help", "version"})
+	return slices.Concat(route.ClientNames(), RootTerminalFamilies(), hostMountedFamilies(), []string{"help", "version"})
 }
 
-var hostMountedFamilies = []string{
-	"commands", "config", "device", "routes", "schedule", "settings", "skill", "ui",
+func hostMountedFamilies() []string {
+	return []string{"commands", "config", "device", "routes", "schedule", "settings", "skill", "ui"}
 }
 
 func (c *connectorHost) probes() []health.Probe {

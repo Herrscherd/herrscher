@@ -93,9 +93,9 @@ func parseCondense(cliMessages *clitext.Messages, args []string) (string, []stri
 }
 
 func splitAtCondenseSplit(args []string) ([]string, []string, bool) {
-	for i, arg := range args {
+	for index, arg := range args {
 		if arg == condenseSplit {
-			return args[:i], args[i+1:], true
+			return args[:index], args[index+1:], true
 		}
 	}
 	return args, nil, false

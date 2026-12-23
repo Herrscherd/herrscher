@@ -37,7 +37,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 		return err
 	}
 	if sub == cmdRestart {
-		if err := service.Restart(ctx, messages, cfg); err != nil {
+		if err = service.Restart(ctx, messages, cfg); err != nil {
 			return err
 		}
 		fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServiceRestarted, nil))

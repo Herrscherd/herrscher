@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 )
 
+// The parameter names of the local service verbs.
 const (
 	ServiceParamHealthAddr = "health-addr"
 	ServiceParamEnvFile    = "env-file"

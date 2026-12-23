@@ -118,7 +118,7 @@ func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 	if err := mountNative(reg, node); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg, live: make(map[string]liveSession)})
 	_, err := h.dispatchAuthorized(context.Background(), []string{"slowfam", "wait"})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a leaf that skips the dispatch lock must be cut at its bound, got %v", err)

@@ -151,7 +151,7 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenHumanLine(reg, key, paths[key]))
 	}
-	verbs := classedVerbs(reg.Index(), deps.classOf)
+	verbs := pluginVerbs(reg.Index(), deps.asks)
 	for _, role := range goldenRoleNames() {
 		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))

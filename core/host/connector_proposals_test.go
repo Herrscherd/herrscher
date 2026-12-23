@@ -211,19 +211,20 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 	}
 }
 
-func TestProposalVerbsAreClassedAsTheirKindOfAccess(t *testing.T) {
+func TestProposalVerbsAreGatedByTheirKindOfAccess(t *testing.T) {
 	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{deskOperations(&memoryRemote{})})
-	hosted.register(cli.NewRegistry(clitext.NewMessages()))
+	reg := cli.NewRegistry(clitext.NewMessages())
+	hosted.register(reg)
 	for _, path := range [][]string{{deskFamily, "invite"}, {deskFamily, "keep"}, {deskFamily, "ignore"}, {deskFamily, "proposals"}} {
-		if got := hosted.class(path); got != authz.ConnectorOperatorOnly {
-			t.Errorf("%v: class %v, want operator only", path, got)
+		if rule := reg.Index().Verb(path).Rule; rule.Sessions != contracts.SessionNever || rule.Role != contracts.RoleOperator {
+			t.Errorf("%v: rule %+v, want operator only and never for a session", path, rule)
 		}
 	}
-	if got := hosted.class([]string{deskFamily, "propose-put"}); got != authz.ConnectorPropose {
-		t.Errorf("desk propose-put: class %v, want propose", got)
+	if rule := reg.Index().Verb([]string{deskFamily, "propose-put"}).Rule; rule.Sessions != contracts.SessionAll || !reg.Index().Verb([]string{deskFamily, "propose-put"}).Tool {
+		t.Errorf("desk propose-put: rule %+v, want a session propose and an agent tool", rule)
 	}
-	if got := hosted.class([]string{deskFamily, "put"}); got != authz.ConnectorAsk {
-		t.Errorf("desk put: class %v, want ask", got)
+	if rule := reg.Index().Verb([]string{deskFamily, "put"}).Rule; rule.Sessions != contracts.SessionAsks {
+		t.Errorf("desk put: rule %+v, want the sessions asked", rule)
 	}
 }
 

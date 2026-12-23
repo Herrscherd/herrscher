@@ -17,7 +17,7 @@ import (
 
 func hubOverRegistry(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	t.Helper()
-	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func assertDeclaredAdminLevel(t *testing.T, reg *cli.Registry, path []string) {

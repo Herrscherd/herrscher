@@ -52,7 +52,7 @@ func pluginMemoryHub(t *testing.T, st *state.State, verbs ...contracts.MemoryVer
 	if err := addPluginMemoryVerbs(reg, newHostMessages(), verbs); err != nil {
 		t.Fatalf("addPluginMemoryVerbs: %v", err)
 	}
-	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func TestAPluginAdminMemoryVerbIsRefusedToAStewardSession(t *testing.T) {

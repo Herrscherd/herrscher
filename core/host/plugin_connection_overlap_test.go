@@ -35,7 +35,7 @@ func TestAPluginMemoryVerbInTheCoreConnectionFamilyIsLeftOutAndTheHostStarts(t *
 			t.Fatalf("%s: the host connection add is not the verb that runs: path %v, taken %v", tc.lang, path, taken)
 		}
 		st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "steward"})
-		h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+		h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 		if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"connection", "add", "--key", "x"}); err == nil {
 			t.Fatalf("%s: a steward ran the host connection add through the overlapping plugin verb", tc.lang)
 		}

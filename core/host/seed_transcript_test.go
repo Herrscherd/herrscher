@@ -42,7 +42,7 @@ func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, noConnectorVerbs)
+	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, noPluginWrites)
 	h.runtime = isolatedRuntimeDir(t)
 	h.coordinator = &recordingCoord{}
 	h.desk = hubDesk(st, approvalTab, sessionTab)

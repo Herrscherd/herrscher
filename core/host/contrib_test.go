@@ -46,7 +46,7 @@ func TestAnUndeclaredGatewayVerbIsRefusedOutsideTheOwner(t *testing.T) {
 		}
 	}
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "agent"}}, map[string]string{"session:revue": "steward"})
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession), contributedKinds: contributedKinds(cmds)})
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession), contributedKinds: contributedKinds(cmds)})
 	for _, session := range []string{"revue", "agent"} {
 		ctx := withSessionPrincipal(context.Background(), session)
 		if _, err := h.authorize(ctx, []string{"alpha", "channel", "post"}); err != nil {

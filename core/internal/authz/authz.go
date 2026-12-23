@@ -497,7 +497,7 @@ func isOwnerListingVerb(verb string) bool {
 	return verb == ListPRInboxVerb || verb == ListApprovalsVerb
 }
 
-// ListPRInboxVerb and ListApprovalsVerb are the list verbs whose owner view stays open to the owner.
+// ListPRInboxVerb and ListApprovalsVerb are the listing verbs the owner sees across persons.
 const (
 	ListPRInboxVerb   = "session pr inbox"
 	ListApprovalsVerb = "approve list"

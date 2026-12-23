@@ -71,8 +71,47 @@ func pluginWriteRule() authz.Rule {
 }
 
 func withPluginWrites(verb authz.Verb, asks askPluginWrites) authz.Verb {
-	if (!verb.Rule.Mounted || verb.Contributed) && asks(verb.Path) {
+	if !asks(verb.Path) {
+		return verb
+	}
+	switch {
+	case !verb.Rule.Mounted:
 		verb.Rule = pluginWriteRule()
+	case verb.Contributed:
+		verb.Rule = askingRule(verb.Rule)
 	}
 	return verb
+}
+
+func askingRule(rule authz.Rule) authz.Rule {
+	rule.Role = askingRole(rule.Role)
+	rule.Sessions = askingSessions(rule.Sessions)
+	rule.Stewards = askingSessions(rule.Stewards)
+	return rule
+}
+
+func askingRole(role contracts.Role) contracts.Role {
+	if roleRank(role) < roleRank(contracts.RoleOperator) {
+		return contracts.RoleOperator
+	}
+	return role
+}
+
+func roleRank(role contracts.Role) int {
+	switch role {
+	case contracts.RoleOwner:
+		return 3
+	case contracts.RoleOperator:
+		return 2
+	case contracts.RoleMember:
+		return 1
+	}
+	return 0
+}
+
+func askingSessions(access contracts.SessionAccess) contracts.SessionAccess {
+	if access == contracts.SessionNever {
+		return access
+	}
+	return contracts.SessionAsks
 }

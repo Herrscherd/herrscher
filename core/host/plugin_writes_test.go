@@ -134,12 +134,17 @@ func authorizeUndeclaredPin(t *testing.T, rig connRig, principal, role string) e
 
 func newMountedPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs) {
 	t.Helper()
+	return newDeclaredPluginWritesRig(t, policy, func(post contracts.LeafNode) contracts.LeafNode { return post })
+}
+
+func newDeclaredPluginWritesRig(t *testing.T, policy pluginWrites, declare func(contracts.LeafNode) contracts.LeafNode) (connRig, *chatVerbs) {
+	t.Helper()
 	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy, map[string]bool{"chat": true})
 	verbs := &chatVerbs{}
-	post := contracts.Leaf(mustName(t, "post"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+	post := declare(contracts.Leaf(mustName(t, "post"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("posted"), nil
-	}).Access(contracts.ResourceConnection)
+	}).Access(contracts.ResourceConnection))
 	gateway := declaredVerbsGateway{kind: "chat", cmds: []contracts.Command{contracts.Group(mustName(t, "channel"), post)}}
 	families, err := CollectCommands([]contracts.GatewaySet{{Gateway: gateway}})
 	if err != nil {
@@ -151,6 +156,34 @@ func newMountedPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *cha
 		}
 	}
 	return rig, verbs
+}
+
+func TestAPluginWriteDeclaredNeverForSessionsIsRefusedWithoutAQuestion(t *testing.T) {
+	for _, policy := range []pluginWrites{pluginWritesAsk, pluginWritesAllow} {
+		for _, steward := range []bool{false, true} {
+			t.Run(adminHolderCase(policy, steward), func(t *testing.T) {
+				assertNeverForSessionsPluginWriteRefused(t, policy, steward)
+			})
+		}
+	}
+}
+
+func assertNeverForSessionsPluginWriteRefused(t *testing.T, policy pluginWrites, steward bool) {
+	t.Helper()
+	rig, verbs := newDeclaredPluginWritesRig(t, policy, func(post contracts.LeafNode) contracts.LeafNode {
+		return post.Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	})
+	if steward {
+		if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := rig.refusalWithoutAQuestion(t, "chat", "channel", "post"); err == nil {
+		t.Fatal("a session ran a plugin write declared never for sessions")
+	}
+	if verbs.posts.Load() != 0 {
+		t.Fatalf("runs = %d, want the plugin write never run", verbs.posts.Load())
+	}
 }
 
 func TestAMountedPluginWriteIsPutToTheOperatorUnderAskAndRunsUnderAllow(t *testing.T) {

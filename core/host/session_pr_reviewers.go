@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -41,18 +42,20 @@ func (p sessionPRs) reviewers(ctx context.Context, input contracts.Input) (contr
 	}
 	lister, ok := target.forge.(contracts.PullRequestReviewerLister)
 	if !ok {
-		return p.unknownReviewers(target, input.JSON)
+		return unknownReviewers(target), nil
 	}
 	reviewers, err := lister.PullRequestReviewers(ctx, target.ref)
 	if err != nil {
 		return contracts.Result{}, p.failure(target.language, err)
 	}
-	if input.JSON {
-		return cli.Data(marshalJSON(reviewersView(reviewers)))
-	}
+	return cli.Rendered(reviewersView(reviewers), func(messages *clitext.Messages, _ i18n.Language) (string, error) {
+		return reviewersText(messages, target, reviewers)
+	}), nil
+}
+
+func reviewersText(messages *clitext.Messages, target prTarget, reviewers []contracts.PullRequestReviewer) (string, error) {
 	if len(reviewers) == 0 {
-		text, err := p.messages.Text(target.language, clitext.SessionPRReviewersEmpty, clitext.Params{clitext.ParamNumber: target.ref.Number()})
-		return cli.Data(text, err)
+		return messages.Text(target.language, clitext.SessionPRReviewersEmpty, clitext.Params{clitext.ParamNumber: target.ref.Number()})
 	}
 	lines := make([]string, 0, len(reviewers))
 	for _, reviewer := range reviewers {
@@ -60,24 +63,22 @@ func (p sessionPRs) reviewers(ctx context.Context, input contracts.Input) (contr
 		if reviewer.Stale() {
 			key = clitext.Key(clitext.SessionPRReviewerStale)
 		}
-		line, err := p.messages.Text(target.language, key, clitext.Params{
+		line, err := messages.Text(target.language, key, clitext.Params{
 			clitext.ParamAccount: escapeLine(reviewer.Account()),
 			clitext.ParamState:   reviewer.State().String(),
 		})
 		if err != nil {
-			return contracts.Result{}, err
+			return "", err
 		}
 		lines = append(lines, line)
 	}
-	return cli.Data(strings.Join(lines, "\n"), nil)
+	return strings.Join(lines, "\n"), nil
 }
 
-func (p sessionPRs) unknownReviewers(target prTarget, asJSON bool) (contracts.Result, error) {
-	if asJSON {
-		return cli.Data(marshalJSON(prUnknownReviewersView{Known: false}))
-	}
-	text, err := p.messages.Text(target.language, clitext.SessionPRReviewersUnknown, clitext.Params{clitext.ParamNumber: target.ref.Number()})
-	return cli.Data(text, err)
+func unknownReviewers(target prTarget) contracts.Result {
+	return cli.Rendered(prUnknownReviewersView{Known: false}, func(messages *clitext.Messages, _ i18n.Language) (string, error) {
+		return messages.Text(target.language, clitext.SessionPRReviewersUnknown, clitext.Params{clitext.ParamNumber: target.ref.Number()})
+	})
 }
 
 func reviewersView(reviewers []contracts.PullRequestReviewer) prReviewersView {

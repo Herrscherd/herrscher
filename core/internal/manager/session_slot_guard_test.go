@@ -29,7 +29,7 @@ func slotGuardHandler(t *testing.T) (*Handler, *fakeSup, *state.State, *slotGuar
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Cmd: "banyan", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
-	guard := &slotGuard{held: map[string]bool{}}
+	guard := &slotGuard{held: make(map[string]bool)}
 	h.SetSessionClaim(guard.claim)
 	h.SetSessionStart(guard.start)
 	return h, sup, st, guard

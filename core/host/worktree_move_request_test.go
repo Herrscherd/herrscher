@@ -1,6 +1,7 @@
 package host
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,9 +22,9 @@ type recordingRun struct {
 	argv []string
 }
 
-func (r *recordingRun) Command(_ context.Context, _ string, argv ...string) *exec.Cmd {
+func (r *recordingRun) Command(ctx context.Context, _ string, argv ...string) *exec.Cmd {
 	r.argv = argv
-	return exec.Command("true")
+	return exec.CommandContext(ctx, "true")
 }
 
 func (r *recordingRun) Describe() string { return "recording" }
@@ -67,23 +68,20 @@ func moveRequestOf(t *testing.T, run *recordingRun, home string) sessionmove.Req
 	return req
 }
 
-func TestEveryRemoteStepReachesItsRequestFieldThroughTheRealParser(t *testing.T) {
-	manifest := sessionmove.Manifest{Branch: "b", Head: "h", Snapshot: "s", Index: "i", Digest: "d"}
-	manifestJSON, err := json.Marshal(manifest)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cases := []struct {
-		name    string
-		op      sessionmove.Op
-		call    func(context.Context, sessionmove.RemoteWorktree) error
-		backend string
-		token   string
-		profile string
-		target  string
-		copy    string
-		apply   bool
-	}{
+type remoteStep struct {
+	name    string
+	op      sessionmove.Op
+	backend string
+	token   string
+	profile string
+	target  string
+	copy    string
+	apply   bool
+	call    func(context.Context, sessionmove.RemoteWorktree) error
+}
+
+func remoteSteps(manifest sessionmove.Manifest) []remoteStep {
+	return []remoteStep{
 		{name: "capture", op: sessionmove.OpCapture, call: func(ctx context.Context, r sessionmove.RemoteWorktree) error {
 			_, err := r.Capture(ctx, io.Discard)
 			return err
@@ -100,10 +98,10 @@ func TestEveryRemoteStepReachesItsRequestFieldThroughTheRealParser(t *testing.T)
 		}},
 		{name: "transcript", op: sessionmove.OpTranscript, backend: moveFixtureBackend, token: "tok-transcript", call: func(ctx context.Context, r sessionmove.RemoteWorktree) error {
 			stream, err := r.Transcript(ctx, "tok-transcript")
-			if err == nil {
-				return stream.Close()
+			if err != nil {
+				return err
 			}
-			return err
+			return stream.Close()
 		}},
 		{name: "deposit", op: sessionmove.OpDeposit, backend: moveFixtureBackend, token: "tok-deposit", call: func(ctx context.Context, r sessionmove.RemoteWorktree) error {
 			return r.Deposit(ctx, "tok-deposit", strings.NewReader(""))
@@ -119,31 +117,49 @@ func TestEveryRemoteStepReachesItsRequestFieldThroughTheRealParser(t *testing.T)
 			return r.UncarryProfile(ctx, "to-profile", "tok-uncarry")
 		}},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			run := &recordingRun{}
-			_ = tc.call(t.Context(), moveFixtureRemote(run))
-			req := moveRequestOf(t, run, "/home/fixture")
+}
 
-			if req.Op != tc.op {
-				t.Fatalf("op = %q, want %q", req.Op, tc.op)
+func TestEveryRemoteStepReachesItsRequestFieldThroughTheRealParser(t *testing.T) {
+	manifest := sessionmove.Manifest{Branch: "b", Head: "h", Snapshot: "s", Index: "i", Digest: "d"}
+	for _, step := range remoteSteps(manifest) {
+		t.Run(step.name, func(t *testing.T) {
+			run := &recordingRun{}
+			if err := step.call(t.Context(), moveFixtureRemote(run)); err != nil {
+				t.Logf("the transport answer is not the point here, the argv is: %v", err)
 			}
-			if req.Dir != moveFixtureDir || req.Backend != tc.backend {
-				t.Fatalf("dir %q backend %q, want %q %q", req.Dir, req.Backend, moveFixtureDir, tc.backend)
-			}
-			if req.Token != tc.token || req.Profile != tc.profile || req.Target != tc.target || req.Copy != tc.copy {
-				t.Fatalf("token %q profile %q target %q copy %q, want %q %q %q %q", req.Token, req.Profile, req.Target, req.Copy, tc.token, tc.profile, tc.target, tc.copy)
-			}
-			if tc.apply {
-				got, err := json.Marshal(req.Want)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if string(got) != string(manifestJSON) {
-					t.Fatalf("manifest = %s, want %s", got, manifestJSON)
-				}
-			}
+			assertStepRequest(t, step, moveRequestOf(t, run, "/home/fixture"), manifest)
 		})
+	}
+}
+
+func assertStepRequest(t *testing.T, step remoteStep, req sessionmove.Request, manifest sessionmove.Manifest) {
+	t.Helper()
+	if req.Op != step.op {
+		t.Fatalf("op = %q, want %q", req.Op, step.op)
+	}
+	if req.Dir != moveFixtureDir || req.Backend != step.backend {
+		t.Fatalf("dir %q backend %q, want %q %q", req.Dir, req.Backend, moveFixtureDir, step.backend)
+	}
+	if req.Token != step.token || req.Profile != step.profile || req.Target != step.target || req.Copy != step.copy {
+		t.Fatalf("token %q profile %q target %q copy %q, want %q %q %q %q", req.Token, req.Profile, req.Target, req.Copy, step.token, step.profile, step.target, step.copy)
+	}
+	if step.apply {
+		assertSameManifest(t, req.Want, manifest)
+	}
+}
+
+func assertSameManifest(t *testing.T, got, want sessionmove.Manifest) {
+	t.Helper()
+	gotJSON, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantJSON, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(gotJSON, wantJSON) {
+		t.Fatalf("manifest = %s, want %s", gotJSON, wantJSON)
 	}
 }
 
@@ -175,27 +191,32 @@ func TestAHostileProfileNameIsRefusedBeforeAnyAccountFileIsTouched(t *testing.T)
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			run := &recordingRun{}
-			_ = tc.call(t.Context(), moveFixtureRemote(run))
-			req := moveRequestOf(t, run, home)
-
-			var out strings.Builder
-			err := sessionmove.Serve(t.Context(), req, strings.NewReader(""), &out, io.Discard)
-			if !errors.Is(err, sessionmove.ErrProfileUnavailable) {
-				t.Fatalf("serve err = %v, want ErrProfileUnavailable", err)
+			if err := tc.call(t.Context(), moveFixtureRemote(run)); err != nil {
+				t.Logf("the transport answer is not the point here, the argv is: %v", err)
 			}
-			if out.Len() != 0 {
-				t.Fatalf("a refused profile must not return a conversation: %q", out.String())
-			}
-			entries := 0
-			if walkErr := filepath.WalkDir(home, func(string, os.DirEntry, error) error {
-				entries++
-				return nil
-			}); walkErr != nil {
-				t.Fatal(walkErr)
-			}
-			if entries != 1 {
-				t.Fatalf("the home holds %d entries after a refused profile, want only the home itself", entries)
-			}
+			assertRefusedBeforeTouchingHome(t, moveRequestOf(t, run, home), home)
 		})
+	}
+}
+
+func assertRefusedBeforeTouchingHome(t *testing.T, req sessionmove.Request, home string) {
+	t.Helper()
+	var out strings.Builder
+	err := sessionmove.Serve(t.Context(), req, strings.NewReader(""), &out, io.Discard)
+	if !errors.Is(err, sessionmove.ErrProfileUnavailable) {
+		t.Fatalf("serve err = %v, want ErrProfileUnavailable", err)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("a refused profile must not return a conversation: %q", out.String())
+	}
+	entries := 0
+	if walkErr := filepath.WalkDir(home, func(string, os.DirEntry, error) error {
+		entries++
+		return nil
+	}); walkErr != nil {
+		t.Fatal(walkErr)
+	}
+	if entries != 1 {
+		t.Fatalf("the home holds %d entries after a refused profile, want only the home itself", entries)
 	}
 }

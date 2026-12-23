@@ -151,10 +151,10 @@ func TestAConnectorRefusedForAReservedFamilyIsWarnedWithItsReasonInBothLanguages
 	}
 }
 
-func TestTheLocalRegistryClassesEveryVerbOfAHostedConnector(t *testing.T) {
+func TestTheLocalRegistryMountsEveryVerbOfAHostedConnector(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
 	var warnings bytes.Buffer
-	reg, deps, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, nil)
+	reg, _, err := buildRegistryWithConnectors(t, i18n.English, &warnings, []*contracts.Connector{healthy}, nil, nil)
 	if err != nil {
 		t.Fatalf("the host did not start: %v", err)
 	}

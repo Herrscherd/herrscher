@@ -135,7 +135,7 @@ func TestCheckRefusesCredentialsWithoutLeakingThem(t *testing.T) {
 
 func TestCheckScansBinaryFilesForTokensOnly(t *testing.T) {
 	token := "xo" + "xb-1234567890abcdefghij"
-	report := checkPdfFill(skillFiles(map[string]string{"logo.bin": "\x00\x01 password=hunter2hunter2\n\x00" + token}))
+	report := checkPdfFill(skillFiles(map[string]string{"logo.bin": "\x00\x01 password=hunter2hunter2\n\x00" + token + "\nsee https://example.com/x\n"}))
 	want := []Finding{{Kind: Secret, File: "logo.bin", Line: 2}}
 	if !slices.Equal(report.Findings(), want) {
 		t.Fatalf("findings = %+v, want %+v", report.Findings(), want)

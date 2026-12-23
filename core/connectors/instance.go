@@ -1,19 +1,20 @@
 package connectors
 
 import (
-	"errors"
 	"maps"
 	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // AllAgents is the agent name that sets the default access of an instance.
 const AllAgents = "*"
 
 // ErrOutsideFolders reports a path that sits in none of the folders an instance exposes.
-var ErrOutsideFolders = errors.New("the path sits in none of the folders this instance exposes")
+var ErrOutsideFolders = localized.NewSentinel(clitext.HostFaultConnectorOutsideFolders, "the path sits in none of the folders this instance exposes")
 
 // Instance is one instance of the catalogue: its kind, the folders it exposes,
 // the access each agent holds and its non-secret settings. Default is the

@@ -179,6 +179,7 @@ const (
 	HostFaultHubClosed                    = "cli.host.fault.hub_closed"
 	HostFaultSeedTimedOut                 = "cli.host.fault.seed_timed_out"
 	HostFaultBackstageLimit               = "cli.host.fault.backstage_limit"
+	HostFaultDelegatePostureEscalation    = "cli.host.fault.delegate_posture_escalation"
 	HostFaultStillStopping                = "cli.host.fault.still_stopping"
 	HostFaultInstanceLocked               = "cli.host.fault.instance_locked"
 	HostFaultSocketTaken                  = "cli.host.fault.socket_taken"
@@ -373,6 +374,7 @@ func hostErrKeys() map[Key][]string {
 		HostFaultHubClosed:                    nil,
 		HostFaultSeedTimedOut:                 nil,
 		HostFaultBackstageLimit:               nil,
+		HostFaultDelegatePostureEscalation:    nil,
 		HostFaultStillStopping:                nil,
 		HostFaultInstanceLocked:               nil,
 		HostFaultSocketTaken:                  nil,

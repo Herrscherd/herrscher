@@ -5,7 +5,9 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // ForgeConnection is one admitted forge connection: its instance name, host and credentials.
@@ -17,7 +19,7 @@ type ForgeConnection struct {
 }
 
 // ErrNoDefaultHost is returned when no kind of the connector names a default host.
-var ErrNoDefaultHost = errors.New("no interactive sign in of this connector names a default host")
+var ErrNoDefaultHost = localized.NewSentinel(clitext.HostFaultConnectorNoDefaultHost, "no interactive sign in of this connector names a default host")
 
 type boundForgeCredentials struct {
 	host    contracts.ForgeHost
@@ -104,12 +106,21 @@ func (c boundForgeCredentials) Token(ctx context.Context, host contracts.ForgeHo
 	}
 	secret, err := c.secrets.Secret(ctx, c.key)
 	if err != nil {
-		if errors.Is(err, oauthflow.ErrReconnect) || errors.Is(err, oauthflow.ErrNeedsSignIn) {
+		if absentToken(err) {
 			return contracts.ForgeToken{}, errors.Join(contracts.ErrForgeNotConnected, err)
 		}
-		return contracts.ForgeToken{}, contracts.ErrForgeNotConnected
+		return contracts.ForgeToken{}, err
 	}
 	return contracts.NewForgeToken(secret.Reveal(), "", contracts.TokenSourceSaved)
+}
+
+func absentToken(err error) bool {
+	for _, absent := range []error{oauthflow.ErrReconnect, oauthflow.ErrNeedsSignIn, oauthflow.ErrNoTokens, contracts.ErrConnectorSecretMissing} {
+		if errors.Is(err, absent) {
+			return true
+		}
+	}
+	return false
 }
 
 func (c boundForgeCredentials) Invalidate(context.Context, contracts.ForgeHost) {}

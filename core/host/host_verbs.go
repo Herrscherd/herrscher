@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -27,6 +28,7 @@ const (
 	nsConnect         = "connect"
 	nsPlugin          = "plugin"
 	verbCheck         = "check"
+	verbScreen        = "screen"
 	verbStatus        = "status"
 	verbRm            = "rm"
 	flagYes           = "--yes"
@@ -99,15 +101,23 @@ func (verb selfExec) child(ctx context.Context, binary string, input contracts.I
 		return nil, err
 	}
 	command := exec.CommandContext(ctx, binary, args...)
-	command.Env = withoutSessionSocket(os.Environ())
+	command.Env = callerLanguageEnv(ctx, withoutVariable(os.Environ(), SessionCommandSocketVar))
 	command.Stdin = bytes.NewReader(nil)
 	return command, nil
 }
 
-func withoutSessionSocket(environ []string) []string {
+func callerLanguageEnv(ctx context.Context, environ []string) []string {
+	lang, sent := clitext.CallerLanguageSet(ctx)
+	if !sent {
+		return environ
+	}
+	return append(withoutVariable(environ, language.EnvVar), language.EnvVar+"="+lang.String())
+}
+
+func withoutVariable(environ []string, name string) []string {
 	kept := make([]string, 0, len(environ))
 	for _, pair := range environ {
-		if !strings.HasPrefix(pair, SessionCommandSocketVar+"=") {
+		if !strings.HasPrefix(pair, name+"=") {
 			kept = append(kept, pair)
 		}
 	}
@@ -164,6 +174,12 @@ func setupCheckVerb() selfExec {
 	}}
 }
 
+func setupScreenVerb() selfExec {
+	return selfExec{path: []string{nsSetup, verbScreen}, wait: hostVerbReadWait, argv: func(input contracts.Input) ([]string, error) {
+		return append([]string{nsSetup, verbScreen}, input.Rest...), nil
+	}}
+}
+
 func pluginListVerb() selfExec {
 	return selfExec{path: []string{nsPlugin, verbList}, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
 		return []string{nsPlugin, verbList}, nil
@@ -184,10 +200,11 @@ func pluginRemoveVerb() selfExec {
 
 func setupFamilyNode() (contracts.FamilyNode, error) {
 	var failures []error
-	check := setupCheckVerb()
+	check, screen := setupCheckVerb(), setupScreenVerb()
 	node := contracts.Family(
 		cli.TreeName(nsSetup, &failures), contracts.RoleViewer,
 		check.leaf(contracts.EffectRead, &failures).Param(paramProbe, clitext.ManageFlagSetupProbe, false),
+		screen.leaf(contracts.EffectRead, &failures),
 	).Sessions(contracts.SessionAll)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)

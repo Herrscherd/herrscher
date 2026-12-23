@@ -9,7 +9,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -37,10 +36,7 @@ type liveForge struct {
 }
 
 func (link liveForge) name() string {
-	if declared := forgeport.Declaration(); declared != nil && declared.Name != "" {
-		return declared.Name
-	}
-	return link.connections.Family()
+	return forgeTitle(link.connections)
 }
 
 func (link liveForge) installURL() string {
@@ -48,33 +44,13 @@ func (link liveForge) installURL() string {
 }
 
 func (link liveForge) status(ctx context.Context) (forgeAccount, error) {
-	connections, err := link.connections.Connections(ctx)
-	if err != nil {
+	account, err := link.connections.Account(ctx, link.host)
+	if err != nil || !account.Connected {
 		return forgeAccount{}, err
 	}
-	connection, found := connectionOf(connections, link.host)
-	if !found {
-		return forgeAccount{}, nil
-	}
-	token, err := connection.Credentials.Token(ctx, link.host)
-	if errors.Is(err, contracts.ErrForgeNotConnected) {
-		return forgeAccount{}, nil
-	}
-	if err != nil {
-		return forgeAccount{}, err
-	}
-	status := forgeAccount{connected: true, source: token.Source()}
-	status.login, status.forgeErr = link.forgeLogin(ctx, connection.Credentials)
+	status := forgeAccount{connected: true, source: account.Source}
+	status.login, status.forgeErr = link.forgeLogin(ctx, account.Credentials)
 	return status, nil
-}
-
-func connectionOf(connections []connectors.ForgeConnection, forgeHost contracts.ForgeHost) (connectors.ForgeConnection, bool) {
-	for _, connection := range connections {
-		if connection.Host == forgeHost {
-			return connection, true
-		}
-	}
-	return connectors.ForgeConnection{}, false
 }
 
 func (link liveForge) forgeLogin(ctx context.Context, creds contracts.ForgeCredentials) (string, error) {

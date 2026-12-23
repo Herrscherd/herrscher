@@ -216,7 +216,7 @@ func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, er
 	if err != nil {
 		return contracts.Result{}, h.refusedDispatch(ctx, args, err)
 	}
-	res, runErr := h.dispatchAuthorized(ctx, args)
+	res, runErr := h.dispatchAuthorized(withCallerHolder(ctx, admitted.holder), args)
 	if admitted.session != "" {
 		h.announceSelfRun(admitted, runErr)
 	}

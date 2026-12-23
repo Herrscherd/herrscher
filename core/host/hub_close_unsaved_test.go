@@ -120,7 +120,7 @@ func TestAfterARestartAnUnsavedCloseSessionIsStartedAgain(t *testing.T) {
 	unwritableStateDir(t, path)
 	var firstStarts []string
 	first := closeTestHub(t, st, func(name string) error {
-		_, _, removeErr := st.RemoveSession(name)
+		_, removeErr := st.RemoveSession(name)
 		return fmt.Errorf("%w: %w", manager.ErrSessionCloseUnsaved, removeErr)
 	}, &firstStarts)
 	if _, err := first.Close(t.Context(), "kept", false); !errors.Is(err, manager.ErrSessionCloseUnsaved) {

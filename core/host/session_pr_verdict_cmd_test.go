@@ -1,7 +1,11 @@
 package host
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"log/slog"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -26,16 +30,17 @@ const (
 type fakeReviewForge struct {
 	fakePRForge
 
-	reviews   []contracts.ReviewSubmission
-	merges    []contracts.PullRequestMerge
-	marked    []contracts.PullRequestRef
-	resolved  []contracts.ThreadRef
-	commented []contracts.LineComment
-	attempts  int
-	reads     int
-	reviewErr error
-	mergeErr  error
-	writeErr  error
+	reviews    []contracts.ReviewSubmission
+	merges     []contracts.PullRequestMerge
+	marked     []contracts.PullRequestRef
+	resolved   []contracts.ThreadRef
+	commented  []contracts.LineComment
+	attempts   int
+	reads      int
+	reviewErr  error
+	mergeErr   error
+	writeErr   error
+	afterMerge func()
 }
 
 var _ contracts.ForgeReviewer = (*fakeReviewForge)(nil)
@@ -87,6 +92,9 @@ func (f *fakeReviewForge) MergeAtHead(_ context.Context, merge contracts.PullReq
 		return f.mergeErr
 	}
 	f.merges = append(f.merges, merge)
+	if f.afterMerge != nil {
+		f.afterMerge()
+	}
 	return nil
 }
 
@@ -444,4 +452,76 @@ func TestVerdictVerbsDeclareTheirLevelAndNoAgentReachesThem(t *testing.T) {
 	requireDecision(t, reg, merge, authz.Human(authz.RoleMember), false)
 	requireDecision(t, reg, merge, authz.Agent(), false)
 	requireDecision(t, reg, approve, authz.Agent(), false)
+}
+
+func TestMergeTakesThePullRequestOutOfTheInboxAtOnce(t *testing.T) {
+	fake := reviewFake(t)
+	st := prState(t, prFixtureRepo(t), "")
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}); err != nil {
+		t.Fatal(err)
+	}
+	reg := verdictRegistry(t, st, fake)
+	if got := inboxSessions(t, reg); !slices.Contains(got, "alpha") {
+		t.Fatalf("inbox before the merge = %v, want alpha awaiting the user", got)
+	}
+	if _, err := runPR(t, reg, verbPRMerge, "--name", "alpha", "--confirm", verdictRecordedHead); err != nil {
+		t.Fatal(err)
+	}
+	if got := inboxSessions(t, reg); slices.Contains(got, "alpha") {
+		t.Fatalf("inbox right after the merge = %v, want alpha gone without waiting for the watcher", got)
+	}
+}
+
+func TestMergeReportsSuccessWhenTheRecordCannotBeSaved(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	st, err := state.LoadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: prFixtureRepo(t)}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}); err != nil {
+		t.Fatal(err)
+	}
+	fake := reviewFake(t)
+	fake.afterMerge = func() {
+		if err := os.Remove(statePath); err != nil {
+			t.Errorf("remove state: %v", err)
+		}
+		if err := os.Mkdir(statePath, 0o700); err != nil {
+			t.Errorf("block state: %v", err)
+		}
+	}
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	reg := verdictRegistry(t, st, fake)
+	if _, err := runPR(t, reg, verbPRMerge, "--name", "alpha", "--confirm", verdictRecordedHead); err != nil {
+		t.Fatalf("merge whose record cannot be saved = %v, want success: the pull request is merged on the forge", err)
+	}
+	if len(fake.merges) != 1 {
+		t.Fatalf("merges = %d, want 1", len(fake.merges))
+	}
+	if !strings.Contains(logs.String(), "merged pull request not recorded") {
+		t.Fatalf("log = %q, want the unrecorded merge logged", logs.String())
+	}
+}
+
+func inboxSessions(t *testing.T, reg *cli.Registry) []string {
+	t.Helper()
+	out, err := runPR(t, reg, verbPRInbox, "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []prInboxView
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatalf("inbox %q does not decode: %v", out, err)
+	}
+	var sessions []string
+	for i := range rows {
+		sessions = append(sessions, rows[i].Session)
+	}
+	return sessions
 }

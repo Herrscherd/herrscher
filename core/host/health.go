@@ -272,11 +272,15 @@ func backendRun(plugin contracts.Plugin, account contracts.ProfileName, env map[
 }
 
 func envGetter(env map[string]string) func(string) string {
+	return envOver(env, os.Getenv)
+}
+
+func envOver(env map[string]string, fallback func(string) string) func(string) string {
 	return func(name string) string {
 		if value, ok := env[name]; ok {
 			return value
 		}
-		return os.Getenv(name)
+		return fallback(name)
 	}
 }
 

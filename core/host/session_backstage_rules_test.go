@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -23,7 +24,11 @@ func backstageRulesHub(t *testing.T) (*hub, string) {
 		{Name: "w1", Person: "person-user:alex", ChannelID: "c-w1", Parent: "revue"},
 	}
 	st := authzState(t, sessions, map[string]string{"user:sam": "member", "user:alex": "viewer"})
-	h := authzHub(t, st, []string{"session", "log"})
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountSessionFamily(reg, sessionLogTestLeaf(t)); err != nil {
+		t.Fatal(err)
+	}
+	h := authzHubOver(t, st, reg)
 	h.sessions = newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
 	h.sessions.readAdmission = h.admitTranscriptRead
 	partDir := t.TempDir()
@@ -31,6 +36,18 @@ func backstageRulesHub(t *testing.T) (*hub, string) {
 		appendBackstage(t, st, partDir, name, state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: name + " entry", From: "lead", Genre: state.GenreConsigne})
 	}
 	return h, partDir
+}
+
+func sessionLogTestLeaf(t *testing.T) contracts.Command {
+	t.Helper()
+	var failures []error
+	name := cli.TreeName("log", &failures)
+	if len(failures) > 0 {
+		t.Fatal(errors.Join(failures...))
+	}
+	return contracts.Leaf(name, contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
+		return contracts.DataResult("ran"), nil
+	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func TestBackstageAdmissionFollowsTheRealRules(t *testing.T) {

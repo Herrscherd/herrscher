@@ -15,7 +15,6 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
-	"syscall"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -350,7 +349,7 @@ func hashRootEntry(ctx context.Context, repo string, root *os.Root, entry, clean
 	if beforeOpen != nil {
 		beforeOpen()
 	}
-	file, err := root.OpenFile(entry, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	file, err := openNonBlocking(root, entry)
 	if err != nil {
 		return "", err
 	}

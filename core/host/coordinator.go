@@ -49,14 +49,17 @@ const (
 )
 
 type coordinator struct {
-	messages *hostMessages
-	creator  sessionCreator
-	agents   agentLookup
-	wt       cleanBrancher
-	sessions sessionLister
-	closer   sessionCloser
-	seed     func(session, task string, sender handoffSender) bool
-	refuse   func(session, task string, sender handoffSender)
+	messages   *hostMessages
+	creator    sessionCreator
+	agents     agentLookup
+	wt         cleanBrancher
+	sessions   sessionLister
+	closer     sessionCloser
+	seed       func(session, task string, sender handoffSender) bool
+	refuse     func(session, task string, sender handoffSender)
+	posture    func(ctx context.Context, session, mode string) error
+	workerMode func(name, vendor, mode string) error
+	daemonMode func() string
 
 	mu       sync.Mutex
 	reported map[string]map[string]bool
@@ -68,12 +71,15 @@ type coordinator struct {
 func newCoordinator(messages *hostMessages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string, handoffSender) bool) *coordinator {
 	return &coordinator{
 		messages: messages, creator: creator, agents: agents, wt: worktrees, sessions: sessions, closer: closer, seed: seed,
-		reported: make(map[string]map[string]bool),
-		expected: make(map[string]int),
-		gates:    make(map[string]chan struct{}),
-		orphans:  make(map[string]string),
+		workerMode: noWorkerModeCheck,
+		reported:   make(map[string]map[string]bool),
+		expected:   make(map[string]int),
+		gates:      make(map[string]chan struct{}),
+		orphans:    make(map[string]string),
 	}
 }
+
+func noWorkerModeCheck(string, string, string) error { return nil }
 
 func (c *coordinator) findSession(name string) (state.Session, bool) {
 	return findByName(c.sessions.SnapshotSessions(), name)
@@ -176,10 +182,19 @@ func (c *coordinator) isOrphanLocked(session *state.Session) bool {
 }
 
 type spawnPlan struct {
-	parent string
-	vendor string
-	cmd    string
-	model  string
+	parent    string
+	vendor    string
+	backend   string
+	cmd       string
+	model     string
+	approvals string
+}
+
+func (p spawnPlan) checkedVendor() string {
+	if p.backend != "" {
+		return p.backend
+	}
+	return p.vendor
 }
 
 func (p spawnPlan) params(name, role string) map[string]any {
@@ -187,33 +202,18 @@ func (p spawnPlan) params(name, role string) map[string]any {
 }
 
 func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, task string, plan spawnPlan) (string, error) {
-	if from.Worktree == "" {
-		return "", wrapHost(c.messages, &noIsolatedWorktreeError{Session: from.Name}, msgCoordinationWrap, nil)
+	if err := c.requireCleanSource(ctx, from); err != nil {
+		return "", err
 	}
-	clean, err := c.wt.IsCleanAt(ctx, from.Worktree)
+	approvals, err := c.delegatePosture(from, plan.approvals)
 	if err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
 	}
-	if !clean {
-		return "", wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: from.Name}, msgCoordinationRefused, nil)
+	plan.approvals = approvals
+	bName, err := c.reserveSpawnName(ctx, from, toAgent, plan)
+	if err != nil {
+		return "", err
 	}
-
-	base := from.Name + "-" + toAgent
-	bName := base
-	for attempt := 2; ; attempt++ {
-		exists, existsErr := c.wt.BranchExistsAt(ctx, from.Worktree, c.wt.Branch(bName))
-		if existsErr != nil {
-			return "", wrapHost(c.messages, existsErr, msgCoordinationWrap, nil)
-		}
-		if !exists {
-			break
-		}
-		if attempt > maxSpawnNameProbes {
-			return "", wrapHost(c.messages, &freeNameExhaustedError{Base: base, Tries: maxSpawnNameProbes}, msgCoordinationWrap, nil)
-		}
-		bName = fmt.Sprintf("%s-%d", base, attempt)
-	}
-
 	fromBranch, err := c.sessionBranch(ctx, from)
 	if err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
@@ -232,10 +232,77 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}, plan.vendor, plan.model); err != nil {
 		return "", wrapHost(c.messages, err, msgCoordinationCreate, map[string]any{nameParam: bName})
 	}
-	if !c.seedWithRetry(ctx, bName, task, spawnSender(plan)) {
-		return "", c.rollbackSeed(ctx, bName)
+	if err := c.seedSpawn(ctx, from, bName, task, plan); err != nil {
+		return "", err
 	}
 	return bName, nil
+}
+
+func (c *coordinator) reserveSpawnName(ctx context.Context, from state.Session, toAgent string, plan spawnPlan) (string, error) {
+	bName, err := c.freeSpawnName(ctx, from, from.Name+"-"+toAgent)
+	if err != nil {
+		return "", err
+	}
+	if err := c.checkSpawnMode(bName, plan); err != nil {
+		return "", err
+	}
+	return bName, nil
+}
+
+func (c *coordinator) requireCleanSource(ctx context.Context, from state.Session) error {
+	if from.Worktree == "" {
+		return wrapHost(c.messages, &noIsolatedWorktreeError{Session: from.Name}, msgCoordinationWrap, nil)
+	}
+	clean, err := c.wt.IsCleanAt(ctx, from.Worktree)
+	if err != nil {
+		return wrapHost(c.messages, err, msgCoordinationWrap, nil)
+	}
+	if !clean {
+		return wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: from.Name}, msgCoordinationRefused, nil)
+	}
+	return nil
+}
+
+func (c *coordinator) freeSpawnName(ctx context.Context, from state.Session, base string) (string, error) {
+	name := base
+	for attempt := 2; ; attempt++ {
+		exists, err := c.wt.BranchExistsAt(ctx, from.Worktree, c.wt.Branch(name))
+		if err != nil {
+			return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
+		}
+		if !exists {
+			return name, nil
+		}
+		if attempt > maxSpawnNameProbes {
+			return "", wrapHost(c.messages, &freeNameExhaustedError{Base: base, Tries: maxSpawnNameProbes}, msgCoordinationWrap, nil)
+		}
+		name = fmt.Sprintf("%s-%d", base, attempt)
+	}
+}
+
+func (c *coordinator) checkSpawnMode(name string, plan spawnPlan) error {
+	if plan.approvals == "" {
+		return nil
+	}
+	if err := c.workerMode(name, plan.checkedVendor(), plan.approvals); err != nil {
+		return wrapHost(c.messages, err, msgCoordinationWrap, nil)
+	}
+	return nil
+}
+
+func (c *coordinator) seedSpawn(ctx context.Context, from state.Session, name, task string, plan spawnPlan) error {
+	if capErr := c.recheckSpawnCap(from, plan.approvals); capErr != nil {
+		return c.abandonSpawn(ctx, name, capErr)
+	}
+	if plan.approvals != "" {
+		if postureErr := c.posture(ctx, name, plan.approvals); postureErr != nil {
+			return c.abandonSpawn(ctx, name, postureErr)
+		}
+	}
+	if !c.seedWithRetry(ctx, name, task, spawnSender(plan)) {
+		return c.rollbackSeed(ctx, name)
+	}
+	return nil
 }
 
 func spawnSender(plan spawnPlan) handoffSender {
@@ -243,6 +310,15 @@ func spawnSender(plan spawnPlan) handoffSender {
 		return handoffSender{}
 	}
 	return handoffSender{delegated: true, exchange: exchange{from: plan.parent, genre: state.GenreConsigne}}
+}
+
+func (c *coordinator) abandonSpawn(ctx context.Context, name string, cause error) error {
+	if _, rollbackErr := c.closer.Close(context.WithoutCancel(ctx), name, true); rollbackErr != nil {
+		c.markOrphan(name)
+		orphan := &orphanedSessionError{messages: c.messages, Session: name, seed: cause, rollback: rollbackErr}
+		return wrapHost(c.messages, orphan, msgCoordinationWrap, nil)
+	}
+	return wrapHost(c.messages, cause, msgCoordinationWrap, nil)
 }
 
 func (c *coordinator) rollbackSeed(ctx context.Context, name string) error {
@@ -263,17 +339,26 @@ func (c *coordinator) sessionBranch(ctx context.Context, sess state.Session) (st
 }
 
 func (c *coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest) (string, error) {
-	if _, ok := c.agents.Get(req.ToAgent); !ok {
+	target, ok := c.agents.Get(req.ToAgent)
+	if !ok {
 		return "", wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: req.ToAgent}, msgHandoffWrap, nil)
 	}
 	from, ok := c.findSession(req.FromSession)
 	if !ok {
 		return "", wrapHost(c.messages, &NotFoundError{Kind: kindSession, Name: req.FromSession}, msgHandoffWrap, nil)
 	}
-	return c.spawn(ctx, from, req.ToAgent, req.Task, spawnPlan{})
+	return c.spawn(ctx, from, req.ToAgent, req.Task, inheritedRuntimePlan(from, target))
 }
 
 func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateRequest) (string, error) {
+	return c.delegate(ctx, req, "")
+}
+
+func (c *coordinator) DelegateWithPosture(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error) {
+	return c.delegate(ctx, req, approvals)
+}
+
+func (c *coordinator) delegate(ctx context.Context, req contracts.DelegateRequest, approvals string) (string, error) {
 	name, role, err := splitAgentRole(req.ToAgent, req.Role)
 	if err != nil {
 		return "", wrapHost(c.messages, err, msgDelegateWrap, nil)
@@ -290,16 +375,23 @@ func (c *coordinator) Delegate(ctx context.Context, req contracts.DelegateReques
 		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgDelegateWrap, nil)
 	}
 	if role != "" {
-		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target)
+		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target, approvals)
 	}
-	plan := spawnPlan{parent: req.FromSession}
-	if target.Backend == "" {
-		plan.vendor = from.Vendor
-		if target.Cmd == "" {
-			plan.cmd = from.Cmd
-		}
-	}
+	plan := inheritedRuntimePlan(from, target)
+	plan.parent = req.FromSession
+	plan.approvals = approvals
 	return c.spawn(ctx, from, name, req.Task, plan)
+}
+
+func inheritedRuntimePlan(from state.Session, target agent.Agent) spawnPlan {
+	if target.Backend != "" {
+		return spawnPlan{backend: target.Backend}
+	}
+	plan := spawnPlan{backend: from.Vendor, vendor: from.Vendor}
+	if target.Cmd == "" {
+		plan.cmd = from.Cmd
+	}
+	return plan
 }
 
 func splitAgentRole(toAgent, role string) (string, string, error) {
@@ -318,11 +410,12 @@ func splitAgentRole(toAgent, role string) (string, string, error) {
 	}
 }
 
-func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, model, task string, target agent.Agent) (string, error) {
+func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, model, task string, target agent.Agent, approvals string) (string, error) {
 	plan, err := c.resolveRole(msgDelegateWrap, from, name, role, model, target)
 	if err != nil {
 		return "", err
 	}
+	plan.approvals = approvals
 	worker, err := c.spawn(ctx, from, name, task, plan)
 	if err != nil {
 		return "", wrapHost(c.messages, err, msgDelegateRole, plan.params(name, role))
@@ -538,7 +631,8 @@ func (c *coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) (
 	if len(req.Tasks) == 0 {
 		return nil, errFanoutNoTasks
 	}
-	plan := spawnPlan{parent: req.FromSession}
+	plan := inheritedRuntimePlan(lead, target)
+	plan.parent = req.FromSession
 	if role != "" {
 		resolved, err := c.resolveRole(msgFanoutWrap, lead, name, role, "", target)
 		if err != nil {
@@ -584,7 +678,10 @@ func (c *coordinator) Route(ctx context.Context, req contracts.RouteRequest) (st
 	if !ok {
 		return "", "", errRouteNoAgent
 	}
-	session, err := c.spawn(ctx, from, chosen, req.Task, spawnPlan{parent: req.FromSession})
+	target := agentNamed(roster, chosen)
+	plan := inheritedRuntimePlan(from, target)
+	plan.parent = req.FromSession
+	session, err := c.spawn(ctx, from, chosen, req.Task, plan)
 	if err != nil {
 		return "", "", err
 	}
@@ -608,7 +705,7 @@ func (c *coordinator) routeAsRole(ctx context.Context, from state.Session, roste
 	if !ok {
 		return "", "", wrapHost(c.messages, &noRoleAgentError{Role: req.Role}, msgRouteWrap, nil)
 	}
-	target, _ := findAgent(roster, chosen)
+	target := agentNamed(roster, chosen)
 	plan, err := c.resolveRole(msgRouteWrap, from, chosen, req.Role, "", target)
 	if err != nil {
 		return "", "", err
@@ -620,13 +717,13 @@ func (c *coordinator) routeAsRole(ctx context.Context, from state.Session, roste
 	return chosen, session, nil
 }
 
-func findAgent(roster []agent.Agent, name string) (agent.Agent, bool) {
+func agentNamed(roster []agent.Agent, name string) agent.Agent {
 	for idx := range roster {
 		if roster[idx].Name == name {
-			return roster[idx], true
+			return roster[idx]
 		}
 	}
-	return agent.Agent{}, false
+	return agent.Agent{}
 }
 
 func (c *coordinator) forget(name string) {

@@ -688,6 +688,11 @@
     "other": "cadence du planificateur"
   },
   {
+    "id": "plugin.refused",
+    "description": "Un plugin dont les commandes ne se lisent ni ne se montent est écarté en entier au démarrage, Name porte le Kind du plugin et Reason la cause",
+    "other": "le plugin {{.Name}} est écarté, ses commandes ne sont pas montées : {{.Reason}}"
+  },
+  {
     "id": "plugin.kind_reserved",
     "description": "A plugin Kind equal to a core command family is refused at registry construction, Name carries the Kind",
     "other": "le genre de plugin {{.Name}} reprend une famille de commandes du cœur, il est refusé"
@@ -706,11 +711,6 @@
     "id": "plugin.memory_family_closed",
     "description": "Un verbe mémoire de plugin hors des familles ouvertes aux plugins est écarté à l'enregistrement, Path porte le verbe du plugin et Families les familles ouvertes",
     "other": "le verbe mémoire du plugin « {{.Path}} » est écarté : le canal mémoire n'admet que les familles {{.Families}}"
-  },
-  {
-    "id": "registry.clash",
-    "description": "A host command whose path overlaps a contributed command, found while the registry is built, is a broken host: Path carries the host command and Existing the contributed one",
-    "other": "la commande de l'hôte « {{.Path}} » chevauche la commande contribuée « {{.Existing}} » : l'hôte ne peut pas construire son registre de commandes"
   },
   {
     "id": "serve.registry",

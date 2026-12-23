@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -50,7 +49,7 @@ func backstageVerb(name func(string) contracts.Name, store *state.State, partDir
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return cli.Data(marshalJSON(view))
+		return jsonOnlyResult(view)
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(backstageLimitParam, clitext.CmdParamSessionBackstageLimit, false)

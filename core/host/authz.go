@@ -145,7 +145,19 @@ func (h *hub) refuseHolderless(principal authz.Principal, holder authz.Holder, a
 	if holder != authz.Human(authz.RoleNone) {
 		return nil
 	}
-	return h.refuseWithoutRoles(principal, args)
+	if principal.ID == authz.LocalPrincipal {
+		return nil
+	}
+	path, input, ok := h.reg.Index().Resolve(args)
+	if !ok || len(path) == 0 {
+		return nil
+	}
+	if facts, mounted := h.reg.Index().Mounted(path); mounted {
+		if refusal := roleRefusalOf(facts.RoleRefusal); refusal != nil {
+			return h.localized(refusal)
+		}
+	}
+	return h.refuseUnsafeAnswer(principal, authz.Human(authz.RoleNone), path, input)
 }
 
 func (h *hub) guardSession(ctx context.Context, principal authz.Principal, path []string, input contracts.Input, args []string) error {
@@ -197,7 +209,8 @@ func (h *hub) admitted(session, subject string, holder authz.Holder, req authz.R
 }
 
 func (h *hub) admitRestart(session string, path []string) (bool, error) {
-	if !restartsTheDaemon(h.reg.Index(), path) {
+	facts, mounted := h.reg.Index().Mounted(path)
+	if !mounted || !facts.Restarts {
 		return false, nil
 	}
 	return true, h.selfRestarts.admit(session)
@@ -397,22 +410,6 @@ func lineageOf(store *state.State, target string) []string {
 		lineage = append(lineage, parent)
 		cur = parent
 	}
-}
-
-func (h *hub) refuseWithoutRoles(principal authz.Principal, args []string) error {
-	if principal.ID == authz.LocalPrincipal {
-		return nil
-	}
-	path, input, ok := h.reg.Index().Resolve(args)
-	if !ok || len(path) == 0 {
-		return nil
-	}
-	if facts, mounted := h.reg.Index().Mounted(path); mounted {
-		if refusal := roleRefusalOf(facts.RoleRefusal); refusal != nil {
-			return h.localized(refusal)
-		}
-	}
-	return h.refuseUnsafeAnswer(principal, authz.Human(authz.RoleNone), path, input)
 }
 
 func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder, path []string, input contracts.Input) error {

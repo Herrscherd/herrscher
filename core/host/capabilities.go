@@ -21,14 +21,14 @@ const EnvCapabilities = "HERRSCHER_CAPABILITIES"
 // when there is nothing to say. verbOf gives the facts of a verb at a path, the
 // same facts the hub authorizes it with.
 func CapabilityEnvPair(specs []contracts.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) string {
-	summary := CapabilitySummary(agentVerbs(specs, verbOf, contributed))
+	summary := CapabilitySummary(callableSpecs(specs, verbOf, contributed))
 	if summary == "" {
 		return ""
 	}
 	return EnvCapabilities + "=" + summary
 }
 
-func agentVerbs(specs []contracts.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) []contracts.Spec {
+func callableSpecs(specs []contracts.Spec, verbOf func(path []string) authz.Verb, contributed func(family string) bool) []contracts.Spec {
 	out := make([]contracts.Spec, 0, len(specs))
 	for _, spec := range specs {
 		if len(spec.Path) == 0 {

@@ -386,21 +386,10 @@ func uiAppChecked(appID string, raw []byte, plugins []contracts.Plugin, verbs []
 	if err != nil {
 		return uiServed{}, fmt.Errorf("%w: %w", errUIAppInvalid, err)
 	}
-	if err := bundle.CheckVerbs(uiAppVerbs(verbs)); err != nil {
+	if err := bundle.CheckVerbs(verbs); err != nil {
 		return uiServed{}, fmt.Errorf("%w: %w", errUIAppInvalid, err)
 	}
 	return uiServed{plugin: &app, bundle: bundle}, nil
-}
-
-func uiAppVerbs(verbs []contracts.UIVerb) []contracts.UIVerb {
-	kept := make([]contracts.UIVerb, len(verbs))
-	for index, verb := range verbs {
-		kept[index] = verb
-		if !verb.Reach.All() {
-			kept[index].Reach = contracts.UIReachNone()
-		}
-	}
-	return kept
 }
 
 func uiAppCollides(appID string, plugins []contracts.Plugin) bool {

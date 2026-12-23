@@ -12,7 +12,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -33,11 +32,6 @@ type selfRestarts struct {
 
 func newSelfRestarts(store *state.State) *selfRestarts {
 	return &selfRestarts{store: store, now: time.Now}
-}
-
-func restartsTheDaemon(index cli.CommandIndex, path []string) bool {
-	facts, mounted := index.Mounted(path)
-	return mounted && facts.Restarts
 }
 
 func (r *selfRestarts) admit(session string) error {

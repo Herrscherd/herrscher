@@ -256,7 +256,7 @@ func verbHandlers() map[string]verbHandler {
 			return runPluginHost(ctx, messages, hostMessages, args)
 		},
 		"session":      runSession,
-		attachVerbName: runSessionWatch,
+		attachVerbName: runAttach,
 		"agent":        runAgent,
 		"account": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 			return runAccount(ctx, messages, hostMessages, args)

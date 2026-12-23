@@ -46,7 +46,7 @@ func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 
 func runSession(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
 	if len(args) > 0 && args[0] == watchVerb {
-		return runSessionWatch(ctx, layout, messages, hostMessages, args[1:])
+		return runSessionWatch(ctx, layout, messages, hostMessages, watchVerb, args[1:])
 	}
 	return runRegistryVerb(ctx, layout, messages, hostMessages, verbSession, args)
 }

@@ -136,9 +136,9 @@ func (d *sessionDriver) run(parent context.Context) {
 	defer cancel()
 	d.setHeldLifetime(ctx)
 	d.bindMu.Lock()
-	d.startPoll = func(reader contracts.ChannelReader, kind string) context.CancelFunc {
+	d.startPoll = func(key pollKey, kind string) context.CancelFunc {
 		pollCtx, cancel := context.WithCancel(ctx)
-		go d.poll(pollCtx, reader, kind)
+		go d.poll(pollCtx, key, kind)
 		return cancel
 	}
 	d.reconcilePollersLocked(d.gateways)
@@ -148,55 +148,65 @@ func (d *sessionDriver) run(parent context.Context) {
 	d.pump(ctx)
 }
 
+type pollKey struct {
+	reader  contracts.ChannelReader
+	channel string
+	pinned  bool
+}
+
 func (d *sessionDriver) reconcilePollersLocked(gateways []contracts.GatewaySet) {
 	if d.startPoll == nil {
 		return
 	}
 	if d.pollers == nil {
-		d.pollers = make(map[contracts.ChannelReader]context.CancelFunc)
+		d.pollers = make(map[pollKey]context.CancelFunc)
 	}
-	wanted := make(map[contracts.ChannelReader]string)
+	wanted := make(map[pollKey]string)
 	for _, gateway := range gateways {
-		if gateway.Reader != nil {
-			wanted[gateway.Reader] = gatewayKind(gateway)
-		}
-	}
-	for reader, cancel := range d.pollers {
-		if _, keep := wanted[reader]; !keep {
-			cancel()
-			delete(d.pollers, reader)
-		}
-	}
-	for reader, kind := range wanted {
-		if _, running := d.pollers[reader]; running {
+		if gateway.Reader == nil {
 			continue
 		}
-		d.pollers[reader] = d.startPoll(reader, kind)
+		kind := gatewayKind(gateway)
+		key := d.pollTargetLocked(kind, gateway.Reader)
+		if _, seen := wanted[key]; !seen {
+			wanted[key] = kind
+		}
+	}
+	for key, cancel := range d.pollers {
+		if _, keep := wanted[key]; !keep {
+			cancel()
+			delete(d.pollers, key)
+		}
+	}
+	for key, kind := range wanted {
+		if _, running := d.pollers[key]; running {
+			continue
+		}
+		d.pollers[key] = d.startPoll(key, kind)
 	}
 }
 
-func gatewayKind(set contracts.GatewaySet) string {
-	if set.Gateway == nil {
-		return ""
+func (d *sessionDriver) pollTargetLocked(kind string, reader contracts.ChannelReader) pollKey {
+	if salon := d.salons[kind]; salon != "" {
+		return pollKey{reader: reader, channel: salon, pinned: true}
 	}
-	return set.Gateway.Manifest().Kind
-}
-
-func (d *sessionDriver) poll(ctx context.Context, reader contracts.ChannelReader, kind string) {
-	channel := d.channel
-	if channel == "" {
-		channel = reader.DefaultChannel()
-	}
-	log := obs.Stderr(false).With("component", "poll", keySession, d.name, "channel", channel)
-	var last string
 	if d.channel != "" {
-		cursor, ok := initPollCursor(ctx, reader, channel, log)
+		return pollKey{reader: reader, channel: d.channel, pinned: true}
+	}
+	return pollKey{reader: reader, channel: reader.DefaultChannel()}
+}
+
+func (d *sessionDriver) poll(ctx context.Context, key pollKey, kind string) {
+	log := obs.Stderr(false).With("component", "poll", keySession, d.name, "channel", key.channel)
+	var last string
+	if key.pinned {
+		cursor, ok := initPollCursor(ctx, key.reader, key.channel, log)
 		if !ok {
 			return
 		}
 		last = cursor
 	}
-	d.pollLoop(ctx, reader, channel, last, kind, log)
+	d.pollLoop(ctx, key.reader, key.channel, kind, last, log)
 }
 
 func initPollCursor(ctx context.Context, reader contracts.ChannelReader, channel string, log *slog.Logger) (string, bool) {
@@ -228,7 +238,8 @@ func sleepOrDone(ctx context.Context, delay time.Duration) bool {
 	}
 }
 
-func (d *sessionDriver) pollLoop(ctx context.Context, reader contracts.ChannelReader, channel, last, kind string, log *slog.Logger) {
+func (d *sessionDriver) pollLoop(ctx context.Context, reader contracts.ChannelReader, channel, kind, last string, log *slog.Logger) {
+	origin := contracts.Conversation{Gateway: kind, ID: channel}
 	delay := pollInterval
 	for ctx.Err() == nil {
 		msgs, err := reader.Read(ctx, channel, pollBatchSize, last)
@@ -238,7 +249,7 @@ func (d *sessionDriver) pollLoop(ctx context.Context, reader contracts.ChannelRe
 		} else {
 			delay = pollInterval
 			var ok bool
-			if last, ok = d.forwardPolled(ctx, kind, msgs, last); !ok {
+			if last, ok = d.forwardPolled(ctx, msgs, last, origin); !ok {
 				return
 			}
 		}
@@ -248,20 +259,24 @@ func (d *sessionDriver) pollLoop(ctx context.Context, reader contracts.ChannelRe
 	}
 }
 
-func (d *sessionDriver) forwardPolled(ctx context.Context, kind string, msgs []contracts.Message, last string) (string, bool) {
+func (d *sessionDriver) forwardPolled(ctx context.Context, msgs []contracts.Message, last string, origin contracts.Conversation) (string, bool) {
 	for _, msg := range msgs {
 		if msg.AuthorBot {
 			continue
 		}
+		if ctx.Err() != nil {
+			return last, false
+		}
 		last = msg.ID
 		inbound := contracts.Inbound{
-			Author:      msg.AuthorName,
-			AuthorID:    msg.AuthorID,
-			Text:        msg.Content,
-			Attachments: msg.Attachments,
-			MessageID:   contracts.MessageID(msg.ID),
+			Author:       msg.AuthorName,
+			AuthorID:     msg.AuthorID,
+			Text:         msg.Content,
+			Attachments:  msg.Attachments,
+			MessageID:    contracts.MessageID(msg.ID),
+			Conversation: origin,
 		}
-		if d.relayMention(ctx, kind, inbound) {
+		if d.relayMention(ctx, origin.Gateway, inbound) {
 			continue
 		}
 		if err := d.submit(ctx, inbound, exchange{}); err != nil {

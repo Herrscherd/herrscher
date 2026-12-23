@@ -39,11 +39,12 @@ func (d *sessionDriver) noticeGateways() []contracts.GatewaySet {
 func (d *sessionDriver) eachGatewayFor(class deliveryClass, visit func(index int, gateway contracts.GatewaySet)) {
 	d.bindMu.RLock()
 	gateways, levels := d.gateways, d.levels
+	slots := d.slotsOf(gateways)
 	d.bindMu.RUnlock()
-	for index, gateway := range gateways {
+	for position, gateway := range gateways {
 		if gateway.Gateway != nil && !levelAdmits(levels[gateway.Gateway.Manifest().Kind], class) {
 			continue
 		}
-		visit(index, gateway)
+		visit(slots[position], gateway)
 	}
 }

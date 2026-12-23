@@ -46,6 +46,9 @@ type sessionTable struct {
 	keeper        *mcpregistry.Keeper
 	relay         relayHub
 	readAdmission func(ctx context.Context, session string) error
+	salons        gatewaySalons
+	followGate    sync.Mutex
+	followLocks   map[string]*sync.Mutex
 	routes        mentionResolver
 
 	outboundMaxBytes int64
@@ -112,7 +115,7 @@ func (t *sessionTable) Rebind(store sessionFinder, name string) bool {
 	if !ok {
 		return false
 	}
-	driver.bind(boundGateways(gateways, sess.BoundGateways()), sess.NotifyLevels)
+	driver.bind(boundGateways(gateways, sess.BoundGateways()), sess.NotifyLevels, sess.Salons)
 	return true
 }
 

@@ -1,8 +1,11 @@
 package state
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -19,7 +22,8 @@ func TestRemoveSessionRecordingClosedAgentRestoresBothWhenTheWriteFails(t *testi
 			name: "RemoveSessionRecordingClosedAgent",
 			seed: seedLeadWithSubagent,
 			mutate: func(s *State) error {
-				return s.RemoveSessionRecordingClosedAgent("inventaire", ClosedAgent{Name: "inventaire", Status: AgentReplied})
+				_, err := s.RemoveSessionRecordingClosedAgent("inventaire", ClosedAgent{Name: "inventaire", Status: AgentReplied})
+				return err
 			},
 		},
 	})
@@ -36,7 +40,7 @@ func TestRemoveSessionRecordingClosedAgentKeepsTheNewestAgentsOnly(t *testing.T)
 		if err := s.AddSessionInSlot(Session{Name: name, Parent: "lead", ChannelID: fmt.Sprintf("c%02d", idx)}, nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.RemoveSessionRecordingClosedAgent(name, ClosedAgent{Name: name, Status: AgentReplied}); err != nil {
+		if _, err := s.RemoveSessionRecordingClosedAgent(name, ClosedAgent{Name: name, Status: AgentReplied}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -57,5 +61,79 @@ func TestRemoveSessionRecordingClosedAgentKeepsTheNewestAgentsOnly(t *testing.T)
 		if _, present := s.FindSession(fmt.Sprintf("agent-%02d", idx)); present {
 			t.Fatalf("agent-%02d stayed after its close", idx)
 		}
+	}
+}
+
+func closeSubagentWithArchive(t *testing.T, s *State, name string) []string {
+	t.Helper()
+	if err := s.AddSessionInSlot(Session{Name: name, Parent: "lead", ChannelID: "c-" + name}, nil); err != nil {
+		t.Fatal(err)
+	}
+	released, err := s.RemoveSessionRecordingClosedAgent(name, ClosedAgent{Name: name, Status: AgentReplied, Transcript: name + ".closed-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return released
+}
+
+func TestClosingAnAgentBeyondTheLimitReleasesTheArchiveOfTheDroppedOne(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := s.AddSessionInSlot(Session{Name: "lead", ChannelID: "1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for idx := range ClosedAgentsLimit {
+		if released := closeSubagentWithArchive(t, s, fmt.Sprintf("agent-%02d", idx)); len(released) != 0 {
+			t.Fatalf("closing agent-%02d released %v, want nothing while the list has room", idx, released)
+		}
+	}
+	released := closeSubagentWithArchive(t, s, "agent-extra")
+	if want := []string{"agent-00.closed-1"}; !slices.Equal(released, want) {
+		t.Fatalf("released = %v, want %v", released, want)
+	}
+}
+
+func TestRemovingAParentReleasesTheArchivesOfItsClosedSubagents(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := s.AddSessionInSlot(Session{Name: "lead", ChannelID: "1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	closeSubagentWithArchive(t, s, "inventaire")
+	released, err := s.RemoveSession("lead")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"inventaire.closed-1"}; !slices.Equal(released, want) {
+		t.Fatalf("released = %v, want %v", released, want)
+	}
+}
+
+func TestClosingAnAgentWithoutLiveParentReleasesItsOwnArchive(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := s.AddSessionInSlot(Session{Name: "orphan", Parent: "gone", ChannelID: "1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	released, err := s.RemoveSessionRecordingClosedAgent("orphan", ClosedAgent{Name: "orphan", Status: AgentReplied, Transcript: "orphan.closed-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"orphan.closed-1"}; !slices.Equal(released, want) {
+		t.Fatalf("released = %v, want %v", released, want)
+	}
+}
+
+func TestFailedSaveReleasesNoArchive(t *testing.T) {
+	s := readOnlyStore(t, func(s *State) error {
+		if err := seedLeadWithSubagent(s); err != nil {
+			return err
+		}
+		_, err := s.RemoveSessionRecordingClosedAgent("inventaire", ClosedAgent{Name: "inventaire", Status: AgentReplied, Transcript: "inventaire.closed-1"})
+		return err
+	})
+	released, err := s.RemoveSession("lead")
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Fatalf("err = %v, want the refused write", err)
+	}
+	if released != nil {
+		t.Fatalf("released = %v after a failed save, want nothing", released)
 	}
 }

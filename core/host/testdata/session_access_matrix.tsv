@@ -52,6 +52,12 @@ session log	steward	true	0
 session log	member	true	0
 session log	viewer	true	0
 session log	agent	true	0
+session backstage	owner	true	0
+session backstage	operator	true	0
+session backstage	steward	true	0
+session backstage	member	true	0
+session backstage	viewer	true	0
+session backstage	agent	true	0
 session history	owner	true	0
 session history	operator	true	0
 session history	steward	true	0

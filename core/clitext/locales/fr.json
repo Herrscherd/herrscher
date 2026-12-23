@@ -2629,6 +2629,16 @@
     "other": "lister les participants observés dans une session"
   },
   {
+    "id": "cli.help.cmd.session.backstage",
+    "description": "Help of the command session backstage",
+    "other": "échanges d'une session avec ses sous-agents (consignes, comptes rendus, fusions), par ordre chronologique ; --json"
+  },
+  {
+    "id": "cli.help.param.session.backstage.limit",
+    "description": "Help of the --limit param of the command session backstage",
+    "other": "nombre maximal d'échanges à renvoyer (défaut 200, les plus récents gardés)"
+  },
+  {
     "id": "cli.help.cmd.session.log",
     "description": "Help of the command session log",
     "other": "afficher la transcription enregistrée d'une session (défilement) ; --json pour l'app"
@@ -4310,6 +4320,11 @@
     "id": "cli.host.fault.hub_closed",
     "description": "Le démon s'arrête et ne démarre plus de session (goLive refusé après l'arrêt)",
     "other": "le démon s'arrête et ne démarre plus de session"
+  },
+  {
+    "id": "cli.host.fault.backstage_limit",
+    "description": "The --limit of session backstage is not a non-negative integer",
+    "other": "--limit de session backstage doit être un entier positif ou nul, 0 pour toutes les entrées"
   },
   {
     "id": "cli.host.fault.delegate_posture_escalation",

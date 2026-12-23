@@ -27,7 +27,7 @@ func TestARefusalDoesNotCarryOverToAReplacementSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	journalStartUnderLock(h, "reused", startErr)
-	if err := st.RemoveSession("reused"); err != nil {
+	if _, err := st.RemoveSession("reused"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "reused", ChannelID: "c1", Incarnation: "second"}, nil); err != nil {

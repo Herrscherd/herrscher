@@ -1,0 +1,147 @@
+package host
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+type prReviewerView struct {
+	Account string `json:"account"`
+	State   string `json:"state"`
+	Stale   bool   `json:"stale"`
+}
+
+type prReviewersView struct {
+	Known     bool             `json:"known"`
+	Reviewers []prReviewerView `json:"reviewers"`
+}
+
+type prUnknownReviewersView struct {
+	Known bool `json:"known"`
+}
+
+func (p sessionPRs) reviewersLeaf(name func(string) contracts.Name) contracts.LeafNode {
+	return contracts.Leaf(name(verbPRReviewers), contracts.EffectRead, p.reviewers).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer).SessionParam(paramName).
+		Param(paramName, clitext.CmdParamSessionName, true)
+}
+
+func (p sessionPRs) reviewers(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	ctx, cancel := context.WithTimeout(ctx, p.forgeLimit)
+	defer cancel()
+	target, err := p.target(ctx, input.Get(paramName), contracts.EffectRead)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	lister, ok := target.forge.(contracts.PullRequestReviewerLister)
+	if !ok {
+		return p.unknownReviewers(target, input.JSON)
+	}
+	reviewers, err := lister.PullRequestReviewers(ctx, target.ref)
+	if err != nil {
+		return contracts.Result{}, p.failure(target.language, err)
+	}
+	if input.JSON {
+		return cli.Data(marshalJSON(reviewersView(reviewers)))
+	}
+	if len(reviewers) == 0 {
+		text, err := p.messages.Text(target.language, clitext.SessionPRReviewersEmpty, clitext.Params{clitext.ParamNumber: target.ref.Number()})
+		return cli.Data(text, err)
+	}
+	lines := make([]string, 0, len(reviewers))
+	for _, reviewer := range reviewers {
+		key := clitext.Key(clitext.SessionPRReviewer)
+		if reviewer.Stale() {
+			key = clitext.Key(clitext.SessionPRReviewerStale)
+		}
+		line, err := p.messages.Text(target.language, key, clitext.Params{
+			clitext.ParamAccount: escapeLine(reviewer.Account()),
+			clitext.ParamState:   reviewer.State().String(),
+		})
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		lines = append(lines, line)
+	}
+	return cli.Data(strings.Join(lines, "\n"), nil)
+}
+
+func (p sessionPRs) unknownReviewers(target prTarget, asJSON bool) (contracts.Result, error) {
+	if asJSON {
+		return cli.Data(marshalJSON(prUnknownReviewersView{Known: false}))
+	}
+	text, err := p.messages.Text(target.language, clitext.SessionPRReviewersUnknown, clitext.Params{clitext.ParamNumber: target.ref.Number()})
+	return cli.Data(text, err)
+}
+
+func reviewersView(reviewers []contracts.PullRequestReviewer) prReviewersView {
+	view := prReviewersView{Known: true, Reviewers: make([]prReviewerView, 0, len(reviewers))}
+	for _, reviewer := range reviewers {
+		view.Reviewers = append(view.Reviewers, prReviewerView{Account: reviewer.Account(), State: reviewer.State().String(), Stale: reviewer.Stale()})
+	}
+	return view
+}
+
+func (p sessionPRs) observeReviewers(ctx context.Context, forge contracts.Forge, pull contracts.PullRequest, names ...string) {
+	stale := p.staleReviewers(names, pull.Revision)
+	if len(stale) == 0 {
+		return
+	}
+	snapshot := readReviewers(ctx, forge, pull)
+	for _, name := range stale {
+		if err := p.store.RecordPullRequestReviewers(name, snapshot); err != nil {
+			slog.Warn("session pull request reviewers not saved", "session", name, "err", err)
+		}
+	}
+}
+
+func (p sessionPRs) staleReviewers(names []string, revision contracts.Revision) []string {
+	stale := make([]string, 0, len(names))
+	for _, name := range names {
+		if sess, ok := p.store.FindSession(name); ok && sess.PullRequestReviewers.CurrentFor(revision) {
+			continue
+		}
+		stale = append(stale, name)
+	}
+	return stale
+}
+
+func readReviewers(ctx context.Context, forge contracts.Forge, pull contracts.PullRequest) state.PullRequestReviewers {
+	unknown := state.PullRequestReviewers{Revision: pull.Revision}
+	lister, ok := forge.(contracts.PullRequestReviewerLister)
+	if !ok {
+		return unknown
+	}
+	ctx, cancel := context.WithTimeout(ctx, sessionPRForgeLimit)
+	defer cancel()
+	reviewers, err := lister.PullRequestReviewers(ctx, pull.Ref)
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.Warn("session pull request reviewers not read", "err", err)
+		}
+		return unknown
+	}
+	return state.PullRequestReviewers{Revision: pull.Revision, Known: true, Reviewers: stateReviewers(reviewers)}
+}
+
+func stateReviewers(reviewers []contracts.PullRequestReviewer) []state.PullRequestReviewer {
+	out := make([]state.PullRequestReviewer, 0, len(reviewers))
+	for _, reviewer := range reviewers {
+		out = append(out, state.PullRequestReviewer{Account: reviewer.Account(), State: reviewer.State(), Stale: reviewer.Stale()})
+	}
+	return out
+}
+
+func (w *prWatcher) observeReviewers(ctx context.Context, group *prGroup, names []string, pull contracts.PullRequest) {
+	w.watches.Add(1)
+	go func() {
+		defer w.watches.Done()
+		w.prs.observeReviewers(ctx, group.forge, pull, names...)
+	}()
+}

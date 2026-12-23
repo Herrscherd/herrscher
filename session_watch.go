@@ -43,7 +43,7 @@ type watchOptions struct {
 type eventSubscriber func(ctx context.Context, cursor host.EventCursor) (<-chan host.DaemonEvent, error)
 
 func runAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	return runSessionWatch(ctx, layout, messages, hostMessages, attachVerbName, args)
+	return runSessionWatch(ctx, layout, messages, hostMessages, watchVerb, args)
 }
 
 func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, verb string, args []string) error {

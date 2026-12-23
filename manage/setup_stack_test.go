@@ -1,9 +1,12 @@
 package manage
 
 import (
-	"flag"
 	"slices"
 	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func TestSetPlugins(t *testing.T) {
@@ -98,27 +101,12 @@ func TestResolveStackAlwaysKeepsTheBuiltInModule(t *testing.T) {
 }
 
 func TestStackFlagsSetCoversEveryStackFlag(t *testing.T) {
-	for _, name := range []string{"gateway", "backend", "memory", "orchestrator", "extractor", "with"} {
-		fs := flag.NewFlagSet("setup", flag.ContinueOnError)
-		fs.String("gateway", "", "")
-		fs.String("backend", "", "")
-		fs.String("memory", "", "")
-		fs.String("orchestrator", "", "")
-		fs.String("extractor", "", "")
-		fs.String("with", "", "")
-		if err := fs.Parse([]string{"-" + name, "x"}); err != nil {
-			t.Fatalf("parse -%s: %v", name, err)
-		}
-		if !stackFlagsSet(fs) {
-			t.Errorf("stackFlagsSet false after -%s: the wizard would overwrite it", name)
+	for _, name := range append(categories(), host.WithParam) {
+		if !stackFlagsSet(inputWith(nil, name, "x")) {
+			t.Errorf("stackFlagsSet false after --%s: the wizard would overwrite it", name)
 		}
 	}
-	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
-	fs.String("gateway", "", "")
-	if err := fs.Parse(nil); err != nil {
-		t.Fatal(err)
-	}
-	if stackFlagsSet(fs) {
+	if stackFlagsSet(contracts.Input{}) {
 		t.Error("stackFlagsSet true with no flags passed")
 	}
 }

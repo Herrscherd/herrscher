@@ -252,7 +252,7 @@ within fifteen minutes. A module path never starts with `-`. A call that waits
 for the operator and then for a build still fits in one tool call: the self
 tools wait for the approval deadline plus twenty minutes.
 `connect status` shows the forge connections and where each token comes from.
-`setup check` reports each section of `herrscher setup` as `ok`, `warning`,
+`setup check` reports each section of `herrscher setup run` as `ok`, `warning`,
 `bad` or `off` without changing anything; `--probe` also checks each account
 against its service and opens no sign-in. `herrscher setup check` runs the same
 report in a terminal.

@@ -20,8 +20,6 @@ const (
 
 // Message keys of the manage CLI.
 const (
-	ManagePluginUsage               = "cli.manage.plugin.usage"
-	ManagePluginUnknownSubcommand   = "cli.manage.plugin.unknown_subcommand"
 	ManagePluginUnknown             = "cli.manage.plugin.unknown"
 	ManagePluginAmbiguous           = "cli.manage.plugin.ambiguous"
 	ManageCatalogCompiled           = "cli.manage.catalog.compiled"
@@ -80,7 +78,6 @@ const (
 	ManageFlagYes                   = "cli.manage.flag.yes"
 	ManageFlagList                  = "cli.manage.flag.list"
 	ManageFlagSetupYes              = "cli.manage.flag.setup_yes"
-	ManageFlagCategory              = "cli.manage.flag.category"
 	ManageFlagWith                  = "cli.manage.flag.with"
 	ManageSetupWroteNoBuild         = "cli.manage.setup.wrote_no_build"
 	ManageWroteSettings             = "cli.manage.wrote_settings"
@@ -107,8 +104,6 @@ const (
 
 func manageKeys() map[Key][]string {
 	return map[Key][]string{
-		ManagePluginUsage:               nil,
-		ManagePluginUnknownSubcommand:   {ParamName},
 		ManagePluginUnknown:             {ParamName},
 		ManagePluginAmbiguous:           {ParamName, ParamChoices},
 		ManageCatalogCompiled:           nil,
@@ -167,7 +162,6 @@ func manageKeys() map[Key][]string {
 		ManageFlagYes:                   nil,
 		ManageFlagList:                  nil,
 		ManageFlagSetupYes:              nil,
-		ManageFlagCategory:              {ParamCategory},
 		ManageFlagWith:                  nil,
 		ManageSetupWroteNoBuild:         nil,
 		ManageWroteSettings:             {ParamCount, ParamPath},

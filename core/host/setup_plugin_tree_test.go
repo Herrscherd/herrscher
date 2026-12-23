@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -14,7 +15,7 @@ import (
 )
 
 func hostVerbReads() [][]string {
-	return [][]string{setupCheckPath(), {nsSetup, verbScreen}, {nsPlugin, verbList}}
+	return [][]string{setupCheckPath(), setupScreenPath(), {nsPlugin, verbList}}
 }
 
 func pluginChanges() [][]string {
@@ -84,6 +85,15 @@ func TestASessionAndAStewardRunTheSetupCheckAndThePluginList(t *testing.T) {
 	}
 }
 
+func TestASessionIsNeverAdmittedToTheTerminalOnlyVerbs(t *testing.T) {
+	h, _ := sessionAndSteward(t)
+	for _, args := range [][]string{{nsSetup, verbRun}, {nsPlugin, verbPin, "example.test/acme/beta"}, {nsPlugin, verbUnpin, "example.test/acme/beta"}} {
+		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalNeverForSession {
+			t.Fatalf("a session running %v: refusal = %v, want never-for-session", args[:2], kind)
+		}
+	}
+}
+
 func TestASessionPutsAPluginChangeToTheOperatorWhileAStewardRunsItAnnounced(t *testing.T) {
 	h, reg := sessionAndSteward(t)
 	for _, args := range pluginChanges() {
@@ -114,7 +124,7 @@ func TestEachHostVerbLeafIsBoundedByTheWaitOfItsChild(t *testing.T) {
 	}{
 		{connectStatusPath(), hostVerbReadWait, false},
 		{setupCheckPath(), hostVerbReadWait, true},
-		{[]string{nsSetup, verbScreen}, hostVerbReadWait, false},
+		{setupScreenPath(), hostVerbReadWait, false},
 		{[]string{nsPlugin, verbList}, hostVerbReadWait, false},
 		{[]string{nsPlugin, verbAdd}, hostVerbBuildWait, false},
 		{[]string{nsPlugin, verbRm}, hostVerbBuildWait, false},
@@ -148,8 +158,34 @@ func TestPluginAddAndRemoveTakeTheSameOptionalParameters(t *testing.T) {
 		}
 	}
 	if !slices.ContainsFunc(add.Params, func(param contracts.Param) bool {
-		return param.Name == paramModule && param.ValueRequired
+		return param.Name == ModuleParam && param.ValueRequired
 	}) {
-		t.Fatalf("plugin add declares no %s value parameter", paramModule)
+		t.Fatalf("plugin add declares no %s value parameter", ModuleParam)
+	}
+}
+
+func TestTheDaemonRefusesTheHostFlagForASessionAndAnOperator(t *testing.T) {
+	reg := productionRegistry(t)
+	h := authzHubOver(t, authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"chat:2": "operator"}), reg)
+	host := contracts.Input{Args: map[string]string{HostFlagParam: "example.test/acme/host"}}
+	session := func(ctx context.Context) context.Context { return withSessionPrincipal(ctx, "revue") }
+	operator := func(ctx context.Context) context.Context { return contracts.WithPrincipal(ctx, "chat:2") }
+	cases := []struct {
+		principal func(context.Context) context.Context
+		args      []string
+	}{
+		{session, []string{nsPlugin, verbList}},
+		{operator, []string{nsPlugin, verbList}},
+		{operator, []string{nsPlugin, verbAdd}},
+		{operator, []string{nsPlugin, verbRm}},
+	}
+	for _, tc := range cases {
+		ctx := tc.principal(context.Background())
+		if _, err := h.authorize(ctx, tc.args); err != nil {
+			t.Fatalf("%v was refused before the daemon ran it: %v", tc.args, err)
+		}
+		if _, err := reg.Run(ctx, tc.args, host); !errors.Is(err, errHostFlagOnDaemon) {
+			t.Fatalf("%v with --host ran on the daemon: %v, want errHostFlagOnDaemon", tc.args, err)
+		}
 	}
 }

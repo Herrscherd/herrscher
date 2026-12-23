@@ -1,5 +1,5 @@
 ! exec herrscher
-stderr 'nothing is set up yet: run herrscher setup in a terminal'
+stderr 'nothing is set up yet: run herrscher setup run in a terminal'
 cp $WORK/.env.example .env
 ! exec herrscher
 ! stderr 'nothing is set up yet'

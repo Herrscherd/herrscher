@@ -36,9 +36,7 @@ const (
 
 func goldenExtraPaths() []string {
 	return []string{
-		"setup", "setup check", "setup screen", "update", "install", "account", "condense",
-		"connect status", "connect login", "connect logout", "proxy",
-		"plugin list", "plugin add", "plugin rm",
+		"update", "install", "condense",
 	}
 }
 
@@ -549,7 +547,7 @@ func declaredOwnerMayWatch(t *testing.T) bool {
 
 func goldenRouteInputs() [][]string {
 	var inputs [][]string
-	for _, name := range slices.Concat(route.ManageNames(), route.StartNames(), route.VerbNames()) {
+	for _, name := range route.ClientNames() {
 		inputs = append(inputs, []string{name})
 	}
 	for _, sub := range route.WorktreeFacades() {

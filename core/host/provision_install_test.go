@@ -49,9 +49,8 @@ const (
 
 func TestInstallStagedCopiesVerifiesTheIncomingFileThenMovesItIntoPlace(t *testing.T) {
 	run := &installFake{digest: installDigest}
-	host := state.Host{Name: "build1"}
 
-	if err := installStagedBinary(t.Context(), run, host, installDigest, installBinDir, installBin); err != nil {
+	if err := installStagedBinary(t.Context(), run); err != nil {
 		t.Fatal(err)
 	}
 	incoming := onlyCopyDestination(t, run)
@@ -69,10 +68,9 @@ func TestInstallStagedCopiesVerifiesTheIncomingFileThenMovesItIntoPlace(t *testi
 
 func TestInstallStagedNamesEachIncomingFileApart(t *testing.T) {
 	run := &installFake{digest: installDigest}
-	host := state.Host{Name: "build1"}
 
 	for range 2 {
-		if err := installStagedBinary(t.Context(), run, host, installDigest, installBinDir, installBin); err != nil {
+		if err := installStagedBinary(t.Context(), run); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -91,7 +89,7 @@ func TestInstallStagedRemovesItsIncomingFileWhenAStepFails(t *testing.T) {
 	for _, failing := range []string{"copy", "sh", "chmod", "mv"} {
 		t.Run(failing, func(t *testing.T) {
 			run := &installFake{digest: installDigest, fail: []string{failing}}
-			if err := installStagedBinary(t.Context(), run, state.Host{Name: "build1"}, installDigest, installBinDir, installBin); err == nil {
+			if err := installStagedBinary(t.Context(), run); err == nil {
 				t.Fatalf("a failing %s must fail the install", failing)
 			}
 			incoming := onlyCopyDestination(t, run)
@@ -106,7 +104,7 @@ func TestInstallStagedRemovesItsIncomingFileWhenItsContextIsCancelled(t *testing
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	run := &installFake{digest: installDigest}
-	if err := installStagedBinary(ctx, run, state.Host{Name: "build1"}, installDigest, installBinDir, installBin); err == nil {
+	if err := installStagedBinary(ctx, run); err == nil {
 		t.Fatal("a cancelled install must fail")
 	}
 	incoming := onlyCopyDestination(t, run)
@@ -117,7 +115,7 @@ func TestInstallStagedRemovesItsIncomingFileWhenItsContextIsCancelled(t *testing
 
 func TestInstallStagedReportsAFailedRemovalWithItsCause(t *testing.T) {
 	run := &installFake{digest: installDigest, fail: []string{"copy", "rm"}}
-	err := installStagedBinary(t.Context(), run, state.Host{Name: "build1"}, installDigest, installBinDir, installBin)
+	err := installStagedBinary(t.Context(), run)
 	if _, ok := errors.AsType[*copyError](err); !ok {
 		t.Fatalf("a failed removal must keep the copy failure as its cause, got %v", err)
 	}
@@ -128,7 +126,7 @@ func TestInstallStagedReportsAFailedRemovalWithItsCause(t *testing.T) {
 
 func TestInstallStagedKeepsGoingWhenTheSweepFails(t *testing.T) {
 	run := &installFake{digest: installDigest, fail: []string{"find"}}
-	if err := installStagedBinary(t.Context(), run, state.Host{Name: "build1"}, installDigest, installBinDir, installBin); err != nil {
+	if err := installStagedBinary(t.Context(), run); err != nil {
 		t.Fatalf("a failed sweep of stale incoming files must not stop the install, got %v", err)
 	}
 	sweep := findCall(t, run.calls, "find")
@@ -141,8 +139,8 @@ func TestInstallStagedKeepsGoingWhenTheSweepFails(t *testing.T) {
 	}
 }
 
-func installStagedBinary(ctx context.Context, run *installFake, host state.Host, digest, binDir, bin string) error {
-	return installStaged(ctx, run, host, stagedBinaryPath, digest, binDir, bin)
+func installStagedBinary(ctx context.Context, run *installFake) error {
+	return installStaged(ctx, run, state.Host{Name: "build1"}, stagedBinaryPath, installDigest, installBinDir, installBin)
 }
 
 func onlyCopyDestination(t *testing.T, run *installFake) string {

@@ -322,7 +322,7 @@ func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *c
 
 func dispatchAndPrint(ctx context.Context, messages *clitext.Messages, reg verbDispatcher, argv []string, lang i18n.Language) error {
 	res, dispatchErr := reg.Dispatch(ctx, argv)
-	out, err := cli.Render(messages, res, dispatchErr, cli.WantsJSON(argv), lang)
+	out, err := cli.Render(messages, res, dispatchErr, reg.WantsJSON(argv), lang)
 	if err != nil {
 		return err
 	}
@@ -336,6 +336,7 @@ const promptTimeout = 30 * time.Minute
 
 type verbDispatcher interface {
 	Dispatch(context.Context, []string) (contracts.Result, error)
+	WantsJSON([]string) bool
 }
 
 func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, task task) error {
@@ -387,7 +388,7 @@ func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher v
 		localized := cli.Localize(messages, err, lang)
 		return renderCaused(messages, lang, localized, clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: name})
 	}
-	reply, err := cli.Render(messages, res, nil, cli.WantsJSON(argv), lang)
+	reply, err := cli.Render(messages, res, nil, dispatcher.WantsJSON(argv), lang)
 	if err != nil {
 		return err
 	}

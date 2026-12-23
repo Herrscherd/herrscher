@@ -56,7 +56,7 @@ func (asSession) cancelsOnHangUp() bool { return true }
 
 func (a asSession) Dispatch(ctx context.Context, args []string) (string, error) {
 	res, err := a.disp.Dispatch(withSessionPrincipal(ctx, a.session), args)
-	return cli.Render(a.messages, res, err, cli.WantsJSON(args), a.lang())
+	return cli.Render(a.messages, res, err, a.disp.WantsJSON(args), a.lang())
 }
 
 type asOperator struct {
@@ -67,7 +67,7 @@ type asOperator struct {
 
 func (a asOperator) Dispatch(ctx context.Context, args []string) (string, error) {
 	res, err := a.disp.Dispatch(WithLocalOperator(ctx), args)
-	return cli.Render(a.messages, res, err, cli.WantsJSON(args), a.lang())
+	return cli.Render(a.messages, res, err, a.disp.WantsJSON(args), a.lang())
 }
 
 type admission struct {
@@ -509,7 +509,7 @@ func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
 		res, err = a.hub.Dispatch(withIdentityPrincipal(ctx, a.who.principal), args)
 	}
 	a.hub.endDeviceCall(ctx, call, err)
-	return cli.Render(a.messages, res, err, cli.WantsJSON(args), a.lang())
+	return cli.Render(a.messages, res, err, a.hub.WantsJSON(args), a.lang())
 }
 
 func (h *hub) deviceCommands(who deviceIdentity) asDevice {

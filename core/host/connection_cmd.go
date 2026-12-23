@@ -293,13 +293,15 @@ func optionalConnectionOperand(input contracts.Input) string {
 	return strings.TrimSpace(firstOf(input.Get(connRefParam), input.Rest))
 }
 
-func listConnections(ctx context.Context, messages *hostMessages, store *state.State, catalog connectionCatalog) (contracts.Result, error) {
+func listConnections(ctx context.Context, messages *hostMessages, store *state.State, catalog connectionCatalog, withHints bool) (contracts.Result, error) {
 	entries, err := connectionsOf(messages, catalog, store)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	rows := connectionRows(sortedConnections(entries), store.SnapshotConnectionMarks())
-	withKeyHints(ctx, store, rows)
+	if withHints {
+		withKeyHints(ctx, store, rows)
+	}
 	return contracts.DataResult(connectionListing(rows)), nil
 }
 

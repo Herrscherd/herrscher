@@ -16,7 +16,7 @@ func connectionLogRendered(ctx context.Context, messages *hostMessages, cliMessa
 }
 
 func listConnectionsRendered(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, store *state.State, catalog connectionCatalog, asJSON bool) (string, error) {
-	res, err := listConnections(ctx, messages, store, catalog)
+	res, err := listConnections(ctx, messages, store, catalog, asJSON)
 	return cli.Render(cliMessages, res, err, asJSON, i18n.English)
 }
 
@@ -25,9 +25,9 @@ func listSharesRendered(ctx context.Context, cliMessages *clitext.Messages, stor
 	return cli.Render(cliMessages, res, err, input.JSON, i18n.English)
 }
 
-func dispatchText(reg resultDispatcher, ctx context.Context, argv []string) (string, error) {
+func dispatchText(ctx context.Context, reg resultDispatcher, argv []string) (string, error) {
 	res, err := reg.Dispatch(ctx, argv)
-	return cli.Render(clitext.NewMessages(), res, err, cli.WantsJSON(argv), i18n.English)
+	return cli.Render(clitext.NewMessages(), res, err, reg.WantsJSON(argv), i18n.English)
 }
 
 func renderResult(res contracts.Result, asJSON bool) (string, error) {

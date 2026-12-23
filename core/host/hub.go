@@ -212,6 +212,10 @@ func sessionFailureCode(stage supervisor.Stage) contracts.Code {
 	return contracts.CodeSessionLaunchFailed
 }
 
+func (h *hub) WantsJSON(args []string) bool {
+	return h.reg.WantsJSON(args)
+}
+
 func (h *hub) Dispatch(ctx context.Context, args []string) (contracts.Result, error) {
 	route, routed, err := h.mentionRouteOf(ctx, args)
 	if err != nil {

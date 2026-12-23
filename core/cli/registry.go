@@ -325,9 +325,15 @@ var errNotTextual = errors.New("cli.data-not-textual")
 
 const flagJSON = "--json"
 
-// WantsJSON reports whether an argv asks for the JSON form of its result.
-func WantsJSON(args []string) bool {
-	return slices.Contains(args, flagJSON)
+// WantsJSON reports whether an argv asks for the JSON form of its result, as the parser reads it: a --json token that
+// a flag takes as its value does not count.
+func (r *Registry) WantsJSON(args []string) bool {
+	cmd, rest, ok := r.lookup(args)
+	if !ok {
+		return false
+	}
+	input, err := r.parse(cmd, rest)
+	return err == nil && input.JSON
 }
 
 // Render is the single point that chooses the format of a command outcome.

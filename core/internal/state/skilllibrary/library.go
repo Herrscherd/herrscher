@@ -25,24 +25,26 @@ func Open(dir string, now func() time.Time) *Library {
 	return &Library{dir: dir, now: now}
 }
 
-// List returns every skill of the library sorted by name, and fails with a CorruptError on the first unreadable record.
+// List returns the skills that can be read, sorted by name, and joins a CorruptError for each record that cannot be read. It returns nothing when the library directory does not exist yet.
 func (l *Library) List() ([]Skill, error) {
 	var found []Skill
+	var recordErrs []error
 	err := withRoot(l.dir, func(root *os.Root) error {
 		entries, err := fs.ReadDir(root.FS(), ".")
 		if err != nil {
 			return err
 		}
 		for _, entry := range entries {
-			if !entry.IsDir() || strings.HasPrefix(entry.Name(), ".") {
+			if strings.HasPrefix(entry.Name(), ".") || !isSkillEntry(entry) {
 				continue
 			}
-			rec, err := loadRecord(root, entry.Name())
-			if errors.Is(err, ErrUnknownSkill) {
+			rec, loadErr := loadRecord(root, entry.Name())
+			if errors.Is(loadErr, ErrUnknownSkill) {
 				continue
 			}
-			if err != nil {
-				return err
+			if loadErr != nil {
+				recordErrs = append(recordErrs, loadErr)
+				continue
 			}
 			found = append(found, rec.skill())
 		}
@@ -51,7 +53,11 @@ func (l *Library) List() ([]Skill, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
-	return found, err
+	return found, errors.Join(err, errors.Join(recordErrs...))
+}
+
+func isSkillEntry(entry fs.DirEntry) bool {
+	return entry.IsDir() || entry.Type()&fs.ModeSymlink != 0
 }
 
 // Get returns the skill called name, or an error wrapping ErrUnknownSkill.
@@ -82,12 +88,15 @@ func (l *Library) Create(ctx context.Context, spec Spec, author Author, content 
 	if err := author.check(); err != nil {
 		return Skill{}, err
 	}
-	ins, err := inspect(content)
-	if err != nil {
+	var created record
+	if err := l.mutate(ctx, l.createChange(ctx, spec, author, content, note, &created)); err != nil {
 		return Skill{}, err
 	}
-	var created record
-	err = l.mutate(ctx, func(root *os.Root) error {
+	return created.skill(), nil
+}
+
+func (l *Library) createChange(ctx context.Context, spec Spec, author Author, content fs.FS, note string, created *record) func(root *os.Root) error {
+	return func(root *os.Root) error {
 		_, loadErr := loadRecord(root, spec.Name)
 		switch {
 		case loadErr == nil:
@@ -95,24 +104,18 @@ func (l *Library) Create(ctx context.Context, spec Spec, author Author, content 
 		case !errors.Is(loadErr, ErrUnknownSkill):
 			return loadErr
 		}
-		if mkErr := root.MkdirAll(spec.Name, dirMode); mkErr != nil {
-			return mkErr
+		ins, err := writeVersion(ctx, root, spec.Name, 1, content, acceptAny)
+		if err != nil {
+			return err
 		}
-		if writeErr := writeVersion(root, spec.Name, 1, content, ins); writeErr != nil {
-			return writeErr
-		}
-		created = record{
+		*created = record{
 			Name:     spec.Name,
 			Owner:    spec.Owner,
 			Source:   spec.Source,
 			Versions: []Version{l.newVersion(1, author, ins.digest, note, 0)},
 		}
-		return writeRecord(root, created)
-	})
-	if err != nil {
-		return Skill{}, err
+		return writeRecord(root, *created)
 	}
-	return created.skill(), nil
 }
 
 // AddVersion appends content as the next version of the skill. It refuses a skill that is not at version expected, and returns ErrSameContent when content equals the current version.
@@ -123,15 +126,18 @@ func (l *Library) AddVersion(ctx context.Context, name string, expected int, aut
 	if err := author.check(); err != nil {
 		return Version{}, err
 	}
-	ins, err := inspect(content)
-	if err != nil {
+	var added Version
+	if err := l.mutate(ctx, l.addChange(ctx, name, expected, author, content, note, &added)); err != nil {
 		return Version{}, err
 	}
-	var added Version
-	err = l.mutate(ctx, func(root *os.Root) error {
-		rec, loadErr := loadRecord(root, name)
-		if loadErr != nil {
-			return loadErr
+	return added, nil
+}
+
+func (l *Library) addChange(ctx context.Context, name string, expected int, author Author, content fs.FS, note string, added *Version) func(root *os.Root) error {
+	return func(root *os.Root) error {
+		rec, err := loadRecord(root, name)
+		if err != nil {
+			return err
 		}
 		if rec.Source == SourcePlugin {
 			return fmt.Errorf("%s: %w", name, ErrReadOnly)
@@ -140,24 +146,23 @@ func (l *Library) AddVersion(ctx context.Context, name string, expected int, aut
 		if expected != current.Number {
 			return &VersionMovedError{Skill: name, Expected: expected, Current: current.Number}
 		}
-		if ins.digest == current.Digest {
-			return ErrSameContent
-		}
 		number := current.Number + 1
-		if writeErr := writeVersion(root, name, number, content, ins); writeErr != nil {
-			return writeErr
+		ins, err := writeVersion(ctx, root, name, number, content, func(ins inspection) error {
+			if ins.digest == current.Digest {
+				return ErrSameContent
+			}
+			return nil
+		})
+		if err != nil {
+			return err
 		}
-		added = l.newVersion(number, author, ins.digest, note, 0)
-		rec.Versions = append(rec.Versions, added)
+		*added = l.newVersion(number, author, ins.digest, note, 0)
+		rec.Versions = append(rec.Versions, *added)
 		return writeRecord(root, rec)
-	})
-	if err != nil {
-		return Version{}, err
 	}
-	return added, nil
 }
 
-// Revert makes a new current version whose content is version number version, and records that number as its origin. It follows the same refusals as AddVersion.
+// Revert makes a new current version whose content is version number version, and records that number as its origin. It follows the same refusals as AddVersion, and refuses a stored version whose content no longer matches the digest its record holds.
 func (l *Library) Revert(ctx context.Context, name string, version, expected int, author Author, note string) (Version, error) {
 	if err := checkName(name); err != nil {
 		return Version{}, err
@@ -166,38 +171,63 @@ func (l *Library) Revert(ctx context.Context, name string, version, expected int
 		return Version{}, err
 	}
 	var added Version
-	err := l.mutate(ctx, func(root *os.Root) error {
-		rec, loadErr := loadRecord(root, name)
-		if loadErr != nil {
-			return loadErr
-		}
-		if rec.Source == SourcePlugin {
-			return fmt.Errorf("%s: %w", name, ErrReadOnly)
-		}
-		current := rec.current()
-		if expected != current.Number {
-			return &VersionMovedError{Skill: name, Expected: expected, Current: current.Number}
-		}
-		origin, ok := rec.version(version)
-		if !ok {
-			return fmt.Errorf("%s version %d: %w", name, version, ErrUnknownVersion)
-		}
-		if origin.Digest == current.Digest {
-			return ErrSameContent
-		}
-		number := current.Number + 1
-		ins, err := copyVersion(root, name, version, number)
-		if err != nil {
-			return err
-		}
-		added = l.newVersion(number, author, ins.digest, note, version)
-		rec.Versions = append(rec.Versions, added)
-		return writeRecord(root, rec)
-	})
-	if err != nil {
+	if err := l.mutate(ctx, l.revertChange(ctx, name, version, expected, author, note, &added)); err != nil {
 		return Version{}, err
 	}
 	return added, nil
+}
+
+func (l *Library) revertChange(ctx context.Context, name string, version, expected int, author Author, note string, added *Version) func(root *os.Root) error {
+	return func(root *os.Root) error {
+		rec, err := loadRecord(root, name)
+		if err != nil {
+			return err
+		}
+		origin, err := revertOrigin(rec, name, version, expected)
+		if err != nil {
+			return err
+		}
+		number := rec.current().Number + 1
+		ins, err := writeRevert(ctx, root, name, version, number, origin)
+		if err != nil {
+			return err
+		}
+		*added = l.newVersion(number, author, ins.digest, note, version)
+		rec.Versions = append(rec.Versions, *added)
+		return writeRecord(root, rec)
+	}
+}
+
+func revertOrigin(rec record, name string, version, expected int) (Version, error) {
+	if rec.Source == SourcePlugin {
+		return Version{}, fmt.Errorf("%s: %w", name, ErrReadOnly)
+	}
+	current := rec.current()
+	if expected != current.Number {
+		return Version{}, &VersionMovedError{Skill: name, Expected: expected, Current: current.Number}
+	}
+	origin, ok := rec.version(version)
+	if !ok {
+		return Version{}, fmt.Errorf("%s version %d: %w", name, version, ErrUnknownVersion)
+	}
+	if origin.Digest == current.Digest {
+		return Version{}, ErrSameContent
+	}
+	return origin, nil
+}
+
+func writeRevert(ctx context.Context, root *os.Root, name string, version, number int, origin Version) (inspection, error) {
+	source, err := openVersion(root, name, version)
+	if err != nil {
+		return inspection{}, err
+	}
+	ins, err := writeVersion(ctx, root, name, number, source.FS(), func(ins inspection) error {
+		if ins.digest != origin.Digest {
+			return &CorruptError{Skill: name, Err: fmt.Errorf("version %d: %w", version, ErrDigestMismatch)}
+		}
+		return nil
+	})
+	return ins, errors.Join(err, source.Close())
 }
 
 // OpenVersion opens the content of version number of the skill read-only, until its Close.
@@ -215,7 +245,7 @@ func (l *Library) OpenVersion(name string, number int) (*Content, error) {
 			return fmt.Errorf("%s version %d: %w", name, number, ErrUnknownVersion)
 		}
 		var openErr error
-		content, openErr = root.OpenRoot(versionPath(name, number))
+		content, openErr = openVersion(root, name, number)
 		return openErr
 	})
 	if errors.Is(err, fs.ErrNotExist) {
@@ -225,6 +255,10 @@ func (l *Library) OpenVersion(name string, number int) (*Content, error) {
 		return nil, err
 	}
 	return &Content{root: content}, nil
+}
+
+func acceptAny(inspection) error {
+	return nil
 }
 
 func (l *Library) newVersion(number int, author Author, digest, note string, origin int) Version {

@@ -3,6 +3,8 @@ package skilllibrary
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 // Author is the person who wrote a version; the zero value is refused wherever a version is written.
@@ -78,16 +80,6 @@ func ParseOwnerKind(text string) (OwnerKind, error) {
 	return 0, ErrInvalidOwner
 }
 
-// Visibility says who can see a skill.
-type Visibility uint8
-
-// The visibilities of a skill.
-const (
-	VisibilityPrivate Visibility = iota + 1
-	VisibilityProject
-	VisibilityOrg
-)
-
 // Owner names the person, project or organisation a skill belongs to.
 type Owner struct {
 	kind OwnerKind
@@ -113,16 +105,16 @@ func (o Owner) ID() string {
 }
 
 // Visibility returns who can see a skill of this owner.
-func (o Owner) Visibility() Visibility {
+func (o Owner) Visibility() state.Visibility {
 	switch o.kind {
 	case OwnerProject:
-		return VisibilityProject
+		return state.VisibilityProject
 	case OwnerOrg:
-		return VisibilityOrg
+		return state.VisibilityOrg
 	case OwnerPerson:
-		return VisibilityPrivate
+		return state.VisibilityPrivate
 	}
-	return VisibilityPrivate
+	return state.VisibilityPrivate
 }
 
 type ownerJSON struct {

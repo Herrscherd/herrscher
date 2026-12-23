@@ -43,6 +43,16 @@ func (l *Library) mutate(ctx context.Context, change func(root *os.Root) error) 
 }
 
 func loadRecord(root *os.Root, name string) (record, error) {
+	info, err := root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return record{}, fmt.Errorf("%s: %w", name, ErrUnknownSkill)
+	}
+	if err != nil {
+		return record{}, err
+	}
+	if info.Mode()&fs.ModeSymlink != 0 {
+		return record{}, &CorruptError{Skill: name, Err: ErrSymlink}
+	}
 	payload, err := root.ReadFile(path.Join(name, recordFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return record{}, fmt.Errorf("%s: %w", name, ErrUnknownSkill)
@@ -65,13 +75,5 @@ func writeRecord(root *os.Root, rec record) error {
 	if err != nil {
 		return err
 	}
-	return writeFileIn(root, path.Join(rec.Name, recordFile), append(payload, '\n'), fileMode)
-}
-
-func writeFileIn(root *os.Root, rel string, payload []byte, mode os.FileMode) error {
-	dir, err := root.OpenRoot(path.Dir(rel))
-	if err != nil {
-		return err
-	}
-	return errors.Join(atomicfile.WriteIn(dir, path.Base(rel), payload, mode), dir.Close())
+	return atomicfile.WriteIn(root, path.Join(rec.Name, recordFile), append(payload, '\n'), fileMode)
 }

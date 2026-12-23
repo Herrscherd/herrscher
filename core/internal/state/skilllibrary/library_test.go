@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,6 +14,9 @@ import (
 	"testing"
 	"testing/fstest"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 func testClock() time.Time {
@@ -93,9 +97,9 @@ func recordBytes(t *testing.T, dir string) string {
 
 func TestOpenTouchesNoDisk(t *testing.T) {
 	lib, dir := openTemp(t)
-	skills, err := lib.List()
-	if err != nil || len(skills) != 0 {
-		t.Fatalf("List on a missing library = %v, %v; want none", skills, err)
+	listed, err := lib.List()
+	if err != nil || len(listed) != 0 {
+		t.Fatalf("List on a missing library = %v, %v; want none", listed, err)
 	}
 	if _, err := lib.Get("demo"); !errors.Is(err, ErrUnknownSkill) {
 		t.Fatalf("Get on a missing library = %v; want ErrUnknownSkill", err)
@@ -116,7 +120,7 @@ func TestCreateThenReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name() != "demo" || got.Owner().Visibility() != VisibilityPrivate || got.Source() != SourceCreated {
+	if got.Name() != "demo" || got.Owner().Visibility() != state.VisibilityPrivate || got.Source() != SourceCreated {
 		t.Fatalf("Get = %+v; want the created skill", got)
 	}
 	current := got.Current()
@@ -400,15 +404,15 @@ func TestBoundsRefuseOversizedContent(t *testing.T) {
 	ctx := context.Background()
 	by := mustAuthor(t)
 	tooManyFiles := fstest.MapFS{"SKILL.md": {Data: []byte("x")}}
-	for i := range maxFiles {
+	for i := range skills.MaxSkillFiles {
 		tooManyFiles[fmt.Sprintf("f%03d.md", i)] = &fstest.MapFile{Data: []byte("x")}
 	}
 	oversizedFile := fstest.MapFS{
-		"SKILL.md": {Data: make([]byte, maxFileBytes+1)},
+		"SKILL.md": {Data: make([]byte, skills.MaxSkillFileBytes+1)},
 	}
-	oversizedTotal := fstest.MapFS{"SKILL.md": {Data: make([]byte, maxFileBytes)}}
-	for i := range 16 {
-		oversizedTotal[fmt.Sprintf("part%02d.bin", i)] = &fstest.MapFile{Data: make([]byte, maxFileBytes)}
+	oversizedTotal := fstest.MapFS{"SKILL.md": {Data: make([]byte, skills.MaxSkillFileBytes)}}
+	for i := range 5 {
+		oversizedTotal[fmt.Sprintf("part%02d.bin", i)] = &fstest.MapFile{Data: make([]byte, skills.MaxSkillFileBytes)}
 	}
 	cases := map[string]fstest.MapFS{
 		"files": tooManyFiles,
@@ -453,25 +457,54 @@ func TestFileModesArePrivate(t *testing.T) {
 }
 
 func TestPluginSkillIsReadOnly(t *testing.T) {
-	lib, _ := openTemp(t)
+	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	spec := Spec{Name: "from-plugin", Owner: mustOwner(t, OwnerOrg, "acme"), Source: SourcePlugin}
-	if _, err := lib.Create(ctx, spec, by, body("v1"), ""); err != nil {
+	if _, err := lib.Create(ctx, personSpec(t, "from-plugin"), by, body("v1"), ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := lib.AddVersion(ctx, "from-plugin", 1, by, body("v2"), ""); !errors.Is(err, ErrReadOnly) {
-		t.Fatalf("AddVersion on a plugin skill = %v; want ErrReadOnly", err)
+	if _, err := lib.AddVersion(ctx, "from-plugin", 1, by, body("v2"), ""); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := lib.Revert(ctx, "from-plugin", 1, 1, by, ""); !errors.Is(err, ErrReadOnly) {
+	setSource(t, dir, "from-plugin", SourcePlugin)
+	if _, err := lib.Revert(ctx, "from-plugin", 1, 2, by, ""); !errors.Is(err, ErrReadOnly) {
 		t.Fatalf("Revert on a plugin skill = %v; want ErrReadOnly", err)
+	}
+	if _, err := lib.AddVersion(ctx, "from-plugin", 2, by, body("v3"), ""); !errors.Is(err, ErrReadOnly) {
+		t.Fatalf("AddVersion on a plugin skill = %v; want ErrReadOnly", err)
 	}
 	skill, err := lib.Get("from-plugin")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(skill.Versions()) != 1 {
+	if len(skill.Versions()) != 2 {
 		t.Fatalf("a plugin skill gained versions: %d", len(skill.Versions()))
+	}
+}
+
+func closeWhenDone(t *testing.T, c io.Closer) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func setSource(t *testing.T, dir, name string, source Source) {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeWhenDone(t, root)
+	rec, err := loadRecord(root, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec.Source = source
+	if err := writeRecord(root, rec); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -521,15 +554,15 @@ func TestContentNeedsSkillFile(t *testing.T) {
 }
 
 func TestOwnerVisibilityFollowsKind(t *testing.T) {
-	cases := map[OwnerKind]Visibility{
-		OwnerPerson:  VisibilityPrivate,
-		OwnerProject: VisibilityProject,
-		OwnerOrg:     VisibilityOrg,
+	cases := map[OwnerKind]state.Visibility{
+		OwnerPerson:  state.VisibilityPrivate,
+		OwnerProject: state.VisibilityProject,
+		OwnerOrg:     state.VisibilityOrg,
 	}
 	for kind, want := range cases {
 		owner := mustOwner(t, kind, "id")
 		if got := owner.Visibility(); got != want {
-			t.Fatalf("owner kind %d has visibility %d; want %d", kind, got, want)
+			t.Fatalf("owner kind %d has visibility %q; want %q", kind, got, want)
 		}
 	}
 	if _, err := NewOwner(0, "id"); !errors.Is(err, ErrInvalidOwner) {
@@ -555,11 +588,11 @@ func TestListReturnsSkillsByName(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	skills, err := lib.List()
+	listed, err := lib.List()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(skills) != 2 || skills[0].Name() != "alpha" || skills[1].Name() != "zeta" {
-		t.Fatalf("List = %v; want alpha then zeta", skills)
+	if len(listed) != 2 || listed[0].Name() != "alpha" || listed[1].Name() != "zeta" {
+		t.Fatalf("List = %v; want alpha then zeta", listed)
 	}
 }

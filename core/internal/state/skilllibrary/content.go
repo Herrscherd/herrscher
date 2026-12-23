@@ -1,26 +1,28 @@
 package skilllibrary
 
 import (
-	"crypto/rand"
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 
 	"github.com/Herrscherd/herrscher/core/skills"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const (
-	maxFiles      = 200
-	maxFileBytes  = 256 << 10
-	maxTotalBytes = 4 << 20
 	skillMarkdown = "SKILL.md"
 	versionsDir   = "versions"
 	contentDir    = "content"
 	scratchPrefix = ".staging-"
+	ownerExecBit  = 0o100
+	execFileMode  = fs.FileMode(0o700)
 )
 
 type inspection struct {
@@ -28,127 +30,144 @@ type inspection struct {
 	digest string
 }
 
-func inspect(content fs.FS) (inspection, error) {
-	var files []string
-	var total int64
-	err := fs.WalkDir(content, ".", func(name string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		size, err := regularFileSize(name, entry)
-		if err != nil {
-			return err
-		}
-		total += size
-		if total > maxTotalBytes {
-			return &LimitError{Measure: "the total size", Limit: maxTotalBytes}
-		}
-		files = append(files, name)
-		if len(files) > maxFiles {
-			return &LimitError{Measure: "the number of files", Limit: maxFiles}
-		}
-		return nil
-	})
-	if err != nil {
-		return inspection{}, err
-	}
-	if !slices.Contains(files, skillMarkdown) {
-		return inspection{}, ErrNoSkillFile
-	}
-	digest, err := skills.TreeDigest(content, ".")
-	if err != nil {
-		return inspection{}, err
-	}
-	return inspection{files: files, digest: digest}, nil
-}
-
-func regularFileSize(name string, entry fs.DirEntry) (int64, error) {
-	if entry.Type()&fs.ModeSymlink != 0 {
-		return 0, fmt.Errorf("%s: %w", name, ErrSymlink)
-	}
-	if !entry.Type().IsRegular() {
-		return 0, fmt.Errorf("%s: %w", name, ErrNotRegular)
-	}
-	info, err := entry.Info()
-	if err != nil {
-		return 0, err
-	}
-	if info.Size() > maxFileBytes {
-		return 0, &LimitError{Measure: "the size of one file", Limit: maxFileBytes}
-	}
-	return info.Size(), nil
-}
-
 func versionPath(name string, number int) string {
 	return path.Join(name, versionsDir, strconv.Itoa(number))
 }
 
-func writeVersion(root *os.Root, name string, number int, content fs.FS, ins inspection) error {
-	scratch, err := makeStaging(root, path.Join(name, versionsDir))
+func writeVersion(ctx context.Context, root *os.Root, name string, number int, src fs.FS, accept func(inspection) error) (inspection, error) {
+	scratch, cleanup, err := atomicfile.MakeScratchInContext(ctx, root, path.Join(name, versionsDir), scratchPrefix)
 	if err != nil {
-		return err
+		return inspection{}, err
 	}
-	return errors.Join(stageVersion(root, scratch, name, number, content, ins), root.RemoveAll(scratch))
-}
-
-func stageVersion(root *os.Root, scratch, name string, number int, content fs.FS, ins inspection) error {
-	staging, err := root.OpenRoot(scratch)
+	defer cleanup()
+	staged := path.Join(name, versionsDir, filepath.Base(scratch), contentDir)
+	if mkErr := root.Mkdir(staged, dirMode); mkErr != nil {
+		return inspection{}, mkErr
+	}
+	ins, err := copyVersionFiles(root, staged, src)
 	if err != nil {
-		return err
+		return inspection{}, err
 	}
-	if err := errors.Join(copyFiles(staging, content, ins.files), staging.Close()); err != nil {
-		return err
+	if err := accept(ins); err != nil {
+		return inspection{}, err
 	}
 	if err := root.RemoveAll(versionPath(name, number)); err != nil {
-		return err
+		return inspection{}, err
 	}
-	return root.Rename(path.Join(scratch, contentDir), versionPath(name, number))
+	if err := root.Rename(staged, versionPath(name, number)); err != nil {
+		return inspection{}, err
+	}
+	return ins, nil
 }
 
-func makeStaging(root *os.Root, stage string) (string, error) {
-	if err := root.MkdirAll(stage, dirMode); err != nil {
-		return "", err
+func copyVersionFiles(root *os.Root, staged string, src fs.FS) (inspection, error) {
+	dst, err := root.OpenRoot(staged)
+	if err != nil {
+		return inspection{}, err
 	}
-	scratch := path.Join(stage, scratchPrefix+rand.Text())
-	if err := root.Mkdir(scratch, dirMode); err != nil {
-		return "", err
-	}
-	return scratch, nil
+	ins, err := copyFiles(dst, src)
+	return ins, errors.Join(err, dst.Close())
 }
 
-func copyFiles(dst *os.Root, content fs.FS, files []string) error {
-	for _, rel := range files {
-		payload, err := fs.ReadFile(content, rel)
+func copyFiles(dst *os.Root, src fs.FS) (inspection, error) {
+	var ins inspection
+	var total int64
+	err := fs.WalkDir(src, ".", func(name string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() {
+			return walkErr
+		}
+		if err := checkRegular(name, entry); err != nil {
+			return err
+		}
+		info, err := entry.Info()
 		if err != nil {
 			return err
 		}
-		if len(payload) > maxFileBytes {
-			return &LimitError{Measure: "the size of one file", Limit: maxFileBytes}
+		ins.files = append(ins.files, name)
+		if len(ins.files) > skills.MaxSkillFiles {
+			return &LimitError{Measure: "the number of files", Limit: skills.MaxSkillFiles}
 		}
-		target := path.Join(contentDir, rel)
-		if err := dst.MkdirAll(path.Dir(target), dirMode); err != nil {
-			return err
-		}
-		if err := writeFileIn(dst, target, payload, fileMode); err != nil {
-			return err
-		}
+		size, err := copyOneFile(dst, src, name, storedMode(info.Mode()), skills.MaxSkillBytes-total)
+		total += size
+		return err
+	})
+	if err != nil {
+		return inspection{}, err
+	}
+	if !slices.Contains(ins.files, skillMarkdown) {
+		return inspection{}, ErrNoSkillFile
+	}
+	digest, err := skills.TreeDigest(dst.FS(), ".")
+	if err != nil {
+		return inspection{}, err
+	}
+	ins.digest = digest
+	return ins, nil
+}
+
+func checkRegular(name string, entry fs.DirEntry) error {
+	if entry.Type()&fs.ModeSymlink != 0 {
+		return fmt.Errorf("%s: %w", name, ErrSymlink)
+	}
+	if !entry.Type().IsRegular() {
+		return fmt.Errorf("%s: %w", name, ErrNotRegular)
 	}
 	return nil
 }
 
-func copyVersion(root *os.Root, name string, from, number int) (inspection, error) {
-	source, err := root.OpenRoot(versionPath(name, from))
+func storedMode(mode fs.FileMode) fs.FileMode {
+	if mode&ownerExecBit != 0 {
+		return execFileMode
+	}
+	return fileMode
+}
+
+func copyOneFile(dst *os.Root, src fs.FS, name string, mode fs.FileMode, room int64) (int64, error) {
+	payload, err := readBounded(src, name, min(skills.MaxSkillFileBytes, room))
 	if err != nil {
-		return inspection{}, err
+		return 0, err
 	}
-	ins, err := inspect(source.FS())
+	size := int64(len(payload))
+	if size > skills.MaxSkillFileBytes {
+		return 0, &LimitError{Measure: "the size of one file", Limit: skills.MaxSkillFileBytes}
+	}
+	if size > room {
+		return 0, &LimitError{Measure: "the total size", Limit: skills.MaxSkillBytes}
+	}
+	return size, writeNewFile(dst, name, payload, mode)
+}
+
+func readBounded(src fs.FS, name string, limit int64) ([]byte, error) {
+	file, err := src.Open(name)
 	if err != nil {
-		return inspection{}, errors.Join(err, source.Close())
+		return nil, err
 	}
-	if err := writeVersion(root, name, number, source.FS(), ins); err != nil {
-		return inspection{}, errors.Join(err, source.Close())
+	payload, readErr := io.ReadAll(io.LimitReader(file, limit+1))
+	return payload, errors.Join(readErr, file.Close())
+}
+
+func writeNewFile(dst *os.Root, name string, payload []byte, mode fs.FileMode) error {
+	if err := dst.MkdirAll(path.Dir(name), dirMode); err != nil {
+		return err
 	}
-	return ins, source.Close()
+	file, err := dst.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(payload)
+	return errors.Join(err, file.Close())
+}
+
+func openVersion(root *os.Root, name string, number int) (*os.Root, error) {
+	dir, err := root.OpenRoot(versionPath(name, number))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, missingVersion(name, number)
+	}
+	return dir, err
+}
+
+func missingVersion(name string, number int) error {
+	return &CorruptError{Skill: name, Err: fmt.Errorf("version %d: %w", number, ErrMissingVersion)}
 }
 
 // Content is the read-only file tree of one version, valid until Close is called.

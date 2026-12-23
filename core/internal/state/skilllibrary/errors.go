@@ -19,6 +19,8 @@ var (
 	ErrNoSkillFile    = errors.New("the content has no SKILL.md at its root")
 	ErrSymlink        = errors.New("a symbolic link is not allowed in skill content")
 	ErrNotRegular     = errors.New("only regular files are allowed in skill content")
+	ErrMissingVersion = errors.New("a version recorded in skill.json is missing from the library")
+	ErrDigestMismatch = errors.New("a stored version no longer matches the digest its record holds")
 	errRecordShape    = errors.New("skill.json does not describe its directory")
 )
 

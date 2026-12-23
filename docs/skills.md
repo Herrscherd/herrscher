@@ -243,11 +243,19 @@ skill-library/
 no record lists is an interrupted write: it is ignored and replaced by the next write of that
 version. A record that cannot be read is reported and never overwritten.
 
-Directories are created `0700` and files `0600`. Content is bounded to 200 files, 256 KiB per
-file and 4 MiB in total; symbolic links and non-regular files are refused, and `SKILL.md` must
-sit at the root of the content. Each version carries its author, its creation time, the digest
-of its content, an optional note, and, for a revert, the version it restores (`origin`).
-Versions are never changed: a revert adds a new version.
+Directories are created `0700`. A file keeps mode `0700` when its owner can execute it and
+`0600` otherwise. Content is bounded to 256 files (`skills.MaxSkillFiles`), 1 MiB per file
+(`skills.MaxSkillFileBytes`) and 4 MiB in total (`skills.MaxSkillBytes`), counted on the bytes
+actually read, never on the size a file announces. Symbolic links and non-regular files are
+refused, and `SKILL.md` must sit at the root of the content. Each version carries its author,
+its creation time, the digest of its content, an optional note, and, for a revert, the version
+it restores (`origin`). Versions are never changed: a revert adds a new version, and a revert
+whose stored content no longer matches the digest of its record is refused.
+
+The digest covers the names and bytes of the files, not their modes: a change of the execute
+bit alone makes no version. Read-only is a rule of the code: the library refuses to write a
+plugin skill, but the directories themselves are not protected from another process. Empty
+directories are not kept.
 
 ## Related
 

@@ -41,7 +41,7 @@ func scheduleFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, l
 			Param("cron", clitext.CmdParamScheduleAddCron, false).
 			Param("task", clitext.CmdParamScheduleAddTask, true).
 			Param("grace", clitext.CmdParamScheduleAddGrace, false),
-		contracts.Leaf(name("list"), contracts.EffectRead, scheduleListRun(messages, cliMessages, lang, store)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
+		contracts.Leaf(name("list"), contracts.EffectRead, scheduleListRun(messages, cliMessages, lang, store)).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
 		contracts.Leaf(name("rm"), contracts.EffectWrite, scheduleRmRun(cliMessages, lang, store)).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleName, true),
 		contracts.Leaf(name("pause"), contracts.EffectWrite, schedulePauseRun(messages, cliMessages, lang, store, true)).Access(scheduleResource).

@@ -138,5 +138,5 @@ func whoamiNode(cliMessages *clitext.Messages, lang languageSource, store *state
 	}
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		return cli.Data(whoamiDaemonOut(ctx, cliMessages, lang(), in.JSON, store))
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads), nil
+	}).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionReads), nil
 }

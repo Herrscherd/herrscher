@@ -24,7 +24,7 @@ func healthNode(source *healthSource) (contracts.LeafNode, error) {
 		}
 		raw, encodeErr := health.Encode(snapshot)
 		return cli.Data(string(raw), encodeErr)
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
+	}).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
 		Param(healthParamDeep, clitext.CmdHelpHealthDeep, false).
 		Param(healthParamOrigin, clitext.CmdHelpHealthRepo, false).
 		Param(healthParamWatch, clitext.CmdHelpHealthWatch, false), nil

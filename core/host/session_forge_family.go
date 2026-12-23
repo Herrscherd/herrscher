@@ -139,7 +139,7 @@ func (p sessionPRs) fileLeaf(name func(string) contracts.Name) contracts.LeafNod
 }
 
 func (p sessionPRs) issueListLeaf(name func(string) contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name(verbIssueList), contracts.EffectRead, p.listIssues).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer).SessionParam(paramName).
+	return contracts.Leaf(name(verbIssueList), contracts.EffectRead, p.listIssues).Core(true).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionIssueName, true).
 		ValueParam(paramState, clitext.CmdParamSessionIssueState, false).
 		ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false).
@@ -147,7 +147,7 @@ func (p sessionPRs) issueListLeaf(name func(string) contracts.Name) contracts.Le
 }
 
 func (p sessionPRs) issueShowLeaf(name func(string) contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name(verbIssueShow), contracts.EffectRead, p.showIssue).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer).SessionParam(paramName).
+	return contracts.Leaf(name(verbIssueShow), contracts.EffectRead, p.showIssue).Core(true).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionIssueName, true).
 		ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true)
 }

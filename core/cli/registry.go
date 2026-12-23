@@ -594,7 +594,12 @@ func (r *Registry) Specs(lang i18n.Language) ([]contracts.Spec, error) {
 func (r *Registry) treeTools() map[string]bool {
 	tools := make(map[string]bool)
 	for _, spec := range r.tree.Specs() {
-		if spec.Tool {
+		leaf, rest, ok := r.tree.Lookup(spec.Path)
+		if !ok || len(rest) > 0 {
+			continue
+		}
+		facts := leaf.Facts()
+		if facts.Tool || facts.Core {
 			tools[key(spec.Path)] = true
 		}
 	}

@@ -568,6 +568,25 @@ func TestAPluginVerbDeclaredAdminIsRefusedToSessionsWhateverItsName(t *testing.T
 	}
 }
 
+func TestAPluginAdminVerbOnItsMountedRuleIsNeverForSessions(t *testing.T) {
+	rule := Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks, Level: contracts.LevelWrite}
+	r := Request{Principal: SessionPrincipal("revue"), Path: []string{"fakeplug", "wipe"}, Contributed: true, Access: &contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelAdmin}, Rule: rule}
+	for _, role := range []Holder{Agent(), Steward()} {
+		ok, why := Decide(r, role)
+		if ok || why.Kind != RefusalNeverForSession {
+			t.Fatalf("%s: ok=%v refusal=%+v, want the plugin admin verb refused as never for sessions", role, ok, why)
+		}
+		if Escalable(r, role) {
+			t.Fatalf("%s may put a plugin admin verb to the operator", role)
+		}
+	}
+	for _, role := range []Holder{Human(RoleOwner), Human(RoleOperator)} {
+		if ok, why := Decide(r, role); !ok {
+			t.Fatalf("%s refused a plugin admin verb: %+v", role, why)
+		}
+	}
+}
+
 func declaredAt(resource contracts.Resource, level contracts.Level) *contracts.Access {
 	return &contracts.Access{Resource: resource, Level: level}
 }

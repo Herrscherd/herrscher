@@ -132,6 +132,54 @@ func authorizeUndeclaredPin(t *testing.T, rig connRig, principal, role string) e
 	return err
 }
 
+func newMountedPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs) {
+	t.Helper()
+	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy, map[string]bool{"chat": true})
+	verbs := &chatVerbs{}
+	post := contracts.Leaf(mustName(t, "post"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+		verbs.posts.Add(1)
+		return contracts.DataResult("posted"), nil
+	}).Access(contracts.ResourceConnection)
+	gateway := declaredVerbsGateway{kind: "chat", cmds: []contracts.Command{contracts.Group(mustName(t, "channel"), post)}}
+	families, err := CollectCommands([]contracts.GatewaySet{{Gateway: gateway}})
+	if err != nil {
+		t.Fatalf("collect: %v", err)
+	}
+	for _, family := range families {
+		if err := rig.hub.reg.Mount(contracts.PluginRoot(), family.Node); err != nil {
+			t.Fatalf("mount: %v", err)
+		}
+	}
+	return rig, verbs
+}
+
+func TestAMountedPluginWriteIsPutToTheOperatorUnderAskAndRunsUnderAllow(t *testing.T) {
+	t.Run("ask", func(t *testing.T) {
+		rig, verbs := newMountedPluginWritesRig(t, pluginWritesAsk)
+		done := rig.dispatchAsync(t, []string{"chat", "channel", "post"})
+		pending := onlyPending(t, rig.approvals)
+		if pending.Tool != approval.VerbTool || pending.Subject != "chat channel post" {
+			t.Fatalf("pending = %+v, want the mounted plugin write asked to the operator", pending)
+		}
+		answerApproval(rig.approvals, pending.ID, approval.Deny)
+		if err := <-done; err == nil {
+			t.Fatal("a refused mounted plugin write ran")
+		}
+		if verbs.posts.Load() != 0 {
+			t.Fatalf("posts = %d, want none after the refusal", verbs.posts.Load())
+		}
+	})
+	t.Run("allow", func(t *testing.T) {
+		rig, verbs := newMountedPluginWritesRig(t, pluginWritesAllow)
+		if out, err := rig.dispatch(t, "chat", "channel", "post"); err != nil || out != "posted" {
+			t.Fatalf("post = %q, %v, want it run at once", out, err)
+		}
+		if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 || verbs.posts.Load() != 1 {
+			t.Fatalf("pending %+v, posts %d, want the mounted write run without a question", pending, verbs.posts.Load())
+		}
+	})
+}
+
 func TestUnderAskARuleLetsThePluginWriteThrough(t *testing.T) {
 	rig, verbs := newPluginWritesRig(t, pluginWritesAsk)
 	if err := rig.store.AddApprovalRule("allow Herrscher(chat channel post *)"); err != nil {
@@ -148,35 +196,43 @@ func TestUnderAskARuleLetsThePluginWriteThrough(t *testing.T) {
 func TestAPluginAdminVerbIsNeverPutToTheOperatorForASession(t *testing.T) {
 	for _, policy := range []pluginWrites{pluginWritesAsk, pluginWritesAllow} {
 		for _, steward := range []bool{false, true} {
-			holder := "agent"
-			if steward {
-				holder = "steward"
-			}
-			t.Run(policy.String()+" "+holder, func(t *testing.T) {
-				rig, verbs := newPluginWritesRig(t, policy)
-				wipe := mustCmd(contracts.New("chat", "channel", "wipe").Access(contracts.ResourceConnection, contracts.LevelAdmin).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-					verbs.posts.Add(1)
-					return contracts.DataResult("wiped"), nil
-				}))
-				if err := registerVerbs(rig.hub.reg, wipe); err != nil {
-					t.Fatal(err)
-				}
-				if steward {
-					if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
-						t.Fatal(err)
-					}
-				}
-				if err := <-rig.dispatchAsync(t, []string{"chat", "channel", "wipe"}); err == nil {
-					t.Fatal("a session ran a plugin verb declared admin")
-				}
-				if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
-					t.Fatalf("pending %+v, want no question put to the operator for an admin plugin verb", pending)
-				}
-				if verbs.posts.Load() != 0 {
-					t.Fatalf("runs = %d, want the admin plugin verb never run", verbs.posts.Load())
-				}
+			t.Run(adminHolderCase(policy, steward), func(t *testing.T) {
+				assertAdminPluginVerbRefused(t, policy, steward)
 			})
 		}
+	}
+}
+
+func adminHolderCase(policy pluginWrites, steward bool) string {
+	holder := "agent"
+	if steward {
+		holder = "steward"
+	}
+	return policy.String() + " " + holder
+}
+
+func assertAdminPluginVerbRefused(t *testing.T, policy pluginWrites, steward bool) {
+	rig, verbs := newPluginWritesRig(t, policy)
+	wipe := mustCmd(contracts.New("chat", "channel", "wipe").Access(contracts.ResourceConnection, contracts.LevelAdmin).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
+		verbs.posts.Add(1)
+		return contracts.DataResult("wiped"), nil
+	}))
+	if err := registerVerbs(rig.hub.reg, wipe); err != nil {
+		t.Fatal(err)
+	}
+	if steward {
+		if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := <-rig.dispatchAsync(t, []string{"chat", "channel", "wipe"}); err == nil {
+		t.Fatal("a session ran a plugin verb declared admin")
+	}
+	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+		t.Fatalf("pending %+v, want no question put to the operator for an admin plugin verb", pending)
+	}
+	if verbs.posts.Load() != 0 {
+		t.Fatalf("runs = %d, want the admin plugin verb never run", verbs.posts.Load())
 	}
 }
 

@@ -71,7 +71,7 @@ func pluginWriteRule() authz.Rule {
 }
 
 func withPluginWrites(verb authz.Verb, asks askPluginWrites) authz.Verb {
-	if !verb.Rule.Mounted && asks(verb.Path) {
+	if (!verb.Rule.Mounted || verb.Contributed) && asks(verb.Path) {
 		verb.Rule = pluginWriteRule()
 	}
 	return verb

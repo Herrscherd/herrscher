@@ -3,15 +3,16 @@ package host
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -56,7 +57,7 @@ func applyUserBudget(agents *agent.Store) {
 	}
 }
 
-func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, extra []contracts.Cmd) (*connectorHost, askPluginWrites, error) {
+func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, extra []ContributedFamily) (*connectorHost, askPluginWrites, error) {
 	hosted, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
 	if err != nil {
 		return nil, nil, err
@@ -65,7 +66,7 @@ func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, 
 	return hosted, asks, mountRoleFamily(reg, roleFamily{cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, reg: reg, asks: asks})
 }
 
-func pluginWritesAsked(options Options, extra []contracts.Cmd, reg *cli.Registry) askPluginWrites {
+func pluginWritesAsked(options Options, extra []ContributedFamily, reg *cli.Registry) askPluginWrites {
 	kinds := contributedKinds(extra)
 	return asksPluginWrites(options.pluginWrites, func(family string) bool { return kinds[family] }, reg.ReadOnly)
 }
@@ -167,7 +168,7 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	return mountNative(reg, worktreeNode, projectNode, setNode, serviceNode, agentNode, forgeNode)
 }
 
-func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
+func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
 	options = withOperatorLanguage(options)
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.cliMessages, instID)
@@ -194,17 +195,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
-	managerCmds, err := hdl.Commands()
+	err := mountManagerCommands(reg, hdl)
 	if err != nil {
 		return hostDeps{}, err
-	}
-	{
-		var verbs cli.Declared
-		verbs.Extend(managerCmds)
-		err = verbs.AddTo(reg)
-		if err != nil {
-			return hostDeps{}, err
-		}
 	}
 	lot, err := addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings))
 	if err != nil {
@@ -252,21 +245,24 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	memoryVerbs := contracts.Default.MemoryVerbs()
 	hosted, asks, err := addHostedVerbs(reg, sessions, options, hostState, partDir, notices, extra)
 	if err != nil {
 		return hostDeps{}, err
 	}
-	err = admitPluginVerbs(addPluginMemoryVerbs(reg, sessions.messages, memoryVerbs), options, sessions)
+	err = admitPluginVerbs(options.ContributedRefusals, options, sessions)
 	if err != nil {
 		return hostDeps{}, err
 	}
-	contributed, claimedErr := setAsideConnectorKinds(sessions.messages, extra, hosted.familyNames())
+	err = admitPluginVerbs(mountPluginMemoryCommands(reg, sessions.messages, contracts.Default.Plugins()), options, sessions)
+	if err != nil {
+		return hostDeps{}, err
+	}
+	families, claimedErr := setAsideConnectorFamilies(sessions.messages, extra, hosted.familyNames())
 	err = admitPluginVerbs(claimedErr, options, sessions)
 	if err != nil {
 		return hostDeps{}, err
 	}
-	err = admitPluginVerbs(addContributedVerbs(sessions.messages, reg, contributed, nil), options, sessions)
+	err = admitPluginVerbs(mountContributedFamilies(sessions.messages, reg, families), options, sessions)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -317,42 +313,36 @@ func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Opti
 	return mountOrgFamily(reg, orgFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, relay: &sessions.relay, usage: options.usage})
 }
 
-func addContributedVerbs(messages *hostMessages, reg *cli.Registry, cmds []contracts.Cmd, openFamilies map[string]bool) error {
-	families := reg.Families()
+func mountContributedFamilies(messages *hostMessages, reg *cli.Registry, families []ContributedFamily) error {
 	var refused []error
-	for index := range cmds {
-		cmd := &cmds[index]
-		if len(cmd.Path) > 0 && families[cmd.Path[0]] && !openFamilies[cmd.Path[0]] {
-			refused = append(refused, &pluginKindReservedError{messages: messages, Kind: cmd.Path[0]})
-			continue
+	for index := range families {
+		if err := reg.Mount(contracts.PluginRoot(), families[index].Node); err != nil {
+			refused = append(refused, pluginMountRefusal(messages, families[index].Kind, err))
 		}
-		if existing, overlaps := reg.Overlap(cmd.Path); overlaps {
-			refused = append(refused, &pluginPathOverlapError{messages: messages, Path: strings.Join(cmd.Path, " "), Existing: strings.Join(existing, " ")})
-			continue
-		}
-		if err := reg.Add(*cmd); err != nil {
-			return err
-		}
-		reg.MarkContributed(cmd.Path)
 	}
 	return errors.Join(refused...)
 }
 
-func setAsideConnectorKinds(messages *hostMessages, cmds []contracts.Cmd, families []string) ([]contracts.Cmd, error) {
-	var kept []contracts.Cmd
+func pluginMountRefusal(messages *hostMessages, kind string, err error) error {
+	if _, typed := errors.AsType[*pluginMemoryFamilyError](err); typed {
+		return err
+	}
+	if errors.Is(err, contracts.ErrPluginFamily) {
+		return &pluginKindReservedError{messages: messages, Kind: kind}
+	}
+	return &pluginRefusedError{Kind: kind, Reason: err}
+}
+
+func setAsideConnectorFamilies(messages *hostMessages, families []ContributedFamily, connectorFamilies []string) ([]ContributedFamily, error) {
+	var kept []ContributedFamily
 	var refused []error
-	noticed := make(map[string]bool)
-	for index := range cmds {
-		cmd := &cmds[index]
-		if len(cmd.Path) == 0 || !slices.Contains(families, cmd.Path[0]) {
-			kept = append(kept, *cmd)
+	for index := range families {
+		kind := families[index].Kind
+		if !slices.Contains(connectorFamilies, kind) {
+			kept = append(kept, families[index])
 			continue
 		}
-		kind := cmd.Path[0]
-		if !noticed[kind] {
-			noticed[kind] = true
-			refused = append(refused, &pluginKindClaimedError{messages: messages, Kind: kind})
-		}
+		refused = append(refused, &pluginKindClaimedError{messages: messages, Kind: kind})
 	}
 	return kept, errors.Join(refused...)
 }
@@ -362,6 +352,16 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	addListHelp(reg)
 	addProjectHelp(reg)
 	return reg
+}
+
+func mountManagerCommands(reg *cli.Registry, hdl *manager.Handler) error {
+	managerCmds, err := hdl.Commands()
+	if err != nil {
+		return err
+	}
+	var verbs cli.Declared
+	verbs.Extend(managerCmds)
+	return verbs.AddTo(reg)
 }
 
 func newManagerHandler(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery) *manager.Handler {
@@ -656,9 +656,18 @@ func pluginFamilies(reg *cli.Registry) []string {
 func admitPluginVerbs(err error, options Options, sessions *sessionTable) error {
 	refusals, hard := splitPluginRefusals(err)
 	for _, refusal := range refusals {
-		warnHostError(options.Warnings, sessions.messages, sessions.cliMessages, options.languageSource(), refusal)
+		warnPluginRefusal(options.Warnings, sessions.messages, sessions.cliMessages, options.languageSource(), refusal)
 	}
 	return hard
+}
+
+func warnPluginRefusal(out io.Writer, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, err error) {
+	refused, typed := errors.AsType[*pluginRefusedError](err)
+	if !typed {
+		warnHostError(out, messages, cliMessages, lang, err)
+		return
+	}
+	logWriteFailure(fmt.Fprintln(warningWriter(out), refused.render(messages, i18n.Resolve(lang()))))
 }
 
 func isPluginRefusal(err error) bool {
@@ -666,7 +675,8 @@ func isPluginRefusal(err error) bool {
 	_, isReserved := errors.AsType[*pluginKindReservedError](err)
 	_, isClaimed := errors.AsType[*pluginKindClaimedError](err)
 	_, isMemoryFamily := errors.AsType[*pluginMemoryFamilyError](err)
-	return isOverlap || isReserved || isClaimed || isMemoryFamily
+	_, isRefused := errors.AsType[*pluginRefusedError](err)
+	return isOverlap || isReserved || isClaimed || isMemoryFamily || isRefused
 }
 
 func splitPluginRefusals(err error) ([]error, error) {

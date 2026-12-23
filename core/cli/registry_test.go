@@ -467,10 +467,7 @@ func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
 	if err := r.Add(mustCmd(contracts.New("session", "set-account").Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Do(noop))); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Add(mustCmd(contracts.New("chat", "read").Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Do(noop))); err != nil {
-		t.Fatal(err)
-	}
-	r.MarkContributed([]string{"chat", "read"})
+	mountPluginLeaf(t, r, "chat", contracts.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help(string(clitext.CommandHelpKey([]string{"session", "set-account"}))).Access(contracts.ResourceConnection))
 	specs := mustSpecs(t, r, i18n.French)
 	for _, spec := range specs {
 		if !strings.Contains(spec.Help, "profil de compte") {
@@ -483,16 +480,29 @@ func TestHostAndContributedHelpTakeTheirOwnPath(t *testing.T) {
 }
 
 func TestContributedHelpWithUndeclaredKeyIsRefused(t *testing.T) {
+	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
 	r := cli.NewRegistry(clitext.NewMessages())
-	cmd := leaf("chat", "read")
-	cmd.Help = "chat.help.never_declared"
-	if err := r.Add(cmd); err != nil {
-		t.Fatal(err)
-	}
-	r.MarkContributed([]string{"chat", "read"})
+	mountPluginLeaf(t, r, "chat", contracts.Leaf(mustParseName(t, "read"), contracts.EffectRead, noop).Help("chat.help.never_declared").Access(contracts.ResourceConnection))
 	if _, err := r.Specs(i18n.French); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Specs error = %v, want ErrUndeclaredKey for a contributed key", err)
 	}
+}
+
+func mountPluginLeaf(t *testing.T, r *cli.Registry, family string, leafNode contracts.LeafNode) {
+	t.Helper()
+	node := contracts.Family(mustParseName(t, family), contracts.RoleOperator, leafNode)
+	if err := r.Mount(contracts.PluginRoot(), node); err != nil {
+		t.Fatalf("mount %s: %v", family, err)
+	}
+}
+
+func mustParseName(t *testing.T, text string) contracts.Name {
+	t.Helper()
+	name, err := contracts.ParseName(text)
+	if err != nil {
+		t.Fatalf("ParseName(%q): %v", text, err)
+	}
+	return name
 }
 
 func mustSpecs(t *testing.T, r *cli.Registry, lang i18n.Language) []contracts.Spec {

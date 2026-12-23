@@ -271,12 +271,12 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
 	terminal := newTerminalChannelAdmin()
 	options.pluginWrites = settings.pluginWrites.policy
-	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home, terminal)}, options, store, sup, instID, options.ContributedCommands, reg, approvals, sessions)
+	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home, terminal)}, options, store, sup, instID, options.ContributedFamilies, reg, approvals, sessions)
 	if err != nil {
 		return wrapHost(messages, err, msgServeRegistry, nil)
 	}
 	sessions.keeper = deps.handler.MCPKeeper()
-	kinds := contributedKinds(options.ContributedCommands)
+	kinds := contributedKinds(options.ContributedFamilies)
 	specs := renderedSpecs(reg, options.Language, log)
 	drift := bindSelfToolsDrift(store)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)

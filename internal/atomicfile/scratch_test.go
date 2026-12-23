@@ -1,6 +1,7 @@
 package atomicfile
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -83,7 +84,7 @@ func TestMakeScratchRetriesWhenAnotherPreparerPrunesTheParentItCreated(t *testin
 	rel := filepath.Join("herrscher", "tmp")
 	root := openRootAt(t, base)
 	pruned := false
-	scratch, cleanup, err := makeScratch(root, rel, "job-", scratchSeams{
+	scratch, cleanup, err := makeScratch(context.Background(), root, rel, "job-", scratchSeams{
 		afterMkdir: func() {
 			if pruned {
 				return
@@ -118,7 +119,7 @@ func TestMakeScratchLocksThroughTheRootNotThePath(t *testing.T) {
 	elsewhere := t.TempDir()
 	moved := filepath.Join(base, "moved")
 	swapped := false
-	scratch, cleanup, err := makeScratch(openRootAt(t, base), "state", "job-", scratchSeams{
+	scratch, cleanup, err := makeScratch(context.Background(), openRootAt(t, base), "state", "job-", scratchSeams{
 		beforeLock: func(name string) {
 			swapped = true
 			swapForLink(t, dir, moved, elsewhere, name)

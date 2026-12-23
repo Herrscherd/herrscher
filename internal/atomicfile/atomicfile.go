@@ -320,11 +320,16 @@ func sweepStagingIn(root *os.Root, dir string, isStaging func(name string) bool)
 
 // MakeScratchIn creates a private directory whose name starts with prefix inside root/rel, creating rel when it is missing, and returns its path with the function that removes it. Every step stays confined to root. Before it creates one, it removes the scratch directories of prefix that a dead preparer left, which are at least ten minutes old and not locked. The new directory is locked until cleanup runs, so a preparer that runs longer than ten minutes keeps its files, and cleanup removes the directories of rel that it created and left empty. The root stays open for the caller, and cleanup must run before the caller closes it.
 func MakeScratchIn(root *os.Root, rel, prefix string) (string, func(), error) {
+	return MakeScratchInContext(context.Background(), root, rel, prefix)
+}
+
+// MakeScratchInContext is MakeScratchIn whose wait for the scratch lock ends when ctx is done.
+func MakeScratchInContext(ctx context.Context, root *os.Root, rel, prefix string) (string, func(), error) {
 	clean := filepath.Clean(rel)
 	if err := localname.Check(clean); err != nil {
 		return "", nil, err
 	}
-	return makeScratch(root, clean, prefix, scratchSeams{})
+	return makeScratch(ctx, root, clean, prefix, scratchSeams{})
 }
 
 type scratchSeams struct {
@@ -332,12 +337,12 @@ type scratchSeams struct {
 	beforeLock func(name string)
 }
 
-func makeScratch(root *os.Root, rel, prefix string, seams scratchSeams) (string, func(), error) {
+func makeScratch(ctx context.Context, root *os.Root, rel, prefix string, seams scratchSeams) (string, func(), error) {
 	var err error
 	for range stagingAttempts {
 		var scratch string
 		var cleanup func()
-		scratch, cleanup, err = makeScratchOnce(root, rel, prefix, seams)
+		scratch, cleanup, err = makeScratchOnce(ctx, root, rel, prefix, seams)
 		if !errors.Is(err, fs.ErrNotExist) {
 			return scratch, cleanup, err
 		}
@@ -345,7 +350,7 @@ func makeScratch(root *os.Root, rel, prefix string, seams scratchSeams) (string,
 	return "", nil, err
 }
 
-func makeScratchOnce(root *os.Root, rel, prefix string, seams scratchSeams) (string, func(), error) {
+func makeScratchOnce(ctx context.Context, root *os.Root, rel, prefix string, seams scratchSeams) (string, func(), error) {
 	created := missingBelow(root, rel)
 	fail := func(err error, dir *os.Root) (string, func(), error) {
 		if dir != nil {
@@ -374,7 +379,7 @@ func makeScratchOnce(root *os.Root, rel, prefix string, seams scratchSeams) (str
 	if seams.beforeLock != nil {
 		seams.beforeLock(name)
 	}
-	release, err := filelock.AcquireIn(context.Background(), dir, filepath.Join(name, scratchLock))
+	release, err := filelock.AcquireIn(ctx, dir, filepath.Join(name, scratchLock))
 	if err != nil {
 		return fail(errors.Join(err, dir.RemoveAll(name)), dir)
 	}

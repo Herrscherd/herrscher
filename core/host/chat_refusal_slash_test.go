@@ -24,7 +24,7 @@ func managerChatHub(t *testing.T, st *state.State) *hub {
 		t.Fatal(err)
 	}
 	mountSessionSettingsForTest(t, reg, st, handler)
-	return testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func unroledGateway(t *testing.T, st *state.State) {

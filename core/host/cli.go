@@ -37,7 +37,7 @@ type hostDeps struct {
 	seedCoord  *coordinatorSlot
 	schedSlot  *schedulerSlot
 	notices    *noticeSlot
-	classOf    connectorClassOf
+	asks       askPluginWrites
 	connectors *connectorHost
 	moves      *moveRuns
 	uiRejected func() []uiRejection
@@ -57,18 +57,18 @@ func applyUserBudget(agents *agent.Store) {
 	}
 }
 
-func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, extra []ContributedFamily) (*connectorHost, connectorClassOf, error) {
+func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, extra []ContributedFamily) (*connectorHost, askPluginWrites, error) {
 	hosted, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
 	if err != nil {
 		return nil, nil, err
 	}
-	classOf := connectorClasses(hosted, options, extra, reg)
-	return hosted, classOf, mountRoleFamily(reg, roleFamily{cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, reg: reg, classOf: classOf})
+	asks := pluginWritesAsked(options, extra, reg)
+	return hosted, asks, mountRoleFamily(reg, roleFamily{cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, reg: reg, asks: asks})
 }
 
-func connectorClasses(hosted *connectorHost, options Options, extra []ContributedFamily, reg *cli.Registry) connectorClassOf {
+func pluginWritesAsked(options Options, extra []ContributedFamily, reg *cli.Registry) askPluginWrites {
 	kinds := contributedKinds(extra)
-	return verbClasses(hosted, options.pluginWrites, func(family string) bool { return kinds[family] }, reg.ReadOnly)
+	return asksPluginWrites(options.pluginWrites, func(family string) bool { return kinds[family] }, reg.ReadOnly)
 }
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
@@ -112,7 +112,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	routesLeaf, err := routesNode(sessions.cliMessages, options.live.Get, options.announced)
+	routesLeaf, err := routesNode(options.announced)
 	if err != nil {
 		return err
 	}
@@ -228,7 +228,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.cliMessages, options.live.Get, sessions.messages, options.Warnings, hostState, agents, approvals, sessions, placer, sup, partDir, moves)
-	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle)))
+	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, seedCoord, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle)))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -245,7 +245,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	hosted, classOf, err := addHostedVerbs(reg, sessions, options, hostState, partDir, notices, extra)
+	hosted, asks, err := addHostedVerbs(reg, sessions, options, hostState, partDir, notices, extra)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -268,10 +268,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, classOf: classOf, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, asks: asks, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, hook hookWriter, handler *manager.Handler, commands []contracts.Command) error {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, seedCoord *coordinatorSlot, hook hookWriter, handler *manager.Handler, commands []contracts.Command) error {
 	settings, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler)
 	if err != nil {
 		return err
@@ -282,7 +282,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 		return err
 	}
 	settings = append(settings, openProject)
-	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, settings); err != nil {
+	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, seedCoord, settings); err != nil {
 		return err
 	}
 	if err := mountMemoryFamily(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState); err != nil {
@@ -603,13 +603,14 @@ func memoryKindAllowed(kind contracts.NodeKind) bool {
 	return slices.Contains(memoryKinds(), kind)
 }
 
-func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, commands []contracts.Command) error {
+func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, seedCoord *coordinatorSlot, commands []contracts.Command) error {
 	repo, err := sessionRepoCommands(sessions.cliMessages, options.live.Get, hostState, filepath.Dir(options.StatePath), sessions, options.modelDiscovery(sessions.messages))
 	if err != nil {
 		return err
 	}
 	prs := newSessionPRs(sessions.cliMessages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession, sessionPRForgeLimit, sessions.notices, sessions.prSightings)
 	prs.reviews = sessions.reviewLoopFor()
+	prs.coord = seedCoord
 	forge, err := prs.commands()
 	if err != nil {
 		return err

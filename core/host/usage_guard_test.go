@@ -30,10 +30,10 @@ func TestAttachOneShotTapsRecordsTheUsageOfTheSeed(t *testing.T) {
 }
 
 func TestUsageRangeAndAccountRefuseEmptyValues(t *testing.T) {
-	if _, err := usageRange(contracts.Input{Args: map[string]string{usageParamRange: ""}}); !errors.Is(err, usage.ErrEmptyValue) {
+	if _, err := usageRange(contracts.Input{Args: map[string]string{UsageParamRange: ""}}); !errors.Is(err, usage.ErrEmptyValue) {
 		t.Fatalf("empty range error = %v, want ErrEmptyValue", err)
 	}
-	if _, err := usageAccount(contracts.Input{Args: map[string]string{usageParamAccount: ""}}); !errors.Is(err, usage.ErrEmptyValue) {
+	if _, err := usageAccount(contracts.Input{Args: map[string]string{UsageParamAccount: ""}}); !errors.Is(err, usage.ErrEmptyValue) {
 		t.Fatalf("empty account error = %v, want ErrEmptyValue", err)
 	}
 	if rng, err := usageRange(contracts.Input{}); err != nil || rng != usage.DefaultRange() {

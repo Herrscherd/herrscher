@@ -56,14 +56,15 @@ func (g *tokenGuard) trips(event contracts.Event) (uint64, bool) {
 }
 
 type sessionSink struct {
-	Resume       func(token string)
-	Project      func(project string)
-	Transcript   func(state.TranscriptEntry) error
-	Checkpoint   func(turnID, text string)
-	Usage        func(context.Context, []usage.Record)
-	TurnOpened   func(turnID string)
-	TurnFinished func(turnID, token string)
-	TurnSettled  func(turnID string)
+	Resume          func(token string)
+	Project         func(project string)
+	Transcript      func(state.TranscriptEntry) error
+	Checkpoint      func(turnID, text string)
+	Usage           func(context.Context, []usage.Record)
+	TurnOpened      func(turnID string)
+	TurnFinished    func(turnID, token string)
+	TurnInterrupted func(turnID string)
+	TurnSettled     func(turnID string)
 }
 
 type sessionDriver struct {
@@ -111,12 +112,14 @@ type sessionDriver struct {
 	nextSlot       int
 
 	hangup         chan struct{}
+	closingForGood atomic.Bool
 	enqueueTimeout time.Duration
 	probeWait      time.Duration
 	compactionWait time.Duration
 
 	signIns      *signInWaits
 	signInStore  *state.State
+	cursorStore  *state.State
 	signInKeeper *mcpregistry.Keeper
 	notice       signInNotice
 	signInWait   time.Duration
@@ -177,6 +180,7 @@ type queued struct {
 	exchange   exchange
 	interrupts uint64
 	guaranteed bool
+	read       *readEntry
 	resumed    bool
 	parkID     string
 	parkEpoch  uint64

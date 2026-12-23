@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -40,7 +39,7 @@ func TestSessionListNeverQueriesTheForge(t *testing.T) {
 		t.Fatal(err)
 	}
 	fg.cloneErr = errors.New("forge unreachable")
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatalf("session list failed with the forge down: %v", err)
 	}
@@ -54,7 +53,7 @@ func TestSessionListNeverQueriesTheForge(t *testing.T) {
 
 func sessionListIssue(t *testing.T, h *Handler) (map[string]any, bool) {
 	t.Helper()
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}

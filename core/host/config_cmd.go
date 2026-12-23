@@ -71,7 +71,7 @@ func configFamilyNode(cliMessages *clitext.Messages, lang languageSource, path f
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(nsConfig), contracts.RoleOperator,
-		contracts.Leaf(name("get"), contracts.EffectRead, configGetRun(path)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
+		contracts.Leaf(name("get"), contracts.EffectRead, configGetRun(path)).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 			ValueParam(paramKey, clitext.CmdParamConfigGetKey, false),
 		contracts.Leaf(name("set"), contracts.EffectAdmin, configSetRun(cliMessages, lang, path, edits)).HumanDecides(approvalsSetArgument).Stewards(contracts.SessionAsks).Access(configResource).
 			Param(paramKey, clitext.CmdParamConfigSetKey, true).

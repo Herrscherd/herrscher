@@ -20,7 +20,7 @@ func sessionRepoCommands(cliMessages *clitext.Messages, lang languageSource, sto
 		sessionChangesVerb(name, cliMessages, lang, store).Stewards(contracts.SessionAll),
 		sessionPushVerb(name, cliMessages, lang, store).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
 		sessionRevertVerb(name, cliMessages, lang, store).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
-		checkpointsVerb(name, cliMessages, lang, store, &sessions.checkpoints).Stewards(contracts.SessionAll),
+		checkpointsVerb(name, lang, store, &sessions.checkpoints).Stewards(contracts.SessionAll),
 		rewindVerb(name, sessions.messages, cliMessages, lang, store, sessions, models).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
 		undoVerb(name, sessions.messages, cliMessages, lang, store, sessions).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),
 		forkVerb(name).Role(contracts.RoleOperator).Stewards(contracts.SessionAll),

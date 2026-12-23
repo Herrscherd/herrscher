@@ -272,7 +272,7 @@ func (s *State) SetArchived(name string, archived bool) error {
 			if s.Sessions[idx].Archived == archived {
 				return nil
 			}
-			return setAndSaveLocked(s, &s.Sessions[idx].Archived, archived)
+			return s.setArchivedLocked(&s.Sessions[idx], archived)
 		}
 	}
 	return nil
@@ -379,6 +379,7 @@ func (s *State) sessionIndexLocked(name string) (int, bool) {
 
 func (s *State) writePullRequestLocked(idx int, record PullRequestRecord) error {
 	previous := s.Sessions[idx].PullRequestRecord()
+	record.Review = previous.Review
 	if previous == record {
 		return nil
 	}

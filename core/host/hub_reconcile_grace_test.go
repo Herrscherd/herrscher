@@ -32,7 +32,7 @@ func TestStuckBridgesDoNotAddAGracePerSessionToAnUnrelatedCommand(t *testing.T) 
 	synctest.Test(t, func(t *testing.T) {
 		st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 		names := []string{"stuck-a", "stuck-b", "stuck-c"}
-		h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
+		h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
 		h.teardownGrace = reconcileGrace
 		release := make(chan struct{})
 		defer close(release)
@@ -53,7 +53,7 @@ func TestStuckBridgesDoNotAddAGracePerSessionToAnUnrelatedCommand(t *testing.T) 
 		}
 
 		started := time.Now()
-		out, err := cli.Plain(h.Dispatch(WithLocalOperator(t.Context()), []string{"session", "list"}))
+		out, err := dispatchText(WithLocalOperator(t.Context()), h, []string{"session", "list"})
 		elapsed := time.Since(started)
 		if err != nil {
 			t.Fatalf("Dispatch beside three stuck bridges: %v", err)
@@ -71,7 +71,7 @@ func TestStuckStopsOfArchivedSessionsShareOneGraceInReconcile(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 		names := []string{"dead-a", "dead-b", "dead-c"}
-		h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noConnectorVerbs)
+		h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
 		h.teardownGrace = reconcileGrace
 		release := make(chan struct{})
 		defer close(release)

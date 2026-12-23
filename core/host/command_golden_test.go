@@ -151,7 +151,7 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenHumanLine(reg, key, paths[key]))
 	}
-	verbs := classedVerbs(reg.Index(), deps.classOf)
+	verbs := pluginVerbs(reg.Index(), deps.asks)
 	for _, role := range goldenRoleNames() {
 		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))
@@ -320,10 +320,8 @@ func goldenProbeShape(reg *cli.Registry, path []string, name string) (bool, stri
 }
 
 type dispatchProbe struct {
-	ran         bool
-	restarter   bool
-	forker      bool
-	seedRuntime bool
+	ran       bool
+	restarter bool
 }
 
 func (p *dispatchProbe) install(reg *cli.Registry) {
@@ -331,8 +329,6 @@ func (p *dispatchProbe) install(reg *cli.Registry) {
 		return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			p.ran = true
 			_, p.restarter = restarterFrom(ctx)
-			_, p.forker = forkerFrom(ctx)
-			p.seedRuntime = ctx.Value(oneShotSeedRuntimeKey{}) != nil
 			return contracts.DataResult("golden"), nil
 		}
 	})
@@ -349,8 +345,8 @@ func goldenDispatchLines(t *testing.T, reg *cli.Registry, keys []string, paths m
 	for _, key := range keys {
 		*probe = dispatchProbe{}
 		_, err := h.Dispatch(ctx, paths[key])
-		lines = append(lines, fmt.Sprintf("dispatch\t%s\tran=%t\trestarter=%t\tforker=%t\tseed_runtime=%t\terr=%s",
-			key, probe.ran, probe.restarter, probe.forker, probe.seedRuntime, goldenErrorType(err)))
+		lines = append(lines, fmt.Sprintf("dispatch\t%s\tran=%t\trestarter=%t\terr=%s",
+			key, probe.ran, probe.restarter, goldenErrorType(err)))
 		*probe = dispatchProbe{}
 		bogus := append(slices.Clone(paths[key]), "--golden-unknown-flag")
 		_, err = h.Dispatch(ctx, bogus)
@@ -478,7 +474,6 @@ func goldenTerminalFamilies() []string {
 
 func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	routing := commandRouteOf(reg.Index(), path, false)
-	seedLocal := len(path) > 1 && forwardedLocally()[path[1]]
 	owned := "-"
 	for _, prefix := range daemonOwned() {
 		if len(path) >= len(prefix) && slices.Equal(path[:len(prefix)], prefix) {
@@ -490,8 +485,8 @@ func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
 	if sessionArg == "" {
 		sessionArg = "-"
 	}
-	return fmt.Sprintf("daemon\t%s\tseed_local=%t\tdaemon=%s\tstate_locked=%t\towned=%s\tsession_arg=%s\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
-		key, seedLocal, goldenDaemonName(routing.daemon), routing.stateLocked, owned, sessionArg,
+	return fmt.Sprintf("daemon\t%s\tdaemon=%s\tstate_locked=%t\towned=%s\tsession_arg=%s\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
+		key, goldenDaemonName(routing.daemon), routing.stateLocked, owned, sessionArg,
 		goldenLocalRefusal(routing, true), goldenLocalRefusal(routing, false), reg.Index().OpenFamilies()[strings.Fields(key)[0]])
 }
 
@@ -592,19 +587,55 @@ func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[
 	}
 	for _, sub := range route.WorktreeFacades() {
 		for _, argv := range goldenWorktreeArgvs() {
-			flags, err := parseWorktreeFlags(sub, argv)
+			flags, err := goldenWorktreeFlags(sub, argv)
 			lines = append(lines, fmt.Sprintf("worktree-flags\t%s\t%s\t%+v\terr=%s", sub, strings.Join(argv, " "), flags, goldenErrorType(err)))
 		}
 	}
 	for _, argv := range goldenExportArgvs() {
-		request, ok := parseExportFileArgs(argv)
-		lines = append(lines, fmt.Sprintf("export-file\t%s\t%+v\tok=%t", strings.Join(argv, " "), request, ok))
+		input, err := ParseVaultExport(clitext.NewMessages(), argv)
+		lines = append(lines, fmt.Sprintf("export-file\t%s\tto=%q out=%q rest=%q\terr=%s", strings.Join(argv, " "), input.Get(VaultParamTo), input.Get(VaultParamOut), input.Rest, goldenErrorType(err)))
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		claimed := &pluginKindClaimedError{messages: newHostMessages(), Kind: "golden-kind"}
 		lines = append(lines, fmt.Sprintf("plugin-kind\t%s\t%s", lang, claimed.render(claimed.messages, lang)))
 	}
 	return lines
+}
+
+type goldenWorktreeFlagSet struct {
+	sub          string
+	repo         string
+	name         string
+	instance     string
+	base         string
+	force        bool
+	worktreePath string
+	op           string
+	backend      string
+	token        string
+	manifest     string
+	mcp          bool
+}
+
+func goldenWorktreeFlags(sub string, argv []string) (goldenWorktreeFlagSet, error) {
+	input, err := parseWorktree(clitext.NewMessages(), sub, argv)
+	if err != nil {
+		return goldenWorktreeFlagSet{}, err
+	}
+	return goldenWorktreeFlagSet{
+		sub:          sub,
+		repo:         input.Get(worktreeParamRepo),
+		name:         input.Get(paramName),
+		instance:     input.Get(worktreeParamInstance),
+		base:         input.Get(worktreeParamBase),
+		force:        input.Bool(worktreeParamForce),
+		worktreePath: input.Get(worktreeParamWorktree),
+		op:           input.Get(worktreeParamOp),
+		backend:      input.Get(worktreeParamBackend),
+		token:        input.Get(worktreeParamToken),
+		manifest:     input.Get(worktreeParamManifest),
+		mcp:          input.Bool(worktreeParamMCP),
+	}, nil
 }
 
 func goldenWorktreeArgvs() [][]string {
@@ -619,11 +650,10 @@ func goldenWorktreeArgvs() [][]string {
 
 func goldenExportArgvs() [][]string {
 	return [][]string{
-		{"export", "--to=golden", "--out=/golden/out"},
-		{"export", "--to=golden"},
-		{"export", "--out=/golden/out"},
-		{"export", "--to", "golden", "--out", "/golden/out", "extra"},
-		{"import", "--to=golden", "--out=/golden/out"},
+		{"--to=golden", "--out=/golden/out"},
+		{"--to=golden"},
+		{"--out=/golden/out"},
+		{"--to", "golden", "--out", "/golden/out", "extra"},
 		{},
 	}
 }

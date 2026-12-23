@@ -70,7 +70,7 @@ func TestAgentShowJSONCarriesEachSwitchValue(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	createRin(t, h)
 	writeRinSwitchFile(t, h, agent.StablePrefixFile, "off")
-	out, err := cli.Plain(h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": "rin"}, JSON: true}))
+	out, err := plainJSON(h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": "rin"}, JSON: true}))
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}

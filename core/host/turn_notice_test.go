@@ -24,7 +24,7 @@ func interruptedTurnTranscript(t *testing.T) string {
 
 func TestInterruptedTurnScrollbackLineCarriesTheNotice(t *testing.T) {
 	partDir := interruptedTurnTranscript(t)
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), partDir: partDir})
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), partDir: partDir})
 
 	lines := h.Scrollback("main")
 	if len(lines) != 2 {
@@ -79,7 +79,7 @@ func TestSessionScrollbackJSONKeepsTheNotice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("session scrollback: %v", err)
 	}
-	raw, ok := result.Data().(string)
+	raw, ok := renderedOK(result, true)
 	if !ok {
 		t.Fatalf("session scrollback data = %T, want a JSON string", result.Data())
 	}

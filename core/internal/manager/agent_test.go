@@ -24,7 +24,7 @@ func TestAgentListJSON(t *testing.T) {
 		args("name", "Roblox Dev", "soul", "PERSONA", "backend", "cedar", "tags", "role:scripter luau")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	out, err := cli.Plain(h.agentListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.agentListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestAgentShowJSON(t *testing.T) {
 		args("name", "reviewer", "soul", "You review diffs.", "tags", "role:reviewer")); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	out, err := cli.Plain(h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": "reviewer"}, JSON: true}))
+	out, err := plainJSON(h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": "reviewer"}, JSON: true}))
 	if err != nil {
 		t.Fatalf("show: %v", err)
 	}

@@ -99,7 +99,7 @@ func TestTokenIsAbsentFromTheReplyAndTheList(t *testing.T) {
 		t.Fatalf("reply = %q, must not carry the token", reply)
 	}
 	for _, asJSON := range []bool{false, true} {
-		text, listErr := listConnections(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, asJSON)
+		text, listErr := listConnectionsRendered(t.Context(), newHostMessages(), clitext.NewMessages(), fx.store, fx.catalog, asJSON)
 		if listErr != nil {
 			t.Fatal(listErr)
 		}

@@ -24,6 +24,7 @@ var hostLocales embed.FS
 const (
 	detailParam   = "Detail"
 	nameParam     = "Name"
+	channelParam  = "Channel"
 	approvalParam = "Approval"
 	knownParam    = "Known"
 	pathParam     = "Path"

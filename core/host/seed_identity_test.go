@@ -25,7 +25,7 @@ type dispatcherFunc func(context.Context, []string) (string, error)
 
 func textDispatch(reg *cli.Registry) dispatcherFunc {
 	return func(ctx context.Context, argv []string) (string, error) {
-		return cli.Plain(reg.Dispatch(ctx, argv))
+		return dispatchText(ctx, reg, argv)
 	}
 }
 
@@ -115,15 +115,17 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 	}
 
 	var events []contracts.Event
-	ctx = withOneShotSeedRuntime(ctx, oneShotSeedRuntime{
-		desk:        seedDesk(t),
-		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
-		cliMessages: clitext.NewMessages(),
-		backend: func(context.Context, state.Session) (contracts.Backend, error) {
-			return identitySeedBackend{}, nil
-		},
-		publish: func(_ string, event contracts.Event) { events = append(events, event) },
+	ctx = withOneShotSeedRuntime(ctx, func() oneShotSeedRuntime {
+		return oneShotSeedRuntime{
+			desk:        seedDesk(t),
+			persists:    newPersistWrites(),
+			messages:    newHostMessages(),
+			cliMessages: clitext.NewMessages(),
+			backend: func(context.Context, state.Session) (contracts.Backend, error) {
+				return identitySeedBackend{}, nil
+			},
+			publish: func(_ string, event contracts.Event) { events = append(events, event) },
+		}
 	})
 	return reg, sess, &events, ctx
 }
@@ -190,9 +192,9 @@ func TestSeedTurnIDRoundTripsThroughShellAndCommandSocket(t *testing.T) {
 	reg, sess, events, ctx := identitySeedRegistry(t)
 
 	const shellTurnID = "shell.turn-01"
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{
+	out, err := dispatchText(ctx, reg, []string{
 		"session", "seed", "--name", "solo", "--task", "first", "--turn-id", shellTurnID,
-	}))
+	})
 	if err != nil || out != "seeded" {
 		t.Fatalf("shell seed = %q, %v", out, err)
 	}

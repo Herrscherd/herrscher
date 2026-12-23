@@ -14,7 +14,7 @@ import (
 )
 
 func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
 	var published []contracts.Event
 	h.eventPublisher = func(_ string, event contracts.Event) {
 		published = append(published, event)
@@ -36,7 +36,7 @@ func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
 func TestSessionFailureWithoutAnEventSinkIsLogged(t *testing.T) {
 	logged := captureDefaultLog(t)
 
-	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
 	h.reportSessionFailure(state.Session{Person: state.LocalPersonID, Name: "revue"}, supervisor.StageLaunch, errors.New("boom"))
 	awaitHubLogs(t, h)
 

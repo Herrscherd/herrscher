@@ -48,7 +48,7 @@ func sessionInfoLeaf(name contracts.Name, src sessionReadSource) contracts.LeafN
 		defer cancel()
 		b, err := json.Marshal(sessionInfos(budgeted, src.store, src.partDir, src.folds, src.branches, src.sessions.compaction, modelTermsFor(src.models)))
 		return contracts.DataResult(string(b)), err
-	}).Role(contracts.RoleViewer).Sessions(contracts.SessionAll)
+	}).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll)
 }
 
 func sessionOverviewLeaf(name contracts.Name, src sessionReadSource) contracts.LeafNode {

@@ -42,7 +42,7 @@ func roleLeaves() []roleLeafCall {
 
 func withRoleFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	family := roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st, reg: h.reg, classOf: noConnectorVerbs}
+	family := roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st, reg: h.reg, asks: noPluginWrites}
 	if err := mountRoleFamily(h.reg, family); err != nil {
 		t.Fatalf("mountRoleFamily: %v", err)
 	}

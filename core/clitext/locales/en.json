@@ -1768,6 +1768,11 @@
     "other": " ({{.Vendor}} cannot enforce it, so {{.Name}} runs ungated)"
   },
   {
+    "id": "cli.session.mode.unsupported",
+    "description": "The mode of a session that cannot enforce it is refused, with the reason",
+    "other": "session {{.Name}} cannot run in {{.Mode}} mode: {{.Vendor}} cannot enforce it ({{.Why}}), so the mode would not hold; choose another mode"
+  },
+  {
     "id": "cli.session.picked",
     "description": "Confirmation of session pick: the pending choice of the session was answered",
     "other": "picked {{.Name}}"
@@ -2155,12 +2160,12 @@
   {
     "id": "cli.help.cmd.session.follow",
     "description": "Help of the command session follow",
-    "other": "bind a gateway to a live session: mirror adds it beside the others, transfer makes it the only gateway; --level all gives every notice, agreements gives agreements and end of turn only. The binding applies at the next start of the session"
+    "other": "bind a gateway to a live session: mirror adds it beside the others, transfer makes it the only gateway; --level all gives every notice, agreements gives agreements and end of turn only. A running session takes the binding at once; otherwise it applies at the next start"
   },
   {
     "id": "cli.help.cmd.session.unfollow",
     "description": "Help of the command session unfollow",
-    "other": "release a gateway from a session; the binding stops at the next start of the session"
+    "other": "release a gateway from a session; a running session stops at once; otherwise the binding stops at the next start"
   },
   {
     "id": "cli.help.param.session.follow.gateway",
@@ -2171,6 +2176,16 @@
     "id": "cli.help.param.session.follow.mode",
     "description": "Help or reply text of a session command, follow mode",
     "other": "mirror (default) keeps the other gateways, transfer releases them"
+  },
+  {
+    "id": "cli.help.cmd.session.adopt_salon",
+    "description": "Help of the command session adopt-salon",
+    "other": "bind a gateway to a session in an existing channel it did not open; releasing the gateway leaves that channel open"
+  },
+  {
+    "id": "cli.help.param.session.adopt-salon.salon",
+    "description": "Help or reply text of a session command, the salon to adopt",
+    "other": "identifier of the existing channel to adopt"
   },
   {
     "id": "cli.help.param.session.follow.level",
@@ -3731,6 +3746,11 @@
     "other": "inspect channel"
   },
   {
+    "id": "cli.host.err.salon_not_text",
+    "description": "Reply of a host command, the channel named as a gateway's salon is a category or a forum and cannot hold a conversation",
+    "other": "this channel cannot receive messages, pick a text channel"
+  },
+  {
     "id": "cli.host.err.read_soul",
     "description": "Reply of a host command, err read soul",
     "other": "read soul"
@@ -4290,6 +4310,11 @@
     "id": "cli.host.fault.hub_closed",
     "description": "Le démon s'arrête et ne démarre plus de session (goLive refusé après l'arrêt)",
     "other": "the daemon is shutting down and starts no session"
+  },
+  {
+    "id": "cli.host.fault.delegate_posture_escalation",
+    "description": "The approval mode asked for a worker is more permissive than the mode of the delegating session",
+    "other": "a worker cannot run under a more permissive approval mode than the session that delegates to it"
   },
   {
     "id": "cli.host.fault.seed_timed_out",
@@ -8669,6 +8694,36 @@
     "other": "no gateway of this kind is installed"
   },
   {
+    "id": "cli.host.fault.follow_salon",
+    "description": "Error of a host command, the gateway's salon could not be opened",
+    "other": "the gateway's salon could not be opened, the session keeps its gateways"
+  },
+  {
+    "id": "cli.host.fault.follow_salon_in_use",
+    "description": "Error of a host command, the gateway's salon already belongs to another session or channel",
+    "other": "the gateway's salon already belongs to another session, the session keeps its gateways"
+  },
+  {
+    "id": "cli.host.fault.adopt_salon",
+    "description": "Error of a host command, the salon to adopt is missing or unknown to the gateway",
+    "other": "the salon to adopt is missing or unknown to this gateway"
+  },
+  {
+    "id": "cli.host.fault.adopt_salon_in_use",
+    "description": "Error of a host command, the salon to adopt already belongs to another session",
+    "other": "this salon already belongs to another session"
+  },
+  {
+    "id": "cli.host.fault.adopt_bound",
+    "description": "Error of a host command, the gateway already follows the session",
+    "other": "this gateway already follows the session, release it before adopting a salon"
+  },
+  {
+    "id": "cli.host.warn.salon_archive",
+    "description": "Warning of a host command, a released gateway's salon could not be archived",
+    "other": "the gateway's salon could not be archived, it stays open and must be closed by hand"
+  },
+  {
     "id": "cli.host.fault.follow_unbound",
     "description": "Error of a host command, gateway not bound",
     "other": "this gateway does not follow the session"
@@ -12533,6 +12588,11 @@
     "other": "the project has no member yet, so nobody can be invited to it"
   },
   {
+    "id": "cli.state.err.salon_in_use",
+    "description": "Message of the state failure ErrSalonInUse, rendered at the operator boundary",
+    "other": "the channel already belongs to another session, pick another one"
+  },
+  {
     "id": "cli.state.err.project_not_member",
     "description": "Message of the state failure ErrProjectNotMember, rendered at the operator boundary",
     "other": "the person is not a member of the project"
@@ -12701,6 +12761,16 @@
     "id": "cli.host.fault.coordination_expect",
     "description": "Erreur de --expected non numérique dans session seal",
     "other": "--expected must be a whole number of workers"
+  },
+  {
+    "id": "cli.host.fault.coordination_no_posture",
+    "description": "session delegate was given --approvals but the coordinator of this host cannot set the approval mode of a worker",
+    "other": "this host cannot set the approval mode of a worker, so --approvals is refused"
+  },
+  {
+    "id": "cli.host.fault.posture_hook",
+    "description": "The approval hook of a worker could not be written after its mode was set, so the worker is closed",
+    "other": "the approval mode of the worker could not be applied, so the worker was closed"
   },
   {
     "id": "cli.host.fault.coordination_no_coordinator",

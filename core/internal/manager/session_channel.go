@@ -3,7 +3,9 @@ package manager
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -96,22 +98,52 @@ func (h *Handler) openChannel(ctx context.Context, req createRequest, title stri
 	if req.admin == nil {
 		return channelSlot{}, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
 	}
+	return h.openUnder(ctx, req.admin, req.home, req.lang, title)
+}
+
+func (h *Handler) openUnder(ctx context.Context, admin channelAdmin, home state.HomeRef, lang, title string) (channelSlot, error) {
 	switch {
-	case state.KindOfHome(req.home.Type).OpensChannels():
-		chID, err := req.admin.CreateUnder(ctx, req.home.ID, title)
+	case state.KindOfHome(home.Type).OpensChannels():
+		chID, err := admin.CreateUnder(ctx, home.ID, title)
 		if err != nil {
 			return channelSlot{}, h.causedBy(clitext.HostErrCreateChannel, clitext.Params{}, err)
 		}
 		return channelSlot{id: chID, owned: true, typ: "text"}, nil
-	case state.KindOfHome(req.home.Type).PostsToForum():
-		chID, err := req.admin.ForumPost(ctx, req.home.ID, title, h.textIn(h.noticeLanguage(req.lang), clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
+	case state.KindOfHome(home.Type).PostsToForum():
+		chID, err := admin.ForumPost(ctx, home.ID, title, h.textIn(h.noticeLanguage(lang), clitext.HostSessionStartedPost, clitext.Params{clitext.ParamName: title}))
 		if err != nil {
 			return channelSlot{}, h.causedBy(clitext.HostErrCreateForumPost, clitext.Params{}, err)
 		}
-		return channelSlot{id: chID, owned: true, typ: req.home.Type}, nil
+		return channelSlot{id: chID, owned: true, typ: home.Type}, nil
 	default:
-		return channelSlot{}, &UnsupportedHomeTypeError{Type: req.home.Type}
+		return channelSlot{}, &UnsupportedHomeTypeError{Type: home.Type}
 	}
+}
+
+// OpenGatewaySalon opens the salon of a gateway under the given home.
+func (h *Handler) OpenGatewaySalon(ctx context.Context, kind, under, title string) (string, error) {
+	admin := h.gatewayAdmins[kind]
+	if admin == nil {
+		return "", h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
+	}
+	home, err := h.inspectHome(ctx, admin, under)
+	if err != nil {
+		return "", err
+	}
+	slot, err := h.openUnder(ctx, admin, home, "", title)
+	if err != nil {
+		return "", err
+	}
+	return slot.id, nil
+}
+
+// DiscardGatewaySalon archives the salon of a gateway.
+func (h *Handler) DiscardGatewaySalon(ctx context.Context, kind, channelID string) error {
+	admin := h.gatewayAdmins[kind]
+	if admin == nil {
+		return h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
+	}
+	return admin.Archive(ctx, channelID)
 }
 
 func (h *Handler) adminFor(sess state.Session) channelAdmin {
@@ -151,7 +183,38 @@ func channelRef(admin channelAdmin, channelID string) string {
 	return admin.ChannelRef(channelID)
 }
 
+// CheckGatewaySalon reports whether channelID exists for the gateway kind, creating nothing.
+func (h *Handler) CheckGatewaySalon(ctx context.Context, kind, channelID string) error {
+	admin := h.gatewayAdmins[kind]
+	if admin == nil {
+		return h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
+	}
+	kind, err := admin.Kind(ctx, channelID)
+	if err != nil {
+		return h.causedBy(clitext.HostErrInspectChannel, clitext.Params{}, err)
+	}
+	if kind == state.HomeCategory || kind == state.HomeForum {
+		return h.failure(clitext.HostErrSalonNotText, nil, ErrSalonNotText)
+	}
+	return nil
+}
+
 func (h *Handler) tidyChannel(ctx context.Context, sess state.Session) string {
+	return h.tidyGatewaySalons(ctx, sess) + h.tidyHomeChannel(ctx, sess)
+}
+
+func (h *Handler) tidyGatewaySalons(ctx context.Context, sess state.Session) string {
+	var note strings.Builder
+	opened := sess.OpenedSalons()
+	for _, kind := range slices.Sorted(maps.Keys(opened)) {
+		if err := h.DiscardGatewaySalon(ctx, kind, opened[kind]); err != nil {
+			note.WriteString("\n" + h.text(clitext.SessionChannelLeftOpen, nil) + h.causeDetail(err))
+		}
+	}
+	return note.String()
+}
+
+func (h *Handler) tidyHomeChannel(ctx context.Context, sess state.Session) string {
 	if !sess.Owned {
 		return ""
 	}

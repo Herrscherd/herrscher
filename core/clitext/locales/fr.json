@@ -1768,6 +1768,11 @@
     "other": " ({{.Vendor}} ne peut pas l'appliquer, donc {{.Name}} tourne sans contrôle)"
   },
   {
+    "id": "cli.session.mode.unsupported",
+    "description": "Le mode d'une session qui ne peut pas l'appliquer est refusé, avec la raison",
+    "other": "la session {{.Name}} ne peut pas tourner en mode {{.Mode}} : {{.Vendor}} ne peut pas l'appliquer ({{.Why}}), le mode ne tiendrait pas ; choisis un autre mode"
+  },
+  {
     "id": "cli.session.picked",
     "description": "Confirmation de session pick : le choix en attente de la session a reçu sa réponse",
     "other": "choix pris pour {{.Name}}"
@@ -2155,12 +2160,12 @@
   {
     "id": "cli.help.cmd.session.follow",
     "description": "Aide de la commande session follow",
-    "other": "lier une passerelle à une session en direct : mirror la garde à côté des autres, transfer en fait la seule passerelle ; --level all donne toutes les notes, agreements seulement les accords et la fin de tour. La liaison prend effet au prochain démarrage de la session"
+    "other": "lier une passerelle à une session en direct : mirror la garde à côté des autres, transfer en fait la seule passerelle ; --level all donne toutes les notes, agreements seulement les accords et la fin de tour. Une session en cours prend la liaison aussitôt, sinon elle l'applique au prochain démarrage"
   },
   {
     "id": "cli.help.cmd.session.unfollow",
     "description": "Aide de la commande session unfollow",
-    "other": "délier une passerelle d'une session ; la liaison cesse au prochain démarrage de la session"
+    "other": "délier une passerelle d'une session ; une session en cours cesse aussitôt, sinon la liaison cesse au prochain démarrage"
   },
   {
     "id": "cli.help.param.session.follow.gateway",
@@ -2171,6 +2176,16 @@
     "id": "cli.help.param.session.follow.mode",
     "description": "Aide ou réponse d'une commande de session, mode de suivi",
     "other": "mirror (par défaut) garde les autres passerelles, transfer les délie"
+  },
+  {
+    "id": "cli.help.cmd.session.adopt_salon",
+    "description": "Aide de la commande session adopt-salon",
+    "other": "lier une passerelle à une session dans un salon existant qu'elle n'a pas ouvert ; libérer la passerelle laisse ce salon ouvert"
+  },
+  {
+    "id": "cli.help.param.session.adopt-salon.salon",
+    "description": "Aide ou texte de réponse d'une commande de session, le salon à adopter",
+    "other": "identifiant du salon existant à adopter"
   },
   {
     "id": "cli.help.param.session.follow.level",
@@ -3731,6 +3746,11 @@
     "other": "inspection du salon"
   },
   {
+    "id": "cli.host.err.salon_not_text",
+    "description": "Reply of a host command, the channel named as a gateway's salon is a category or a forum and cannot hold a conversation",
+    "other": "ce salon ne peut pas recevoir de messages, choisis un salon de texte"
+  },
+  {
     "id": "cli.host.err.read_soul",
     "description": "Reply of a host command, err read soul",
     "other": "lecture de l'âme"
@@ -4290,6 +4310,11 @@
     "id": "cli.host.fault.hub_closed",
     "description": "Le démon s'arrête et ne démarre plus de session (goLive refusé après l'arrêt)",
     "other": "le démon s'arrête et ne démarre plus de session"
+  },
+  {
+    "id": "cli.host.fault.delegate_posture_escalation",
+    "description": "Le mode d'approbation demandé pour un délégué est plus permissif que le mode de la session qui délègue",
+    "other": "un délégué ne peut pas tourner sous un mode d'approbation plus permissif que la session qui le délègue"
   },
   {
     "id": "cli.host.fault.seed_timed_out",
@@ -8654,6 +8679,36 @@
     "other": "aucune passerelle de ce type n'est installée"
   },
   {
+    "id": "cli.host.fault.follow_salon",
+    "description": "Erreur d'une commande hôte, le salon de la passerelle n'a pas pu être ouvert",
+    "other": "le salon de la passerelle n'a pas pu être ouvert, la session garde ses passerelles"
+  },
+  {
+    "id": "cli.host.fault.follow_salon_in_use",
+    "description": "Erreur d'une commande hôte, le salon de la passerelle appartient déjà à une autre session ou un autre canal",
+    "other": "le salon de la passerelle appartient déjà à une autre session, la session garde ses passerelles"
+  },
+  {
+    "id": "cli.host.fault.adopt_salon",
+    "description": "Erreur d'une commande hôte, le salon à adopter est absent ou inconnu de la passerelle",
+    "other": "le salon à adopter est absent ou inconnu de cette passerelle"
+  },
+  {
+    "id": "cli.host.fault.adopt_salon_in_use",
+    "description": "Erreur d'une commande hôte, le salon à adopter appartient déjà à une autre session",
+    "other": "ce salon appartient déjà à une autre session"
+  },
+  {
+    "id": "cli.host.fault.adopt_bound",
+    "description": "Erreur d'une commande hôte, la passerelle suit déjà la session",
+    "other": "cette passerelle suit déjà la session, libérez-la avant d'adopter un salon"
+  },
+  {
+    "id": "cli.host.warn.salon_archive",
+    "description": "Avertissement d'une commande hôte, le salon d'une passerelle libérée n'a pas pu être archivé",
+    "other": "le salon de la passerelle n'a pas pu être archivé, il reste ouvert et doit être fermé à la main"
+  },
+  {
     "id": "cli.host.fault.follow_unbound",
     "description": "Erreur d'une commande hôte, passerelle non liée",
     "other": "cette passerelle ne suit pas la session"
@@ -12533,6 +12588,11 @@
     "other": "le projet n'a encore aucun membre, donc personne ne peut y être invité"
   },
   {
+    "id": "cli.state.err.salon_in_use",
+    "description": "Message of the state failure ErrSalonInUse, rendered at the operator boundary",
+    "other": "ce salon appartient déjà à une autre session, choisis-en un autre"
+  },
+  {
     "id": "cli.state.err.project_not_member",
     "description": "Message of the state failure ErrProjectNotMember, rendered at the operator boundary",
     "other": "la personne n'est pas membre du projet"
@@ -12701,6 +12761,16 @@
     "id": "cli.host.fault.coordination_expect",
     "description": "Erreur de --expected non numérique dans session seal",
     "other": "--expected doit être un nombre entier de workers"
+  },
+  {
+    "id": "cli.host.fault.coordination_no_posture",
+    "description": "session delegate a reçu --approvals mais le coordinateur de cet hôte ne peut pas fixer le mode d'approbation d'un ouvrier",
+    "other": "cet hôte ne peut pas fixer le mode d'approbation d'un ouvrier, --approvals est donc refusé"
+  },
+  {
+    "id": "cli.host.fault.posture_hook",
+    "description": "Le hook d'approbation d'un ouvrier n'a pas pu être écrit après la pose de son mode, l'ouvrier est donc refermé",
+    "other": "le mode d'approbation de l'ouvrier n'a pas pu être appliqué, l'ouvrier a donc été refermé"
   },
   {
     "id": "cli.host.fault.coordination_no_coordinator",

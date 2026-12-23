@@ -3,6 +3,7 @@ package host
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -252,6 +253,53 @@ func TestInputQueueAnnouncesWhileItsLockIsHeld(t *testing.T) {
 	}
 }
 
+func TestInputQueueDrainAnnouncesInArrivalOrderUnderItsLock(t *testing.T) {
+	q := newInputQueue(4)
+	mustPush(t, q, inputFrame("un"))
+	mustPush(t, q, inputFrame("deux"))
+	mustPush(t, q, inputFrame("trois"))
+	var announced []string
+	var unlockedAt []string
+	q.changed = func(change contracts.QueueOp, messageID string) {
+		if change != contracts.QueueDropped {
+			return
+		}
+		announced = append(announced, messageID)
+		if q.mu.TryLock() {
+			q.mu.Unlock()
+			unlockedAt = append(unlockedAt, messageID)
+		}
+	}
+	var want []string
+	for _, entry := range q.snapshot() {
+		want = append(want, entry.id)
+	}
+	q.drain()
+	if !slices.Equal(announced, want) {
+		t.Fatalf("drain announced %v, want %v in arrival order", announced, want)
+	}
+	if len(unlockedAt) != 0 {
+		t.Fatalf("drain announced %v after the queue lock was released", unlockedAt)
+	}
+}
+
+func TestInputQueueRestoresAWithdrawnMessageAtItsPlace(t *testing.T) {
+	q := newInputQueue(2)
+	mustPush(t, q, inputFrame("a"))
+	mustPush(t, q, inputFrame("b"))
+	first := q.snapshot()[0]
+	entry, idx, err := q.withdraw(first.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustPush(t, q, inputFrame("c"))
+	q.restore(idx, entry)
+	got := q.snapshot()
+	if len(got) != 3 || got[0].id != first.id || got[0].item.ev.Text != "a" || got[1].item.ev.Text != "b" || got[2].item.ev.Text != "c" {
+		t.Fatalf("queue after restore = %v, want a, b, c with a keeping its id", got)
+	}
+}
+
 func TestInputQueueRefusesAPushParkedAcrossTheDrain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q := newInputQueue(1)
@@ -277,4 +325,16 @@ func TestInputQueueRefusesAPushParkedAcrossTheDrain(t *testing.T) {
 			t.Fatal("a push after the drain was accepted")
 		}
 	})
+}
+
+func TestInputQueueRefusesAnInputCancelledBeforeItIsAdded(t *testing.T) {
+	queue := newInputQueue(4)
+	done := make(chan struct{})
+	close(done)
+	if err := queue.push(done, queued{}, nil); !errors.Is(err, errQueueCanceled) {
+		t.Fatalf("push with a cancelled context = %v, want errQueueCanceled", err)
+	}
+	if queue.pending() != 0 {
+		t.Fatalf("a cancelled input was queued: %d pending, want none", queue.pending())
+	}
 }

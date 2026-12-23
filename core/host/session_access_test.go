@@ -26,6 +26,7 @@ func sessionLevels() map[string]contracts.Level {
 		"session watch":              contracts.LevelRead,
 		"session follow":             contracts.LevelWrite,
 		"session unfollow":           contracts.LevelWrite,
+		"session adopt-salon":        contracts.LevelWrite,
 		"session set-project":        contracts.LevelWrite,
 		"session open-project":       contracts.LevelWrite,
 		"session close":              contracts.LevelWrite,
@@ -220,4 +221,40 @@ func sessionVerbRegistry(t *testing.T) *cli.Registry {
 		t.Fatal(err)
 	}
 	return reg
+}
+
+func TestSessionCreateNeedsWriteAccessLikeFollow(t *testing.T) {
+	cmds := sessionVerbRegistry(t).Commands()
+	if create, follow := levelOfSessionVerb(t, cmds, "session create"), levelOfSessionVerb(t, cmds, "session follow"); create != contracts.LevelWrite || create != follow {
+		t.Fatalf("session create needs %v, want write access like session follow (%v)", create, follow)
+	}
+}
+
+func TestFollowAndUnfollowNeedWriteAccessToTheSession(t *testing.T) {
+	cmds := sessionVerbRegistry(t).Commands()
+	for _, verb := range []string{"session follow", "session unfollow"} {
+		if level := levelOfSessionVerb(t, cmds, verb); level != contracts.LevelWrite {
+			t.Fatalf("%s needs %v, want write access", verb, level)
+		}
+	}
+}
+
+func TestAdoptSalonRefusesAMember(t *testing.T) {
+	reg := sessionVerbRegistry(t)
+	member := authz.Human(authz.RoleMember)
+	req := authz.RequestOf(reg.Index().Verb([]string{nsSession, "adopt-salon"}))
+	req.Principal = sessionDecisionPrincipal(member)
+	req.Access = reg.AccessOf([]string{nsSession, "adopt-salon"})
+	if ok, _ := authz.Decide(req, member); ok {
+		t.Fatal("a member may adopt a salon, want refusal like follow")
+	}
+}
+
+func levelOfSessionVerb(t *testing.T, cmds []contracts.Cmd, verb string) contracts.Level {
+	t.Helper()
+	index := slices.IndexFunc(cmds, func(cmd contracts.Cmd) bool { return strings.Join(cmd.Path, " ") == verb })
+	if index < 0 {
+		t.Fatalf("%q is not declared", verb)
+	}
+	return cmds[index].Access.Level
 }

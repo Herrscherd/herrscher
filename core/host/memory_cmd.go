@@ -352,6 +352,7 @@ func skillRowsFrom(hits []contracts.Node, cfg *config.Config, limit int) []skill
 	}
 	return append(learned, others...)
 }
+
 func loadSkillConfig() *config.Config {
 	cfg, err := config.Load(config.DefaultPath())
 	if err != nil {

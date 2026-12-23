@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -438,7 +437,7 @@ func (v *connectorVerbs) render(ctx context.Context, spec contracts.OperationSpe
 		return contracts.DataResult(result.Text), nil
 	case result.Data != nil:
 		lang := v.language(ctx)
-		return cli.Rendered(json.RawMessage(result.Data), func(*clitext.Messages, i18n.Language) (string, error) {
+		return cli.Rendered(result.Data, func(*clitext.Messages, i18n.Language) (string, error) {
 			view := contracts.TextView{Target: result.Target, Paths: result.Paths, Data: result.Data, Meta: result.Meta, Text: v.pluginText(lang)}
 			text, err := v.connector().Text(spec.Name, view)
 			if errors.Is(err, contracts.ErrNoText) {

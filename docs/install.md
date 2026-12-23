@@ -4,7 +4,7 @@ This page takes you from an empty directory to a running Herrscher daemon. Herrs
 
 ## Setup
 
-`setup` opens an interactive screen: you check the modules you want (gateways,
+`setup run` opens an interactive screen: you check the modules you want (gateways,
 backends, memory, skills), then each one is configured in turn. The Discord token
 is checked against Discord and the Telegram token against Telegram, which also
 needs your numeric user ID, since a Telegram bot answers nobody by default. Claude and Codex open their own sign-in
@@ -20,7 +20,7 @@ it with a `.old` suffix until the next rebuild. On Windows a previous binary tha
 still runs cannot be deleted, so the rebuild moves it aside under a `.old-parked-`
 name and removes it on a later rebuild, once it has stopped.
 
-`setup` writes the settings to `./.env` of the directory you run it from, unless
+`setup run` writes the settings to `./.env` of the directory you run it from, unless
 `HERRSCHER_ENV_FILE` is set to a path. Export `HERRSCHER_ENV_FILE` to the file
 the daemon reads (for the service, `~/.config/herrscher/herrscher.env`), so that
 `herrscher env` edits the same file the daemon uses:
@@ -29,21 +29,21 @@ the daemon reads (for the service, `~/.config/herrscher/herrscher.env`), so that
 export HERRSCHER_ENV_FILE=~/.config/herrscher/herrscher.env
 ```
 
-Once the settings are written, `setup` sends each chosen backend CLI one short
+Once the settings are written, `setup run` sends each chosen backend CLI one short
 prompt and waits for its answer. A backend that does not answer is shown with its
 output and the remedy: install the CLI when it is missing, or sign in again with
-`herrscher setup claude` (or `codex`, `cursor`, `grok`, `antigravity`). The settings stay written and
+`herrscher setup run claude` (or `codex`, `cursor`, `grok`, `antigravity`). The settings stay written and
 `setup` exits with status 1, so a script sees the failure.
 
 On a machine with no settings file and no host state yet, a bare `herrscher` in a
-terminal opens `setup` instead of serving. Without a terminal it prints the
-usage after a line saying to run `herrscher setup`.
+terminal opens `setup run` instead of serving. Without a terminal it prints the
+usage after a line saying to run `herrscher setup run`.
 
-Run again, `setup` opens a dashboard with the state of every section, and
-`herrscher setup discord` (or `telegram`, `claude`, `codex`, `cursor`, `grok`, `antigravity`, `obsidian`, `route`,
-`modules`, `connections`) jumps straight to one. `herrscher setup --yes` with its
+Run again, `setup run` opens a dashboard with the state of every section, and
+`herrscher setup run discord` (or `telegram`, `claude`, `codex`, `cursor`, `grok`, `antigravity`, `obsidian`, `route`,
+`modules`, `connections`) jumps straight to one. `herrscher setup run --yes` with its
 stack flags is the non-interactive path for scripts, and `herrscher models list`
-shows what the active policy offers. `setup --yes` ends with the same prompt to each chosen backend and
+shows what the active policy offers. `setup run --yes` ends with the same prompt to each chosen backend and
 exits with status 1 when one does not answer, scripts included. A script that
 prepares a machine before its backend CLI is installed or signed in passes
 `--no-trial`.

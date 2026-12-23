@@ -12,8 +12,6 @@ func TestResolve(t *testing.T) {
 		args []string
 		want Target
 	}{
-		{"setup", nil, TargetManage},
-		{"plugin", []string{"list"}, TargetManage},
 		{"install", nil, TargetManage},
 		{"bridge", nil, TargetStart},
 		{"plugin-host", nil, TargetStart},
@@ -61,7 +59,7 @@ func TestEveryNameIsRoutedToItsOwnTarget(t *testing.T) {
 func TestNameListsAreCopies(t *testing.T) {
 	names := ManageNames()
 	names[0] = "changed"
-	if !slices.Contains(ManageNames(), "setup") {
+	if !slices.Contains(ManageNames(), "update") {
 		t.Fatal("ManageNames returned the package list, not a copy")
 	}
 }

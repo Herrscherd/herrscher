@@ -218,7 +218,7 @@ func runWithoutCommand(ctx context.Context, messages *clitext.Messages, hostMess
 	onTerminal := term.IsTerminal(int(os.Stdout.Fd()))
 	firstRun := manage.FirstRun()
 	if firstRun && onTerminal && term.IsTerminal(int(os.Stdin.Fd())) {
-		return exitCodeError(manage.SetupCmd(ctx, messages, hostMessages, nil))
+		return exitCodeError(manage.SetupRun(ctx, messages, hostMessages, contracts.Input{}))
 	}
 	if firstRun {
 		fmt.Fprintln(os.Stderr, render(messages, clitext.ClientLanguage(), clitext.FirstRunHint, clitext.Params{clitext.ParamCommand: setupCommand()}))
@@ -231,10 +231,6 @@ type manageHandler func(ctx context.Context, messages *clitext.Messages, hostMes
 
 func manageHandlers() map[string]manageHandler {
 	return map[string]manageHandler{
-		"setup": manage.SetupCmd,
-		"plugin": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
-			return manage.PluginCmd(ctx, messages, args)
-		},
 		"update": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
 			return manage.UpdateCmd(ctx, messages, args)
 		},
@@ -298,7 +294,7 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 		if connector, ok := terminalConnector(cmd); ok {
 			return runConnector(ctx, layout, messages, hostMessages, connector, args)
 		}
-		if handled, err := runRootTerminal(ctx, layout, messages, hostMessages, args); handled {
+		if handled, err := runRootTerminal(ctx, layout, messages, hostMessages, append([]string{cmd}, args...)); handled {
 			return err
 		}
 	case route.TargetStart, route.TargetVerb:
@@ -306,6 +302,17 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	case route.TargetForwarded:
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
+}
+
+func familyUsage(lang i18n.Language, reg *cli.Registry, args []string) (bool, error) {
+	if len(args) != 1 {
+		return false, nil
+	}
+	text, found, err := reg.FamilyUsage(lang, args[0])
+	if err != nil || !found {
+		return err != nil, err
+	}
+	return true, writeCLIText(os.Stdout, text)
 }
 
 func isTerminalFamily(family string) bool {
@@ -323,7 +330,7 @@ func runRootTerminal(ctx context.Context, layout host.RuntimeLayout, messages *c
 		return true, err
 	}
 	if _, _, found := reg.Index().Resolve(args); !found {
-		return false, nil
+		return familyUsage(langs.Client, reg, args)
 	}
 	return true, dispatchAndPrint(host.WithLocalOperator(ctx), messages, reg, args, langs.Client)
 }
@@ -467,5 +474,5 @@ func commandName() string {
 }
 
 func setupCommand() string {
-	return commandName() + " setup"
+	return commandName() + " setup run"
 }

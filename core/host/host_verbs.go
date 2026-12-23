@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,12 +25,25 @@ const ConnectHostParam = "host"
 const ConnectFoldersParam = "folders"
 
 const (
+	HostFlagParam = "host"
+	ModuleParam   = "module"
+	ProbeParam    = "probe"
+	NoBuildParam  = "no-build"
+	NoTrialParam  = "no-trial"
+	ListParam     = "list"
+	YesParam      = "yes"
+	WithParam     = "with"
+)
+
+var setupCategoryNames = [...]string{"gateway", "backend", "memory", "orchestrator", "extractor", "skills", "compactor"}
+
+func SetupCategoryNames() []string {
+	return slices.Clone(setupCategoryNames[:])
+}
+
+const (
 	hostVerbReadWait  = 2 * time.Minute
 	hostVerbBuildWait = 15 * time.Minute
-	paramModule       = "module"
-	paramProbe        = "probe"
-	paramNoBuild      = "no_build"
-	paramNoBuildFlag  = "no-build"
 	nsSetup           = "setup"
 	nsConnect         = "connect"
 	nsProxy           = "proxy"
@@ -37,7 +51,10 @@ const (
 	verbEvents        = "events"
 	nsPlugin          = "plugin"
 	verbCheck         = "check"
+	verbRun           = "run"
 	verbScreen        = "screen"
+	verbPin           = "pin"
+	verbUnpin         = "unpin"
 	verbStatus        = "status"
 	verbLogin         = "login"
 	verbLogout        = "logout"
@@ -49,8 +66,9 @@ const (
 )
 
 var (
-	errHostVerbBinary = localized.NewSentinel(clitext.HostFaultHostVerbBinary, "herrscher: this binary cannot name itself, so the daemon cannot run the verb")
-	errModuleFlag     = localized.NewSentinel(clitext.HostFaultPluginModuleFlag, "herrscher plugin: a module path never starts with -")
+	errHostFlagOnDaemon = errors.New("--host names a host module on the machine that runs the command, the daemon never reads it")
+	errHostVerbBinary   = localized.NewSentinel(clitext.HostFaultHostVerbBinary, "herrscher: this binary cannot name itself, so the daemon cannot run the verb")
+	errModuleFlag       = localized.NewSentinel(clitext.HostFaultPluginModuleFlag, "herrscher plugin: a module path never starts with -")
 )
 
 type hostVerbError struct {
@@ -85,6 +103,9 @@ func (verb selfExec) leaf(effect contracts.Effect, failures *[]error) contracts.
 }
 
 func (verb selfExec) run(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	if _, given := input.Lookup(HostFlagParam); given {
+		return contracts.Result{}, errHostFlagOnDaemon
+	}
 	binary, err := os.Executable()
 	if err != nil {
 		return contracts.Result{}, errHostVerbBinary
@@ -151,7 +172,7 @@ func jsonIf(input contracts.Input) []string {
 
 func moduleOf(input contracts.Input) ([]string, error) {
 	modules := input.Rest
-	if module := strings.TrimSpace(input.Get(paramModule)); module != "" {
+	if module := strings.TrimSpace(input.Get(ModuleParam)); module != "" {
 		modules = []string{module}
 	}
 	for _, module := range modules {
@@ -167,32 +188,30 @@ func pluginArgv(input contracts.Input, sub string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(append([]string{nsPlugin, sub, flagYes}, noBuildFlag(input)...), modules...), nil
-}
-
-func noBuildFlag(input contracts.Input) []string {
-	if input.Bool(paramNoBuildFlag) || input.Bool(paramNoBuild) {
-		return []string{flagNoBuild}
-	}
-	return nil
+	args := append([]string{nsPlugin, sub, flagYes}, flagIf(input, NoBuildParam, flagNoBuild)...)
+	return append(args, modules...), nil
 }
 
 func setupCheckPath() []string { return []string{nsSetup, verbCheck} }
 
+func setupRunPath() []string { return []string{nsSetup, verbRun} }
+
+func setupScreenPath() []string { return []string{nsSetup, verbScreen} }
+
 func setupCheckVerb() selfExec {
 	return selfExec{path: setupCheckPath(), wait: hostVerbReadWait, exitIsVerdict: true, argv: func(input contracts.Input) ([]string, error) {
-		return append(append(setupCheckPath(), flagIf(input, paramProbe, flagProbe)...), jsonIf(input)...), nil
+		return append(append(setupCheckPath(), flagIf(input, ProbeParam, flagProbe)...), jsonIf(input)...), nil
 	}}
 }
 
 func setupScreenVerb() selfExec {
-	return selfExec{path: []string{nsSetup, verbScreen}, wait: hostVerbReadWait, argv: func(input contracts.Input) ([]string, error) {
-		return append([]string{nsSetup, verbScreen}, input.Rest...), nil
+	return selfExec{path: setupScreenPath(), wait: hostVerbReadWait, argv: func(input contracts.Input) ([]string, error) {
+		return append(setupScreenPath(), input.Rest...), nil
 	}}
 }
 
 func pluginListVerb() selfExec {
-	return selfExec{path: []string{nsPlugin, verbList}, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
+	return selfExec{path: []string{nsPlugin, verbList}, wait: hostVerbReadWait, argv: func(input contracts.Input) ([]string, error) {
 		return []string{nsPlugin, verbList}, nil
 	}}
 }
@@ -209,28 +228,65 @@ func pluginRemoveVerb() selfExec {
 	}}
 }
 
-func setupFamilyNode() (contracts.FamilyNode, error) {
+func hostVerbLeaf(options Options, verb selfExec, effect contracts.Effect, failures *[]error) contracts.LeafNode {
+	if options.Terminal == nil {
+		return verb.leaf(effect, failures)
+	}
+	return terminalLeaf(options.Terminal, verb.path, effect, failures).Wait(verb.wait).Bound(verb.wait)
+}
+
+func setupCheckLeaf(options Options, failures *[]error) contracts.LeafNode {
+	return hostVerbLeaf(options, setupCheckVerb(), contracts.EffectRead, failures).
+		Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
+		Param(ProbeParam, clitext.ManageFlagSetupProbe, false)
+}
+
+func setupScreenLeaf(options Options, failures *[]error) contracts.LeafNode {
+	return hostVerbLeaf(options, setupScreenVerb(), contracts.EffectRead, failures).
+		Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll)
+}
+
+func setupRunLeaf(runs TerminalRuns, failures *[]error) contracts.LeafNode {
+	leaf := terminalLeaf(runs, setupRunPath(), contracts.EffectAdmin, failures).Bound(terminalInteractiveBound).
+		ValueParam(HostFlagParam, clitext.ManageFlagHost, false).
+		Param(NoBuildParam, clitext.ManageFlagSetupNoBuild, false).
+		Param(NoTrialParam, clitext.ManageFlagSetupNoTrial, false).
+		Param(ListParam, clitext.ManageFlagList, false).
+		Param(YesParam, clitext.ManageFlagSetupYes, false).
+		ValueParam(WithParam, clitext.ManageFlagWith, false)
+	for _, category := range SetupCategoryNames() {
+		leaf = leaf.ValueParam(category, clitext.CmdParamSetupCategory, false)
+	}
+	return leaf.Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+}
+
+func setupFamilyNode(options Options) (contracts.FamilyNode, error) {
+	runs := terminalRunsOf(options)
 	var failures []error
-	check, screen := setupCheckVerb(), setupScreenVerb()
 	node := contracts.Family(
-		cli.TreeName(nsSetup, &failures), contracts.RoleViewer,
-		check.leaf(contracts.EffectRead, &failures).Param(paramProbe, clitext.ManageFlagSetupProbe, false),
-		screen.leaf(contracts.EffectRead, &failures),
-	).Sessions(contracts.SessionAll)
+		cli.TreeName(nsSetup, &failures), contracts.RoleOperator,
+		setupCheckLeaf(options, &failures),
+		setupScreenLeaf(options, &failures),
+		setupRunLeaf(runs, &failures),
+	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
 }
 
-func pluginFamilyNode() (contracts.FamilyNode, error) {
+func pluginFamilyNode(options Options) (contracts.FamilyNode, error) {
+	runs := terminalRunsOf(options)
 	var failures []error
-	list, add, remove := pluginListVerb(), pluginAddVerb(), pluginRemoveVerb()
 	node := contracts.Family(
 		cli.TreeName(nsPlugin, &failures), contracts.RoleOperator,
-		list.leaf(contracts.EffectRead, &failures).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
-		withPluginParams(add.leaf(contracts.EffectAdmin, &failures)).Access(pluginResource),
-		withPluginParams(remove.leaf(contracts.EffectAdmin, &failures)).Access(pluginResource),
+		hostVerbLeaf(options, pluginListVerb(), contracts.EffectRead, &failures).
+			ValueParam(HostFlagParam, clitext.ManageFlagHost, false).
+			Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
+		withPluginParams(hostVerbLeaf(options, pluginAddVerb(), contracts.EffectAdmin, &failures)).Access(pluginResource),
+		withPluginParams(hostVerbLeaf(options, pluginRemoveVerb(), contracts.EffectAdmin, &failures)).Access(pluginResource),
+		withPluginPinParams(terminalLeaf(runs, []string{nsPlugin, verbPin}, contracts.EffectAdmin, &failures)).Access(pluginResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever),
+		withPluginPinParams(terminalLeaf(runs, []string{nsPlugin, verbUnpin}, contracts.EffectAdmin, &failures)).Access(pluginResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever),
 	)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)
@@ -240,9 +296,17 @@ func pluginFamilyNode() (contracts.FamilyNode, error) {
 
 func withPluginParams(leaf contracts.LeafNode) contracts.LeafNode {
 	return leaf.
-		ValueParam(paramModule, clitext.CmdParamPluginModule, false).
-		Param(paramNoBuildFlag, clitext.CmdParamPluginNoBuild, false).
-		Param(paramNoBuild, clitext.CmdParamPluginNoBuild, false)
+		ValueParam(ModuleParam, clitext.CmdParamPluginModule, false).
+		Param(NoBuildParam, clitext.CmdParamPluginNoBuild, false).
+		ValueParam(HostFlagParam, clitext.ManageFlagHost, false).
+		Param(YesParam, clitext.ManageFlagYes, false)
+}
+
+func withPluginPinParams(leaf contracts.LeafNode) contracts.LeafNode {
+	return leaf.
+		ValueParam(ModuleParam, clitext.CmdParamPluginModule, false).
+		ValueParam(HostFlagParam, clitext.ManageFlagHost, false).
+		Param(YesParam, clitext.ManageFlagYes, false)
 }
 
 func connectFamilyNode(options Options) (contracts.FamilyNode, error) {

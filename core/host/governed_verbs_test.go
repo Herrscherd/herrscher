@@ -157,6 +157,8 @@ func governedLevels() map[string]contracts.Level {
 	m["person link"] = contracts.LevelAdmin
 	m["plugin add"] = contracts.LevelAdmin
 	m["plugin rm"] = contracts.LevelAdmin
+	m["plugin pin"] = contracts.LevelAdmin
+	m["plugin unpin"] = contracts.LevelAdmin
 	m["project abbrev-clear"] = contracts.LevelWrite
 	m["project abbrev-set"] = contracts.LevelWrite
 	m["project add"] = contracts.LevelWrite

@@ -1,7 +1,6 @@
 package manage
 
 import (
-	"flag"
 	"slices"
 	"testing"
 
@@ -35,12 +34,7 @@ func TestModuleSubOfAnUnknownCategoryFallsBackToTheHub(t *testing.T) {
 
 func TestEverySetupCategoryIsAStackFlag(t *testing.T) {
 	for _, cat := range categories() {
-		flags := flag.NewFlagSet("setup", flag.ContinueOnError)
-		flags.String(cat, "", "")
-		if err := flags.Parse([]string{"-" + cat + "=x"}); err != nil {
-			t.Fatal(err)
-		}
-		if !stackFlagsSet(flags) {
+		if !stackFlagsSet(inputWith(nil, cat, "x")) {
 			t.Fatalf("stackFlagsSet ignores the %q flag", cat)
 		}
 	}

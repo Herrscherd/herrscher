@@ -107,7 +107,7 @@
   {
     "id": "cli.usage.setup.verbs",
     "description": "Usage line: the setup check verb",
-    "other": "report each section of the setup, without changing anything"
+    "other": "run the setup or one section of it, report it with check, describe the screen of a plugin"
   },
   {
     "id": "cli.usage.connect.verbs",
@@ -151,8 +151,8 @@
   },
   {
     "id": "cli.usage.env.setup_route",
-    "description": "Environment line: `herrscher setup route` sets the route",
-    "other": "     `herrscher setup route` sets these three, no need to write them by hand"
+    "description": "Environment line: `herrscher setup run route` sets the route",
+    "other": "     `herrscher setup run route` sets these three, no need to write them by hand"
   },
   {
     "id": "cli.task.needs_text",
@@ -811,16 +811,6 @@
     "other": "HERRSCHER_ANNOUNCE_KEY"
   },
   {
-    "id": "cli.manage.plugin.usage",
-    "description": "Usage line: herrscher plugin, with its subcommands",
-    "other": "usage: herrscher plugin <list|add|remove|rm|pin|unpin> [module[@version]]"
-  },
-  {
-    "id": "cli.manage.plugin.unknown_subcommand",
-    "description": "Error: herrscher plugin got a subcommand it does not know",
-    "other": "unknown plugin subcommand {{.Name}}"
-  },
-  {
     "id": "cli.manage.plugin.unknown",
     "description": "Error: a plugin name matches no catalogue entry; Name is the name given",
     "other": "unknown plugin {{.Name}}: herrscher plugin list shows the catalogue"
@@ -973,7 +963,7 @@
   {
     "id": "cli.manage.unknown_kind.listed",
     "description": "Error: a module kind given as a flag is not in the catalog, with the way to list it",
-    "other": "{{.Category}}: unknown kind {{.Kind}} (try `herrscher setup --list`)"
+    "other": "{{.Category}}: unknown kind {{.Kind}} (try `herrscher setup run --list`)"
   },
   {
     "id": "cli.manage.invalid_module_path",
@@ -1087,12 +1077,12 @@
   },
   {
     "id": "cli.manage.flag.setup_no_build",
-    "description": "Flag help: the --no-build flag of herrscher setup",
+    "description": "Flag help: the --no-build flag of herrscher setup run",
     "other": "write plugins.go but skip go get/build"
   },
   {
     "id": "cli.manage.flag.setup_no_trial",
-    "description": "Flag help: the --no-trial flag of herrscher setup",
+    "description": "Flag help: the --no-trial flag of herrscher setup run",
     "other": "skip the short prompt sent to the chosen backend at the end"
   },
   {
@@ -1102,23 +1092,18 @@
   },
   {
     "id": "cli.manage.flag.list",
-    "description": "Flag help: the --list flag of herrscher setup",
+    "description": "Flag help: the --list flag of herrscher setup run",
     "other": "list the module catalog() and exit"
   },
   {
     "id": "cli.manage.flag.setup_yes",
-    "description": "Flag help: the --yes flag of herrscher setup, which skips the wizard",
+    "description": "Flag help: the --yes flag of herrscher setup run, which skips the wizard",
     "other": "skip the interactive wizard; use flags/defaults"
   },
   {
-    "id": "cli.manage.flag.category",
-    "description": "Flag help: a stack flag of herrscher setup, Category is the flag's category",
-    "other": "{{.Category}} module kind (or none)"
-  },
-  {
     "id": "cli.manage.flag.with",
-    "description": "Flag help: the --with flag of herrscher setup, which adds a module path",
-    "other": "pin an extra module path verbatim (repeatable)"
+    "description": "Flag help: the --with flag of herrscher setup run, which adds a module path",
+    "other": "pin extra module paths verbatim, comma-separated"
   },
   {
     "id": "cli.manage.setup.wrote_no_build",
@@ -5669,7 +5654,7 @@
   {
     "id": "cli.setup.usage",
     "description": "Usage of the setup command, Name lists the sections",
-    "other": "usage: herrscher setup [{{.Name}}]"
+    "other": "usage: herrscher setup run [{{.Name}}]"
   },
   {
     "id": "cli.setup.unknown_section",
@@ -5699,7 +5684,7 @@
   {
     "id": "cli.setup.stack_takes_no_section",
     "description": "Error: setup composing a stack was also given a section name",
-    "other": "setup --yes and the stack flags take no section (got {{.Name}}); run herrscher setup {{.Name}} on its own"
+    "other": "setup run --yes and the stack flags take no section (got {{.Name}}); use herrscher setup run {{.Name}} on its own"
   },
   {
     "id": "cli.setup.stack_flag_needs_yes",
@@ -5709,7 +5694,7 @@
   {
     "id": "cli.setup.needs_terminal",
     "description": "Error: setup was started without a terminal",
-    "other": "herrscher setup needs a terminal; without one, use herrscher setup --yes with its flags"
+    "other": "herrscher setup run needs a terminal; without one, use herrscher setup run --yes with its flags"
   },
   {
     "id": "cli.setup.failed",
@@ -5991,8 +5976,8 @@
   {
     "id": "cli.setup.review.warnings",
     "description": "Review: some checks failed",
-    "one": "{{.Count}} check failed; you can install anyway and come back with herrscher setup",
-    "other": "{{.Count}} checks failed; you can install anyway and come back with herrscher setup"
+    "one": "{{.Count}} check failed; you can install anyway and come back with herrscher setup run",
+    "other": "{{.Count}} checks failed; you can install anyway and come back with herrscher setup run"
   },
   {
     "id": "cli.setup.review.checked",
@@ -6117,7 +6102,7 @@
   {
     "id": "cli.setup.hub.shortcut",
     "description": "Dashboard hint about direct sections, Name is one section",
-    "other": "herrscher setup {{.Name}} opens one section directly"
+    "other": "herrscher setup run {{.Name}} opens one section directly"
   },
   {
     "id": "cli.setup.hub.save",
@@ -7719,6 +7704,26 @@
     "id": "cli.help.cmd.plugin.add",
     "description": "Help of the command plugin add",
     "other": "add a module and rebuild the binary from source"
+  },
+  {
+    "id": "cli.help.param.setup.category",
+    "description": "Help of the flag of a setup category: the module kind of this category",
+    "other": "the module kind of this category, or none"
+  },
+  {
+    "id": "cli.help.cmd.setup.run",
+    "description": "Help of the command setup run",
+    "other": "configure the host, or one section of it, with flags or the wizard"
+  },
+  {
+    "id": "cli.help.cmd.plugin.pin",
+    "description": "Help of the command plugin pin",
+    "other": "pin a module of the host to a version and rebuild the binary from source"
+  },
+  {
+    "id": "cli.help.cmd.plugin.unpin",
+    "description": "Help of the command plugin unpin",
+    "other": "release the pin of a module and rebuild the binary from source"
   },
   {
     "id": "cli.help.cmd.plugin.rm",
@@ -10622,6 +10627,11 @@
     "id": "cli.host.fault.vault_export_out",
     "description": "Vault error: export --out refused by the daemon",
     "other": "the export file is written by the client; the daemon does not write files for vault export --out"
+  },
+  {
+    "id": "cli.host.fault.host_flag_daemon",
+    "description": "Host error: --host refused by the daemon",
+    "other": "--host names a host module on the machine that runs the command; the daemon does not read it"
   },
   {
     "id": "cli.host.fault.vault_export_exists",

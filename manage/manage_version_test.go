@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func hostDir(t *testing.T, modules ...string) string {
@@ -73,7 +75,7 @@ func TestManageVersionApplyForgetsTheEarlierSnapshot(t *testing.T) {
 
 func TestManageVersionPinRefusesAbsentModule(t *testing.T) {
 	dir := hostDir(t, "mod/a")
-	code := PluginCmd(context.Background(), testMessages(), []string{"pin", "--host", dir, "mod/absent"})
+	code := PluginRun(context.Background(), testMessages(), verbPin, inputWith([]string{"mod/absent"}, host.HostFlagParam, dir))
 	if code != 1 {
 		t.Fatalf("exit = %d, want 1", code)
 	}

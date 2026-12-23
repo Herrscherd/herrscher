@@ -20,7 +20,7 @@ import (
 
 func expectedLocalVerbs() []string {
 	return []string{
-		"setup", "plugin", "update", "install",
+		"update", "install",
 		"bridge", "serve", "session", "agent", "memory", "models", "service", "plugin-host",
 		"approve",
 	}

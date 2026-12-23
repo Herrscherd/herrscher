@@ -16,15 +16,20 @@ const (
 
 func pluginKeys() map[Key][]string {
 	return map[Key][]string{
-		PluginHostFlagCategory:   {ParamChoices},
-		PluginHostFlagNATS:       nil,
-		PluginHostFlagInstance:   nil,
-		PluginHostUnsupported:    {ParamCategory},
-		PluginHostNoSkeleton:     {ParamCategory},
-		PluginHostFailed:         nil,
-		PluginHostOrchestrator:   nil,
-		PluginHostBackend:        nil,
-		PluginHostNoOrchestrator: nil,
-		PluginHostNoBackend:      nil,
+		CommandHelpKey([]string{"plugin", "list"}):  nil,
+		CommandHelpKey([]string{"plugin", "add"}):   nil,
+		CommandHelpKey([]string{"plugin", "rm"}):    nil,
+		CommandHelpKey([]string{"plugin", "pin"}):   nil,
+		CommandHelpKey([]string{"plugin", "unpin"}): nil,
+		PluginHostFlagCategory:                      {ParamChoices},
+		PluginHostFlagNATS:                          nil,
+		PluginHostFlagInstance:                      nil,
+		PluginHostUnsupported:                       {ParamCategory},
+		PluginHostNoSkeleton:                        {ParamCategory},
+		PluginHostFailed:                            nil,
+		PluginHostOrchestrator:                      nil,
+		PluginHostBackend:                           nil,
+		PluginHostNoOrchestrator:                    nil,
+		PluginHostNoBackend:                         nil,
 	}
 }

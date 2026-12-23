@@ -51,6 +51,14 @@ func TerminalPaths() [][]string {
 		{nsConnect, verbLogout},
 		{nsProxy, verbCommand},
 		{nsProxy, verbEvents},
+		{nsSetup, verbCheck},
+		{nsSetup, verbScreen},
+		{nsSetup, verbRun},
+		{nsPlugin, verbList},
+		{nsPlugin, verbAdd},
+		{nsPlugin, verbRm},
+		{nsPlugin, verbPin},
+		{nsPlugin, verbUnpin},
 	}
 }
 

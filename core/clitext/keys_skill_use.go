@@ -22,6 +22,7 @@ const (
 
 func skillUseKeys() map[Key][]string {
 	return map[Key][]string{
+		CommandHelpKey([]string{"skill", "activate"}): nil,
 		CmdParamSkillName:    nil,
 		CmdParamSkillAgent:   nil,
 		CmdParamSkillDefault: nil,

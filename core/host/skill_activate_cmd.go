@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -27,6 +28,18 @@ const skillResource = contracts.Resource(skillFamily)
 
 func skillLibraryRoot(statePath string) string {
 	return filepath.Join(filepath.Dir(statePath), skillLibraryDir)
+}
+
+// SkillsHiddenReader returns the reader of the library skills the session named session must not load in dir, resolving its agent and parent from the state on every turn.
+func SkillsHiddenReader(statePath, dir, session string) bridge.HiddenReader {
+	return func() (map[string]bool, error) {
+		live, err := state.ReadState(statePath)
+		if err != nil {
+			return nil, err
+		}
+		found, _ := live.FindSession(session)
+		return bridge.HiddenSkills(live, skillLibraryRoot(statePath), dir, found.Agent, found.Parent)
+	}
 }
 
 type skillActivator struct {

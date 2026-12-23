@@ -1989,6 +1989,11 @@
     "other": "lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage"
   },
   {
+    "id": "cli.help.cmd.skill.activate",
+    "description": "Aide de la commande skill activate",
+    "other": "rendre une compétence de la bibliothèque active ou inactive pour un agent ou pour les sessions sans agent"
+  },
+  {
     "id": "cli.help.cmd.memory.search",
     "description": "Help of the command memory search",
     "other": "recherche plein texte dans le coffre de mémoire ; --raw cherche aussi dans le niveau brut des transcriptions par tour (G7)"

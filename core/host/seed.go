@@ -298,7 +298,7 @@ func runOneShotBridge(ctx context.Context, cancel context.CancelFunc, sess state
 	dir := seedRunDir(sess)
 	bridgeLog := Logger(false).With("component", "bridge")
 	bridge.ProjectLearnedSkills(ctx, bridgeLog, orch, dir)
-	hidden := bridge.LibraryHiddenReader(DefaultStatePath(), skillLibraryRoot(DefaultStatePath()), dir, sess.Agent, sess.Parent)
+	hidden := SkillsHiddenReader(DefaultStatePath(), dir, sess.Name)
 	err := bridge.RunUntilClosedIn(ctx, bridgeLog, dir, bridge.AgentBudgetReader(DefaultAgentsRoot(), sess.Agent), hidden, bridge.AgentMemoryBudgetReader(bridgeLog, DefaultAgentsRoot(), sess.Agent), func(string) (contracts.Backend, error) {
 		return runtime.backendFactory()(ctx, sess)
 	}, orch, sess.ChannelID, toBridge, fromBridge)

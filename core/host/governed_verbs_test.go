@@ -138,6 +138,7 @@ func governedLevels() map[string]contracts.Level {
 	m["mcp add"] = contracts.LevelAdmin
 	m["mcp connect"] = contracts.LevelWrite
 	m["mcp disable"] = contracts.LevelAdmin
+	m["skill activate"] = contracts.LevelAdmin
 	m["mcp enable"] = contracts.LevelAdmin
 	m["mcp header"] = contracts.LevelAdmin
 	m["mcp import"] = contracts.LevelAdmin

@@ -21,7 +21,8 @@ type SkillActivation struct {
 
 // NewSkillActivation returns the activation of the skill called name, its condition parsed once: an empty when means no condition, otherwise a relative slash path that stays inside the session directory.
 func NewSkillActivation(name, when string) (SkillActivation, error) {
-	if strings.TrimSpace(name) == "" {
+	name = strings.TrimSpace(name)
+	if name == "" {
 		return SkillActivation{}, ErrNoSkillName
 	}
 	condition := strings.TrimSpace(when)
@@ -29,7 +30,7 @@ func NewSkillActivation(name, when string) (SkillActivation, error) {
 		return SkillActivation{Name: name}, nil
 	}
 	clean := path.Clean(condition)
-	if !fs.ValidPath(clean) || clean == "." {
+	if !fs.ValidPath(clean) || clean == "." || strings.ContainsRune(clean, 0) {
 		return SkillActivation{}, fmt.Errorf("%q: %w", when, ErrSkillCondition)
 	}
 	if _, err := path.Match(clean, ""); err != nil {

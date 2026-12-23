@@ -86,6 +86,7 @@ type Options struct {
 	OutboundMaxBytes int64
 	ApprovalWait     time.Duration
 	SkillsBudget     BudgetReader
+	SkillsHidden     HiddenReader
 	MemoryBudget     MemoryBudgetReader
 	Log              *slog.Logger
 }
@@ -131,7 +132,7 @@ func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget 
 	defer closeAndWarn(log, resp)
 
 	var lang i18n.Language
-	skill := newSkillSession(log, resp, dir, budget, hidden)
+	skill := newHiddenSkillSession(log, resp, dir, budget, hidden)
 	aff := affordances{log: log, skillSess: skill, messages: skill.messages, memoryBudget: recall, lastTurn: &turnSizes{}}
 	for {
 		select {

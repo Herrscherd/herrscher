@@ -33,16 +33,21 @@ type BudgetReader func() (skills.Budget, error)
 // HiddenReader returns the skills a session must not offer. The bridge calls it on every turn, so an activation changed from the CLI applies from the next turn on. A nil map with an error means the state could not be read and the set in force stays; a map with an error means the set applies and the problem is reported.
 type HiddenReader func() (map[string]bool, error)
 
-// LibraryHiddenReader hides every skill of the library that is not active for the session of the named agent and parent, when dir is the session's skill directory and libraryDir the library's.
+// LibraryHiddenReader reads the state on every call and hides with HiddenSkills.
 func LibraryHiddenReader(statePath, libraryDir, dir, agentName, parent string) HiddenReader {
 	return func() (map[string]bool, error) {
 		live, err := state.ReadState(statePath)
 		if err != nil {
 			return nil, err
 		}
-		standings, err := skilllibrary.Standings(skilllibrary.Open(libraryDir, nil), live.SkillActivationsFor(agentName, parent), dir)
-		return skilllibrary.Hidden(standings), err
+		return HiddenSkills(live, libraryDir, dir, agentName, parent)
 	}
+}
+
+// HiddenSkills returns the skills of the library that a session of the agent agentName and the parent parent must not load in dir.
+func HiddenSkills(live *state.State, libraryDir, dir, agentName, parent string) (map[string]bool, error) {
+	standings, err := skilllibrary.Standings(skilllibrary.Open(libraryDir, nil), live.SkillActivationsFor(agentName, parent), dir)
+	return skilllibrary.Hidden(standings), err
 }
 
 // AgentBudgetReader reads the skills budget stored for the named agent on every call.
@@ -144,8 +149,14 @@ type skillSession struct {
 	hiddenWarned string
 }
 
-func newSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budget BudgetReader, hidden HiddenReader) *skillSession {
-	return &skillSession{backend: backend, dir: dir, budget: budget, hidden: hidden, log: log, messages: newBridgeMessages(log)}
+func newSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budget BudgetReader) *skillSession {
+	return &skillSession{backend: backend, dir: dir, budget: budget, log: log, messages: newBridgeMessages(log)}
+}
+
+func newHiddenSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budget BudgetReader, hidden HiddenReader) *skillSession {
+	session := newSkillSession(log, backend, dir, budget)
+	session.hidden = hidden
+	return session
 }
 
 func (s *skillSession) resolve() (*skills.Engine, error) {

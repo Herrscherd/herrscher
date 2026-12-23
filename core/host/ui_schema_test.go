@@ -13,11 +13,7 @@ import (
 )
 
 func TestUIContributionsOutputMatchesTheSchema(t *testing.T) {
-	count, err := contracts.New("album", "count").Reads().Do(uiNoop)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cmds := []contracts.Cmd{count}
+	cmds := mountedCmds(t, contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, uiNoop)))
 	plugins := []contracts.Plugin{uiAction(t, "album", "album", "count")}
 	served := uiServedFor(cmds, []string{"album count"}, plugins)
 	run := uiContributionsRun(func() []uiServed { return served }, func(context.Context) []uiServed { return nil })

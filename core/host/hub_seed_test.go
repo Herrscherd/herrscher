@@ -14,13 +14,17 @@ import (
 func TestHubDispatchSeedAllowsCoordinatorReentry(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	h := testHub(t, &hub{classOf: noConnectorVerbs, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
-	if err := reg.Add(mustCmd(contracts.New("session", "seed").
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-			h.dispatchMu.Lock()
-			defer h.dispatchMu.Unlock()
-			return contracts.DataResult("seeded"), nil
-		}))); err != nil {
+	var failures []error
+	seed := contracts.Leaf(sessionLeafNames(&failures)(verbSeed), contracts.EffectSend, func(context.Context, contracts.Input) (contracts.Result, error) {
+		h.dispatchMu.Lock()
+		defer h.dispatchMu.Unlock()
+		return contracts.DataResult("seeded"), nil
+	}).Bound(seedLimit).Reconciled(false)
+	if err := mountNative(reg, contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, seed)); err != nil {
 		t.Fatal(err)
+	}
+	if len(failures) > 0 {
+		t.Fatal(failures)
 	}
 
 	done := make(chan struct{})

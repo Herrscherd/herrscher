@@ -280,15 +280,9 @@ func selfFailedCode(how string) contracts.Code {
 }
 
 func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.Result, error) {
+	ctx = withOneShotSeedRuntime(ctx, h.daemonSeedRuntime)
+	ctx = withForker(ctx, h.forkSession)
 	ctx = manager.WithCloseGuard(withRestarter(ctx, h), h)
-
-	if isSessionSeedCommand(args) || isSessionHandoffCommand(args) || isSessionCoordinationCommand(args) {
-		return h.reg.Dispatch(withOneShotSeedRuntime(ctx, h.daemonSeedRuntime()), args)
-	}
-
-	if isSessionForkCommand(args) {
-		return h.reg.Dispatch(withForker(ctx, h.forkSession), args)
-	}
 
 	if h.isContributedCommand(args) {
 		return h.reg.Dispatch(ctx, args)
@@ -347,14 +341,6 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 
 func (h *hub) isContributedCommand(args []string) bool {
 	return len(args) > 0 && h.contributedKinds[args[0]]
-}
-
-func isSessionSeedCommand(args []string) bool {
-	return len(args) >= 2 && args[0] == nsSession && args[1] == verbSeed
-}
-
-func isSessionHandoffCommand(args []string) bool {
-	return len(args) >= 2 && args[0] == nsSession && args[1] == verbHandoff
 }
 
 func (h *hub) Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error) {

@@ -89,7 +89,7 @@ func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *s
 		cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
 		defer cancel()
 		return cli.Data(runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger))
-	}).Bound(seedLimit).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	}).Bound(seedLimit).Reconciled(false).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("task", clitext.CmdParamSessionSeedTask, true).
 		ValueParam("turn-id", clitext.CmdParamSessionSeedTurnID, false).

@@ -1012,489 +1012,489 @@ route	worktree list	verb
 route	fixture-two list	terminal
 route	unknown-verb	forwarded
 route		forwarded
-dispatch	account	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	account	ran=false	restarter=false	err=cli.usageError
 usage	account	ran=false	en=unknown command "account --golden-unknown-flag"	fr=commande inconnue "account --golden-unknown-flag"
-dispatch	agent create	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent create	ran=false	restarter=false	err=cli.usageError
 usage	agent create	ran=false	en=agent create: unknown flag --golden-unknown-flag	fr=agent create : option inconnue --golden-unknown-flag
-dispatch	agent delete	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent delete	ran=false	restarter=false	err=cli.usageError
 usage	agent delete	ran=false	en=agent delete: unknown flag --golden-unknown-flag	fr=agent delete : option inconnue --golden-unknown-flag
-dispatch	agent list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	agent list	ran=true	restarter=true	err=-
 usage	agent list	ran=false	en=agent list: unknown flag --golden-unknown-flag	fr=agent list : option inconnue --golden-unknown-flag
-dispatch	agent rename	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent rename	ran=false	restarter=false	err=cli.usageError
 usage	agent rename	ran=false	en=agent rename: unknown flag --golden-unknown-flag	fr=agent rename : option inconnue --golden-unknown-flag
-dispatch	agent set-account	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-account	ran=false	restarter=false	err=cli.usageError
 usage	agent set-account	ran=false	en=agent set-account: unknown flag --golden-unknown-flag	fr=agent set-account : option inconnue --golden-unknown-flag
-dispatch	agent set-avatar	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-avatar	ran=false	restarter=false	err=cli.usageError
 usage	agent set-avatar	ran=false	en=agent set-avatar: unknown flag --golden-unknown-flag	fr=agent set-avatar : option inconnue --golden-unknown-flag
-dispatch	agent set-budget	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-budget	ran=false	restarter=false	err=cli.usageError
 usage	agent set-budget	ran=false	en=agent set-budget: unknown flag --golden-unknown-flag	fr=agent set-budget : option inconnue --golden-unknown-flag
-dispatch	agent set-color	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-color	ran=false	restarter=false	err=cli.usageError
 usage	agent set-color	ran=false	en=agent set-color: unknown flag --golden-unknown-flag	fr=agent set-color : option inconnue --golden-unknown-flag
-dispatch	agent set-default	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	agent set-default	ran=true	restarter=true	err=-
 usage	agent set-default	ran=false	en=agent set-default: unknown flag --golden-unknown-flag	fr=agent set-default : option inconnue --golden-unknown-flag
-dispatch	agent set-description	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-description	ran=false	restarter=false	err=cli.usageError
 usage	agent set-description	ran=false	en=agent set-description: unknown flag --golden-unknown-flag	fr=agent set-description : option inconnue --golden-unknown-flag
-dispatch	agent set-fallback	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-fallback	ran=false	restarter=false	err=cli.usageError
 usage	agent set-fallback	ran=false	en=agent set-fallback: unknown flag --golden-unknown-flag	fr=agent set-fallback : option inconnue --golden-unknown-flag
-dispatch	agent set-host	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-host	ran=false	restarter=false	err=cli.usageError
 usage	agent set-host	ran=false	en=agent set-host: unknown flag --golden-unknown-flag	fr=agent set-host : option inconnue --golden-unknown-flag
-dispatch	agent set-language	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-language	ran=false	restarter=false	err=cli.usageError
 usage	agent set-language	ran=false	en=agent set-language: unknown flag --golden-unknown-flag	fr=agent set-language : option inconnue --golden-unknown-flag
-dispatch	agent set-memory-budget	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-memory-budget	ran=false	restarter=false	err=cli.usageError
 usage	agent set-memory-budget	ran=false	en=agent set-memory-budget: unknown flag --golden-unknown-flag	fr=agent set-memory-budget : option inconnue --golden-unknown-flag
-dispatch	agent set-model	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-model	ran=false	restarter=false	err=cli.usageError
 usage	agent set-model	ran=false	en=agent set-model: unknown flag --golden-unknown-flag	fr=agent set-model : option inconnue --golden-unknown-flag
-dispatch	agent set-reply	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	agent set-reply	ran=true	restarter=true	err=-
 usage	agent set-reply	ran=false	en=agent set-reply: unknown flag --golden-unknown-flag	fr=agent set-reply : option inconnue --golden-unknown-flag
-dispatch	agent set-soul	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-soul	ran=false	restarter=false	err=cli.usageError
 usage	agent set-soul	ran=false	en=agent set-soul: unknown flag --golden-unknown-flag	fr=agent set-soul : option inconnue --golden-unknown-flag
-dispatch	agent set-tags	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent set-tags	ran=false	restarter=false	err=cli.usageError
 usage	agent set-tags	ran=false	en=agent set-tags: unknown flag --golden-unknown-flag	fr=agent set-tags : option inconnue --golden-unknown-flag
-dispatch	agent show	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	agent show	ran=false	restarter=false	err=cli.usageError
 usage	agent show	ran=false	en=agent show: unknown flag --golden-unknown-flag	fr=agent show : option inconnue --golden-unknown-flag
-dispatch	approve allow	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	approve allow	ran=true	restarter=true	err=-
 usage	approve allow	ran=false	en=approve allow: unknown flag --golden-unknown-flag	fr=approve allow : option inconnue --golden-unknown-flag
-dispatch	approve ask	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	approve ask	ran=false	restarter=false	err=cli.usageError
 usage	approve ask	ran=false	en=approve ask: unknown flag --golden-unknown-flag	fr=approve ask : option inconnue --golden-unknown-flag
-dispatch	approve defaults	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	approve defaults	ran=true	restarter=true	err=-
 usage	approve defaults	ran=false	en=approve defaults: unknown flag --golden-unknown-flag	fr=approve defaults : option inconnue --golden-unknown-flag
-dispatch	approve deny	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	approve deny	ran=true	restarter=true	err=-
 usage	approve deny	ran=false	en=approve deny: unknown flag --golden-unknown-flag	fr=approve deny : option inconnue --golden-unknown-flag
-dispatch	approve granted	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	approve granted	ran=true	restarter=true	err=-
 usage	approve granted	ran=false	en=approve granted: unknown flag --golden-unknown-flag	fr=approve granted : option inconnue --golden-unknown-flag
-dispatch	approve list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	approve list	ran=true	restarter=true	err=-
 usage	approve list	ran=false	en=approve list: unknown flag --golden-unknown-flag	fr=approve list : option inconnue --golden-unknown-flag
-dispatch	approve mode	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	approve mode	ran=true	restarter=true	err=-
 usage	approve mode	ran=false	en=approve mode: unknown flag --golden-unknown-flag	fr=approve mode : option inconnue --golden-unknown-flag
-dispatch	approve quiet	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	approve quiet	ran=true	restarter=true	err=-
 usage	approve quiet	ran=false	en=approve quiet: unknown flag --golden-unknown-flag	fr=approve quiet : option inconnue --golden-unknown-flag
-dispatch	approve rule	ran=false	restarter=false	forker=false	seed_runtime=false	err=localized.SentinelError
+dispatch	approve rule	ran=false	restarter=false	err=localized.SentinelError
 usage	approve rule	ran=false	en=approve rule writes or removes a rule: name one, or list the rules with `approve rules`	fr=approve rule writes or removes a rule: name one, or list the rules with `approve rules`
-dispatch	approve rules	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	approve rules	ran=true	restarter=true	err=-
 usage	approve rules	ran=false	en=approve rules: unknown flag --golden-unknown-flag	fr=approve rules : option inconnue --golden-unknown-flag
-dispatch	attach	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	attach	ran=false	restarter=false	err=cli.usageError
 usage	attach	ran=false	en=attach: unknown flag --golden-unknown-flag	fr=attach : option inconnue --golden-unknown-flag
-dispatch	commands	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	commands	ran=true	restarter=true	err=-
 usage	commands	ran=false	en=commands: unknown flag --golden-unknown-flag	fr=commands : option inconnue --golden-unknown-flag
-dispatch	condense	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	condense	ran=false	restarter=false	err=cli.usageError
 usage	condense	ran=false	en=unknown command "condense --golden-unknown-flag"	fr=commande inconnue "condense --golden-unknown-flag"
-dispatch	config get	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	config get	ran=true	restarter=true	err=-
 usage	config get	ran=false	en=config get: unknown flag --golden-unknown-flag	fr=config get : option inconnue --golden-unknown-flag
-dispatch	config set	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	config set	ran=false	restarter=false	err=cli.usageError
 usage	config set	ran=false	en=config set: unknown flag --golden-unknown-flag	fr=config set : option inconnue --golden-unknown-flag
-dispatch	config unset	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	config unset	ran=false	restarter=false	err=cli.usageError
 usage	config unset	ran=false	en=config unset: unknown flag --golden-unknown-flag	fr=config unset : option inconnue --golden-unknown-flag
-dispatch	connect login	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	connect login	ran=false	restarter=false	err=cli.usageError
 usage	connect login	ran=false	en=unknown command "connect login --golden-unknown-flag"	fr=commande inconnue "connect login --golden-unknown-flag"
-dispatch	connect logout	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	connect logout	ran=false	restarter=false	err=cli.usageError
 usage	connect logout	ran=false	en=unknown command "connect logout --golden-unknown-flag"	fr=commande inconnue "connect logout --golden-unknown-flag"
-dispatch	connect status	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connect status	ran=true	restarter=true	err=-
 usage	connect status	ran=false	en=connect status: unknown flag --golden-unknown-flag	fr=connect status : option inconnue --golden-unknown-flag
-dispatch	connection add	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connection add	ran=true	restarter=true	err=-
 usage	connection add	ran=false	en=connection add: unknown flag --golden-unknown-flag	fr=connection add : option inconnue --golden-unknown-flag
-dispatch	connection default	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connection default	ran=true	restarter=true	err=-
 usage	connection default	ran=false	en=connection default: unknown flag --golden-unknown-flag	fr=connection default : option inconnue --golden-unknown-flag
-dispatch	connection list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connection list	ran=true	restarter=true	err=-
 usage	connection list	ran=false	en=connection list: unknown flag --golden-unknown-flag	fr=connection list : option inconnue --golden-unknown-flag
-dispatch	connection log	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connection log	ran=true	restarter=true	err=-
 usage	connection log	ran=false	en=connection log: unknown flag --golden-unknown-flag	fr=connection log : option inconnue --golden-unknown-flag
-dispatch	connection move	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connection move	ran=true	restarter=true	err=-
 usage	connection move	ran=false	en=connection move: unknown flag --golden-unknown-flag	fr=connection move : option inconnue --golden-unknown-flag
-dispatch	connection remove	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connection remove	ran=true	restarter=true	err=-
 usage	connection remove	ran=false	en=connection remove: unknown flag --golden-unknown-flag	fr=connection remove : option inconnue --golden-unknown-flag
-dispatch	connection request	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connection request	ran=true	restarter=true	err=-
 usage	connection request	ran=false	en=connection request: unknown flag --golden-unknown-flag	fr=connection request : option inconnue --golden-unknown-flag
-dispatch	connection revoke	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connection revoke	ran=true	restarter=true	err=-
 usage	connection revoke	ran=false	en=connection revoke: unknown flag --golden-unknown-flag	fr=connection revoke : option inconnue --golden-unknown-flag
-dispatch	connection share	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connection share	ran=true	restarter=true	err=-
 usage	connection share	ran=false	en=connection share: unknown flag --golden-unknown-flag	fr=connection share : option inconnue --golden-unknown-flag
-dispatch	connection unshare	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	connection unshare	ran=true	restarter=true	err=-
 usage	connection unshare	ran=false	en=connection unshare: unknown flag --golden-unknown-flag	fr=connection unshare : option inconnue --golden-unknown-flag
-dispatch	device approve	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	device approve	ran=true	restarter=true	err=-
 usage	device approve	ran=false	en=device approve: unknown flag --golden-unknown-flag	fr=device approve : option inconnue --golden-unknown-flag
-dispatch	device deny	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	device deny	ran=true	restarter=true	err=-
 usage	device deny	ran=false	en=device deny: unknown flag --golden-unknown-flag	fr=device deny : option inconnue --golden-unknown-flag
-dispatch	device list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	device list	ran=true	restarter=true	err=-
 usage	device list	ran=false	en=device list: unknown flag --golden-unknown-flag	fr=device list : option inconnue --golden-unknown-flag
-dispatch	device pair	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	device pair	ran=true	restarter=true	err=-
 usage	device pair	ran=false	en=device pair: unknown flag --golden-unknown-flag	fr=device pair : option inconnue --golden-unknown-flag
-dispatch	device revoke	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	device revoke	ran=true	restarter=true	err=-
 usage	device revoke	ran=false	en=device revoke: unknown flag --golden-unknown-flag	fr=device revoke : option inconnue --golden-unknown-flag
-dispatch	env get	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	env get	ran=true	restarter=true	err=-
 usage	env get	ran=false	en=env get: unknown flag --golden-unknown-flag	fr=env get : option inconnue --golden-unknown-flag
-dispatch	env request	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	env request	ran=false	restarter=false	err=cli.usageError
 usage	env request	ran=false	en=env request: unknown flag --golden-unknown-flag	fr=env request : option inconnue --golden-unknown-flag
-dispatch	env set	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	env set	ran=false	restarter=false	err=cli.usageError
 usage	env set	ran=false	en=env set: unknown flag --golden-unknown-flag	fr=env set : option inconnue --golden-unknown-flag
-dispatch	env unset	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	env unset	ran=false	restarter=false	err=cli.usageError
 usage	env unset	ran=false	en=env unset: unknown flag --golden-unknown-flag	fr=env unset : option inconnue --golden-unknown-flag
-dispatch	forge issues	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	forge issues	ran=false	restarter=false	err=cli.usageError
 usage	forge issues	ran=false	en=forge issues: unknown flag --golden-unknown-flag	fr=forge issues : option inconnue --golden-unknown-flag
-dispatch	forge pulls	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	forge pulls	ran=false	restarter=false	err=cli.usageError
 usage	forge pulls	ran=false	en=forge pulls: unknown flag --golden-unknown-flag	fr=forge pulls : option inconnue --golden-unknown-flag
-dispatch	health	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	health	ran=true	restarter=true	err=-
 usage	health	ran=false	en=health: unknown flag --golden-unknown-flag	fr=health : option inconnue --golden-unknown-flag
-dispatch	host add	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	host add	ran=false	restarter=false	err=cli.usageError
 usage	host add	ran=false	en=host add: unknown flag --golden-unknown-flag	fr=host add : option inconnue --golden-unknown-flag
-dispatch	host check	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	host check	ran=true	restarter=true	err=-
 usage	host check	ran=false	en=host check: unknown flag --golden-unknown-flag	fr=host check : option inconnue --golden-unknown-flag
-dispatch	host discover	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	host discover	ran=true	restarter=true	err=-
 usage	host discover	ran=false	en=host discover: unknown flag --golden-unknown-flag	fr=host discover : option inconnue --golden-unknown-flag
-dispatch	host list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	host list	ran=true	restarter=true	err=-
 usage	host list	ran=false	en=host list: unknown flag --golden-unknown-flag	fr=host list : option inconnue --golden-unknown-flag
-dispatch	host provision	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	host provision	ran=true	restarter=true	err=-
 usage	host provision	ran=false	en=host provision: unknown flag --golden-unknown-flag	fr=host provision : option inconnue --golden-unknown-flag
-dispatch	host rm	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	host rm	ran=true	restarter=true	err=-
 usage	host rm	ran=false	en=host rm: unknown flag --golden-unknown-flag	fr=host rm : option inconnue --golden-unknown-flag
-dispatch	host set	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	host set	ran=true	restarter=true	err=-
 usage	host set	ran=false	en=host set: unknown flag --golden-unknown-flag	fr=host set : option inconnue --golden-unknown-flag
-dispatch	host trust	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	host trust	ran=true	restarter=true	err=-
 usage	host trust	ran=false	en=host trust: unknown flag --golden-unknown-flag	fr=host trust : option inconnue --golden-unknown-flag
-dispatch	install	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	install	ran=false	restarter=false	err=cli.usageError
 usage	install	ran=false	en=unknown command "install --golden-unknown-flag"	fr=commande inconnue "install --golden-unknown-flag"
-dispatch	mcp add	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	mcp add	ran=true	restarter=true	err=-
 usage	mcp add	ran=false	en=mcp add: unknown flag --golden-unknown-flag	fr=mcp add : option inconnue --golden-unknown-flag
-dispatch	mcp connect	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	mcp connect	ran=true	restarter=true	err=-
 usage	mcp connect	ran=false	en=mcp connect: unknown flag --golden-unknown-flag	fr=mcp connect : option inconnue --golden-unknown-flag
-dispatch	mcp disable	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	mcp disable	ran=true	restarter=true	err=-
 usage	mcp disable	ran=false	en=mcp disable: unknown flag --golden-unknown-flag	fr=mcp disable : option inconnue --golden-unknown-flag
-dispatch	mcp enable	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	mcp enable	ran=true	restarter=true	err=-
 usage	mcp enable	ran=false	en=mcp enable: unknown flag --golden-unknown-flag	fr=mcp enable : option inconnue --golden-unknown-flag
-dispatch	mcp header	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	mcp header	ran=false	restarter=false	err=cli.usageError
 usage	mcp header	ran=false	en=mcp header: unknown flag --golden-unknown-flag	fr=mcp header : option inconnue --golden-unknown-flag
-dispatch	mcp import	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	mcp import	ran=false	restarter=false	err=cli.usageError
 usage	mcp import	ran=false	en=mcp import: unknown flag --golden-unknown-flag	fr=mcp import : option inconnue --golden-unknown-flag
-dispatch	mcp list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	mcp list	ran=true	restarter=true	err=-
 usage	mcp list	ran=false	en=mcp list: unknown flag --golden-unknown-flag	fr=mcp list : option inconnue --golden-unknown-flag
-dispatch	mcp remove	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	mcp remove	ran=true	restarter=true	err=-
 usage	mcp remove	ran=false	en=mcp remove: unknown flag --golden-unknown-flag	fr=mcp remove : option inconnue --golden-unknown-flag
-dispatch	mcp restart	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	mcp restart	ran=true	restarter=true	err=-
 usage	mcp restart	ran=false	en=mcp restart: unknown flag --golden-unknown-flag	fr=mcp restart : option inconnue --golden-unknown-flag
-dispatch	mcp rule	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	mcp rule	ran=true	restarter=true	err=-
 usage	mcp rule	ran=false	en=mcp rule: unknown flag --golden-unknown-flag	fr=mcp rule : option inconnue --golden-unknown-flag
-dispatch	mcp weight	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	mcp weight	ran=false	restarter=false	err=cli.usageError
 usage	mcp weight	ran=false	en=mcp weight: unknown flag --golden-unknown-flag	fr=mcp weight : option inconnue --golden-unknown-flag
-dispatch	memory forget	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	memory forget	ran=false	restarter=false	err=cli.usageError
 usage	memory forget	ran=false	en=memory forget: unknown flag --golden-unknown-flag	fr=memory forget : option inconnue --golden-unknown-flag
-dispatch	memory list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	memory list	ran=true	restarter=true	err=-
 usage	memory list	ran=false	en=memory list: unknown flag --golden-unknown-flag	fr=memory list : option inconnue --golden-unknown-flag
-dispatch	memory locate	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	memory locate	ran=false	restarter=false	err=cli.usageError
 usage	memory locate	ran=false	en=memory locate: unknown flag --golden-unknown-flag	fr=memory locate : option inconnue --golden-unknown-flag
-dispatch	memory record	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	memory record	ran=false	restarter=false	err=cli.usageError
 usage	memory record	ran=false	en=memory record: unknown flag --golden-unknown-flag	fr=memory record : option inconnue --golden-unknown-flag
-dispatch	memory search	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	memory search	ran=false	restarter=false	err=cli.usageError
 usage	memory search	ran=false	en=memory search: unknown flag --golden-unknown-flag	fr=memory search : option inconnue --golden-unknown-flag
-dispatch	memory unlink	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	memory unlink	ran=false	restarter=false	err=cli.usageError
 usage	memory unlink	ran=false	en=memory unlink: unknown flag --golden-unknown-flag	fr=memory unlink : option inconnue --golden-unknown-flag
-dispatch	models list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	models list	ran=true	restarter=true	err=-
 usage	models list	ran=false	en=models list: unknown flag --golden-unknown-flag	fr=models list : option inconnue --golden-unknown-flag
-dispatch	models refresh	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	models refresh	ran=true	restarter=true	err=-
 usage	models refresh	ran=false	en=models refresh: unknown flag --golden-unknown-flag	fr=models refresh : option inconnue --golden-unknown-flag
-dispatch	org create	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	org create	ran=true	restarter=true	err=-
 usage	org create	ran=false	en=org create: unknown flag --golden-unknown-flag	fr=org create : option inconnue --golden-unknown-flag
-dispatch	org invite	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	org invite	ran=true	restarter=true	err=-
 usage	org invite	ran=false	en=org invite: unknown flag --golden-unknown-flag	fr=org invite : option inconnue --golden-unknown-flag
-dispatch	org join	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	org join	ran=true	restarter=true	err=-
 usage	org join	ran=false	en=org join: unknown flag --golden-unknown-flag	fr=org join : option inconnue --golden-unknown-flag
-dispatch	org leave	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	org leave	ran=true	restarter=true	err=-
 usage	org leave	ran=false	en=org leave: unknown flag --golden-unknown-flag	fr=org leave : option inconnue --golden-unknown-flag
-dispatch	org members	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	org members	ran=true	restarter=true	err=-
 usage	org members	ran=false	en=org members: unknown flag --golden-unknown-flag	fr=org members : option inconnue --golden-unknown-flag
-dispatch	org remove	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	org remove	ran=true	restarter=true	err=-
 usage	org remove	ran=false	en=org remove: unknown flag --golden-unknown-flag	fr=org remove : option inconnue --golden-unknown-flag
-dispatch	org usage	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	org usage	ran=true	restarter=true	err=-
 usage	org usage	ran=false	en=org usage: unknown flag --golden-unknown-flag	fr=org usage : option inconnue --golden-unknown-flag
-dispatch	person add	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	person add	ran=true	restarter=true	err=-
 usage	person add	ran=false	en=person add: unknown flag --golden-unknown-flag	fr=person add : option inconnue --golden-unknown-flag
-dispatch	person link	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	person link	ran=true	restarter=true	err=-
 usage	person link	ran=false	en=person link: unknown flag --golden-unknown-flag	fr=person link : option inconnue --golden-unknown-flag
-dispatch	person list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	person list	ran=true	restarter=true	err=-
 usage	person list	ran=false	en=person list: unknown flag --golden-unknown-flag	fr=person list : option inconnue --golden-unknown-flag
-dispatch	plugin add	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	plugin add	ran=true	restarter=true	err=-
 usage	plugin add	ran=false	en=plugin add: unknown flag --golden-unknown-flag	fr=plugin add : option inconnue --golden-unknown-flag
-dispatch	plugin list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	plugin list	ran=true	restarter=true	err=-
 usage	plugin list	ran=false	en=plugin list: unknown flag --golden-unknown-flag	fr=plugin list : option inconnue --golden-unknown-flag
-dispatch	plugin rm	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	plugin rm	ran=true	restarter=true	err=-
 usage	plugin rm	ran=false	en=plugin rm: unknown flag --golden-unknown-flag	fr=plugin rm : option inconnue --golden-unknown-flag
-dispatch	project abbrev-clear	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project abbrev-clear	ran=false	restarter=false	err=cli.usageError
 usage	project abbrev-clear	ran=false	en=project abbrev-clear: unknown flag --golden-unknown-flag	fr=project abbrev-clear : option inconnue --golden-unknown-flag
-dispatch	project abbrev-set	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project abbrev-set	ran=false	restarter=false	err=cli.usageError
 usage	project abbrev-set	ran=false	en=project abbrev-set: unknown flag --golden-unknown-flag	fr=project abbrev-set : option inconnue --golden-unknown-flag
-dispatch	project add	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project add	ran=false	restarter=false	err=cli.usageError
 usage	project add	ran=false	en=project add: unknown flag --golden-unknown-flag	fr=project add : option inconnue --golden-unknown-flag
-dispatch	project create	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project create	ran=false	restarter=false	err=cli.usageError
 usage	project create	ran=false	en=project create: unknown flag --golden-unknown-flag	fr=project create : option inconnue --golden-unknown-flag
-dispatch	project element	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project element	ran=false	restarter=false	err=cli.usageError
 usage	project element	ran=false	en=project element: unknown flag --golden-unknown-flag	fr=project element : option inconnue --golden-unknown-flag
-dispatch	project host-add	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project host-add	ran=false	restarter=false	err=cli.usageError
 usage	project host-add	ran=false	en=project host-add: unknown flag --golden-unknown-flag	fr=project host-add : option inconnue --golden-unknown-flag
-dispatch	project invite	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project invite	ran=false	restarter=false	err=cli.usageError
 usage	project invite	ran=false	en=project invite: unknown flag --golden-unknown-flag	fr=project invite : option inconnue --golden-unknown-flag
-dispatch	project invite-revoke	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	project invite-revoke	ran=true	restarter=true	err=-
 usage	project invite-revoke	ran=false	en=project invite-revoke: unknown flag --golden-unknown-flag	fr=project invite-revoke : option inconnue --golden-unknown-flag
-dispatch	project join	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	project join	ran=true	restarter=true	err=-
 usage	project join	ran=false	en=project join: unknown flag --golden-unknown-flag	fr=project join : option inconnue --golden-unknown-flag
-dispatch	project list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	project list	ran=true	restarter=true	err=-
 usage	project list	ran=false	en=project list: unknown flag --golden-unknown-flag	fr=project list : option inconnue --golden-unknown-flag
-dispatch	project remove	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project remove	ran=false	restarter=false	err=cli.usageError
 usage	project remove	ran=false	en=project remove: unknown flag --golden-unknown-flag	fr=project remove : option inconnue --golden-unknown-flag
-dispatch	project repo-add	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project repo-add	ran=false	restarter=false	err=cli.usageError
 usage	project repo-add	ran=false	en=project repo-add: unknown flag --golden-unknown-flag	fr=project repo-add : option inconnue --golden-unknown-flag
-dispatch	project repo-remove	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project repo-remove	ran=false	restarter=false	err=cli.usageError
 usage	project repo-remove	ran=false	en=project repo-remove: unknown flag --golden-unknown-flag	fr=project repo-remove : option inconnue --golden-unknown-flag
-dispatch	project role	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project role	ran=false	restarter=false	err=cli.usageError
 usage	project role	ran=false	en=project role: unknown flag --golden-unknown-flag	fr=project role : option inconnue --golden-unknown-flag
-dispatch	project show	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project show	ran=false	restarter=false	err=cli.usageError
 usage	project show	ran=false	en=project show: unknown flag --golden-unknown-flag	fr=project show : option inconnue --golden-unknown-flag
-dispatch	project visibility	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	project visibility	ran=false	restarter=false	err=cli.usageError
 usage	project visibility	ran=false	en=project visibility: unknown flag --golden-unknown-flag	fr=project visibility : option inconnue --golden-unknown-flag
-dispatch	proxy	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	proxy	ran=false	restarter=false	err=cli.usageError
 usage	proxy	ran=false	en=unknown command "proxy --golden-unknown-flag"	fr=commande inconnue "proxy --golden-unknown-flag"
-dispatch	queue drop	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	queue drop	ran=false	restarter=false	err=cli.usageError
 usage	queue drop	ran=false	en=queue drop: unknown flag --golden-unknown-flag	fr=queue drop : option inconnue --golden-unknown-flag
-dispatch	queue edit	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	queue edit	ran=false	restarter=false	err=cli.usageError
 usage	queue edit	ran=false	en=queue edit: unknown flag --golden-unknown-flag	fr=queue edit : option inconnue --golden-unknown-flag
-dispatch	queue list	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	queue list	ran=false	restarter=false	err=cli.usageError
 usage	queue list	ran=false	en=queue list: unknown flag --golden-unknown-flag	fr=queue list : option inconnue --golden-unknown-flag
-dispatch	role grant	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	role grant	ran=true	restarter=true	err=-
 usage	role grant	ran=false	en=role grant: unknown flag --golden-unknown-flag	fr=role grant : option inconnue --golden-unknown-flag
-dispatch	role list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	role list	ran=true	restarter=true	err=-
 usage	role list	ran=false	en=role list: unknown flag --golden-unknown-flag	fr=role list : option inconnue --golden-unknown-flag
-dispatch	role map add	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	role map add	ran=true	restarter=true	err=-
 usage	role map add	ran=false	en=role map add: unknown flag --golden-unknown-flag	fr=role map add : option inconnue --golden-unknown-flag
-dispatch	role map list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	role map list	ran=true	restarter=true	err=-
 usage	role map list	ran=false	en=role map list: unknown flag --golden-unknown-flag	fr=role map list : option inconnue --golden-unknown-flag
-dispatch	role map remove	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	role map remove	ran=true	restarter=true	err=-
 usage	role map remove	ran=false	en=role map remove: unknown flag --golden-unknown-flag	fr=role map remove : option inconnue --golden-unknown-flag
-dispatch	role revoke	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	role revoke	ran=true	restarter=true	err=-
 usage	role revoke	ran=false	en=role revoke: unknown flag --golden-unknown-flag	fr=role revoke : option inconnue --golden-unknown-flag
-dispatch	role show	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	role show	ran=true	restarter=true	err=-
 usage	role show	ran=false	en=role show: unknown flag --golden-unknown-flag	fr=role show : option inconnue --golden-unknown-flag
-dispatch	routes	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	routes	ran=true	restarter=true	err=-
 usage	routes	ran=false	en=routes: unknown flag --golden-unknown-flag	fr=routes : option inconnue --golden-unknown-flag
-dispatch	schedule add	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	schedule add	ran=false	restarter=false	err=cli.usageError
 usage	schedule add	ran=false	en=schedule add: unknown flag --golden-unknown-flag	fr=schedule add : option inconnue --golden-unknown-flag
-dispatch	schedule list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	schedule list	ran=true	restarter=true	err=-
 usage	schedule list	ran=false	en=schedule list: unknown flag --golden-unknown-flag	fr=schedule list : option inconnue --golden-unknown-flag
-dispatch	schedule pause	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	schedule pause	ran=false	restarter=false	err=cli.usageError
 usage	schedule pause	ran=false	en=schedule pause: unknown flag --golden-unknown-flag	fr=schedule pause : option inconnue --golden-unknown-flag
-dispatch	schedule resume	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	schedule resume	ran=false	restarter=false	err=cli.usageError
 usage	schedule resume	ran=false	en=schedule resume: unknown flag --golden-unknown-flag	fr=schedule resume : option inconnue --golden-unknown-flag
-dispatch	schedule rm	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	schedule rm	ran=false	restarter=false	err=cli.usageError
 usage	schedule rm	ran=false	en=schedule rm: unknown flag --golden-unknown-flag	fr=schedule rm : option inconnue --golden-unknown-flag
-dispatch	schedule run	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	schedule run	ran=false	restarter=false	err=cli.usageError
 usage	schedule run	ran=false	en=schedule run: unknown flag --golden-unknown-flag	fr=schedule run : option inconnue --golden-unknown-flag
-dispatch	service restart	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	service restart	ran=true	restarter=true	err=-
 usage	service restart	ran=false	en=service restart: unknown flag --golden-unknown-flag	fr=service restart : option inconnue --golden-unknown-flag
-dispatch	service update	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	service update	ran=true	restarter=true	err=-
 usage	service update	ran=false	en=service update: unknown flag --golden-unknown-flag	fr=service update : option inconnue --golden-unknown-flag
-dispatch	session accounts	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session accounts	ran=false	restarter=false	err=cli.usageError
 usage	session accounts	ran=false	en=session accounts: unknown flag --golden-unknown-flag	fr=session accounts : option inconnue --golden-unknown-flag
-dispatch	session archive	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session archive	ran=false	restarter=false	err=cli.usageError
 usage	session archive	ran=false	en=session archive: unknown flag --golden-unknown-flag	fr=session archive : option inconnue --golden-unknown-flag
-dispatch	session changes	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session changes	ran=false	restarter=false	err=cli.usageError
 usage	session changes	ran=false	en=session changes: unknown flag --golden-unknown-flag	fr=session changes : option inconnue --golden-unknown-flag
-dispatch	session checkpoints	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session checkpoints	ran=false	restarter=false	err=cli.usageError
 usage	session checkpoints	ran=false	en=session checkpoints: unknown flag --golden-unknown-flag	fr=session checkpoints : option inconnue --golden-unknown-flag
-dispatch	session close	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session close	ran=false	restarter=false	err=cli.usageError
 usage	session close	ran=false	en=session close: unknown flag --golden-unknown-flag	fr=session close : option inconnue --golden-unknown-flag
-dispatch	session commit	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session commit	ran=false	restarter=false	err=cli.usageError
 usage	session commit	ran=false	en=session commit: unknown flag --golden-unknown-flag	fr=session commit : option inconnue --golden-unknown-flag
-dispatch	session commits	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session commits	ran=false	restarter=false	err=cli.usageError
 usage	session commits	ran=false	en=session commits: unknown flag --golden-unknown-flag	fr=session commits : option inconnue --golden-unknown-flag
-dispatch	session compact	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session compact	ran=false	restarter=false	err=cli.usageError
 usage	session compact	ran=false	en=session compact: unknown flag --golden-unknown-flag	fr=session compact : option inconnue --golden-unknown-flag
-dispatch	session context	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session context	ran=false	restarter=false	err=cli.usageError
 usage	session context	ran=false	en=session context: unknown flag --golden-unknown-flag	fr=session context : option inconnue --golden-unknown-flag
-dispatch	session create	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session create	ran=false	restarter=false	err=cli.usageError
 usage	session create	ran=false	en=session create: unknown flag --golden-unknown-flag	fr=session create : option inconnue --golden-unknown-flag
-dispatch	session delegate	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session delegate	ran=false	restarter=false	err=cli.usageError
 usage	session delegate	ran=false	en=session delegate: unknown flag --golden-unknown-flag	fr=session delegate : option inconnue --golden-unknown-flag
-dispatch	session done	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session done	ran=false	restarter=false	err=cli.usageError
 usage	session done	ran=false	en=session done: unknown flag --golden-unknown-flag	fr=session done : option inconnue --golden-unknown-flag
-dispatch	session end	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session end	ran=false	restarter=false	err=cli.usageError
 usage	session end	ran=false	en=session end: unknown flag --golden-unknown-flag	fr=session end : option inconnue --golden-unknown-flag
-dispatch	session fanout	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session fanout	ran=false	restarter=false	err=cli.usageError
 usage	session fanout	ran=false	en=session fanout: unknown flag --golden-unknown-flag	fr=session fanout : option inconnue --golden-unknown-flag
-dispatch	session follow	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session follow	ran=false	restarter=false	err=cli.usageError
 usage	session follow	ran=false	en=session follow: unknown flag --golden-unknown-flag	fr=session follow : option inconnue --golden-unknown-flag
-dispatch	session fork	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session fork	ran=false	restarter=false	err=cli.usageError
 usage	session fork	ran=false	en=session fork: unknown flag --golden-unknown-flag	fr=session fork : option inconnue --golden-unknown-flag
-dispatch	session get-mode	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session get-mode	ran=false	restarter=false	err=cli.usageError
 usage	session get-mode	ran=false	en=session get-mode: unknown flag --golden-unknown-flag	fr=session get-mode : option inconnue --golden-unknown-flag
-dispatch	session git	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session git	ran=false	restarter=false	err=cli.usageError
 usage	session git	ran=false	en=session git: unknown flag --golden-unknown-flag	fr=session git : option inconnue --golden-unknown-flag
-dispatch	session handoff	ran=true	restarter=true	forker=false	seed_runtime=true	err=-
+dispatch	session handoff	ran=true	restarter=true	err=-
 usage	session handoff	ran=false	en=session handoff: unknown flag --golden-unknown-flag	fr=session handoff : option inconnue --golden-unknown-flag
-dispatch	session history	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session history	ran=false	restarter=false	err=cli.usageError
 usage	session history	ran=false	en=session history: unknown flag --golden-unknown-flag	fr=session history : option inconnue --golden-unknown-flag
-dispatch	session info	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	session info	ran=true	restarter=true	err=-
 usage	session info	ran=false	en=session info: unknown flag --golden-unknown-flag	fr=session info : option inconnue --golden-unknown-flag
-dispatch	session interrupt	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session interrupt	ran=false	restarter=false	err=cli.usageError
 usage	session interrupt	ran=false	en=session interrupt: unknown flag --golden-unknown-flag	fr=session interrupt : option inconnue --golden-unknown-flag
-dispatch	session issue comment	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session issue comment	ran=false	restarter=false	err=cli.usageError
 usage	session issue comment	ran=false	en=session issue comment: unknown flag --golden-unknown-flag	fr=session issue comment : option inconnue --golden-unknown-flag
-dispatch	session issue list	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session issue list	ran=false	restarter=false	err=cli.usageError
 usage	session issue list	ran=false	en=session issue list: unknown flag --golden-unknown-flag	fr=session issue list : option inconnue --golden-unknown-flag
-dispatch	session issue open	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session issue open	ran=false	restarter=false	err=cli.usageError
 usage	session issue open	ran=false	en=session issue open: unknown flag --golden-unknown-flag	fr=session issue open : option inconnue --golden-unknown-flag
-dispatch	session issue show	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session issue show	ran=false	restarter=false	err=cli.usageError
 usage	session issue show	ran=false	en=session issue show: unknown flag --golden-unknown-flag	fr=session issue show : option inconnue --golden-unknown-flag
-dispatch	session lang	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session lang	ran=false	restarter=false	err=cli.usageError
 usage	session lang	ran=false	en=session lang: unknown flag --golden-unknown-flag	fr=session lang : option inconnue --golden-unknown-flag
-dispatch	session list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	session list	ran=true	restarter=true	err=-
 usage	session list	ran=false	en=session list: unknown flag --golden-unknown-flag	fr=session list : option inconnue --golden-unknown-flag
-dispatch	session log	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session log	ran=false	restarter=false	err=cli.usageError
 usage	session log	ran=false	en=session log: unknown flag --golden-unknown-flag	fr=session log : option inconnue --golden-unknown-flag
-dispatch	session merge	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session merge	ran=false	restarter=false	err=cli.usageError
 usage	session merge	ran=false	en=session merge: unknown flag --golden-unknown-flag	fr=session merge : option inconnue --golden-unknown-flag
-dispatch	session move	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session move	ran=false	restarter=false	err=cli.usageError
 usage	session move	ran=false	en=session move: unknown flag --golden-unknown-flag	fr=session move : option inconnue --golden-unknown-flag
-dispatch	session open-project	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session open-project	ran=false	restarter=false	err=cli.usageError
 usage	session open-project	ran=false	en=session open-project: unknown flag --golden-unknown-flag	fr=session open-project : option inconnue --golden-unknown-flag
-dispatch	session overview	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	session overview	ran=true	restarter=true	err=-
 usage	session overview	ran=false	en=session overview: unknown flag --golden-unknown-flag	fr=session overview : option inconnue --golden-unknown-flag
-dispatch	session pick	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pick	ran=false	restarter=false	err=cli.usageError
 usage	session pick	ran=false	en=session pick: unknown flag --golden-unknown-flag	fr=session pick : option inconnue --golden-unknown-flag
-dispatch	session pr approve	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr approve	ran=false	restarter=false	err=cli.usageError
 usage	session pr approve	ran=false	en=session pr approve: unknown flag --golden-unknown-flag	fr=session pr approve : option inconnue --golden-unknown-flag
-dispatch	session pr checks	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr checks	ran=false	restarter=false	err=cli.usageError
 usage	session pr checks	ran=false	en=session pr checks: unknown flag --golden-unknown-flag	fr=session pr checks : option inconnue --golden-unknown-flag
-dispatch	session pr comment-line	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr comment-line	ran=false	restarter=false	err=cli.usageError
 usage	session pr comment-line	ran=false	en=session pr comment-line: unknown flag --golden-unknown-flag	fr=session pr comment-line : option inconnue --golden-unknown-flag
-dispatch	session pr comments	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr comments	ran=false	restarter=false	err=cli.usageError
 usage	session pr comments	ran=false	en=session pr comments: unknown flag --golden-unknown-flag	fr=session pr comments : option inconnue --golden-unknown-flag
-dispatch	session pr file	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr file	ran=false	restarter=false	err=cli.usageError
 usage	session pr file	ran=false	en=session pr file: unknown flag --golden-unknown-flag	fr=session pr file : option inconnue --golden-unknown-flag
-dispatch	session pr inbox	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	session pr inbox	ran=true	restarter=true	err=-
 usage	session pr inbox	ran=false	en=session pr inbox: unknown flag --golden-unknown-flag	fr=session pr inbox : option inconnue --golden-unknown-flag
-dispatch	session pr merge	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr merge	ran=false	restarter=false	err=cli.usageError
 usage	session pr merge	ran=false	en=session pr merge: unknown flag --golden-unknown-flag	fr=session pr merge : option inconnue --golden-unknown-flag
-dispatch	session pr open	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr open	ran=false	restarter=false	err=cli.usageError
 usage	session pr open	ran=false	en=session pr open: unknown flag --golden-unknown-flag	fr=session pr open : option inconnue --golden-unknown-flag
-dispatch	session pr ready	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr ready	ran=false	restarter=false	err=cli.usageError
 usage	session pr ready	ran=false	en=session pr ready: unknown flag --golden-unknown-flag	fr=session pr ready : option inconnue --golden-unknown-flag
-dispatch	session pr reply	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr reply	ran=false	restarter=false	err=cli.usageError
 usage	session pr reply	ran=false	en=session pr reply: unknown flag --golden-unknown-flag	fr=session pr reply : option inconnue --golden-unknown-flag
-dispatch	session pr request-changes	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr request-changes	ran=false	restarter=false	err=cli.usageError
 usage	session pr request-changes	ran=false	en=session pr request-changes: unknown flag --golden-unknown-flag	fr=session pr request-changes : option inconnue --golden-unknown-flag
-dispatch	session pr resolve	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr resolve	ran=false	restarter=false	err=cli.usageError
 usage	session pr resolve	ran=false	en=session pr resolve: unknown flag --golden-unknown-flag	fr=session pr resolve : option inconnue --golden-unknown-flag
-dispatch	session pr show	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr show	ran=false	restarter=false	err=cli.usageError
 usage	session pr show	ran=false	en=session pr show: unknown flag --golden-unknown-flag	fr=session pr show : option inconnue --golden-unknown-flag
-dispatch	session pr status	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session pr status	ran=false	restarter=false	err=cli.usageError
 usage	session pr status	ran=false	en=session pr status: unknown flag --golden-unknown-flag	fr=session pr status : option inconnue --golden-unknown-flag
-dispatch	session push	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session push	ran=false	restarter=false	err=cli.usageError
 usage	session push	ran=false	en=session push: unknown flag --golden-unknown-flag	fr=session push : option inconnue --golden-unknown-flag
-dispatch	session relay	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session relay	ran=false	restarter=false	err=cli.usageError
 usage	session relay	ran=false	en=session relay: unknown flag --golden-unknown-flag	fr=session relay : option inconnue --golden-unknown-flag
-dispatch	session rename	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session rename	ran=false	restarter=false	err=cli.usageError
 usage	session rename	ran=false	en=session rename: unknown flag --golden-unknown-flag	fr=session rename : option inconnue --golden-unknown-flag
-dispatch	session resume	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session resume	ran=false	restarter=false	err=cli.usageError
 usage	session resume	ran=false	en=session resume: unknown flag --golden-unknown-flag	fr=session resume : option inconnue --golden-unknown-flag
-dispatch	session revert	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session revert	ran=false	restarter=false	err=cli.usageError
 usage	session revert	ran=false	en=session revert: unknown flag --golden-unknown-flag	fr=session revert : option inconnue --golden-unknown-flag
-dispatch	session rewind	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session rewind	ran=false	restarter=false	err=cli.usageError
 usage	session rewind	ran=false	en=session rewind: unknown flag --golden-unknown-flag	fr=session rewind : option inconnue --golden-unknown-flag
-dispatch	session route	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session route	ran=false	restarter=false	err=cli.usageError
 usage	session route	ran=false	en=session route: unknown flag --golden-unknown-flag	fr=session route : option inconnue --golden-unknown-flag
-dispatch	session scrollback	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session scrollback	ran=false	restarter=false	err=cli.usageError
 usage	session scrollback	ran=false	en=session scrollback: unknown flag --golden-unknown-flag	fr=session scrollback : option inconnue --golden-unknown-flag
-dispatch	session seal	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session seal	ran=false	restarter=false	err=cli.usageError
 usage	session seal	ran=false	en=session seal: unknown flag --golden-unknown-flag	fr=session seal : option inconnue --golden-unknown-flag
-dispatch	session seed	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session seed	ran=false	restarter=false	err=cli.usageError
 usage	session seed	ran=false	en=session seed: unknown flag --golden-unknown-flag	fr=session seed : option inconnue --golden-unknown-flag
-dispatch	session seen	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session seen	ran=false	restarter=false	err=cli.usageError
 usage	session seen	ran=false	en=session seen: unknown flag --golden-unknown-flag	fr=session seen : option inconnue --golden-unknown-flag
-dispatch	session send	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session send	ran=false	restarter=false	err=cli.usageError
 usage	session send	ran=false	en=session send: unknown flag --golden-unknown-flag	fr=session send : option inconnue --golden-unknown-flag
-dispatch	session set-account	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session set-account	ran=false	restarter=false	err=cli.usageError
 usage	session set-account	ran=false	en=session set-account: unknown flag --golden-unknown-flag	fr=session set-account : option inconnue --golden-unknown-flag
-dispatch	session set-budget	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session set-budget	ran=false	restarter=false	err=cli.usageError
 usage	session set-budget	ran=false	en=session set-budget: unknown flag --golden-unknown-flag	fr=session set-budget : option inconnue --golden-unknown-flag
-dispatch	session set-compact	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session set-compact	ran=false	restarter=false	err=cli.usageError
 usage	session set-compact	ran=false	en=session set-compact: unknown flag --golden-unknown-flag	fr=session set-compact : option inconnue --golden-unknown-flag
-dispatch	session set-mode	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session set-mode	ran=false	restarter=false	err=cli.usageError
 usage	session set-mode	ran=false	en=session set-mode: unknown flag --golden-unknown-flag	fr=session set-mode : option inconnue --golden-unknown-flag
-dispatch	session set-project	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session set-project	ran=false	restarter=false	err=cli.usageError
 usage	session set-project	ran=false	en=session set-project: unknown flag --golden-unknown-flag	fr=session set-project : option inconnue --golden-unknown-flag
-dispatch	session set-title	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session set-title	ran=false	restarter=false	err=cli.usageError
 usage	session set-title	ran=false	en=session set-title: unknown flag --golden-unknown-flag	fr=session set-title : option inconnue --golden-unknown-flag
-dispatch	session shell	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session shell	ran=false	restarter=false	err=cli.usageError
 usage	session shell	ran=false	en=session shell: unknown flag --golden-unknown-flag	fr=session shell : option inconnue --golden-unknown-flag
-dispatch	session switch	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session switch	ran=false	restarter=false	err=cli.usageError
 usage	session switch	ran=false	en=session switch: unknown flag --golden-unknown-flag	fr=session switch : option inconnue --golden-unknown-flag
-dispatch	session undo	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session undo	ran=false	restarter=false	err=cli.usageError
 usage	session undo	ran=false	en=session undo: unknown flag --golden-unknown-flag	fr=session undo : option inconnue --golden-unknown-flag
-dispatch	session unfollow	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session unfollow	ran=false	restarter=false	err=cli.usageError
 usage	session unfollow	ran=false	en=session unfollow: unknown flag --golden-unknown-flag	fr=session unfollow : option inconnue --golden-unknown-flag
-dispatch	session watch	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session watch	ran=false	restarter=false	err=cli.usageError
 usage	session watch	ran=false	en=session watch: unknown flag --golden-unknown-flag	fr=session watch : option inconnue --golden-unknown-flag
-dispatch	session who	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	session who	ran=false	restarter=false	err=cli.usageError
 usage	session who	ran=false	en=session who: unknown flag --golden-unknown-flag	fr=session who : option inconnue --golden-unknown-flag
-dispatch	set home	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	set home	ran=false	restarter=false	err=cli.usageError
 usage	set home	ran=false	en=set home: unknown flag --golden-unknown-flag	fr=set home : option inconnue --golden-unknown-flag
-dispatch	set lang	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	set lang	ran=true	restarter=true	err=-
 usage	set lang	ran=false	en=set lang: unknown flag --golden-unknown-flag	fr=set lang : option inconnue --golden-unknown-flag
-dispatch	set source	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	set source	ran=false	restarter=false	err=cli.usageError
 usage	set source	ran=false	en=set source: unknown flag --golden-unknown-flag	fr=set source : option inconnue --golden-unknown-flag
-dispatch	settings describe	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	settings describe	ran=true	restarter=true	err=-
 usage	settings describe	ran=false	en=settings describe: unknown flag --golden-unknown-flag	fr=settings describe : option inconnue --golden-unknown-flag
-dispatch	settings get	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	settings get	ran=true	restarter=true	err=-
 usage	settings get	ran=false	en=settings get: unknown flag --golden-unknown-flag	fr=settings get : option inconnue --golden-unknown-flag
-dispatch	settings set	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	settings set	ran=false	restarter=false	err=cli.usageError
 usage	settings set	ran=false	en=settings set: unknown flag --golden-unknown-flag	fr=settings set : option inconnue --golden-unknown-flag
-dispatch	setup	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	setup	ran=false	restarter=false	err=cli.usageError
 usage	setup	ran=false	en=unknown command "setup --golden-unknown-flag"	fr=commande inconnue "setup --golden-unknown-flag"
-dispatch	setup check	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	setup check	ran=true	restarter=true	err=-
 usage	setup check	ran=false	en=setup check: unknown flag --golden-unknown-flag	fr=setup check : option inconnue --golden-unknown-flag
-dispatch	setup screen	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	setup screen	ran=true	restarter=true	err=-
 usage	setup screen	ran=false	en=setup screen: unknown flag --golden-unknown-flag	fr=setup screen : option inconnue --golden-unknown-flag
-dispatch	skill list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	skill list	ran=true	restarter=true	err=-
 usage	skill list	ran=false	en=skill list: unknown flag --golden-unknown-flag	fr=skill list : option inconnue --golden-unknown-flag
-dispatch	ui apps delete	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	ui apps delete	ran=false	restarter=false	err=cli.usageError
 usage	ui apps delete	ran=false	en=ui apps delete: unknown flag --golden-unknown-flag	fr=ui apps delete : option inconnue --golden-unknown-flag
-dispatch	ui apps get	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	ui apps get	ran=false	restarter=false	err=cli.usageError
 usage	ui apps get	ran=false	en=ui apps get: unknown flag --golden-unknown-flag	fr=ui apps get : option inconnue --golden-unknown-flag
-dispatch	ui apps list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	ui apps list	ran=true	restarter=true	err=-
 usage	ui apps list	ran=false	en=ui apps list: unknown flag --golden-unknown-flag	fr=ui apps list : option inconnue --golden-unknown-flag
-dispatch	ui apps set	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	ui apps set	ran=false	restarter=false	err=cli.usageError
 usage	ui apps set	ran=false	en=ui apps set: unknown flag --golden-unknown-flag	fr=ui apps set : option inconnue --golden-unknown-flag
-dispatch	ui catalog	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	ui catalog	ran=true	restarter=true	err=-
 usage	ui catalog	ran=false	en=ui catalog: unknown flag --golden-unknown-flag	fr=ui catalog : option inconnue --golden-unknown-flag
-dispatch	ui contributions	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	ui contributions	ran=true	restarter=true	err=-
 usage	ui contributions	ran=false	en=ui contributions: unknown flag --golden-unknown-flag	fr=ui contributions : option inconnue --golden-unknown-flag
-dispatch	ui prefs get	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	ui prefs get	ran=true	restarter=true	err=-
 usage	ui prefs get	ran=false	en=ui prefs get: unknown flag --golden-unknown-flag	fr=ui prefs get : option inconnue --golden-unknown-flag
-dispatch	ui prefs reset	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	ui prefs reset	ran=true	restarter=true	err=-
 usage	ui prefs reset	ran=false	en=ui prefs reset: unknown flag --golden-unknown-flag	fr=ui prefs reset : option inconnue --golden-unknown-flag
-dispatch	ui prefs set	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	ui prefs set	ran=false	restarter=false	err=cli.usageError
 usage	ui prefs set	ran=false	en=ui prefs set: unknown flag --golden-unknown-flag	fr=ui prefs set : option inconnue --golden-unknown-flag
-dispatch	update	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	update	ran=false	restarter=false	err=cli.usageError
 usage	update	ran=false	en=unknown command "update --golden-unknown-flag"	fr=commande inconnue "update --golden-unknown-flag"
-dispatch	usage	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	usage	ran=true	restarter=true	err=-
 usage	usage	ran=false	en=usage: unknown flag --golden-unknown-flag	fr=usage : option inconnue --golden-unknown-flag
-dispatch	vault export	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	vault export	ran=false	restarter=false	err=cli.usageError
 usage	vault export	ran=false	en=vault export: unknown flag --golden-unknown-flag	fr=vault export : option inconnue --golden-unknown-flag
-dispatch	vault list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	vault list	ran=true	restarter=true	err=-
 usage	vault list	ran=false	en=vault list: unknown flag --golden-unknown-flag	fr=vault list : option inconnue --golden-unknown-flag
-dispatch	vault rm	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	vault rm	ran=false	restarter=false	err=cli.usageError
 usage	vault rm	ran=false	en=vault rm: unknown flag --golden-unknown-flag	fr=vault rm : option inconnue --golden-unknown-flag
-dispatch	vault rotate	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	vault rotate	ran=true	restarter=true	err=-
 usage	vault rotate	ran=false	en=vault rotate: unknown flag --golden-unknown-flag	fr=vault rotate : option inconnue --golden-unknown-flag
-dispatch	vault set	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	vault set	ran=false	restarter=false	err=cli.usageError
 usage	vault set	ran=false	en=vault set: unknown flag --golden-unknown-flag	fr=vault set : option inconnue --golden-unknown-flag
-dispatch	whoami	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	whoami	ran=true	restarter=true	err=-
 usage	whoami	ran=false	en=whoami: unknown flag --golden-unknown-flag	fr=whoami : option inconnue --golden-unknown-flag
-dispatch	worktree attach	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	worktree attach	ran=false	restarter=false	err=cli.usageError
 usage	worktree attach	ran=false	en=worktree attach: unknown flag --golden-unknown-flag	fr=worktree attach : option inconnue --golden-unknown-flag
-dispatch	worktree branches	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	worktree branches	ran=false	restarter=false	err=cli.usageError
 usage	worktree branches	ran=false	en=worktree branches: unknown flag --golden-unknown-flag	fr=worktree branches : option inconnue --golden-unknown-flag
-dispatch	worktree delete-branch	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	worktree delete-branch	ran=false	restarter=false	err=cli.usageError
 usage	worktree delete-branch	ran=false	en=worktree delete-branch: unknown flag --golden-unknown-flag	fr=worktree delete-branch : option inconnue --golden-unknown-flag
-dispatch	worktree list	ran=true	restarter=true	forker=false	seed_runtime=false	err=-
+dispatch	worktree list	ran=true	restarter=true	err=-
 usage	worktree list	ran=false	en=worktree list: unknown flag --golden-unknown-flag	fr=worktree list : option inconnue --golden-unknown-flag
-dispatch	worktree prune-merged	ran=false	restarter=false	forker=false	seed_runtime=false	err=cli.usageError
+dispatch	worktree prune-merged	ran=false	restarter=false	err=cli.usageError
 usage	worktree prune-merged	ran=false	en=worktree prune-merged: unknown flag --golden-unknown-flag	fr=worktree prune-merged : option inconnue --golden-unknown-flag
 caller	account	session	ran=false	err=cli.renderedError
 caller	account	operator	ran=false	err=cli.renderedError

@@ -320,10 +320,8 @@ func goldenProbeShape(reg *cli.Registry, path []string, name string) (bool, stri
 }
 
 type dispatchProbe struct {
-	ran         bool
-	restarter   bool
-	forker      bool
-	seedRuntime bool
+	ran       bool
+	restarter bool
 }
 
 func (p *dispatchProbe) install(reg *cli.Registry) {
@@ -331,8 +329,6 @@ func (p *dispatchProbe) install(reg *cli.Registry) {
 		return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			p.ran = true
 			_, p.restarter = restarterFrom(ctx)
-			_, p.forker = forkerFrom(ctx)
-			p.seedRuntime = ctx.Value(oneShotSeedRuntimeKey{}) != nil
 			return contracts.DataResult("golden"), nil
 		}
 	})
@@ -349,8 +345,8 @@ func goldenDispatchLines(t *testing.T, reg *cli.Registry, keys []string, paths m
 	for _, key := range keys {
 		*probe = dispatchProbe{}
 		_, err := h.Dispatch(ctx, paths[key])
-		lines = append(lines, fmt.Sprintf("dispatch\t%s\tran=%t\trestarter=%t\tforker=%t\tseed_runtime=%t\terr=%s",
-			key, probe.ran, probe.restarter, probe.forker, probe.seedRuntime, goldenErrorType(err)))
+		lines = append(lines, fmt.Sprintf("dispatch\t%s\tran=%t\trestarter=%t\terr=%s",
+			key, probe.ran, probe.restarter, goldenErrorType(err)))
 		*probe = dispatchProbe{}
 		bogus := append(slices.Clone(paths[key]), "--golden-unknown-flag")
 		_, err = h.Dispatch(ctx, bogus)

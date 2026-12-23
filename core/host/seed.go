@@ -68,16 +68,16 @@ func (r oneShotSeedRuntime) backendFactory() func(context.Context, state.Session
 
 type oneShotSeedRuntimeKey struct{}
 
-func withOneShotSeedRuntime(ctx context.Context, runtime oneShotSeedRuntime) context.Context {
-	return context.WithValue(ctx, oneShotSeedRuntimeKey{}, runtime)
+func withOneShotSeedRuntime(ctx context.Context, provide func() oneShotSeedRuntime) context.Context {
+	return context.WithValue(ctx, oneShotSeedRuntimeKey{}, provide)
 }
 
 func oneShotSeedRuntimeFrom(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites) oneShotSeedRuntime {
-	runtime, ok := ctx.Value(oneShotSeedRuntimeKey{}).(oneShotSeedRuntime)
+	provide, ok := ctx.Value(oneShotSeedRuntimeKey{}).(func() oneShotSeedRuntime)
 	if !ok {
 		return oneShotSeedRuntime{messages: messages, cliMessages: cliMessages, persists: newOneShot(), localRun: true}
 	}
-	return runtime
+	return provide()
 }
 
 type seedCommandForwarder func(context.Context, string, []string) (string, bool, error)

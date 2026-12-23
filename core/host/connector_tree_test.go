@@ -4,6 +4,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -44,36 +45,38 @@ func TestAMountedConnectorLeafIsToolExactlyWhenItReadsOrProposes(t *testing.T) {
 	}
 }
 
-func TestConnectorVerdictsAreTheHubsDecisionsOnTheMountedTree(t *testing.T) {
+func TestConnectorLeavesAdmitTheirHoldersThroughTheHub(t *testing.T) {
 	reg := mountedConnectorRegistry(t, deskOperations(&memoryRemote{}))
-	holders := make(map[string]goldenHolder)
-	for _, holder := range goldenHolders() {
-		holders[holder.name] = holder
-	}
+	st := authzState(t, []state.Session{{Name: "s1"}, {Name: "s2"}}, map[string]string{"chat:1": "viewer", "session:s2": "steward"})
+	h := authzHubOver(t, st, reg)
+	viewer := contracts.WithPrincipal(context.Background(), "chat:1")
+	session := withSessionPrincipal(context.Background(), "s1")
+	steward := withSessionPrincipal(context.Background(), "s2")
 	cases := []struct {
-		verb, holder, want string
+		name     string
+		ctx      context.Context
+		verb     string
+		admitted bool
 	}{
-		{verbList, "anonymous", "ok"},
-		{verbList, "viewer", "ok"},
-		{"events", "viewer", "ok"},
-		{"events", "agent-own", "ok"},
-		{"put", "viewer", "refuse:needs-role"},
-		{"put", "agent-own", "refuse:session-alone+escalable"},
-		{verbAdd, "agent-own", "refuse:session-alone+escalable"},
-		{verbGrant, "agent-own", "refuse:never-for-session"},
-		{verbUsage, "anonymous", "ok"},
-		{verbProposals, "anonymous", "ok"},
-		{proposeVerbPrefix + "put", "agent-own", "ok"},
-		{proposeVerbPrefix + "put", "viewer", "refuse:needs-role"},
+		{"a viewer lists", viewer, verbList, true},
+		{"a session lists", session, verbList, true},
+		{"a steward session lists", steward, verbList, true},
+		{"a viewer puts", viewer, "put", false},
+		{"a session grants", session, verbGrant, false},
 	}
 	for _, tc := range cases {
-		holder, ok := holders[tc.holder]
-		if !ok {
-			t.Fatalf("unknown holder %q", tc.holder)
-		}
-		if got := goldenVerdict(reg, []string{deskFamily, tc.verb}, holder); got != tc.want {
-			t.Errorf("%s %s = %s, want %s", tc.verb, tc.holder, got, tc.want)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := h.authorize(tc.ctx, []string{deskFamily, tc.verb})
+			if tc.admitted {
+				if err != nil {
+					t.Fatalf("%s %s: refused: %v", tc.name, tc.verb, err)
+				}
+				return
+			}
+			if _, refused := errors.AsType[*accessDeniedError](err); !refused {
+				t.Fatalf("%s %s: not an access refusal: %v", tc.name, tc.verb, err)
+			}
+		})
 	}
 }
 

@@ -161,6 +161,47 @@ func TestWarningSinkFlushIsBoundedByAStalledWriter(t *testing.T) {
 	}
 }
 
+type slowAfterGateWriter struct {
+	*gatedWarnings
+
+	pace time.Duration
+}
+
+func (w *slowAfterGateWriter) Write(data []byte) (int, error) {
+	time.Sleep(w.pace)
+	return w.gatedWarnings.Write(data)
+}
+
+func TestWarningSinkFlushUsesTheWholeWindowOnceAStalledWriterMovesAgain(t *testing.T) {
+	gated := newGatedWarnings("blocked")
+	t.Cleanup(gated.open)
+	writer := &slowAfterGateWriter{gatedWarnings: gated, pace: 20 * time.Millisecond}
+	messages := newHostMessages()
+	const budget = 200 * time.Millisecond
+	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger(), withWriteBudget(budget))
+	if _, err := sink.Write([]byte("blocked\n")); !errors.Is(err, errWarningLate) {
+		t.Fatalf("write returned %v, want errWarningLate", err)
+	}
+	awaitGatedWrite(t, gated)
+	const queued = 30
+	for range queued {
+		if _, err := sink.Write([]byte("item\n")); !errors.Is(err, errWarningLate) {
+			t.Fatalf("write returned %v, want errWarningLate", err)
+		}
+	}
+	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), teardownGrace: asyncWaitGuard})
+	window, cancel := h.newGrace()
+	defer cancel()
+
+	gated.open()
+	if !sink.flush(window) {
+		t.Fatalf("flush gave up after the %v write budget while the writer was moving again", budget)
+	}
+	if got := strings.Count(gated.out.String(), "item\n"); got != queued {
+		t.Fatalf("flush returned with %d of %d queued warnings written", got, queued)
+	}
+}
+
 func TestWarningSinkCountsAnOversizedEntryAsLost(t *testing.T) {
 	var out lockedBuffer
 	messages := newHostMessages()

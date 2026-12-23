@@ -81,7 +81,7 @@ func connectionVerbKey(verb string) Key {
 func connectionKeys() map[Key][]string {
 	return map[Key][]string{
 		connectionVerbKey("move"):             nil,
-		connectionVerbKey("list"):             nil,
+		connectionVerbKey(listWord):           nil,
 		connectionVerbKey("add"):              nil,
 		connectionVerbKey("remove"):           nil,
 		connectionVerbKey("default"):          nil,

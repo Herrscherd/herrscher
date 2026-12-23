@@ -16,8 +16,13 @@ const (
 	TargetForwarded
 )
 
+// ClientNames are the first words of the commands the client runs itself, through the tree or outside it.
+func ClientNames() []string {
+	return slices.Concat(manageNames(), startNames(), verbNames())
+}
+
 func manageNames() []string {
-	return []string{"setup", "plugin", "update", "install"}
+	return []string{"update", "install"}
 }
 
 func startNames() []string {
@@ -25,21 +30,21 @@ func startNames() []string {
 }
 
 func verbNames() []string {
-	return []string{"worktree", "attach", "session", "agent", "account", "host", "approve", "condense", "role", "memory", "models", "service", "health", "usage", "vault", "whoami", "connect", "mcp", "proxy"}
+	return []string{"worktree", "attach", "session", "agent", "host", "approve", "condense", "role", "memory", "models", "service", "health", "usage", "vault", "whoami", "mcp"}
 }
+
+// Worktree subcommands served by the facade rather than the registry.
+const (
+	WorktreeSubCreate      = "create"
+	WorktreeSubPreExisting = "pre-existing"
+	WorktreeSubRemove      = "remove"
+	WorktreeSubMove        = "move"
+	WorktreeSubMaterialize = "materialize"
+)
 
 func worktreeFacades() []string {
-	return []string{"create", "pre-existing", "remove", "move", "materialize"}
+	return []string{WorktreeSubCreate, WorktreeSubPreExisting, WorktreeSubRemove, WorktreeSubMove, WorktreeSubMaterialize}
 }
-
-// ManageNames lists the command names served by the manage handlers.
-func ManageNames() []string { return manageNames() }
-
-// StartNames lists the command names that start a long-running process.
-func StartNames() []string { return startNames() }
-
-// VerbNames lists the command names served by a registry verb handler, worktree included.
-func VerbNames() []string { return verbNames() }
 
 // WorktreeFacades lists the worktree subcommands served by the facade rather than the registry.
 func WorktreeFacades() []string { return worktreeFacades() }

@@ -20,6 +20,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -87,10 +88,6 @@ func runWith(layout host.RuntimeLayout) int {
 			return exitUsage
 		}
 		return reportOutcome(ctx, messages, runPrompt(ctx, layout, messages, hostMessages, task))
-	}
-
-	if route.Resolve(cmd, args, isTerminalFamily) == route.TargetManage {
-		return runManageCmd(ctx, messages, hostMessages, cmd, args)
 	}
 
 	switch cmd {
@@ -217,7 +214,7 @@ func runWithoutCommand(ctx context.Context, messages *clitext.Messages, hostMess
 	onTerminal := term.IsTerminal(int(os.Stdout.Fd()))
 	firstRun := manage.FirstRun()
 	if firstRun && onTerminal && term.IsTerminal(int(os.Stdin.Fd())) {
-		return exitCodeError(manage.SetupCmd(ctx, messages, hostMessages, nil))
+		return exitCodeError(manage.SetupRun(ctx, messages, hostMessages, contracts.Input{}))
 	}
 	if firstRun {
 		fmt.Fprintln(os.Stderr, render(messages, clitext.ClientLanguage(), clitext.FirstRunHint, clitext.Params{clitext.ParamCommand: setupCommand()}))
@@ -226,21 +223,11 @@ func runWithoutCommand(ctx context.Context, messages *clitext.Messages, hostMess
 	return runDaemonStatus(ctx, messages, hostMessages, onTerminal)
 }
 
-type manageHandler func(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) int
-
-func manageHandlers() map[string]manageHandler {
-	return map[string]manageHandler{
-		"setup": manage.SetupCmd,
-		"plugin": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
-			return manage.PluginCmd(ctx, messages, args)
-		},
-		"update": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
-			return manage.UpdateCmd(ctx, messages, args)
-		},
-		"install": func(ctx context.Context, messages *clitext.Messages, _ *host.Messages, args []string) int {
-			return manage.InstallCmd(ctx, messages, args)
-		},
+func manageCommand(ctx context.Context, messages *clitext.Messages, cmd string, args []string) int {
+	if cmd == "install" {
+		return manage.InstallCmd(ctx, messages, args)
 	}
+	return manage.UpdateCmd(ctx, messages, args)
 }
 
 type verbHandler func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error
@@ -258,23 +245,12 @@ func verbHandlers() map[string]verbHandler {
 		},
 		"session":      runSession,
 		attachVerbName: runAttach,
-		"agent":        runAgent,
-		"account": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runAccount(ctx, messages, hostMessages, args)
+		"approve":      runApprove,
+		condenseVerb: func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+			return runCondense(ctx, messages, hostMessages, args)
 		},
-		"host":    runHost,
-		"approve": runApprove,
-		condenseVerb: func(ctx context.Context, _ host.RuntimeLayout, _ *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runCondense(ctx, hostMessages, args)
-		},
-		"role":   runRole,
-		"memory": runMemory,
-		"models": runModels,
 		"service": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
 			return runService(ctx, messages, args)
-		},
-		"worktree": func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runRegistryVerb(ctx, layout, messages, hostMessages, "worktree", args)
 		},
 		healthVerb: runHealth,
 		usageVerb:  runUsage,
@@ -282,38 +258,59 @@ func verbHandlers() map[string]verbHandler {
 		"whoami": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
 			return runWhoami(ctx, messages, args)
 		},
-		connectVerb: func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, _ *host.Messages, args []string) error {
-			return runConnect(ctx, messages, args)
-		},
-		mcpVerb:        runMCP,
-		host.ProxyVerb: runProxy,
+		mcpVerb: runMCP,
 	}
-}
-
-func runManageCmd(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) int {
-	return manageHandlers()[cmd](ctx, messages, hostMessages, args)
 }
 
 func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
 	switch route.Resolve(cmd, args, isTerminalFamily) {
 	case route.TargetManage:
-		return exitCodeError(runManageCmd(ctx, messages, hostMessages, cmd, args))
+		return exitCodeError(manageCommand(ctx, messages, cmd, args))
 	case route.TargetWorktreeFacade:
 		return host.RunWorktree(ctx, messages, hostMessages, args)
 	case route.TargetTerminal:
 		if connector, ok := terminalConnector(cmd); ok {
 			return runConnector(ctx, layout, messages, hostMessages, connector, args)
 		}
+		if handled, err := runRootTerminal(ctx, layout, messages, hostMessages, append([]string{cmd}, args...)); handled {
+			return err
+		}
 	case route.TargetStart, route.TargetVerb:
-		return verbHandlers()[cmd](ctx, layout, messages, hostMessages, args)
+		if handler, ok := verbHandlers()[cmd]; ok {
+			return handler(ctx, layout, messages, hostMessages, args)
+		}
+		return runRegistryVerb(ctx, layout, messages, hostMessages, cmd, args)
 	case route.TargetForwarded:
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
 }
 
+func familyUsage(lang i18n.Language, reg *cli.Registry, args []string) (bool, error) {
+	if len(args) != 1 {
+		return false, nil
+	}
+	text, found, err := reg.FamilyUsage(lang, args[0])
+	if err != nil || !found {
+		return err != nil, err
+	}
+	return true, writeCLIText(os.Stdout, text)
+}
+
 func isTerminalFamily(family string) bool {
 	_, ok := terminalConnector(family)
-	return ok
+	return ok || slices.Contains(host.TerminalFamilies(), family)
+}
+
+func runRootTerminal(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) (bool, error) {
+	lang := clitext.ClientLanguage()
+	reg, err := host.NewTerminalRegistry(messages, hostMessages, rootTerminalRuns(layout, messages, hostMessages), lang)
+	if err != nil {
+		return true, err
+	}
+	if _, _, found := reg.Index().Resolve(args); !found {
+		return familyUsage(lang, reg, args)
+	}
+	return true, dispatchAndPrint(host.WithLocalOperator(ctx), messages, reg, args, lang)
 }
 
 func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cmd string, args []string) error {
@@ -455,5 +452,5 @@ func commandName() string {
 }
 
 func setupCommand() string {
-	return commandName() + " setup"
+	return commandName() + " setup run"
 }

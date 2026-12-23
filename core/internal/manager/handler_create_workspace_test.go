@@ -188,7 +188,7 @@ func TestSessionCreateCloneWithoutForgeConnectionSaysHowToConnect(t *testing.T) 
 	}
 	fg.cloneErr = fmt.Errorf("clone: %w", contracts.ErrForgeNotConnected)
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "clone", "me/app"))
-	if err == nil || !strings.Contains(err.Error(), "herrscher connect "+forgeport.Name()) {
+	if err == nil || !strings.Contains(err.Error(), "herrscher connect login "+forgeport.Name()) {
 		t.Fatalf("err = %v, want the connect hint", err)
 	}
 	if len(wt.created) != 0 || len(d.created) != 0 {

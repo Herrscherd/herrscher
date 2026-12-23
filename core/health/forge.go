@@ -72,5 +72,5 @@ func repoAccessNotice(repo string, err error) contracts.Notice {
 }
 
 func connectRemedy() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", "herrscher connect "+forgeport.Family())}}
+	return contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", "herrscher connect login "+forgeport.Family())}}
 }

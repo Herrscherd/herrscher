@@ -1,7 +1,6 @@
 package manage
 
 import (
-	"flag"
 	"slices"
 	"testing"
 
@@ -10,20 +9,18 @@ import (
 
 func TestEverySetupCategoryIsDerivedFromTheTable(t *testing.T) {
 	names := categories()
-	want := []string{"gateway", "backend", "memory", "orchestrator", "extractor", "skills", "compactor"}
-	if !slices.Equal(names, want) {
-		t.Fatalf("categories() = %v, want %v", names, want)
-	}
+	var titled []string
 	for _, group := range setupCategories() {
-		if !slices.Contains(names, group.category) {
-			t.Fatalf("category %q missing from categories()", group.category)
-		}
+		titled = append(titled, group.category)
 		if moduleSub(group.category) != group.sub {
 			t.Fatalf("moduleSub(%q) = %q, want the table's %q", group.category, moduleSub(group.category), group.sub)
 		}
 		if group.title == "" || group.sub == "" {
 			t.Fatalf("category %q has no title or sub line", group.category)
 		}
+	}
+	if !slices.Equal(names, titled) {
+		t.Fatalf("setup run takes the categories %v, the setup table lists %v", names, titled)
 	}
 }
 
@@ -35,12 +32,7 @@ func TestModuleSubOfAnUnknownCategoryFallsBackToTheHub(t *testing.T) {
 
 func TestEverySetupCategoryIsAStackFlag(t *testing.T) {
 	for _, cat := range categories() {
-		flags := flag.NewFlagSet("setup", flag.ContinueOnError)
-		flags.String(cat, "", "")
-		if err := flags.Parse([]string{"-" + cat + "=x"}); err != nil {
-			t.Fatal(err)
-		}
-		if !stackFlagsSet(flags) {
+		if !stackFlagsSet(inputWith(nil, cat, "x")) {
 			t.Fatalf("stackFlagsSet ignores the %q flag", cat)
 		}
 	}

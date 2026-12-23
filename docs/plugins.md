@@ -179,7 +179,7 @@ and therefore needs the write level on that folder.
 
 ## Declaring the setup
 
-A plugin shows in `herrscher setup` through `Plugin.Setup`. The host draws the
+A plugin shows in `herrscher setup run` through `Plugin.Setup`. The host draws the
 screen, saves the settings, runs the checks and the trial, and names no plugin.
 
 - `Module`, `About`, `Order` and `Recommended` place it in the modules screen.
@@ -547,9 +547,9 @@ Plugins are compiled **into** the single binary (the xcaddy pattern): you add a 
 
 ### `setup`: compose the stack from a catalog
 
-`herrscher setup` builds a fresh plugin stack from a built-in **catalog** of published modules, picking **one kind per category** (gateway / backend / memory / orchestrator / extractor / skills / compactor).
+`herrscher setup run` builds a fresh plugin stack from a built-in **catalog** of published modules, picking **one kind per category** (gateway / backend / memory / orchestrator / extractor / skills / compactor).
 
-`herrscher setup --yes` writes the batteries-included **default stack**:
+`herrscher setup run --yes` writes the batteries-included **default stack**:
 
 | Category | Kinds | Default kind | Module |
 |----------|-------|--------------|--------|
@@ -569,7 +569,7 @@ It rewrites `plugins.go` to exactly the chosen set, seeds a `.env` from `.env.ex
 
 #### Interactive or scripted
 
-Run on a terminal with no stack flag, `herrscher setup` opens the interactive setup (see [install](install.md)). Pass `--yes` or any stack flag to compose the stack without prompting: this is the path for scripts, CI and services. Without a terminal and without either, `setup` exits with an error pointing at `--yes`.
+Run on a terminal with no stack flag, `herrscher setup run` opens the interactive setup (see [install](install.md)). Pass `--yes` or any stack flag to compose the stack without prompting: this is the path for scripts, CI and services. Without a terminal and without either, `setup` exits with an error pointing at `--yes`.
 
 #### Config-only mode
 
@@ -578,12 +578,12 @@ When `setup --yes` runs without `--host` and finds **no source checkout** (the c
 #### Examples
 
 ```bash
-herrscher setup                                     # interactive setup on a terminal
-herrscher setup --yes                               # the default stack, no prompts, then build
-herrscher setup --list                              # print the module catalog and exit
-herrscher setup --memory none --orchestrator none   # drop a category ("none"), no prompts
-herrscher setup --backend claude --with github.com/acme/extra-plugin   # pin an extra module
-herrscher setup --yes --no-build                    # rewrite plugins.go + seed .env only
+herrscher setup run                                                        # interactive setup on a terminal
+herrscher setup run --yes                                                  # the default stack, no prompts, then build
+herrscher setup run --list                                                 # print the module catalog and exit
+herrscher setup run --memory none --orchestrator none                      # drop a category ("none"), no prompts
+herrscher setup run --backend claude --with github.com/acme/extra-plugin   # pin an extra module
+herrscher setup run --yes --no-build                                       # rewrite plugins.go + seed .env only
 ```
 
 #### Flags
@@ -597,7 +597,7 @@ herrscher setup --yes --no-build                    # rewrite plugins.go + seed 
 | `--extractor K` | Choose the extractor kind (or `none`). |
 | `--skills K` | Choose the skills kind (or `none`). |
 | `--compactor K` | Choose the compactor kind (or `none`). |
-| `--with MODULE` | Pin an extra module path verbatim (repeatable). |
+| `--with MODULE[,MODULE]` | Pin extra module paths verbatim, separated by commas. |
 | `--list` | Print the catalog and exit. |
 | `--no-build` | Stop after writing `plugins.go` (and seeding `.env`). |
 | `--no-trial` | Skip the short prompt sent to each chosen backend at the end. |

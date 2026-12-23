@@ -91,22 +91,10 @@ func askingRule(rule authz.Rule) authz.Rule {
 }
 
 func askingRole(role contracts.Role) contracts.Role {
-	if roleRank(role) < roleRank(contracts.RoleOperator) {
+	if contracts.RoleOperator.Covers(role) {
 		return contracts.RoleOperator
 	}
 	return role
-}
-
-func roleRank(role contracts.Role) int {
-	switch role {
-	case contracts.RoleOwner:
-		return 3
-	case contracts.RoleOperator:
-		return 2
-	case contracts.RoleMember:
-		return 1
-	}
-	return 0
 }
 
 func askingSessions(access contracts.SessionAccess) contracts.SessionAccess {

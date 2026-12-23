@@ -71,7 +71,10 @@ func TestSettleAgentReviewKeepsTheRunningReviewAcrossARestartOnceTheReviewerIsBa
 	if got := reloaded.SettleAgentReview(stored.AgentReview); got.State != AgentReviewRunning {
 		t.Fatalf("settled state after the reviewer is back = %v, want running", got.State)
 	}
-	again, _ := LoadState(path)
+	again, err := LoadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	kept, _ := again.FindSession("main")
 	if kept.AgentReview.State != AgentReviewRunning {
 		t.Fatalf("stored state = %v, want the running review kept", kept.AgentReview.State)

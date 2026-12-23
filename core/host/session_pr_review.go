@@ -117,7 +117,7 @@ func (p sessionPRs) requestReview(ctx context.Context, input contracts.Input) (c
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if running := p.store.SettleAgentReview(sess.PullRequestRecord().Review); running != nil && running.State == state.AgentReviewRunning && running.Commit == head {
+	if p.reviewRunningOn(sess, head) {
 		return contracts.Result{}, p.messages.Failure(target.language, errSessionPRReviewRunning, errSessionPRReviewRunning.key, clitext.Params{clitext.ParamNumber: number, clitext.ParamHead: head})
 	}
 	brief, err := p.messages.Text(target.language, clitext.SessionPRReviewBrief, clitext.Params{
@@ -147,8 +147,8 @@ func (p sessionPRs) requestReview(ctx context.Context, input contracts.Input) (c
 			State:       state.AgentReviewRunning,
 			At:          time.Now(),
 		}
-		if err := p.store.SetAgentReview(name, next); err != nil {
-			return err
+		if saveErr := p.store.SetAgentReview(name, next); saveErr != nil {
+			return saveErr
 		}
 		review = next
 		return nil
@@ -164,6 +164,11 @@ func (p sessionPRs) requestReview(ctx context.Context, input contracts.Input) (c
 		return contracts.Result{}, p.failure(target.language, err)
 	}
 	return cli.Data(p.messages.Text(target.language, clitext.SessionPRReviewStarted, clitext.Params{clitext.ParamName: reviewer, clitext.ParamNumber: number}))
+}
+
+func (p sessionPRs) reviewRunningOn(sess state.Session, head string) bool {
+	running := p.store.SettleAgentReview(sess.PullRequestRecord().Review)
+	return running != nil && running.State == state.AgentReviewRunning && running.Commit == head
 }
 
 func (p sessionPRs) failReview(name string, review *state.AgentReview) error {

@@ -3,9 +3,10 @@ package clitext
 const (
 	// CmdParamSessionPRReviewAgent is the help key of the --agent parameter of session pr review.
 	CmdParamSessionPRReviewAgent = "cli.help.param.session.pr.review_agent"
-	CmdParamSessionPRVerdict     = "cli.help.param.session.pr.verdict"
-	CmdParamSessionPRSummary     = "cli.help.param.session.pr.summary"
-	CmdParamSessionPRHead        = "cli.help.param.session.pr.head"
+	// CmdParamSessionPRVerdict is the help key of the --verdict parameter of session pr verdict.
+	CmdParamSessionPRVerdict = "cli.help.param.session.pr.verdict"
+	CmdParamSessionPRSummary = "cli.help.param.session.pr.summary"
+	CmdParamSessionPRHead    = "cli.help.param.session.pr.head"
 
 	SessionPRReviewStarted        = "cli.session.pr.review_started"
 	SessionPRReviewEnded          = "cli.session.pr.review_ended"

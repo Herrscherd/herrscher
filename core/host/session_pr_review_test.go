@@ -72,24 +72,24 @@ func reviewPRs(t *testing.T, st *state.State, client contracts.Forge, coord cont
 	return prs
 }
 
-func addReviewerSession(t *testing.T, st *state.State, name string) {
+func addReviewerSession(t *testing.T, st *state.State) {
 	t.Helper()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: reviewerSession, ChannelID: "c"}, nil); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func runningReviewOn(t *testing.T, st *state.State, author, commit string) {
+func runningReviewOn(t *testing.T, st *state.State, commit string) {
 	t.Helper()
-	addReviewerSession(t, st, reviewerSession)
+	addReviewerSession(t, st)
 	review := &state.AgentReview{PullRequest: prTestNumber, Session: reviewerSession, Incarnation: st.SessionIncarnation(reviewerSession), Agent: "reviewer", Commit: commit, State: state.AgentReviewRunning, At: time.Now()}
-	if err := st.SetAgentReview(author, review); err != nil {
+	if err := st.SetAgentReview("alpha", review); err != nil {
 		t.Fatal(err)
 	}
 }
 
-func reviewArgs(name, agent string) contracts.Input {
-	return contracts.Input{Args: map[string]string{paramName: name, paramAgent: agent}}
+func reviewArgs(agent string) contracts.Input {
+	return contracts.Input{Args: map[string]string{paramName: "alpha", paramAgent: agent}}
 }
 
 func verdictCall(caller string, args map[string]string) (context.Context, contracts.Input) {
@@ -115,10 +115,10 @@ func sessionReview(t *testing.T, prs sessionPRs) *state.AgentReview {
 
 func TestReviewDelegatesABriefAndRecordsTheRunningReview(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
-	addReviewerSession(t, st, reviewerSession)
+	addReviewerSession(t, st)
 	coord := &reviewDelegate{reviewer: reviewerSession}
 	prs := reviewPRs(t, st, reviewFake(t), coord)
-	if _, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("alpha", "reviewer")); err != nil {
+	if _, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("reviewer")); err != nil {
 		t.Fatal(err)
 	}
 	if len(coord.requests) != 1 {
@@ -159,7 +159,7 @@ func TestReviewRefusesBeforeDelegatingWhenThePullRequestCannotBeReviewed(t *test
 			name: "same commit already running",
 			setup: func(t *testing.T, st *state.State, _ *fakeReviewForge) {
 				t.Helper()
-				runningReviewOn(t, st, "alpha", verdictRecordedHead)
+				runningReviewOn(t, st, verdictRecordedHead)
 			},
 			want: endText(t, clitext.SessionPRReviewRunning, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamHead: verdictRecordedHead}),
 		},
@@ -170,7 +170,7 @@ func TestReviewRefusesBeforeDelegatingWhenThePullRequestCannotBeReviewed(t *test
 			fake := reviewFake(t)
 			tc.setup(t, st, fake)
 			coord := &reviewDelegate{reviewer: reviewerSession}
-			_, err := reviewPRs(t, st, fake, coord).requestReview(WithLocalOperator(t.Context()), reviewArgs("alpha", "reviewer"))
+			_, err := reviewPRs(t, st, fake, coord).requestReview(WithLocalOperator(t.Context()), reviewArgs("reviewer"))
 			requireRefusalText(t, err, tc.want)
 			if len(coord.requests) != 0 {
 				t.Fatalf("delegations = %d, want none", len(coord.requests))
@@ -183,7 +183,7 @@ func TestReviewRefusesAnUnknownAgentAndRecordsNothing(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
 	coord := &reviewDelegate{err: &UnknownError{Kind: kindAgent, Name: "ghost"}}
 	prs := reviewPRs(t, st, reviewFake(t), coord)
-	_, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("alpha", "ghost"))
+	_, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("ghost"))
 	requireRefusalText(t, err, endText(t, clitext.SessionPRReviewAgentUnknown, clitext.Params{clitext.ParamAgent: "ghost"}))
 	if review := sessionReview(t, prs); review != nil {
 		t.Fatalf("review = %+v, want none", review)
@@ -192,7 +192,7 @@ func TestReviewRefusesAnUnknownAgentAndRecordsNothing(t *testing.T) {
 
 func TestVerdictComesOnlyFromTheRecordedReviewerOnItsCommit(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
-	runningReviewOn(t, st, "alpha", verdictRecordedHead)
+	runningReviewOn(t, st, verdictRecordedHead)
 	prs := reviewPRs(t, st, reviewFake(t), &reviewDelegate{})
 	long := strings.Repeat("x", maxAgentReviewSummary+1)
 	name := clitext.Params{clitext.ParamName: "alpha"}
@@ -295,7 +295,7 @@ func TestReviewViewFlagsAReviewOfAnOlderHead(t *testing.T) {
 
 func TestAReviewerThatGivesItsVerdictBeforeTheHandoffReturnsIsAccepted(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
-	addReviewerSession(t, st, reviewerSession)
+	addReviewerSession(t, st)
 	var prs sessionPRs
 	coord := &reviewDelegate{reviewer: reviewerSession}
 	coord.onRecord = func() {
@@ -305,7 +305,7 @@ func TestAReviewerThatGivesItsVerdictBeforeTheHandoffReturnsIsAccepted(t *testin
 		}
 	}
 	prs = reviewPRs(t, st, reviewFake(t), coord)
-	if _, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("alpha", "reviewer")); err != nil {
+	if _, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("reviewer")); err != nil {
 		t.Fatal(err)
 	}
 	if review := sessionReview(t, prs); review == nil || review.State != state.AgentReviewApproved {
@@ -317,7 +317,7 @@ func TestAReviewWhoseLaunchFailsAfterItWasRecordedIsFailed(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
 	coord := &reviewDelegate{reviewer: reviewerSession, seedErr: errors.New("launch refused")}
 	prs := reviewPRs(t, st, reviewFake(t), coord)
-	if _, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("alpha", "reviewer")); err == nil {
+	if _, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("reviewer")); err == nil {
 		t.Fatal("a launch failure was reported as a started review")
 	}
 	if review := sessionReview(t, prs); review == nil || review.State != state.AgentReviewFailed || review.Commit != verdictRecordedHead {
@@ -327,10 +327,10 @@ func TestAReviewWhoseLaunchFailsAfterItWasRecordedIsFailed(t *testing.T) {
 
 func TestReviewDelegatesAgainWhenTheHeadMovedPastARunningReview(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
-	runningReviewOn(t, st, "alpha", "2222222222222222222222222222222222222222")
+	runningReviewOn(t, st, "2222222222222222222222222222222222222222")
 	coord := &reviewDelegate{reviewer: reviewerSession}
 	prs := reviewPRs(t, st, reviewFake(t), coord)
-	if _, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("alpha", "reviewer")); err != nil {
+	if _, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("reviewer")); err != nil {
 		t.Fatalf("review on a moved head refused: %v", err)
 	}
 	if len(coord.requests) != 1 {
@@ -340,13 +340,13 @@ func TestReviewDelegatesAgainWhenTheHeadMovedPastARunningReview(t *testing.T) {
 
 func TestTwoSimultaneousReviewRequestsDelegateOnce(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
-	addReviewerSession(t, st, reviewerSession)
+	addReviewerSession(t, st)
 	coord := &gatedDelegate{reviewer: reviewerSession, entered: make(chan struct{}, 2), release: make(chan struct{})}
 	prs := reviewPRs(t, st, reviewFake(t), coord)
 	results := make(chan error, 2)
 	for range 2 {
 		go func() {
-			_, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("alpha", "reviewer"))
+			_, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("reviewer"))
 			results <- err
 		}()
 	}
@@ -363,7 +363,7 @@ func TestTwoSimultaneousReviewRequestsDelegateOnce(t *testing.T) {
 
 func TestALateVerdictOnAFailedReviewIsRefused(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
-	runningReviewOn(t, st, "alpha", verdictRecordedHead)
+	runningReviewOn(t, st, verdictRecordedHead)
 	if ok, err := st.FailAgentReviewBy(reviewerSession); !ok || err != nil {
 		t.Fatalf("FailAgentReviewBy = %v, %v, want the review failed", ok, err)
 	}
@@ -375,13 +375,13 @@ func TestALateVerdictOnAFailedReviewIsRefused(t *testing.T) {
 
 func TestAFailedReviewCanBeRequestedAgainOnTheSameHead(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
-	runningReviewOn(t, st, "alpha", verdictRecordedHead)
+	runningReviewOn(t, st, verdictRecordedHead)
 	if ok, err := st.FailAgentReviewBy(reviewerSession); !ok || err != nil {
 		t.Fatalf("FailAgentReviewBy = %v, %v, want the review failed", ok, err)
 	}
 	coord := &reviewDelegate{reviewer: reviewerSession}
 	prs := reviewPRs(t, st, reviewFake(t), coord)
-	if _, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("alpha", "reviewer")); err != nil {
+	if _, err := prs.requestReview(WithLocalOperator(t.Context()), reviewArgs("reviewer")); err != nil {
 		t.Fatalf("request on the same head after a failed review refused: %v", err)
 	}
 	if len(coord.requests) != 1 {
@@ -418,7 +418,7 @@ func TestTheReviewerSummaryIsFencedAsDataAndItsClosingTagNeutralised(t *testing.
 
 func TestTheTurnEndOfAReviewerWithoutVerdictFailsItsReview(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
-	runningReviewOn(t, st, "alpha", verdictRecordedHead)
+	runningReviewOn(t, st, verdictRecordedHead)
 	h := hubWarningInto(t, st, t.TempDir(), &lockedBuffer{})
 	h.markTurnFinished(reviewerSession, "turn-1", "")
 	sess, _ := st.FindSession("alpha")

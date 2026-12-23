@@ -13,8 +13,8 @@ const hookBlockingExit = 2
 
 const condenseVerb = "condense"
 
-func runCondense(ctx context.Context, hostMessages *host.Messages, args []string) error {
-	if code := host.RunCondense(ctx, hostMessages, os.Stdout, os.Stderr, args); code != 0 {
+func runCondense(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+	if code := host.RunCondense(ctx, messages, hostMessages, os.Stdout, os.Stderr, args); code != 0 {
 		return exitStatusError{code: code}
 	}
 	return nil

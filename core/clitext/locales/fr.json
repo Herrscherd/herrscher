@@ -7671,6 +7671,16 @@
     "other": "les dossiers à accorder à la connexion forge, en liste séparée par des virgules"
   },
   {
+    "id": "cli.help.cmd.condense",
+    "description": "Aide de la commande condense",
+    "other": "la commande à lancer une fois, sa sortie condensée par rtk avec la règle --filter, la sortie complète gardée dans un fichier"
+  },
+  {
+    "id": "cli.help.param.condense.filter",
+    "description": "Aide du drapeau --filter de condense",
+    "other": "le filtre rtk qui condense la sortie"
+  },
+  {
     "id": "cli.help.cmd.proxy.command",
     "description": "Aide de la commande proxy command",
     "other": "le socket de commande opérateur du démon, une ligne de requête et une réponse, pour une route sur ssh"

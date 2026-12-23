@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -10,21 +11,36 @@ import (
 	"path/filepath"
 	"strings"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
 const (
-	condenseKeep      = 50
-	condenseExitUsage = 2
-	condenseArgs      = 4
-	limitParam        = "Limit"
+	condenseKeep        = 50
+	condenseExitUsage   = 2
+	condenseFilterParam = "filter"
+	limitParam          = "Limit"
 )
 
+func condenseLeaf() (contracts.LeafNode, error) {
+	var failures []error
+	node := contracts.Leaf(cli.TreeName(condenseVerb, &failures), contracts.EffectWrite, RefuseTerminal([]string{condenseVerb})).
+		Role(contracts.RoleOperator).
+		Sessions(contracts.SessionNever).
+		Stewards(contracts.SessionNever).
+		ValueParam(condenseFilterParam, clitext.CmdParamCondenseFilter, true).
+		Help(string(clitext.CommandHelpKey([]string{condenseVerb})))
+	return node, errors.Join(failures...)
+}
+
 // RunCondense runs the command that follows `condense --filter <filter> --` once, prints its output condensed by rtk and the path of the file that keeps the complete output, and returns the command's exit code.
-func RunCondense(ctx context.Context, messages *Messages, stdout, stderr io.Writer, args []string) int {
+func RunCondense(ctx context.Context, cliMessages *clitext.Messages, messages *Messages, stdout, stderr io.Writer, args []string) int {
 	lang := language.Client(slog.Default(), "")
-	filter, argv, ok := parseCondenseArgs(args)
+	filter, argv, ok := parseCondense(cliMessages, args)
 	if !ok {
 		logWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, msgCondenseUsage, nil)))
 		return condenseExitUsage
@@ -56,11 +72,33 @@ func RunCondense(ctx context.Context, messages *Messages, stdout, stderr io.Writ
 	return code
 }
 
-func parseCondenseArgs(args []string) (string, []string, bool) {
-	if len(args) < condenseArgs || args[0] != condenseFilter || args[1] == "" || args[2] != condenseSplit {
+func parseCondense(cliMessages *clitext.Messages, args []string) (string, []string, bool) {
+	head, argv, found := splitAtCondenseSplit(args)
+	if !found || len(argv) == 0 {
 		return "", nil, false
 	}
-	return args[1], args[3:], true
+	leaf, err := condenseLeaf()
+	if err != nil {
+		return "", nil, false
+	}
+	_, input, err := cli.ParseNode(cliMessages, leaf, append([]string{condenseVerb}, head...))
+	if err != nil {
+		return "", nil, false
+	}
+	filter := input.Args[condenseFilterParam]
+	if filter == "" {
+		return "", nil, false
+	}
+	return filter, argv, true
+}
+
+func splitAtCondenseSplit(args []string) ([]string, []string, bool) {
+	for i, arg := range args {
+		if arg == condenseSplit {
+			return args[:i], args[i+1:], true
+		}
+	}
+	return args, nil, false
 }
 
 func rtkBinaryPath() string {

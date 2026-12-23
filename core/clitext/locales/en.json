@@ -7686,6 +7686,16 @@
     "other": "the folders to grant the forge connection, as a comma-separated list"
   },
   {
+    "id": "cli.help.cmd.condense",
+    "description": "Help of the command condense",
+    "other": "the command to run once, its output condensed by rtk with the --filter rule, the complete output kept in a file"
+  },
+  {
+    "id": "cli.help.param.condense.filter",
+    "description": "Help of the --filter flag of condense",
+    "other": "the rtk filter that condenses the output"
+  },
+  {
     "id": "cli.help.cmd.proxy.command",
     "description": "Help of the command proxy command",
     "other": "the operator command socket of the daemon, one request line and one answer, for a route over ssh"

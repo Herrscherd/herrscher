@@ -262,8 +262,8 @@ func verbHandlers() map[string]verbHandler {
 		"agent":        runAgent,
 		"host":         runHost,
 		"approve":      runApprove,
-		condenseVerb: func(ctx context.Context, _ host.RuntimeLayout, _ *clitext.Messages, hostMessages *host.Messages, args []string) error {
-			return runCondense(ctx, hostMessages, args)
+		condenseVerb: func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+			return runCondense(ctx, messages, hostMessages, args)
 		},
 		"role":   runRole,
 		"memory": runMemory,

@@ -112,12 +112,14 @@ type sessionDriver struct {
 	nextSlot       int
 
 	hangup         chan struct{}
+	closingForGood atomic.Bool
 	enqueueTimeout time.Duration
 	probeWait      time.Duration
 	compactionWait time.Duration
 
 	signIns      *signInWaits
 	signInStore  *state.State
+	cursorStore  *state.State
 	signInKeeper *mcpregistry.Keeper
 	notice       signInNotice
 	signInWait   time.Duration
@@ -178,6 +180,7 @@ type queued struct {
 	exchange   exchange
 	interrupts uint64
 	guaranteed bool
+	read       *readEntry
 	resumed    bool
 	parkID     string
 	parkEpoch  uint64

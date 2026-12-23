@@ -228,11 +228,25 @@ func (h *hub) BeginClose(name string) func(error) {
 	h.lifecycle.Lock()
 	defer h.lifecycle.Unlock()
 	h.closes.begin(name, h.incarnationOf(name))
+	driver := h.closingDriver(name)
+	if driver != nil {
+		driver.closingForGood.Store(true)
+	}
 	return func(err error) {
 		h.lifecycle.Lock()
 		defer h.lifecycle.Unlock()
 		h.closes.finish(name, err)
+		if err != nil && driver != nil {
+			driver.closingForGood.Store(false)
+		}
 	}
+}
+
+func (h *hub) closingDriver(name string) *sessionDriver {
+	if h.sessions == nil {
+		return nil
+	}
+	return h.sessions.lookup(name)
 }
 
 func (h *hub) reviveLocked(ctx context.Context, name string, window teardownWindow) ([]retirement, error) {

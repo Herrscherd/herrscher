@@ -607,6 +607,9 @@ type goldenWorktreeFlagSet struct {
 	backend      string
 	token        string
 	manifest     string
+	profile      string
+	target       string
+	copy         string
 	mcp          bool
 }
 
@@ -627,6 +630,9 @@ func goldenWorktreeFlags(sub string, argv []string) (goldenWorktreeFlagSet, erro
 		backend:      input.Get(worktreeParamBackend),
 		token:        input.Get(worktreeParamToken),
 		manifest:     input.Get(worktreeParamManifest),
+		profile:      input.Get(worktreeParamProfile),
+		target:       input.Get(worktreeParamTarget),
+		copy:         input.Get(worktreeParamCopy),
 		mcp:          input.Bool(worktreeParamMCP),
 	}, nil
 }

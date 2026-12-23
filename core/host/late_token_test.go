@@ -11,7 +11,7 @@ func TestALateTurnEndOnTheOldAccountDoesNotRewriteTheCarriedToken(t *testing.T) 
 	h, st := newMarkHub(t, t.TempDir(), state.Session{Person: state.LocalPersonID, Name: "main", Vendor: "banyan", Account: "perso", ResumeToken: "old"})
 	origin, _ := st.FindSession("main")
 	sink := h.liveSink(context.Background(), origin)
-	if _, err := st.SetAccountCarried("main", "pro", "carried"); err != nil {
+	if _, err := st.SetAccountCarried("main", state.AccountRecordOf(origin), "pro", "carried"); err != nil {
 		t.Fatal(err)
 	}
 

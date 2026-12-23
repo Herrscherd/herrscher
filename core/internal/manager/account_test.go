@@ -2,6 +2,7 @@ package manager
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,13 +88,31 @@ func TestAccountResolutionIsGivenTheSessionCommand(t *testing.T) {
 	}
 }
 
-func TestAccountOnAnotherHostIsRefusedBeforeTheLocalCheck(t *testing.T) {
+func TestAccountOnAnotherHostIsCheckedOnThatHost(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "forum")
 	st.Home = state.HomeRef{ID: "home", Type: "forum"}
-	h.validateAccount = func(_, _ string) error { return nil }
+	h.validateAccount = func(_, _ string) error {
+		t.Fatal("an account on another host must not be checked against this machine's profiles")
+		return nil
+	}
+	hosts := &fakeHosts{name: "box"}
+	h.SetHosts(hosts)
+	if _, err := h.parseCreateRequest(t.Context(), args("name", "remote-session", "vendor", "banyan", "account", "perso", "host", "box")); err != nil {
+		t.Fatalf("account on a remote host: %v", err)
+	}
+	if want := []string{"box/banyan/perso"}; !slices.Equal(hosts.accountSeen, want) {
+		t.Fatalf("remote checks = %v, want %v", hosts.accountSeen, want)
+	}
+}
+
+func TestAccountOnAnotherHostIsRefusedWhenTheHostRefusesIt(t *testing.T) {
+	h, _, _, _, _, st := newTestHandler(t, "forum")
+	st.Home = state.HomeRef{ID: "home", Type: "forum"}
+	refusal := errors.New("profile absent over there")
+	h.SetHosts(&fakeHosts{name: "box", accountErr: refusal})
 	_, err := h.parseCreateRequest(t.Context(), args("name", "remote-session", "vendor", "banyan", "account", "perso", "host", "box"))
-	if !errors.Is(err, ErrAccountHost) {
-		t.Fatalf("account on a remote host: err %v, want ErrAccountHost", err)
+	if !errors.Is(err, refusal) {
+		t.Fatalf("account refused by the host: err %v, want the host's refusal", err)
 	}
 	if !strings.Contains(err.Error(), `"box"`) {
 		t.Fatalf("error does not name the host: %v", err)

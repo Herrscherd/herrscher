@@ -231,7 +231,7 @@ func (h *Handler) parseCreateRequest(ctx context.Context, input contracts.Input)
 	options.caps = h.withAgentCostCap(runtime.agent, options.caps)
 	admin = h.announcingAdmin(adopted, options.gateways, admin)
 	explicitAccount, _ := input.Lookup("account")
-	hostName, planned, err := h.checkSessionAccount(input, runtime)
+	hostName, planned, err := h.checkSessionAccount(ctx, input, runtime)
 	if err != nil {
 		return createRequest{}, err
 	}

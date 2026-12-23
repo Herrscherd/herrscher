@@ -364,15 +364,15 @@ func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.Operat
 			return contracts.Result{}, err
 		}
 	}
-	return v.execute(ctx, spec, request, caller, input)
+	return v.execute(ctx, spec, request, caller)
 }
 
-func (v *connectorVerbs) execute(ctx context.Context, spec contracts.OperationSpec, request connectors.Request, caller connectors.Caller, input contracts.Input) (contracts.Result, error) {
+func (v *connectorVerbs) execute(ctx context.Context, spec contracts.OperationSpec, request connectors.Request, caller connectors.Caller) (contracts.Result, error) {
 	result, err := v.service.Run(ctx, caller, request)
 	if err != nil {
 		return contracts.Result{}, v.runFailure(ctx, caller, request.Target, err)
 	}
-	return v.render(ctx, spec, request, result, input.JSON)
+	return v.render(ctx, spec, request, result)
 }
 
 func (v *connectorVerbs) runFailure(ctx context.Context, caller connectors.Caller, target string, err error) error {
@@ -420,7 +420,7 @@ func firstScopedPath(spec contracts.OperationSpec, result connectors.Result) str
 	return ""
 }
 
-func (v *connectorVerbs) render(ctx context.Context, spec contracts.OperationSpec, request connectors.Request, result connectors.Result, asJSON bool) (contracts.Result, error) {
+func (v *connectorVerbs) render(ctx context.Context, spec contracts.OperationSpec, request connectors.Request, result connectors.Result) (contracts.Result, error) {
 	path := firstScopedPath(spec, result)
 	switch {
 	case result.Copied:
@@ -430,15 +430,15 @@ func (v *connectorVerbs) render(ctx context.Context, spec contracts.OperationSpe
 		return contracts.DataResult(v.text(ctx, clitext.HostConnectorWrote, clitext.Params{clitext.ParamBytes: result.Bytes, clitext.ParamInstance: request.Target, clitext.ParamPath: path})), nil
 	case result.Inline:
 		return contracts.DataResult(result.Text), nil
-	case result.Data != nil && asJSON:
-		return contracts.DataResult(string(result.Data)), nil
 	case result.Data != nil:
-		view := contracts.TextView{Target: result.Target, Paths: result.Paths, Data: result.Data, Meta: result.Meta, Text: v.pluginText(v.language(ctx))}
-		text, err := v.connector().Text(spec.Name, view)
-		if errors.Is(err, contracts.ErrNoText) {
-			return contracts.DataResult(string(result.Data)), nil
-		}
-		return contracts.DataResult(text), err
+		return contracts.DataResult(connectorOutput{raw: result.Data, text: func() (string, error) {
+			view := contracts.TextView{Target: result.Target, Paths: result.Paths, Data: result.Data, Meta: result.Meta, Text: v.pluginText(v.language(ctx))}
+			text, err := v.connector().Text(spec.Name, view)
+			if errors.Is(err, contracts.ErrNoText) {
+				return string(result.Data), nil
+			}
+			return text, err
+		}}), nil
 	}
 	return contracts.DataResult(v.text(ctx, clitext.HostConnectorDone, clitext.Params{clitext.ParamFamily: v.family, clitext.ParamOperation: spec.Name, clitext.ParamInstance: request.Target})), nil
 }
@@ -461,17 +461,18 @@ func (v *connectorVerbs) list(ctx context.Context, input contracts.Input) (contr
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if input.JSON {
-		return connectorJSON(visible)
-	}
+	return jsonAndTextResult(visible, v.listText(ctx, visible)), nil
+}
+
+func (v *connectorVerbs) listText(ctx context.Context, visible []connectors.Listing) string {
 	if len(visible) == 0 {
-		return contracts.DataResult(v.text(ctx, clitext.HostConnectorNone, clitext.Params{clitext.ParamFamily: v.family})), nil
+		return v.text(ctx, clitext.HostConnectorNone, clitext.Params{clitext.ParamFamily: v.family})
 	}
 	lines := make([]string, 0, len(visible))
 	for _, listed := range visible {
 		lines = append(lines, v.listingLine(ctx, listed))
 	}
-	return contracts.DataResult(strings.Join(lines, "\n")), nil
+	return strings.Join(lines, "\n")
 }
 
 func (v *connectorVerbs) listingLine(ctx context.Context, listed connectors.Listing) string {
@@ -516,9 +517,10 @@ func (v *connectorVerbs) log(ctx context.Context, input contracts.Input) (contra
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if input.JSON {
-		return connectorJSON(log)
-	}
+	return jsonAndTextResult(log, v.logText(ctx, log)), nil
+}
+
+func (v *connectorVerbs) logText(ctx context.Context, log connectors.Log) string {
 	lines := make([]string, 0, len(log.Entries)+1)
 	for index := range log.Entries {
 		entry := &log.Entries[index]
@@ -534,7 +536,7 @@ func (v *connectorVerbs) log(ctx context.Context, input contracts.Input) (contra
 	if log.Unreadable > 0 {
 		lines = append(lines, v.text(ctx, clitext.HostConnectorLogUnreadable, clitext.Params{clitext.ParamCount: log.Unreadable}))
 	}
-	return contracts.DataResult(strings.Join(lines, "\n")), nil
+	return strings.Join(lines, "\n")
 }
 
 func (v *connectorVerbs) sessionFilter(filter connectors.Filter, name string) connectors.Filter {
@@ -659,14 +661,15 @@ func (v *connectorVerbs) grant(ctx context.Context, input contracts.Input) (cont
 	return contracts.DataResult(v.text(ctx, clitext.HostConnectorGranted, clitext.Params{clitext.ParamInstance: instance, clitext.ParamAgent: named, clitext.ParamAccess: access.String()})), nil
 }
 
-func (v *connectorVerbs) usage(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (v *connectorVerbs) usage(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	report, err := v.service.Usage(ctx)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if input.JSON {
-		return connectorJSON(report)
-	}
+	return jsonAndTextResult(report, v.usageText(ctx, report)), nil
+}
+
+func (v *connectorVerbs) usageText(ctx context.Context, report connectors.Report) string {
 	lines := make([]string, 0, len(report.Sessions)+len(report.Trees)+1)
 	for _, session := range report.Sessions {
 		lines = append(lines, fmt.Sprintf("%s  %s  %d", session.Session, session.Tree, session.Bytes))
@@ -675,7 +678,7 @@ func (v *connectorVerbs) usage(ctx context.Context, input contracts.Input) (cont
 		lines = append(lines, v.text(ctx, clitext.HostConnectorUsageTree, clitext.Params{clitext.ParamName: tree, clitext.ParamBytes: report.Trees[tree]}))
 	}
 	lines = append(lines, v.text(ctx, clitext.HostConnectorUsageTotal, clitext.Params{clitext.ParamBytes: report.Total, clitext.ParamLimit: connectors.JournalMaxBytes}))
-	return contracts.DataResult(strings.Join(lines, "\n")), nil
+	return strings.Join(lines, "\n")
 }
 
 func (v *connectorVerbs) prune(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -745,12 +748,17 @@ func terminalText(text string) string {
 	return termpaint.Escape(text).String()
 }
 
-func connectorJSON(value any) (contracts.Result, error) {
-	raw, err := json.Marshal(value)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return contracts.DataResult(string(raw)), nil
+type connectorOutput struct {
+	raw  json.RawMessage
+	text func() (string, error)
+}
+
+func (o connectorOutput) MarshalJSON() ([]byte, error) {
+	return json.Marshal(o.raw)
+}
+
+func (o connectorOutput) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
+	return o.text()
 }
 
 type connectorLimitError struct {

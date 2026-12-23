@@ -229,7 +229,7 @@ func (v *connectorVerbs) keep(ctx context.Context, input contracts.Input) (contr
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	result, err := v.execute(ctx, spec, request, caller, input)
+	result, err := v.execute(ctx, spec, request, caller)
 	if err != nil {
 		return result, err
 	}
@@ -298,22 +298,23 @@ func (v *connectorVerbs) proposalID(input contracts.Input) (string, error) {
 	return identifier, nil
 }
 
-func (v *connectorVerbs) listProposals(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (v *connectorVerbs) listProposals(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	items, err := v.pending.all()
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if input.JSON {
-		return connectorJSON(items)
-	}
+	return jsonAndTextResult(items, v.proposalsText(ctx, items)), nil
+}
+
+func (v *connectorVerbs) proposalsText(ctx context.Context, items []proposal) string {
 	if len(items) == 0 {
-		return contracts.DataResult(v.text(ctx, clitext.HostConnectorNoProposals, clitext.Params{clitext.ParamFamily: v.family})), nil
+		return v.text(ctx, clitext.HostConnectorNoProposals, clitext.Params{clitext.ParamFamily: v.family})
 	}
 	lines := make([]string, 0, len(items))
 	for _, item := range items {
 		lines = append(lines, proposalLine(item))
 	}
-	return contracts.DataResult(strings.Join(lines, "\n")), nil
+	return strings.Join(lines, "\n")
 }
 
 func proposalLine(item proposal) string {

@@ -225,6 +225,46 @@ The cut is a fallback, not a filter: the engine never removes a skill from the a
 because of the budget, and the full text is always reachable by reading the file.
 The menu and the expansions are part of each turn's context. The switch that turns them off, and the other switches that touch the context, are in [Context tokens](context.md#other-switches-that-touch-the-context).
 
+## Checks on write
+
+`skills.Check` reads one skill as a file tree with `SKILL.md` at its root and returns a
+report. It is a pure function over an `fs.FS`: it runs no command and writes nothing, so the
+caller decides what to do with the result. The report blocks the write when it holds a
+refusal; an advisory finding never does.
+
+Refusals, each by a closed genre with its file and line:
+
+- `SKILL.md` missing, without a frontmatter block, or with an unclosed one.
+- `SKILL.md` holding a NUL byte anywhere: it must be text.
+- `name` missing or empty, not lowercase letters, digits and single hyphens (at most 64
+  characters), or different from the name the caller expects.
+- `description` missing, or empty once its words are joined with single spaces.
+- A credential in any file of the skill, text or binary. In a text file the check looks for
+  the token forms `redact` masks everywhere, the credentials of a URL (`user:password@`), and
+  the value of a `password`, `token`, `key` or `api_key` assignment, of the same field in YAML
+  or JSON, or of an `Authorization` or `x-api-key` header, when the value looks like a secret:
+  at least 16 characters, letters and digits alternating three times or more, no code syntax,
+  and not a run of plain words such as `user_record_lookup_v2` or `/run/secrets/token2`. UTF-16 text, and text whose only
+  control byte is a stray NUL, are read as text. In a binary file only the token forms block.
+  The value is never reported: only the genre, the file and the line.
+- A file that is not a regular file (a symbolic link is never followed), a file over 1 MiB,
+  more than 256 files, more than 4 MiB of content, or a file that cannot be read. These bounds
+  apply to text and binary files alike.
+
+A value that is a substitution marker gives no finding at all: `$NAME`, `${NAME}`, `{{ ... }}`,
+`$(...)` and `<placeholder>`, quoted or not, so a skill can show `TOKEN=<your-token>`,
+`password="$DB_PASS"` or `Authorization: Bearer $KEY`. A `$(...)` or `{{ ... }}` marker with a
+value that looks like a secret inside the command or right after the marker gives the advisory
+`possible-secret`: it may be a literal, or only an identifier the command needs.
+
+Advisory, never blocking:
+
+- A `password`, `token`, `key` or `api_key` assignment whose value is not a marker and does
+  not look like a secret, such as `key=len` in a Python call or `password=changeme`. The
+  finding reads `possible-secret` with its file and line. A keyed value that looks like a
+  secret in a binary file gets the same finding.
+- Every `http://` or `https://` link in a text file, with its file, line and host.
+
 ## Related
 
 - Backend (Claude): the backend that opts out via `SkillNative`.

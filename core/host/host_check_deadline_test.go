@@ -100,7 +100,7 @@ func runCheck(t *testing.T, run checkStallRunner, rounds checkRounds, lang i18n.
 	rep, err := checkRegisteredHost(ctx, plan, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, st, contracts.Input{Args: map[string]string{paramName: name}})
 	var text string
 	if err == nil {
-		text, err = cli.Render(clitext.NewMessages(), contracts.DataResult(rep), nil, asJSON, lang)
+		text, err = cli.Render(clitext.NewMessages(), contracts.DataResult(&rep), nil, asJSON, lang)
 	}
 	elapsed := time.Since(started)
 	host, _ := st.FindHost(name)

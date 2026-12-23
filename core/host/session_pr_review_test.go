@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"io"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -440,12 +441,20 @@ func TestAnInterruptedReviewerTurnFailsItsReview(t *testing.T) {
 }
 
 func TestARestartFailsTheReviewsLeftRunning(t *testing.T) {
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	st := verdictSession(t, verdictRecordedHead)
 	runningReviewOn(t, st, verdictRecordedHead)
-	if _, err := sessionTableAfterRestart(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	err := RunHub(ctx, clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: st.Path(), Runtime: isolatedRuntimeDir(t), Warnings: io.Discard})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunHub returned %v, want the cancellation of its run context", err)
+	}
+	restarted, err := state.LoadState(st.Path())
+	if err != nil {
 		t.Fatal(err)
 	}
-	requireReviewFailed(t, st)
+	requireReviewFailed(t, restarted)
 }
 
 func requireReviewFailed(t *testing.T, st *state.State) {

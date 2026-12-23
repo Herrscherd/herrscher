@@ -108,7 +108,7 @@ func TestSetReadCursorRefusesAChannelNoBoundGatewayReads(t *testing.T) {
 		name, gateway, channel string
 	}{
 		{"a channel that is not the salon", "chat", "OTHER"},
-		{"an unbound gateway", "telegram", "C1"},
+		{"an unbound gateway", "chat-b", "C1"},
 		{"an empty channel", "chat", ""},
 	} {
 		ok, err := s.SetReadCursor("alpha", tc.gateway, tc.channel, "m1")
@@ -141,7 +141,11 @@ func TestHomeChannelCursorIsKeptForAGatewayWithoutSalon(t *testing.T) {
 	if ok, err := s.SetReadCursor("alpha", "chat", "HOME", "h4"); err != nil || !ok {
 		t.Fatalf("the home channel of a gateway without salon was refused: %v, %v", ok, err)
 	}
-	if ok, _ := s.SetReadCursor("alpha", "chat", "C1", "x"); ok {
+	ok, err := s.SetReadCursor("alpha", "chat", "C1", "x")
+	if err != nil {
+		t.Fatalf("writing a channel other than the home channel failed: %v", err)
+	}
+	if ok {
 		t.Fatal("a channel other than the home channel was accepted for a gateway without salon")
 	}
 }

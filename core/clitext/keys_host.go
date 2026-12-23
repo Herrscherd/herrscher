@@ -174,6 +174,7 @@ const (
 	HostErrCreateForumPost          = "cli.host.err.create_forum_post"
 	HostErrPersist                  = "cli.host.err.persist"
 	HostErrInspectChannel           = "cli.host.err.inspect_channel"
+	HostErrSalonNotText             = "cli.host.err.salon_not_text"
 	HostErrReadSoul                 = "cli.host.err.read_soul"
 	HostErrAccountOfAgent           = "cli.host.err.account_of_agent"
 	HostAgentListHeader             = "cli.host.agent.list_header"
@@ -393,6 +394,7 @@ func hostKeys() map[Key][]string {
 		HostErrCreateForumPost:          nil,
 		HostErrPersist:                  nil,
 		HostErrInspectChannel:           nil,
+		HostErrSalonNotText:             nil,
 		HostErrReadSoul:                 nil,
 		HostErrAccountOfAgent:           {ParamAgent},
 		HostAgentListHeader:             nil,

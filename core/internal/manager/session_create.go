@@ -290,14 +290,22 @@ func (h *Handler) chooseHome(ctx context.Context, input contracts.Input, adopted
 	if admin == nil {
 		return state.HomeRef{}, nil, h.failure(clitext.HostErrNoChannelAdmin, nil, ErrNoChannelAdmin)
 	}
+	home, err := h.inspectHome(ctx, admin, under)
+	if err != nil {
+		return state.HomeRef{}, nil, err
+	}
+	return home, admin, nil
+}
+
+func (h *Handler) inspectHome(ctx context.Context, admin channelAdmin, under string) (state.HomeRef, error) {
 	kind, err := admin.Kind(ctx, under)
 	if err != nil {
-		return state.HomeRef{}, nil, h.causedBy(clitext.HostErrInspectChannel, clitext.Params{}, err)
+		return state.HomeRef{}, h.causedBy(clitext.HostErrInspectChannel, clitext.Params{}, err)
 	}
 	if !state.KindOfHome(kind).CanBeHome() {
-		return state.HomeRef{}, nil, &ChannelKindError{Channel: under, Kind: kind}
+		return state.HomeRef{}, &ChannelKindError{Channel: under, Kind: kind}
 	}
-	return state.HomeRef{ID: under, Type: kind}, admin, nil
+	return state.HomeRef{ID: under, Type: kind}, nil
 }
 
 func newSessionRecord(req createRequest, space workspace, project, repo, runDir string) state.Session {

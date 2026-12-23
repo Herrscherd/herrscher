@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -28,10 +29,15 @@ func TestTheLoginCommandTheScreenShowsIsACommandOfTheConnectorTree(t *testing.T)
 		t.Fatal(err)
 	}
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
-	cmds, err := verbs.commands()
+	node, err := verbs.node()
 	if err != nil {
 		t.Fatal(err)
 	}
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := reg.Mount(contracts.Native(), node); err != nil {
+		t.Fatal(err)
+	}
+	cmds := reg.Commands()
 	login := sign.LoginCommand()
 	if !slices.ContainsFunc(cmds, func(cmd contracts.Cmd) bool { return slices.Equal(cmd.Path, login) }) {
 		t.Fatalf("the login command %v is not a command of the connector tree", login)

@@ -1,10 +1,12 @@
 package host
 
 import (
+	"io/fs"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -12,7 +14,7 @@ import (
 
 func TestEveryConnectorOperationCommandCarriesTheAccessItDeclares(t *testing.T) {
 	connector := connectorstest.New(t, "record").Connector()
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
+	reg := mountedConnectorRegistry(t, connector)
 	operations := connector.Operations()
 	if len(operations) == 0 {
 		t.Fatal("the fake connector declares no operation")
@@ -22,8 +24,9 @@ func TestEveryConnectorOperationCommandCarriesTheAccessItDeclares(t *testing.T) 
 		if !want.Valid() {
 			t.Fatalf("operation %q declares access %+v, want a resource and a level", spec.Name, want)
 		}
-		if got := mustCmd(verbs.operationCommand(spec)).Access; got != want {
-			t.Errorf("operation %q command access = %+v, want %+v from its declaration", spec.Name, got, want)
+		declared := reg.AccessOf([]string{connector.Family(), spec.Name})
+		if declared == nil || *declared != want {
+			t.Errorf("operation %q command access = %+v, want %+v from its declaration", spec.Name, declared, want)
 		}
 	}
 }
@@ -36,7 +39,7 @@ func TestEveryDeclaredOperationAdmitsAtTheLevelOfItsEffect(t *testing.T) {
 		contracts.EffectAdmin: contracts.LevelAdmin,
 	}
 	connector := connectorstest.New(t, "record").Connector()
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
+	reg := mountedConnectorRegistry(t, connector)
 	covered := make(map[contracts.Effect]bool)
 	for _, spec := range connector.Operations() {
 		want, known := levelOfEffect[spec.Effect]
@@ -47,8 +50,9 @@ func TestEveryDeclaredOperationAdmitsAtTheLevelOfItsEffect(t *testing.T) {
 		if got := spec.Access().Level; got != want {
 			t.Errorf("operation %q declares level %v for effect %v, want %v", spec.Name, got, spec.Effect, want)
 		}
-		if got := mustCmd(verbs.operationCommand(spec)).Access.Level; got != want {
-			t.Errorf("operation %q admits at level %v, want %v for effect %v", spec.Name, got, want, spec.Effect)
+		declared := reg.AccessOf([]string{connector.Family(), spec.Name})
+		if declared == nil || declared.Level != want {
+			t.Errorf("operation %q admits at level %v, want %v for effect %v", spec.Name, declared, want, spec.Effect)
 		}
 	}
 	for effect := range levelOfEffect {
@@ -56,4 +60,24 @@ func TestEveryDeclaredOperationAdmitsAtTheLevelOfItsEffect(t *testing.T) {
 			t.Errorf("no operation declares effect %v: the fixture does not exercise it", effect)
 		}
 	}
+}
+
+func mountedConnectorRegistry(t *testing.T, connector *contracts.Connector) *cli.Registry {
+	t.Helper()
+	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
+	node, err := verbs.node()
+	if err != nil {
+		t.Fatal(err)
+	}
+	messages, err := clitext.MessagesWithCatalogs(map[string]fs.FS{deskFamily: deskCatalog()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := cli.NewRegistry(messages)
+	addListHelp(reg)
+	if err := reg.Mount(contracts.Native(), node); err != nil {
+		t.Fatal(err)
+	}
+	reg.MarkCatalogFamily(verbs.family)
+	return reg
 }

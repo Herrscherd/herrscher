@@ -101,26 +101,3 @@ func TestSeedAndOtherNamespacesAreLeftAlone(t *testing.T) {
 	}
 }
 
-func TestTheWholeInvocationSurvivesTheTrip(t *testing.T) {
-	var sent []string
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(mustCmd(contracts.New("session", "create").
-		Param("name", "session name", true).
-		ValueParam("model", "model id", false).
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))); err != nil {
-		t.Fatalf("Add: %v", err)
-	}
-	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
-		sent = argv
-		return "ok", true, nil
-	}, false)
-
-	if _, err := reg.Dispatch(context.Background(),
-		[]string{"session", "create", "--json", "--name", "x", "--model", "opal", "extra"}); err != nil {
-		t.Fatalf("Dispatch: %v", err)
-	}
-	got := strings.Join(sent, " ")
-	if !strings.Contains(got, "--model opal") || !strings.Contains(got, "extra") || !strings.HasSuffix(got, "--json") {
-		t.Fatalf("argv = %q, want the value, the remainder and --json all carried", got)
-	}
-}

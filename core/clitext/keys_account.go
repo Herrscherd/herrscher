@@ -2,6 +2,8 @@ package clitext
 
 // Keys of the account command: its usage, its listing, and the prompts and
 // refusals of add, remove and default.
+const accountNamespace = "account"
+
 const (
 	AccountUsage             = "cli.account.usage"
 	AccountResolveHome       = "cli.account.resolve_home"
@@ -23,23 +25,23 @@ const (
 func accountKeys() map[Key][]string {
 	return map[Key][]string{
 		AccountUsage: nil,
-		CommandHelpKey([]string{"account", "list"}):    nil,
-		CommandHelpKey([]string{"account", "add"}):     nil,
-		CommandHelpKey([]string{"account", "remove"}):  nil,
-		CommandHelpKey([]string{"account", "default"}): nil,
-		AccountResolveHome:                             nil,
-		AccountDefault:                                 {ParamVendor, ParamName},
-		DefaultMarker:                                  nil,
-		AccountNativeLabel:                             nil,
-		AccountStateUnknown:                            nil,
-		AccountStateConnected:                          nil,
-		AccountStateDisconnected:                       nil,
-		AccountLoginFailed:                             {ParamVendor, ParamName},
-		AccountAdded:                                   {ParamVendor, ParamName, ParamState},
-		AccountRemovePrompt:                            {ParamVendor, ParamName},
-		AccountReadConfirmation:                        nil,
-		AccountCancelled:                               nil,
-		AccountInUse:                                   {ParamVendor, ParamName, ParamSessions},
-		AccountResuming:                                {ParamCount, ParamVendor, ParamSessions},
+		CommandHelpKey([]string{accountNamespace, "list"}):    nil,
+		CommandHelpKey([]string{accountNamespace, "add"}):     nil,
+		CommandHelpKey([]string{accountNamespace, "remove"}):  nil,
+		CommandHelpKey([]string{accountNamespace, "default"}): nil,
+		AccountResolveHome:       nil,
+		AccountDefault:           {ParamVendor, ParamName},
+		DefaultMarker:            nil,
+		AccountNativeLabel:       nil,
+		AccountStateUnknown:      nil,
+		AccountStateConnected:    nil,
+		AccountStateDisconnected: nil,
+		AccountLoginFailed:       {ParamVendor, ParamName},
+		AccountAdded:             {ParamVendor, ParamName, ParamState},
+		AccountRemovePrompt:      {ParamVendor, ParamName},
+		AccountReadConfirmation:  nil,
+		AccountCancelled:         nil,
+		AccountInUse:             {ParamVendor, ParamName, ParamSessions},
+		AccountResuming:          {ParamCount, ParamVendor, ParamSessions},
 	}
 }

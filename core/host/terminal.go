@@ -19,8 +19,10 @@ const (
 	terminalInteractiveBound = time.Hour
 )
 
+// TerminalRun is the client-side run of a command that only a terminal can execute.
 type TerminalRun = func(context.Context, contracts.Input) (contracts.Result, error)
 
+// TerminalRunner gives the terminal run of the command at path.
 type TerminalRunner func(path []string) TerminalRun
 
 type terminalOnlyError struct {
@@ -35,6 +37,7 @@ func (e *terminalOnlyError) params() clitext.Params {
 	return clitext.Params{clitext.ParamPath: strings.Join(e.path, " ")}
 }
 
+// RefuseTerminal is the run of a terminal command in a process that is not a terminal.
 func RefuseTerminal(path []string) TerminalRun {
 	return func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, &terminalOnlyError{path: path}
@@ -53,7 +56,7 @@ func terminalRunsOf(options Options) TerminalRunner {
 	if options.Terminal != nil {
 		return options.Terminal
 	}
-	return func(path []string) TerminalRun { return RefuseTerminal(path) }
+	return RefuseTerminal
 }
 
 func terminalLeaf(runs TerminalRunner, path []string, effect contracts.Effect, failures *[]error) contracts.LeafNode {
@@ -64,7 +67,7 @@ func accountFamilyNode(runs TerminalRunner) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(nsAccount, &failures), contracts.RoleOperator,
-		terminalLeaf(runs, []string{nsAccount, verbList}, contracts.EffectRead, &failures),
+		terminalLeaf(runs, []string{nsAccount, verbList}, contracts.EffectAdmin, &failures),
 		terminalLeaf(runs, []string{nsAccount, verbAdd}, contracts.EffectAdmin, &failures).Bound(terminalInteractiveBound),
 		terminalLeaf(runs, []string{nsAccount, verbRemove}, contracts.EffectAdmin, &failures).Bound(terminalInteractiveBound),
 		terminalLeaf(runs, []string{nsAccount, verbDefault}, contracts.EffectAdmin, &failures),

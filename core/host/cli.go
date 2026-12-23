@@ -169,9 +169,6 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []contracts.Cmd, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
 	options = withOperatorLanguage(options)
-	if err := mountTerminalFamilies(reg, options); err != nil {
-		return hostDeps{}, err
-	}
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.cliMessages, instID)
 	upCfg, cfgErr := service.DefaultConfig(sessions.cliMessages)
@@ -218,7 +215,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, managerReads...)
-	err = mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees, instID)
+	err = errors.Join(mountTerminalFamilies(reg, options), mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees, instID))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -583,6 +580,7 @@ func mountTerminalFamilies(reg *cli.Registry, options Options) error {
 	return mountNative(reg, account)
 }
 
+// RootTerminalFamilies names the terminal families the root registry runs locally.
 func RootTerminalFamilies() []string {
 	return []string{nsAccount}
 }

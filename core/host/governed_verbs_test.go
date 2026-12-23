@@ -210,14 +210,18 @@ func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 		}
 		verb := strings.Join(cmd.Path, " ")
 		seen[verb] = true
-		checkGovernedVerb(t, verb, cmd, isSelfLeaf(reg, cmd.Path), reads, levels)
+		checkGovernedVerb(t, verb, cmd, isOutsideDaemon(reg, cmd.Path), reads, levels)
 	}
 	checkGovernedTableMounted(t, seen, reads, levels)
 }
 
-func isSelfLeaf(reg *cli.Registry, path []string) bool {
+func isOutsideDaemon(reg *cli.Registry, path []string) bool {
 	facts, mounted := reg.Index().Mounted(path)
-	return mounted && facts.Self
+	if !mounted {
+		return false
+	}
+	terminal := facts.Role == contracts.RoleOperator && facts.Sessions == contracts.SessionNever && facts.Stewards == contracts.SessionNever && facts.Resource == ""
+	return facts.Self || terminal
 }
 
 func checkGovernedVerb(t *testing.T, verb string, cmd contracts.Cmd, self bool, reads []string, levels map[string]contracts.Level) {

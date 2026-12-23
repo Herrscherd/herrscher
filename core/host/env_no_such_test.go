@@ -18,7 +18,7 @@ func TestEnvMissingKeyKeepsItsFrenchTextThroughRender(t *testing.T) {
 	_, err := runEnvVerb(t, envFile, "get", map[string]string{paramKey: "HERRSCHER_FOO"})
 	messages := clitext.NewMessages()
 	localized := localizeHostError(newHostMessages(), messages, i18n.French, err)
-	_, rendered := cli.Render(messages, contracts.Result{}, localized, i18n.French)
+	_, rendered := cli.Render(messages, contracts.Result{}, localized, false, i18n.French)
 	text, textErr := messages.Text(i18n.French, "cli.host.fault.env_no_such_key", nil)
 	if textErr != nil {
 		t.Fatal(textErr)

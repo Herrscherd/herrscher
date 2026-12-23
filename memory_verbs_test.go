@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -70,7 +71,8 @@ func TestMemoryLocateVerb(t *testing.T) {
 	if _, err := reg.Dispatch(ctx, []string{"memory", "record", "--key", "a/b", "--kind", "decision", "--title", "T"}); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{"memory", "locate", "--key", "a/b", "--json"}))
+	located, locateErr := reg.Dispatch(ctx, []string{"memory", "locate", "--key", "a/b", "--json"})
+	out, err := cli.Render(clitext.NewMessages(), located, locateErr, true, i18n.English)
 	if err != nil {
 		t.Fatal(err)
 	}

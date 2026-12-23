@@ -140,7 +140,7 @@ func TestSessionDelegateForwardsTheCallerAndReportsTheWorker(t *testing.T) {
 	if len(rc.delegates) != 1 || rc.delegates[0] != want {
 		t.Fatalf("Delegate requests = %+v, want [%+v]", rc.delegates, want)
 	}
-	reply, isText := res.Data().(string)
+	reply, isText := renderedOK(res, false)
 	if !isText || !strings.Contains(reply, "scripter-w") {
 		t.Fatalf("reply = %q, want the worker session named", reply)
 	}
@@ -152,7 +152,7 @@ func TestSessionDelegateReportsInTheCallerLanguage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reply, ok := res.Data().(string); !ok || reply != "routé vers scripter : scripter-w" {
+	if reply, ok := renderedOK(res, false); !ok || reply != "routé vers scripter : scripter-w" {
 		t.Fatalf("reply = %q, want the French success text of the caller session", reply)
 	}
 }
@@ -405,7 +405,7 @@ func TestSessionMergeSendsTheCallerAndTheWorkerAndReportsTheLead(t *testing.T) {
 	if len(rc.merges) != 1 || rc.merges[0] != want {
 		t.Fatalf("Merge requests = %+v, want [%+v]", rc.merges, want)
 	}
-	if reply, ok := res.Data().(string); !ok || reply != "merge handled for lead" {
+	if reply, ok := renderedOK(res, false); !ok || reply != "merge handled for lead" {
 		t.Fatalf("reply = %q, want the merged text naming the lead", reply)
 	}
 }
@@ -421,7 +421,7 @@ func TestSessionDoneSendsTheCallerAndTheSummaryAndReportsTheParent(t *testing.T)
 	if len(rc.reports) != 1 || rc.reports[0] != want {
 		t.Fatalf("Report requests = %+v, want [%+v]", rc.reports, want)
 	}
-	if reply, ok := res.Data().(string); !ok || reply != "report delivered to lead" {
+	if reply, ok := renderedOK(res, false); !ok || reply != "report delivered to lead" {
 		t.Fatalf("reply = %q, want the delivery text naming the parent", reply)
 	}
 }

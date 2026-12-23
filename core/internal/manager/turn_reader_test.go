@@ -8,7 +8,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -102,7 +101,7 @@ func TestSessionListAndWhoCarryTheStartOfARunningTurn(t *testing.T) {
 	st.Sessions = []state.Session{{Name: "game", Agent: "agent"}}
 	h.SetTurnReader(&fakeTurns{started: map[string]time.Time{"game": at}})
 
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +115,7 @@ func TestSessionListAndWhoCarryTheStartOfARunningTurn(t *testing.T) {
 
 	whoInput := args("name", "game")
 	whoInput.JSON = true
-	who, err := cli.Plain(h.sessionWhoRun(context.Background(), whoInput))
+	who, err := plainJSON(h.sessionWhoRun(context.Background(), whoInput))
 	if err != nil {
 		t.Fatal(err)
 	}

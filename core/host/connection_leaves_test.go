@@ -50,7 +50,7 @@ func connectionLeafRun(t *testing.T, reg *cli.Registry, who, verb string, input 
 	if err != nil {
 		t.Fatalf("connection %s as %s: %v", verb, who, err)
 	}
-	text, err := cli.Text(res, i18n.English)
+	text, err := cli.Render(clitext.NewMessages(), res, nil, false, i18n.English)
 	if err != nil {
 		t.Fatalf("connection %s as %s: rendering: %v", verb, who, err)
 	}

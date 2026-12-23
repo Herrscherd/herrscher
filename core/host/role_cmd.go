@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -71,8 +70,8 @@ func (f roleFamily) node() (contracts.FamilyNode, error) {
 	return node, nil
 }
 
-func (f roleFamily) listRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(listRoles(f.cliMessages, f.lang(), f.store, in.JSON))
+func (f roleFamily) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
+	return contracts.DataResult(roleAssignmentTable(f.store.RoleAssignments())), nil
 }
 
 func (f roleFamily) grantRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
@@ -87,14 +86,11 @@ func (f roleFamily) showRun(_ context.Context, in contracts.Input) (contracts.Re
 	return cli.Data(showRole(f.cliMessages, f.lang(), f.store, f.reg.Index(), f.asks, in))
 }
 
-func listRoles(cliMessages *clitext.Messages, lang i18n.Language, st *state.State, asJSON bool) (string, error) {
-	assignments := st.RoleAssignments()
-	if asJSON {
-		body, err := json.Marshal(assignments)
-		return string(body), err
-	}
+type roleAssignmentTable map[string]state.RoleAssignment
+
+func (t roleAssignmentTable) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	var body strings.Builder
-	writeRoleAssignments(cliMessages, lang, &body, assignments)
+	writeRoleAssignments(cliMessages, lang, &body, t)
 	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: clitext.Choices(displayNames(authz.GrantableRoles()))}) + "\n")
 	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleAgentNote, nil))
 	return body.String(), nil

@@ -635,7 +635,7 @@ func resultText(t *testing.T, res contracts.Result, err error) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, textErr := cli.Text(res, i18n.English)
+	out, textErr := cli.Render(clitext.NewMessages(), res, nil, false, i18n.English)
 	if textErr != nil {
 		t.Fatal(textErr)
 	}

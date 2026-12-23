@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,7 +15,7 @@ func TestSessionListJSONCarriesTheTitleOnlyWhenSet(t *testing.T) {
 		{Name: "alpha", Agent: "roblox", Title: "Refacto auth"},
 		{Name: "beta", Agent: "roblox"},
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -250,7 +250,7 @@ func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testi
 	if owner != "sam" || !isDefault {
 		t.Fatalf("alpha:box has owner %q and default %v in connection list, want owner sam and the default", owner, isDefault)
 	}
-	listing, err := listConnections(t.Context(), newHostMessages(), clitext.NewMessages(), i18n.English, rig.store, catalog, true)
+	listing, err := listConnectionsRendered(t.Context(), newHostMessages(), clitext.NewMessages(), rig.store, catalog, true)
 	if err != nil {
 		t.Fatal(err)
 	}

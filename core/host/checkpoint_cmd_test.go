@@ -102,7 +102,7 @@ func TestCheckpointsListsMessagesWithTheFilesTheyTouched(t *testing.T) {
 	writeFrame(t, repo, "v2\nv2b\n")
 	reg := checkpointRegistry(st, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 
-	out, err := cli.Plain(reg.Dispatch(ctx, []string{nsSession, verbCheckpoints, "--name", "alpha", "--json"}))
+	out, err := dispatchText(ctx, reg, []string{nsSession, verbCheckpoints, "--name", "alpha", "--json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,12 +260,12 @@ func TestForkCreatesOwnWorktreeAtCheckpointAndLeavesOriginal(t *testing.T) {
 	writeFrame(t, repo, "v2\n")
 	host := &fakeForkHost{t: t, repo: repo, st: st}
 
-	out, err := forkCheckpoint(ctx, newHostMessages(), host, st, checkpoints, nil, contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "1"}})
+	res, err := forkCheckpoint(ctx, newHostMessages(), host, st, checkpoints, nil, contracts.Input{Args: map[string]string{paramName: "alpha", paramTo: "1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out != "alpha-fork" {
-		t.Fatalf("fork name = %q", out)
+	if out, isForked := res.Data().(forkedCheckpoint); !isForked || out.Name != "alpha-fork" {
+		t.Fatalf("fork name = %q", out.Name)
 	}
 	fork, ok := st.FindSession("alpha-fork")
 	if !ok || fork.Worktree == "" || fork.Worktree == repo {

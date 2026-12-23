@@ -625,7 +625,7 @@ func TestSessionWatchVerb(t *testing.T) {
 		if err != nil {
 			return nil, err
 		}
-		data, isText := res.Data().(string)
+		data, isText := renderedOK(res, true)
 		if !isText {
 			t.Fatalf("session watch data = %T, want JSON text", res.Data())
 		}

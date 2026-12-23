@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -237,16 +236,16 @@ func unshareConnection(ctx context.Context, cliMessages *clitext.Messages, lang 
 	return replyText(cliMessages, lang).Text(clitext.HostConnectionShareRemoved, clitext.Params{clitext.ParamID: shareID, clitext.ParamCount: ended}), nil
 }
 
-func listShares(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+func listShares(ctx context.Context, store *state.State, input contracts.Input) (contracts.Result, error) {
 	connID := ""
 	if len(input.Rest) > 0 {
 		connID = strings.TrimSpace(input.Rest[0])
 	}
 	visible, err := visibleShares(ctx, store)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
-	shares := []state.Share{}
+	shares := shareListing{}
 	snapshot := store.SnapshotShares()
 	for idx := range snapshot {
 		share := &snapshot[idx]
@@ -257,10 +256,12 @@ func listShares(ctx context.Context, cliMessages *clitext.Messages, lang i18n.La
 			shares = append(shares, *share)
 		}
 	}
-	if input.JSON {
-		body, err := json.Marshal(shares)
-		return string(body), err
-	}
+	return contracts.DataResult(shares), nil
+}
+
+type shareListing []state.Share
+
+func (shares shareListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(shares) == 0 {
 		return replyText(cliMessages, lang).Text(clitext.HostConnectionShareListEmpty, nil), nil
 	}

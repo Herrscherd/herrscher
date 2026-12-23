@@ -150,9 +150,12 @@ func (p sessionPRs) listIssues(ctx context.Context, input contracts.Input) (cont
 		view.Body = ""
 		views = append(views, view)
 	}
-	if input.JSON {
-		return cli.Data(marshalJSON(issueListing{Issues: views, Truncated: truncated}))
-	}
+	return cli.Rendered(issueListing{Issues: views, Truncated: truncated}, func(*clitext.Messages, i18n.Language) (string, error) {
+		return p.issueListText(target, views, truncated, limit)
+	}), nil
+}
+
+func (p sessionPRs) issueListText(target issueTarget, views []issueView, truncated bool, limit int) (string, error) {
 	lines := make([]string, 0, len(views))
 	for _, view := range views {
 		lines = append(lines, "#"+strconv.Itoa(view.Number)+"\t"+view.State+"\t"+escapeLine(view.Title)+"\t"+view.URL)
@@ -160,14 +163,14 @@ func (p sessionPRs) listIssues(ctx context.Context, input contracts.Input) (cont
 	if truncated {
 		more, err := p.messages.Text(target.language, clitext.SessionIssueTruncated, clitext.Params{clitext.ParamCount: limit})
 		if err != nil {
-			return contracts.Result{}, err
+			return "", err
 		}
 		lines = append(lines, more)
 	}
 	if len(lines) == 0 {
-		return cli.Data(p.messages.Text(target.language, clitext.SessionIssueNone, clitext.Params{clitext.ParamRepo: target.repo.String()}))
+		return p.messages.Text(target.language, clitext.SessionIssueNone, clitext.Params{clitext.ParamRepo: target.repo.String()})
 	}
-	return cli.Data(strings.Join(lines, "\n"), nil)
+	return strings.Join(lines, "\n"), nil
 }
 
 type issueListing struct {
@@ -205,14 +208,13 @@ func (p sessionPRs) showIssue(ctx context.Context, input contracts.Input) (contr
 		return contracts.Result{}, p.failure(target.language, err)
 	}
 	view := viewOfIssue(issue)
-	if input.JSON {
-		return cli.Data(marshalJSON(view))
-	}
-	head := "#" + strconv.Itoa(view.Number) + " " + escapeLine(view.Title) + "\n" + view.State + "\t" + view.URL
-	if len(view.Labels) > 0 {
-		head += "\n" + strings.Join(view.Labels, ", ")
-	}
-	return cli.Data(head+"\n\n"+view.Body, nil)
+	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
+		head := "#" + strconv.Itoa(view.Number) + " " + escapeLine(view.Title) + "\n" + view.State + "\t" + view.URL
+		if len(view.Labels) > 0 {
+			head += "\n" + strings.Join(view.Labels, ", ")
+		}
+		return head + "\n\n" + view.Body, nil
+	}), nil
 }
 
 func (p sessionPRs) openIssue(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -235,14 +237,14 @@ func (p sessionPRs) openIssue(ctx context.Context, input contracts.Input) (contr
 	if !linked {
 		slog.Warn("session issue opened but not linked", "session", input.Get(paramName), "issue", opened.Ref.Number(), "err", claimErr)
 	}
-	if input.JSON {
-		return cli.Data(marshalJSON(openedIssueView{issueView: viewOfIssue(opened), Linked: linked}))
-	}
 	params := clitext.Params{clitext.ParamNumber: opened.Ref.Number(), clitext.ParamURL: escapeLine(opened.URL)}
+	var key clitext.Key = clitext.SessionIssueOpened
 	if !linked {
-		return cli.Data(p.messages.Text(target.language, clitext.SessionIssueOpenedUnlinked, params))
+		key = clitext.SessionIssueOpenedUnlinked
 	}
-	return cli.Data(p.messages.Text(target.language, clitext.SessionIssueOpened, params))
+	return cli.Rendered(openedIssueView{issueView: viewOfIssue(opened), Linked: linked}, func(messages *clitext.Messages, _ i18n.Language) (string, error) {
+		return messages.Text(target.language, key, params)
+	}), nil
 }
 
 func (p sessionPRs) commentIssue(ctx context.Context, input contracts.Input) (contracts.Result, error) {

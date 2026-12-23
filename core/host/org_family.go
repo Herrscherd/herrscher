@@ -64,7 +64,7 @@ func (f orgFamily) joinRun(ctx context.Context, in contracts.Input) (contracts.R
 }
 
 func (f orgFamily) membersRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(listOrgMembers(ctx, f.messages, f.cliMessages, f.lang(), f.store, in))
+	return listOrgMembers(ctx, f.messages, f.cliMessages, f.lang(), f.store, in)
 }
 
 func (f orgFamily) leaveRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
@@ -76,5 +76,5 @@ func (f orgFamily) removeRun(ctx context.Context, in contracts.Input) (contracts
 }
 
 func (f orgFamily) usageRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(orgUsage(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.usage, in))
+	return orgUsage(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.usage, in)
 }

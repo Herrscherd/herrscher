@@ -30,7 +30,13 @@ type modelJSON struct {
 	Vendor          string   `json:"vendor"`
 }
 
-func modelsListJSON(entries []CatalogEntry, logins []pendingLogin) (string, error) {
+type modelsListing struct {
+	entries []CatalogEntry
+	logins  []pendingLogin
+}
+
+func (l modelsListing) MarshalJSON() ([]byte, error) {
+	entries, logins := l.entries, l.logins
 	models := make([]modelJSON, 0, len(entries))
 	for idx := range entries {
 		entry := &entries[idx]
@@ -46,19 +52,16 @@ func modelsListJSON(entries []CatalogEntry, logins []pendingLogin) (string, erro
 			Vendor: entry.Vendor,
 		})
 	}
-	payload, err := json.Marshal(struct {
+	return json.Marshal(struct {
 		Models    []modelJSON    `json:"models"`
 		SignedOut []pendingLogin `json:"signedOut"`
 	}{Models: models, SignedOut: logins})
-	if err != nil {
-		return "", err
-	}
-	return string(payload), nil
 }
 
-func modelsListText(cliMessages *clitext.Messages, lang i18n.Language, entries []CatalogEntry, logins []pendingLogin) string {
+func (l modelsListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+	entries, logins := l.entries, l.logins
 	if len(entries) == 0 && len(logins) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostModelsNone, nil)
+		return replyText(cliMessages, lang).Text(clitext.HostModelsNone, nil), nil
 	}
 	var builder strings.Builder
 	for idx := range entries {
@@ -71,7 +74,7 @@ func modelsListText(cliMessages *clitext.Messages, lang i18n.Language, entries [
 	for _, login := range logins {
 		writeVendorLine(&builder, login.Vendor, signedOutText(cliMessages, lang, login.Command))
 	}
-	return strings.TrimRight(builder.String(), "\n")
+	return strings.TrimRight(builder.String(), "\n"), nil
 }
 
 func modelsRefreshText(cliMessages *clitext.Messages, lang i18n.Language, outcomes []discoveryOutcome) string {
@@ -150,10 +153,7 @@ func modelsFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 		contracts.Leaf(cli.TreeName(modelsListName, &failures), contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 			plugins, policy, sources := contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources()
 			entries, logins := listCatalog(input.Bool(modelsParamAll), plugins, policy, sources), sources.pendingLogins(plugins, policy)
-			if input.JSON {
-				return cli.Data(modelsListJSON(entries, logins))
-			}
-			return contracts.DataResult(modelsListText(cliMessages, lang(), entries, logins)), nil
+			return contracts.DataResult(modelsListing{entries: entries, logins: logins}), nil
 		}).Core(true).Sessions(contracts.SessionReads).
 			ValueParam(modelsParamState, clitext.CmdParamModelsListState, false).
 			Param(modelsParamAll, clitext.CmdParamModelsListAll, false),

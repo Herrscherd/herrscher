@@ -65,7 +65,7 @@ func restarterFrom(ctx context.Context) (sessionRestarter, bool) {
 	return restarter, ok && restarter != nil
 }
 
-type forkFunc func(context.Context, contracts.Input) (string, error)
+type forkFunc func(context.Context, contracts.Input) (contracts.Result, error)
 
 type forkerKey struct{}
 
@@ -93,7 +93,7 @@ type checkpointView struct {
 	Files        []checkpointFile `json:"files"`
 }
 
-func checkpointsVerb(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.LeafNode {
+func checkpointsVerb(name func(string) contracts.Name, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.LeafNode {
 	return contracts.Leaf(name(verbCheckpoints), contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		sess, err := checkpointSession(sessionStore, input.Get(paramName))
 		if err != nil {
@@ -103,16 +103,31 @@ func checkpointsVerb(name func(string) contracts.Name, cliMessages *clitext.Mess
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		if input.JSON {
-			return cli.Data(marshalJSON(views))
-		}
-		return contracts.DataResult(formatCheckpoints(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang()), views)), nil
+		return contracts.DataResult(checkpointListing{views: views, lang: namedSessionLanguage(sessionStore, sess.Name, lang())}), nil
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
-func marshalJSON[T any](value T) (string, error) {
-	payload, err := json.Marshal(value)
-	return string(payload), err
+type checkpointListing struct {
+	views []checkpointView
+	lang  i18n.Language
+}
+
+func (listing checkpointListing) MarshalJSON() ([]byte, error) {
+	return json.Marshal(listing.views)
+}
+
+func (listing checkpointListing) RenderText(cliMessages *clitext.Messages, _ i18n.Language) (string, error) {
+	return formatCheckpoints(cliMessages, listing.lang, listing.views), nil
+}
+
+type forkedCheckpoint struct {
+	Checkpoint int    `json:"checkpoint"`
+	From       string `json:"from"`
+	Name       string `json:"name"`
+}
+
+func (forked forkedCheckpoint) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
+	return forked.Name, nil
 }
 
 func rewindVerb(name func(string) contracts.Name, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.LeafNode {
@@ -210,7 +225,7 @@ func forkVerb(name func(string) contracts.Name) contracts.LeafNode {
 		}
 		ctx, cancel := context.WithTimeout(ctx, sessionSpawnLimit)
 		defer cancel()
-		return cli.Data(fork(ctx, input))
+		return fork(ctx, input)
 	}).Bound(sessionSpawnLimit).Reconciled(false).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionForkName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramForkAs, clitext.CmdParamSessionForkAs, false)
 }
 
@@ -220,29 +235,29 @@ type forkHost interface {
 	RestartWithResume(name, token string) error
 }
 
-func (h *hub) forkSession(ctx context.Context, input contracts.Input) (string, error) {
+func (h *hub) forkSession(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	return forkCheckpoint(ctx, h.messages, h, h.st, &h.sessions.checkpoints, h.models, input)
 }
 
-func forkCheckpoint(ctx context.Context, messages *hostMessages, host forkHost, sessionStore *state.State, checkpoints *checkpoint.Store, models *ModelDiscovery, input contracts.Input) (string, error) {
+func forkCheckpoint(ctx context.Context, messages *hostMessages, host forkHost, sessionStore *state.State, checkpoints *checkpoint.Store, models *ModelDiscovery, input contracts.Input) (contracts.Result, error) {
 	source, err := checkpointSession(sessionStore, input.Get(paramName))
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	index, err := checkpointIndex(messages, input.Get(paramTo))
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	entry, err := checkpoints.Get(ctx, source.Worktree, source.Incarnation, index)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	if !conversationRestorable(entry) {
-		return "", errConversationFork
+		return contracts.Result{}, errConversationFork
 	}
 	head, err := checkpoint.Head(ctx, source.Worktree)
 	if err != nil {
-		return "", err
+		return contracts.Result{}, err
 	}
 	forkName := input.Get(paramForkAs)
 	if forkName == "" {
@@ -257,32 +272,29 @@ func forkCheckpoint(ctx context.Context, messages *hostMessages, host forkHost, 
 		Base:         head,
 		TerminalOnly: true,
 	}, source.Vendor, ""); err != nil {
-		return "", wrapHost(messages, err, msgForkFailed, map[string]any{nameParam: source.Name})
+		return contracts.Result{}, wrapHost(messages, err, msgForkFailed, map[string]any{nameParam: source.Name})
 	}
 	fork, ok := sessionStore.FindSession(forkName)
 	if !ok || fork.Worktree == "" {
 		rollbackFork(ctx, host, forkName)
-		return "", wrapHost(messages, errForkNoWorktree, msgForkFailed, map[string]any{nameParam: forkName})
+		return contracts.Result{}, wrapHost(messages, errForkNoWorktree, msgForkFailed, map[string]any{nameParam: forkName})
 	}
 	if err = checkpoints.Materialize(ctx, fork.Worktree, entry.Commit); err != nil {
 		rollbackFork(ctx, host, forkName)
-		return "", wrapHost(messages, err, msgForkCheckpointNotApplied, map[string]any{nameParam: forkName, "Position": index})
+		return contracts.Result{}, wrapHost(messages, err, msgForkCheckpointNotApplied, map[string]any{nameParam: forkName, "Position": index})
 	}
 	token, err := forkConversation(models, source, entry, fork)
 	if err != nil {
 		rollbackFork(ctx, host, forkName)
-		return "", wrapHost(messages, err, msgForkNotTaken, map[string]any{nameParam: forkName, "Position": index})
+		return contracts.Result{}, wrapHost(messages, err, msgForkNotTaken, map[string]any{nameParam: forkName, "Position": index})
 	}
 	if token != "" {
 		if err = host.RestartWithResume(forkName, token); err != nil {
 			rollbackFork(ctx, host, forkName)
-			return "", wrapHost(messages, err, msgForkNotResumed, map[string]any{nameParam: forkName})
+			return contracts.Result{}, wrapHost(messages, err, msgForkNotResumed, map[string]any{nameParam: forkName})
 		}
 	}
-	if input.JSON {
-		return marshalJSON(map[string]any{"name": forkName, "from": source.Name, "checkpoint": index})
-	}
-	return forkName, nil
+	return contracts.DataResult(forkedCheckpoint{Checkpoint: index, From: source.Name, Name: forkName}), nil
 }
 
 type checkpointTaker interface {

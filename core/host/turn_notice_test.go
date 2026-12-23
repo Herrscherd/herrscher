@@ -79,7 +79,7 @@ func TestSessionScrollbackJSONKeepsTheNotice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("session scrollback: %v", err)
 	}
-	raw, ok := result.Data().(string)
+	raw, ok := renderedOK(result, true)
 	if !ok {
 		t.Fatalf("session scrollback data = %T, want a JSON string", result.Data())
 	}

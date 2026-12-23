@@ -4,30 +4,14 @@ import (
 	"context"
 	"os"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-func runProxy(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	lang := clitext.ClientLanguage()
-	if len(args) != 1 {
-		return proxyUsage(messages, lang)
+func proxyTerminalRun(layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, channel host.ProxyChannel) host.TerminalRun {
+	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
+		lang := clitext.ClientLanguage()
+		return contracts.Result{}, hostMessages.Localize(messages, lang, host.RunProxy(ctx, layout, host.DefaultStatePath(), configuredInstanceID(), channel, os.Stdin, os.Stdout))
 	}
-	channel, err := host.ParseProxyChannel(args[0])
-	if err != nil {
-		return proxyUsage(messages, lang)
-	}
-	return hostMessages.Localize(messages, lang, host.RunProxy(ctx, layout, host.DefaultStatePath(), configuredInstanceID(), channel, os.Stdin, os.Stdout))
-}
-
-func proxyUsage(messages *clitext.Messages, lang i18n.Language) error {
-	text, err := messages.Text(lang, clitext.ProxyUsage, nil)
-	if err != nil {
-		return err
-	}
-	if err := writeCLIText(os.Stderr, text); err != nil {
-		return err
-	}
-	return exitStatusError{code: exitUsage}
 }

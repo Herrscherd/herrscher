@@ -56,16 +56,36 @@ func usableUntil() time.Time {
 	return time.Now().Add(time.Hour)
 }
 
-func runConnectCommand(t *testing.T, sign host.SignInConnections, args ...string) (string, error) {
+func connectLoginPath() []string {
+	return []string{connectVerb, connectSubLogin}
+}
+
+func connectLogoutPath() []string {
+	return []string{connectVerb, connectSubLogout}
+}
+
+func connectStatusPath() []string {
+	return []string{connectVerb, connectSubStatus}
+}
+
+func runConnectCommand(t *testing.T, sign host.SignInConnections, path []string, input contracts.Input) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
-	err := dispatchConnect(t.Context(), testMessages(), testLang(), []host.SignInConnections{sign}, args, &out)
+	err := connectRun(t.Context(), testMessages(), testLang(), []host.SignInConnections{sign}, path, input, &out)
 	return out.String(), err
+}
+
+func loginInput(folders string) contracts.Input {
+	return contracts.Input{Rest: []string{connectTestFamily}, Args: map[string]string{host.ConnectFoldersParam: folders}}
+}
+
+func logoutInput() contracts.Input {
+	return contracts.Input{Rest: []string{connectTestFamily}}
 }
 
 func connectForTest(t *testing.T, sign host.SignInConnections) {
 	t.Helper()
-	if _, err := runConnectCommand(t, sign, connectTestFamily, connectArgFolders, connectTestFolders); err != nil {
+	if _, err := runConnectCommand(t, sign, connectLoginPath(), loginInput(connectTestFolders)); err != nil {
 		t.Fatalf("connect: %v", err)
 	}
 }
@@ -76,7 +96,7 @@ func translatedText(key clitext.Key, params clitext.Params) string {
 
 func TestConnectStoresOneConnectionNamedAfterItsFamily(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
-	out, err := runConnectCommand(t, sign, connectTestFamily, connectArgFolders, connectTestFolders)
+	out, err := runConnectCommand(t, sign, connectLoginPath(), loginInput(connectTestFolders))
 	if err != nil {
 		t.Fatalf("connect: %v", err)
 	}
@@ -95,7 +115,7 @@ func TestConnectStoresOneConnectionNamedAfterItsFamily(t *testing.T) {
 func TestStatusReportsAUsableConnectionWithoutRevealingItsTokens(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
 	connectForTest(t, sign)
-	out, err := runConnectCommand(t, sign, connectSubStatus)
+	out, err := runConnectCommand(t, sign, connectStatusPath(), contracts.Input{})
 	if err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -114,7 +134,7 @@ func TestStatusReportsAUsableConnectionWithoutRevealingItsTokens(t *testing.T) {
 
 func TestStatusWithoutAConnectionSaysSo(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
-	out, err := runConnectCommand(t, sign, connectSubStatus)
+	out, err := runConnectCommand(t, sign, connectStatusPath(), contracts.Input{})
 	if err != nil {
 		t.Fatalf("status: %v", err)
 	}
@@ -126,7 +146,7 @@ func TestStatusWithoutAConnectionSaysSo(t *testing.T) {
 func TestLogoutRemovesTheConnectionAndItsSecrets(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
 	connectForTest(t, sign)
-	out, err := runConnectCommand(t, sign, connectTestFamily, connectSubLogout)
+	out, err := runConnectCommand(t, sign, connectLogoutPath(), logoutInput())
 	if err != nil {
 		t.Fatalf("logout: %v", err)
 	}
@@ -140,7 +160,7 @@ func TestLogoutRemovesTheConnectionAndItsSecrets(t *testing.T) {
 	if len(connections) != 0 {
 		t.Fatalf("connections after logout = %+v, want none", connections)
 	}
-	again, err := runConnectCommand(t, sign, connectTestFamily, connectSubLogout)
+	again, err := runConnectCommand(t, sign, connectLogoutPath(), logoutInput())
 	if err != nil {
 		t.Fatalf("second logout: %v", err)
 	}
@@ -152,7 +172,7 @@ func TestLogoutRemovesTheConnectionAndItsSecrets(t *testing.T) {
 func TestLogoutSaysTheTokenIsNotRevokedAndNamesTheAppPage(t *testing.T) {
 	sign := connectFixture(t, usableUntil())
 	connectForTest(t, sign)
-	out, err := runConnectCommand(t, sign, connectTestFamily, connectSubLogout)
+	out, err := runConnectCommand(t, sign, connectLogoutPath(), logoutInput())
 	if err != nil {
 		t.Fatalf("logout: %v", err)
 	}
@@ -162,48 +182,48 @@ func TestLogoutSaysTheTokenIsNotRevokedAndNamesTheAppPage(t *testing.T) {
 	}
 }
 
-func TestParseConnectArgsReadsTheHostAndTheFolders(t *testing.T) {
+func TestConnectInputReadsTheHostAndTheFolders(t *testing.T) {
+	sign := connectFixture(t, usableUntil())
 	cases := []struct {
 		name    string
-		args    []string
+		input   contracts.Input
 		host    string
 		folders []string
 	}{
-		{"defaults", nil, connectTestHost, nil},
-		{"host with equals", []string{"--host=ghe.example.com"}, "ghe.example.com", nil},
-		{"host with next argument", []string{connectArgHost, "ghe.example.com"}, "ghe.example.com", nil},
-		{"folders", []string{connectArgFolders, "a/b,c/d"}, connectTestHost, []string{"a/b", "c/d"}},
+		{"defaults", contracts.Input{}, connectTestHost, nil},
+		{"host given", contracts.Input{Args: map[string]string{host.ConnectHostParam: "ghe.example.com"}}, "ghe.example.com", nil},
+		{"folders", contracts.Input{Args: map[string]string{host.ConnectFoldersParam: "a/b,c/d"}}, connectTestHost, []string{"a/b", "c/d"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			opts, err := parseConnectArgs(testMessages(), testLang(), connectFixture(t, usableUntil()), tc.args)
+			forgeHost, err := connectHostOf(testMessages(), testLang(), sign, tc.input)
 			if err != nil {
-				t.Fatalf("parseConnectArgs(%q): %v", tc.args, err)
+				t.Fatalf("connectHostOf: %v", err)
 			}
-			if opts.host.String() != tc.host {
-				t.Fatalf("host = %q, want %q", opts.host, tc.host)
+			if forgeHost.String() != tc.host {
+				t.Fatalf("host = %q, want %q", forgeHost, tc.host)
 			}
-			if strings.Join(opts.folders, ",") != strings.Join(tc.folders, ",") {
-				t.Fatalf("folders = %q, want %q", opts.folders, tc.folders)
+			folders, err := connectFoldersOf(tc.input)
+			if err != nil {
+				t.Fatalf("connectFoldersOf: %v", err)
+			}
+			if strings.Join(folders, ",") != strings.Join(tc.folders, ",") {
+				t.Fatalf("folders = %q, want %q", folders, tc.folders)
 			}
 		})
 	}
 }
 
-func TestParseConnectArgsRefusesBadInput(t *testing.T) {
-	cases := map[string][]string{
-		"host without value":    {connectArgHost},
-		"folders without value": {connectArgFolders},
-		"host with userinfo":    {"--host=user@forge.example.test"},
-		"host with port zero":   {"--host=forge.example.test:0"},
-		"folder escaping root":  {connectArgFolders, "../escape"},
+func TestConnectInputRefusesBadInput(t *testing.T) {
+	sign := connectFixture(t, usableUntil())
+	hosts := []string{"user@forge.example.test", "forge.example.test:0"}
+	for _, value := range hosts {
+		if _, err := connectHostOf(testMessages(), testLang(), sign, contracts.Input{Args: map[string]string{host.ConnectHostParam: value}}); err == nil {
+			t.Fatalf("connectHostOf(%q) accepted bad input", value)
+		}
 	}
-	for name, args := range cases {
-		t.Run(name, func(t *testing.T) {
-			if _, err := parseConnectArgs(testMessages(), testLang(), connectFixture(t, usableUntil()), args); err == nil {
-				t.Fatalf("parseConnectArgs(%q) accepted bad input", args)
-			}
-		})
+	if _, err := connectFoldersOf(contracts.Input{Args: map[string]string{host.ConnectFoldersParam: "../escape"}}); err == nil {
+		t.Fatal("connectFoldersOf accepted a folder escaping the root")
 	}
 }
 

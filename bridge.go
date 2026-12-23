@@ -83,7 +83,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 
 	log := host.Logger(*verbose).With("component", "bridge", "session", *session)
 
-	resolver, err := newResolver(messages, hostMessages, log)
+	resolver, err := newResolver(messages, hostMessages, log, host.AnnounceKeySecret())
 	if err != nil {
 		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
 	}
@@ -233,7 +233,7 @@ func buildMemory(ctx context.Context, messages *clitext.Messages, hostMessages *
 		log.Debug("memory disabled", "kind", kind, "err", err)
 		return nil
 	}
-	resolver, err := newResolver(messages, hostMessages, log)
+	resolver, err := newResolver(messages, hostMessages, log, host.AnnounceKeySecret())
 	if err != nil {
 		return disabled("memory", err)
 	}
@@ -326,7 +326,7 @@ func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMess
 		log.Debug("orchestrator disabled", "kind", kind, "err", err)
 		return nil
 	}
-	resolver, err := newResolver(messages, hostMessages, log)
+	resolver, err := newResolver(messages, hostMessages, log, host.AnnounceKeySecret())
 	if err != nil {
 		return disabled("orchestrator", err)
 	}

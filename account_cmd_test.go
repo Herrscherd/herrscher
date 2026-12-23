@@ -11,10 +11,10 @@ import (
 )
 
 func TestAccountArgsRefuseAnUnknownVendor(t *testing.T) {
-	if _, _, err := accountArgs(testMessages(), []string{"remove", "victim", "perso"}); err == nil {
+	if _, _, err := accountArgs(testMessages(), []string{"victim", "perso"}); err == nil {
 		t.Fatal("accountArgs accepted an unknown vendor")
 	}
-	vendor, name, err := accountArgs(testMessages(), []string{"remove", profileKind(t), "perso"})
+	vendor, name, err := accountArgs(testMessages(), []string{profileKind(t), "perso"})
 	if err != nil || vendor != profileKind(t) || name != "perso" {
 		t.Fatalf("accountArgs(perso) = %q %q %v", vendor, name, err)
 	}

@@ -62,7 +62,7 @@ func runForge(t *testing.T, reg *cli.Registry, verb string, args ...string) (str
 	if err != nil {
 		return "", err
 	}
-	return cli.Plain(res, nil)
+	return renderResult(res, cli.WantsJSON(args))
 }
 
 func TestForgeIssuesListsOpenIssuesOfTheProjectRepositoryWithoutASession(t *testing.T) {

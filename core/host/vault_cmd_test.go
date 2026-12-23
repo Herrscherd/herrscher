@@ -45,7 +45,7 @@ func runVaultVerb(t *testing.T, stdin, verb string, args map[string]string) (str
 	if err != nil {
 		return "", err
 	}
-	text, ok := result.Data().(string)
+	text, ok := renderedOK(result, false)
 	if !ok {
 		t.Fatalf("vault %s replied %T, want a string", verb, result.Data())
 	}

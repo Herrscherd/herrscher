@@ -48,7 +48,7 @@ func TestSessionLogRun_JSONShapeAndOrder(t *testing.T) {
 		{Ts: "t2", Role: "assistant", Text: "bonjour", Cost: 0.02},
 	})
 
-	out, err := cli.Plain(h.sessionLogRun(context.Background(), contractsInputJSON("alpha")))
+	out, err := plainJSON(h.sessionLogRun(context.Background(), contractsInputJSON("alpha")))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -104,7 +104,7 @@ func TestSessionLogRun_JSONKeepsTextAndDisplayedOfANoticeOnlyReply(t *testing.T)
 		{Ts: "t1", Role: "assistant", Text: "", Displayed: "fichier refusé: big.bin"},
 	})
 
-	out, err := cli.Plain(h.sessionLogRun(context.Background(), contractsInputJSON("alpha")))
+	out, err := plainJSON(h.sessionLogRun(context.Background(), contractsInputJSON("alpha")))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -129,7 +129,7 @@ func TestSessionLogRun_JSONKeepsTextAndDisplayedOfANoticeOnlyReply(t *testing.T)
 
 func TestSessionLogRun_UnknownSessionIsEmptyArray(t *testing.T) {
 	h := &Handler{partDir: t.TempDir()}
-	out, err := cli.Plain(h.sessionLogRun(context.Background(), contractsInputJSON("ghost")))
+	out, err := plainJSON(h.sessionLogRun(context.Background(), contractsInputJSON("ghost")))
 	if err != nil {
 		t.Fatalf("unknown session must not error, got %v", err)
 	}
@@ -140,7 +140,7 @@ func TestSessionLogRun_UnknownSessionIsEmptyArray(t *testing.T) {
 
 func TestSessionLogRun_TraversalNameIsEmpty(t *testing.T) {
 	h := &Handler{partDir: t.TempDir()}
-	out, err := cli.Plain(h.sessionLogRun(context.Background(), contractsInputJSON("../../../etc/passwd")))
+	out, err := plainJSON(h.sessionLogRun(context.Background(), contractsInputJSON("../../../etc/passwd")))
 	if err != nil {
 		t.Fatalf("crafted name must not error, got %v", err)
 	}
@@ -157,7 +157,7 @@ func TestSessionLogRun_JSONExposesTsAndOrigin(t *testing.T) {
 		{Ts: "2026-07-26T14:02:05Z", Role: "assistant", Text: "bonjour"},
 	})
 
-	out, err := cli.Plain(h.sessionLogRun(context.Background(), contractsInputJSON("alpha")))
+	out, err := plainJSON(h.sessionLogRun(context.Background(), contractsInputJSON("alpha")))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

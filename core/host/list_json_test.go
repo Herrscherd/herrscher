@@ -63,9 +63,9 @@ func TestMCPListJSONCarriesEachServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mcp list --json: %v", err)
 	}
-	text, ok := res.Data().(string)
-	if !ok {
-		t.Fatal("mcp list --json returned no text")
+	text, err := renderResult(res, true)
+	if err != nil {
+		t.Fatalf("mcp list --json render: %v", err)
 	}
 	var got []state.MCPServer
 	if err := json.Unmarshal([]byte(text), &got); err != nil {

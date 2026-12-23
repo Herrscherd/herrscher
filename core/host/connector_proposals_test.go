@@ -59,11 +59,7 @@ func operatorDispatch(t *testing.T, rig connRig, argv ...string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	text, isText := res.Data().(string)
-	if !isText {
-		return "", nil
-	}
-	return text, nil
+	return renderResult(res, cli.WantsJSON(argv))
 }
 
 func deskTools(t *testing.T, rig connRig) map[string]bool {

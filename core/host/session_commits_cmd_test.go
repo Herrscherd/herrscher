@@ -31,7 +31,7 @@ func runCommits(t *testing.T, reg *cli.Registry, args ...string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	return cli.Plain(res, nil)
+	return renderResult(res, cli.WantsJSON(args))
 }
 
 func TestSessionCommitsListsTheBranchCommitsAsJSON(t *testing.T) {

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -23,7 +22,7 @@ func TestSessionListJSONCarriesIncarnation(t *testing.T) {
 	}
 
 	h := &Handler{st: st, folds: transcripts.NewCache(quietLog())}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +44,7 @@ func TestSessionListJSONCarriesTheHostBranchAndAccountOfEachSession(t *testing.T
 		{Name: "alpha", Worktree: "/wt/alpha", Account: "work"},
 		{Name: "beta", Host: "box", Account: "home"},
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
+	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -32,7 +32,7 @@ func toolsFixture() []state.TranscriptEntry {
 
 func historyRaw(t *testing.T, h *Handler, args map[string]string) string {
 	t.Helper()
-	out, err := cli.Plain(h.sessionHistoryRun(context.Background(), contracts.Input{JSON: true, Args: args}))
+	out, err := plainJSON(h.sessionHistoryRun(context.Background(), contracts.Input{JSON: true, Args: args}))
 	if err != nil {
 		t.Fatalf("session history: %v", err)
 	}

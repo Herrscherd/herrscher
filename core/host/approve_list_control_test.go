@@ -72,7 +72,7 @@ func (f listControlFixture) sessionsWhere(ctx context.Context, t *testing.T, too
 	if err != nil {
 		t.Fatalf("approve list: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("approve list render: %v", err)
 	}
@@ -214,7 +214,7 @@ func TestApproveListThroughTheHubShowsAnOwnerEveryPersonsApproval(t *testing.T) 
 	if err != nil {
 		t.Fatalf("approve list through the hub: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("approve list render: %v", err)
 	}

@@ -28,3 +28,20 @@ func lazyJSONResult[Value any](build func() Value, text string) (contracts.Resul
 func jsonAndTextResult[Value any](value Value, text string) (contracts.Result, error) {
 	return lazyJSONResult(func() Value { return value }, text)
 }
+
+type renderedJSON[Value any] struct {
+	value Value
+	text  func() (string, error)
+}
+
+func (r renderedJSON[Value]) MarshalJSON() ([]byte, error) {
+	return json.Marshal(r.value)
+}
+
+func (r renderedJSON[Value]) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
+	return r.text()
+}
+
+func renderedJSONResult[Value any](value Value, text func() (string, error)) contracts.Result {
+	return contracts.DataResult(renderedJSON[Value]{value: value, text: text})
+}

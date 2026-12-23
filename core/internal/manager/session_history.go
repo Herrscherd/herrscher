@@ -36,13 +36,9 @@ func (h *Handler) sessionHistoryRun(ctx context.Context, input contracts.Input) 
 	}
 	lang := clitext.CallerLanguage(ctx, h.currentLanguage)
 	if len(turns) == 0 {
-		return jsonAndTextResult(turns, h.textIn(lang, clitext.SessionHistoryEmpty, nil))
+		return renderedJSONResult(turns, func() (string, error) { return h.textIn(lang, clitext.SessionHistoryEmpty, nil), nil }), nil
 	}
-	rendered, err := h.renderHistory(turns, lang)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return jsonAndTextResult(turns, rendered)
+	return renderedJSONResult(turns, func() (string, error) { return h.renderHistory(turns, lang) }), nil
 }
 
 func (h *Handler) hasHistory(name string) bool {

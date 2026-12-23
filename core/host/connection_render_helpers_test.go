@@ -33,3 +33,12 @@ func dispatchText(reg renderDispatcher, ctx context.Context, argv []string) (str
 	res, err := reg.Dispatch(ctx, argv)
 	return cli.Render(clitext.NewMessages(), res, err, cli.WantsJSON(argv), i18n.English)
 }
+
+func renderResult(res contracts.Result, asJSON bool) (string, error) {
+	return cli.Render(clitext.NewMessages(), res, nil, asJSON, i18n.English)
+}
+
+func renderedOK(res contracts.Result, asJSON bool) (string, bool) {
+	text, err := renderResult(res, asJSON)
+	return text, err == nil
+}

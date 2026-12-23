@@ -142,7 +142,7 @@ func uiTestRevision(ctx context.Context, t *testing.T, apps *uiApps, id string) 
 	if err != nil {
 		t.Fatalf("get %s = %v", id, err)
 	}
-	text, err := cli.Plain(result, nil)
+	text, err := renderResult(result, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func uiTestListed(ctx context.Context, t *testing.T, apps *uiApps) []uiAppSummar
 	if err != nil {
 		t.Fatalf("list = %v", err)
 	}
-	text, err := cli.Plain(result, nil)
+	text, err := renderResult(result, true)
 	if err != nil {
 		t.Fatal(err)
 	}

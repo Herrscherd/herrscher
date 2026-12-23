@@ -90,7 +90,7 @@ func TestPRInboxHidesAnotherPersonsSessionsFromAMember(t *testing.T) {
 	if err != nil {
 		t.Fatalf("inbox: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("inbox render: %v", err)
 	}
@@ -111,7 +111,7 @@ func TestPRInboxShowsEverySessionToTheOwner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("inbox: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("inbox render: %v", err)
 	}
@@ -149,7 +149,7 @@ func listedApprovalSessions(ctx context.Context, t *testing.T, list func(context
 	if err != nil {
 		t.Fatalf("approve list: %v", err)
 	}
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("approve list render: %v", err)
 	}
@@ -217,7 +217,7 @@ func TestPRInboxHidesSessionsOutsideTheCallersLineage(t *testing.T) {
 		t.Fatalf("inbox: %v", err)
 	}
 	var rows []inboxRow
-	raw, err := cli.Plain(res, nil)
+	raw, err := renderResult(res, true)
 	if err != nil {
 		t.Fatalf("inbox render: %v", err)
 	}

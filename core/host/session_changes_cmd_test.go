@@ -42,7 +42,7 @@ func runChanges(t *testing.T, reg *cli.Registry, args ...string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	return cli.Plain(res, nil)
+	return renderResult(res, cli.WantsJSON(args))
 }
 
 func sessionsSnapshot(t *testing.T, st *state.State) string {

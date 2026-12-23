@@ -28,7 +28,7 @@ func historyFixture() []state.TranscriptEntry {
 
 func historyJSON(t *testing.T, h *Handler, args map[string]string) []sessionturns.Turn {
 	t.Helper()
-	out, err := cli.Plain(h.sessionHistoryRun(context.Background(), contracts.Input{JSON: true, Args: args}))
+	out, err := plainJSON(h.sessionHistoryRun(context.Background(), contracts.Input{JSON: true, Args: args}))
 	if err != nil {
 		t.Fatalf("session history: %v", err)
 	}

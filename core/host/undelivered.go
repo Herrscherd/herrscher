@@ -31,6 +31,10 @@ func (d *sessionDriver) countUndelivered(index int, gateway contracts.GatewaySet
 	}
 	addCount(d.held.undelivered, index, gateway, 1)
 	d.held.mu.Unlock()
+	d.signalUndelivered()
+}
+
+func (d *sessionDriver) signalUndelivered() {
 	select {
 	case d.held.undeliveredSignal <- struct{}{}:
 	default:
@@ -56,8 +60,41 @@ func (d *sessionDriver) countReleasedDrop(displayed bool) {
 
 func (d *sessionDriver) countStranded() {
 	d.held.mu.Lock()
-	defer d.held.mu.Unlock()
+	if d.held.closed {
+		d.held.mu.Unlock()
+		d.noticeLog.Warn("text dropped after the session stopped with no gateway left, not reported", keySession, d.name)
+		return
+	}
 	d.held.stranded++
+	d.held.mu.Unlock()
+}
+
+func (d *sessionDriver) reportStranded() {
+	d.bindMu.RLock()
+	bound := d.gateways
+	slots := d.slotsOf(bound)
+	d.bindMu.RUnlock()
+	for position, survivor := range bound {
+		if survivor.Gateway != nil {
+			d.moveStranded(slots[position], survivor)
+			return
+		}
+	}
+}
+
+func (d *sessionDriver) moveStranded(index int, gateway contracts.GatewaySet) {
+	d.held.mu.Lock()
+	if d.held.closed || d.held.stranded == 0 {
+		d.held.mu.Unlock()
+		return
+	}
+	if d.held.undelivered == nil {
+		d.held.undelivered = make(map[int]*heldLoss)
+	}
+	addCount(d.held.undelivered, index, gateway, d.held.stranded)
+	d.held.stranded = 0
+	d.held.mu.Unlock()
+	d.signalUndelivered()
 }
 
 func (d *sessionDriver) reportUndelivered(ctx context.Context) {

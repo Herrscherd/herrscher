@@ -58,6 +58,8 @@ const (
 	HostModelsRefreshNone           = "cli.host.models.refresh_none"
 	HostModelsDiscovered            = "cli.host.models.discovered"
 	HostModelsDiscoveryKept         = "cli.host.models.discovery_kept"
+	HostModelsSignedOut             = "cli.host.models.signed_out"
+	HostModelsSignedOutBare         = "cli.host.models.signed_out_bare"
 	HostRoleNone                    = "cli.host.role.none"
 	HostRoleFirstGrant              = "cli.host.role.first_grant"
 	HostRoleGrantable               = "cli.host.role.grantable"
@@ -172,6 +174,7 @@ const (
 	HostErrCreateForumPost          = "cli.host.err.create_forum_post"
 	HostErrPersist                  = "cli.host.err.persist"
 	HostErrInspectChannel           = "cli.host.err.inspect_channel"
+	HostErrSalonNotText             = "cli.host.err.salon_not_text"
 	HostErrReadSoul                 = "cli.host.err.read_soul"
 	HostErrAccountOfAgent           = "cli.host.err.account_of_agent"
 	HostAgentListHeader             = "cli.host.agent.list_header"
@@ -263,6 +266,8 @@ func hostKeys() map[Key][]string {
 		HostModelsRefreshNone:           nil,
 		HostModelsDiscovered:            {ParamCount},
 		HostModelsDiscoveryKept:         nil,
+		HostModelsSignedOut:             {ParamCommand},
+		HostModelsSignedOutBare:         nil,
 		HostRoleNone:                    nil,
 		HostPersonAdded:                 {ParamID},
 		HostFaultIdentityUnlinked:       nil,
@@ -389,6 +394,7 @@ func hostKeys() map[Key][]string {
 		HostErrCreateForumPost:          nil,
 		HostErrPersist:                  nil,
 		HostErrInspectChannel:           nil,
+		HostErrSalonNotText:             nil,
 		HostErrReadSoul:                 nil,
 		HostErrAccountOfAgent:           {ParamAgent},
 		HostAgentListHeader:             nil,

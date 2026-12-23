@@ -239,8 +239,12 @@ func (d *sessionDriver) stopHeld(ctx context.Context) {
 		addCount(losses, index, loss.gateway, loss.count)
 	}
 	undelivered := d.held.undelivered
-	d.held.items, d.held.lost, d.held.cut, d.held.undelivered = nil, nil, nil, nil
+	stranded := d.held.stranded
+	d.held.items, d.held.lost, d.held.cut, d.held.undelivered, d.held.stranded = nil, nil, nil, nil, 0
 	d.held.mu.Unlock()
+	if stranded > 0 {
+		d.noticeLog.Warn("texts dropped with no gateway left, not reported", keySession, d.name, "count", stranded)
+	}
 	reports := make([]report, 0, len(losses)+len(undelivered))
 	for index, loss := range losses {
 		reports = append(reports, report{index: index, gateway: loss.gateway, event: heldLossEvent(loss.count), count: loss.count})

@@ -181,6 +181,11 @@ func (d *sessionDriver) attachmentAllowlist() map[string]bool {
 }
 
 func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels, salons map[string]string) {
+	d.bindLocked(gws, levels, salons)
+	d.reportStranded()
+}
+
+func (d *sessionDriver) bindLocked(gws []contracts.GatewaySet, levels, salons map[string]string) {
 	d.bindMu.Lock()
 	defer d.bindMu.Unlock()
 	d.noteBindChange(d.gateways, gws)

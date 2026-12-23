@@ -13,6 +13,13 @@ func TestAnOperatorOnlyRefusalRecordsItsCodeAndNoEnglishCause(t *testing.T) {
 	}
 }
 
+func TestAParameterKeptForTheOperatorRecordsItsOwnCodeAndNoEnglishCause(t *testing.T) {
+	entry := withReason(Entry{Outcome: OutcomeRefused}, fmt.Errorf("--author: %w", ErrOperatorOnlyParam), ReasonRefused)
+	if entry.Reason != ReasonOperatorOnlyParam || entry.Cause != "" {
+		t.Fatalf("entry = %+v, want the operator-only parameter code and no cause", entry)
+	}
+}
+
 func TestAnUnnamedFailureRecordsItsFallbackCodeAndItsCauseApart(t *testing.T) {
 	cause := errors.New("disk full")
 	entry := withReason(Entry{Outcome: OutcomeFailed}, cause, ReasonFailed)

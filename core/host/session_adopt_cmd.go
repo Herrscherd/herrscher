@@ -22,7 +22,7 @@ var (
 
 func sessionAdoptSalonVerb(name func(string) contracts.Name, store *state.State, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name("adopt-salon"), contracts.EffectWrite, adoptSalonRun(store, sessions)).
-		Role(contracts.RoleOperator).Access(sessionResource).Reach(contracts.UIReachAll()).Help(clitext.CmdHelpSessionAdoptSalon).
+		Role(contracts.RoleOperator).Access(sessionResource).Reach(contracts.UIReachAll()).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
 		ValueParam(paramSalon, clitext.CmdParamSessionAdoptSalon, true).

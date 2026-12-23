@@ -15,6 +15,7 @@ type PullRequestRecord struct {
 	Checks       contracts.ChecksState
 	LatestReview contracts.ReviewID
 	Author       string
+	Review       *AgentReview
 }
 
 // NewPullRequestRecord returns the record of pull request number as the forge last reported it.
@@ -65,6 +66,7 @@ func (s Session) PullRequestRecord() PullRequestRecord {
 		Checks:       s.PullRequestChecks,
 		LatestReview: s.PullRequestLatestReview,
 		Author:       s.PullRequestAuthor,
+		Review:       s.AgentReview,
 	}
 }
 

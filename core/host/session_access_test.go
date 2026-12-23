@@ -60,6 +60,8 @@ func sessionLevels() map[string]contracts.Level {
 		"session pr comment-line":    contracts.LevelSend,
 		"session pr approve":         contracts.LevelSend,
 		"session pr request-changes": contracts.LevelSend,
+		"session pr review":          contracts.LevelSend,
+		"session pr verdict":         contracts.LevelSend,
 		"session switch":             contracts.LevelAdmin,
 		"session set-budget":         contracts.LevelAdmin,
 		"session set-mode":           contracts.LevelAdmin,

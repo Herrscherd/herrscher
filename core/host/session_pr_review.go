@@ -1,0 +1,271 @@
+package host
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	verbPRReview          = "review"
+	verbPRVerdict         = "verdict"
+	paramVerdict          = "verdict"
+	paramHead             = "head"
+	maxAgentReviewSummary = 2000
+	agentVerdictApprove   = "approve"
+	agentVerdictChanges   = "changes"
+)
+
+var (
+	errSessionPRReviewEnded     = sessionPRError{clitext.SessionPRReviewEnded}
+	errSessionPRReviewRunning   = sessionPRError{clitext.SessionPRReviewRunning}
+	errSessionPRReviewAgent     = sessionPRError{clitext.SessionPRReviewAgentUnknown}
+	errSessionPRVerdictNoReview = sessionPRError{clitext.SessionPRVerdictNoReview}
+	errSessionPRVerdictNotRev   = sessionPRError{clitext.SessionPRVerdictNotReviewer}
+	errSessionPRVerdictDecided  = sessionPRError{clitext.SessionPRVerdictDecided}
+	errSessionPRVerdictHead     = sessionPRError{clitext.SessionPRVerdictHeadMismatch}
+	errSessionPRVerdictUnknown  = sessionPRError{clitext.SessionPRVerdictUnknown}
+	errSessionPRVerdictSummary  = sessionPRError{clitext.SessionPRVerdictSummaryNeeded}
+	errSessionPRVerdictLong     = sessionPRError{clitext.SessionPRVerdictSummaryLong}
+)
+
+type prReviewView struct {
+	Session string    `json:"session"`
+	Agent   string    `json:"agent"`
+	Commit  string    `json:"commit"`
+	State   string    `json:"state"`
+	Summary string    `json:"summary,omitempty"`
+	At      time.Time `json:"at"`
+	Stale   bool      `json:"stale"`
+}
+
+func reviewViewOf(review *state.AgentReview, head string) *prReviewView {
+	if review == nil {
+		return nil
+	}
+	return &prReviewView{
+		Session: review.Session,
+		Agent:   review.Agent,
+		Commit:  review.Commit,
+		State:   review.State.String(),
+		Summary: review.Summary,
+		At:      review.At,
+		Stale:   review.Commit != head,
+	}
+}
+
+func reviewHoldsUser(record state.PullRequestRecord) bool {
+	review := record.Review
+	return review != nil && review.Commit == record.HeadSHA && (review.State == state.AgentReviewRunning || review.State == state.AgentReviewChanges)
+}
+
+func (p sessionPRs) reviewLeaf(name func(string) contracts.Name) contracts.LeafNode {
+	return contracts.Leaf(name(verbPRReview), contracts.EffectSend, p.requestReview).Bound(sessionSpawnLimit).Role(contracts.RoleOperator).Stewards(contracts.SessionAsks).Reach(contracts.UIReachAll()).Access(sessionResource).SessionParam(paramName).
+		Param(paramName, clitext.CmdParamSessionName, true).
+		ValueParam(paramAgent, clitext.CmdParamSessionPRReviewAgent, true)
+}
+
+func (p sessionPRs) verdictLeaf(name func(string) contracts.Name) contracts.LeafNode {
+	return contracts.Leaf(name(verbPRVerdict), contracts.EffectSend, p.recordVerdict).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Access(sessionResource).
+		Param(paramName, clitext.CmdParamSessionName, true).
+		ValueParam(paramVerdict, clitext.CmdParamSessionPRVerdict, true).
+		ValueParam(paramHead, clitext.CmdParamSessionPRHead, true).
+		ValueParam(paramSummary, clitext.CmdParamSessionPRSummary, true)
+}
+
+func (p sessionPRs) requestReview(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	name := input.Get(paramName)
+	agent := strings.TrimSpace(input.Get(paramAgent))
+	p.reviewStarts.Lock()
+	defer p.reviewStarts.Unlock()
+	forgeCtx, cancel := context.WithTimeout(ctx, p.forgeLimit)
+	defer cancel()
+	target, err := p.target(forgeCtx, name, contracts.EffectRead)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	number := target.ref.Number()
+	live, _, err := p.refresh(forgeCtx, target)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	stateText, err := p.stateWord(target.language, live.State)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if live.State != contracts.PullRequestOpen {
+		return contracts.Result{}, p.messages.Failure(target.language, errSessionPRReviewEnded, errSessionPRReviewEnded.key, clitext.Params{clitext.ParamNumber: number, clitext.ParamState: stateText})
+	}
+	head := live.HeadSHA.String()
+	sess, err := p.session(name)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if running := p.store.SettleAgentReview(sess.AgentReview); running != nil && running.State == state.AgentReviewRunning && running.Commit == head {
+		return contracts.Result{}, p.messages.Failure(target.language, errSessionPRReviewRunning, errSessionPRReviewRunning.key, clitext.Params{clitext.ParamNumber: number, clitext.ParamHead: head})
+	}
+	brief, err := p.messages.Text(target.language, clitext.SessionPRReviewBrief, clitext.Params{
+		clitext.ParamURL:    escapeLine(live.URL),
+		clitext.ParamNumber: number,
+		clitext.ParamName:   escapeLine(name),
+		clitext.ParamBase:   escapeLine(live.Base),
+		clitext.ParamHead:   head,
+	})
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	coord, err := p.coordinator()
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	spawnCtx, cancelSpawn := context.WithTimeout(ctx, sessionSpawnLimit)
+	defer cancelSpawn()
+	reviewer, err := coord.Delegate(spawnCtx, contracts.DelegateRequest{FromSession: name, ToAgent: agent, Task: brief})
+	if err != nil {
+		if isUnknownAgent(err) {
+			return contracts.Result{}, p.messages.Failure(target.language, errSessionPRReviewAgent, errSessionPRReviewAgent.key, clitext.Params{clitext.ParamAgent: escapeLine(agent)})
+		}
+		return contracts.Result{}, p.failure(target.language, err)
+	}
+	review := &state.AgentReview{
+		Session:     reviewer,
+		Incarnation: p.store.SessionIncarnation(reviewer),
+		Agent:       agent,
+		Commit:      head,
+		State:       state.AgentReviewRunning,
+		At:          time.Now(),
+	}
+	if err := p.store.SetAgentReview(name, review); err != nil {
+		return contracts.Result{}, p.failure(target.language, err)
+	}
+	return cli.Data(p.messages.Text(target.language, clitext.SessionPRReviewStarted, clitext.Params{clitext.ParamName: reviewer, clitext.ParamNumber: number}))
+}
+
+func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	name := input.Get(paramName)
+	sess, err := p.session(name)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	language := namedSessionLanguage(p.store, name, p.lang())
+	number := sess.PullRequest
+	review := p.store.SettleAgentReview(sess.AgentReview)
+	if review == nil {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictNoReview, errSessionPRVerdictNoReview.key, clitext.Params{clitext.ParamName: escapeLine(name)})
+	}
+	caller := principalOf(ctx).Session
+	if caller == "" || caller != review.Session {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictNotRev, errSessionPRVerdictNotRev.key, clitext.Params{clitext.ParamName: escapeLine(name)})
+	}
+	if review.State != state.AgentReviewRunning {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictDecided, errSessionPRVerdictDecided.key, clitext.Params{clitext.ParamNumber: number})
+	}
+	head := strings.TrimSpace(input.Get(paramHead))
+	if head != review.Commit {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictHead, errSessionPRVerdictHead.key, clitext.Params{clitext.ParamHead: escapeLine(head), clitext.ParamReviewed: review.Commit})
+	}
+	verdict, ok := parseAgentVerdict(input.Get(paramVerdict))
+	if !ok {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictUnknown, errSessionPRVerdictUnknown.key, clitext.Params{clitext.ParamValue: escapeLine(input.Get(paramVerdict))})
+	}
+	summary := strings.TrimSpace(input.Get(paramSummary))
+	if summary == "" {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictSummary, errSessionPRVerdictSummary.key, nil)
+	}
+	if utf8.RuneCountInString(summary) > maxAgentReviewSummary {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictLong, errSessionPRVerdictLong.key, clitext.Params{clitext.ParamLimit: maxAgentReviewSummary})
+	}
+	recorded, err := p.store.FinishAgentReview(name, caller, head, verdict, summary, time.Now())
+	if err != nil {
+		return contracts.Result{}, p.failure(language, err)
+	}
+	if !recorded {
+		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictDecided, errSessionPRVerdictDecided.key, clitext.Params{clitext.ParamNumber: number})
+	}
+	word, err := p.reviewStateWord(language, verdict)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return cli.Data(p.messages.Text(language, clitext.SessionPRVerdictRecorded, clitext.Params{clitext.ParamNumber: number, clitext.ParamState: word}))
+}
+
+func (p sessionPRs) coordinator() (contracts.Coordinator, error) {
+	if p.coord == nil || p.coord.coord == nil {
+		return nil, errCoordinationNoCoordinator
+	}
+	return p.coord.coord, nil
+}
+
+func (p sessionPRs) reviewText(language i18n.Language, review *state.AgentReview, head string) (string, error) {
+	if review == nil {
+		return "", nil
+	}
+	word, err := p.reviewStateWord(language, review.State)
+	if err != nil {
+		return "", err
+	}
+	text, err := p.messages.Text(language, clitext.SessionPRReviewLine, clitext.Params{
+		clitext.ParamState:   word,
+		clitext.ParamHead:    review.Commit,
+		clitext.ParamSummary: escapeLine(review.Summary),
+	})
+	if err != nil {
+		return "", err
+	}
+	if review.Commit == head {
+		return text, nil
+	}
+	stale, err := p.messages.Text(language, clitext.SessionPRReviewStale, clitext.Params{clitext.ParamHead: review.Commit, clitext.ParamLive: head})
+	if err != nil {
+		return "", err
+	}
+	return text + "\n" + stale, nil
+}
+
+func (p sessionPRs) reviewStateWord(language i18n.Language, review state.AgentReviewState) (string, error) {
+	return p.messages.Text(language, reviewStateKey(review), nil)
+}
+
+func reviewStateKey(review state.AgentReviewState) clitext.Key {
+	switch review {
+	case state.AgentReviewApproved:
+		return clitext.SessionPRReviewStateApproved
+	case state.AgentReviewChanges:
+		return clitext.SessionPRReviewStateChanges
+	case state.AgentReviewFailed:
+		return clitext.SessionPRReviewStateFailed
+	case state.AgentReviewRunning:
+		return clitext.SessionPRReviewStateRunning
+	}
+	return clitext.SessionPRReviewStateFailed
+}
+
+func parseAgentVerdict(word string) (state.AgentReviewState, bool) {
+	switch word {
+	case agentVerdictApprove:
+		return state.AgentReviewApproved, true
+	case agentVerdictChanges:
+		return state.AgentReviewChanges, true
+	}
+	return 0, false
+}
+
+func isUnknownAgent(err error) bool {
+	var unknown *UnknownError
+	return errors.As(err, &unknown) && unknown.Kind == kindAgent
+}
+
+func (p sessionPRs) recordOf(sess state.Session) state.PullRequestRecord {
+	record := sess.PullRequestRecord()
+	record.Review = p.store.SettleAgentReview(record.Review)
+	return record
+}

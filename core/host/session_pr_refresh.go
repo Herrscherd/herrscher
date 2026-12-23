@@ -65,6 +65,11 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	sess, err := p.session(target.name)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	review := p.store.SettleAgentReview(sess.AgentReview)
 	if input.JSON {
 		return cli.Data(marshalJSON(prStatusView{
 			Number:     target.ref.Number(),
@@ -77,6 +82,7 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 			Base:       pullRequest.Base,
 			HeadSHA:    pullRequest.HeadSHA.String(),
 			Unrecorded: unrecorded,
+			Review:     reviewViewOf(review, pullRequest.HeadSHA.String()),
 		}))
 	}
 	stateText, err := p.stateWord(target.language, pullRequest.State)
@@ -98,6 +104,13 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 	})
 	if err != nil {
 		return contracts.Result{}, err
+	}
+	reviewText, err := p.reviewText(target.language, review, pullRequest.HeadSHA.String())
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if reviewText != "" {
+		text += "\n" + reviewText
 	}
 	if unrecorded {
 		notice, err := p.unrecordedNotice(target)

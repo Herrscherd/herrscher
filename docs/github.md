@@ -203,14 +203,35 @@ the same token and only for github.com:
   sees the sessions of its own person and lineage, as the other session verbs do.
   The `host` column says where the worktree lives: `file` runs on the session's
   host, so a row of another host can be read here but its file is refused by `file`.
-  The latest review verdict is not read yet, so `awaitsUser` does not tell whether
-  the last review asked for changes.
+  The latest agent review is shown too (see `session pr review`). `awaitsUser` is
+  false while a review runs on the head or its verdict on the head asks for changes,
+  and a review of an older head does not change it.
 - `herrscher session pr file --name <session> --path <path> [--line <n>]` resolves a
   file of the session worktree to its path relative to the worktree and its line,
   for an editor. A path that leaves the worktree, through `..` or a symlink, is
   refused, and so are a directory, a file that is not regular (a pipe or a device),
   a missing file and a line past the end of the file. The line defaults to 1. It
   needs the member role on the session and runs on the session's host.
+- `herrscher session pr review --name <session> --agent <agent>` asks an agent to
+  review the pull request of a session on eight axes: CI compliance, architecture
+  and SOLID, performance, code quality, security, bugs, useless comments and doc
+  drift. The daemon delegates to a child of the session, which receives a brief with
+  the pull request URL, its base and the exact head commit; the title and the body
+  of the pull request are not in the brief. The reviewer must not modify code. The
+  command prints the name of the reviewer session and records a running review on
+  that commit. It refuses a session without a pull request, a closed or merged pull
+  request, an unknown agent, and a second review of the same commit while one runs.
+  It needs the operator role and reads the forge at the `read` level.
+- `herrscher session pr verdict --name <session> --verdict approve|changes --head <sha>
+  --summary <text>` is the verdict the reviewer gives. Only the reviewer session
+  recorded for the review may call it: the author, another child and a human are
+  refused, and so is a `--head` that differs from the commit under review. The
+  summary is required and bounded to 2000 characters. One verdict is accepted per
+  review. The verdict stays in the daemon: it publishes nothing to the forge and
+  merges nothing. A review whose reviewer session ends, is closed or is replaced
+  before a verdict reads as `failed`, also after a restart of the daemon. The last
+  review is shown by `session pr status`, `show` and `inbox`, with a `stale` flag
+  when the reviewed commit is not the current head.
 
 Each command accepts `--json` for the raw structure, whose state and check words
 stay in English. A state that no forge reports is written `unknown`.
@@ -234,7 +255,7 @@ part: `ACME/Widget` is judged as `acme/widget`, while `acme/widget/` and
 `acme/../widget` are refused. A connection covers a repository through its folders,
 written as `owner/name`. The levels are:
 
-- `read`: `session pr status`, `show`, `checks`, `comments` and `inbox`;
+- `read`: `session pr status`, `show`, `checks`, `comments`, `inbox` and `review`;
 - `write`: `session pr reply`, `session pr ready`, `session pr resolve`,
   `session pr comment-line` and `session end`;
 - `send`: `session pr open`, `session pr approve` and `session pr request-changes`;

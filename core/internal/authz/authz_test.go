@@ -3,7 +3,6 @@ package authz
 import (
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -315,26 +314,13 @@ func TestAgentIsNotGrantable(t *testing.T) {
 }
 
 func TestEachVerbAnAgentRunsIsAReadOrAnAnnouncedWrite(t *testing.T) {
-	writes := []string{
-		"session send", "session seed", "session handoff",
-		"session delegate", "session fanout", "session route", "session seal", "session merge", "session done", "session relay",
-		"memory restore",
-		"session set-title",
-	}
-	def, _ := definitionOf(Agent())
-	for _, verb := range def.allow {
-		want := slices.Contains(writes, verb)
-		if got := Writes(Request{Path: strings.Fields(verb)}); got != want {
-			t.Errorf("Writes(%q) = %v, want %v", verb, got, want)
-		}
-	}
 	if !Writes(Request{Path: []string{"acmechat", "channel", "comments"}, Contributed: true}) {
 		t.Error("a plugin's verb that declared nothing is taken for a read from its name")
 	}
 	if Writes(Request{Path: []string{"acmechat", "channel", "read"}, Contributed: true, ReadOnly: true}) {
 		t.Error("a plugin's verb declared read only counts as a write")
 	}
-	if Writes(Request{Path: []string{"session", "get-mode"}}) {
+	if Writes(Request{Path: []string{"session", "get-mode"}, Rule: readRule()}) {
 		t.Error("get-mode counts as a write")
 	}
 }
@@ -345,7 +331,7 @@ func TestAViewerReadsWhatASessionReadsAndWritesNothing(t *testing.T) {
 		if ok, why := Decide(Request{Principal: human, Path: path, Rule: readRule()}, Human(RoleViewer)); !ok {
 			t.Errorf("viewer refused %v: %+v", path, why)
 		}
-		if Writes(Request{Path: path}) {
+		if Writes(Request{Path: path, Rule: readRule()}) {
 			t.Errorf("%v counts as a write", path)
 		}
 	}

@@ -3,13 +3,13 @@ package authz
 import "testing"
 
 func TestPersonVisibleLetsACallerWithoutAPersonSeeEverySession(t *testing.T) {
-	if !PersonVisible(Human(RoleMember), "session follow", "", "ana") {
+	if !PersonVisible(Human(RoleMember), true, "", "ana") {
 		t.Fatal("a caller without a person does not see the session of ana")
 	}
 }
 
 func TestPersonVisibleHidesAnotherPersonsSessionFromAMember(t *testing.T) {
-	if PersonVisible(Human(RoleMember), "session follow", "bob", "ana") {
+	if PersonVisible(Human(RoleMember), true, "bob", "ana") {
 		t.Fatal("a member of bob sees the session of ana")
 	}
 }

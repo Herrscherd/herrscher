@@ -132,7 +132,7 @@ func (p sessionPRs) mergeLeaf(name func(string) contracts.Name) contracts.LeafNo
 }
 
 func (p sessionPRs) inboxLeaf(name func(string) contracts.Name) contracts.LeafNode {
-	return contracts.Leaf(name(verbPRInbox), contracts.EffectRead, p.inbox).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer)
+	return contracts.Leaf(name(verbPRInbox), contracts.EffectRead, p.inbox).Bound(sessionPRForgeLimit).Sessions(contracts.SessionAll).Role(contracts.RoleViewer).AcrossPersons(true)
 }
 
 func (p sessionPRs) fileLeaf(name func(string) contracts.Name) contracts.LeafNode {

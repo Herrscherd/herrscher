@@ -259,6 +259,7 @@ type Rule struct {
 	Lifecycle      bool
 	Unnamed        bool
 	SessionRefusal string
+	AcrossPersons  bool
 }
 
 func (rule Rule) reaches(holder Holder) bool {
@@ -349,7 +350,6 @@ type Refusal struct {
 
 type definition struct {
 	allowAll bool
-	allow    []string
 	plugins  bool
 }
 
@@ -360,31 +360,20 @@ func definitionOf(holder Holder) (definition, bool) {
 	case Human(RoleOperator):
 		return definition{allowAll: true, plugins: true}, true
 	case Human(RoleMember):
-		return definition{allow: agentVerbs()}, true
+		return definition{}, true
 	case Human(RoleViewer):
 		return definition{}, true
 	case Agent():
-		return definition{allow: agentVerbs(), plugins: true}, true
+		return definition{plugins: true}, true
 	case Steward():
 		return definition{allowAll: true, plugins: true}, true
 	}
 	return definition{}, false
 }
 
-func agentVerbs() []string {
-	return []string{
-		"memory restore",
-	}
-}
-
 // StewardAct reports whether a steward's run of path is announced as a steward act rather than a direct one.
 func StewardAct(holder Holder, req Request) bool {
 	return holder == Steward() && (!AgentRuns(req) || req.Rule.Lifecycle)
-}
-
-func levelRefused(req Request, holder Holder) bool {
-	level, judged := req.level()
-	return judged && !slices.Contains(holder.Levels(), level)
 }
 
 func (req Request) level() (contracts.Level, bool) {
@@ -452,8 +441,7 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	if !permits(holder, req) {
 		return false, refusal(req, holder, verb)
 	}
-	if levelRefused(req, holder) {
-		level, _ := req.level()
+	if level, judged := req.level(); judged && !slices.Contains(holder.Levels(), level) {
 		return false, Refusal{Kind: RefusalNoLevel, Verb: verb, Principal: req.Principal.ID, Held: holder, Level: level}
 	}
 	if req.Principal.Session != "" && req.Rule.Mounted && req.Rule.sessionAccess(holder) == contracts.SessionOwn && req.Subject.Session != req.Principal.Session {
@@ -462,23 +450,19 @@ func Decide(req Request, holder Holder) (bool, Refusal) {
 	if req.Principal.Session != "" && req.Subject.Session != "" && !req.Subject.InSubtree {
 		return false, Refusal{Kind: RefusalOtherSession, Verb: verb, Session: req.Subject.Session, OwnSession: req.Principal.Session}
 	}
-	if !PersonVisible(holder, verb, req.Person, req.Subject.Person) {
+	if !PersonVisible(holder, req.Rule.AcrossPersons, req.Person, req.Subject.Person) {
 		return false, Refusal{Kind: RefusalOtherPerson, Verb: verb, Session: req.Subject.Session, Owner: req.Subject.Person, Principal: req.Principal.ID, Person: req.Person}
 	}
 	return true, Refusal{}
 }
 
-// PersonVisible reports whether a session of owner may be acted on or listed by
-// caller. An owner-held human role overrides the rule only for follow and listing verbs.
-func PersonVisible(holder Holder, verb, caller, owner string) bool {
+// PersonVisible reports whether a session of owner may be acted on or listed by caller. An owner-held role overrides
+// the rule only for the verbs that reach across persons.
+func PersonVisible(holder Holder, acrossPersons bool, caller, owner string) bool {
 	if caller == "" || owner == "" || owner == caller {
 		return true
 	}
-	return ownerOverridesPerson(holder, verb)
-}
-
-func ownerOverridesPerson(holder Holder, verb string) bool {
-	return holder == Human(RoleOwner) && (isFollowVerb(verb) || isOwnerListingVerb(verb))
+	return holder == Human(RoleOwner) && acrossPersons
 }
 
 // PersonVisibleInList tells whether a person may see the entry of another person in a list.
@@ -488,20 +472,6 @@ func PersonVisibleInList(holder Holder, caller, owner string) bool {
 	}
 	return holder == Human(RoleOwner)
 }
-
-func isFollowVerb(verb string) bool {
-	return verb == "session follow" || verb == "session unfollow"
-}
-
-func isOwnerListingVerb(verb string) bool {
-	return verb == ListPRInboxVerb || verb == ListApprovalsVerb
-}
-
-// ListPRInboxVerb and ListApprovalsVerb are the listing verbs the owner sees across persons.
-const (
-	ListPRInboxVerb   = "session pr inbox"
-	ListApprovalsVerb = "approve list"
-)
 
 func decideWithoutRole(req Request, verb string) (bool, Refusal) {
 	if req.Principal.ID == "" && (!req.ReadOnly || req.Rule.Identified) {
@@ -524,16 +494,7 @@ func permits(holder Holder, req Request) bool {
 	if def.allowAll {
 		return true
 	}
-	if req.Contributed && def.plugins {
-		return true
-	}
-	verb := strings.Join(req.Path, " ")
-	for _, p := range def.allow {
-		if p == verb {
-			return true
-		}
-	}
-	return false
+	return req.Contributed && def.plugins
 }
 
 func refusal(req Request, holder Holder, verb string) Refusal {
@@ -792,26 +753,16 @@ func Describe(holder Holder, verbs []Verb) Scope {
 	return scope
 }
 
-func readWords() []string {
-	return []string{"list", "show", "get", "read", "status", "info", "checks", "comments", "log", "history", "search", "locate", "who", "scrollback", "watch", "checkpoints"}
-}
-
-// Writes reports whether a verb changes something, which the daemon announces when a session runs it unless the command
-// declares it is not announced.
-// A verb that declared itself read only is a read. Among the daemon's own verbs, so is what a viewer runs and a verb whose
-// last word names a read; a plugin's verb is a read only when it declared it.
+// Writes reports whether a verb changes something, which the daemon announces when a session runs it. A verb declared read
+// only is a read, a mounted verb is a read when its effect is, and a verb that is not mounted counts as a write.
 func Writes(req Request) bool {
 	if req.ReadOnly || len(req.Path) == 0 {
 		return false
 	}
-	if req.Contributed {
+	if req.Contributed || !req.Rule.Mounted {
 		return true
 	}
-	last, _, _ := strings.Cut(req.Path[len(req.Path)-1], "-")
-	if slices.Contains(readWords(), last) {
-		return false
-	}
-	return !permits(Human(RoleViewer), req)
+	return req.Rule.Level != contracts.LevelRead
 }
 
 // AgentRuns reports whether a plain session runs the verb without asking, which is what tells a read from a configuration change.

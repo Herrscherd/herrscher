@@ -32,6 +32,7 @@ const (
 // ParseSessionFollow analyses the arguments of the session watch or attach command against its declaration. A first positional token is the session name, read as --name.
 const sessionWatchVerb = "watch"
 
+// ParseSessionFollow analyses the arguments of session watch and attach against the declaration of the watch command, without any daemon state.
 func ParseSessionFollow(messages *clitext.Messages, args []string) (contracts.Input, error) {
 	name, err := contracts.ParseName(sessionWatchVerb)
 	if err != nil {

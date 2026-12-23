@@ -13,6 +13,7 @@ const (
 	ManageFlagJSON            = "cli.manage.flag.json"
 	HostFaultHostVerbBinary   = "cli.host.fault.host_verb_binary"
 	HostFaultPluginModuleFlag = "cli.host.fault.plugin_module_flag"
+	HostFaultTerminalOnly     = "cli.host.fault.terminal_only"
 
 	CmdParamSessionIssueName    = "cli.help.param.session.issue.name"
 	CmdParamSessionIssueState   = "cli.help.param.session.issue.state"
@@ -80,21 +81,23 @@ func ConfigFallbackKey(name string) Key {
 
 func selfToolsKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdParamConfigGetKey:                        nil,
-		CmdParamConfigSetKey:                        nil,
-		CmdParamConfigSetValue:                      nil,
-		CmdParamConfigUnsetKey:                      nil,
-		HostConfigSet:                               {ParamKey, ParamPath},
-		HostConfigUnset:                             {ParamKey, ParamPath},
-		HostConfigBackup:                            {ParamPath},
-		ManageFlagSetupProbe:                        nil,
-		CommandHelpKey([]string{"setup", "check"}):  {ParamChoices},
-		CommandHelpKey([]string{"setup", "screen"}): nil,
-		ManageFlagJSON:                              nil,
-		HostFaultHostVerbBinary:                     nil,
-		HostFaultPluginModuleFlag:                   nil,
+		CmdParamConfigGetKey:                          nil,
+		CmdParamConfigSetKey:                          nil,
+		CmdParamConfigSetValue:                        nil,
+		CmdParamConfigUnsetKey:                        nil,
+		HostConfigSet:                                 {ParamKey, ParamPath},
+		HostConfigUnset:                               {ParamKey, ParamPath},
+		HostConfigBackup:                              {ParamPath},
+		ManageFlagSetupProbe:                          nil,
+		CommandHelpKey([]string{setupWord, "check"}):  {ParamChoices},
+		CommandHelpKey([]string{setupWord, "screen"}): nil,
+		CommandHelpKey([]string{setupWord, "run"}):    nil,
+		ManageFlagJSON:                                nil,
+		HostFaultHostVerbBinary:                       nil,
+		HostFaultPluginModuleFlag:                     nil,
+		HostFaultTerminalOnly:                         {ParamPath},
 
-		CommandHelpKey([]string{sessionWord, issueWord, "list"}):    nil,
+		CommandHelpKey([]string{sessionWord, issueWord, listWord}):  nil,
 		CommandHelpKey([]string{sessionWord, issueWord, "show"}):    nil,
 		CmdParamSessionIssueName:                                    nil,
 		CmdParamSessionIssueState:                                   {ParamChoices},

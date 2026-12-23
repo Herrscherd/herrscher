@@ -1,5 +1,8 @@
-total	240
-node	account	read_only=false	access=-	reach=all=false own=true other=false	params=
+total	251
+node	account add	read_only=false	access=-	reach=all=false own=true other=false	params=
+node	account default	read_only=false	access=-	reach=all=false own=true other=false	params=
+node	account list	read_only=false	access=-	reach=all=false own=true other=false	params=
+node	account remove	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	agent create	read_only=false	access=agent/écrire	reach=all=false own=true other=false	params=name*,soul,mcp,backend,cmd,host,tags
 node	agent delete	read_only=false	access=agent/écrire	reach=all=false own=true other=false	params=name*
 node	agent list	read_only=true	access=-	reach=all=false own=true other=false	params=
@@ -35,8 +38,8 @@ node	condense	read_only=false	access=-	reach=all=false own=true other=false	para
 node	config get	read_only=true	access=-	reach=all=false own=true other=false	params=key
 node	config set	read_only=false	access=config/administrer	reach=all=false own=true other=false	params=key*,value*
 node	config unset	read_only=false	access=config/administrer	reach=all=false own=true other=false	params=key*
-node	connect login	read_only=false	access=-	reach=all=false own=true other=false	params=
-node	connect logout	read_only=false	access=-	reach=all=false own=true other=false	params=
+node	connect login	read_only=false	access=-	reach=all=false own=true other=false	params=host,folders
+node	connect logout	read_only=false	access=-	reach=all=false own=true other=false	params=host
 node	connect status	read_only=true	access=-	reach=all=false own=true other=false	params=
 node	connection add	read_only=false	access=connection/écrire	reach=all=false own=true other=false	params=ref,owner,default,token,subscription
 node	connection default	read_only=false	access=connection/écrire	reach=all=false own=true other=false	params=ref
@@ -98,9 +101,11 @@ node	org usage	read_only=true	access=-	reach=all=false own=true other=false	para
 node	person add	read_only=false	access=person/administrer	reach=all=false own=true other=false	params=id
 node	person link	read_only=false	access=person/administrer	reach=all=false own=true other=false	params=id
 node	person list	read_only=true	access=-	reach=all=false own=true other=false	params=
-node	plugin add	read_only=false	access=plugin/administrer	reach=all=false own=true other=false	params=module,no-build,no_build
-node	plugin list	read_only=true	access=-	reach=all=false own=true other=false	params=
-node	plugin rm	read_only=false	access=plugin/administrer	reach=all=false own=true other=false	params=module,no-build,no_build
+node	plugin add	read_only=false	access=plugin/administrer	reach=all=false own=true other=false	params=module,no-build,host,yes
+node	plugin list	read_only=true	access=-	reach=all=false own=true other=false	params=host
+node	plugin pin	read_only=false	access=plugin/administrer	reach=all=false own=true other=false	params=module,host,yes
+node	plugin rm	read_only=false	access=plugin/administrer	reach=all=false own=true other=false	params=module,no-build,host,yes
+node	plugin unpin	read_only=false	access=plugin/administrer	reach=all=false own=true other=false	params=module,host,yes
 node	project abbrev-clear	read_only=false	access=project/écrire	reach=all=false own=true other=false	params=project*
 node	project abbrev-set	read_only=false	access=project/écrire	reach=all=false own=true other=false	params=project*,abbrev*
 node	project add	read_only=false	access=project/écrire	reach=all=false own=true other=false	params=project*,member*,role*
@@ -117,7 +122,8 @@ node	project repo-remove	read_only=false	access=project/écrire	reach=all=false 
 node	project role	read_only=false	access=project/écrire	reach=all=false own=true other=false	params=project*,member*,role*
 node	project show	read_only=true	access=-	reach=all=false own=true other=false	params=name*
 node	project visibility	read_only=false	access=project/écrire	reach=all=false own=true other=false	params=project*,visibility*
-node	proxy	read_only=false	access=-	reach=all=false own=true other=false	params=
+node	proxy command	read_only=false	access=-	reach=all=false own=true other=false	params=
+node	proxy events	read_only=true	access=-	reach=all=false own=true other=false	params=
 node	queue drop	read_only=false	access=session/écrire	reach=all=false own=true other=false	params=name*,id*
 node	queue edit	read_only=false	access=session/écrire	reach=all=false own=true other=false	params=name*,id*,text*
 node	queue list	read_only=true	access=-	reach=all=false own=true other=false	params=name*
@@ -221,8 +227,8 @@ node	set source	read_only=false	access=set/administrer	reach=all=false own=true 
 node	settings describe	read_only=true	access=-	reach=all=false own=true other=false	params=plugin
 node	settings get	read_only=true	access=-	reach=all=false own=true other=false	params=plugin
 node	settings set	read_only=false	access=settings/administrer	reach=all=false own=true other=false	params=plugin*,key*,value
-node	setup	read_only=false	access=-	reach=all=false own=true other=false	params=
 node	setup check	read_only=true	access=-	reach=all=false own=true other=false	params=probe
+node	setup run	read_only=false	access=-	reach=all=false own=true other=false	params=host,no-build,no-trial,list,yes,with,gateway,backend,memory,orchestrator,extractor,skills,compactor
 node	setup screen	read_only=true	access=-	reach=all=false own=true other=false	params=
 node	skill list	read_only=true	access=-	reach=all=true own=true other=true	params=limit
 node	ui apps delete	read_only=false	access=ui/écrire	reach=all=false own=true other=false	params=id*,if-revision
@@ -247,7 +253,10 @@ node	worktree branches	read_only=true	access=-	reach=all=true own=true other=tru
 node	worktree delete-branch	read_only=false	access=dossier/écrire	reach=all=false own=true other=false	params=project*,repo,branch*
 node	worktree list	read_only=true	access=-	reach=all=true own=true other=true	params=
 node	worktree prune-merged	read_only=false	access=dossier/administrer	reach=all=true own=true other=true	params=project*,repo,confirm
-decide	account	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	account add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	account default	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	account list	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	account remove	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	agent create	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	agent delete	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	agent list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
@@ -283,8 +292,8 @@ decide	condense	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	opera
 decide	config get	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	config set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 decide	config unset	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
-decide	connect login	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
-decide	connect logout	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	connect login	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	connect logout	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	connect status	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	connection add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	connection default	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -348,7 +357,9 @@ decide	person link	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	op
 decide	person list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	plugin add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	plugin list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	plugin pin	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	plugin rm	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	plugin unpin	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project abbrev-clear	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project abbrev-set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -365,7 +376,8 @@ decide	project repo-remove	writes=true	anonymous=refuse:no-principal	none=ok	own
 decide	project role	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project show	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project visibility	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
-decide	proxy	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	proxy command	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	proxy events	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	queue drop	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	queue edit	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	queue list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -469,8 +481,8 @@ decide	set source	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	ope
 decide	settings describe	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	settings get	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	settings set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=refuse:needs-role	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
-decide	setup	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	setup check	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	setup run	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	setup screen	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	skill list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	ui apps delete	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -496,7 +508,10 @@ decide	worktree delete-branch	writes=true	anonymous=refuse:no-principal	none=ok	
 decide	worktree list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	worktree prune-merged	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:no-level	viewer=refuse:no-level	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	watch	declared-owner-unlinked=true
-human	account	bare=false	with-default=false
+human	account add	bare=false	with-default=false
+human	account default	bare=false	with-default=false
+human	account list	bare=false	with-default=false
+human	account remove	bare=false	with-default=false
 human	agent create	bare=false	with-default=false
 human	agent delete	bare=false	with-default=false
 human	agent list	bare=false	with-default=false
@@ -597,7 +612,9 @@ human	person link	bare=true	with-default=true
 human	person list	bare=false	with-default=false
 human	plugin add	bare=false	with-default=false
 human	plugin list	bare=false	with-default=false
+human	plugin pin	bare=false	with-default=false
 human	plugin rm	bare=false	with-default=false
+human	plugin unpin	bare=false	with-default=false
 human	project abbrev-clear	bare=false	with-default=false
 human	project abbrev-set	bare=false	with-default=false
 human	project add	bare=false	with-default=false
@@ -614,7 +631,8 @@ human	project repo-remove	bare=false	with-default=false
 human	project role	bare=false	with-default=false
 human	project show	bare=false	with-default=false
 human	project visibility	bare=false	with-default=false
-human	proxy	bare=false	with-default=false
+human	proxy command	bare=false	with-default=false
+human	proxy events	bare=false	with-default=false
 human	queue drop	bare=false	with-default=false
 human	queue edit	bare=false	with-default=false
 human	queue list	bare=false	with-default=false
@@ -718,8 +736,8 @@ human	set source	bare=false	with-default=false
 human	settings describe	bare=false	with-default=false
 human	settings get	bare=false	with-default=false
 human	settings set	bare=false	with-default=false
-human	setup	bare=false	with-default=false
 human	setup check	bare=false	with-default=false
+human	setup run	bare=false	with-default=false
 human	setup screen	bare=false	with-default=false
 human	skill list	bare=false	with-default=false
 human	ui apps delete	bare=false	with-default=false
@@ -747,11 +765,14 @@ human	worktree prune-merged	bare=false	with-default=false
 describe	none	no role: herrscher decides nothing, and the gateway's own rules stand alone
 describe	owner	runs everything
 describe	operator	runs everything | never runs device approve, mcp add, mcp disable, mcp enable, mcp import, mcp remove, mcp restart, mcp rule, role grant, role list, role revoke, role show, settings set, vault export, vault list, vault rm, vault rotate and vault set
-describe	member	runs agent list, agent show, approve ask, approve granted, approve list, approve rules, commands, config get, connect status, connection default, connection move, connection request, connection share, connection unshare, env get, env request, forge issues, forge pulls, health, host list, memory list, memory locate, memory record, memory search, memory unlink, models list, org create, org invite, org join, org leave, org members, org remove, org usage, plugin list, project abbrev-clear, project abbrev-set, project add, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project role, project show, project visibility, queue drop, queue edit, queue list, routes, schedule list, session backstage, session changes, session checkpoints, session commits, session context, session delegate, session done, session fanout, session get-mode, session handoff, session history, session info, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr file, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr show, session pr status, session pr verdict, session relay, session route, session scrollback, session seal, session seed, session send, session watch, session who, settings describe, settings get, setup check, setup screen, skill list, ui apps delete, ui apps get, ui apps list, ui apps set, ui catalog, ui contributions, ui prefs get, ui prefs reset, ui prefs set, usage, whoami, worktree branches and worktree list, and the reads of every connector | never runs agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connection add, connection list, connection log, connection remove, connection revoke, device approve, device deny, device list, device pair, device revoke, env set, env unset, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, person add, person link, person list, plugin add, plugin rm, project create, project repo-add, project repo-remove, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session close, session commit, session compact, session create, session end, session follow, session fork, session git, session interrupt, session lang, session move, session open-project, session overview, session pick, session pr approve, session pr merge, session pr request-changes, session pr review, session push, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete-branch and worktree prune-merged
-describe	viewer	runs agent list, agent show, approve granted, approve list, approve rules, commands, config get, connect status, env get, forge issues, forge pulls, health, host list, memory list, memory locate, memory search, models list, org join, org leave, org members, org usage, plugin list, project join, project list, project show, queue list, routes, schedule list, session backstage, session checkpoints, session context, session get-mode, session history, session info, session issue list, session issue show, session list, session log, session pr checks, session pr comments, session pr commits, session pr inbox, session pr reviewers, session pr show, session pr status, session scrollback, session watch, session who, settings describe, setup check, setup screen, skill list, ui apps get, ui apps list, ui catalog, ui contributions, ui prefs get, usage, whoami, worktree branches and worktree list, and the reads of every connector | never runs agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve ask, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env request, env set, env unset, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, memory record, memory unlink, models refresh, org create, org invite, org remove, person add, person link, person list, plugin add, plugin rm, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project remove, project repo-add, project repo-remove, project role, project visibility, queue drop, queue edit, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session changes, session close, session commit, session commits, session compact, session create, session delegate, session done, session end, session fanout, session follow, session fork, session git, session handoff, session interrupt, session issue comment, session issue open, session lang, session merge, session move, session open-project, session overview, session pick, session pr approve, session pr comment-line, session pr file, session pr merge, session pr open, session pr ready, session pr reply, session pr request-changes, session pr resolve, session pr review, session pr verdict, session push, session relay, session rename, session resume, session revert, session rewind, session route, session seal, session seed, session seen, session send, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, ui apps delete, ui apps set, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete-branch and worktree prune-merged
-describe	agent	runs agent list, agent show, approve ask, approve granted, approve list, approve rules, commands, config get, connect status, connection request, env get, env request, health, host list, memory list, memory locate, memory record, memory search, memory unlink, models list, plugin list, project list, schedule list, session archive, session backstage, session checkpoints, session close, session context, session delegate, session done, session fanout, session handoff, session history, session info, session interrupt, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session open-project, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr status, session pr verdict, session relay, session route, session scrollback, session seal, session seed, session send, session set-title, session watch, session who, settings describe, setup check, setup screen, skill list, ui catalog, ui contributions, usage and whoami, and the verbs plugins contribute, and the reads of every connector | never runs agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connection add, connection default, connection list, connection log, connection move, connection remove, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, forge issues, forge pulls, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, plugin add, plugin rm, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project remove, project repo-add, project repo-remove, project role, project show, project visibility, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, routes, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session changes, session commit, session commits, session compact, session create, session end, session follow, session fork, session get-mode, session git, session lang, session move, session overview, session pick, session pr approve, session pr file, session pr merge, session pr request-changes, session pr review, session pr show, session push, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree branches, worktree delete-branch, worktree list and worktree prune-merged
-describe	steward	runs everything | never runs approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, config set, config unset, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, mcp add, mcp disable, mcp enable, mcp header, mcp import, mcp remove, mcp restart, mcp rule, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project repo-add, project repo-remove, project role, project show, project visibility, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, session create, session pr approve, session pr merge, session pr request-changes, session pr review, settings get, settings set, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set and worktree prune-merged
-daemon	account	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+describe	member	runs agent list, agent show, approve ask, approve granted, approve list, approve rules, commands, config get, connect status, connection default, connection move, connection request, connection share, connection unshare, env get, env request, forge issues, forge pulls, health, host list, memory list, memory locate, memory record, memory search, memory unlink, models list, org create, org invite, org join, org leave, org members, org remove, org usage, plugin list, project abbrev-clear, project abbrev-set, project add, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project role, project show, project visibility, queue drop, queue edit, queue list, routes, schedule list, session backstage, session changes, session checkpoints, session commits, session context, session delegate, session done, session fanout, session get-mode, session handoff, session history, session info, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr file, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr show, session pr status, session pr verdict, session relay, session route, session scrollback, session seal, session seed, session send, session watch, session who, settings describe, settings get, setup check, setup screen, skill list, ui apps delete, ui apps get, ui apps list, ui apps set, ui catalog, ui contributions, ui prefs get, ui prefs reset, ui prefs set, usage, whoami, worktree branches and worktree list, and the reads of every connector | never runs account add, account default, account list, account remove, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection list, connection log, connection remove, connection revoke, device approve, device deny, device list, device pair, device revoke, env set, env unset, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project create, project repo-add, project repo-remove, proxy command, proxy events, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session close, session commit, session compact, session create, session end, session follow, session fork, session git, session interrupt, session lang, session move, session open-project, session overview, session pick, session pr approve, session pr merge, session pr request-changes, session pr review, session push, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings set, setup run, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete-branch and worktree prune-merged
+describe	viewer	runs agent list, agent show, approve granted, approve list, approve rules, commands, config get, connect status, env get, forge issues, forge pulls, health, host list, memory list, memory locate, memory search, models list, org join, org leave, org members, org usage, plugin list, project join, project list, project show, queue list, routes, schedule list, session backstage, session checkpoints, session context, session get-mode, session history, session info, session issue list, session issue show, session list, session log, session pr checks, session pr comments, session pr commits, session pr inbox, session pr reviewers, session pr show, session pr status, session scrollback, session watch, session who, settings describe, setup check, setup screen, skill list, ui apps get, ui apps list, ui catalog, ui contributions, ui prefs get, usage, whoami, worktree branches and worktree list, and the reads of every connector | never runs account add, account default, account list, account remove, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve ask, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env request, env set, env unset, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, memory record, memory unlink, models refresh, org create, org invite, org remove, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project remove, project repo-add, project repo-remove, project role, project visibility, proxy command, proxy events, queue drop, queue edit, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session changes, session close, session commit, session commits, session compact, session create, session delegate, session done, session end, session fanout, session follow, session fork, session git, session handoff, session interrupt, session issue comment, session issue open, session lang, session merge, session move, session open-project, session overview, session pick, session pr approve, session pr comment-line, session pr file, session pr merge, session pr open, session pr ready, session pr reply, session pr request-changes, session pr resolve, session pr review, session pr verdict, session push, session relay, session rename, session resume, session revert, session rewind, session route, session seal, session seed, session seen, session send, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, setup run, ui apps delete, ui apps set, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete-branch and worktree prune-merged
+describe	agent	runs agent list, agent show, approve ask, approve granted, approve list, approve rules, commands, config get, connect status, connection request, env get, env request, health, host list, memory list, memory locate, memory record, memory search, memory unlink, models list, plugin list, project list, schedule list, session archive, session backstage, session checkpoints, session close, session context, session delegate, session done, session fanout, session handoff, session history, session info, session interrupt, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session open-project, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr status, session pr verdict, session relay, session route, session scrollback, session seal, session seed, session send, session set-title, session watch, session who, settings describe, setup check, setup screen, skill list, ui catalog, ui contributions, usage and whoami, and the verbs plugins contribute, and the reads of every connector | never runs account add, account default, account list, account remove, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, forge issues, forge pulls, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project remove, project repo-add, project repo-remove, project role, project show, project visibility, proxy command, proxy events, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, routes, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session changes, session commit, session commits, session compact, session create, session end, session follow, session fork, session get-mode, session git, session lang, session move, session overview, session pick, session pr approve, session pr file, session pr merge, session pr request-changes, session pr review, session pr show, session push, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, setup run, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree branches, worktree delete-branch, worktree list and worktree prune-merged
+describe	steward	runs everything | never runs account add, account default, account list, account remove, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, mcp add, mcp disable, mcp enable, mcp header, mcp import, mcp remove, mcp restart, mcp rule, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, plugin pin, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project repo-add, project repo-remove, project role, project show, project visibility, proxy command, proxy events, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, session create, session pr approve, session pr merge, session pr request-changes, session pr review, settings get, settings set, setup run, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set and worktree prune-merged
+daemon	account add	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	account default	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	account list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	account remove	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	agent create	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	agent delete	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	agent list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
@@ -852,7 +873,9 @@ daemon	person link	daemon=none	state_locked=false	session_arg=-	local_refusal_ow
 daemon	person list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	plugin add	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	plugin list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	plugin pin	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	plugin rm	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	plugin unpin	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	project abbrev-clear	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	project abbrev-set	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	project add	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
@@ -869,7 +892,8 @@ daemon	project repo-remove	daemon=if-running	state_locked=false	session_arg=-	lo
 daemon	project role	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	project show	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	project visibility	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	proxy	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	proxy command	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	proxy events	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	queue drop	daemon=none	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	queue edit	daemon=none	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	queue list	daemon=none	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
@@ -973,8 +997,8 @@ daemon	set source	daemon=none	state_locked=false	session_arg=-	local_refusal_own
 daemon	settings describe	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	settings get	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	settings set	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	setup	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	setup check	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	setup run	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	setup screen	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	skill list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
 daemon	ui apps delete	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
@@ -999,8 +1023,6 @@ daemon	worktree branches	daemon=none	state_locked=false	session_arg=-	local_refu
 daemon	worktree delete-branch	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	worktree list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 daemon	worktree prune-merged	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-route	setup	manage
-route	plugin	manage
 route	update	manage
 route	install	manage
 route	bridge	start
@@ -1010,7 +1032,6 @@ route	worktree	verb
 route	attach	verb
 route	session	verb
 route	agent	verb
-route	account	verb
 route	host	verb
 route	approve	verb
 route	condense	verb
@@ -1022,9 +1043,7 @@ route	health	verb
 route	usage	verb
 route	vault	verb
 route	whoami	verb
-route	connect	verb
 route	mcp	verb
-route	proxy	verb
 route	worktree create	worktree-facade
 route	worktree pre-existing	worktree-facade
 route	worktree remove	worktree-facade
@@ -1036,8 +1055,14 @@ route	worktree list	verb
 route	fixture-two list	terminal
 route	unknown-verb	forwarded
 route		forwarded
-dispatch	account	ran=false	restarter=false	err=cli.usageError
-usage	account	ran=false	en=unknown command "account --golden-unknown-flag"	fr=commande inconnue "account --golden-unknown-flag"
+dispatch	account add	ran=true	restarter=true	err=-
+usage	account add	ran=false	en=account add: unknown flag --golden-unknown-flag	fr=account add : option inconnue --golden-unknown-flag
+dispatch	account default	ran=true	restarter=true	err=-
+usage	account default	ran=false	en=account default: unknown flag --golden-unknown-flag	fr=account default : option inconnue --golden-unknown-flag
+dispatch	account list	ran=true	restarter=true	err=-
+usage	account list	ran=false	en=account list: unknown flag --golden-unknown-flag	fr=account list : option inconnue --golden-unknown-flag
+dispatch	account remove	ran=true	restarter=true	err=-
+usage	account remove	ran=false	en=account remove: unknown flag --golden-unknown-flag	fr=account remove : option inconnue --golden-unknown-flag
 dispatch	agent create	ran=false	restarter=false	err=cli.usageError
 usage	agent create	ran=false	en=agent create: unknown flag --golden-unknown-flag	fr=agent create : option inconnue --golden-unknown-flag
 dispatch	agent delete	ran=false	restarter=false	err=cli.usageError
@@ -1108,10 +1133,10 @@ dispatch	config set	ran=false	restarter=false	err=cli.usageError
 usage	config set	ran=false	en=config set: unknown flag --golden-unknown-flag	fr=config set : option inconnue --golden-unknown-flag
 dispatch	config unset	ran=false	restarter=false	err=cli.usageError
 usage	config unset	ran=false	en=config unset: unknown flag --golden-unknown-flag	fr=config unset : option inconnue --golden-unknown-flag
-dispatch	connect login	ran=false	restarter=false	err=cli.usageError
-usage	connect login	ran=false	en=unknown command "connect login --golden-unknown-flag"	fr=commande inconnue "connect login --golden-unknown-flag"
-dispatch	connect logout	ran=false	restarter=false	err=cli.usageError
-usage	connect logout	ran=false	en=unknown command "connect logout --golden-unknown-flag"	fr=commande inconnue "connect logout --golden-unknown-flag"
+dispatch	connect login	ran=true	restarter=true	err=-
+usage	connect login	ran=false	en=connect login: unknown flag --golden-unknown-flag	fr=connect login : option inconnue --golden-unknown-flag
+dispatch	connect logout	ran=true	restarter=true	err=-
+usage	connect logout	ran=false	en=connect logout: unknown flag --golden-unknown-flag	fr=connect logout : option inconnue --golden-unknown-flag
 dispatch	connect status	ran=true	restarter=true	err=-
 usage	connect status	ran=false	en=connect status: unknown flag --golden-unknown-flag	fr=connect status : option inconnue --golden-unknown-flag
 dispatch	connection add	ran=true	restarter=true	err=-
@@ -1238,8 +1263,12 @@ dispatch	plugin add	ran=true	restarter=true	err=-
 usage	plugin add	ran=false	en=plugin add: unknown flag --golden-unknown-flag	fr=plugin add : option inconnue --golden-unknown-flag
 dispatch	plugin list	ran=true	restarter=true	err=-
 usage	plugin list	ran=false	en=plugin list: unknown flag --golden-unknown-flag	fr=plugin list : option inconnue --golden-unknown-flag
+dispatch	plugin pin	ran=true	restarter=true	err=-
+usage	plugin pin	ran=false	en=plugin pin: unknown flag --golden-unknown-flag	fr=plugin pin : option inconnue --golden-unknown-flag
 dispatch	plugin rm	ran=true	restarter=true	err=-
 usage	plugin rm	ran=false	en=plugin rm: unknown flag --golden-unknown-flag	fr=plugin rm : option inconnue --golden-unknown-flag
+dispatch	plugin unpin	ran=true	restarter=true	err=-
+usage	plugin unpin	ran=false	en=plugin unpin: unknown flag --golden-unknown-flag	fr=plugin unpin : option inconnue --golden-unknown-flag
 dispatch	project abbrev-clear	ran=false	restarter=false	err=cli.usageError
 usage	project abbrev-clear	ran=false	en=project abbrev-clear: unknown flag --golden-unknown-flag	fr=project abbrev-clear : option inconnue --golden-unknown-flag
 dispatch	project abbrev-set	ran=false	restarter=false	err=cli.usageError
@@ -1272,8 +1301,10 @@ dispatch	project show	ran=false	restarter=false	err=cli.usageError
 usage	project show	ran=false	en=project show: unknown flag --golden-unknown-flag	fr=project show : option inconnue --golden-unknown-flag
 dispatch	project visibility	ran=false	restarter=false	err=cli.usageError
 usage	project visibility	ran=false	en=project visibility: unknown flag --golden-unknown-flag	fr=project visibility : option inconnue --golden-unknown-flag
-dispatch	proxy	ran=false	restarter=false	err=cli.usageError
-usage	proxy	ran=false	en=unknown command "proxy --golden-unknown-flag"	fr=commande inconnue "proxy --golden-unknown-flag"
+dispatch	proxy command	ran=true	restarter=true	err=-
+usage	proxy command	ran=false	en=proxy command: unknown flag --golden-unknown-flag	fr=proxy command : option inconnue --golden-unknown-flag
+dispatch	proxy events	ran=true	restarter=true	err=-
+usage	proxy events	ran=false	en=proxy events: unknown flag --golden-unknown-flag	fr=proxy events : option inconnue --golden-unknown-flag
 dispatch	queue drop	ran=false	restarter=false	err=cli.usageError
 usage	queue drop	ran=false	en=queue drop: unknown flag --golden-unknown-flag	fr=queue drop : option inconnue --golden-unknown-flag
 dispatch	queue edit	ran=false	restarter=false	err=cli.usageError
@@ -1480,10 +1511,10 @@ dispatch	settings get	ran=true	restarter=true	err=-
 usage	settings get	ran=false	en=settings get: unknown flag --golden-unknown-flag	fr=settings get : option inconnue --golden-unknown-flag
 dispatch	settings set	ran=false	restarter=false	err=cli.usageError
 usage	settings set	ran=false	en=settings set: unknown flag --golden-unknown-flag	fr=settings set : option inconnue --golden-unknown-flag
-dispatch	setup	ran=false	restarter=false	err=cli.usageError
-usage	setup	ran=false	en=unknown command "setup --golden-unknown-flag"	fr=commande inconnue "setup --golden-unknown-flag"
 dispatch	setup check	ran=true	restarter=true	err=-
 usage	setup check	ran=false	en=setup check: unknown flag --golden-unknown-flag	fr=setup check : option inconnue --golden-unknown-flag
+dispatch	setup run	ran=true	restarter=true	err=-
+usage	setup run	ran=false	en=setup run: unknown flag --golden-unknown-flag	fr=setup run : option inconnue --golden-unknown-flag
 dispatch	setup screen	ran=true	restarter=true	err=-
 usage	setup screen	ran=false	en=setup screen: unknown flag --golden-unknown-flag	fr=setup screen : option inconnue --golden-unknown-flag
 dispatch	skill list	ran=true	restarter=true	err=-
@@ -1532,9 +1563,18 @@ dispatch	worktree list	ran=true	restarter=true	err=-
 usage	worktree list	ran=false	en=worktree list: unknown flag --golden-unknown-flag	fr=worktree list : option inconnue --golden-unknown-flag
 dispatch	worktree prune-merged	ran=false	restarter=false	err=cli.usageError
 usage	worktree prune-merged	ran=false	en=worktree prune-merged: unknown flag --golden-unknown-flag	fr=worktree prune-merged : option inconnue --golden-unknown-flag
-caller	account	session	ran=false	err=cli.renderedError
-caller	account	operator	ran=false	err=cli.renderedError
-caller	account	device	ran=false	err=host.localizedHostError
+caller	account add	session	ran=false	err=host.localizedHostError
+caller	account add	operator	ran=true	err=-
+caller	account add	device	ran=false	err=host.localizedHostError
+caller	account default	session	ran=false	err=host.localizedHostError
+caller	account default	operator	ran=true	err=-
+caller	account default	device	ran=false	err=host.localizedHostError
+caller	account list	session	ran=false	err=host.localizedHostError
+caller	account list	operator	ran=true	err=-
+caller	account list	device	ran=false	err=host.localizedHostError
+caller	account remove	session	ran=false	err=host.localizedHostError
+caller	account remove	operator	ran=true	err=-
+caller	account remove	device	ran=false	err=host.localizedHostError
 caller	agent create	session	ran=false	err=host.localizedHostError
 caller	agent create	operator	ran=false	err=cli.renderedError
 caller	agent create	device	ran=false	err=host.localizedHostError
@@ -1640,11 +1680,11 @@ caller	config set	device	ran=false	err=host.localizedHostError
 caller	config unset	session	ran=false	err=host.localizedHostError
 caller	config unset	operator	ran=false	err=cli.renderedError
 caller	config unset	device	ran=false	err=host.localizedHostError
-caller	connect login	session	ran=false	err=cli.renderedError
-caller	connect login	operator	ran=false	err=cli.renderedError
+caller	connect login	session	ran=false	err=host.localizedHostError
+caller	connect login	operator	ran=true	err=-
 caller	connect login	device	ran=false	err=host.localizedHostError
-caller	connect logout	session	ran=false	err=cli.renderedError
-caller	connect logout	operator	ran=false	err=cli.renderedError
+caller	connect logout	session	ran=false	err=host.localizedHostError
+caller	connect logout	operator	ran=true	err=-
 caller	connect logout	device	ran=false	err=host.localizedHostError
 caller	connect status	session	ran=true	err=-
 caller	connect status	operator	ran=true	err=-
@@ -1835,9 +1875,15 @@ caller	plugin add	device	ran=false	err=host.localizedHostError
 caller	plugin list	session	ran=true	err=-
 caller	plugin list	operator	ran=true	err=-
 caller	plugin list	device	ran=false	err=host.localizedHostError
+caller	plugin pin	session	ran=false	err=host.localizedHostError
+caller	plugin pin	operator	ran=true	err=-
+caller	plugin pin	device	ran=false	err=host.localizedHostError
 caller	plugin rm	session	ran=false	err=host.localizedHostError
 caller	plugin rm	operator	ran=true	err=-
 caller	plugin rm	device	ran=false	err=host.localizedHostError
+caller	plugin unpin	session	ran=false	err=host.localizedHostError
+caller	plugin unpin	operator	ran=true	err=-
+caller	plugin unpin	device	ran=false	err=host.localizedHostError
 caller	project abbrev-clear	session	ran=false	err=host.localizedHostError
 caller	project abbrev-clear	operator	ran=false	err=cli.renderedError
 caller	project abbrev-clear	device	ran=false	err=host.localizedHostError
@@ -1886,9 +1932,12 @@ caller	project show	device	ran=false	err=host.localizedHostError
 caller	project visibility	session	ran=false	err=host.localizedHostError
 caller	project visibility	operator	ran=false	err=cli.renderedError
 caller	project visibility	device	ran=false	err=host.localizedHostError
-caller	proxy	session	ran=false	err=cli.renderedError
-caller	proxy	operator	ran=false	err=cli.renderedError
-caller	proxy	device	ran=false	err=host.localizedHostError
+caller	proxy command	session	ran=false	err=host.localizedHostError
+caller	proxy command	operator	ran=true	err=-
+caller	proxy command	device	ran=false	err=host.localizedHostError
+caller	proxy events	session	ran=false	err=host.localizedHostError
+caller	proxy events	operator	ran=true	err=-
+caller	proxy events	device	ran=false	err=host.localizedHostError
 caller	queue drop	session	ran=false	err=host.localizedHostError
 caller	queue drop	operator	ran=false	err=cli.renderedError
 caller	queue drop	device	ran=false	err=host.localizedHostError
@@ -2198,12 +2247,12 @@ caller	settings get	device	ran=false	err=host.localizedHostError
 caller	settings set	session	ran=false	err=host.localizedHostError
 caller	settings set	operator	ran=false	err=cli.renderedError
 caller	settings set	device	ran=false	err=host.localizedHostError
-caller	setup	session	ran=false	err=cli.renderedError
-caller	setup	operator	ran=false	err=cli.renderedError
-caller	setup	device	ran=false	err=host.localizedHostError
 caller	setup check	session	ran=true	err=-
 caller	setup check	operator	ran=true	err=-
 caller	setup check	device	ran=false	err=host.localizedHostError
+caller	setup run	session	ran=false	err=host.localizedHostError
+caller	setup run	operator	ran=true	err=-
+caller	setup run	device	ran=false	err=host.localizedHostError
 caller	setup screen	session	ran=true	err=-
 caller	setup screen	operator	ran=true	err=-
 caller	setup screen	device	ran=false	err=host.localizedHostError
@@ -2276,8 +2325,14 @@ caller	worktree list	device	ran=false	err=host.localizedHostError
 caller	worktree prune-merged	session	ran=false	err=host.localizedHostError
 caller	worktree prune-merged	operator	ran=false	err=cli.renderedError
 caller	worktree prune-merged	device	ran=false	err=host.localizedHostError
-argv	account	json=false	
-argv	account	json=true	--json
+argv	account add	json=false	account add
+argv	account add	json=true	account add --json
+argv	account default	json=false	account default
+argv	account default	json=true	account default --json
+argv	account list	json=false	account list
+argv	account list	json=true	account list --json
+argv	account remove	json=false	account remove
+argv	account remove	json=true	account remove --json
 argv	agent create	json=false	agent create --name golden-value --soul golden-value --mcp golden-value --backend golden-value --cmd golden-value --host golden-value --tags golden-value
 argv	agent create	json=true	agent create --name golden-value --soul golden-value --mcp golden-value --backend golden-value --cmd golden-value --host golden-value --tags golden-value --json
 argv	agent delete	json=false	agent delete --name golden-value
@@ -2348,10 +2403,10 @@ argv	config set	json=false	config set --key golden-value --value golden-value
 argv	config set	json=true	config set --key golden-value --value golden-value --json
 argv	config unset	json=false	config unset --key golden-value
 argv	config unset	json=true	config unset --key golden-value --json
-argv	connect login	json=false	
-argv	connect login	json=true	--json
-argv	connect logout	json=false	
-argv	connect logout	json=true	--json
+argv	connect login	json=false	connect login --host golden-value --folders golden-value
+argv	connect login	json=true	connect login --host golden-value --folders golden-value --json
+argv	connect logout	json=false	connect logout --host golden-value
+argv	connect logout	json=true	connect logout --host golden-value --json
 argv	connect status	json=false	connect status
 argv	connect status	json=true	connect status --json
 argv	connection add	json=false	connection add --ref golden-value --owner golden-value --default golden-value --token golden-value --subscription golden-value
@@ -2474,12 +2529,16 @@ argv	person link	json=false	person link --id golden-value
 argv	person link	json=true	person link --id golden-value --json
 argv	person list	json=false	person list
 argv	person list	json=true	person list --json
-argv	plugin add	json=false	plugin add --module golden-value --no-build golden-value --no_build golden-value
-argv	plugin add	json=true	plugin add --module golden-value --no-build golden-value --no_build golden-value --json
-argv	plugin list	json=false	plugin list
-argv	plugin list	json=true	plugin list --json
-argv	plugin rm	json=false	plugin rm --module golden-value --no-build golden-value --no_build golden-value
-argv	plugin rm	json=true	plugin rm --module golden-value --no-build golden-value --no_build golden-value --json
+argv	plugin add	json=false	plugin add --module golden-value --no-build golden-value --host golden-value --yes golden-value
+argv	plugin add	json=true	plugin add --module golden-value --no-build golden-value --host golden-value --yes golden-value --json
+argv	plugin list	json=false	plugin list --host golden-value
+argv	plugin list	json=true	plugin list --host golden-value --json
+argv	plugin pin	json=false	plugin pin --module golden-value --host golden-value --yes golden-value
+argv	plugin pin	json=true	plugin pin --module golden-value --host golden-value --yes golden-value --json
+argv	plugin rm	json=false	plugin rm --module golden-value --no-build golden-value --host golden-value --yes golden-value
+argv	plugin rm	json=true	plugin rm --module golden-value --no-build golden-value --host golden-value --yes golden-value --json
+argv	plugin unpin	json=false	plugin unpin --module golden-value --host golden-value --yes golden-value
+argv	plugin unpin	json=true	plugin unpin --module golden-value --host golden-value --yes golden-value --json
 argv	project abbrev-clear	json=false	project abbrev-clear --project golden-value
 argv	project abbrev-clear	json=true	project abbrev-clear --project golden-value --json
 argv	project abbrev-set	json=false	project abbrev-set --project golden-value --abbrev golden-value
@@ -2512,8 +2571,10 @@ argv	project show	json=false	project show --name golden-value
 argv	project show	json=true	project show --name golden-value --json
 argv	project visibility	json=false	project visibility --project golden-value --visibility golden-value
 argv	project visibility	json=true	project visibility --project golden-value --visibility golden-value --json
-argv	proxy	json=false	
-argv	proxy	json=true	--json
+argv	proxy command	json=false	proxy command
+argv	proxy command	json=true	proxy command --json
+argv	proxy events	json=false	proxy events
+argv	proxy events	json=true	proxy events --json
 argv	queue drop	json=false	queue drop --name golden-value --id golden-value
 argv	queue drop	json=true	queue drop --name golden-value --id golden-value --json
 argv	queue edit	json=false	queue edit --name golden-value --id golden-value --text golden-value
@@ -2720,10 +2781,10 @@ argv	settings get	json=false	settings get --plugin golden-value
 argv	settings get	json=true	settings get --plugin golden-value --json
 argv	settings set	json=false	settings set --plugin golden-value --key golden-value --value golden-value
 argv	settings set	json=true	settings set --plugin golden-value --key golden-value --value golden-value --json
-argv	setup	json=false	
-argv	setup	json=true	--json
 argv	setup check	json=false	setup check --probe golden-value
 argv	setup check	json=true	setup check --probe golden-value --json
+argv	setup run	json=false	setup run --host golden-value --no-build golden-value --no-trial golden-value --list golden-value --yes golden-value --with golden-value --gateway golden-value --backend golden-value --memory golden-value --orchestrator golden-value --extractor golden-value --skills golden-value --compactor golden-value
+argv	setup run	json=true	setup run --host golden-value --no-build golden-value --no-trial golden-value --list golden-value --yes golden-value --with golden-value --gateway golden-value --backend golden-value --memory golden-value --orchestrator golden-value --extractor golden-value --skills golden-value --compactor golden-value --json
 argv	setup screen	json=false	setup screen
 argv	setup screen	json=true	setup screen --json
 argv	skill list	json=false	skill list --limit golden-value
@@ -2844,6 +2905,9 @@ shown	config get	key	masked=false	canary=true
 shown	config set	key	masked=false	canary=true
 shown	config set	value	masked=true	canary=false
 shown	config unset	key	masked=false	canary=true
+shown	connect login	host	masked=false	canary=true
+shown	connect login	folders	masked=false	canary=true
+shown	connect logout	host	masked=false	canary=true
 shown	connection add	ref	masked=false	canary=true
 shown	connection add	owner	masked=false	canary=true
 shown	connection add	default	masked=false	canary=true
@@ -2959,10 +3023,19 @@ shown	person add	id	masked=false	canary=true
 shown	person link	id	masked=false	canary=true
 shown	plugin add	module	masked=false	canary=true
 shown	plugin add	no-build	masked=false	canary=true
-shown	plugin add	no_build	masked=false	canary=true
+shown	plugin add	host	masked=false	canary=true
+shown	plugin add	yes	masked=false	canary=true
+shown	plugin list	host	masked=false	canary=true
+shown	plugin pin	module	masked=false	canary=true
+shown	plugin pin	host	masked=false	canary=true
+shown	plugin pin	yes	masked=false	canary=true
 shown	plugin rm	module	masked=false	canary=true
 shown	plugin rm	no-build	masked=false	canary=true
-shown	plugin rm	no_build	masked=false	canary=true
+shown	plugin rm	host	masked=false	canary=true
+shown	plugin rm	yes	masked=false	canary=true
+shown	plugin unpin	module	masked=false	canary=true
+shown	plugin unpin	host	masked=false	canary=true
+shown	plugin unpin	yes	masked=false	canary=true
 shown	project abbrev-clear	project	masked=false	canary=true
 shown	project abbrev-set	project	masked=false	canary=true
 shown	project abbrev-set	abbrev	masked=false	canary=true
@@ -3232,6 +3305,19 @@ shown	settings set	plugin	masked=false	canary=true
 shown	settings set	key	masked=false	canary=true
 shown	settings set	value	masked=true	canary=false
 shown	setup check	probe	masked=false	canary=true
+shown	setup run	host	masked=false	canary=true
+shown	setup run	no-build	masked=false	canary=true
+shown	setup run	no-trial	masked=false	canary=true
+shown	setup run	list	masked=false	canary=true
+shown	setup run	yes	masked=false	canary=true
+shown	setup run	with	masked=false	canary=true
+shown	setup run	gateway	masked=false	canary=true
+shown	setup run	backend	masked=false	canary=true
+shown	setup run	memory	masked=false	canary=true
+shown	setup run	orchestrator	masked=false	canary=true
+shown	setup run	extractor	masked=false	canary=true
+shown	setup run	skills	masked=false	canary=true
+shown	setup run	compactor	masked=false	canary=true
 shown	skill list	limit	masked=false	canary=true
 shown	ui apps delete	id	masked=false	canary=true
 shown	ui apps delete	if-revision	masked=false	canary=true
@@ -3262,7 +3348,6 @@ shown	worktree delete-branch	branch	masked=false	canary=true
 shown	worktree prune-merged	project	masked=false	canary=true
 shown	worktree prune-merged	repo	masked=false	canary=true
 shown	worktree prune-merged	confirm	masked=false	canary=true
-missing	account	en=unknown command "account"	fr=commande inconnue "account"
 missing	agent create	en=agent create: missing required --name	fr=agent create : --name est obligatoire
 novalue	agent create	name	en=agent create: flag --name needs a value	fr=agent create : l'option --name attend une valeur
 missing	agent delete	en=agent delete: missing required --name	fr=agent delete : --name est obligatoire
@@ -3342,8 +3427,9 @@ novalue	config set	key	en=config set: flag --key needs a value	fr=config set : l
 novalue	config set	value	en=config set: flag --value needs a value	fr=config set : l'option --value attend une valeur
 missing	config unset	en=config unset: missing required --key	fr=config unset : --key est obligatoire
 novalue	config unset	key	en=config unset: flag --key needs a value	fr=config unset : l'option --key attend une valeur
-missing	connect login	en=unknown command "connect login"	fr=commande inconnue "connect login"
-missing	connect logout	en=unknown command "connect logout"	fr=commande inconnue "connect logout"
+novalue	connect login	host	en=connect login: flag --host needs a value	fr=connect login : l'option --host attend une valeur
+novalue	connect login	folders	en=connect login: flag --folders needs a value	fr=connect login : l'option --folders attend une valeur
+novalue	connect logout	host	en=connect logout: flag --host needs a value	fr=connect logout : l'option --host attend une valeur
 novalue	connection add	ref	en=connection add: flag --ref needs a value	fr=connection add : l'option --ref attend une valeur
 novalue	connection add	owner	en=connection add: flag --owner needs a value	fr=connection add : l'option --owner attend une valeur
 novalue	connection default	ref	en=connection default: flag --ref needs a value	fr=connection default : l'option --ref attend une valeur
@@ -3448,7 +3534,14 @@ novalue	org invite	role	en=org invite: flag --role needs a value	fr=org invite :
 novalue	person add	id	en=person add: flag --id needs a value	fr=person add : l'option --id attend une valeur
 novalue	person link	id	en=person link: flag --id needs a value	fr=person link : l'option --id attend une valeur
 novalue	plugin add	module	en=plugin add: flag --module needs a value	fr=plugin add : l'option --module attend une valeur
+novalue	plugin add	host	en=plugin add: flag --host needs a value	fr=plugin add : l'option --host attend une valeur
+novalue	plugin list	host	en=plugin list: flag --host needs a value	fr=plugin list : l'option --host attend une valeur
+novalue	plugin pin	module	en=plugin pin: flag --module needs a value	fr=plugin pin : l'option --module attend une valeur
+novalue	plugin pin	host	en=plugin pin: flag --host needs a value	fr=plugin pin : l'option --host attend une valeur
 novalue	plugin rm	module	en=plugin rm: flag --module needs a value	fr=plugin rm : l'option --module attend une valeur
+novalue	plugin rm	host	en=plugin rm: flag --host needs a value	fr=plugin rm : l'option --host attend une valeur
+novalue	plugin unpin	module	en=plugin unpin: flag --module needs a value	fr=plugin unpin : l'option --module attend une valeur
+novalue	plugin unpin	host	en=plugin unpin: flag --host needs a value	fr=plugin unpin : l'option --host attend une valeur
 missing	project abbrev-clear	en=project abbrev-clear: missing required --project	fr=project abbrev-clear : --project est obligatoire
 novalue	project abbrev-clear	project	en=project abbrev-clear: flag --project needs a value	fr=project abbrev-clear : l'option --project attend une valeur
 missing	project abbrev-set	en=project abbrev-set: missing required --project	fr=project abbrev-set : --project est obligatoire
@@ -3489,7 +3582,6 @@ novalue	project show	name	en=project show: flag --name needs a value	fr=project 
 missing	project visibility	en=project visibility: missing required --project	fr=project visibility : --project est obligatoire
 novalue	project visibility	project	en=project visibility: flag --project needs a value	fr=project visibility : l'option --project attend une valeur
 novalue	project visibility	visibility	en=project visibility: flag --visibility needs a value	fr=project visibility : l'option --visibility attend une valeur
-missing	proxy	en=unknown command "proxy"	fr=commande inconnue "proxy"
 missing	queue drop	en=queue drop: missing required --name	fr=queue drop : --name est obligatoire
 novalue	queue drop	name	en=queue drop: flag --name needs a value	fr=queue drop : l'option --name attend une valeur
 novalue	queue drop	id	en=queue drop: flag --id needs a value	fr=queue drop : l'option --id attend une valeur
@@ -3741,7 +3833,15 @@ novalue	settings get	plugin	en=settings get: flag --plugin needs a value	fr=sett
 missing	settings set	en=settings set: missing required --plugin	fr=settings set : --plugin est obligatoire
 novalue	settings set	plugin	en=settings set: flag --plugin needs a value	fr=settings set : l'option --plugin attend une valeur
 novalue	settings set	key	en=settings set: flag --key needs a value	fr=settings set : l'option --key attend une valeur
-missing	setup	en=unknown command "setup"	fr=commande inconnue "setup"
+novalue	setup run	host	en=setup run: flag --host needs a value	fr=setup run : l'option --host attend une valeur
+novalue	setup run	with	en=setup run: flag --with needs a value	fr=setup run : l'option --with attend une valeur
+novalue	setup run	gateway	en=setup run: flag --gateway needs a value	fr=setup run : l'option --gateway attend une valeur
+novalue	setup run	backend	en=setup run: flag --backend needs a value	fr=setup run : l'option --backend attend une valeur
+novalue	setup run	memory	en=setup run: flag --memory needs a value	fr=setup run : l'option --memory attend une valeur
+novalue	setup run	orchestrator	en=setup run: flag --orchestrator needs a value	fr=setup run : l'option --orchestrator attend une valeur
+novalue	setup run	extractor	en=setup run: flag --extractor needs a value	fr=setup run : l'option --extractor attend une valeur
+novalue	setup run	skills	en=setup run: flag --skills needs a value	fr=setup run : l'option --skills attend une valeur
+novalue	setup run	compactor	en=setup run: flag --compactor needs a value	fr=setup run : l'option --compactor attend une valeur
 missing	ui apps delete	en=ui apps delete: missing required --id	fr=ui apps delete : --id est obligatoire
 novalue	ui apps delete	id	en=ui apps delete: flag --id needs a value	fr=ui apps delete : l'option --id attend une valeur
 novalue	ui apps delete	if-revision	en=ui apps delete: flag --if-revision needs a value	fr=ui apps delete : l'option --if-revision attend une valeur
@@ -3860,6 +3960,10 @@ refusal	cli.host.fault.human_answer_role	access.refusal.generic	en	herrscher: th
 refusal	cli.host.fault.human_answer_role	access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
 refusal	cli.host.fault.role_needs_local	access.refusal.generic	en	herrscher: this identity has no access to this session: ask the operator	err=-
 refusal	cli.host.fault.role_needs_local	access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
+help	en	  account add: add an account of a vendor and log it in
+help	en	  account default: make an account the default one of its vendor
+help	en	  account list: list the accounts of each vendor, their login state and the default one
+help	en	  account remove: remove an account of a vendor
 help	en	  agent create --name <name> [--soul] [--mcp] [--backend] [--cmd] [--host] [--tags]: create a durable companion agent (persona + MCP + zero-prompt settings)
 help	en	  agent delete --name <name>: delete an agent and its home; refused while the agent has bot tokens
 help	en	  agent list: list durable companion agents (--json for the catalog)
@@ -3894,6 +3998,8 @@ help	en	  commands: list every command this daemon dispatches, with its params
 help	en	  config get [--key <key>]: print config.json, or the value at one dotted key
 help	en	  config set --key <key> --value <value>: set one dotted key of config.json, checked as the daemon reads it
 help	en	  config unset --key <key>: remove one dotted key of config.json
+help	en	  connect login [--host <host>] [--folders <folders>]: sign in to a forge of the host, with --host and --folders
+help	en	  connect logout [--host <host>]: remove the forge connection of the host and revoke its token when the forge allows it
 help	en	  connect status: show the forge connections of the host and where each token comes from
 help	en	  connection add [--ref <ref>] [--owner <owner>] [--default] [--token] [--subscription]: declare a connection of a vendor type for an owner, such as `connection add vendor:work --owner sam`; its name defaults to the owner, and --default makes it the default of its owner and type
 help	en	  connection default [--ref <ref>]: make a connection the default of its type
@@ -3954,9 +4060,11 @@ help	en	  org usage [--member] [--range]: show the calls and spend of an organis
 help	en	  person add [--id <id>]: add a person, a second human the daemon names
 help	en	  person link [--id <id>]: link identities to a person, so the sessions and approvals of those identities are that person's
 help	en	  person list: list the people the daemon knows and the identities each holds
-help	en	  plugin add [--module <module>] [--no-build] [--no_build]: add a module and rebuild the binary from source
-help	en	  plugin list: list the modules compiled into the binary, with their versions
-help	en	  plugin rm [--module <module>] [--no-build] [--no_build]: remove a module and rebuild the binary from source
+help	en	  plugin add [--module <module>] [--no-build] [--host <host>] [--yes]: add a module and rebuild the binary from source
+help	en	  plugin list [--host <host>]: list the modules compiled into the binary, with their versions
+help	en	  plugin pin [--module <module>] [--host <host>] [--yes]: pin a module of the host to a version and rebuild the binary from source
+help	en	  plugin rm [--module <module>] [--no-build] [--host <host>] [--yes]: remove a module and rebuild the binary from source
+help	en	  plugin unpin [--module <module>] [--host <host>] [--yes]: release the pin of a module and rebuild the binary from source
 help	en	  project abbrev-clear --project <project>: clear the abbreviation of a project
 help	en	  project abbrev-set --project <project> --abbrev <abbrev>: set the short abbreviation of a project, one to three ASCII letters, stored in uppercase
 help	en	  project add --project <project> --member <member> --role <role>: add a person or an organisation to a project with a role
@@ -3973,6 +4081,8 @@ help	en	  project repo-remove --project <project> --repo <repo>: remove a reposi
 help	en	  project role --project <project> --member <member> --role <role>: change the role of a member of a project
 help	en	  project show --name <name>: show a project and its repositories
 help	en	  project visibility --project <project> --visibility <visibility>: set who may see a project beyond its members
+help	en	  proxy command: the operator command socket of the daemon, one request line and one answer, for a route over ssh
+help	en	  proxy events: the events socket of the daemon, a stream of NDJSON lines, for a route over ssh
 help	en	  queue drop --name <name> --id <id>: remove a message still waiting in the queue of a session, before its turn takes it
 help	en	  queue edit --name <name> --id <id> --text <text>: replace the text of a message still waiting in the queue of a session, before its turn takes it
 help	en	  queue list --name <name>: list the messages waiting in the queue of a session, with their identifiers
@@ -4077,6 +4187,7 @@ help	en	  settings describe [--plugin <plugin>]: print the settings a plugin dec
 help	en	  settings get [--plugin <plugin>]: print the current value of each setting of a plugin, as JSON; a secret only says whether it is set
 help	en	  settings set --plugin <plugin> --key <key> [--value]: write one setting of a plugin, checked against its declaration; an empty value clears it, and the plugin reads it at its next start
 help	en	  setup check [--probe]: report each section of the setup as ok, warning, bad or off, without changing anything
+help	en	  setup run [--host <host>] [--no-build] [--no-trial] [--list] [--yes] [--with <with>] [--gateway <gateway>] [--backend <backend>] [--memory <memory>] [--orchestrator <orchestrator>] [--extractor <extractor>] [--skills <skills>] [--compactor <compactor>]: configure the host, or one section of it, with flags or the wizard
 help	en	  setup screen: describe the setup screen of a plugin as JSON: its modes, fields, login command and whether it is configured, never a secret value
 help	en	  skill list [--limit]: list the skills agents wrote for themselves, with their state, approval and last use
 help	en	  ui apps delete --id <id> [--if-revision <if-revision>]: delete an app of the person
@@ -4100,6 +4211,10 @@ help	en	  worktree branches --project <project> [--repo]: list the branches of a
 help	en	  worktree delete-branch --project <project> [--repo] --branch <branch>: delete a local branch already merged into the base, refused when it is checked out in a worktree or not merged
 help	en	  worktree list: list the worktrees herrscher manages with their session, branch, base, head, uncommitted changes and merge state
 help	en	  worktree prune-merged --project <project> [--repo] [--confirm <confirm>]: delete the local branches already merged into the base, after confirmation with the fingerprint of the list
+help	fr	  account add: ajouter un compte à un fournisseur et le connecter
+help	fr	  account default: faire d'un compte le compte par défaut de son fournisseur
+help	fr	  account list: lister les comptes de chaque fournisseur, leur état de connexion et le compte par défaut
+help	fr	  account remove: retirer un compte d'un fournisseur
 help	fr	  agent create --name <name> [--soul] [--mcp] [--backend] [--cmd] [--host] [--tags]: créer un agent compagnon durable (persona + MCP + réglages sans invite)
 help	fr	  agent delete --name <name>: supprimer un agent et son dossier ; refusé tant que l'agent a des jetons de bot
 help	fr	  agent list: lister les agents compagnons durables (--json pour le catalogue)
@@ -4134,6 +4249,8 @@ help	fr	  commands: lister toutes les commandes que ce démon route, avec leurs 
 help	fr	  config get [--key <key>]: afficher config.json, ou la valeur d'une clé pointée
 help	fr	  config set --key <key> --value <value>: régler une clé pointée de config.json, vérifiée comme le démon la lit
 help	fr	  config unset --key <key>: retirer une clé pointée de config.json
+help	fr	  connect login [--host <host>] [--folders <folders>]: se connecter à une forge de l'hôte, avec --host et --folders
+help	fr	  connect logout [--host <host>]: retirer la connexion forge de l'hôte et révoquer son jeton quand la forge le permet
 help	fr	  connect status: afficher les connexions forge de l'hôte et l'origine de chaque jeton
 help	fr	  connection add [--ref <ref>] [--owner <owner>] [--default] [--token] [--subscription]: déclarer une connexion d’un type fournisseur pour un propriétaire, par exemple `connection add fournisseur:travail --owner sam` ; son nom vaut le propriétaire par défaut, et --default en fait le défaut de son propriétaire et de son type
 help	fr	  connection default [--ref <ref>]: faire de cette connexion celle par défaut de son type
@@ -4194,9 +4311,11 @@ help	fr	  org usage [--member] [--range]: afficher les appels et la dépense des
 help	fr	  person add [--id <id>]: ajoute une personne, un second humain que le démon nomme
 help	fr	  person link [--id <id>]: lie des identités à une personne, leurs sessions et approbations deviennent celles de cette personne
 help	fr	  person list: liste les personnes connues du démon et les identités de chacune
-help	fr	  plugin add [--module <module>] [--no-build] [--no_build]: ajouter un module et recompiler le binaire depuis les sources
-help	fr	  plugin list: lister les modules compilés dans le binaire, avec leurs versions
-help	fr	  plugin rm [--module <module>] [--no-build] [--no_build]: retirer un module et recompiler le binaire depuis les sources
+help	fr	  plugin add [--module <module>] [--no-build] [--host <host>] [--yes]: ajouter un module et recompiler le binaire depuis les sources
+help	fr	  plugin list [--host <host>]: lister les modules compilés dans le binaire, avec leurs versions
+help	fr	  plugin pin [--module <module>] [--host <host>] [--yes]: épingler un module de l'hôte sur une version et recompiler le binaire depuis les sources
+help	fr	  plugin rm [--module <module>] [--no-build] [--host <host>] [--yes]: retirer un module et recompiler le binaire depuis les sources
+help	fr	  plugin unpin [--module <module>] [--host <host>] [--yes]: lever l'épingle d'un module et recompiler le binaire depuis les sources
 help	fr	  project abbrev-clear --project <project>: effacer l'abréviation d'un projet
 help	fr	  project abbrev-set --project <project> --abbrev <abbrev>: régler l'abréviation courte d'un projet, d'une à trois lettres ASCII, mises en majuscules
 help	fr	  project add --project <project> --member <member> --role <role>: ajouter une personne ou une organisation à un projet, avec un rôle
@@ -4213,6 +4332,8 @@ help	fr	  project repo-remove --project <project> --repo <repo>: retirer un dép
 help	fr	  project role --project <project> --member <member> --role <role>: changer le rôle d'un membre d'un projet
 help	fr	  project show --name <name>: afficher un projet et ses dépôts
 help	fr	  project visibility --project <project> --visibility <visibility>: régler qui peut voir un projet au-delà de ses membres
+help	fr	  proxy command: le socket de commande opérateur du démon, une ligne de requête et une réponse, pour une route sur ssh
+help	fr	  proxy events: le socket d’événements du démon, un flux de lignes NDJSON, pour une route sur ssh
 help	fr	  queue drop --name <name> --id <id>: retirer un message encore en attente dans la file d'une session, avant que son tour le prenne
 help	fr	  queue edit --name <name> --id <id> --text <text>: remplacer le texte d'un message encore en attente dans la file d'une session, avant que son tour le prenne
 help	fr	  queue list --name <name>: lister les messages en attente dans la file d'une session, avec leurs identifiants
@@ -4317,6 +4438,7 @@ help	fr	  settings describe [--plugin <plugin>]: afficher les réglages déclar�
 help	fr	  settings get [--plugin <plugin>]: afficher la valeur courante de chaque réglage d'un plugin, en JSON ; un secret dit seulement s'il est posé
 help	fr	  settings set --plugin <plugin> --key <key> [--value]: écrire un réglage d'un plugin, vérifié contre sa déclaration ; une valeur vide l'efface, et le plugin le lit à son prochain démarrage
 help	fr	  setup check [--probe]: donner l'état de chaque section de la configuration (ok, warning, bad ou off), sans rien changer
+help	fr	  setup run [--host <host>] [--no-build] [--no-trial] [--list] [--yes] [--with <with>] [--gateway <gateway>] [--backend <backend>] [--memory <memory>] [--orchestrator <orchestrator>] [--extractor <extractor>] [--skills <skills>] [--compactor <compactor>]: configurer l'hôte, ou une de ses sections, par options ou par l'assistant
 help	fr	  setup screen: décrire en JSON l'écran de configuration d'un plugin : ses modes, ses champs, la commande de connexion et s'il est configuré, jamais une valeur secrète
 help	fr	  skill list [--limit]: lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage
 help	fr	  ui apps delete --id <id> [--if-revision <if-revision>]: supprime une app de la personne
@@ -4340,6 +4462,10 @@ help	fr	  worktree branches --project <project> [--repo]: liste les branches du 
 help	fr	  worktree delete-branch --project <project> [--repo] --branch <branch>: supprime une branche locale déjà fusionnée dans la base, refusé si elle est extraite dans un worktree ou non fusionnée
 help	fr	  worktree list: liste les worktrees gérés par herrscher, avec leur session, branche, base, tête, modifications non commitées et état de fusion
 help	fr	  worktree prune-merged --project <project> [--repo] [--confirm <confirm>]: supprime les branches locales déjà fusionnées dans la base, après confirmation par l'empreinte de la liste
+specs-json	en	[{"path":["account","add"],"help":"add an account of a vendor and log it in","effect":"admin","bound":3600000000000}]
+specs-json	en	[{"path":["account","default"],"help":"make an account the default one of its vendor","effect":"admin","bound":60000000000}]
+specs-json	en	[{"path":["account","list"],"help":"list the accounts of each vendor, their login state and the default one","effect":"admin","bound":60000000000}]
+specs-json	en	[{"path":["account","remove"],"help":"remove an account of a vendor","effect":"admin","bound":3600000000000}]
 specs-json	en	[{"path":["agent","create"],"help":"create a durable companion agent (persona + MCP + zero-prompt settings)","params":[{"name":"name","help":"agent name (slugified to a safe slug)","required":true,"value":true,"shown":"plain"},{"name":"soul","help":"persona text written to SOUL.md (given to the backend as its instructions)","shown":"plain"},{"name":"mcp","help":"removed, register the server with mcp add","shown":"secret"},{"name":"backend","help":"agent backend vendor, one of the installed backends","shown":"plain"},{"name":"cmd","help":"default invocation carrying the model, e.g. 'COMMAND --model MODEL'","shown":"command"},{"name":"host","help":"default host this agent's sessions run on (see `host list`)","shown":"plain"},{"name":"tags","help":"space/comma-separated capability tokens (e.g. role:reviewer luau)","shown":"plain"}],"effect":"write","access":{"Resource":"agent","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["agent","delete"],"help":"delete an agent and its home; refused while the agent has bot tokens","params":[{"name":"name","help":"the agent name","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"agent","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["agent","list"],"help":"list durable companion agents (--json for the catalog)","effect":"read","tool":true,"bound":60000000000}]
@@ -4374,6 +4500,8 @@ specs-json	en	[{"path":["commands"],"help":"list every command this daemon dispa
 specs-json	en	[{"path":["config","get"],"help":"print config.json, or the value at one dotted key","params":[{"name":"key","help":"dotted key, such as telemetry.enabled; empty prints the whole file","value":true,"shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	en	[{"path":["config","set"],"help":"set one dotted key of config.json, checked as the daemon reads it","params":[{"name":"key","help":"dotted key, such as compactAt or skills.enabled","required":true,"value":true,"shown":"plain"},{"name":"value","help":"the value, as JSON (80, true, [\"a\"]) or as plain text","required":true,"value":true,"shown":"secret"}],"effect":"admin","access":{"Resource":"config","Level":"administrer"},"bound":60000000000}]
 specs-json	en	[{"path":["config","unset"],"help":"remove one dotted key of config.json","params":[{"name":"key","help":"dotted key to remove","required":true,"value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"config","Level":"administrer"},"bound":60000000000}]
+specs-json	en	[{"path":["connect","login"],"help":"sign in to a forge of the host, with --host and --folders","params":[{"name":"host","help":"the forge host to use instead of the default one","value":true,"shown":"plain"},{"name":"folders","help":"the folders to grant the forge connection, as a comma-separated list","value":true,"shown":"plain"}],"effect":"write","bound":3600000000000}]
+specs-json	en	[{"path":["connect","logout"],"help":"remove the forge connection of the host and revoke its token when the forge allows it","params":[{"name":"host","help":"the forge host to use instead of the default one","value":true,"shown":"plain"}],"effect":"write","bound":60000000000}]
 specs-json	en	[{"path":["connect","status"],"help":"show the forge connections of the host and where each token comes from","effect":"read","bound":120000000000}]
 specs-json	en	[{"path":["connection","add"],"help":"declare a connection of a vendor type for an owner, such as `connection add vendor:work --owner sam`; its name defaults to the owner, and --default makes it the default of its owner and type","params":[{"name":"ref","help":"the connection as type:name, such as vendor:work, as `herrscher connection list` shows it","value":true,"shown":"plain"},{"name":"owner","help":"the person the connection belongs to; the local person when it is left out","value":true,"shown":"plain"},{"name":"default","help":"make the new connection the default of its owner and type","shown":"plain"},{"name":"token","help":"read the backend's token from a hidden prompt and store it in the vault, never on the command line","shown":"plain"},{"name":"subscription","help":"declare the connection as a subscription login: its usage is valued at API price and counts toward the caps only when subscriptions are counted","shown":"plain"}],"effect":"write","access":{"Resource":"connection","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["connection","default"],"help":"make a connection the default of its type","params":[{"name":"ref","help":"the connection as type:name, such as vendor:work, as `herrscher connection list` shows it","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"connection","Level":"écrire"},"bound":60000000000}]
@@ -4434,9 +4562,11 @@ specs-json	en	[{"path":["org","usage"],"help":"show the calls and spend of an or
 specs-json	en	[{"path":["person","add"],"help":"add a person, a second human the daemon names","params":[{"name":"id","help":"the person's identifier, without spaces, such as sam","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"person","Level":"administrer"},"bound":60000000000}]
 specs-json	en	[{"path":["person","link"],"help":"link identities to a person, so the sessions and approvals of those identities are that person's","params":[{"name":"id","help":"the person's identifier, without spaces, such as sam","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"person","Level":"administrer"},"bound":60000000000}]
 specs-json	en	[{"path":["person","list"],"help":"list the people the daemon knows and the identities each holds","effect":"read","bound":60000000000}]
-specs-json	en	[{"path":["plugin","add"],"help":"add a module and rebuild the binary from source","params":[{"name":"module","help":"the module path, optionally with @version","value":true,"shown":"plain"},{"name":"no-build","help":"edit the module list without rebuilding","shown":"plain"},{"name":"no_build","help":"edit the module list without rebuilding","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":900000000000}]
-specs-json	en	[{"path":["plugin","list"],"help":"list the modules compiled into the binary, with their versions","effect":"read","bound":120000000000}]
-specs-json	en	[{"path":["plugin","rm"],"help":"remove a module and rebuild the binary from source","params":[{"name":"module","help":"the module path, optionally with @version","value":true,"shown":"plain"},{"name":"no-build","help":"edit the module list without rebuilding","shown":"plain"},{"name":"no_build","help":"edit the module list without rebuilding","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":900000000000}]
+specs-json	en	[{"path":["plugin","add"],"help":"add a module and rebuild the binary from source","params":[{"name":"module","help":"the module path, optionally with @version","value":true,"shown":"plain"},{"name":"no-build","help":"edit the module list without rebuilding","shown":"plain"},{"name":"host","help":"path to the host module","value":true,"shown":"plain"},{"name":"yes","help":"answer both confirmations without asking","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":900000000000}]
+specs-json	en	[{"path":["plugin","list"],"help":"list the modules compiled into the binary, with their versions","params":[{"name":"host","help":"path to the host module","value":true,"shown":"plain"}],"effect":"read","bound":120000000000}]
+specs-json	en	[{"path":["plugin","pin"],"help":"pin a module of the host to a version and rebuild the binary from source","params":[{"name":"module","help":"the module path, optionally with @version","value":true,"shown":"plain"},{"name":"host","help":"path to the host module","value":true,"shown":"plain"},{"name":"yes","help":"answer both confirmations without asking","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":60000000000}]
+specs-json	en	[{"path":["plugin","rm"],"help":"remove a module and rebuild the binary from source","params":[{"name":"module","help":"the module path, optionally with @version","value":true,"shown":"plain"},{"name":"no-build","help":"edit the module list without rebuilding","shown":"plain"},{"name":"host","help":"path to the host module","value":true,"shown":"plain"},{"name":"yes","help":"answer both confirmations without asking","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":900000000000}]
+specs-json	en	[{"path":["plugin","unpin"],"help":"release the pin of a module and rebuild the binary from source","params":[{"name":"module","help":"the module path, optionally with @version","value":true,"shown":"plain"},{"name":"host","help":"path to the host module","value":true,"shown":"plain"},{"name":"yes","help":"answer both confirmations without asking","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":60000000000}]
 specs-json	en	[{"path":["project","abbrev-clear"],"help":"clear the abbreviation of a project","params":[{"name":"project","help":"the project that holds the repository","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"project","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["project","abbrev-set"],"help":"set the short abbreviation of a project, one to three ASCII letters, stored in uppercase","params":[{"name":"project","help":"the project that holds the repository","required":true,"value":true,"shown":"plain"},{"name":"abbrev","help":"one to three ASCII letters, such as HR or hr","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"project","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["project","add"],"help":"add a person or an organisation to a project with a role","params":[{"name":"project","help":"the project that holds the repository","required":true,"value":true,"shown":"plain"},{"name":"member","help":"the person, or the organisation written org:NAME","required":true,"value":true,"shown":"plain"},{"name":"role","help":"one of: admin, write, read","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"project","Level":"écrire"},"bound":60000000000}]
@@ -4453,6 +4583,8 @@ specs-json	en	[{"path":["project","repo-remove"],"help":"remove a repository fro
 specs-json	en	[{"path":["project","role"],"help":"change the role of a member of a project","params":[{"name":"project","help":"the project that holds the repository","required":true,"value":true,"shown":"plain"},{"name":"member","help":"the person, or the organisation written org:NAME","required":true,"value":true,"shown":"plain"},{"name":"role","help":"one of: admin, write, read","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"project","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["project","show"],"help":"show a project and its repositories","params":[{"name":"name","help":"the project's name","required":true,"value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["project","visibility"],"help":"set who may see a project beyond its members","params":[{"name":"project","help":"the project that holds the repository","required":true,"value":true,"shown":"plain"},{"name":"visibility","help":"one of: private, project, org, public","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"project","Level":"écrire"},"bound":60000000000}]
+specs-json	en	[{"path":["proxy","command"],"help":"the operator command socket of the daemon, one request line and one answer, for a route over ssh","effect":"admin","bound":3600000000000}]
+specs-json	en	[{"path":["proxy","events"],"help":"the events socket of the daemon, a stream of NDJSON lines, for a route over ssh","effect":"read","bound":3600000000000}]
 specs-json	en	[{"path":["queue","drop"],"help":"remove a message still waiting in the queue of a session, before its turn takes it","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"},{"name":"id","help":"identifier of the queued message, as queue list shows it","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"session","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["queue","edit"],"help":"replace the text of a message still waiting in the queue of a session, before its turn takes it","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"},{"name":"id","help":"identifier of the queued message, as queue list shows it","required":true,"value":true,"shown":"plain"},{"name":"text","help":"new text of the queued message","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"session","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["queue","list"],"help":"list the messages waiting in the queue of a session, with their identifiers","params":[{"name":"name","help":"session name","required":true,"value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
@@ -4557,6 +4689,7 @@ specs-json	en	[{"path":["settings","describe"],"help":"print the settings a plug
 specs-json	en	[{"path":["settings","get"],"help":"print the current value of each setting of a plugin, as JSON; a secret only says whether it is set","params":[{"name":"plugin","help":"the kind of the plugin whose settings are meant","value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["settings","set"],"help":"write one setting of a plugin, checked against its declaration; an empty value clears it, and the plugin reads it at its next start","params":[{"name":"plugin","help":"the kind of the plugin whose settings are meant","required":true,"value":true,"shown":"plain"},{"name":"key","help":"the key of the setting, as settings describe shows it","required":true,"value":true,"shown":"plain"},{"name":"value","help":"the value to keep, checked against the kind of the setting; a secret goes to the vault and never comes back to a client","shown":"secret"}],"effect":"admin","access":{"Resource":"settings","Level":"administrer"},"bound":60000000000}]
 specs-json	en	[{"path":["setup","check"],"help":"report each section of the setup as ok, warning, bad or off, without changing anything","params":[{"name":"probe","help":"also check each account against its service (no sign-in is opened)","shown":"plain"}],"effect":"read","bound":120000000000}]
+specs-json	en	[{"path":["setup","run"],"help":"configure the host, or one section of it, with flags or the wizard","params":[{"name":"host","help":"path to the host module","value":true,"shown":"plain"},{"name":"no-build","help":"write plugins.go but skip go get/build","shown":"plain"},{"name":"no-trial","help":"skip the short prompt sent to the chosen backend at the end","shown":"plain"},{"name":"list","help":"list the module catalog() and exit","shown":"plain"},{"name":"yes","help":"skip the interactive wizard; use flags/defaults","shown":"plain"},{"name":"with","help":"pin extra module paths verbatim, comma-separated","value":true,"shown":"plain"},{"name":"gateway","help":"the module kind of this category, or none","value":true,"shown":"plain"},{"name":"backend","help":"the module kind of this category, or none","value":true,"shown":"plain"},{"name":"memory","help":"the module kind of this category, or none","value":true,"shown":"plain"},{"name":"orchestrator","help":"the module kind of this category, or none","value":true,"shown":"plain"},{"name":"extractor","help":"the module kind of this category, or none","value":true,"shown":"plain"},{"name":"skills","help":"the module kind of this category, or none","value":true,"shown":"plain"},{"name":"compactor","help":"the module kind of this category, or none","value":true,"shown":"plain"}],"effect":"admin","bound":3600000000000}]
 specs-json	en	[{"path":["setup","screen"],"help":"describe the setup screen of a plugin as JSON: its modes, fields, login command and whether it is configured, never a secret value","effect":"read","bound":120000000000}]
 specs-json	en	[{"path":["skill","list"],"help":"list the skills agents wrote for themselves, with their state, approval and last use","params":[{"name":"limit","help":"max rows (default 50)","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	en	[{"path":["ui","apps","delete"],"help":"delete an app of the person","params":[{"name":"id","help":"The app identifier: 1 to 48 lowercase letters, digits and hyphens, not starting or ending with a hyphen","required":true,"value":true,"shown":"plain"},{"name":"if-revision","help":"save only if the stored profile still has this revision, the one ui prefs get printed","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"ui","Level":"écrire"},"bound":60000000000}]
@@ -4580,6 +4713,10 @@ specs-json	en	[{"path":["worktree","branches"],"help":"list the branches of a wo
 specs-json	en	[{"path":["worktree","delete-branch"],"help":"delete a local branch already merged into the base, refused when it is checked out in a worktree or not merged","params":[{"name":"project","help":"workspace project name","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"workspace repository name, by default the repository of the project","shown":"plain"},{"name":"branch","help":"name of the local branch to delete","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"dossier","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["worktree","list"],"help":"list the worktrees herrscher manages with their session, branch, base, head, uncommitted changes and merge state","effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["worktree","prune-merged"],"help":"delete the local branches already merged into the base, after confirmation with the fingerprint of the list","params":[{"name":"project","help":"workspace project name","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"workspace repository name, by default the repository of the project","shown":"plain"},{"name":"confirm","help":"fingerprint of the list of branches to delete, as printed without this flag","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"dossier","Level":"administrer"},"bound":60000000000}]
+specs-json	fr	[{"path":["account","add"],"help":"ajouter un compte à un fournisseur et le connecter","effect":"admin","bound":3600000000000}]
+specs-json	fr	[{"path":["account","default"],"help":"faire d'un compte le compte par défaut de son fournisseur","effect":"admin","bound":60000000000}]
+specs-json	fr	[{"path":["account","list"],"help":"lister les comptes de chaque fournisseur, leur état de connexion et le compte par défaut","effect":"admin","bound":60000000000}]
+specs-json	fr	[{"path":["account","remove"],"help":"retirer un compte d'un fournisseur","effect":"admin","bound":3600000000000}]
 specs-json	fr	[{"path":["agent","create"],"help":"créer un agent compagnon durable (persona + MCP + réglages sans invite)","params":[{"name":"name","help":"nom de l'agent (converti en identifiant sûr)","required":true,"value":true,"shown":"plain"},{"name":"soul","help":"texte de persona écrit dans SOUL.md (donné au backend comme instructions)","shown":"plain"},{"name":"mcp","help":"retiré, enregistrer le serveur avec mcp add","shown":"secret"},{"name":"backend","help":"fournisseur du backend d'agent, l'un des backends installés","shown":"plain"},{"name":"cmd","help":"commande d'appel par défaut portant le modèle, ex. 'COMMANDE --model MODÈLE'","shown":"command"},{"name":"host","help":"hôte par défaut où tournent les sessions de cet agent (voir `host list`)","shown":"plain"},{"name":"tags","help":"jetons de capacité séparés par des espaces ou des virgules (ex. role:reviewer luau)","shown":"plain"}],"effect":"write","access":{"Resource":"agent","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["agent","delete"],"help":"supprimer un agent et son dossier ; refusé tant que l'agent a des jetons de bot","params":[{"name":"name","help":"le nom de l'agent","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"agent","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["agent","list"],"help":"lister les agents compagnons durables (--json pour le catalogue)","effect":"read","tool":true,"bound":60000000000}]
@@ -4614,6 +4751,8 @@ specs-json	fr	[{"path":["commands"],"help":"lister toutes les commandes que ce d
 specs-json	fr	[{"path":["config","get"],"help":"afficher config.json, ou la valeur d'une clé pointée","params":[{"name":"key","help":"clé pointée, comme telemetry.enabled ; vide affiche tout le fichier","value":true,"shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	fr	[{"path":["config","set"],"help":"régler une clé pointée de config.json, vérifiée comme le démon la lit","params":[{"name":"key","help":"clé pointée, comme compactAt ou skills.enabled","required":true,"value":true,"shown":"plain"},{"name":"value","help":"la valeur, en JSON (80, true, [\"a\"]) ou en texte brut","required":true,"value":true,"shown":"secret"}],"effect":"admin","access":{"Resource":"config","Level":"administrer"},"bound":60000000000}]
 specs-json	fr	[{"path":["config","unset"],"help":"retirer une clé pointée de config.json","params":[{"name":"key","help":"clé pointée à retirer","required":true,"value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"config","Level":"administrer"},"bound":60000000000}]
+specs-json	fr	[{"path":["connect","login"],"help":"se connecter à une forge de l'hôte, avec --host et --folders","params":[{"name":"host","help":"l'hôte de forge à utiliser à la place de celui par défaut","value":true,"shown":"plain"},{"name":"folders","help":"les dossiers à accorder à la connexion forge, en liste séparée par des virgules","value":true,"shown":"plain"}],"effect":"write","bound":3600000000000}]
+specs-json	fr	[{"path":["connect","logout"],"help":"retirer la connexion forge de l'hôte et révoquer son jeton quand la forge le permet","params":[{"name":"host","help":"l'hôte de forge à utiliser à la place de celui par défaut","value":true,"shown":"plain"}],"effect":"write","bound":60000000000}]
 specs-json	fr	[{"path":["connect","status"],"help":"afficher les connexions forge de l'hôte et l'origine de chaque jeton","effect":"read","bound":120000000000}]
 specs-json	fr	[{"path":["connection","add"],"help":"déclarer une connexion d’un type fournisseur pour un propriétaire, par exemple `connection add fournisseur:travail --owner sam` ; son nom vaut le propriétaire par défaut, et --default en fait le défaut de son propriétaire et de son type","params":[{"name":"ref","help":"la connexion sous la forme type:nom, par exemple fournisseur:travail, telle que `herrscher connection list` l’affiche","value":true,"shown":"plain"},{"name":"owner","help":"la personne à qui appartient la connexion ; la personne locale quand l’option est omise","value":true,"shown":"plain"},{"name":"default","help":"faire de la nouvelle connexion le défaut de son propriétaire et de son type","shown":"plain"},{"name":"token","help":"lit le jeton du backend dans une saisie masquée et le range au coffre, jamais sur la ligne de commande","shown":"plain"},{"name":"subscription","help":"déclare la connexion comme un abonnement : son usage est valorisé au prix API et ne compte dans les plafonds que si les abonnements sont comptés","shown":"plain"}],"effect":"write","access":{"Resource":"connection","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["connection","default"],"help":"faire de cette connexion celle par défaut de son type","params":[{"name":"ref","help":"la connexion sous la forme type:nom, par exemple fournisseur:travail, telle que `herrscher connection list` l’affiche","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"connection","Level":"écrire"},"bound":60000000000}]
@@ -4674,9 +4813,11 @@ specs-json	fr	[{"path":["org","usage"],"help":"afficher les appels et la dépens
 specs-json	fr	[{"path":["person","add"],"help":"ajoute une personne, un second humain que le démon nomme","params":[{"name":"id","help":"l'identifiant de la personne, sans espace, par exemple sam","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"person","Level":"administrer"},"bound":60000000000}]
 specs-json	fr	[{"path":["person","link"],"help":"lie des identités à une personne, leurs sessions et approbations deviennent celles de cette personne","params":[{"name":"id","help":"l'identifiant de la personne, sans espace, par exemple sam","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"person","Level":"administrer"},"bound":60000000000}]
 specs-json	fr	[{"path":["person","list"],"help":"liste les personnes connues du démon et les identités de chacune","effect":"read","bound":60000000000}]
-specs-json	fr	[{"path":["plugin","add"],"help":"ajouter un module et recompiler le binaire depuis les sources","params":[{"name":"module","help":"le chemin du module, avec @version au besoin","value":true,"shown":"plain"},{"name":"no-build","help":"modifier la liste des modules sans recompiler","shown":"plain"},{"name":"no_build","help":"modifier la liste des modules sans recompiler","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":900000000000}]
-specs-json	fr	[{"path":["plugin","list"],"help":"lister les modules compilés dans le binaire, avec leurs versions","effect":"read","bound":120000000000}]
-specs-json	fr	[{"path":["plugin","rm"],"help":"retirer un module et recompiler le binaire depuis les sources","params":[{"name":"module","help":"le chemin du module, avec @version au besoin","value":true,"shown":"plain"},{"name":"no-build","help":"modifier la liste des modules sans recompiler","shown":"plain"},{"name":"no_build","help":"modifier la liste des modules sans recompiler","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":900000000000}]
+specs-json	fr	[{"path":["plugin","add"],"help":"ajouter un module et recompiler le binaire depuis les sources","params":[{"name":"module","help":"le chemin du module, avec @version au besoin","value":true,"shown":"plain"},{"name":"no-build","help":"modifier la liste des modules sans recompiler","shown":"plain"},{"name":"host","help":"chemin du module hôte","value":true,"shown":"plain"},{"name":"yes","help":"répond aux deux confirmations sans les poser","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":900000000000}]
+specs-json	fr	[{"path":["plugin","list"],"help":"lister les modules compilés dans le binaire, avec leurs versions","params":[{"name":"host","help":"chemin du module hôte","value":true,"shown":"plain"}],"effect":"read","bound":120000000000}]
+specs-json	fr	[{"path":["plugin","pin"],"help":"épingler un module de l'hôte sur une version et recompiler le binaire depuis les sources","params":[{"name":"module","help":"le chemin du module, avec @version au besoin","value":true,"shown":"plain"},{"name":"host","help":"chemin du module hôte","value":true,"shown":"plain"},{"name":"yes","help":"répond aux deux confirmations sans les poser","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":60000000000}]
+specs-json	fr	[{"path":["plugin","rm"],"help":"retirer un module et recompiler le binaire depuis les sources","params":[{"name":"module","help":"le chemin du module, avec @version au besoin","value":true,"shown":"plain"},{"name":"no-build","help":"modifier la liste des modules sans recompiler","shown":"plain"},{"name":"host","help":"chemin du module hôte","value":true,"shown":"plain"},{"name":"yes","help":"répond aux deux confirmations sans les poser","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":900000000000}]
+specs-json	fr	[{"path":["plugin","unpin"],"help":"lever l'épingle d'un module et recompiler le binaire depuis les sources","params":[{"name":"module","help":"le chemin du module, avec @version au besoin","value":true,"shown":"plain"},{"name":"host","help":"chemin du module hôte","value":true,"shown":"plain"},{"name":"yes","help":"répond aux deux confirmations sans les poser","shown":"plain"}],"effect":"admin","access":{"Resource":"plugin","Level":"administrer"},"bound":60000000000}]
 specs-json	fr	[{"path":["project","abbrev-clear"],"help":"effacer l'abréviation d'un projet","params":[{"name":"project","help":"le projet qui détient le dépôt","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"project","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["project","abbrev-set"],"help":"régler l'abréviation courte d'un projet, d'une à trois lettres ASCII, mises en majuscules","params":[{"name":"project","help":"le projet qui détient le dépôt","required":true,"value":true,"shown":"plain"},{"name":"abbrev","help":"d'une à trois lettres ASCII, comme HR ou hr","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"project","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["project","add"],"help":"ajouter une personne ou une organisation à un projet, avec un rôle","params":[{"name":"project","help":"le projet qui détient le dépôt","required":true,"value":true,"shown":"plain"},{"name":"member","help":"la personne, ou l'organisation écrite org:NOM","required":true,"value":true,"shown":"plain"},{"name":"role","help":"l'un de : admin, write, read","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"project","Level":"écrire"},"bound":60000000000}]
@@ -4693,6 +4834,8 @@ specs-json	fr	[{"path":["project","repo-remove"],"help":"retirer un dépôt d'un
 specs-json	fr	[{"path":["project","role"],"help":"changer le rôle d'un membre d'un projet","params":[{"name":"project","help":"le projet qui détient le dépôt","required":true,"value":true,"shown":"plain"},{"name":"member","help":"la personne, ou l'organisation écrite org:NOM","required":true,"value":true,"shown":"plain"},{"name":"role","help":"l'un de : admin, write, read","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"project","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["project","show"],"help":"afficher un projet et ses dépôts","params":[{"name":"name","help":"le nom du projet","required":true,"value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["project","visibility"],"help":"régler qui peut voir un projet au-delà de ses membres","params":[{"name":"project","help":"le projet qui détient le dépôt","required":true,"value":true,"shown":"plain"},{"name":"visibility","help":"l'une de : private, project, org, public","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"project","Level":"écrire"},"bound":60000000000}]
+specs-json	fr	[{"path":["proxy","command"],"help":"le socket de commande opérateur du démon, une ligne de requête et une réponse, pour une route sur ssh","effect":"admin","bound":3600000000000}]
+specs-json	fr	[{"path":["proxy","events"],"help":"le socket d’événements du démon, un flux de lignes NDJSON, pour une route sur ssh","effect":"read","bound":3600000000000}]
 specs-json	fr	[{"path":["queue","drop"],"help":"retirer un message encore en attente dans la file d'une session, avant que son tour le prenne","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"},{"name":"id","help":"identifiant du message en file, tel que queue list le montre","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"session","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["queue","edit"],"help":"remplacer le texte d'un message encore en attente dans la file d'une session, avant que son tour le prenne","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"},{"name":"id","help":"identifiant du message en file, tel que queue list le montre","required":true,"value":true,"shown":"plain"},{"name":"text","help":"nouveau texte du message en file","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"session","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["queue","list"],"help":"lister les messages en attente dans la file d'une session, avec leurs identifiants","params":[{"name":"name","help":"nom de la session","required":true,"value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
@@ -4797,6 +4940,7 @@ specs-json	fr	[{"path":["settings","describe"],"help":"afficher les réglages d�
 specs-json	fr	[{"path":["settings","get"],"help":"afficher la valeur courante de chaque réglage d'un plugin, en JSON ; un secret dit seulement s'il est posé","params":[{"name":"plugin","help":"le genre du plugin dont on veut les réglages","value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["settings","set"],"help":"écrire un réglage d'un plugin, vérifié contre sa déclaration ; une valeur vide l'efface, et le plugin le lit à son prochain démarrage","params":[{"name":"plugin","help":"le genre du plugin dont on veut les réglages","required":true,"value":true,"shown":"plain"},{"name":"key","help":"la clé du réglage, telle que settings describe l'affiche","required":true,"value":true,"shown":"plain"},{"name":"value","help":"la valeur à garder, vérifiée selon le type du réglage ; un secret part au coffre et ne revient jamais à un client","shown":"secret"}],"effect":"admin","access":{"Resource":"settings","Level":"administrer"},"bound":60000000000}]
 specs-json	fr	[{"path":["setup","check"],"help":"donner l'état de chaque section de la configuration (ok, warning, bad ou off), sans rien changer","params":[{"name":"probe","help":"vérifier aussi chaque compte auprès de son service (aucune connexion n'est ouverte)","shown":"plain"}],"effect":"read","bound":120000000000}]
+specs-json	fr	[{"path":["setup","run"],"help":"configurer l'hôte, ou une de ses sections, par options ou par l'assistant","params":[{"name":"host","help":"chemin du module hôte","value":true,"shown":"plain"},{"name":"no-build","help":"écrit plugins.go sans lancer go get ni la compilation","shown":"plain"},{"name":"no-trial","help":"ne pas envoyer la courte question au backend choisi à la fin","shown":"plain"},{"name":"list","help":"affiche le catalogue catalog() des modules, puis quitte","shown":"plain"},{"name":"yes","help":"passe l'assistant interactif ; utilise les options et les valeurs par défaut","shown":"plain"},{"name":"with","help":"ajoute des chemins de module tels quels, séparés par des virgules","value":true,"shown":"plain"},{"name":"gateway","help":"le type de module de cette catégorie, ou aucun","value":true,"shown":"plain"},{"name":"backend","help":"le type de module de cette catégorie, ou aucun","value":true,"shown":"plain"},{"name":"memory","help":"le type de module de cette catégorie, ou aucun","value":true,"shown":"plain"},{"name":"orchestrator","help":"le type de module de cette catégorie, ou aucun","value":true,"shown":"plain"},{"name":"extractor","help":"le type de module de cette catégorie, ou aucun","value":true,"shown":"plain"},{"name":"skills","help":"le type de module de cette catégorie, ou aucun","value":true,"shown":"plain"},{"name":"compactor","help":"le type de module de cette catégorie, ou aucun","value":true,"shown":"plain"}],"effect":"admin","bound":3600000000000}]
 specs-json	fr	[{"path":["setup","screen"],"help":"décrire en JSON l'écran de configuration d'un plugin : ses modes, ses champs, la commande de connexion et s'il est configuré, jamais une valeur secrète","effect":"read","bound":120000000000}]
 specs-json	fr	[{"path":["skill","list"],"help":"lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage","params":[{"name":"limit","help":"nombre maximal de lignes (défaut 50)","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	fr	[{"path":["ui","apps","delete"],"help":"supprime une app de la personne","params":[{"name":"id","help":"l'identifiant de l'app, en minuscules, chiffres et tirets","required":true,"value":true,"shown":"plain"},{"name":"if-revision","help":"n'enregistrer que si le profil gardé a encore cette révision, celle renvoyée par ui prefs get","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"ui","Level":"écrire"},"bound":60000000000}]
@@ -4821,6 +4965,10 @@ specs-json	fr	[{"path":["worktree","delete-branch"],"help":"supprime une branche
 specs-json	fr	[{"path":["worktree","list"],"help":"liste les worktrees gérés par herrscher, avec leur session, branche, base, tête, modifications non commitées et état de fusion","effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["worktree","prune-merged"],"help":"supprime les branches locales déjà fusionnées dans la base, après confirmation par l'empreinte de la liste","params":[{"name":"project","help":"nom du projet de l'espace de travail","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"nom du dépôt de l'espace de travail, par défaut le dépôt du projet","shown":"plain"},{"name":"confirm","help":"empreinte de la liste des branches à supprimer, telle qu'affichée sans cet indicateur","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"dossier","Level":"administrer"},"bound":60000000000}]
 exposure	core-total	tools=19	bytes=11726
+exposure	account add	core=false
+exposure	account default	core=false
+exposure	account list	core=false
+exposure	account remove	core=false
 exposure	agent create	core=false
 exposure	agent delete	core=false
 exposure	agent list	core=true
@@ -4855,6 +5003,8 @@ exposure	commands	core=false
 exposure	config get	core=true
 exposure	config set	core=false
 exposure	config unset	core=false
+exposure	connect login	core=false
+exposure	connect logout	core=false
 exposure	connect status	core=false
 exposure	connection add	core=false
 exposure	connection default	core=false
@@ -4917,7 +5067,9 @@ exposure	person link	core=false
 exposure	person list	core=false
 exposure	plugin add	core=false
 exposure	plugin list	core=false
+exposure	plugin pin	core=false
 exposure	plugin rm	core=false
+exposure	plugin unpin	core=false
 exposure	project abbrev-clear	core=false
 exposure	project abbrev-set	core=false
 exposure	project add	core=false
@@ -4934,6 +5086,8 @@ exposure	project repo-remove	core=false
 exposure	project role	core=false
 exposure	project show	core=false
 exposure	project visibility	core=false
+exposure	proxy command	core=false
+exposure	proxy events	core=false
 exposure	queue drop	core=false
 exposure	queue edit	core=false
 exposure	queue list	core=false
@@ -5038,6 +5192,7 @@ exposure	settings describe	core=false
 exposure	settings get	core=false
 exposure	settings set	core=false
 exposure	setup check	core=false
+exposure	setup run	core=false
 exposure	setup screen	core=false
 exposure	skill list	core=true
 exposure	ui apps delete	core=false

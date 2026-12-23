@@ -16,8 +16,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -39,11 +40,11 @@ func parseExit(err error) int {
 	return exitUsage
 }
 
-// PluginCmd lists, adds, removes, pins or unpins a compiled-in plugin in the
+// PluginRun lists, adds, removes, pins or unpins a compiled-in plugin in the
 // managed plugins.go, rebuilding the binary on a change.
-func PluginCmd(ctx context.Context, messages *clitext.Messages, args []string) int {
+func PluginRun(ctx context.Context, messages *clitext.Messages, sub string, input contracts.Input) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
-	return errwriter.Finish(pluginHost(ctx, messages, out, errOut, args), out, errOut)
+	return errwriter.Finish(pluginHost(ctx, messages, out, errOut, sub, input), out, errOut)
 }
 
 type pluginEnv struct {
@@ -54,35 +55,12 @@ type pluginEnv struct {
 	yes, noBuild  bool
 }
 
-func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *errwriter.Writer, args []string) int {
-	flags := flag.NewFlagSet("plugin", flag.ContinueOnError)
-	usageFlags(flags, messages, clitext.ManagePluginUsage, nil)
-	hostDir := flags.String("host", "", msg(messages, clitext.ManageFlagHost, nil))
-	noBuild := flags.Bool("no-build", false, msg(messages, clitext.ManageFlagPluginNoBuild, nil))
-	yes := flags.Bool("yes", false, msg(messages, clitext.ManageFlagYes, nil))
-	if len(args) == 0 {
-		errOut.Println(msg(messages, clitext.ManagePluginUsage, nil))
-		return exitUsage
-	}
-	sub := canonicalVerb(args[0])
-	var positionals []string
-	rem := args[1:]
-	for len(rem) > 0 {
-		if err := flags.Parse(rem); err != nil {
-			return parseExit(err)
-		}
-		rem = flags.Args()
-		if len(rem) == 0 {
-			break
-		}
-		positionals = append(positionals, rem[0])
-		rem = rem[1:]
-	}
-
+func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *errwriter.Writer, sub string, input contracts.Input) int {
+	hostDir := input.Get(host.HostFlagParam)
 	catalog := availableModules()
-	dir, err := resolveHost(messages, *hostDir)
+	dir, err := resolveHost(messages, hostDir)
 	if err != nil {
-		if sub == verbList && *hostDir == "" {
+		if sub == verbList && hostDir == "" {
 			return catalogList(messages, catalog, out, errOut)
 		}
 		errOut.Println(err)
@@ -94,26 +72,31 @@ func pluginHost(ctx context.Context, messages *clitext.Messages, out, errOut *er
 		errOut.Println(causedFailure(messages, err, clitext.ManageReadFailed, clitext.Params{clitext.ParamPath: manifest}))
 		return 1
 	}
-	env := pluginEnv{dir: dir, manifest: manifest, src: string(src), catalog: catalog, out: out, errOut: errOut, yes: *yes, noBuild: *noBuild}
+	env := pluginEnv{dir: dir, manifest: manifest, src: string(src), catalog: catalog, out: out, errOut: errOut, yes: input.Bool(host.YesParam), noBuild: input.Bool(host.NoBuildParam)}
 
 	switch sub {
 	case verbList:
 		return pluginList(ctx, messages, env)
 	case verbAdd, verbRemove:
-		return pluginAddRemove(ctx, messages, env, sub, positionals)
-	case verbPin, verbUnpin:
-		return pluginPin(ctx, messages, env, sub, positionals)
+		return pluginAddRemove(ctx, messages, env, sub, pluginPositionals(input))
 	default:
-		errOut.Println(msg(messages, clitext.ManagePluginUnknownSubcommand, clitext.Params{clitext.ParamName: strconv.Quote(sub)}))
-		return exitUsage
+		return pluginPin(ctx, messages, env, sub, pinPositionals(input))
 	}
 }
 
-func canonicalVerb(sub string) string {
-	if sub == verbRm {
-		return verbRemove
+func pinPositionals(input contracts.Input) []string {
+	module := strings.TrimSpace(input.Get(host.ModuleParam))
+	if module == "" {
+		return input.Rest
 	}
-	return sub
+	return append([]string{module}, input.Rest...)
+}
+
+func pluginPositionals(input contracts.Input) []string {
+	if module := strings.TrimSpace(input.Get(host.ModuleParam)); module != "" {
+		return []string{module}
+	}
+	return input.Rest
 }
 
 func catalogList(messages *clitext.Messages, catalog setupModules, out, errOut *errwriter.Writer) int {

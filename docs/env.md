@@ -338,5 +338,5 @@ the unit:
   here: `herrscher env set DISCORD_BOT_TOKEN` stores them in the vault, see
   [Secrets](secrets.md).
 - root `.env`, auto-loaded by the host; seeded from `.env.example` by
-  `herrscher setup`.
+  `herrscher setup run`.
 - `~/.config/herrscher/config.json`, the config template.

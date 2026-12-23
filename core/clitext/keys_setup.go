@@ -8,6 +8,7 @@ const (
 	SetupScreenUnknown        = "cli.setup.screen.unknown"
 	SetupScreenUnreadable     = "cli.setup.screen.unreadable"
 	CmdParamSetupScreenKind   = "cli.help.param.setup.screen.kind"
+	CmdParamSetupCategory     = "cli.help.param.setup.category"
 	SetupNeedsTerminal        = "cli.setup.needs_terminal"
 	SetupStackTakesNoSection  = "cli.setup.stack_takes_no_section"
 	SetupStackFlagNeedsYes    = "cli.setup.stack_flag_needs_yes"
@@ -129,6 +130,7 @@ func setupKeys() map[Key][]string {
 		SetupScreenUnknown:        {ParamName},
 		SetupScreenUnreadable:     nil,
 		CmdParamSetupScreenKind:   nil,
+		CmdParamSetupCategory:     nil,
 		SetupNeedsTerminal:        nil,
 		SetupStackTakesNoSection:  {ParamName},
 		SetupStackFlagNeedsYes:    {ParamName},

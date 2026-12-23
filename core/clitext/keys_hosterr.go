@@ -56,6 +56,7 @@ const (
 	HostFaultVaultExportWrite             = "cli.host.fault.vault_export_write"
 	HostFaultVaultExportExists            = "cli.host.fault.vault_export_exists"
 	HostFaultVaultExportOut               = "cli.host.fault.vault_export_out"
+	HostFaultHostFlagDaemon               = "cli.host.fault.host_flag_daemon"
 	HostFaultCheckpointNumber             = "cli.host.fault.checkpoint_number"
 	HostFaultNotCheckpointable            = "cli.host.fault.not_checkpointable"
 	HostFaultForkNoWorktree               = "cli.host.fault.fork_no_worktree"
@@ -172,6 +173,8 @@ const (
 	HostFaultHandoffQuota                 = "cli.host.fault.handoff_quota"
 	HostFaultShellRefused                 = "cli.host.fault.shell_refused"
 	HostFaultProxyUnknownChannel          = "cli.host.fault.proxy_unknown_channel"
+	HostFaultTerminalRunMissing           = "cli.host.fault.terminal_run_missing"
+	HostFaultTerminalRunOrphan            = "cli.host.fault.terminal_run_orphan"
 	HostFaultProxyDaemonAbsent            = "cli.host.fault.proxy_daemon_absent"
 	HostFaultProxyDialFailed              = "cli.host.fault.proxy_dial_failed"
 	HostFaultProxyUnsupportedPlatform     = "cli.host.fault.proxy_unsupported_platform"
@@ -253,6 +256,7 @@ func hostErrKeys() map[Key][]string {
 		HostFaultVaultExportWrite:             nil,
 		HostFaultVaultExportExists:            nil,
 		HostFaultVaultExportOut:               nil,
+		HostFaultHostFlagDaemon:               nil,
 		HostFaultCheckpointNumber:             nil,
 		HostFaultNotCheckpointable:            nil,
 		HostFaultForkNoWorktree:               nil,
@@ -373,6 +377,8 @@ func hostErrKeys() map[Key][]string {
 		HostFaultHandoffQuota:                 nil,
 		HostFaultShellRefused:                 nil,
 		HostFaultProxyUnknownChannel:          nil,
+		HostFaultTerminalRunMissing:           nil,
+		HostFaultTerminalRunOrphan:            nil,
 		HostFaultProxyDaemonAbsent:            nil,
 		HostFaultProxyDialFailed:              nil,
 		HostFaultProxyUnsupportedPlatform:     nil,

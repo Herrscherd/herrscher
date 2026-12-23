@@ -7,7 +7,7 @@
   {
     "id": "cli.usage.env.plugins",
     "description": "Environment line: the variables of the plugins",
-    "other": "env: each plugin declares its own variables, `herrscher setup` writes them"
+    "other": "env: each plugin declares its own variables, `herrscher setup run` writes them"
   },
   {
     "id": "cli.serve.flag.instance",

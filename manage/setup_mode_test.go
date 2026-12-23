@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 )
 
@@ -24,10 +26,10 @@ func hostCheckout(t *testing.T) string {
 	return dir
 }
 
-func runSetupHost(t *testing.T, args ...string) (int, string) {
+func runSetupHost(t *testing.T, input contracts.Input) (int, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	code := setupHost(context.Background(), testMessages(), nil, fixtureModules(), errwriter.New(&out), errwriter.New(&errOut), false, args)
+	code := setupHost(context.Background(), testMessages(), nil, fixtureModules(), errwriter.New(&out), errwriter.New(&errOut), false, input)
 	return code, errOut.String()
 }
 
@@ -43,7 +45,7 @@ func readManifest(t *testing.T, dir string) string {
 func TestSetupYesComposesTheStackWithoutATerminal(t *testing.T) {
 	t.Chdir(t.TempDir())
 	dir := hostCheckout(t)
-	if code, stderr := runSetupHost(t, "--yes", "--no-build", "--no-trial", "--backend", kindCedar, "--host", dir); code != 0 {
+	if code, stderr := runSetupHost(t, inputWith(nil, host.YesParam, "true", host.NoBuildParam, "true", host.NoTrialParam, "true", "backend", kindCedar, host.HostFlagParam, dir)); code != 0 {
 		t.Fatalf("setup --yes exited %d: %s", code, stderr)
 	}
 	manifest := readManifest(t, dir)
@@ -58,7 +60,7 @@ func TestSetupYesComposesTheStackWithoutATerminal(t *testing.T) {
 func TestSetupStackRefusesASectionAndWritesNothing(t *testing.T) {
 	t.Chdir(t.TempDir())
 	dir := hostCheckout(t)
-	code, stderr := runSetupHost(t, "--yes", "--no-build", "--no-trial", "--host", dir, kindBanyan)
+	code, stderr := runSetupHost(t, inputWith([]string{kindBanyan}, host.YesParam, "true", host.NoBuildParam, "true", host.NoTrialParam, "true", host.HostFlagParam, dir))
 	if code != exitUsage || !strings.Contains(stderr, kindBanyan) {
 		t.Fatalf("setup --yes banyan exited %d with %q, want a usage error naming the section", code, stderr)
 	}
@@ -69,17 +71,17 @@ func TestSetupStackRefusesASectionAndWritesNothing(t *testing.T) {
 
 func TestSetupStackOnlyFlagNeedsYes(t *testing.T) {
 	t.Chdir(t.TempDir())
-	for _, flag := range []string{"--no-build", "--no-trial"} {
-		code, stderr := runSetupHost(t, flag)
+	for _, flag := range []string{host.NoBuildParam, host.NoTrialParam} {
+		code, stderr := runSetupHost(t, inputWith(nil, flag, "true"))
 		if code != exitUsage || !strings.Contains(stderr, flag) {
-			t.Errorf("setup %s exited %d with %q, want a usage error naming the flag", flag, code, stderr)
+			t.Errorf("setup --%s exited %d with %q, want a usage error naming the flag", flag, code, stderr)
 		}
 	}
 }
 
 func TestSetupWithoutATerminalPointsAtYes(t *testing.T) {
 	t.Chdir(t.TempDir())
-	code, stderr := runSetupHost(t)
+	code, stderr := runSetupHost(t, contracts.Input{})
 	if code != 1 || !strings.Contains(stderr, "--yes") {
 		t.Fatalf("setup without a terminal exited %d with %q, want a failure pointing at --yes", code, stderr)
 	}
@@ -89,7 +91,7 @@ func TestSetupExplicitHostWithoutManifestIsRefused(t *testing.T) {
 	cwd := hostCheckout(t)
 	t.Chdir(cwd)
 	missing := t.TempDir()
-	code, stderr := runSetupHost(t, "--yes", "--no-build", "--no-trial", "--host", missing)
+	code, stderr := runSetupHost(t, inputWith(nil, host.YesParam, "true", host.NoBuildParam, "true", host.NoTrialParam, "true", host.HostFlagParam, missing))
 	if code != exitUsage || !strings.Contains(stderr, missing) {
 		t.Fatalf("setup --host %s exited %d with %q, want a usage error naming the path", missing, code, stderr)
 	}

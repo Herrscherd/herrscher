@@ -102,7 +102,7 @@ func TestCheckpointsListsMessagesWithTheFilesTheyTouched(t *testing.T) {
 	writeFrame(t, repo, "v2\nv2b\n")
 	reg := checkpointRegistry(st, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 
-	out, err := dispatchText(reg, ctx, []string{nsSession, verbCheckpoints, "--name", "alpha", "--json"})
+	out, err := dispatchText(ctx, reg, []string{nsSession, verbCheckpoints, "--name", "alpha", "--json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func TestForkCreatesOwnWorktreeAtCheckpointAndLeavesOriginal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out, _ := res.Data().(forkedCheckpoint); out.Name != "alpha-fork" {
+	if out, isForked := res.Data().(forkedCheckpoint); !isForked || out.Name != "alpha-fork" {
 		t.Fatalf("fork name = %q", out.Name)
 	}
 	fork, ok := st.FindSession("alpha-fork")

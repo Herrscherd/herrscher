@@ -70,7 +70,7 @@ func (f roleFamily) node() (contracts.FamilyNode, error) {
 	return node, nil
 }
 
-func (f roleFamily) listRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+func (f roleFamily) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 	return contracts.DataResult(roleAssignmentTable(f.store.RoleAssignments())), nil
 }
 

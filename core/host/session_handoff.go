@@ -135,9 +135,9 @@ func sessionHandoffCmd(name func(string) contracts.Name, cliMessages *clitext.Me
 			return session.Account
 		},
 		brief: brief,
-		create: func(ctx context.Context, in contracts.Input) (string, error) {
-			res, err := reg.Run(ctx, []string{nsSession, verbCreate}, in)
-			return cli.Render(sessions.cliMessages, res, err, in.JSON, i18n.English)
+		create: func(ctx context.Context, input contracts.Input) (string, error) {
+			res, err := reg.Run(ctx, []string{nsSession, verbCreate}, input)
+			return cli.Render(sessions.cliMessages, res, err, input.JSON, i18n.English)
 		},
 		send: func(ctx context.Context, target, author, text string) error {
 			return sendToSession(ctx, sessions, contracts.Input{Args: map[string]string{paramName: target, "author": author, "text": text}})

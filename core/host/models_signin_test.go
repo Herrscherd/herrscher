@@ -262,7 +262,7 @@ func TestSignedOutVendorsAreNamedWithTheirLoginCommand(t *testing.T) {
 	}
 	cliMessages := clitext.NewMessages()
 	want := "alpha        non connecté : lancez `alpha login`, puis `herrscher models refresh`"
-	if got := modelsListText(cliMessages, i18n.French, nil, logins); got != want {
+	if got := modelsListText(t, cliMessages, i18n.French, nil, logins); got != want {
 		t.Fatalf("list = %q, want %q", got, want)
 	}
 	if got := modelsRefreshText(cliMessages, i18n.French, []discoveryOutcome{{Vendor: "alpha", Login: "alpha login", SignedOut: true, Err: contracts.ErrSignedOut}}); got != want {

@@ -153,22 +153,22 @@ func TestThePersonVerbsAddLinkAndList(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if _, err = dispatchText(reg, ctx, []string{"person", "add", "sam"}); err != nil {
+	if _, err = dispatchText(ctx, reg, []string{"person", "add", "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = dispatchText(reg, ctx, []string{"person", "link", "sam", "chat:1", "wireless:5521"}); err != nil {
+	if _, err = dispatchText(ctx, reg, []string{"person", "link", "sam", "chat:1", "wireless:5521"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = dispatchText(reg, ctx, []string{"person", "add", "sam"}); err == nil {
+	if _, err = dispatchText(ctx, reg, []string{"person", "add", "sam"}); err == nil {
 		t.Fatal("a second sam was added")
 	}
-	if _, err = dispatchText(reg, ctx, []string{"person", "link", "alex", "chat:1"}); err == nil {
+	if _, err = dispatchText(ctx, reg, []string{"person", "link", "alex", "chat:1"}); err == nil {
 		t.Fatal("alex took an identity sam holds")
 	}
-	if _, err = dispatchText(reg, ctx, []string{"person", "link", "sam", "not an identity"}); err == nil {
+	if _, err = dispatchText(ctx, reg, []string{"person", "link", "sam", "not an identity"}); err == nil {
 		t.Fatal("a malformed identity was linked")
 	}
-	out, err := dispatchText(reg, ctx, []string{"person", "list"})
+	out, err := dispatchText(ctx, reg, []string{"person", "list"})
 	if err != nil {
 		t.Fatal(err)
 	}

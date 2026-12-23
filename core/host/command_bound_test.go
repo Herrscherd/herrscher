@@ -29,7 +29,7 @@ func declaredBounds(t *testing.T) map[string]*int64 {
 		t.Fatal(err)
 	}
 
-	out, err := dispatchText(reg, ctx, []string{"commands", "--json"})
+	out, err := dispatchText(ctx, reg, []string{"commands", "--json"})
 	if err != nil {
 		t.Fatalf("commands --json: %v", err)
 	}

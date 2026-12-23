@@ -191,7 +191,7 @@ func TestContributedCommandDispatches(t *testing.T) {
 			t.Fatalf("add: %v", addErr)
 		}
 	}
-	out, err := dispatchText(reg, context.Background(), []string{"alpha", "channel", "read"})
+	out, err := dispatchText(context.Background(), reg, []string{"alpha", "channel", "read"})
 	if err != nil {
 		t.Fatalf("a contributed command must dispatch: %v", err)
 	}

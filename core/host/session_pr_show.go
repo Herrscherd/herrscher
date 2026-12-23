@@ -45,7 +45,7 @@ func (p sessionPRs) readShow(ctx context.Context, input contracts.Input) (contra
 	if record.Number == 0 {
 		return p.showUnrecorded(language, name)
 	}
-	if err := p.admitSession(ctx, language, name, sess, contracts.EffectRead); err != nil {
+	if err = p.admitSession(ctx, language, name, sess, contracts.EffectRead); err != nil {
 		return contracts.Result{}, err
 	}
 	text, err := p.showRecordedText(language, record)

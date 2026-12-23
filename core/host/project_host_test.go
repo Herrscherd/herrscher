@@ -22,7 +22,7 @@ func TestTheMountedProjectVerbsAreDecidedByTheRunningDaemon(t *testing.T) {
 		sent = argv
 		return "[]", true, nil
 	}, false)
-	out, err := dispatchText(reg, context.Background(), []string{"project", "list", "--json"})
+	out, err := dispatchText(context.Background(), reg, []string{"project", "list", "--json"})
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}

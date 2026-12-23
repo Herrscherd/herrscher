@@ -97,7 +97,7 @@ type checkpointView struct {
 	Files        []checkpointFile `json:"files"`
 }
 
-func checkpointsVerb(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.LeafNode {
+func checkpointsVerb(name func(string) contracts.Name, lang languageSource, sessionStore *state.State, checkpoints *checkpoint.Store) contracts.LeafNode {
 	return contracts.Leaf(name(verbCheckpoints), contracts.EffectRead, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		sess, err := checkpointSession(sessionStore, input.Get(paramName))
 		if err != nil {

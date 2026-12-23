@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -21,7 +22,7 @@ func TestSessionListJSONCarriesIncarnation(t *testing.T) {
 		t.Fatal("session demo missing")
 	}
 
-	h := &Handler{st: st, folds: transcripts.NewCache(quietLog())}
+	h := &Handler{messages: clitext.NewMessages(), st: st, folds: transcripts.NewCache(quietLog())}
 	out, err := plainJSON(h.sessionListRun(context.Background(), contracts.Input{JSON: true}))
 	if err != nil {
 		t.Fatal(err)

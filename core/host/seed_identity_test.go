@@ -25,7 +25,7 @@ type dispatcherFunc func(context.Context, []string) (string, error)
 
 func textDispatch(reg *cli.Registry) dispatcherFunc {
 	return func(ctx context.Context, argv []string) (string, error) {
-		return dispatchText(reg, ctx, argv)
+		return dispatchText(ctx, reg, argv)
 	}
 }
 
@@ -190,7 +190,7 @@ func TestSeedTurnIDRoundTripsThroughShellAndCommandSocket(t *testing.T) {
 	reg, sess, events, ctx := identitySeedRegistry(t)
 
 	const shellTurnID = "shell.turn-01"
-	out, err := dispatchText(reg, ctx, []string{
+	out, err := dispatchText(ctx, reg, []string{
 		"session", "seed", "--name", "solo", "--task", "first", "--turn-id", shellTurnID,
 	})
 	if err != nil || out != "seeded" {

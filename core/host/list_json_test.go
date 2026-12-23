@@ -29,7 +29,7 @@ func TestScheduleListJSONCarriesEachDefinition(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("PutSchedule: %v", err)
 	}
-	out, err := dispatchText(reg, context.Background(), []string{"schedule", "list", "--json"})
+	out, err := dispatchText(context.Background(), reg, []string{"schedule", "list", "--json"})
 	if err != nil {
 		t.Fatalf("schedule list --json: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestScheduleListJSONCarriesEachDefinition(t *testing.T) {
 func TestScheduleListJSONIsAnEmptyArrayWhenThereIsNothing(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := testScheduleRegistry(t, st, nil)
-	out, err := dispatchText(reg, context.Background(), []string{"schedule", "list", "--json"})
+	out, err := dispatchText(context.Background(), reg, []string{"schedule", "list", "--json"})
 	if err != nil {
 		t.Fatalf("schedule list --json: %v", err)
 	}

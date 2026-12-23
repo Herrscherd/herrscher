@@ -207,7 +207,7 @@ func prRegistry(t *testing.T, st *state.State, opener sessionOpener) *cli.Regist
 
 func runPR(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	return dispatchText(reg, WithLocalOperator(t.Context()), append([]string{nsSession, verbPR}, args...))
+	return dispatchText(WithLocalOperator(t.Context()), reg, append([]string{nsSession, verbPR}, args...))
 }
 
 func prRepoRef(t *testing.T) contracts.ForgeRepoRef {

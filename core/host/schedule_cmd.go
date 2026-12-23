@@ -178,7 +178,7 @@ func checkNewSchedule(agents agentLookup, definition schedule.Schedule, now time
 }
 
 func scheduleListRun(messages *hostMessages, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
-	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 		now, err := currentScheduleTime(messages)
 		if err != nil {
 			return contracts.Result{}, err

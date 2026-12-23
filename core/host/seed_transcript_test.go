@@ -51,7 +51,7 @@ func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	}
 
 	const task = "Résume la note en une phrase."
-	reply, err := dispatchText(h, WithLocalOperator(ctx), []string{
+	reply, err := dispatchText(WithLocalOperator(ctx), h, []string{
 		"session", "seed",
 		"--name", "orchestrator",
 		"--task", task,

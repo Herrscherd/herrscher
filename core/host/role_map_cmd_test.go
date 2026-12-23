@@ -26,13 +26,13 @@ func mappingHub(t *testing.T) (*hub, *state.State) {
 
 func TestRoleMapAddStoresTheMappingAndListShowsIt(t *testing.T) {
 	reg, st := roleRegistry(t)
-	if _, err := dispatchText(reg, context.Background(), []string{"role", "map", "add", chatnetGroup, "member"}); err != nil {
+	if _, err := dispatchText(context.Background(), reg, []string{"role", "map", "add", chatnetGroup, "member"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := st.RoleMappingTable()[chatnetGroup]; got != "member" {
 		t.Fatalf("the mapping stored %q, want member", got)
 	}
-	list, err := dispatchText(reg, context.Background(), []string{"role", "map", "list"})
+	list, err := dispatchText(context.Background(), reg, []string{"role", "map", "list"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestRoleMapAddStoresTheMappingAndListShowsIt(t *testing.T) {
 
 func TestRoleMapListSaysWhenNothingIsMapped(t *testing.T) {
 	reg, _ := roleRegistry(t)
-	out, err := dispatchText(reg, context.Background(), []string{"role", "map", "list"})
+	out, err := dispatchText(context.Background(), reg, []string{"role", "map", "list"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestRoleMapRemoveDropsTheMappingAndReportsAnAbsentOne(t *testing.T) {
 	if err := st.SetRoleMapping(chatnetGroup, "member"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dispatchText(reg, context.Background(), []string{"role", "map", "remove", chatnetGroup}); err != nil {
+	if _, err := dispatchText(context.Background(), reg, []string{"role", "map", "remove", chatnetGroup}); err != nil {
 		t.Fatal(err)
 	}
 	if len(st.RoleMappingTable()) != 0 {

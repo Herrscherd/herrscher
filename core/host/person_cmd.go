@@ -67,7 +67,7 @@ func (f personFamily) linkRun(_ context.Context, in contracts.Input) (contracts.
 	return cli.Data(linkPerson(f.cliMessages, f.lang(), f.store, f.messages, in))
 }
 
-func (f personFamily) listRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
+func (f personFamily) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 	return contracts.DataResult(peopleListing(f.store.SnapshotPeople())), nil
 }
 

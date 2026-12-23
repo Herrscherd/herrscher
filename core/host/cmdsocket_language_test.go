@@ -66,7 +66,7 @@ type registryDispatcher struct {
 }
 
 func (d registryDispatcher) Dispatch(ctx context.Context, argv []string) (string, error) {
-	return dispatchText(d.reg, ctx, argv)
+	return dispatchText(ctx, d.reg, argv)
 }
 
 func TestSocketRequestInFrenchGetsTheRealScrollbackVerbInFrench(t *testing.T) {

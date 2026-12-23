@@ -178,7 +178,7 @@ func TestUnshareRemovesTheShare(t *testing.T) {
 func TestSharedListHidesConnectionsTheCallerDoesNotManage(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	putShareTest(t, store, shareTestConnection, contracts.LevelRead)
-	text, err := listSharesRendered(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, store, contracts.Input{})
+	text, err := listSharesRendered(principalCtx(t, "ana"), clitext.NewMessages(), store, contracts.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestSharedListShowsEachOriginAndNoToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := principalCtx(t, authz.LocalPrincipal)
-	text, err := listSharesRendered(ctx, clitext.NewMessages(), i18n.English, store, contracts.Input{})
+	text, err := listSharesRendered(ctx, clitext.NewMessages(), store, contracts.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestSharedListShowsEachOriginAndNoToken(t *testing.T) {
 			t.Fatalf("text list %q does not show origin %q", text, origin)
 		}
 	}
-	body, err := listSharesRendered(ctx, clitext.NewMessages(), i18n.English, store, contracts.Input{JSON: true})
+	body, err := listSharesRendered(ctx, clitext.NewMessages(), store, contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +253,7 @@ func TestSharedListShowsEachOriginAndNoToken(t *testing.T) {
 
 func TestSharedListJSONIsAnEmptyArrayWhenNothingIsShared(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
-	text, err := listSharesRendered(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, contracts.Input{JSON: true})
+	text, err := listSharesRendered(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), store, contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -619,10 +619,10 @@ func TestToCachedKeepsContextWindowAndHidden(t *testing.T) {
 }
 
 func TestModelsListTextFollowsTheLanguage(t *testing.T) {
-	if got := modelsListText(clitext.NewMessages(), i18n.French, nil, nil); got != "aucun modèle proposé avec la politique de routage actuelle" {
+	if got := modelsListText(t, clitext.NewMessages(), i18n.French, nil, nil); got != "aucun modèle proposé avec la politique de routage actuelle" {
 		t.Fatalf("modelsListText(clitext.NewMessages(), fr, none) = %q", got)
 	}
-	if got := modelsListText(clitext.NewMessages(), i18n.English, nil, nil); got != "no models offered under the current route policy" {
+	if got := modelsListText(t, clitext.NewMessages(), i18n.English, nil, nil); got != "no models offered under the current route policy" {
 		t.Fatalf("modelsListText(clitext.NewMessages(), en, none) = %q", got)
 	}
 }

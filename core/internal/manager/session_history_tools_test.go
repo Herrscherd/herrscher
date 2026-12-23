@@ -42,7 +42,7 @@ func historyRaw(t *testing.T, h *Handler, args map[string]string) string {
 func TestSessionHistoryJSONCarriesEachToolCallOfATurn(t *testing.T) {
 	dir := t.TempDir()
 	seedTranscript(t, dir, toolsFixture())
-	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
+	turns := historyJSON(t, &Handler{messages: clitext.NewMessages(), partDir: dir}, map[string]string{"name": "alpha"})
 	if len(turns) != 1 || len(turns[0].Tools) != 2 {
 		t.Fatalf("turns = %+v, want one turn with two tool calls", turns)
 	}
@@ -58,7 +58,7 @@ func TestSessionHistoryJSONCarriesEachToolCallOfATurn(t *testing.T) {
 func TestSessionHistoryJSONNamesTheToolFields(t *testing.T) {
 	dir := t.TempDir()
 	seedTranscript(t, dir, toolsFixture())
-	raw := historyRaw(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
+	raw := historyRaw(t, &Handler{messages: clitext.NewMessages(), partDir: dir}, map[string]string{"name": "alpha"})
 	for _, want := range []string{`"tools":[`, `"id":"a"`, `"tool":"read"`, `"duration_ms":1500`, `"started_at"`, `"tokens":3`} {
 		if !strings.Contains(raw, want) {
 			t.Fatalf("json %s lacks %s", raw, want)
@@ -88,7 +88,7 @@ func TestSessionHistoryKeepsAToolOnlyTurn(t *testing.T) {
 		{Ts: "t1", Role: "user", Text: "run", TurnID: "turn_q"},
 		{Ts: "t2", Role: "assistant", TurnID: "turn_q", Tools: toolsFixture()[1].Tools},
 	})
-	turns := historyJSON(t, &Handler{partDir: dir}, map[string]string{"name": "alpha"})
+	turns := historyJSON(t, &Handler{messages: clitext.NewMessages(), partDir: dir}, map[string]string{"name": "alpha"})
 	if len(turns) != 1 || len(turns[0].Tools) != 2 {
 		t.Fatalf("turns = %+v, want the tool-only reply kept with its calls", turns)
 	}

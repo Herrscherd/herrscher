@@ -50,10 +50,10 @@ func TestApproveDefaultsWriteSurvivesAReload(t *testing.T) {
 
 func TestApproveDefaultsJSONAnswersTheDaemonDefaults(t *testing.T) {
 	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
-	if _, err := dispatchText(reg, context.Background(), []string{"approve", "defaults", "--session-cost", "12.5", "--day-cost", "40"}); err != nil {
+	if _, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--session-cost", "12.5", "--day-cost", "40"}); err != nil {
 		t.Fatalf("approve defaults --session-cost --day-cost: %v", err)
 	}
-	out, err := dispatchText(reg, context.Background(), []string{"approve", "defaults", "--json"})
+	out, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--json"})
 	if err != nil {
 		t.Fatalf("approve defaults --json: %v", err)
 	}
@@ -137,7 +137,7 @@ func TestApproveDefaultsWarnsWhenSmartHasNoBackend(t *testing.T) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default = contracts.Registry{}
 	reg, _ := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
-	out, err := dispatchText(reg, context.Background(), []string{"approve", "defaults", "--mode", "smart"})
+	out, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--mode", "smart"})
 	if err != nil {
 		t.Fatalf("approve defaults --mode smart: %v", err)
 	}
@@ -204,13 +204,13 @@ func TestTheApprovalWaitCeilingIsTheCommonBoundOfTheHostPaths(t *testing.T) {
 
 func TestApproveDefaultsSetsTheDaemonLearnedSkillsDefault(t *testing.T) {
 	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
-	if _, err := dispatchText(reg, context.Background(), []string{"approve", "defaults", "--learned-skills", "on"}); err != nil {
+	if _, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--learned-skills", "on"}); err != nil {
 		t.Fatalf("approve defaults --learned-skills on: %v", err)
 	}
 	if got := st.ExecutionDefaults().LearnedSkills; got != state.SwitchOn {
 		t.Fatalf("learned skills = %q, want %q", got, state.SwitchOn)
 	}
-	if _, err := dispatchText(reg, context.Background(), []string{"approve", "defaults", "--learned-skills", "default"}); err != nil {
+	if _, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--learned-skills", "default"}); err != nil {
 		t.Fatalf("approve defaults --learned-skills default: %v", err)
 	}
 	if got := st.ExecutionDefaults().LearnedSkills; got != "" {
@@ -220,10 +220,10 @@ func TestApproveDefaultsSetsTheDaemonLearnedSkillsDefault(t *testing.T) {
 
 func TestApproveDefaultsRefusesAnUnknownLearnedSkillsValueWithoutChangingIt(t *testing.T) {
 	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
-	if _, err := dispatchText(reg, context.Background(), []string{"approve", "defaults", "--learned-skills", "on"}); err != nil {
+	if _, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--learned-skills", "on"}); err != nil {
 		t.Fatalf("approve defaults --learned-skills on: %v", err)
 	}
-	_, err := dispatchText(reg, context.Background(), []string{"approve", "defaults", "--learned-skills", "maybe"})
+	_, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--learned-skills", "maybe"})
 	if err == nil {
 		t.Fatal("approve defaults --learned-skills maybe was accepted")
 	}
@@ -254,7 +254,7 @@ func registerLearnedSkillsPlugin(t *testing.T) {
 
 func plainApprove(t *testing.T, reg *cli.Registry, args ...string) string {
 	t.Helper()
-	out, err := dispatchText(reg, context.Background(), append([]string{"approve", "defaults"}, args...))
+	out, err := dispatchText(context.Background(), reg, append([]string{"approve", "defaults"}, args...))
 	if err != nil {
 		t.Fatalf("approve defaults %v: %v", args, err)
 	}

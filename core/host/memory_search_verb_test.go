@@ -17,7 +17,7 @@ func TestMemorySearchVerbReturnsFormattedHits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := dispatchText(reg, WithLocalOperator(context.Background()), []string{"memory", "search", "--text", "decision"})
+	out, err := dispatchText(WithLocalOperator(context.Background()), reg, []string{"memory", "search", "--text", "decision"})
 	if err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}
@@ -54,7 +54,7 @@ func TestMemoryUnlinkVerbDispatchesToMemory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := dispatchText(reg, WithLocalOperator(context.Background()), []string{"memory", "unlink", "--from", "facts/a", "--to", "facts/b"})
+	out, err := dispatchText(WithLocalOperator(context.Background()), reg, []string{"memory", "unlink", "--from", "facts/a", "--to", "facts/b"})
 	if err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}

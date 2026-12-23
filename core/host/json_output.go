@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	i18n "github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -20,10 +20,6 @@ func (r jsonRows[Item]) MarshalJSON() ([]byte, error) {
 func (r jsonRows[Item]) RenderText(_ *clitext.Messages, _ i18n.Language) (string, error) {
 	encoded, err := r.MarshalJSON()
 	return string(encoded), err
-}
-
-func jsonDataResult[Item any](rows []Item) (contracts.Result, error) {
-	return contracts.DataResult(jsonRows[Item](rows)), nil
 }
 
 type jsonAndText[Value any] struct {

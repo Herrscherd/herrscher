@@ -224,7 +224,7 @@ func TestRoleShowOnTheLocalPathClassesHostedReadAndWriteVerbs(t *testing.T) {
 	if _, err = reg.Dispatch(ctx, []string{"role", "grant", "--principal", "chat:1", "--role", "member"}); err != nil {
 		t.Fatal(err)
 	}
-	out, err := dispatchText(reg, ctx, []string{"role", "show", "--principal", "chat:1"})
+	out, err := dispatchText(ctx, reg, []string{"role", "show", "--principal", "chat:1"})
 	if err != nil {
 		t.Fatal(err)
 	}

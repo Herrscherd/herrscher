@@ -61,7 +61,7 @@ func newAddOutcome(host state.Host) addOutcome {
 	return addOutcome{Host: host.Name, SSH: host.SSH, Steps: steps}
 }
 
-func (o *addOutcome) passed(name addStepName) {
+func (o addOutcome) passed(name addStepName) {
 	for idx := range o.Steps {
 		if o.Steps[idx].Step == name {
 			o.Steps[idx].Done = true
@@ -270,8 +270,8 @@ func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMess
 	return rep, nil
 }
 
-func (rep hostReport) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
-	return formatHostReport(cliMessages, lang, rep), nil
+func (rep *hostReport) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+	return formatHostReport(cliMessages, lang, *rep), nil
 }
 
 func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hostReport) string {

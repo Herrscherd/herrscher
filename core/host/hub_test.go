@@ -91,7 +91,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	}
 	done := make(chan listing, 1)
 	go func() {
-		out, err := dispatchText(h, WithLocalOperator(ctx), []string{"session", "list"})
+		out, err := dispatchText(WithLocalOperator(ctx), h, []string{"session", "list"})
 		done <- listing{out: out, err: err}
 	}()
 	select {

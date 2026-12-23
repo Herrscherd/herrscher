@@ -97,7 +97,11 @@ func modelsListJSON(entries []CatalogEntry, logins []pendingLogin) (string, erro
 	return string(out), err
 }
 
-func modelsListText(cliMessages *clitext.Messages, lang i18n.Language, entries []CatalogEntry, logins []pendingLogin) string {
-	text, _ := modelsListing{entries: entries, logins: logins}.RenderText(cliMessages, lang)
+func modelsListText(t *testing.T, cliMessages *clitext.Messages, lang i18n.Language, entries []CatalogEntry, logins []pendingLogin) string {
+	t.Helper()
+	text, err := modelsListing{entries: entries, logins: logins}.RenderText(cliMessages, lang)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return text
 }

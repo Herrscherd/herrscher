@@ -125,7 +125,7 @@ func TestAddOutcomeListsEachStepInOrder(t *testing.T) {
 			Done bool   `json:"done"`
 		} `json:"steps"`
 	}
-	if err := json.Unmarshal([]byte(body), &decoded); err != nil {
+	if err := json.Unmarshal(body, &decoded); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"validate", "reach", "key", "provision", "register"}

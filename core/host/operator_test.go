@@ -49,7 +49,7 @@ func TestASessionVerbIsDecidedByTheRunningDaemon(t *testing.T) {
 		return "daemon closed it", true, nil
 	}, false)
 
-	out, err := dispatchText(reg, context.Background(), []string{"session", "close", "--name", "main", "--force"})
+	out, err := dispatchText(context.Background(), reg, []string{"session", "close", "--name", "main", "--force"})
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -73,7 +73,7 @@ func TestAHostVerbIsDecidedByTheRunningDaemon(t *testing.T) {
 		return "registered build1", true, nil
 	}, false)
 
-	out, err := dispatchText(reg, context.Background(), []string{"host", "add", "--name", "build1"})
+	out, err := dispatchText(context.Background(), reg, []string{"host", "add", "--name", "build1"})
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestWithNoDaemonListeningTheCommandStillRuns(t *testing.T) {
 		return "", false, nil
 	}, false)
 
-	out, err := dispatchText(reg, context.Background(), []string{"session", "close", "--name", "main"})
+	out, err := dispatchText(context.Background(), reg, []string{"session", "close", "--name", "main"})
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
@@ -124,7 +124,7 @@ func TestOtherApproveVerbsStillFallBackLocallyWithoutADaemon(t *testing.T) {
 		return "", false, nil
 	}, false)
 
-	if out, err := dispatchText(reg, context.Background(), []string{"approve", "list"}); err != nil || out != "local approve list" {
+	if out, err := dispatchText(context.Background(), reg, []string{"approve", "list"}); err != nil || out != "local approve list" {
 		t.Fatalf("out = %q err = %v, want the other approve verbs to still fall back", out, err)
 	}
 }

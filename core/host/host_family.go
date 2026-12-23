@@ -104,7 +104,7 @@ func (f hostFamily) addRun(ctx context.Context, input contracts.Input) (contract
 	return contracts.DataResult(outcome), nil
 }
 
-func (f hostFamily) listRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (f hostFamily) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 	return contracts.DataResult(snapshotHostListing(f.store)), nil
 }
 
@@ -114,7 +114,7 @@ func (f hostFamily) checkRun(plan checkPlan) cli.Runner {
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return contracts.DataResult(rep), nil
+		return contracts.DataResult(&rep), nil
 	}
 }
 

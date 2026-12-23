@@ -76,7 +76,7 @@ func TestDevicePairDoesNotWarnWhenADeviceListenerIsConfigured(t *testing.T) {
 
 func dispatchDevice(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	return dispatchText(reg, context.Background(), args)
+	return dispatchText(context.Background(), reg, args)
 }
 
 func pairCode(t *testing.T, reg *cli.Registry, args ...string) string {

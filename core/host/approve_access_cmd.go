@@ -18,7 +18,7 @@ import (
 )
 
 func approveListRun(hostState *state.State, approvals *approvalTable, sessions *sessionTable, tree approval.Tree) approveRunner {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		pending := slices.DeleteFunc(pendingApprovals(approvals, sessions), func(entry PendingApproval) bool {
 			return !toolApprovalListed(ctx, hostState, approvals, tree, entry)
 		})

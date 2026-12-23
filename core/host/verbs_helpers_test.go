@@ -12,11 +12,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-func mustCmd(cmd contracts.Cmd, err error) contracts.Cmd {
-	if err != nil {
-		panic(err)
+func mountedCmds(t *testing.T, nodes ...contracts.TreeNode) []contracts.Cmd {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	for _, node := range nodes {
+		if err := reg.Mount(contracts.Native(), node); err != nil {
+			t.Fatal(err)
+		}
 	}
-	return cmd
+	return reg.Commands()
 }
 
 func mustCmds(cmds []contracts.Cmd, err error) []contracts.Cmd {
@@ -95,5 +99,12 @@ func mountedSessionVerbOf(t *testing.T, fallback func([]string) authz.Verb, verb
 			return index.Verb(path)
 		}
 		return fallback(path)
+	}
+}
+
+func mountTestFamily(t *testing.T, reg *cli.Registry, family string, commands ...contracts.Command) {
+	t.Helper()
+	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, family), contracts.RoleOperator, commands...)); err != nil {
+		t.Fatal(err)
 	}
 }

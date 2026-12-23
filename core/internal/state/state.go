@@ -119,6 +119,7 @@ type Session struct {
 
 	Salons        map[string]string `json:"salons,omitempty"`
 	AdoptedSalons []string          `json:"adoptedSalons,omitempty"`
+	ReadCursors   []ReadCursor      `json:"readCursors,omitempty"`
 
 	Participants []string `json:"participants,omitempty"`
 

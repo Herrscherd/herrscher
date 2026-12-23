@@ -39,7 +39,7 @@ func (h *Handler) balanceAccount(ctx context.Context, runtime runtimeChoice, hos
 	choice := h.fallback.Balance(ctx, vendor, planned)
 	switch choice.Outcome {
 	case usage.ChoiceSwitched:
-		if !h.fallbackTargetUsable(hostName, runtime, choice.To) {
+		if !h.fallbackTargetUsable(ctx, hostName, runtime, choice.To) {
 			return planned, nil
 		}
 		notice := contracts.Notice{Code: contracts.CodeAccountFallback, Args: []contracts.Arg{contracts.Text("From", choice.From), contracts.Text("To", choice.To)}}
@@ -52,12 +52,8 @@ func (h *Handler) balanceAccount(ctx context.Context, runtime runtimeChoice, hos
 	return planned, nil
 }
 
-func (h *Handler) fallbackTargetUsable(hostName string, runtime runtimeChoice, account string) bool {
-	if err := h.checkAccountUsable(hostName, account); err != nil {
-		slog.Warn("account fallback target refused, planned account kept", "err", err)
-		return false
-	}
-	if err := h.checkAccount(runtime, account); err != nil {
+func (h *Handler) fallbackTargetUsable(ctx context.Context, hostName string, runtime runtimeChoice, account string) bool {
+	if err := h.checkAccountUsable(ctx, hostName, runtime, account); err != nil {
 		slog.Warn("account fallback target refused, planned account kept", "err", err)
 		return false
 	}

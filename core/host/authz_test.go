@@ -38,14 +38,16 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTab
 		}
 	}
 	var sessionLeaves []contracts.Command
+	var testVerbs [][]string
 	for _, path := range verbs {
 		if leaf, ok := sessionLeafOfPath(path); ok {
 			sessionLeaves = append(sessionLeaves, leaf)
 			continue
 		}
-		if err := reg.Add(mustCmd(testVerbCmd(path).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-			return contracts.DataResult("ran"), nil
-		}))); err != nil {
+		testVerbs = append(testVerbs, path)
+	}
+	for _, node := range testVerbNodes(t, testVerbs...) {
+		if err := reg.Mount(contracts.Native(), node); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -67,15 +69,28 @@ func sessionLeafOfPath(path []string) (contracts.Command, bool) {
 	return sessionAuthzLeaf(path[1])
 }
 
-func testVerbCmd(path []string) *contracts.Builder {
-	cmd := contracts.New(path...).Help("test verb")
-	if path[0] == "session" {
-		cmd = cmd.ValueParam("name", "session name", false)
+func testVerbNodes(t *testing.T, verbs ...[]string) []contracts.TreeNode {
+	t.Helper()
+	families := make(map[string][]contracts.Command)
+	var order []string
+	for _, path := range verbs {
+		if len(path) != 2 {
+			t.Fatalf("test verb %v: only family and verb are mounted here", path)
+		}
+		if _, seen := families[path[0]]; !seen {
+			order = append(order, path[0])
+		}
+		families[path[0]] = append(families[path[0]], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, testVerbRun).Help(clitext.CmdHelpHealthDeep))
 	}
-	if slices.Equal(path, []string{"session", "pick"}) {
-		cmd = cmd.ValueParam("value", "picked value", false)
+	nodes := make([]contracts.TreeNode, 0, len(order))
+	for _, name := range order {
+		nodes = append(nodes, contracts.Family(mustName(t, name), contracts.RoleOperator, families[name]...))
 	}
-	return cmd
+	return nodes
+}
+
+func testVerbRun(context.Context, contracts.Input) (contracts.Result, error) {
+	return contracts.DataResult("ran"), nil
 }
 
 func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
@@ -395,12 +410,11 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	ran := false
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(mustCmd(contracts.New("approve", "rule").
-		Help("test verb").
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-			ran = true
-			return contracts.DataResult("ran"), nil
-		}))); err != nil {
+	approveRule := contracts.Leaf(mustName(t, "rule"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
+		ran = true
+		return contracts.DataResult("ran"), nil
+	}).Help(clitext.CmdHelpHealthDeep)
+	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "approve"), contracts.RoleOperator, approveRule)); err != nil {
 		t.Fatal(err)
 	}
 	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
@@ -628,16 +642,16 @@ func TestAGuestSessionActsWithViewerRights(t *testing.T) {
 func declaredSessionHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
+	var sessionLeaves []contracts.Command
 	for _, spec := range []struct {
-		verb  string
-		level contracts.Level
-	}{{"send", contracts.LevelSend}, {"close", contracts.LevelAdmin}} {
-		cmd := contracts.New(nsSession, spec.verb).Help("test verb").ValueParam("name", "session name", false).Access(nsSession, spec.level)
-		if err := reg.Add(mustCmd(cmd.Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-			return contracts.DataResult("ran"), nil
-		}))); err != nil {
-			t.Fatal(err)
-		}
+		verb   string
+		effect contracts.Effect
+	}{{"send", contracts.EffectSend}, {"close", contracts.EffectAdmin}} {
+		leaf := contracts.Leaf(mustName(t, spec.verb), spec.effect, testVerbRun).Help(clitext.CmdHelpHealthDeep).ValueParam("name", clitext.CmdParamSessionName, false).Access(sessionResource)
+		sessionLeaves = append(sessionLeaves, leaf)
+	}
+	if err := mountSessionFamily(reg, sessionLeaves...); err != nil {
+		t.Fatal(err)
 	}
 	return authzHubOver(t, st, reg)
 }

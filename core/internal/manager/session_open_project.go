@@ -152,6 +152,11 @@ func (h *Handler) attachSession(name, project, repo string, space workspace, act
 }
 
 func (h *Handler) restartAttached(ctx context.Context, sess state.Session) error {
+	release, startErr := h.claimStart(sess.Name)
+	if startErr != nil {
+		return startErr
+	}
+	defer release()
 	if err := h.prepareSwitched(ctx, sess); err != nil {
 		return err
 	}

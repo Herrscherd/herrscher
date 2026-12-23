@@ -56,8 +56,8 @@ type bilan struct {
 }
 
 type sinkQuiet struct {
-	idle    <-chan struct{}
-	stalled bool
+	idle         <-chan struct{}
+	stalledWrite <-chan struct{}
 }
 
 type warningSink struct {
@@ -341,14 +341,18 @@ func (s *warningSink) wakeIdle() {
 
 func (s *warningSink) quiet() sinkQuiet {
 	return ask(s, func() sinkQuiet {
-		return sinkQuiet{idle: s.idleSignal(), stalled: s.stalledInflight()}
+		quiet := sinkQuiet{idle: s.idleSignal()}
+		if s.stalledInflight() {
+			quiet.stalledWrite = s.lastLogged
+		}
+		return quiet
 	})
 }
 
 func (s *warningSink) flush(window teardownWindow) bool {
 	quiet := s.quiet()
-	if quiet.stalled {
-		return waitWithin(quiet.idle, s.budget)
+	if quiet.stalledWrite != nil && !waitWithin(quiet.stalledWrite, s.budget) {
+		return false
 	}
 	return window.finished(quiet.idle)
 }

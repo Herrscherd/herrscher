@@ -53,7 +53,7 @@ func (d *sessionDriver) park(item queued, reason state.PauseReason) bool {
 	if parkID == "" {
 		parkID = newRecordToken()
 	}
-	turn := state.ParkedTurn{ID: parkID, Event: item.ev, OriginGateway: item.origin.Gateway, OriginID: item.origin.ID, Refusal: reason}
+	turn := state.ParkedTurn{ID: parkID, Event: item.ev, OriginGateway: item.origin.Gateway, OriginID: item.origin.ID, MessageID: item.read.messageID(), Refusal: reason}
 	kept, err := d.recordParked(&turn)
 	if err != nil {
 		slog.Error("a refused turn cannot be kept", "session", d.name, "err", err)
@@ -63,6 +63,7 @@ func (d *sessionDriver) park(item queued, reason state.PauseReason) bool {
 		logDiscard(d.name, item, discardOverflow)
 		return false
 	}
+	item.read.settle()
 	if reason == state.PausedDayCost {
 		d.wakeDayCapRelief()
 	}
@@ -383,6 +384,7 @@ func (d *sessionDriver) dropWithdrawn(ctx context.Context, entry *pendingInput, 
 		d.queue.restore(idx, entry)
 		return errQueueKeptNotSaved
 	}
+	entry.item.read.settle()
 	d.queue.announceMoved(entry.id)
 	if entry.item.parkID != "" {
 		d.abandonItem(ctx, entry.item)

@@ -12,6 +12,7 @@ type ParkedTurn struct {
 	Event         contracts.Event `json:"event"`
 	OriginGateway string          `json:"originGateway"`
 	OriginID      string          `json:"originId"`
+	MessageID     string          `json:"messageId,omitempty"`
 	Refusal       PauseReason     `json:"refusal"`
 }
 

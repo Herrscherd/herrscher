@@ -20,18 +20,18 @@ func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
 			return contracts.DataResult("local " + name), nil
 		}
 	}
-	cmds := []contracts.Cmd{
-		mustCmd(contracts.New("session", "close").Param("name", "session name", true).
-			Param("force", "kill it", false).Do(local("close"))),
-		mustCmd(contracts.New("session", "seed").Param("name", "session name", true).
-			Param("task", "opening task", true).Do(local("seed"))),
-		mustCmd(contracts.New("host", "add").Param("name", "host name", true).Do(local("host add"))),
-		mustCmd(contracts.New("approve", "list").Do(local("approve list"))),
-		mustCmd(contracts.New("memory", "record").Param("key", "node key", true).Do(local("record"))),
+	nodes := []contracts.TreeNode{
+		contracts.Family(mustName(t, "session"), contracts.RoleOperator,
+			contracts.Leaf(mustName(t, "close"), contracts.EffectWrite, local("close")).Param("name", "session name", true).Param("force", "kill it", false),
+			contracts.Leaf(mustName(t, "seed"), contracts.EffectWrite, local("seed")).Param("name", "session name", true).Param("task", "opening task", true).Daemon(contracts.DaemonNone),
+		).Daemon(contracts.DaemonIfRunning),
+		contracts.Family(mustName(t, "host"), contracts.RoleOperator, contracts.Leaf(mustName(t, "add"), contracts.EffectWrite, local("host add")).Param("name", "host name", true)).Daemon(contracts.DaemonIfRunning),
+		contracts.Family(mustName(t, "approve"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, local("approve list"))).Daemon(contracts.DaemonIfRunning),
+		contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "record"), contracts.EffectWrite, local("record")).Param("key", "node key", true)).Daemon(contracts.DaemonNone),
 	}
-	for index := range cmds {
-		if err := reg.Add(cmds[index]); err != nil {
-			t.Fatalf("Add: %v", err)
+	for _, node := range nodes {
+		if err := reg.Mount(contracts.Native(), node); err != nil {
+			t.Fatalf("Mount: %v", err)
 		}
 	}
 	return reg
@@ -168,11 +168,11 @@ func TestSeedAndOtherNamespacesAreLeftAlone(t *testing.T) {
 func TestTheWholeInvocationSurvivesTheTrip(t *testing.T) {
 	var sent []string
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.Add(mustCmd(contracts.New("session", "create").
+	create := contracts.Leaf(mustName(t, "create"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }).
 		Param("name", "session name", true).
-		ValueParam("model", "model id", false).
-		Do(func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }))); err != nil {
-		t.Fatalf("Add: %v", err)
+		ValueParam("model", "model id", false)
+	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "session"), contracts.RoleOperator, create).Daemon(contracts.DaemonIfRunning)); err != nil {
+		t.Fatalf("Mount: %v", err)
 	}
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(_ context.Context, _ string, argv []string) (string, bool, error) {
 		sent = argv

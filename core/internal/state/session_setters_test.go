@@ -14,7 +14,7 @@ func TestSetAccountRollsBackWhenSaveFails(t *testing.T) {
 	must(t, s.AddSessionInSlot(Session{Name: "main", Account: "a", ResumeToken: "tok", InterruptedTurn: "turn-1"}, nil))
 	s.write = failEveryWrite
 
-	ok, err := s.SetAccount("main", "b", true)
+	ok, err := s.SetAccount("main", AccountRecord{Account: "a", ResumeToken: "tok"}, "b", true)
 	if !ok || !errors.Is(err, errInjectedSave) {
 		t.Fatalf("SetAccount = %v, %v, want found and the save failure", ok, err)
 	}

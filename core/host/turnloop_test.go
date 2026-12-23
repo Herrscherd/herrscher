@@ -392,9 +392,9 @@ func TestSeedAndWaitReturnsReply(t *testing.T) {
 			from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "j'ai appris X"}
 		}()
 
-		reply, ok := d.SeedAndWait(ctx, "crée un ModuleScript Greeter")
-		if !ok || reply != "j'ai appris X" {
-			t.Fatalf("SeedAndWait = %q, %v; want %q, true", reply, ok, "j'ai appris X")
+		reply, err := d.SeedAndWait(ctx, "crée un ModuleScript Greeter")
+		if err != nil || reply != "j'ai appris X" {
+			t.Fatalf("SeedAndWait = %q, %v; want %q, nil", reply, err, "j'ai appris X")
 		}
 	})
 }
@@ -410,8 +410,8 @@ func TestSeedAndWaitAbandonOnCancel(t *testing.T) {
 		cancel()
 	}()
 
-	if _, ok := d.SeedAndWait(ctx, "tâche"); ok {
-		t.Fatal("expected ok=false on cancel")
+	if _, err := d.SeedAndWait(ctx, "tâche"); err == nil {
+		t.Fatal("expected an error on cancel")
 	}
 }
 

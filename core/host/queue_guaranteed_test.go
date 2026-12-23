@@ -41,10 +41,10 @@ func TestQueueRefusesToDropAnAwaitedSeedSentWithSeedAndWait(t *testing.T) {
 		fx := newQueueFixtureFor(t, driver)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		done := make(chan struct{})
+		done := make(chan error, 1)
 		go func() {
-			driver.SeedAndWait(ctx, "tâche attendue")
-			close(done)
+			_, err := driver.SeedAndWait(ctx, "tâche attendue")
+			done <- err
 		}()
 		synctest.Wait()
 		if driver.queue.pending() != 1 {
@@ -59,6 +59,8 @@ func TestQueueRefusesToDropAnAwaitedSeedSentWithSeedAndWait(t *testing.T) {
 			t.Fatalf("drop of an awaited seed = %v, want errQueueGuaranteedDrop", err)
 		}
 		cancel()
-		<-done
+		if err := <-done; !errors.Is(err, errSeedTimeout) {
+			t.Fatalf("awaited seed after cancel = %v, want errSeedTimeout", err)
+		}
 	})
 }

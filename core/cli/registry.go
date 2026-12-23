@@ -166,15 +166,21 @@ func NewRegistry(messages *clitext.Messages) *Registry {
 	return &Registry{messages: messages}
 }
 
-// ParseLeaf parses args against the parameters declared on node, without mounting it in a registry or touching any state.
-func ParseLeaf(messages *clitext.Messages, node contracts.LeafNode, args []string) (contracts.Input, error) {
+// ParseNode resolves args against the family or leaf node, as a registry would, and parses the arguments that follow the
+// longest declared path. It mounts nothing in any registry and touches no state. It returns the resolved path, or the
+// usage error a registry would report for an unknown command.
+func ParseNode(messages *clitext.Messages, node contracts.TreeNode, args []string) ([]string, contracts.Input, error) {
 	var tree contracts.Tree
 	if err := tree.Insert(contracts.Native(), node); err != nil {
-		return contracts.Input{}, err
+		return nil, contracts.Input{}, err
 	}
-	mounted, _, _ := tree.Lookup(tree.Specs()[0].Path)
-	facts := mounted.Facts()
-	return NewRegistry(messages).parse(contracts.Cmd{Path: facts.Path, Params: facts.Params}, args)
+	leaf, rest, ok := tree.Lookup(args)
+	if !ok {
+		return nil, contracts.Input{}, usageFailure(messages, errUnknownCommand, clitext.Params{clitext.ParamName: strconv.Quote(strings.Join(args, " "))})
+	}
+	facts := leaf.Facts()
+	input, err := NewRegistry(messages).parse(contracts.Cmd{Path: facts.Path, Params: facts.Params}, rest)
+	return facts.Path, input, err
 }
 
 // Mount inserts a family or a leaf of the command tree under root. The registry is left unchanged when the tree refuses

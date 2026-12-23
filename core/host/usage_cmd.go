@@ -488,7 +488,8 @@ func ParseUsage(messages *clitext.Messages, args []string) (contracts.Input, err
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	return cli.ParseLeaf(messages, node, args)
+	_, input, err := cli.ParseNode(messages, node, append([]string{usageName}, args...))
+	return input, err
 }
 
 func usageRange(input contracts.Input) (usage.Range, error) {

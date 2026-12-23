@@ -145,8 +145,8 @@ func newMountedPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *cha
 	if err != nil {
 		t.Fatalf("collect: %v", err)
 	}
-	for _, family := range families {
-		if err := rig.hub.reg.Mount(contracts.PluginRoot(), family.Node); err != nil {
+	for index := range families {
+		if err := rig.hub.reg.Mount(contracts.PluginRoot(), families[index].Node); err != nil {
 			t.Fatalf("mount: %v", err)
 		}
 	}
@@ -212,6 +212,7 @@ func adminHolderCase(policy pluginWrites, steward bool) string {
 }
 
 func assertAdminPluginVerbRefused(t *testing.T, policy pluginWrites, steward bool) {
+	t.Helper()
 	rig, verbs := newPluginWritesRig(t, policy)
 	wipe := mustCmd(contracts.New("chat", "channel", "wipe").Access(contracts.ResourceConnection, contracts.LevelAdmin).Do(func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)

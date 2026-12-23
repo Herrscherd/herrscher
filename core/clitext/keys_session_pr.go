@@ -261,4 +261,7 @@ const (
 	sessionWord = "session"
 	prWord      = "pr"
 	issueWord   = "issue"
+	listWord    = "list"
+	setupWord   = "setup"
+	pluginWord  = "plugin"
 )

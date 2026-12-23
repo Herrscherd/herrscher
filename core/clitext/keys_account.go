@@ -24,7 +24,7 @@ const (
 func accountKeys() map[Key][]string {
 	return map[Key][]string{
 		AccountUsage: nil,
-		CommandHelpKey([]string{accountNamespace, "list"}):    nil,
+		CommandHelpKey([]string{accountNamespace, listWord}):  nil,
 		CommandHelpKey([]string{accountNamespace, "add"}):     nil,
 		CommandHelpKey([]string{accountNamespace, "remove"}):  nil,
 		CommandHelpKey([]string{accountNamespace, "default"}): nil,

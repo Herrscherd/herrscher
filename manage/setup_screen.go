@@ -50,6 +50,7 @@ type screenField struct {
 	Value       string `json:"value,omitempty"`
 }
 
+// SetupScreen renders the setup screen for the plugin named in args.
 func SetupScreen(ctx context.Context, messages *clitext.Messages, args []string) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {

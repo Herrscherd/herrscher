@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 	"time"
 
@@ -24,6 +23,7 @@ const ConnectHostParam = "host"
 // ConnectFoldersParam is the name of the --folders flag of connect login.
 const ConnectFoldersParam = "folders"
 
+// Parameter names shared by the host verbs and the setup and plugin commands.
 const (
 	HostFlagParam = "host"
 	ModuleParam   = "module"
@@ -35,10 +35,9 @@ const (
 	WithParam     = "with"
 )
 
-var setupCategoryNames = [...]string{"gateway", "backend", "memory", "orchestrator", "extractor", "skills", "compactor"}
-
+// SetupCategoryNames lists the categories accepted by setup run, in catalog order.
 func SetupCategoryNames() []string {
-	return slices.Clone(setupCategoryNames[:])
+	return []string{"gateway", "backend", "memory", "orchestrator", "extractor", "skills", "compactor"}
 }
 
 const (
@@ -211,7 +210,7 @@ func setupScreenVerb() selfExec {
 }
 
 func pluginListVerb() selfExec {
-	return selfExec{path: []string{nsPlugin, verbList}, wait: hostVerbReadWait, argv: func(input contracts.Input) ([]string, error) {
+	return selfExec{path: []string{nsPlugin, verbList}, wait: hostVerbReadWait, argv: func(contracts.Input) ([]string, error) {
 		return []string{nsPlugin, verbList}, nil
 	}}
 }

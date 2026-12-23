@@ -32,8 +32,8 @@ func (r *Registry) FamilyUsage(lang i18n.Language, family string) (string, bool,
 	translator := r.messages.For(lang)
 	names := make([]string, 0, len(leaves))
 	width := 0
-	for _, leaf := range leaves {
-		name := leaf.Path[len(leaf.Path)-1]
+	for index := range leaves {
+		name := leaves[index].Path[len(leaves[index].Path)-1]
 		names = append(names, name)
 		width = max(width, len(name))
 	}
@@ -41,12 +41,12 @@ func (r *Registry) FamilyUsage(lang i18n.Language, family string) (string, bool,
 	if _, err := fmt.Fprintf(&out, "%s <%s>\n", family, strings.Join(names, "|")); err != nil {
 		return "", true, err
 	}
-	for i, leaf := range leaves {
-		help, err := r.helpText(translator, leaf.Path, leaf.Help)
+	for index := range leaves {
+		help, err := r.helpText(translator, leaves[index].Path, leaves[index].Help)
 		if err != nil {
 			return "", true, err
 		}
-		if _, err := fmt.Fprintf(&out, "  %-*s  %s\n", width, names[i], help); err != nil {
+		if _, err := fmt.Fprintf(&out, "  %-*s  %s\n", width, names[index], help); err != nil {
 			return "", true, err
 		}
 	}

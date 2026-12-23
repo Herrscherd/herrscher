@@ -168,20 +168,23 @@ func TestTheDaemonRefusesTheHostFlagForASessionAndAnOperator(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"chat:2": "operator"}), reg)
 	host := contracts.Input{Args: map[string]string{HostFlagParam: "example.test/acme/host"}}
+	session := func(ctx context.Context) context.Context { return withSessionPrincipal(ctx, "revue") }
+	operator := func(ctx context.Context) context.Context { return contracts.WithPrincipal(ctx, "chat:2") }
 	cases := []struct {
-		ctx  context.Context
-		args []string
+		principal func(context.Context) context.Context
+		args      []string
 	}{
-		{withSessionPrincipal(context.Background(), "revue"), []string{nsPlugin, verbList}},
-		{contracts.WithPrincipal(context.Background(), "chat:2"), []string{nsPlugin, verbList}},
-		{contracts.WithPrincipal(context.Background(), "chat:2"), []string{nsPlugin, verbAdd}},
-		{contracts.WithPrincipal(context.Background(), "chat:2"), []string{nsPlugin, verbRm}},
+		{session, []string{nsPlugin, verbList}},
+		{operator, []string{nsPlugin, verbList}},
+		{operator, []string{nsPlugin, verbAdd}},
+		{operator, []string{nsPlugin, verbRm}},
 	}
 	for _, tc := range cases {
-		if _, err := h.authorize(tc.ctx, tc.args); err != nil {
+		ctx := tc.principal(context.Background())
+		if _, err := h.authorize(ctx, tc.args); err != nil {
 			t.Fatalf("%v was refused before the daemon ran it: %v", tc.args, err)
 		}
-		if _, err := reg.Run(tc.ctx, tc.args, host); !errors.Is(err, errHostFlagOnDaemon) {
+		if _, err := reg.Run(ctx, tc.args, host); !errors.Is(err, errHostFlagOnDaemon) {
 			t.Fatalf("%v with --host ran on the daemon: %v, want errHostFlagOnDaemon", tc.args, err)
 		}
 	}

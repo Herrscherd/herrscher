@@ -128,6 +128,7 @@ func (model *setupModel) checksUnattended(mod *setupModule) bool {
 	return model.modules.has(mod) && mode.Check.Run != nil && mode.Check.Background && !model.lacksRequired(mod)
 }
 
+// SetupCheck runs the setup check and returns its report with the exit code.
 func SetupCheck(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, input contracts.Input) (contracts.Result, int) {
 	report := CheckSetup(ctx, messages, hostMessages, input.Bool(host.ProbeParam))
 	code := 0

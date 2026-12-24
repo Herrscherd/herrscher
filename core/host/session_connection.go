@@ -28,7 +28,7 @@ func bindSessionConnection(store *state.State, directory *connection.Directory, 
 	return sess, nil
 }
 
-func boundSeedBackend(messages *clitext.Messages, store *state.State, directory *connection.Directory, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, sessions *sessionTable, keeper *mcpregistry.Keeper) func(context.Context, state.Session) (contracts.Backend, error) {
+func boundSeedBackend(messages *clitext.Messages, store *state.State, directory *connection.Directory, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, sessions *sessionTable, access *connection.Access, keeper *mcpregistry.Keeper) func(context.Context, state.Session) (contracts.Backend, error) {
 	return func(seedCtx context.Context, sess state.Session) (contracts.Backend, error) {
 		bound, err := bindSessionConnection(store, directory, sess, time.Now())
 		if err != nil {
@@ -42,7 +42,7 @@ func boundSeedBackend(messages *clitext.Messages, store *state.State, directory 
 		if err != nil {
 			return nil, err
 		}
-		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, limits, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig, newShareLedger(store).withSessions(sessions))
+		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, limits, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig, access)
 	}
 }
 

@@ -164,7 +164,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	catalog := connectionTestCatalog(t)
-	catalog.families = []string{"alpha"}
+	catalog.families = func() []string { return []string{"alpha"} }
 	catalog.partDir = filepath.Dir(statePath)
 	fake := connectorstest.New(t, "alpha")
 	connector := fake.Connector()
@@ -211,7 +211,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 		t.Fatal(err)
 	}
 	catalog := connectionTestCatalog(t)
-	catalog.families = []string{"alpha"}
+	catalog.families = func() []string { return []string{"alpha"} }
 	catalog.partDir = filepath.Dir(statePath)
 	fake := connectorstest.New(t, "alpha")
 	connector := fake.Connector()

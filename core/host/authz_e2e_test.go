@@ -26,7 +26,7 @@ func TestTheSameArgvIsRefusedOnOneSocketAndRunOnTheOther(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
+	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); approveErr != nil {
 		t.Fatalf("mountApproveFamily: %v", approveErr)
 	}
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})

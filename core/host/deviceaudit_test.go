@@ -443,7 +443,7 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, rig.hub.approvals, nil, nil); err != nil {
+	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, rig.st, nil, rig.hub.approvals, nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
 		t.Fatal(err)
 	}
 	operator, _ := rig.pairAndApprove("operator")

@@ -13,10 +13,14 @@ type connectionSources struct {
 	configPath string
 	accounts   string
 	partDir    string
-	families   []string
+	families   func() []string
 }
 
 func (s connectionSources) directory(messages *clitext.Messages, store *state.State) *connection.Directory {
+	families := s.families
+	if families == nil {
+		families = func() []string { return nil }
+	}
 	return connection.New(connection.Needs{
 		Messages: messages,
 		Ledger:   store,
@@ -36,7 +40,7 @@ func (s connectionSources) directory(messages *clitext.Messages, store *state.St
 			return cfg.Keys, nil
 		},
 		PartDir:  s.partDir,
-		Families: s.families,
+		Families: families,
 	})
 }
 

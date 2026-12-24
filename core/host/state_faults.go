@@ -28,6 +28,7 @@ func stateFaults() []stateFault {
 		{connection.ErrInUse, clitext.StateFaultConnectionInUse},
 		{connection.ErrExists, clitext.StateFaultConnectionExists},
 		{connection.ErrNotMember, clitext.HostFaultConnectionNotMember},
+		{connection.ErrNoQuestion, clitext.HostFaultNoPendingChoice},
 		{state.ErrConnectionAlreadyInOrg, clitext.StateFaultConnectionAlreadyInOrg},
 		{connection.ErrShareUnknown, clitext.HostFaultConnectionShareUnknown},
 		{connection.ErrShareTargetUnknown, clitext.HostFaultConnectionShareTargetUnknown},

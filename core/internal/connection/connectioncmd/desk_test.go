@@ -124,6 +124,7 @@ type desk struct {
 	partDir  string
 	vaultDir string
 	leases   *leases
+	asked    *askedLevels
 	logDir   string
 	journal  *connlog.Store
 	language i18n.Language
@@ -143,6 +144,7 @@ func newDesk(t *testing.T, declared ...string) *desk {
 		partDir:  t.TempDir(),
 		vaultDir: t.TempDir(),
 		leases:   &leases{},
+		asked:    &askedLevels{},
 		logDir:   t.TempDir(),
 		language: i18n.English,
 		secret:   func() (string, error) { return "", errors.New("nobody asked for a secret") },
@@ -212,6 +214,16 @@ func (d *desk) breakVault() {
 	}
 }
 
+type askedLevels struct{ levels []contracts.Level }
+
+func (*askedLevels) SessionOf([]string) string { return "" }
+
+func (a *askedLevels) Show(_ context.Context, question *connection.Question) {
+	a.levels = append(a.levels, question.Level)
+}
+
+func (*askedLevels) Close(*connection.Question, connection.Answer) {}
+
 func noon() time.Time { return time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC) }
 
 type storedCalls struct{ *connlog.Store }
@@ -237,7 +249,7 @@ func (d *desk) directory() *connection.Directory {
 		Accounts: d.accounts.List,
 		Keys:     func() (*config.KeysConfig, error) { return d.keys, nil },
 		PartDir:  d.partDir,
-		Families: []string{forgeFamily},
+		Families: func() []string { return []string{forgeFamily} },
 	})
 }
 
@@ -258,9 +270,10 @@ func (d *desk) registry() *cli.Registry {
 		Move: func(_ context.Context, connID, target string) (string, error) {
 			return "move " + connID + " " + target, nil
 		},
-		Request: func(_ context.Context, connID, access string) (string, error) {
-			return "request " + connID + " " + access, nil
-		},
+		Access: connection.NewAccess(connection.AccessNeeds{
+			Messages: messages, Directory: directory, Rights: rights, Ledger: d.store, Leases: d.leases,
+			Desk: d.asked, Clock: noon, NewID: func() string { return "question" },
+		}),
 	})
 	if err != nil {
 		d.t.Fatal(err)

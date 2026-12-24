@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
@@ -70,7 +71,7 @@ func relaySession(t *testing.T, fx tokenFixture, proxy *keyproxy.Proxy) (map[str
 
 func relaySessionAs(t *testing.T, fx tokenFixture, proxy *keyproxy.Proxy, person string) (map[string]string, func(), error) {
 	t.Helper()
-	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Keys: proxy, Session: "s1", Person: person}
+	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Keys: proxy, Session: "s1", Person: person, holder: fx.standing()}
 	return sessionEnv(t.Context(), clitext.NewMessages(), req, relayTokenKind, modelRoute{})
 }
 
@@ -79,8 +80,8 @@ func TestConnectionTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, relayConnection)
 	proxy := relayTestProxy(t, nil)
-	if _, _, err := relaySessionAs(t, fx, proxy, "ana"); !errors.Is(err, errConnectionNotShared) {
-		t.Fatalf("err = %v, want errConnectionNotShared", err)
+	if _, _, err := relaySessionAs(t, fx, proxy, "ana"); !errors.Is(err, connection.ErrNotShared) {
+		t.Fatalf("err = %v, want connection.ErrNotShared", err)
 	}
 	if n := proxy.RevokeConnection(relayConnection); n != 0 {
 		t.Fatalf("grants left behind = %d, want 0", n)
@@ -166,8 +167,8 @@ func TestRawConnectionTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, relayConnection)
 	env, _, err := relaySessionAs(t, fx, relayTestProxy(t, nil), "ana")
-	if !errors.Is(err, errConnectionNotShared) {
-		t.Fatalf("err = %v, want errConnectionNotShared", err)
+	if !errors.Is(err, connection.ErrNotShared) {
+		t.Fatalf("err = %v, want connection.ErrNotShared", err)
 	}
 	for name, value := range env {
 		if strings.Contains(value, tokenSentinel) {
@@ -182,7 +183,7 @@ func shareRelayConnection(t *testing.T, fx tokenFixture, level contracts.Level) 
 		t.Fatal(err)
 	}
 	putShareTest(t, fx.store, relayConnection, level)
-	return BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", Shares: newShareLedger(fx.store)}
+	return BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", holder: fx.standing()}
 }
 
 func TestRawConnectionTokenIsRefusedBelowTheAdminLevel(t *testing.T) {
@@ -228,9 +229,9 @@ func TestTokenProbeIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 			return contracts.LimitReport{}, nil
 		},
 	}
-	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", Shares: newShareLedger(fx.store)}
-	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), clitext.NewMessages(), plugin); !errors.Is(err, errConnectionNotShared) {
-		t.Fatalf("err = %v, want errConnectionNotShared", err)
+	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", holder: fx.standing()}
+	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), clitext.NewMessages(), plugin); !errors.Is(err, connection.ErrNotShared) {
+		t.Fatalf("err = %v, want connection.ErrNotShared", err)
 	}
 	if probed {
 		t.Fatal("the limits probe ran with a token the person holds no share of")
@@ -239,9 +240,9 @@ func TestTokenProbeIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 
 func TestAConnectionWithoutTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 	registerTokenKind(t, "")
-	isolateTokenTest(t)
-	req := BackendRequest{Connection: relayConnection, Session: "s1", Person: "ana"}
-	if _, _, _, err := connectionTokenEnv(t.Context(), clitext.NewMessages(), req, relayTokenKind); !errors.Is(err, errConnectionNotShared) {
-		t.Fatalf("err = %v, want errConnectionNotShared before any token read", err)
+	fx := isolateTokenTest(t)
+	req := BackendRequest{Connection: relayConnection, Session: "s1", Person: "ana", holder: fx.standing()}
+	if _, _, _, err := connectionTokenEnv(t.Context(), clitext.NewMessages(), req, relayTokenKind); !errors.Is(err, connection.ErrNotShared) {
+		t.Fatalf("err = %v, want connection.ErrNotShared before any token read", err)
 	}
 }

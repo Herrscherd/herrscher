@@ -34,7 +34,8 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTab
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if approvals != nil {
-		if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, newSessionTable(clitext.NewMessages(), nil, nil), nil); err != nil {
+		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+		if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, sessions, accessOver(t, st, sessions), nil); err != nil {
 			t.Fatal(err)
 		}
 	}

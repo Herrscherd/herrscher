@@ -55,7 +55,7 @@ func TestShareRefusesWhatItCannotRecord(t *testing.T) {
 		{name: "no target", input: words(work), want: errShareTarget},
 		{name: "a blank target", input: words(work, " "), want: errShareTarget},
 		{name: "two targets", input: words(work, ana, bob), want: errShareTarget},
-		{name: "an unknown level", input: withAccess(words(work, ana), "lecture"), want: errShareLevel},
+		{name: "an unknown level", input: withAccess(words(work, ana), "lecture"), want: errLevel},
 		{name: "an unknown connection", input: words("testbackend:gone", ana), want: connection.ErrUnknown},
 	}
 	for _, tt := range tests {
@@ -209,14 +209,44 @@ func TestRevokeOfASessionIsAllowedToItsPerson(t *testing.T) {
 	}
 }
 
-func TestMoveAndRequestHandTheirOperandsOver(t *testing.T) {
+func TestMoveHandsItsOperandsOver(t *testing.T) {
 	d := newDesk(t, work)
 	move := words(work)
 	move.Args = map[string]string{paramTo: "org:vsk"}
 	if got := d.mustRun(asOperator(t), verbMove, move); got != "move "+work+" org:vsk" {
 		t.Fatalf("move = %q", got)
 	}
-	if got := d.mustRun(asPerson(t, ana), verbRequest, withAccess(words(work), "write")); got != "request "+work+" write" {
-		t.Fatalf("request = %q", got)
+}
+
+func TestRequestAsksForTheGivenLevel(t *testing.T) {
+	d := newDesk(t, work)
+	asked := clitext.NewMessages().For(i18n.English).Text(clitext.HostConnectionAccessAsked, clitext.Params{clitext.ParamPerson: ana, clitext.ParamConnection: work})
+	if got := d.mustRun(asPerson(t, ana), verbRequest, withAccess(words(work), contracts.LevelWrite.String())); got != asked {
+		t.Fatalf("request = %q, want %q", got, asked)
+	}
+	if len(d.asked.levels) != 1 || d.asked.levels[0] != contracts.LevelWrite {
+		t.Fatalf("asked levels = %v, want write", d.asked.levels)
+	}
+}
+
+func TestRequestOnAConnectionAlreadyLentAsksNothing(t *testing.T) {
+	d := newDesk(t, work)
+	d.lendToAna(work, contracts.LevelRead, connection.ShareOriginCommand)
+	held := clitext.NewMessages().For(i18n.English).Text(clitext.HostConnectionAccessHeld, clitext.Params{clitext.ParamPerson: ana, clitext.ParamConnection: work})
+	if got := d.mustRun(asPerson(t, ana), verbRequest, words(work)); got != held {
+		t.Fatalf("request = %q, want %q", got, held)
+	}
+	if len(d.asked.levels) != 0 {
+		t.Fatalf("asked levels = %v, want no question", d.asked.levels)
+	}
+}
+
+func TestRequestRefusesAnUnknownLevel(t *testing.T) {
+	d := newDesk(t, work)
+	if _, err := d.run(asPerson(t, ana), verbRequest, withAccess(words(work), "lecture")); !errors.Is(err, errLevel) {
+		t.Fatalf("request err = %v, want errLevel", err)
+	}
+	if len(d.asked.levels) != 0 {
+		t.Fatalf("asked levels = %v, want no question", d.asked.levels)
 	}
 }

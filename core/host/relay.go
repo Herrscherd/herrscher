@@ -20,7 +20,6 @@ const (
 type relayOwner struct {
 	Session string
 	Person  string
-	Shares  *shareLedger
 }
 
 type relayHub struct {
@@ -95,25 +94,15 @@ func (j callJournal) Record(call keyproxy.Call) {
 }
 
 func daemonLease(connection string, owner relayOwner) keyproxy.Lease {
-	return keyproxy.Lease{
-		Connection: connection,
-		Session:    owner.Session,
-		Person:     owner.Person,
-		Level:      contracts.LevelWrite,
-		TTL:        relayLeaseTTL,
-	}
+	return relayLease(connection, owner, contracts.LevelWrite)
 }
 
-func relayLease(connection string, owner relayOwner) (keyproxy.Lease, error) {
-	level, err := owner.Shares.levelOf(connection, owner.Person)
-	if err != nil {
-		return keyproxy.Lease{}, err
-	}
+func relayLease(connection string, owner relayOwner, level contracts.Level) keyproxy.Lease {
 	return keyproxy.Lease{
 		Connection: connection,
 		Session:    owner.Session,
 		Person:     owner.Person,
 		Level:      level,
 		TTL:        relayLeaseTTL,
-	}, nil
+	}
 }

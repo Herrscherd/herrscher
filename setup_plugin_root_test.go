@@ -16,6 +16,7 @@ func isolateHome(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", home+"/config")
 	t.Setenv("XDG_STATE_HOME", home+"/state")
 	t.Setenv("HERRSCHER_ENV_FILE", home+"/herrscher.env")
+	t.Setenv("HERRSCHER_STATE_DIR", home+"/herrscher")
 }
 
 func TestBareSetupShowsTheFamilyHelpThroughTheRoot(t *testing.T) {

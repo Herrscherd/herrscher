@@ -26,7 +26,7 @@ type singleRepository struct {
 func (s singleRepository) Root() string { return s.root }
 
 func (s singleRepository) Folder(name string) (string, bool) {
-	return filepath.Join(s.root, name), name == "work"
+	return filepath.Join(s.root, name), name == "work" || name == "other"
 }
 
 func (singleRepository) CheckRepository(string, string) error { return nil }
@@ -143,6 +143,26 @@ func TestBranchesAnswersEveryFieldAndEmptyArrays(t *testing.T) {
 	want := `{"project":"work","repo":"work","current":"","default":"main","checkedOut":[],"local":[{"name":"main","lastCommit":` + commit + `,"checkedOut":false,"session":null,"ahead":0,"behind":0,"merged":true}],"localTruncated":false,"remote":[],"remoteTruncated":false}`
 	if strings.TrimSpace(out) != want {
 		t.Fatalf("answered\n%s\nwant\n%s", out, want)
+	}
+}
+
+func TestBranchesAnswersNoDistanceWithoutADefaultBranch(t *testing.T) {
+	workspace := newSingleRepository(t)
+	gitenvtest.Git(t, workspace.repo(), "branch", "-m", "main", "trunk")
+	commit := gitenvtest.Git(t, workspace.repo(), "log", "-1", "--format=%ct", "trunk")
+
+	view := answer(t, registryOver(t, workspace), "branches --project=work")
+	requireAnswer(t, view["local"], `[{"ahead":null,"behind":null,"checkedOut":true,"lastCommit":`+commit+`,"merged":null,"name":"trunk","session":null}]`)
+}
+
+func TestBranchesReadsTheRepositoryItIsGiven(t *testing.T) {
+	workspace := newSingleRepository(t)
+	gitenvtest.Git(t, workspace.root, "clone", "-q", workspace.repo(), filepath.Join(workspace.root, "other"))
+	gitenvtest.Git(t, filepath.Join(workspace.root, "other"), "checkout", "-q", "-b", "feature")
+
+	view := answer(t, registryOver(t, workspace), "branches --project=work --repo=other")
+	if view["project"] != "work" || view["repo"] != "other" || view["current"] != "feature" {
+		t.Fatalf("view = %v, want the branches of other", view)
 	}
 }
 

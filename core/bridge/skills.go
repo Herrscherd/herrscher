@@ -31,6 +31,12 @@ type BudgetReader func() (skills.Budget, error)
 // HiddenReader returns the skills a session must not offer. The bridge calls it on every turn, so an activation changed from the CLI applies from the next turn on. A nil map with an error means the state could not be read and the set in force stays; a map with an error means the set applies and the problem is reported.
 type HiddenReader func() (map[string]bool, error)
 
+// Projection is the directory a session's skill library is projected into and the sync that brings it up to date. The bridge runs Sync on every turn before it resolves the skills; Sync returns the copies a person changed by hand, which it leaves alone. An empty Dir or a nil Sync projects nothing.
+type Projection struct {
+	Dir  string
+	Sync func() ([]string, error)
+}
+
 // AgentBudgetReader reads the skills budget stored for the named agent on every call.
 func AgentBudgetReader(agentsRoot, name string) BudgetReader {
 	return func() (skills.Budget, error) {
@@ -123,6 +129,9 @@ type skillSession struct {
 	dir           string
 	budget        BudgetReader
 	hidden        HiddenReader
+	projection    Projection
+	projectionErr string
+	diverged      string
 	log           *slog.Logger
 	messages      *bridgeMessages
 	engine        *skills.Engine
@@ -142,6 +151,7 @@ func newHiddenSkillSession(log *slog.Logger, backend contracts.Backend, dir stri
 }
 
 func (s *skillSession) resolve() (*skills.Engine, error) {
+	s.syncProjection()
 	if n, ok := skillNativeOf(s.backend); ok && n.NativeSkills() {
 		return nil, errSkillsOff
 	}
@@ -158,7 +168,7 @@ func (s *skillSession) resolve() (*skills.Engine, error) {
 		return nil, err
 	}
 	if s.engine == nil {
-		s.engine = skills.NewEngine(skills.Roots(s.dir, cfg.SkillRoots()))
+		s.engine = skills.NewEngine(s.searchRoots(cfg.SkillRoots()))
 	}
 	s.engine.SetBudget(budget)
 	s.applyHidden()
@@ -166,6 +176,45 @@ func (s *skillSession) resolve() (*skills.Engine, error) {
 		return nil, err
 	}
 	return s.engine, nil
+}
+
+func (s *skillSession) searchRoots(extra []string) []string {
+	roots := skills.Roots(s.dir, extra)
+	if s.projection.Dir == "" {
+		return roots
+	}
+	return append(skills.ProjectionRoots(s.projection.Dir), roots...)
+}
+
+func (s *skillSession) syncProjection() {
+	if s.projection.Sync == nil {
+		return
+	}
+	diverged, err := s.projection.Sync()
+	s.reportProjectionErr(err)
+	s.reportDiverged(diverged)
+}
+
+func (s *skillSession) reportProjectionErr(err error) {
+	if err == nil {
+		s.projectionErr = ""
+		return
+	}
+	if msg := err.Error(); msg != s.projectionErr {
+		s.projectionErr = msg
+		s.log.Warn("skill projection failed; the turn goes on", "err", err)
+	}
+}
+
+func (s *skillSession) reportDiverged(copies []string) {
+	if len(copies) == 0 {
+		s.diverged = ""
+		return
+	}
+	if joined := strings.Join(copies, ", "); joined != s.diverged {
+		s.diverged = joined
+		s.log.Warn("skill copies changed by hand are kept as they are", "copies", copies)
+	}
 }
 
 func (s *skillSession) currentBudget() (skills.Budget, error) {

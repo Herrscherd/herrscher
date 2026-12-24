@@ -34,7 +34,7 @@ func standingNamed(t *testing.T, standings []Standing, name string) Standing {
 
 func TestStandingsHideALibrarySkillNotActivated(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "pdf-fill", "web")
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "web"}}, t.TempDir())
+	standings, err := Standings(lib, []state.SkillActivation{{Name: "web"}}, t.TempDir(), anyoneVisible)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestStandingsHideALibrarySkillNotActivated(t *testing.T) {
 
 func TestHiddenMasksNothingThatNoSetCites(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "pdf-fill", "web")
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "web"}}, t.TempDir())
+	standings, err := Standings(lib, []state.SkillActivation{{Name: "web"}}, t.TempDir(), anyoneVisible)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestStandingsActivateASkillWhoseConditionMatches(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "pdf-fill")
 	session := t.TempDir()
 	writeFile(t, filepath.Join(session, "docs", "guide.md"))
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill", Condition: "docs/*.md"}}, session)
+	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill", Condition: "docs/*.md"}}, session, anyoneVisible)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestStandingsActivateASkillWhoseConditionMatches(t *testing.T) {
 
 func TestStandingsHideASkillWhoseConditionIsAbsent(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "pdf-fill")
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill", Condition: "docs/*.md"}}, t.TempDir())
+	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill", Condition: "docs/*.md"}}, t.TempDir(), anyoneVisible)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestStandingsNeverMatchAConditionOutsideTheSessionDirectory(t *testing.T) {
 	root := t.TempDir()
 	session := filepath.Join(root, "session")
 	writeFile(t, filepath.Join(root, "secret.md"))
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill", Condition: "../secret.md"}}, session)
+	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill", Condition: "../secret.md"}}, session, anyoneVisible)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestStandingsKeepTheReadableSkillsWhenARecordIsCorrupt(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "web", "skill.json"), []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill"}, {Name: "web"}}, t.TempDir())
+	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill"}, {Name: "web"}}, t.TempDir(), anyoneVisible)
 	if err == nil {
 		t.Fatal("a corrupt record must be reported")
 	}
@@ -123,7 +123,7 @@ func TestStandingsKeepTheReadableSkillsWhenARecordIsCorrupt(t *testing.T) {
 
 func TestStandingsAreSortedByName(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "zeta", "alpha", "mid")
-	standings, err := Standings(lib, nil, t.TempDir())
+	standings, err := Standings(lib, nil, t.TempDir(), anyoneVisible)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestStandingsAreSortedByName(t *testing.T) {
 
 func TestStandingsOfAnEmptyLibraryAreEmpty(t *testing.T) {
 	lib, _ := openTemp(t)
-	standings, err := Standings(lib, nil, t.TempDir())
+	standings, err := Standings(lib, nil, t.TempDir(), anyoneVisible)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,4 +164,8 @@ func sortedKeys(set map[string]bool) []string {
 	}
 	slices.Sort(keys)
 	return keys
+}
+
+func anyoneVisible(Owner) bool {
+	return true
 }

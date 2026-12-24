@@ -10,7 +10,7 @@ import (
 
 func TestBridgeKeepsOneModelDiscoveryForItsLifetime(t *testing.T) {
 	flags := declareBackendFlags(flag.NewFlagSet("bridge", flag.ContinueOnError), testMessages().For(i18n.English))
-	requestFor := bridgeRequests(clitext.NewMessages(), flags, "")
+	requestFor := bridgeRequests(clitext.NewMessages(), flags, "", "")
 	first := requestFor().Models
 	second := requestFor().Models
 	if first != second {

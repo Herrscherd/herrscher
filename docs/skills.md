@@ -442,6 +442,16 @@ is active in a session only once `skill activate` adds it to that session's set 
 "Activating library skills"), so right after a promotion the learned skill is still the only one
 that loads.
 
+## Projection into each session
+
+Each session gets its own copy of the library skills it may load, in a directory herrscher owns: `skill-projection/<session>/` beside the state file. That directory is declared to the backend as `library-root` and is the first root of the skill menu, so a projected copy wins over a local copy of the same name.
+
+On each turn, before the backend runs, herrscher brings the directory up to date with the session's active skills: a new version replaces the copy, a rollback restores the older one, and a skill that is deactivated, removed, unreadable or not visible to the session's person disappears from it. Writes go into a staging directory and are renamed into place, never through a symlink. A copy whose content is already right is not rewritten. Two processes on one session serialize on a lock file beside the directory. A failed sync is logged and the turn goes on.
+
+A copy changed by hand, or by the agent, is never overwritten nor removed. It is reported as diverged in the daemon log and kept. Herrscher records what it wrote in a manifest next to the session directory, outside the directory the provider reads, so it can tell its own copies from others. A skill whose owner the session cannot see is never projected, and the session is told nothing about it: the cause goes to the daemon log only.
+
+Copies in the session's own roots (repo, `~/.claude/skills`, config roots) are left byte for byte intact.
+
 ## Related
 
 - Backend (Claude): the backend that opts out via `SkillNative`.

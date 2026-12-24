@@ -231,7 +231,7 @@ func TestRequestAsksForTheGivenLevel(t *testing.T) {
 
 func TestRequestOnAConnectionAlreadyLentAsksNothing(t *testing.T) {
 	d := newDesk(t, work)
-	d.lend(work, ana, contracts.LevelRead, connection.ShareOriginCommand)
+	d.lendToAna(work, contracts.LevelRead, connection.ShareOriginCommand)
 	held := clitext.NewMessages().For(i18n.English).Text(clitext.HostConnectionAccessHeld, clitext.Params{clitext.ParamPerson: ana, clitext.ParamConnection: work})
 	if got := d.mustRun(asPerson(t, ana), verbRequest, words(work)); got != held {
 		t.Fatalf("request = %q, want %q", got, held)

@@ -39,9 +39,9 @@ func (c commands) record(ctx context.Context, held contracts.Memory, input contr
 }
 
 func (c commands) unlink(ctx context.Context, held contracts.Memory, input contracts.Input) (contracts.Result, error) {
-	from, to := input.Get(paramFrom), input.Get(paramTo)
-	if err := held.Unlink(ctx, from, to); err != nil {
+	source, target := input.Get(paramFrom), input.Get(paramTo)
+	if err := held.Unlink(ctx, source, target); err != nil {
 		return contracts.Result{}, err
 	}
-	return c.said(clitext.HostMemoryUnlinked, clitext.Params{clitext.ParamFrom: from, clitext.ParamTo: to}), nil
+	return c.said(clitext.HostMemoryUnlinked, clitext.Params{clitext.ParamFrom: source, clitext.ParamTo: target}), nil
 }

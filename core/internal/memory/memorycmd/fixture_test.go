@@ -54,6 +54,7 @@ func (*plainMemory) Close() error { return nil }
 
 type fullMemory struct {
 	plainMemory
+
 	place   contracts.Location
 	deleted string
 }

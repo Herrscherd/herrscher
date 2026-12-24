@@ -4302,17 +4302,17 @@
     "other": "le démon a démarré sans répertoire d'exécution pour ses sockets et son verrou"
   },
   {
-    "id": "cli.host.fault.issue_webhook_stopped",
+    "id": "cli.issue.webhook.stopped",
     "description": "Le webhook des issues est tombé pendant que le démon tournait",
     "other": "webhook des issues arrêté"
   },
   {
-    "id": "cli.host.fault.issue_webhook_undeclared",
+    "id": "cli.issue.webhook.undeclared",
     "description": "Le webhook des issues est activé mais aucun plugin forge n'en déclare un",
     "other": "webhook des issues activé sans plugin forge qui en déclare un"
   },
   {
-    "id": "cli.host.fault.orphan_claim_release",
+    "id": "cli.issue.trigger.claim_stuck",
     "description": "Le démon n'a pas pu libérer la réservation d'une issue dont la session n'a jamais ouvert",
     "other": "le déclencheur d'issues n'a pas pu libérer une réservation"
   },

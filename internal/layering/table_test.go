@@ -98,7 +98,6 @@ func table() []shelf {
 			"core/internal/shellquote",
 			"core/internal/slug",
 			"core/internal/sockfile",
-			"core/internal/tasklist",
 			"core/internal/tlspolicy",
 			"core/language",
 			"core/localized",

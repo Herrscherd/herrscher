@@ -23,15 +23,13 @@ const (
 	maxDeliveries = 4096
 )
 
-// ErrUnavailable is returned by a Dispatcher that no longer accepts events.
-var ErrUnavailable = errors.New("issue webhook unavailable")
-
 // ErrReservedRoute reports a webhook route the host already serves itself.
 var ErrReservedRoute = errors.New("issue webhook route is reserved by the host")
 
 const hostRoute = "/health"
 
 var (
+	errUnavailable       = errors.New("issue webhook unavailable")
 	errDuplicateDelivery = errors.New("delivery already handled")
 	errDeliveryLogFull   = errors.New("too many deliveries in the last hour")
 )
@@ -43,23 +41,17 @@ type Event struct {
 	Texts []string
 }
 
-// Dispatcher receives the events of verified deliveries.
-type Dispatcher interface {
-	Dispatch(event Event) error
-}
-
 type handler struct {
 	webhook   *contracts.IssueWebhook
 	secret    []byte
-	dispatch  Dispatcher
+	announce  func(Event) error
 	log       *slog.Logger
 	now       func() time.Time
 	inFlight  chan struct{}
 	delivered *deliveryLog
 }
 
-// NewHandler returns the handler of the route webhook declares, refused when webhook is invalid or takes a host route.
-func NewHandler(webhook *contracts.IssueWebhook, config Config, dispatch Dispatcher, log *slog.Logger, now func() time.Time) (http.Handler, error) {
+func newHandler(webhook *contracts.IssueWebhook, config Config, announce func(Event) error, log *slog.Logger, now func() time.Time) (http.Handler, error) {
 	if err := webhook.Validate(); err != nil {
 		return nil, err
 	}
@@ -70,7 +62,7 @@ func NewHandler(webhook *contracts.IssueWebhook, config Config, dispatch Dispatc
 	mux.Handle("POST "+webhook.Route, &handler{
 		webhook:   webhook,
 		secret:    config.secret,
-		dispatch:  dispatch,
+		announce:  announce,
 		log:       log,
 		now:       now,
 		inFlight:  make(chan struct{}, maxInFlight),
@@ -155,7 +147,7 @@ func (h *handler) handle(response http.ResponseWriter, deliveryID, name string, 
 		return
 	}
 	event := Event{Repo: announcement.Repo, Issue: announcement.Issue, Texts: announcement.Texts}
-	if err := h.dispatch.Dispatch(event); err != nil {
+	if err := h.announce(event); err != nil {
 		h.delivered.release(deliveryID)
 		h.log.Warn("issue webhook: dispatch refused, the next poll reads the issue", "repo", event.Repo.String(), "number", event.Issue.Ref.Number(), "err", err)
 		response.WriteHeader(http.StatusServiceUnavailable)

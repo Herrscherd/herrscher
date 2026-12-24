@@ -177,9 +177,6 @@ const (
 	HostFaultDaemonEventsUnreachable      = "cli.host.fault.daemon_events_unreachable"
 	HostFaultDaemonInstanceUnrecorded     = "cli.host.fault.daemon_instance_unrecorded"
 	HostFaultNoRuntimeDir                 = "cli.host.fault.no_runtime_dir"
-	HostFaultIssueWebhookStopped          = "cli.host.fault.issue_webhook_stopped"
-	HostFaultIssueWebhookUndeclared       = "cli.host.fault.issue_webhook_undeclared"
-	HostFaultOrphanClaimRelease           = "cli.host.fault.orphan_claim_release"
 	HostFaultHubClosed                    = "cli.host.fault.hub_closed"
 	HostFaultSeedTimedOut                 = "cli.host.fault.seed_timed_out"
 	HostFaultBackstageLimit               = "cli.host.fault.backstage_limit"
@@ -377,9 +374,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultDaemonEventsUnreachable:      nil,
 		HostFaultDaemonInstanceUnrecorded:     nil,
 		HostFaultNoRuntimeDir:                 nil,
-		HostFaultIssueWebhookStopped:          nil,
-		HostFaultIssueWebhookUndeclared:       nil,
-		HostFaultOrphanClaimRelease:           nil,
 		HostFaultHubClosed:                    nil,
 		HostFaultSeedTimedOut:                 nil,
 		HostFaultBackstageLimit:               nil,

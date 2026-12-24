@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 )
 
@@ -37,8 +38,8 @@ func TestTwoForgesRefuseTheIssueWebhookInsteadOfPickingOne(t *testing.T) {
 	if !cfg.Enabled() {
 		t.Fatal("issue webhook config not enabled: the test would pass without reaching the declaration check")
 	}
-	err = startIssueWebhook(context.Background(), clitext.NewMessages(), cfg, nil, func(error) {}, &issueIntake{}, discardLogger())
-	if !errors.Is(err, errWebhookUndeclared) {
-		t.Fatalf("startIssueWebhook with two forges = %v, want errWebhookUndeclared: no forge is chosen by order", err)
+	_, err = listenForIssues(context.Background(), clitext.NewMessages(), cfg, nil, discardLogger())
+	if !errors.Is(err, issuewebhook.ErrUndeclared) {
+		t.Fatalf("listening with two forges = %v, want ErrUndeclared: no forge is chosen by order", err)
 	}
 }

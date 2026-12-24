@@ -4302,17 +4302,17 @@
     "other": "the daemon was started without a runtime directory"
   },
   {
-    "id": "cli.host.fault.issue_webhook_stopped",
+    "id": "cli.issue.webhook.stopped",
     "description": "The issue webhook went down while the daemon was running",
     "other": "issue webhook stopped"
   },
   {
-    "id": "cli.host.fault.issue_webhook_undeclared",
+    "id": "cli.issue.webhook.undeclared",
     "description": "The issue webhook is enabled but no forge plugin declares one",
     "other": "issue webhook enabled but no forge plugin declares one"
   },
   {
-    "id": "cli.host.fault.orphan_claim_release",
+    "id": "cli.issue.trigger.claim_stuck",
     "description": "The daemon could not release the claim on an issue whose session never opened",
     "other": "issue trigger could not release a claim"
   },

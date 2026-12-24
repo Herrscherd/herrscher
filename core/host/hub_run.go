@@ -136,7 +136,10 @@ type hubSettings struct {
 }
 
 func serveSettingsBeforeState(ctx context.Context, messages *clitext.Messages, options Options, tailnet tailscale.Client) (issuewebhook.Config, hubSettings, error) {
-	webhook, err := hubPreflight(messages, options)
+	if options.Runtime.Dir() == "" {
+		return issuewebhook.Config{}, hubSettings{}, errNoRuntimeLayout
+	}
+	webhook, err := issueWebhookSettings(messages)
 	if err != nil {
 		return issuewebhook.Config{}, hubSettings{}, err
 	}
@@ -201,8 +204,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		return err
 	}
 	ctx, stopHub := context.WithCancelCause(ctx)
-	intake := &issueIntake{}
-	defer intake.wait()
 	defer stopHub(nil)
 	log := base.With("component", "serve")
 	monitor := health.NewHealth(time.Now())
@@ -375,8 +376,23 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 	deps.handler.SetTurnReader(sessions)
 
-	if startErr := intake.start(ctx, stopHub, webhook, messages, options, settings.issueTargets, store, runningHub, sessions, clock, tick, log, deps.connectors); startErr != nil {
-		return startErr
+	var background sync.WaitGroup
+	defer background.Wait()
+	defer stopHub(nil)
+	issues, err := openIssueIntake(ctx, stopHub, &background, webhook, issuetrigger.Needs{
+		Store:    store,
+		Open:     issueTriggerOpener(deps.connectors),
+		Sessions: runningHub,
+		Seed:     sessions.Seed,
+		Messages: messages,
+		Language: options.languageSource(),
+		Now:      clock,
+		Announce: sessions.notices.fleet,
+		Log:      log,
+		Targets:  settings.issueTargets,
+	})
+	if err != nil {
+		return err
 	}
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
 	if err != nil {
@@ -390,8 +406,10 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		<-ctx.Done()
 		runningHub.stopLive()
 	}()
-	deps.schedSlot.sched = intake.sched
-	intake.startScheduler(ctx)
+	schedules := newScheduler(store, store, runningHub, sessions.Seed, clock, tick)
+	deps.schedSlot.sched = schedules
+	background.Go(func() { schedules.Run(ctx) })
+	background.Go(func() { issues.Run(ctx, tick) })
 	checks := newCILoop(sessions.messages, options.languageSource(), store, sessions.notices, sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) })
 	forgeWatcher := sessionforge.NewWatcher(deps.forge, checks)
 	forgeWatchStopped := make(chan struct{})

@@ -1,22 +1,21 @@
-// Package tasklist counts the task boxes of a markdown issue body.
-package tasklist
+package forge
 
 import (
 	"regexp"
 	"strings"
 )
 
-// Tally is the number of task boxes a body holds and how many of them are ticked.
-type Tally struct {
+// TaskTally is the number of task boxes a body holds and how many of them are ticked.
+type TaskTally struct {
 	Checked int
 	Total   int
 }
 
 var taskBox = regexp.MustCompile(`^[ \t]*[-*+][ \t]+\[([ xX])\](?:[ \t]|$)`)
 
-// Count returns the task boxes of a markdown body, ignoring the lines inside a fenced code block.
-func Count(body string) Tally {
-	var tally Tally
+// CountTasks returns the task boxes of a markdown body, ignoring the lines inside a fenced code block.
+func CountTasks(body string) TaskTally {
+	var tally TaskTally
 	var fence string
 	for _, line := range strings.Split(body, "\n") {
 		line = strings.TrimSuffix(line, "\r")

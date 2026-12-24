@@ -60,7 +60,7 @@ func skillActivateLeaf(cliMessages *clitext.Messages, lang languageSource, store
 	}
 	activator := skillActivator{cliMessages: cliMessages, lang: lang, store: store, libraryRoot: skillLibraryRoot(store.Path())}
 	return contracts.Leaf(name, contracts.EffectAdmin, activator.run).
-		Role(contracts.RoleOwner).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(skillResource).HumanDecides(alwaysHuman).
+		Role(contracts.RoleOwner).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(skillResource).HumanDecides(cli.AlwaysHuman).
 		ValueParam(paramName, clitext.CmdParamSkillName, false).
 		ValueParam(paramAgent, clitext.CmdParamSkillAgent, false).
 		Param(skillParamDefault, clitext.CmdParamSkillDefault, false).
@@ -85,7 +85,7 @@ func (a skillActivator) run(_ context.Context, input contracts.Input) (contracts
 }
 
 func (a skillActivator) activate(input contracts.Input) (skillActivationReport, error) {
-	name := strings.TrimSpace(firstOf(input.Get(paramName), input.Rest))
+	name := strings.TrimSpace(cli.FirstOperand(input.Get(paramName), input.Rest))
 	if name == "" {
 		return skillActivationReport{}, a.fail(nil, clitext.SkillErrNoName, nil)
 	}

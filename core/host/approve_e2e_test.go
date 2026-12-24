@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -26,9 +25,8 @@ import (
 func TestHookThroughTheCommandSocket(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	approvalTab := testApprovals(t)
 	menus := &menuRecorder{menus: make(chan []contracts.Choice, 4)}
-	reg := newApprovalRegistry(t, approvalTab, menus)
+	reg := newApprovalRegistry(t, menus)
 	sock := startApprovalSocket(ctx, t, reg)
 
 	t.Setenv(SessionVar, "s1")
@@ -61,7 +59,7 @@ func (m *menuRecorder) Menu(_ context.Context, _ contracts.Conversation, _ contr
 	return nil
 }
 
-func newApprovalRegistry(t *testing.T, approvalTab *approvaldesk.Desk, menus *menuRecorder) *cli.Registry {
+func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 	t.Helper()
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	if err := os.WriteFile(statePath, []byte(`{"sessions":[],"approvalTimeout":"3s"}`), 0o644); err != nil {
@@ -81,7 +79,7 @@ func newApprovalRegistry(t *testing.T, approvalTab *approvaldesk.Desk, menus *me
 	t.Setenv(TokenVar, sessionTab.issueToken("s1"))
 	sessionTab.register("s1", newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: menus, Reader: menus}}, nil, nil, io.Discard))
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, testApprovals(t, servedTo(sessionTab)), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	return reg

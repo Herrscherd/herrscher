@@ -1,4 +1,4 @@
-package host
+package devicelink
 
 import (
 	"context"
@@ -10,7 +10,6 @@ import (
 
 	"github.com/hashicorp/mdns"
 
-	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/discovery"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
@@ -48,13 +47,13 @@ func fakeZone() (*mdns.MDNSService, error) {
 	return discovery.Announcement(announcedFingerprintForTest, 7443, []net.IP{net.ParseIP("192.0.2.30")})
 }
 
-func announcerUnderTest(t *testing.T, enabled bool, zone announceZone, starter *fakeStarter) (*dnssdAnnouncer, *state.State) {
+func announcerUnderTest(t *testing.T, enabled bool, zone announceZone, starter *fakeStarter) (*Announcer, *state.State) {
 	t.Helper()
 	st, err := state.LoadState(t.TempDir() + "/state.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return newDNSSDAnnouncer(st, enabled, zone, starter.start), st
+	return newAnnouncer(st, enabled, zone, starter.start), st
 }
 
 func openTestWindow(t *testing.T, st *state.State, now time.Time) devices.PairingCode {
@@ -144,8 +143,8 @@ func TestTheSettingKeepsTheAnnouncementOff(t *testing.T) {
 	starter := &fakeStarter{}
 	announcer, st := announcerUnderTest(t, false, fakeZone, starter)
 	openTestWindow(t, st, now)
-	if err := announcer.Reconcile(now); !errors.Is(err, errAnnounceDisabled) {
-		t.Fatalf("got %v, want errAnnounceDisabled", err)
+	if err := announcer.Reconcile(now); !errors.Is(err, ErrAnnounceDisabled) {
+		t.Fatalf("got %v, want ErrAnnounceDisabled", err)
 	}
 	if starter.calls != 0 {
 		t.Fatalf("announced %d times with deviceAnnounce off", starter.calls)
@@ -157,8 +156,8 @@ func TestAnAnnouncementWithoutADirectListenerSaysSo(t *testing.T) {
 	starter := &fakeStarter{}
 	announcer, st := announcerUnderTest(t, true, nil, starter)
 	openTestWindow(t, st, now)
-	if err := announcer.Reconcile(now); !errors.Is(err, errAnnounceNoDirect) {
-		t.Fatalf("got %v, want errAnnounceNoDirect", err)
+	if err := announcer.Reconcile(now); !errors.Is(err, ErrAnnounceNoDirect) {
+		t.Fatalf("got %v, want ErrAnnounceNoDirect", err)
 	}
 	if starter.calls != 0 {
 		t.Fatal("announced without a direct listener")
@@ -170,11 +169,11 @@ func TestAFailedMulticastStartIsReportedAndNotRetriedInTheSameWindow(t *testing.
 	starter := &fakeStarter{err: errors.New("port 5353 taken")}
 	announcer, st := announcerUnderTest(t, true, fakeZone, starter)
 	openTestWindow(t, st, now)
-	if err := announcer.Reconcile(now); !errors.Is(err, errAnnounceStart) {
-		t.Fatalf("got %v, want errAnnounceStart", err)
+	if err := announcer.Reconcile(now); !errors.Is(err, ErrAnnounceStart) {
+		t.Fatalf("got %v, want ErrAnnounceStart", err)
 	}
-	if err := announcer.Reconcile(now.Add(time.Second)); !errors.Is(err, errAnnounceStart) {
-		t.Fatalf("second check got %v, want errAnnounceStart", err)
+	if err := announcer.Reconcile(now.Add(time.Second)); !errors.Is(err, ErrAnnounceStart) {
+		t.Fatalf("second check got %v, want ErrAnnounceStart", err)
 	}
 	if starter.calls != 1 {
 		t.Fatalf("retried within the same window: %d attempts", starter.calls)
@@ -186,8 +185,8 @@ func TestAFailedStartIsTriedAgainInANewWindow(t *testing.T) {
 	starter := &fakeStarter{err: errors.New("no interface")}
 	announcer, st := announcerUnderTest(t, true, fakeZone, starter)
 	code := openTestWindow(t, st, now)
-	if err := announcer.Reconcile(now); !errors.Is(err, errAnnounceStart) {
-		t.Fatalf("first attempt got %v, want errAnnounceStart", err)
+	if err := announcer.Reconcile(now); !errors.Is(err, ErrAnnounceStart) {
+		t.Fatalf("first attempt got %v, want ErrAnnounceStart", err)
 	}
 	if err := st.UpdateDevices(now, func(registry *devices.Registry) error { return registry.Deny(now, code) }); err != nil {
 		t.Fatal(err)
@@ -211,14 +210,14 @@ func TestTheAnnouncementStopsWithTheDaemon(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	stopped := announcer.run(ctx)
+	stopped := announcer.Run(ctx)
 	cancel()
 	<-stopped
 	if starter.servers[0].shutdowns != 1 {
 		t.Fatalf("shutdowns %d after the daemon stopped, want 1", starter.servers[0].shutdowns)
 	}
-	if err := announcer.Reconcile(now); !errors.Is(err, errAnnounceStopped) {
-		t.Fatalf("after stop got %v, want errAnnounceStopped", err)
+	if err := announcer.Reconcile(now); !errors.Is(err, ErrAnnounceStopped) {
+		t.Fatalf("after stop got %v, want ErrAnnounceStopped", err)
 	}
 	if starter.calls != 1 {
 		t.Fatal("a stopped announcer opened again")
@@ -227,7 +226,7 @@ func TestTheAnnouncementStopsWithTheDaemon(t *testing.T) {
 
 func TestTheWildcardListenerAnnouncesNoLoopbackAddress(t *testing.T) {
 	ips, err := announcedAddresses(net.IPv4zero)
-	if errors.Is(err, errAnnounceNoAddress) {
+	if errors.Is(err, ErrAnnounceNoAddress) {
 		t.Skip("this machine has no address outside loopback and link-local to announce")
 	}
 	if err != nil {
@@ -282,60 +281,29 @@ func TestAWildcardWithOnlyTailnetAndLoopbackAnnouncesNothing(t *testing.T) {
 		&net.IPNet{IP: net.ParseIP("127.0.0.1"), Mask: net.CIDRMask(8, 32)},
 		&net.IPNet{IP: net.ParseIP("100.100.1.1"), Mask: net.CIDRMask(10, 32)},
 	}
-	if _, err := announceableAddresses(addrs); !errors.Is(err, errAnnounceNoAddress) {
-		t.Fatalf("got %v, want errAnnounceNoAddress", err)
-	}
-}
-
-func TestTheConfiguredSettingDecidesWhetherTheDaemonAnnounces(t *testing.T) {
-	off := false
-	for _, tc := range []struct {
-		name       string
-		cfg        config.Config
-		wantStarts int
-		wantErr    error
-	}{
-		{name: "setting absent", cfg: config.Config{}, wantStarts: 1},
-		{name: "setting off", cfg: config.Config{DeviceAnnounce: &off}, wantStarts: 0, wantErr: errAnnounceDisabled},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			rig := newDeviceRig(t, time.Now)
-			now := time.Now()
-			openTestWindow(t, rig.st, now)
-			starter := &fakeStarter{}
-			announcer := newAnnouncer(rig.st, tc.cfg, []*deviceListener{rig.listener}, starter.start)
-			err := announcer.Reconcile(now)
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("got %v, want %v", err, tc.wantErr)
-			}
-			if starter.calls != tc.wantStarts {
-				t.Fatalf("started %d times, want %d", starter.calls, tc.wantStarts)
-			}
-		})
+	if _, err := announceableAddresses(addrs); !errors.Is(err, ErrAnnounceNoAddress) {
+		t.Fatalf("got %v, want ErrAnnounceNoAddress", err)
 	}
 }
 
 func TestTheAnnouncementStopsWhenTheCertificateIsHandedOver(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	code, parsed := rig.openWindow("viewer")
+	code := rig.openWindow()
 	now := time.Now()
 	starter := &fakeStarter{}
-	announcer := newDNSSDAnnouncer(rig.st, true, directAnnouncement(rig.listener), starter.start)
+	announcer := newAnnouncer(rig.st, true, directAnnouncement(rig.listener.socket, rig.authority), starter.start)
 	if err := announcer.Reconcile(now); err != nil {
 		t.Fatal(err)
 	}
-	csr := phoneRequest(t)
+	csr := signedCSR(t, newDeviceKey(t))
 	if err := rig.st.UpdateDevices(now, func(registry *devices.Registry) error {
-		return registry.Redeem(now, parsed, csr.Raw)
+		return registry.Redeem(now, code, csr.Raw)
 	}); err != nil {
 		t.Fatalf("redeem: %v", err)
 	}
-	fingerprint := devices.ShortFingerprint(csr.RawSubjectPublicKeyInfo)
-	if _, err := dispatchDevice(t, rig.reg, "device", "approve", code, "--fingerprint", fingerprint); err != nil {
-		t.Fatalf("device approve: %v", err)
-	}
+	rig.approve(code)
 	if err := rig.st.UpdateDevices(now, func(registry *devices.Registry) error {
-		_, pairErr := registry.Pair(now, parsed, csr.Raw)
+		_, pairErr := registry.Pair(now, code, csr.Raw)
 		return pairErr
 	}); err != nil {
 		t.Fatalf("collecting the certificate: %v", err)
@@ -364,7 +332,7 @@ func TestAWindowThatSurvivesARestartReopensTheAnnouncement(t *testing.T) {
 		t.Fatal(err)
 	}
 	starter := &fakeStarter{}
-	announcer := newDNSSDAnnouncer(after, true, fakeZone, starter.start)
+	announcer := newAnnouncer(after, true, fakeZone, starter.start)
 	if err := announcer.Reconcile(now); err != nil {
 		t.Fatalf("after restart: %v", err)
 	}

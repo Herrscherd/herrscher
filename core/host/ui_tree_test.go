@@ -51,7 +51,7 @@ func TestTheDeviceAuditKeepsTheVerbOfAMountedLeafGivenArgumentsItCannotParse(t *
 	if _, err := reg.Dispatch(context.Background(), args); err == nil {
 		t.Fatal("the arguments parse, the test proves nothing about unparseable arguments")
 	}
-	call, err := h.beginDeviceCall(devicelink.Identity{principal: authz.Principal{ID: "chat:2"}, route: devices.RouteLocal}, args)
+	call, err := h.beginDeviceCall(devicelink.Identity{Principal: authz.Principal{ID: "chat:2"}, Route: devices.RouteLocal}, args)
 	if err != nil {
 		t.Fatalf("beginDeviceCall: %v", err)
 	}

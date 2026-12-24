@@ -7,10 +7,15 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/tailscale/tailscaletest"
 
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
@@ -133,46 +138,36 @@ func auditedRig(t *testing.T, spans commandExporter, counts *metrics.Registry) d
 
 func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry, now func() time.Time) deviceRig {
 	t.Helper()
-	fixture := newDeviceFixtureAt(t, time.Now)
+	fixture := newDeviceFixture(t, time.Now)
 	fixture.hub.deviceSpans = spans
 	fixture.hub.metrics = counts
 	fixture.hub.now = now
 	fixture.hub.approvals = testApprovals(t)
-	ctx, cancel := context.WithCancel(t.Context())
-	listener, err := openDeviceListener(ctx, clitext.NewMessages(), "127.0.0.1:0", fixture.st, time.Now)
+	rig, err := fixture.serve(devicelink.Settings{Listen: "127.0.0.1:0"}, tailscale.Client{})
 	if err != nil {
-		cancel()
 		t.Fatal(err)
 	}
-	released := serveDevices(ctx, listener, fixture.hub)
-	t.Cleanup(func() {
-		cancel()
-		<-released
-	})
-	return fixture.rig(listener.listener.Addr().String(), listener)
+	return rig
 }
 
 func auditedTailnetRig(t *testing.T, client tailscale.Client, spans commandExporter) deviceRig {
 	t.Helper()
-	fixture := newDeviceFixtureAt(t, time.Now)
+	const attempts = 5
+	fixture := newDeviceFixture(t, time.Now)
 	fixture.hub.deviceSpans = spans
-	ctx, cancel := context.WithCancel(t.Context())
-	server, err := loadDeviceServer(ctx, clitext.NewMessages(), fixture.st, time.Now, tailnetTestAddresses().hosts())
-	if err != nil {
-		cancel()
-		t.Fatal(err)
+	for range attempts {
+		port := freeLocalPort(t)
+		rig, err := fixture.serve(devicelink.Settings{TailnetPort: port}, client)
+		if err == nil {
+			rig.addr = net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+			return rig
+		}
+		if !errors.Is(err, syscall.EADDRINUSE) {
+			t.Fatal(err)
+		}
 	}
-	route, err := listenTailnet(ctx, clitext.NewMessages(), server, tailnetTestAddresses(), 0, client)
-	if err != nil {
-		cancel()
-		t.Fatal(err)
-	}
-	released := serveDevices(ctx, route, fixture.hub)
-	t.Cleanup(func() {
-		cancel()
-		<-released
-	})
-	return fixture.rig(route.listener.Addr().String(), route)
+	t.Fatalf("no free tailnet port after %d attempts", attempts)
+	return deviceRig{}
 }
 
 func TestAnAcceptedDeviceCommandIsAuditedWithItsDeviceRoleRouteAndVerb(t *testing.T) {
@@ -180,7 +175,7 @@ func TestAnAcceptedDeviceCommandIsAuditedWithItsDeviceRoleRouteAndVerb(t *testin
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	creds, _ := rig.pairAndApprove("owner")
+	creds := rig.pairAndApprove("owner")
 	if resp := deviceCommand(t, creds, rig.addr, "device", "list"); resp.Err != nil {
 		t.Fatalf("device list: %v", *resp.Err)
 	}
@@ -213,7 +208,7 @@ func TestTheAuditedDurationIsTheTimeTheCommandTook(t *testing.T) {
 	if err := rig.reg.Mount(contracts.Native(), timed); err != nil {
 		t.Fatal(err)
 	}
-	creds, _ := rig.pairAndApprove("owner")
+	creds := rig.pairAndApprove("owner")
 	if resp := deviceCommand(t, creds, rig.addr, "timed", "run"); resp.Err != nil {
 		t.Fatalf("timed run: %v", *resp.Err)
 	}
@@ -229,7 +224,7 @@ func TestARoleRefusalIsAuditedAsRefusedByRole(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	creds, _ := rig.pairAndApprove("viewer")
+	creds := rig.pairAndApprove("viewer")
 	if resp := deviceCommand(t, creds, rig.addr, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "intrus"); resp.Err == nil {
 		t.Fatal("a viewer wrote a secret")
 	}
@@ -247,7 +242,7 @@ func TestASecretPassedToEnvSetNeverReachesTheLogTheSpanOrTheCounts(t *testing.T)
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	creds, _ := rig.pairAndApprove("owner")
+	creds := rig.pairAndApprove("owner")
 	if resp := deviceCommand(t, creds, rig.addr, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", auditSecret); resp.Err != nil {
 		t.Fatalf("owner env set: %v", *resp.Err)
 	}
@@ -273,7 +268,7 @@ func TestAnUnknownVerbIsAuditedWithoutItsArguments(t *testing.T) {
 	logged := captureLog(t)
 	spans := &recordedCommands{}
 	rig := auditedRig(t, spans, nil)
-	creds, _ := rig.pairAndApprove("owner")
+	creds := rig.pairAndApprove("owner")
 	if resp := deviceCommand(t, creds, rig.addr, "nosuchverb", auditSecret); resp.Err == nil {
 		t.Fatal("an unknown verb ran")
 	}
@@ -290,9 +285,9 @@ func TestAnUnknownVerbIsAuditedWithoutItsArguments(t *testing.T) {
 func TestATailnetCommandIsAuditedAsTailnet(t *testing.T) {
 	logged := captureLog(t)
 	spans := &recordedCommands{}
-	fake := newFakeTailscaled()
-	rig := auditedTailnetRig(t, fake.client(t), spans)
-	creds, _ := pairOverTailnet(t, rig)
+	fake := tailscaletest.NewDaemon()
+	rig := auditedTailnetRig(t, fake.Client(t), spans)
+	creds := rig.pairAndApprove("viewer")
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
 		t.Fatalf("schedule list: %v", *resp.Err)
 	}
@@ -305,9 +300,9 @@ func TestATailnetCommandIsAuditedAsTailnet(t *testing.T) {
 func TestATailnetRefusalByRoleIsAuditedOnTheTailnetRoute(t *testing.T) {
 	logged := captureLog(t)
 	spans := &recordedCommands{}
-	fake := newFakeTailscaled()
-	rig := auditedTailnetRig(t, fake.client(t), spans)
-	creds, _ := pairOverTailnet(t, rig)
+	fake := tailscaletest.NewDaemon()
+	rig := auditedTailnetRig(t, fake.Client(t), spans)
+	creds := rig.pairAndApprove("viewer")
 	if resp := deviceCommand(t, creds, rig.addr, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "intrus"); resp.Err == nil {
 		t.Fatal("a viewer wrote a secret over the tailnet")
 	}
@@ -325,7 +320,7 @@ func TestWithoutAnExportTheCommandStillRunsAndIsStillLogged(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			logged := captureLog(t)
 			rig := auditedRig(t, spans, metrics.NewRegistry())
-			creds, _ := rig.pairAndApprove("owner")
+			creds := rig.pairAndApprove("owner")
 			if resp := deviceCommand(t, creds, rig.addr, "device", "list"); resp.Err != nil {
 				t.Fatalf("device list: %v", *resp.Err)
 			}
@@ -375,7 +370,7 @@ func TestAMalformedRequestFromADeviceIsAuditedWithoutItsContent(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	creds, _ := rig.pairAndApprove("owner")
+	creds := rig.pairAndApprove("owner")
 	for _, payload := range []string{`{"argv":[]}`, "pas du json " + auditSecret} {
 		if resp := rawDeviceCommand(t, creds, rig.addr, []byte(payload)); resp.Err == nil {
 			t.Fatalf("the malformed request %q was not refused", payload)
@@ -410,7 +405,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 	logged := captureLog(t)
 	spans := &recordedCommands{}
 	rig := auditedRig(t, spans, nil)
-	creds, _ := rig.pairAndApprove("owner")
+	creds := rig.pairAndApprove("owner")
 	outcome := make(chan error, 1)
 	slow := contracts.Family(mustName(t, "slow"), contracts.RoleOperator, contracts.Leaf(mustName(t, "wait"), contracts.EffectWrite, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		select {
@@ -453,7 +448,7 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, rig.st, nil, rig.hub.approvals, nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
 		t.Fatal(err)
 	}
-	operator, _ := rig.pairAndApprove("operator")
+	operator := rig.pairAndApprove("operator")
 	askAndWait(t, rig.hub.approvals, "s1", approval.Request{Tool: "Bash", Subject: "herrscher device pair"})
 	if resp := deviceCommand(t, operator, rig.addr, "approve", "allow", approvalID); resp.Err == nil {
 		t.Fatal("an operator answered a request only the owner may answer")
@@ -475,7 +470,7 @@ func TestAMalformedRequestIsAuditedWhenTheRoleTableCannotBeRead(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	creds, _ := rig.pairAndApprove("owner")
+	creds := rig.pairAndApprove("owner")
 	if _, err := rig.st.SetRole("chat:99", "bogus", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -488,4 +483,18 @@ func TestAMalformedRequestIsAuditedWhenTheRoleTableCannotBeRead(t *testing.T) {
 	if commands := spans.all(); len(commands) != 1 || commands[0].Outcome != otelexport.CommandErrored {
 		t.Fatalf("exported %+v, want one errored command", commands)
 	}
+}
+
+func freeLocalPort(t *testing.T) int {
+	t.Helper()
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address, isTCP := listener.Addr().(*net.TCPAddr)
+	if !isTCP {
+		t.Fatal("a TCP listener must have a TCP address")
+	}
+	obs.LogCleanup(listener.Close())
+	return address.Port
 }

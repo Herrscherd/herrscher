@@ -9,9 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -24,15 +22,15 @@ type deviceLeafCall struct {
 
 func deviceOperatorLeaves() []deviceLeafCall {
 	return []deviceLeafCall{
-		{path: []string{nsDevice, "pair"}, args: []string{nsDevice, "pair"}, writes: true},
-		{path: []string{nsDevice, verbDeny}, args: []string{nsDevice, verbDeny, "ABCDE-FGHJK"}, writes: true},
-		{path: []string{nsDevice, "list"}, args: []string{nsDevice, "list"}},
-		{path: []string{nsDevice, "revoke"}, args: []string{nsDevice, "revoke", "0123"}, writes: true},
+		{path: []string{devicescmd.FamilyName, "pair"}, args: []string{devicescmd.FamilyName, "pair"}, writes: true},
+		{path: []string{devicescmd.FamilyName, "deny"}, args: []string{devicescmd.FamilyName, "deny", "ABCDE-FGHJK"}, writes: true},
+		{path: []string{devicescmd.FamilyName, "list"}, args: []string{devicescmd.FamilyName, "list"}},
+		{path: []string{devicescmd.FamilyName, "revoke"}, args: []string{devicescmd.FamilyName, "revoke", "0123"}, writes: true},
 	}
 }
 
 func deviceApproveLeaf() deviceLeafCall {
-	return deviceLeafCall{path: []string{nsDevice, "approve"}, args: []string{nsDevice, "approve", "ABCDE-FGHJK"}, writes: true}
+	return deviceLeafCall{path: []string{devicescmd.FamilyName, "approve"}, args: []string{devicescmd.FamilyName, "approve", "ABCDE-FGHJK"}, writes: true}
 }
 
 func deviceLeaves() []deviceLeafCall {
@@ -41,9 +39,7 @@ func deviceLeaves() []deviceLeafCall {
 
 func withDeviceFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	if err := mountDeviceFamily(h.reg, clitext.NewMessages(), fixedLanguage(i18n.English), h.st, time.Now, listeningDevices, nil); err != nil {
-		t.Fatalf("mountDeviceFamily: %v", err)
-	}
+	mountTestDevices(t, h.reg, h.st, time.Now, listeningDevices)
 	return h
 }
 

@@ -1,14 +1,11 @@
-package host
+package devicescmd
 
 import (
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 )
 
 type fakeAnnouncer struct {
@@ -19,16 +16,9 @@ func (f fakeAnnouncer) Reconcile(time.Time) error {
 	return f.err
 }
 
-func pairWithAnnouncer(t *testing.T, announce pairingAnnouncer) string {
+func pairWithAnnouncer(t *testing.T, announcer Announcer) string {
 	t.Helper()
-	st, err := state.LoadState(t.TempDir() + "/state.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if registerErr := mountDeviceFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, time.Now, listeningDevices, announce); registerErr != nil {
-		t.Fatal(registerErr)
-	}
+	reg, _ := deviceRegistryWith(t, Needs{Announcer: announcer})
 	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "viewer")
 	if err != nil {
 		t.Fatalf("device pair: %v", err)
@@ -44,21 +34,21 @@ func TestDevicePairSaysWhenTheAnnouncementRuns(t *testing.T) {
 }
 
 func TestDevicePairSaysWhenDeviceAnnounceIsOff(t *testing.T) {
-	out := pairWithAnnouncer(t, fakeAnnouncer{err: errAnnounceDisabled})
+	out := pairWithAnnouncer(t, fakeAnnouncer{err: devicelink.ErrAnnounceDisabled})
 	if !strings.Contains(out, "deviceAnnounce") {
 		t.Fatalf("device pair did not name the setting that turns the announcement off:\n%s", out)
 	}
 }
 
 func TestDevicePairSaysWhenNoDirectListenerCanBeAnnounced(t *testing.T) {
-	out := pairWithAnnouncer(t, fakeAnnouncer{err: errAnnounceNoDirect})
+	out := pairWithAnnouncer(t, fakeAnnouncer{err: devicelink.ErrAnnounceNoDirect})
 	if !strings.Contains(out, "not announced on the local network") {
 		t.Fatalf("device pair did not say the daemon is not announced:\n%s", out)
 	}
 }
 
 func TestDevicePairReportsAFailedAnnouncementWithoutFailingThePairing(t *testing.T) {
-	out := pairWithAnnouncer(t, fakeAnnouncer{err: errAnnounceStart})
+	out := pairWithAnnouncer(t, fakeAnnouncer{err: devicelink.ErrAnnounceStart})
 	if pairingCodePattern.FindString(out) == "" {
 		t.Fatalf("a failed announcement must not stop the pairing code:\n%s", out)
 	}

@@ -1,4 +1,4 @@
-package host
+package devicelink
 
 import (
 	"bufio"
@@ -9,37 +9,19 @@ import (
 	"errors"
 	"io"
 	"net"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/devicelink"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
-
-const deviceSecretValue = "s3cret"
-
-func TestDevicePairShowsTheDaemonFingerprintThatPinsIt(t *testing.T) {
-	rig := newDeviceRig(t, time.Now)
-	out, err := dispatchDevice(t, rig.reg, "device", "pair", "--role", "viewer")
-	if err != nil {
-		t.Fatalf("device pair: %v", err)
-	}
-	if !strings.Contains(out, rig.pin().String()) {
-		t.Fatalf("device pair did not show the daemon fingerprint %q:\n%s", rig.pin(), out)
-	}
-}
 
 func TestPairingRefusesADaemonWhoseAuthorityIsNotPinned(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	_, parsed := rig.openWindow("viewer")
+	code := rig.openWindow()
 	impostor := listenerCertificate(t, t.TempDir(), "127.0.0.1")
 	received := make(chan int64, 1)
 	addr := fakeDaemon(t, impostor, func(conn *tls.Conn) {
@@ -47,7 +29,7 @@ func TestPairingRefusesADaemonWhoseAuthorityIsNotPinned(t *testing.T) {
 		received <- n
 		obs.LogCleanup(copyErr)
 	})
-	_, err := devicelink.Pair(rig.t.Context(), addr, parsed, rig.pin(), newDeviceKey(t))
+	_, err := Pair(rig.t.Context(), addr, code, rig.pin(), newDeviceKey(t))
 	if !errors.Is(err, devices.ErrAuthorityPinMismatch) {
 		t.Fatalf("an impostor daemon = %v, want ErrAuthorityPinMismatch", err)
 	}
@@ -58,14 +40,14 @@ func TestPairingRefusesADaemonWhoseAuthorityIsNotPinned(t *testing.T) {
 
 func TestPairingRefusesACertificateNotSignedByThePinnedAuthority(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	_, parsed := rig.openWindow("viewer")
+	code := rig.openWindow()
 	pinned, daemonCertificate, err := (&devices.AuthorityGate{}).LoadListener(t.Context(), rig.st.PrivateDir(), time.Now(), rand.Reader, true, []string{"127.0.0.1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	other := newAuthorityIn(t, t.TempDir())
 	addr := fakeDaemon(t, daemonCertificate, func(conn *tls.Conn) {
-		hello, helloErr := readDeviceHello(bufio.NewReader(conn))
+		hello, helloErr := readHello(bufio.NewReader(conn))
 		if helloErr != nil {
 			return
 		}
@@ -77,19 +59,19 @@ func TestPairingRefusesACertificateNotSignedByThePinnedAuthority(t *testing.T) {
 		if signErr != nil {
 			return
 		}
-		writeDeviceReply(conn, deviceReply{Status: deviceStatusIssued, Certificate: forged.Raw, Authority: pinned.AuthorityCertificate().Raw})
+		writeReply(conn, deviceReply{Status: statusIssued, Certificate: forged.Raw, Authority: pinned.AuthorityCertificate().Raw})
 	})
-	_, err = devicelink.Pair(rig.t.Context(), addr, parsed, devices.PinOf(pinned.AuthorityCertificate()), newDeviceKey(t))
+	_, err = Pair(rig.t.Context(), addr, code, devices.PinOf(pinned.AuthorityCertificate()), newDeviceKey(t))
 	if !errors.Is(err, devices.ErrUntrustedCertificate) {
 		t.Fatalf("a certificate from another authority = %v, want ErrUntrustedCertificate", err)
 	}
 }
 
 func TestTheConfiguredHostEntersTheServerCertificateSAN(t *testing.T) {
-	rig := newDeviceRigAt(t, "127.0.0.2:0", time.Now, deviceWireTimeout)
-	creds, _ := rig.pairAndApprove("viewer")
-	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
-		t.Fatalf("a device verifying the configured host: %v", *resp.Err)
+	rig := newDeviceRigAt(t, "127.0.0.2:0", time.Now, wireTimeout)
+	creds, _ := rig.pairAndApprove()
+	if err := commandOver(t, creds, rig.addr); err != nil {
+		t.Fatalf("a device verifying the configured host: %v", err)
 	}
 }
 
@@ -98,10 +80,10 @@ func TestTheServerCertificateCoversANonLoopbackInterfaceAddress(t *testing.T) {
 	if host == "" {
 		t.Skip("no non-loopback IPv4 address on this machine")
 	}
-	rig := newDeviceRigAt(t, net.JoinHostPort(host, "0"), time.Now, deviceWireTimeout)
-	creds, _ := rig.pairAndApprove("viewer")
-	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
-		t.Fatalf("a device verifying the interface address %s: %v", host, *resp.Err)
+	rig := newDeviceRigAt(t, net.JoinHostPort(host, "0"), time.Now, wireTimeout)
+	creds, _ := rig.pairAndApprove()
+	if err := commandOver(t, creds, rig.addr); err != nil {
+		t.Fatalf("a device verifying the interface address %s: %v", host, err)
 	}
 }
 
@@ -144,12 +126,9 @@ func bindableIPv4Of(ctx context.Context, iface net.Interface) string {
 }
 
 func TestAnUnspecifiedListenAddressIsRefused(t *testing.T) {
-	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	fixture := newDeviceFixture(t, time.Now)
 	for _, address := range []string{"0.0.0.0:0", "[::]:0", ":0"} {
-		_, err := openDeviceListener(t.Context(), clitext.NewMessages(), address, st, time.Now)
+		_, err := fixture.open(t.Context(), Settings{Listen: address}, tailscale.Client{})
 		if !errors.Is(err, devices.ErrUnspecifiedHost) {
 			t.Fatalf("listening on %q = %v, want ErrUnspecifiedHost", address, err)
 		}
@@ -161,15 +140,15 @@ func TestAPairingCodeIsCountedAgainstTheBurstBudgetAndRefillsSlowly(t *testing.T
 	var offset atomic.Int64
 	rig := newDeviceRig(t, func() time.Time { return base.Add(time.Duration(offset.Load())) })
 	for range pairingBurst {
-		if _, err := devicelink.Pair(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+		if _, err := Pair(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 			t.Fatalf("an attempt within the burst = %v, want the generic refusal", err)
 		}
 	}
-	if _, err := devicelink.Pair(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrPairingThrottled) {
+	if _, err := Pair(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrPairingThrottled) {
 		t.Fatalf("an attempt past the burst = %v, want ErrPairingThrottled", err)
 	}
 	offset.Store(int64(pairingRefillEvery))
-	if _, err := devicelink.Pair(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+	if _, err := Pair(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 		t.Fatalf("an attempt after one refill = %v, want the generic refusal", err)
 	}
 }
@@ -206,7 +185,7 @@ func TestTheListenerRefusesAConnectionBeyondThePreAuthCap(t *testing.T) {
 
 func TestAPartialCommandLineDoesNotStopTheListener(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("viewer")
+	creds, _ := rig.pairAndApprove()
 	conn, err := (&tls.Dialer{Config: deviceClientTLS(creds)}).DialContext(t.Context(), "tcp", rig.addr)
 	if err != nil {
 		t.Fatal(err)
@@ -215,15 +194,15 @@ func TestAPartialCommandLineDoesNotStopTheListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	obs.CloseRead(conn)
-	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
-		t.Fatalf("the listener stopped after a cut line: %v", *resp.Err)
+	if err := commandOver(t, creds, rig.addr); err != nil {
+		t.Fatalf("the listener stopped after a cut line: %v", err)
 	}
 }
 
 func TestARevokedDeviceIsCutWhileItsCommandConnectionIsOpen(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("viewer")
-	conn, err := devicelink.Dial(rig.t.Context(), rig.addr, creds, devicelink.ChannelCommand)
+	creds, _ := rig.pairAndApprove()
+	conn, err := Dial(rig.t.Context(), rig.addr, creds, ChannelCommand)
 	if err != nil {
 		t.Fatalf("DialDevice command: %v", err)
 	}
@@ -241,15 +220,15 @@ func TestARevokedDeviceIsCutWhileItsCommandConnectionIsOpen(t *testing.T) {
 
 func TestAnOversizedHelloIsRefused(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	conn := dialDaemon(t, rig.addr, rig.listener.authority.ClientPool())
+	conn := dialDaemon(t, rig.addr, rig.authority.ClientPool())
 	defer obs.CloseRead(conn)
 	if err := conn.SetDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := conn.Write([]byte(strings.Repeat("a", deviceHelloBytes+1024) + "\n")); err != nil {
+	if _, err := conn.Write([]byte(strings.Repeat("a", helloBytes+1024) + "\n")); err != nil {
 		t.Fatal(err)
 	}
-	reply, err := readDeviceReply(bufio.NewReader(conn))
+	reply, err := readReply(bufio.NewReader(conn))
 	if err != nil {
 		t.Fatalf("reading the refusal: %v", err)
 	}
@@ -265,12 +244,12 @@ const (
 
 func TestAMuteClientIsCutAfterTheWireTimeout(t *testing.T) {
 	rig := newDeviceRigAt(t, "127.0.0.1:0", time.Now, muteClientWireTimeout)
-	conn := dialDaemon(t, rig.addr, rig.listener.authority.ClientPool())
+	conn := dialDaemon(t, rig.addr, rig.authority.ClientPool())
 	defer obs.CloseRead(conn)
 	if err := conn.SetReadDeadline(time.Now().Add(muteClientReplyWait)); err != nil {
 		t.Fatal(err)
 	}
-	reply, err := readDeviceReply(bufio.NewReader(conn))
+	reply, err := readReply(bufio.NewReader(conn))
 	if err != nil {
 		t.Fatalf("a mute client was not cut with a reply: %v", err)
 	}
@@ -281,95 +260,12 @@ func TestAMuteClientIsCutAfterTheWireTimeout(t *testing.T) {
 
 func TestTLS12IsRefused(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	config := &tls.Config{RootCAs: rig.listener.authority.ClientPool(), MaxVersion: tls.VersionTLS12}
+	config := &tls.Config{RootCAs: rig.authority.ClientPool(), MaxVersion: tls.VersionTLS12}
 	conn, err := (&tls.Dialer{Config: config}).DialContext(t.Context(), "tcp", rig.addr)
 	if err == nil {
 		obs.CloseRead(conn)
 		t.Fatal("a TLS 1.2 client was accepted")
 	}
-}
-
-func TestARevokedDeviceEventSubscriberIsReleased(t *testing.T) {
-	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("viewer")
-	conn, err := devicelink.Dial(rig.t.Context(), rig.addr, creds, devicelink.ChannelEvents)
-	if err != nil {
-		t.Fatalf("DialDevice events: %v", err)
-	}
-	defer obs.CloseRead(conn)
-	waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 1 })
-	rig.revoke(rig.deviceID())
-	waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 0 })
-}
-
-func TestAHungUpDeviceChannelReleasesItsGoroutines(t *testing.T) {
-	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("viewer")
-	baseline := runtime.NumGoroutine()
-	for range 3 {
-		conn, err := devicelink.Dial(rig.t.Context(), rig.addr, creds, devicelink.ChannelEvents)
-		if err != nil {
-			t.Fatalf("DialDevice events: %v", err)
-		}
-		waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 1 })
-		obs.CloseRead(conn)
-		waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 0 })
-	}
-	waitForDevice(t, func() bool { return runtime.NumGoroutine() <= baseline })
-}
-
-func TestACommandClientThatHangsUpReleasesItsGoroutines(t *testing.T) {
-	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("viewer")
-	baseline := runtime.NumGoroutine()
-	for range 3 {
-		conn, err := devicelink.Dial(rig.t.Context(), rig.addr, creds, devicelink.ChannelCommand)
-		if err != nil {
-			t.Fatalf("DialDevice command: %v", err)
-		}
-		obs.CloseRead(conn)
-	}
-	waitForDevice(t, func() bool { return runtime.NumGoroutine() <= baseline })
-}
-
-func TestNoVerbAnOwnerDeviceRunsReturnsASecretValue(t *testing.T) {
-	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("owner")
-	argvs := [][]string{
-		{"env", "get"},
-		{"env", "get", "GATEWAY_BOT_TOKEN"},
-		{"env", "request", "GATEWAY_BOT_TOKEN"},
-		{"env", "set", "--key", "GATEWAY_BOT_TOKEN"},
-		{"device", "list"},
-		{"role", "list"},
-		{"role", "show"},
-		{"schedule", "list"},
-	}
-	for _, argv := range argvs {
-		resp := deviceCommand(t, creds, rig.addr, argv...)
-		if answerHolds(resp, deviceSecretValue) {
-			t.Fatalf("%v returned the secret value: %+v", argv, resp)
-		}
-	}
-}
-
-func answerHolds(resp cmdResponse, secret string) bool {
-	fields := []string{okText(resp), resp.Notice, resp.Output}
-	if resp.Err != nil {
-		fields = append(fields, *resp.Err)
-	}
-	for _, field := range fields {
-		if strings.Contains(field, secret) {
-			return true
-		}
-	}
-	return false
-}
-
-func eventSubscribers(h *hub) int {
-	h.eventSocket.mu.Lock()
-	defer h.eventSocket.mu.Unlock()
-	return len(h.eventSocket.subs)
 }
 
 func listenerCertificate(t *testing.T, stateDir, host string) tls.Certificate {

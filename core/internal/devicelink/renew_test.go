@@ -1,4 +1,4 @@
-package host
+package devicelink
 
 import (
 	"context"
@@ -10,14 +10,9 @@ import (
 	"crypto/x509/pkix"
 	"errors"
 	"net"
-	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/devicelink"
-
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -25,32 +20,11 @@ import (
 
 const renewalTestDay = 24 * time.Hour
 
-type stepClock struct {
-	mu  sync.Mutex
-	now time.Time
-}
-
-func newStepClock(at time.Time) *stepClock {
-	return &stepClock{now: at}
-}
-
-func (c *stepClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
-}
-
-func (c *stepClock) Set(at time.Time) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now = at
-}
-
-func pairedTwentyFiveDaysAgo(t *testing.T) (deviceRig, *stepClock, devicelink.Credentials) {
+func pairedTwentyFiveDaysAgo(t *testing.T) (deviceRig, *stepClock, Credentials) {
 	t.Helper()
 	clock := newStepClock(time.Now().Add(-25 * renewalTestDay))
 	rig := newDeviceRig(t, clock.Now)
-	creds, _ := rig.pairAndApprove("viewer")
+	creds, _ := rig.pairAndApprove()
 	return rig, clock, creds
 }
 
@@ -71,15 +45,15 @@ func TestADeviceInItsRenewalWindowGetsANewCertificateThatRunsItsRole(t *testing.
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
 	renewalNow(clock)
 
-	renewed, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t))
+	renewed, err := Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t))
 	if err != nil {
 		t.Fatalf("renew in the window: %v", err)
 	}
 	if renewed.Certificate.Leaf.SerialNumber.Cmp(creds.Certificate.Leaf.SerialNumber) == 0 {
 		t.Fatal("the renewed certificate must carry a new serial")
 	}
-	if resp := deviceCommand(t, renewed, rig.addr, "schedule", "list"); resp.Err != nil {
-		t.Fatalf("the renewed certificate must run the viewer's read verb: %v", *resp.Err)
+	if err := commandOver(t, renewed, rig.addr); err != nil {
+		t.Fatalf("the renewed certificate must run the viewer's read verb: %v", err)
 	}
 	record := deviceRecord(t, rig)
 	if !record.CertExpiry().Equal(renewed.Certificate.Leaf.NotAfter) {
@@ -110,7 +84,7 @@ func TestARenewalBeforeTheWindowIsRefusedAndChangesNothing(t *testing.T) {
 	before := deviceRecord(t, rig)
 	clock.Set(before.CertExpiry().Add(-11 * renewalTestDay))
 
-	if _, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+	if _, err := Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 		t.Fatalf("renew before the window = %v, want ErrDaemonRefused", err)
 	}
 	if after := deviceRecord(t, rig); after.Serial != before.Serial {
@@ -123,7 +97,7 @@ func TestAnExpiredCertificateCannotBeRenewed(t *testing.T) {
 	expiry := deviceRecord(t, rig).CertExpiry()
 	clock.Set(expiry.Add(time.Hour))
 
-	if _, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrCertificateExpired) {
+	if _, err := Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrCertificateExpired) {
 		t.Fatalf("renew with an expired certificate = %v, want ErrCertificateExpired", err)
 	}
 }
@@ -131,10 +105,10 @@ func TestAnExpiredCertificateCannotBeRenewed(t *testing.T) {
 func TestAnExpiredCertificateIsRefusedWithItsReasonOnTheWireOnTheRealClock(t *testing.T) {
 	clock := newStepClock(time.Now().Add(-25 * renewalTestDay))
 	rig := newDeviceRig(t, clock.Now)
-	creds, _ := rig.pairAndApprove("viewer")
+	creds, _ := rig.pairAndApprove()
 	key := newDeviceKey(t)
 	issuedAt := clock.Now().Add(time.Hour)
-	leaf, err := rig.listener.authority.SignClientUntil(signedCSR(t, key), deviceRecord(t, rig).ID, issuedAt, issuedAt.Add(time.Hour), rand.Reader)
+	leaf, err := rig.authority.SignClientUntil(signedCSR(t, key), deviceRecord(t, rig).ID, issuedAt, issuedAt.Add(time.Hour), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +116,7 @@ func TestAnExpiredCertificateIsRefusedWithItsReasonOnTheWireOnTheRealClock(t *te
 	expired.Certificate = tls.Certificate{Certificate: [][]byte{leaf.Raw}, PrivateKey: key}
 	clock.Set(time.Now())
 
-	if _, err := devicelink.Dial(t.Context(), rig.addr, expired, devicelink.ChannelCommand); !errors.Is(err, devices.ErrCertificateExpired) {
+	if _, err := Dial(t.Context(), rig.addr, expired, ChannelCommand); !errors.Is(err, devices.ErrCertificateExpired) {
 		t.Fatalf("an expired certificate on the real clock = %v, want ErrCertificateExpired", err)
 	}
 }
@@ -151,14 +125,14 @@ func TestPastTheLifetimeLimitTheCertificateIsRefusedAsExpired(t *testing.T) {
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
 	clock.Set(deviceRecord(t, rig).LifetimeEndsAt().Add(time.Hour))
 
-	if _, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand); !errors.Is(err, devices.ErrCertificateExpired) {
+	if _, err := Dial(t.Context(), rig.addr, creds, ChannelCommand); !errors.Is(err, devices.ErrCertificateExpired) {
 		t.Fatalf("past the lifetime limit = %v, want ErrCertificateExpired", err)
 	}
 }
 
 func TestAnExpiredCertificateOfAnotherAuthorityStaysUntrustedOnTheWire(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
-	creds, _ := rig.pairAndApprove("viewer")
+	creds, _ := rig.pairAndApprove()
 	key := newDeviceKey(t)
 	past := time.Now().Add(-3 * time.Hour)
 	foreign := newAuthorityFor(t, past)
@@ -169,7 +143,7 @@ func TestAnExpiredCertificateOfAnotherAuthorityStaysUntrustedOnTheWire(t *testin
 	forged := creds
 	forged.Certificate = tls.Certificate{Certificate: [][]byte{leaf.Raw}, PrivateKey: key}
 
-	if _, err := devicelink.Dial(t.Context(), rig.addr, forged, devicelink.ChannelCommand); !errors.Is(err, devices.ErrUntrustedCertificate) {
+	if _, err := Dial(t.Context(), rig.addr, forged, ChannelCommand); !errors.Is(err, devices.ErrUntrustedCertificate) {
 		t.Fatalf("an expired certificate of another authority = %v, want ErrUntrustedCertificate", err)
 	}
 }
@@ -177,7 +151,7 @@ func TestAnExpiredCertificateOfAnotherAuthorityStaysUntrustedOnTheWire(t *testin
 func TestTheRenewalBudgetIsSharedByEveryRoute(t *testing.T) {
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
 	renewalNow(clock)
-	other := listenBeside(t, rig, clock.Now)
+	other := listenBeside(t, rig)
 	key := newDeviceKey(t)
 	broken := signedRequest(t, key, pkix.Name{CommonName: "herrscher device"}, nil)
 	broken[len(broken)-1] ^= 0xff
@@ -189,6 +163,20 @@ func TestTheRenewalBudgetIsSharedByEveryRoute(t *testing.T) {
 	if _, err := renewWith(t.Context(), other, rig.pin(), creds, key, broken); !errors.Is(err, devices.ErrPairingThrottled) {
 		t.Fatalf("the budget spent on one route did not refuse the other = %v, want ErrPairingThrottled", err)
 	}
+}
+
+func listenBeside(t *testing.T, rig deviceRig) string {
+	t.Helper()
+	loaded, err := loadServer(t.Context(), clitext.NewMessages(), rig.st, rig.clock, []string{"127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded.renewals = rig.listener.renewals
+	socket, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rig.serve(loaded.listen(door{kind: RouteDirect, socket: socket}, Routes{}, echoChannels{})).addr
 }
 
 func TestAGuardRefusalLeavesTheDeviceBudgetIntact(t *testing.T) {
@@ -219,13 +207,9 @@ func TestARevokedDeviceCannotBeRenewed(t *testing.T) {
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
 	renewalNow(clock)
 	id := deviceRecord(t, rig).ID
-	if err := rig.st.UpdateDevices(clock.Now(), func(registry *devices.Registry) error {
-		return registry.Revoke(clock.Now(), id)
-	}); err != nil {
-		t.Fatal(err)
-	}
+	rig.revoke(id)
 
-	if _, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrDeviceRevoked) {
+	if _, err := Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrDeviceRevoked) {
 		t.Fatalf("renew of a revoked device = %v, want ErrDeviceRevoked", err)
 	}
 }
@@ -244,17 +228,17 @@ func TestARenewalRequestWhoseSignatureDoesNotCheckIsRefused(t *testing.T) {
 
 func TestTheOldCertificateStopsAuthenticatingAndItsOpenConnectionIsClosed(t *testing.T) {
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
-	open, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand)
+	open, err := Dial(t.Context(), rig.addr, creds, ChannelCommand)
 	if err != nil {
 		t.Fatalf("DialDevice before the renewal: %v", err)
 	}
 	defer obs.CloseRead(open)
 	renewalNow(clock)
 
-	if _, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); err != nil {
+	if _, err := Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); err != nil {
 		t.Fatalf("renew: %v", err)
 	}
-	if _, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand); !errors.Is(err, devices.ErrCertificateMismatch) {
+	if _, err := Dial(t.Context(), rig.addr, creds, ChannelCommand); !errors.Is(err, devices.ErrCertificateMismatch) {
 		t.Fatalf("the replaced certificate = %v, want ErrCertificateMismatch", err)
 	}
 	if err := waitForClose(open); err != nil {
@@ -266,12 +250,12 @@ func TestAttemptsOutsideTheWindowNeverUseUpTheBudgetOfTheDevice(t *testing.T) {
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
 	clock.Set(deviceRecord(t, rig).CertExpiry().Add(-11 * renewalTestDay))
 	for range renewalDeviceBurst + 2 {
-		if _, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+		if _, err := Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 			t.Fatalf("an attempt before the window = %v, want ErrDaemonRefused", err)
 		}
 	}
 	renewalNow(clock)
-	if _, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); err != nil {
+	if _, err := Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); err != nil {
 		t.Fatalf("renew in the window after refused attempts: %v", err)
 	}
 }
@@ -295,14 +279,14 @@ func TestADeviceInItsWindowExhaustsItsOwnRenewalBudget(t *testing.T) {
 func TestADeviceOutsideItsWindowDoesNotThrottleAnotherDeviceInItsWindow(t *testing.T) {
 	rig, clock, inWindow := pairedTwentyFiveDaysAgo(t)
 	clock.Set(time.Now().Add(-10 * renewalTestDay))
-	outside, _ := rig.pairAndApprove("viewer")
+	outside, _ := rig.pairAndApprove()
 	renewalNow(clock)
 	for range renewalDeviceBurst + 2 {
-		if _, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), outside, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+		if _, err := Renew(t.Context(), rig.addr, rig.pin(), outside, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 			t.Fatalf("the device outside its window = %v, want ErrDaemonRefused", err)
 		}
 	}
-	if _, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), inWindow, newDeviceKey(t)); err != nil {
+	if _, err := Renew(t.Context(), rig.addr, rig.pin(), inWindow, newDeviceKey(t)); err != nil {
 		t.Fatalf("the device in its window was throttled by another device: %v", err)
 	}
 }
@@ -348,7 +332,7 @@ func TestTheRenewalLimiterForgetsDevicesWhoseBudgetIsBackAtFull(t *testing.T) {
 
 func TestTheReplacedCertificateStopsAuthenticatingWhenTheSameKeyRenews(t *testing.T) {
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
-	open, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand)
+	open, err := Dial(t.Context(), rig.addr, creds, ChannelCommand)
 	if err != nil {
 		t.Fatalf("DialDevice before the renewal: %v", err)
 	}
@@ -359,10 +343,10 @@ func TestTheReplacedCertificateStopsAuthenticatingWhenTheSameKeyRenews(t *testin
 		t.Fatal("the device credentials must carry an ECDSA key")
 	}
 
-	if _, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, key); err != nil {
+	if _, err := Renew(t.Context(), rig.addr, rig.pin(), creds, key); err != nil {
 		t.Fatalf("renew with the same key: %v", err)
 	}
-	if _, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand); !errors.Is(err, devices.ErrCertificateMismatch) {
+	if _, err := Dial(t.Context(), rig.addr, creds, ChannelCommand); !errors.Is(err, devices.ErrCertificateMismatch) {
 		t.Fatalf("the replaced certificate under the same key = %v, want ErrCertificateMismatch", err)
 	}
 	if err := waitForClose(open); err != nil {
@@ -377,7 +361,7 @@ func TestTheClientRefusesADaemonWhoseAuthorityIsNotThePinnedOne(t *testing.T) {
 	other := newAuthorityFor(t, clock.Now())
 	wrong := devices.PinOf(other.AuthorityCertificate())
 
-	if _, err := devicelink.Renew(t.Context(), rig.addr, wrong, creds, newDeviceKey(t)); err == nil {
+	if _, err := Renew(t.Context(), rig.addr, wrong, creds, newDeviceKey(t)); err == nil {
 		t.Fatal("a daemon whose authority is not the pinned one was trusted")
 	}
 	if after := deviceRecord(t, rig); after.Serial != before.Serial {
@@ -387,14 +371,14 @@ func TestTheClientRefusesADaemonWhoseAuthorityIsNotThePinnedOne(t *testing.T) {
 
 func TestTheClientRefusesARenewedCertificateNotIssuedByThePinnedAuthority(t *testing.T) {
 	rig, clock, _ := pairedTwentyFiveDaysAgo(t)
-	pinned := rig.listener.authority
+	pinned := rig.authority
 	forger := newAuthorityFor(t, clock.Now())
 	key := newDeviceKey(t)
 	forged, err := forger.SignClient(signedCSR(t, key), deviceRecord(t, rig).ID, clock.Now(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply := deviceReply{Status: deviceStatusIssued, Certificate: forged.Raw, Authority: pinned.AuthorityCertificate().Raw}
+	reply := deviceReply{Status: statusIssued, Certificate: forged.Raw, Authority: pinned.AuthorityCertificate().Raw}
 
 	if _, err := credentialsFrom(reply, rig.pin(), key, clock.Now()); !errors.Is(err, devices.ErrUntrustedCertificate) {
 		t.Fatalf("a certificate the pinned authority did not sign = %v, want ErrUntrustedCertificate", err)
@@ -412,54 +396,6 @@ func TestTheRenewalPredicateSaysWhenToRenew(t *testing.T) {
 	}
 	if creds.RenewalDue(expiry.Add(time.Second)) {
 		t.Fatal("an expired certificate is not renewed in place")
-	}
-}
-
-func TestTheDeviceListingShowsThePairingLimitAndMarksItWhenItNears(t *testing.T) {
-	rig, _, _ := pairedTwentyFiveDaysAgo(t)
-	record := deviceRecord(t, rig)
-	assignments, err := assignmentsOf(rig.st)
-	if err != nil {
-		t.Fatal(err)
-	}
-	limit := record.LifetimeEndsAt()
-	far := listingOf(&devices.Registry{Devices: []devices.Device{record}}, assignments, limit.Add(-100*renewalTestDay))
-	if out := renderDeviceListing(clitext.NewMessages(), i18n.English, far); !strings.Contains(out, "pairing limit "+limit.Format(time.RFC3339)) {
-		t.Fatalf("listing lacks the pairing limit:\n%s", out)
-	}
-	near := listingOf(&devices.Registry{Devices: []devices.Device{record}}, assignments, limit.Add(-renewalTestDay))
-	if out := renderDeviceListing(clitext.NewMessages(), i18n.English, near); !strings.Contains(out, "pairing limit "+limit.Format(time.RFC3339)+", approaching") {
-		t.Fatalf("listing does not mark the pairing limit as near:\n%s", out)
-	}
-}
-
-func TestTheDeviceListingStatesEachCertificateStateInItsOwnSentence(t *testing.T) {
-	rig, _, _ := pairedTwentyFiveDaysAgo(t)
-	record := deviceRecord(t, rig)
-	assignments, err := assignmentsOf(rig.st)
-	if err != nil {
-		t.Fatal(err)
-	}
-	expiry := record.CertExpiry().Format(time.RFC3339)
-	cases := []struct {
-		name string
-		at   time.Time
-		lang i18n.Language
-		want string
-	}{
-		{"valid", record.CertExpiry().Add(-11 * renewalTestDay), i18n.English, "certificate valid until " + expiry},
-		{"due", record.CertExpiry().Add(-renewalTestDay), i18n.English, "certificate due for renewal, expires " + expiry},
-		{"expired", record.CertExpiry().Add(time.Hour), i18n.English, "certificate expired on " + expiry + ", a new pairing is required"},
-		{"valid in French", record.CertExpiry().Add(-11 * renewalTestDay), i18n.French, "certificat valide jusqu'au " + expiry},
-		{"due in French", record.CertExpiry().Add(-renewalTestDay), i18n.French, "certificat à renouveler, expire le " + expiry},
-		{"expired in French", record.CertExpiry().Add(time.Hour), i18n.French, "certificat a expiré le " + expiry + ", un nouvel appairage est requis"},
-	}
-	for _, tc := range cases {
-		listing := listingOf(&devices.Registry{Devices: []devices.Device{record}}, assignments, tc.at)
-		out := renderDeviceListing(clitext.NewMessages(), tc.lang, listing)
-		if !strings.Contains(out, tc.want) {
-			t.Fatalf("%s: listing lacks %q:\n%s", tc.name, tc.want, out)
-		}
 	}
 }
 
@@ -490,29 +426,6 @@ func newAuthorityFor(t *testing.T, now time.Time) *devices.Authority {
 	return authority
 }
 
-func listenBeside(t *testing.T, rig deviceRig, clock func() time.Time) string {
-	t.Helper()
-	ctx, cancel := context.WithCancel(t.Context())
-	server, err := loadDeviceServer(ctx, clitext.NewMessages(), rig.st, clock, []string{"127.0.0.1"})
-	if err != nil {
-		cancel()
-		t.Fatal(err)
-	}
-	server.renewals = rig.listener.renewals
-	tcp, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
-	if err != nil {
-		cancel()
-		t.Fatal(err)
-	}
-	listener := server.listen(tcp, nil)
-	released := serveDevices(ctx, listener, rig.hub)
-	t.Cleanup(func() {
-		cancel()
-		<-released
-	})
-	return tcp.Addr().String()
-}
-
 func waitForClose(conn net.Conn) error {
 	if err := conn.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
 		return err
@@ -533,20 +446,20 @@ func TestADeviceWithAP384KeyPairsAndRenewsWithTheSameKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	creds, _ := rig.pairAndApproveWith("viewer", key)
+	creds, _ := rig.pairAndApproveWith(key)
 	if leafKey, isECDSA := creds.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey); !isECDSA || leafKey.Curve != elliptic.P384() {
 		t.Fatal("the paired certificate must carry the P-384 key")
 	}
 	renewalNow(clock)
 
-	renewed, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, key)
+	renewed, err := Renew(t.Context(), rig.addr, rig.pin(), creds, key)
 	if err != nil {
 		t.Fatalf("renew a P-384 device in the window: %v", err)
 	}
 	if leafKey, isECDSA := renewed.Certificate.Leaf.PublicKey.(*ecdsa.PublicKey); !isECDSA || leafKey.Curve != elliptic.P384() {
 		t.Fatal("the renewed certificate must carry the P-384 key")
 	}
-	if resp := deviceCommand(t, renewed, rig.addr, "schedule", "list"); resp.Err != nil {
-		t.Fatalf("the renewed P-384 certificate must run the observer's read verb: %v", *resp.Err)
+	if err := commandOver(t, renewed, rig.addr); err != nil {
+		t.Fatalf("the renewed P-384 certificate must run the observer's read verb: %v", err)
 	}
 }

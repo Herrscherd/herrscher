@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -31,7 +32,7 @@ type forgeAccount struct {
 }
 
 type liveForge struct {
-	connections host.SignInConnections
+	connections connectors.ForgeSignIn
 	host        contracts.ForgeHost
 }
 
@@ -286,7 +287,7 @@ func (model *setupModel) connectionRows() []setupRow {
 }
 
 func liveForgeLink(messages *clitext.Messages) forgeLink {
-	connections, err := host.TerminalSignIn(messages, forgeport.Family())
+	connections, err := connectors.ForgeSignInOf(host.TerminalSignIns(messages), forgeport.Family())
 	if err != nil {
 		return nil
 	}

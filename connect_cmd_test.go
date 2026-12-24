@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -34,7 +35,7 @@ func isolateConnectState(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 }
 
-func connectFixture(t *testing.T, expiry time.Time) host.SignInConnections {
+func connectFixture(t *testing.T, expiry time.Time) connectors.ForgeSignIn {
 	t.Helper()
 	isolateConnectState(t)
 	fake := connectorstest.New(t, connectTestFamily)
@@ -45,9 +46,9 @@ func connectFixture(t *testing.T, expiry time.Time) host.SignInConnections {
 	})
 	fake.GrantTokens(connectTestAccess, connectTestRefresh, expiry)
 	fake.UseSignInPages(contracts.ConnectorPages{Install: connectTestInstallPage, Revoke: connectTestRevokePage + connectTestClientID}, connectTestHost)
-	sign, err := host.NewSignInConnections(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"), fake.Connector())
+	sign, err := connectors.NewForgeSignIn(host.ConnectorTerminal(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"), fake.Connector()))
 	if err != nil {
-		t.Fatalf("NewSignInConnections: %v", err)
+		t.Fatalf("NewForgeSignIn: %v", err)
 	}
 	return sign
 }
@@ -68,10 +69,10 @@ func connectStatusPath() []string {
 	return []string{connectVerb, connectSubStatus}
 }
 
-func runConnectCommand(t *testing.T, sign host.SignInConnections, path []string, input contracts.Input) (string, error) {
+func runConnectCommand(t *testing.T, sign connectors.ForgeSignIn, path []string, input contracts.Input) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
-	err := connectRun(t.Context(), testMessages(), testLang(), []host.SignInConnections{sign}, path, input, &out)
+	err := connectRun(t.Context(), testMessages(), testLang(), []connectors.ForgeSignIn{sign}, path, input, &out)
 	return out.String(), err
 }
 
@@ -83,7 +84,7 @@ func logoutInput() contracts.Input {
 	return contracts.Input{Rest: []string{connectTestFamily}}
 }
 
-func connectForTest(t *testing.T, sign host.SignInConnections) {
+func connectForTest(t *testing.T, sign connectors.ForgeSignIn) {
 	t.Helper()
 	if _, err := runConnectCommand(t, sign, connectLoginPath(), loginInput(connectTestFolders)); err != nil {
 		t.Fatalf("connect: %v", err)

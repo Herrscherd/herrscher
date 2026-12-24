@@ -8,23 +8,24 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-func forgeFixtureSignIn(t *testing.T) host.SignInConnections {
+func forgeFixtureSignIn(t *testing.T) connectors.ForgeSignIn {
 	t.Helper()
 	fake := connectorstest.New(t, "forgefix")
 	fake.UseOAuth(contracts.OAuthEndpoint{AuthURL: "https://auth.example.test/authorize", TokenURL: "https://auth.example.test/token", ClientID: "client"})
 	fake.UseSignInPages(contracts.ConnectorPages{Install: "https://forge.example.test/install"}, "forge.example.test")
-	sign, err := host.NewSignInConnections(clitext.NewMessages(), t.TempDir()+"/state.json", fake.Connector())
+	sign, err := connectors.NewForgeSignIn(host.ConnectorTerminal(clitext.NewMessages(), t.TempDir()+"/state.json", fake.Connector()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return sign
 }
 
-func defaultForgeHost(t *testing.T, sign host.SignInConnections) contracts.ForgeHost {
+func defaultForgeHost(t *testing.T, sign connectors.ForgeSignIn) contracts.ForgeHost {
 	t.Helper()
 	forgeHost, err := sign.DefaultHost()
 	if err != nil {

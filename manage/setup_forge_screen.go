@@ -5,31 +5,33 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-func forgeSignIn(messages *clitext.Messages, kind string) (host.SignInConnections, bool) {
+func forgeSignIn(messages *clitext.Messages, kind string) (connectors.ForgeSignIn, bool) {
 	if kind != forgeport.Family() {
-		return host.SignInConnections{}, false
+		return connectors.ForgeSignIn{}, false
 	}
-	sign, err := host.TerminalSignIn(messages, kind)
+	sign, err := connectors.ForgeSignInOf(host.TerminalSignIns(messages), kind)
 	return sign, err == nil
 }
 
-func forgeTitle(sign host.SignInConnections) string {
+func forgeTitle(sign connectors.ForgeSignIn) string {
 	if declared := forgeport.Declaration(); declared != nil && declared.Name != "" {
 		return declared.Name
 	}
 	return sign.Family()
 }
 
-func forgeScreenOf(messages *clitext.Messages, sign host.SignInConnections, forgeHost contracts.ForgeHost, connected bool) screenReport {
+func forgeScreenOf(messages *clitext.Messages, sign connectors.ForgeSignIn, forgeHost contracts.ForgeHost, connected bool) screenReport {
 	mode := contracts.SetupMode{Form: contracts.LoginDevice}
 	screen := screenMode{
 		Form:   contracts.LoginDevice,
 		Label:  screenText(messages, clitext.ExternalKey(sign.HelpKey())),
-		Login:  sign.LoginCommand(),
+		Login:  []string{sign.Family(), connectorcmd.VerbAdd},
 		Fields: []screenField{},
 	}
 	for _, setting := range sign.Settings() {

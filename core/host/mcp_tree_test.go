@@ -136,7 +136,7 @@ func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *t
 
 func mcpHeaderRefusalIn(t *testing.T, lang i18n.Language, session string) string {
 	t.Helper()
-	refusal, typed := errors.AsType[*hostRefusalError](nameRefusal(clitext.NewMessages(), errMCPHeaderUnauthenticated, clitext.McpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session))
+	refusal, typed := errors.AsType[*clitext.RefusalError](clitext.RefuseNamed(clitext.NewMessages(), errMCPHeaderUnauthenticated, clitext.McpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session))
 	if !typed {
 		t.Fatal("the refusal of mcp header is not a host refusal")
 	}

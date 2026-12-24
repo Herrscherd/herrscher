@@ -380,7 +380,7 @@ func envGetRun(path func() string) func(context.Context, contracts.Input) (contr
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return cli.Data(renderEnv(doc, secrets, strings.TrimSpace(firstOf(input.Get(paramKey), input.Rest))))
+		return cli.Data(renderEnv(doc, secrets, strings.TrimSpace(cli.FirstOperand(input.Get(paramKey), input.Rest))))
 	}
 }
 

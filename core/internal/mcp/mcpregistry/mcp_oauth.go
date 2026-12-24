@@ -136,8 +136,7 @@ func (k *Keeper) LacksTokens(ctx context.Context, record mcp.Record) bool {
 	return errors.Is(err, oauthflow.ErrNoTokens)
 }
 
-// MarkSignInNeeded records on the server of store that its sign in must be done again.
-func MarkSignInNeeded(store recordUpdater, name string) error {
+func markSignInNeeded(store recordUpdater, name string) error {
 	_, err := store.UpdateMCPServer(name, func(server *mcp.Record) {
 		server.Status, server.Cause, server.Journal = mcp.StatusPending, CauseOAuthExpired, ""
 	})

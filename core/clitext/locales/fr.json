@@ -4047,17 +4047,14 @@
     "other": "approve ask refusé : l'appelant ne détient pas le jeton d'approbation de cette session"
   },
   {
-    "id": "cli.host.fault.mcp_header_unauthenticated",
     "description": "Erreur d'un en-tête MCP refusé car l'appelant ne détient pas le jeton de la session",
     "other": "mcp header refusé : l'appelant ne détient pas le jeton de cette session"
   },
   {
-    "id": "cli.host.fault.mcp_header_not_yours",
     "description": "Erreur d'un en-tête MCP refusé car le serveur n'est pas connecté pour cette session",
     "other": "mcp header refusé : le serveur n'est pas connecté pour cette session"
   },
   {
-    "id": "cli.host.fault.mcp_header_unavailable",
     "description": "Erreur d'un en-tête MCP indisponible car le fournisseur n'a pas répondu à temps",
     "other": "mcp header indisponible : le fournisseur n'a pas répondu à temps"
   },

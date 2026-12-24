@@ -444,7 +444,7 @@ func sessionsOnHost(store *state.State, name string) []string {
 	return carried
 }
 
-func hostNameOf(in contracts.Input) string { return firstOf(in.Get(paramName), in.Rest) }
+func hostNameOf(in contracts.Input) string { return cli.FirstOperand(in.Get(paramName), in.Rest) }
 
 func targetHostName(store *state.State, in contracts.Input) string {
 	if name := hostNameOf(in); name != "" {

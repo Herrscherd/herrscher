@@ -13,9 +13,9 @@ import (
 func TestForgetServerRefusesANameTheRegistryDoesNotAccept(t *testing.T) {
 	keyring.MockInit()
 	dir := t.TempDir()
-	removed, err := ForgetServer(t.Context(), dir, "a.b")
+	removed, err := forgetServer(t.Context(), dir, "a.b")
 	if _, ok := errors.AsType[*mcp.InvalidNameError](err); !ok || removed != 0 {
-		t.Fatalf("ForgetServer(a.b) = %d, %v, want InvalidMCPNameError and nothing removed", removed, err)
+		t.Fatalf("forgetServer(a.b) = %d, %v, want InvalidMCPNameError and nothing removed", removed, err)
 	}
 	entries, readErr := os.ReadDir(dir)
 	if readErr != nil || len(entries) != 0 {

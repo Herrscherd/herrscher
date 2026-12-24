@@ -71,7 +71,7 @@ func TestAProviderThatRefusesWithoutAReasonAsksForASignInOnce(t *testing.T) {
 		t.Fatalf("Save: %v", err)
 	}
 	keeper := NewKeeperWithClient(dir, providerClient(provider))
-	_, err := Resolve(t.Context(), oauthRecordAt(provider.URL+"/token"), keeper)
+	_, err := resolveRecord(t.Context(), oauthRecordAt(provider.URL+"/token"), keeper, false)
 	if !errors.Is(err, oauthflow.ErrNeedsSignIn) {
 		t.Fatalf("first refusal = %v, want ErrNeedsSignIn", err)
 	}
@@ -116,7 +116,7 @@ func TestAFreshTokenTheServerRefusesIsRenewedOnce(t *testing.T) {
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	server, err := Resolve(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)))
+	server, err := resolveRecord(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)), false)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestAStaleTokenTheServerRefusesIsRenewedOnlyOnce(t *testing.T) {
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), stale); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	_, err := Resolve(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)))
+	_, err := resolveRecord(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)), false)
 	if !errors.Is(err, oauthflow.ErrNeedsSignIn) {
 		t.Fatalf("Resolve with a stale token and a renewed token refused = %v, want ErrNeedsSignIn", err)
 	}
@@ -153,7 +153,7 @@ func TestRenewOfAServerRefusingTheRenewedTokenRenewsOnlyOnce(t *testing.T) {
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	_, err := Renew(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)))
+	_, err := resolveRecord(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)), true)
 	if !errors.Is(err, oauthflow.ErrNeedsSignIn) {
 		t.Fatalf("Renew with a renewed token refused = %v, want ErrNeedsSignIn", err)
 	}
@@ -170,7 +170,7 @@ func TestAServerRefusingTheRenewedTokenAsksForASignInWithoutRenewingAgain(t *tes
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), fresh); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	_, err := Resolve(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)))
+	_, err := resolveRecord(t.Context(), oauthRecordServedBy(provider), NewKeeperWithClient(dir, providerClient(provider)), false)
 	if !errors.Is(err, oauthflow.ErrNeedsSignIn) {
 		t.Fatalf("Resolve with a renewed token refused = %v, want ErrNeedsSignIn", err)
 	}
@@ -189,7 +189,7 @@ func TestThreeConsecutiveRefusalsRenewOncePerResolveAndNeverLoop(t *testing.T) {
 	}
 	keeper := NewKeeperWithClient(dir, providerClient(provider))
 	for attempt := 1; attempt <= 3; attempt++ {
-		_, err := Resolve(t.Context(), oauthRecordServedBy(provider), keeper)
+		_, err := resolveRecord(t.Context(), oauthRecordServedBy(provider), keeper, false)
 		if !errors.Is(err, oauthflow.ErrNeedsSignIn) {
 			t.Fatalf("resolve %d = %v, want ErrNeedsSignIn", attempt, err)
 		}

@@ -155,7 +155,7 @@ func TestSkillsHiddenReaderMasksNothingWhenNoSetCitesTheUnreadableRecord(t *test
 		t.Fatal(err)
 	}
 	st := state.NewState(statePath)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	hidden, err := SkillsHiddenReader(statePath, t.TempDir(), "lead")()

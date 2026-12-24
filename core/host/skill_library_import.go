@@ -13,7 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -59,7 +59,7 @@ func (v skillLibraryVerbs) importSkill(ctx context.Context, input contracts.Inpu
 	return v.importNamed(ctx, actor, name, from, input)
 }
 
-func (v skillLibraryVerbs) importListing(actor state.Actor, from string) (contracts.Result, error) {
+func (v skillLibraryVerbs) importListing(actor authz.Actor, from string) (contracts.Result, error) {
 	rows := make([]importRowView, 0)
 	for _, root := range importRoots(from, false) {
 		candidates, err := importCandidatesIn(root)
@@ -116,7 +116,7 @@ func (v skillLibraryVerbs) importStateText(lang i18n.Language, row importRowView
 	return v.textIn(lang, skillImportStateKeys[row.State], nil)
 }
 
-func (v skillLibraryVerbs) importRowOf(actor state.Actor, candidate importCandidate) importRowView {
+func (v skillLibraryVerbs) importRowOf(actor authz.Actor, candidate importCandidate) importRowView {
 	row := importRowView{Name: candidate.Name, Root: candidate.Root, Shipped: candidate.Shipped}
 	if candidate.Link {
 		row.State, row.Reason = skillImportUnreadable, skilllibrary.ErrSymlink.Error()
@@ -143,7 +143,7 @@ func inspectSkillDir(name, dir string) (skilllibrary.Inspection, error) {
 	return inspection, err
 }
 
-func (v skillLibraryVerbs) importStateAgainstLibrary(actor state.Actor, name, digest string) string {
+func (v skillLibraryVerbs) importStateAgainstLibrary(actor authz.Actor, name, digest string) string {
 	skill, err := skillLibraryOf(v.store).Get(name)
 	if errors.Is(err, skilllibrary.ErrUnknownSkill) {
 		return skillImportAbsent
@@ -162,7 +162,7 @@ func (v skillLibraryVerbs) importStateAgainstLibrary(actor state.Actor, name, di
 	return skillImportDiverged
 }
 
-func (v skillLibraryVerbs) importNamed(ctx context.Context, actor state.Actor, name, from string, input contracts.Input) (contracts.Result, error) {
+func (v skillLibraryVerbs) importNamed(ctx context.Context, actor authz.Actor, name, from string, input contracts.Input) (contracts.Result, error) {
 	candidate, err := v.importCandidateNamed(name, from)
 	if err != nil {
 		return contracts.Result{}, err
@@ -185,7 +185,7 @@ func (v skillLibraryVerbs) importNamed(ctx context.Context, actor state.Actor, n
 	return result, err
 }
 
-func (v skillLibraryVerbs) createImported(ctx context.Context, actor state.Actor, name string, owner skilllibrary.Owner, content fs.FS, input contracts.Input) (contracts.Result, error) {
+func (v skillLibraryVerbs) createImported(ctx context.Context, actor authz.Actor, name string, owner skilllibrary.Owner, content fs.FS, input contracts.Input) (contracts.Result, error) {
 	author, err := skilllibrary.NewAuthor(actor.Person)
 	if err != nil {
 		return contracts.Result{}, v.failure(ctx, name, 0, err)

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -32,7 +33,7 @@ func TestLibraryCopyWithoutACitingSetLeavesTheLearnedSkillInTheMenu(t *testing.T
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	createHostLibrarySkill(t, skillLibraryRoot(statePath), "deploy")
 	st := state.NewState(statePath)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	learned := t.TempDir()
@@ -53,8 +54,8 @@ func TestLibraryCopyCitedByAnAgentHidesTheLearnedSkillOutsideIt(t *testing.T) {
 	createHostLibrarySkill(t, skillLibraryRoot(statePath), "deploy")
 	st := state.NewState(statePath)
 	for _, sess := range []state.Session{
-		{Person: state.LocalPersonID, Name: "builder-lead", ChannelID: "c1", Agent: "builder"},
-		{Person: state.LocalPersonID, Name: "free", ChannelID: "c2"},
+		{Person: authz.LocalPersonID, Name: "builder-lead", ChannelID: "c1", Agent: "builder"},
+		{Person: authz.LocalPersonID, Name: "free", ChannelID: "c2"},
 	} {
 		if err := st.AddSessionInSlot(sess, nil); err != nil {
 			t.Fatal(err)

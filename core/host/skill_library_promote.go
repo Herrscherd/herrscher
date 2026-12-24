@@ -9,7 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
@@ -33,7 +33,7 @@ func (v skillLibraryVerbs) promote(ctx context.Context, input contracts.Input) (
 	})
 }
 
-func (v skillLibraryVerbs) promoteFrom(ctx context.Context, mem contracts.Memory, actor state.Actor, owner skilllibrary.Owner, key string, input contracts.Input) (contracts.Result, error) {
+func (v skillLibraryVerbs) promoteFrom(ctx context.Context, mem contracts.Memory, actor authz.Actor, owner skilllibrary.Owner, key string, input contracts.Input) (contracts.Result, error) {
 	subgraph, err := mem.Recall(ctx, key, 0)
 	if err != nil {
 		return contracts.Result{}, v.unreadableKey(actor, key, err)
@@ -63,7 +63,7 @@ func (v skillLibraryVerbs) promoteFrom(ctx context.Context, mem contracts.Memory
 	return v.written(v.lang(), clitext.HostSkillLibPromoted, clitext.Params{clitext.ParamName: name, clitext.ParamVersion: view.Version, clitext.ParamKey: key}, view), nil
 }
 
-func (v skillLibraryVerbs) unreadableKey(actor state.Actor, key string, cause error) error {
+func (v skillLibraryVerbs) unreadableKey(actor authz.Actor, key string, cause error) error {
 	params := clitext.Params{clitext.ParamKey: key}
 	if !actor.IsLocal() {
 		return v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillKeyUnknown, params)

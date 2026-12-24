@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -22,7 +24,7 @@ func TestPRStatusReadsTheRecordedPullRequest(t *testing.T) {
 	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	reg := prRegistry(t, st, prForgeOpener(&fakePRForge{pullRequest: prNumbered(t)}))
+	reg := prRegistry(t, st, prForgeOpener(&forgefake.Fake{Pull: forgefake.OpenPull(t)}))
 
 	out, err := runPR(t, reg, verbPRStatus, "--name", "alpha")
 	if err != nil {
@@ -62,11 +64,11 @@ func (f *orderedPRForge) PullRequest(_ context.Context, ref contracts.PullReques
 func TestPRStatusKeepsTheLastReadRecordedWhenReadsRace(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	remote := &orderedPRForge{
-		template: prNumbered(t),
+		template: forgefake.OpenPull(t),
 		states:   []contracts.PullRequestState{contracts.PullRequestOpen, contracts.PullRequestMerged},
 		entered:  make(chan struct{}, 1),
 		release:  make(chan struct{}),
@@ -116,10 +118,10 @@ func TestPRStatusStillReadsThePullRequestWhenTheStateCannotBeSaved(t *testing.T)
 	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err = st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err = st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	merged := prNumbered(t)
+	merged := forgefake.OpenPull(t)
 	merged.State = contracts.PullRequestMerged
 	if err = os.Chmod(stateDir, 0o500); err != nil {
 		t.Fatal(err)
@@ -129,7 +131,7 @@ func TestPRStatusStillReadsThePullRequestWhenTheStateCannotBeSaved(t *testing.T)
 			t.Error(restoreErr)
 		}
 	})
-	reg := prRegistry(t, st, prForgeOpener(&fakePRForge{pullRequest: merged}))
+	reg := prRegistry(t, st, prForgeOpener(&forgefake.Fake{Pull: merged}))
 
 	out, err := runPR(t, reg, verbPRStatus, "--name", "alpha")
 	if err != nil {
@@ -176,12 +178,12 @@ func TestRefreshLockIsAvailableAgainOnceReleased(t *testing.T) {
 func TestPRStatusJSONNamesAnUnknownStateAsUnknown(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	pullRequest := prNumbered(t)
+	pullRequest := forgefake.OpenPull(t)
 	pullRequest.State = contracts.PullRequestState(99)
-	reg := prRegistry(t, st, prForgeOpener(&fakePRForge{pullRequest: pullRequest}))
+	reg := prRegistry(t, st, prForgeOpener(&forgefake.Fake{Pull: pullRequest}))
 
 	out, err := runPR(t, reg, verbPRStatus, "--name", "alpha", "--json")
 	if err != nil {

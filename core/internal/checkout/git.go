@@ -1,5 +1,5 @@
-// Package checkout runs git in the local checkout of a session, with an output that is bounded and
-// holds no credential.
+// Package checkout runs git in the local checkout of a session, and explains its failures with
+// the bounded end of its error output, without any credential.
 package checkout
 
 import (
@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -24,50 +23,54 @@ type Runner func(ctx context.Context, dir string, env []string, args ...string) 
 // Git runs git with args in dir, adding env to the environment, and returns its trimmed output. A
 // git that exits with a failure is a [FailedError], and one stopped by ctx an [InterruptedError].
 func Git(ctx context.Context, dir string, env []string, args ...string) (string, error) {
-	cmd, stderr := command(ctx, dir, env, args)
-	out, err := cmd.Output()
-	if err != nil && ctx.Err() != nil {
-		return "", explained(ctx, args, stderr, err)
+	run := prepare(ctx, dir, env, args)
+	raw, err := run.cmd.Output()
+	if err == nil {
+		return strings.TrimSpace(string(raw)), nil
 	}
-	if err != nil {
-		return strings.TrimSpace(string(out)), explained(ctx, args, stderr, err)
+	if ctx.Err() != nil {
+		return "", run.explained(ctx, err)
 	}
-	return strings.TrimSpace(string(out)), nil
+	return strings.TrimSpace(string(raw)), run.explained(ctx, err)
 }
 
 // Pipe runs git with args in dir, reading content on its input and writing its output to out. It
 // fails as [Git] does.
 func Pipe(ctx context.Context, dir string, content io.Reader, out io.Writer, args ...string) error {
-	cmd, stderr := command(ctx, dir, nil, args)
-	cmd.Stdin = content
-	cmd.Stdout = out
-	if err := cmd.Run(); err != nil {
-		return explained(ctx, args, stderr, err)
+	run := prepare(ctx, dir, nil, args)
+	run.cmd.Stdin = content
+	run.cmd.Stdout = out
+	if err := run.cmd.Run(); err != nil {
+		return run.explained(ctx, err)
 	}
 	return nil
 }
 
-func command(ctx context.Context, dir string, env, args []string) (*exec.Cmd, *boundedbuf.Tail) {
+type command struct {
+	cmd    *exec.Cmd
+	stderr *boundedbuf.Tail
+	verb   string
+}
+
+func prepare(ctx context.Context, dir string, env, args []string) command {
 	cmd := runner.Local{}.Command(ctx, dir, append([]string{"git"}, args...)...)
 	gitenv.Extend(cmd, env)
 	gitenv.Untraced(cmd)
 	stderr := boundedbuf.NewTail(stderrLimit)
 	cmd.Stderr = stderr
-	return cmd, stderr
+	return command{cmd: cmd, stderr: stderr, verb: verbOf(args)}
 }
 
-func explained(ctx context.Context, args []string, stderr *boundedbuf.Tail, err error) error {
-	verb := verbOf(args)
+func (c command) explained(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
-		return InterruptedError{verb: verb, cause: ctx.Err()}
+		return InterruptedError{verb: c.verb, cause: ctx.Err()}
 	}
-	if clitext.IsGitRefusal(err) {
+	refusedBeforeStart := c.cmd.Err != nil
+	exited, ok := errors.AsType[*exec.ExitError](err)
+	if refusedBeforeStart || !ok {
 		return err
 	}
-	if exited, ok := errors.AsType[*exec.ExitError](err); ok {
-		return FailedError{Code: exited.ExitCode(), Output: outputOf(stderr), verb: verb, cause: err}
-	}
-	return err
+	return FailedError{Code: exited.ExitCode(), Output: outputOf(c.stderr), verb: c.verb, cause: err}
 }
 
 func outputOf(stderr *boundedbuf.Tail) string {

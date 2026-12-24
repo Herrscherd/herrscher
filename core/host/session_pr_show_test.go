@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -55,7 +57,7 @@ func refusingOpener(t *testing.T) sessionOpener {
 
 func recordedPullRequest() forge.PullRequestRecord {
 	return forge.PullRequestRecord{
-		Number:       prTestNumber,
+		Number:       forgefake.Number,
 		State:        contracts.PullRequestOpen,
 		Draft:        true,
 		URL:          "https://forge.example.test/acme/widget/pull/42",
@@ -84,7 +86,7 @@ func TestPRShowReportsTheRecordedPullRequestWithoutTheForge(t *testing.T) {
 	}
 	want := map[string]any{
 		"recorded":     true,
-		"number":       float64(prTestNumber),
+		"number":       float64(forgefake.Number),
 		"url":          "https://forge.example.test/acme/widget/pull/42",
 		"state":        clitext.PullRequestStateID(contracts.PullRequestOpen),
 		"draft":        true,

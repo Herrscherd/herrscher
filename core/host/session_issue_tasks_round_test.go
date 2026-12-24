@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -16,7 +18,7 @@ func TestWatcherReadsAtMostFiveIssuesPerRound(t *testing.T) {
 	for i := range 7 {
 		name := fmt.Sprintf("s%d", i)
 		openPRSession(t, st, name, dir)
-		if _, err := st.ClaimIssue(prRepoRef(t).String(), 276+i, name); err != nil {
+		if _, err := st.ClaimIssue(forgefake.Repo(t).String(), 276+i, name); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -39,10 +41,10 @@ func TestWatcherStopsTheRoundAndHoldsTheForgeAfterARateLimit(t *testing.T) {
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
 	openPRSession(t, st, "gamma", dir)
-	if _, err := st.ClaimIssue(prRepoRef(t).String(), 276, "beta"); err != nil {
+	if _, err := st.ClaimIssue(forgefake.Repo(t).String(), 276, "beta"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.ClaimIssue(prRepoRef(t).String(), 277, "gamma"); err != nil {
+	if _, err := st.ClaimIssue(forgefake.Repo(t).String(), 277, "gamma"); err != nil {
 		t.Fatal(err)
 	}
 	start := time.Unix(0, 0)
@@ -75,7 +77,7 @@ func TestWatcherForgetsTheReadsOfClaimsThatEnded(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	if _, err := st.ClaimIssue(prRepoRef(t).String(), 276, "beta"); err != nil {
+	if _, err := st.ClaimIssue(forgefake.Repo(t).String(), 276, "beta"); err != nil {
 		t.Fatal(err)
 	}
 	w := newPRWatchTestWatcher(t, st, &fakeIssueForge{issue: issueNumbered(t, 276, "tasks")}, &prWatchTestClock{now: time.Unix(0, 0)})
@@ -85,7 +87,7 @@ func TestWatcherForgetsTheReadsOfClaimsThatEnded(t *testing.T) {
 	if len(w.issueReads) != 1 {
 		t.Fatalf("issue reads = %d after the first round, want 1", len(w.issueReads))
 	}
-	if err := st.ReleaseIssue(prRepoRef(t).String(), 276); err != nil {
+	if err := st.ReleaseIssue(forgefake.Repo(t).String(), 276); err != nil {
 		t.Fatal(err)
 	}
 	w.readIssueTasks(ctx)
@@ -98,7 +100,7 @@ func TestWatcherReadsAgainAndUnreadAClaimWhenAnotherSessionTakesTheIssue(t *test
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	repo := prRepoRef(t).String()
+	repo := forgefake.Repo(t).String()
 	if _, err := st.ClaimIssue(repo, 276, "beta"); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +134,7 @@ func TestWatcherReadsAgainAndUnreadAClaimWhenAnotherSessionTakesTheIssue(t *test
 func TestOpenedIssueSaysSoWhenItCannotBeLinkedToTheSession(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if _, err := st.ClaimIssue(prRepoRef(t).String(), 9, "beta"); err != nil {
+	if _, err := st.ClaimIssue(forgefake.Repo(t).String(), 9, "beta"); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistry(t, st, prForgeOpener(&writingIssueForge{}))

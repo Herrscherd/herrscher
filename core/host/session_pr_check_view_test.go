@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
@@ -89,9 +91,9 @@ func TestPRChecksJSONCarriesTheTimingOfEachCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
-	fake := &fakePRForge{
-		pullRequest: prNumbered(t),
-		checkPages: [][]contracts.Check{{
+	fake := &forgefake.Fake{
+		Pull: forgefake.OpenPull(t),
+		CheckPages: [][]contracts.Check{{
 			{Name: "unit", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess, StartedAt: started, CompletedAt: started.Add(62 * time.Second)},
 			{Name: "lint", Status: contracts.CheckInProgress, StartedAt: started},
 			{Name: "deploy", Status: contracts.CheckQueued},

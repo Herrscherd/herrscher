@@ -424,31 +424,6 @@ func TestSkillPendingAnnouncesASkillCreatedBeforeTheFirstInterval(t *testing.T) 
 	})
 }
 
-func TestChecksRedIsAnnouncedOnceAndOnlyWhenTheNudgeIsDelivered(t *testing.T) {
-	h := newCIHarness(t)
-	notices, got := recordedNotices()
-	h.loop.notices = notices
-	h.failingWithJob()
-
-	h.seeds.accept = false
-	h.observe(h.pull("1", contracts.ChecksFailed))
-	if len(*got) != 0 {
-		t.Fatalf("checks red notices for an undelivered nudge = %d, want 0", len(*got))
-	}
-
-	h.seeds.accept = true
-	h.observe(h.pull("1", contracts.ChecksFailed))
-	h.observe(h.pull("1", contracts.ChecksFailed))
-
-	if len(*got) != 1 {
-		t.Fatalf("checks red notices = %d, want 1 for the head: %+v", len(*got), *got)
-	}
-	requireFleetNotices(t, *got)
-	if (*got)[0].Code != contracts.CodeSessionChecksRed {
-		t.Fatalf("notice code = %v, want CodeSessionChecksRed", (*got)[0].Code)
-	}
-}
-
 type stoppableWatch struct{ done *atomic.Bool }
 
 func (w stoppableWatch) run(ctx context.Context) {

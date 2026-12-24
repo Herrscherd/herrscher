@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -29,7 +31,7 @@ func redirectFixture(t *testing.T) (string, string, string) {
 	}
 	gitIn(ctx, t, dir, "init", "-q", "-b", "master")
 	commitFrame(t, dir, "v1\n")
-	gitIn(ctx, t, dir, "remote", "add", originRemote, prForgeURL)
+	gitIn(ctx, t, dir, "remote", "add", originRemote, forgefake.URL)
 	gitIn(ctx, t, dir, "push", "-q", bare, "HEAD:refs/heads/master")
 	gitIn(ctx, t, dir, "push", "-q", decoy, "HEAD:refs/heads/master")
 	return dir, bare, decoy
@@ -50,18 +52,18 @@ func redirectCases() []redirectCase {
 		{"pushInsteadOf", func(t *testing.T, dir, bare, decoy string) {
 			t.Helper()
 			routeForgeGlobally(t, bare)
-			gitIn(t.Context(), t, dir, "config", "url."+decoy+".pushInsteadOf", prForgeURL)
+			gitIn(t.Context(), t, dir, "config", "url."+decoy+".pushInsteadOf", forgefake.URL)
 		}},
 		{"insteadOf", func(t *testing.T, dir, _, decoy string) {
 			t.Helper()
-			gitIn(t.Context(), t, dir, "config", "url."+decoy+".insteadOf", prForgeURL)
+			gitIn(t.Context(), t, dir, "config", "url."+decoy+".insteadOf", forgefake.URL)
 		}},
 	}
 }
 
 func redirectPRs(t *testing.T, st *state.State, gate repositoryGate, opened *int) sessionPRs {
 	t.Helper()
-	return newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, countingOpener(&fakePRForge{}, opened), sessionPRForgeLimit, &sessionNotices{}, nil)
+	return newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, countingOpener(&forgefake.Fake{}, opened), sessionPRForgeLimit, &sessionNotices{}, nil)
 }
 
 func traceGit(t *testing.T) string {
@@ -94,7 +96,7 @@ func TestPullRequestEndRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 			tc.setup(t, dir, bare, decoy)
 			trace := traceGit(t)
 			st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-			if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+			if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged}); err != nil {
 				t.Fatal(err)
 			}
 			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
@@ -114,7 +116,7 @@ func TestPullRequestEndRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 func redirectRegistry(t *testing.T, st *state.State, gate repositoryGate, opened *int) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, countingOpener(&fakePRForge{}, opened), nil, nil, nil); err != nil {
+	if err := addSessionPRVerbs(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, gate, countingOpener(&forgefake.Fake{}, opened), nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -155,7 +157,7 @@ func requireRedirectedVerbRefused(t *testing.T, verb redirectedVerb, tc redirect
 	trace := traceGit(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
 	if verb.recorded {
-		if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+		if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 			t.Fatal(err)
 		}
 	}

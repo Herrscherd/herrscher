@@ -11,6 +11,13 @@ func (s Session) CINudge() ciloop.Nudge {
 	return ciloop.Nudge{Number: s.CINudgePullRequest, Attempts: s.CINudgeAttempts, Head: s.CINudgeHead}
 }
 
+// CINudgeOf returns the CI nudge recorded on the named session, and false when there is no such
+// session.
+func (s *State) CINudgeOf(name string) (ciloop.Nudge, bool) {
+	session, ok := s.FindSession(name)
+	return session.CINudge(), ok
+}
+
 // ClaimCINudge replaces the CI nudge of the named session by next only when it still holds
 // prev and the pull request head recorded on the session is head, in one step under the state
 // lock. It restores prev and returns the error when the state cannot be saved, and reports false

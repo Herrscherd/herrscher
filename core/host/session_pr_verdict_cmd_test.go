@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -28,7 +30,7 @@ const (
 )
 
 type fakeReviewForge struct {
-	fakePRForge
+	forgefake.Fake
 
 	reviews    []contracts.ReviewSubmission
 	merges     []contracts.PullRequestMerge
@@ -47,7 +49,7 @@ var _ contracts.ForgeReviewer = (*fakeReviewForge)(nil)
 
 func (f *fakeReviewForge) PullRequest(ctx context.Context, ref contracts.PullRequestRef, revision contracts.Revision) (contracts.PullRequest, error) {
 	f.reads++
-	return f.fakePRForge.PullRequest(ctx, ref, revision)
+	return f.Fake.PullRequest(ctx, ref, revision)
 }
 
 func (f *fakeReviewForge) MarkReadyForReview(_ context.Context, ref contracts.PullRequestRef) error {
@@ -100,9 +102,9 @@ func (f *fakeReviewForge) MergeAtHead(_ context.Context, merge contracts.PullReq
 
 func reviewFake(t *testing.T) *fakeReviewForge {
 	t.Helper()
-	pull := prNumbered(t)
+	pull := forgefake.OpenPull(t)
 	pull.HeadSHA = mustCommitSHA(t, verdictRecordedHead)
-	return &fakeReviewForge{fakePRForge: fakePRForge{pullRequest: pull}}
+	return &fakeReviewForge{Fake: forgefake.Fake{Pull: pull}}
 }
 
 func mustCommitSHA(t *testing.T, text string) contracts.CommitSHA {
@@ -117,7 +119,7 @@ func mustCommitSHA(t *testing.T, text string) contracts.CommitSHA {
 func verdictSession(t *testing.T, head string) *state.State {
 	t.Helper()
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: head}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, HeadSHA: head}); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -139,8 +141,8 @@ func requireOneReview(t *testing.T, fake *fakeReviewForge, verdict contracts.Rev
 		t.Fatalf("reviews submitted = %d, want 1", len(fake.reviews))
 	}
 	review := fake.reviews[0]
-	if review.Verdict() != verdict || review.Body() != body || review.Head().String() != verdictRecordedHead || review.Ref().Number() != prTestNumber {
-		t.Fatalf("review = verdict %v body %q head %s number %d, want verdict %v body %q head %s number %d", review.Verdict(), review.Body(), review.Head(), review.Ref().Number(), verdict, body, verdictRecordedHead, prTestNumber)
+	if review.Verdict() != verdict || review.Body() != body || review.Head().String() != verdictRecordedHead || review.Ref().Number() != forgefake.Number {
+		t.Fatalf("review = verdict %v body %q head %s number %d, want verdict %v body %q head %s number %d", review.Verdict(), review.Body(), review.Head(), review.Ref().Number(), verdict, body, verdictRecordedHead, forgefake.Number)
 	}
 }
 
@@ -158,7 +160,7 @@ func TestApproveSubmitsAnApprovalOnTheRecordedHead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := endText(t, clitext.SessionPRApproved, clitext.Params{clitext.ParamNumber: prTestNumber}); strings.TrimSpace(out) != want {
+	if want := endText(t, clitext.SessionPRApproved, clitext.Params{clitext.ParamNumber: forgefake.Number}); strings.TrimSpace(out) != want {
 		t.Fatalf("approve output = %q, want %q", out, want)
 	}
 	requireOneReview(t, fake, contracts.ReviewVerdictApprove, "")
@@ -170,7 +172,7 @@ func TestRequestChangesSubmitsTheReviewWithItsText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := endText(t, clitext.SessionPRChangesRequested, clitext.Params{clitext.ParamNumber: prTestNumber}); strings.TrimSpace(out) != want {
+	if want := endText(t, clitext.SessionPRChangesRequested, clitext.Params{clitext.ParamNumber: forgefake.Number}); strings.TrimSpace(out) != want {
 		t.Fatalf("request-changes output = %q, want %q", out, want)
 	}
 	requireOneReview(t, fake, contracts.ReviewVerdictRequestChanges, "Corrige le test")
@@ -182,7 +184,7 @@ func TestRequestChangesRefusesABlankTextBeforeAnyContact(t *testing.T) {
 	opened := 0
 	reg := newPRRegistryWithGate(t, verdictSession(t, verdictRecordedHead), gate, countingOpener(fake, &opened))
 	_, err := runPR(t, reg, verbPRRequestChanges, "--name", "alpha", "--body", "   ")
-	if want := endText(t, clitext.SessionPRReviewBodyRequired, clitext.Params{clitext.ParamNumber: prTestNumber}); err == nil || err.Error() != want {
+	if want := endText(t, clitext.SessionPRReviewBodyRequired, clitext.Params{clitext.ParamNumber: forgefake.Number}); err == nil || err.Error() != want {
 		t.Fatalf("request-changes with a blank text = %v, want %q", err, want)
 	}
 	if len(gate.calls) != 0 || opened != 0 || fake.reads != 0 || fake.attempts != 0 {
@@ -207,7 +209,7 @@ func TestRequestChangesWithABlankTextOnASessionWithoutAPullRequestSaysThereIsNon
 func TestApproveRefusesARecordedHeadThatIsNoSHA(t *testing.T) {
 	fake := reviewFake(t)
 	_, err := runPR(t, verdictRegistry(t, verdictSession(t, ""), fake), verbPRApprove, "--name", "alpha")
-	if want := endText(t, clitext.SessionPRHeadUnrecorded, clitext.Params{clitext.ParamNumber: prTestNumber}); err == nil || err.Error() != want {
+	if want := endText(t, clitext.SessionPRHeadUnrecorded, clitext.Params{clitext.ParamNumber: forgefake.Number}); err == nil || err.Error() != want {
 		t.Fatalf("approve on an unrecorded head = %v, want %q", err, want)
 	}
 	if fake.attempts != 0 {
@@ -219,7 +221,7 @@ func TestVerdictRefusesAMovedHeadWithoutRetrying(t *testing.T) {
 	fake := reviewFake(t)
 	fake.reviewErr = contracts.ErrHeadMoved
 	_, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), verbPRApprove, "--name", "alpha")
-	if want := endText(t, clitext.SessionPRHeadMoved, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamHead: verdictRecordedHead}); err == nil || err.Error() != want {
+	if want := endText(t, clitext.SessionPRHeadMoved, clitext.Params{clitext.ParamNumber: forgefake.Number, clitext.ParamHead: verdictRecordedHead}); err == nil || err.Error() != want {
 		t.Fatalf("approve on a moved head = %v, want %q", err, want)
 	}
 	if fake.attempts != 1 {
@@ -231,19 +233,19 @@ func TestVerdictNamesAForgeRefusalAsInvalid(t *testing.T) {
 	fake := reviewFake(t)
 	fake.reviewErr = contracts.ErrForgeWriteRefused
 	_, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), verbPRApprove, "--name", "alpha")
-	if want := endText(t, clitext.SessionPRWriteRefused, clitext.Params{clitext.ParamNumber: prTestNumber}); err == nil || err.Error() != want {
+	if want := endText(t, clitext.SessionPRWriteRefused, clitext.Params{clitext.ParamNumber: forgefake.Number}); err == nil || err.Error() != want {
 		t.Fatalf("approve refused as invalid = %v, want %q", err, want)
 	}
 }
 
 func TestMergeCarriesTheConfirmedHeadWhenTheRecordedOneDiffers(t *testing.T) {
 	fake := reviewFake(t)
-	fake.pullRequest.HeadSHA = mustCommitSHA(t, verdictConfirmedHead)
+	fake.Pull.HeadSHA = mustCommitSHA(t, verdictConfirmedHead)
 	out, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), verbPRMerge, "--name", "alpha", "--confirm", verdictConfirmedHead)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := endText(t, clitext.SessionPRMerged, clitext.Params{clitext.ParamNumber: prTestNumber}); strings.TrimSpace(out) != want {
+	if want := endText(t, clitext.SessionPRMerged, clitext.Params{clitext.ParamNumber: forgefake.Number}); strings.TrimSpace(out) != want {
 		t.Fatalf("merge output = %q, want %q", out, want)
 	}
 	if len(fake.merges) != 1 {
@@ -260,15 +262,15 @@ func TestMergeMergesByMergeCommitAtTheConfirmedHead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := endText(t, clitext.SessionPRMerged, clitext.Params{clitext.ParamNumber: prTestNumber}); strings.TrimSpace(out) != want {
+	if want := endText(t, clitext.SessionPRMerged, clitext.Params{clitext.ParamNumber: forgefake.Number}); strings.TrimSpace(out) != want {
 		t.Fatalf("merge output = %q, want %q", out, want)
 	}
 	if len(fake.merges) != 1 {
 		t.Fatalf("merges = %d, want 1", len(fake.merges))
 	}
 	merge := fake.merges[0]
-	if merge.Method() != contracts.MergeMethodMerge || merge.Head().String() != verdictRecordedHead || merge.Ref().Number() != prTestNumber {
-		t.Fatalf("merge = method %v head %s number %d, want merge commit at %s on %d", merge.Method(), merge.Head(), merge.Ref().Number(), verdictRecordedHead, prTestNumber)
+	if merge.Method() != contracts.MergeMethodMerge || merge.Head().String() != verdictRecordedHead || merge.Ref().Number() != forgefake.Number {
+		t.Fatalf("merge = method %v head %s number %d, want merge commit at %s on %d", merge.Method(), merge.Head(), merge.Ref().Number(), verdictRecordedHead, forgefake.Number)
 	}
 }
 
@@ -289,7 +291,7 @@ func TestMergeWithAMalformedConfirmTouchesNothing(t *testing.T) {
 func TestMergeRefusesAMovedHeadAndSaysWhichHeadItIsNow(t *testing.T) {
 	fake := reviewFake(t)
 	_, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), verbPRMerge, "--name", "alpha", "--confirm", verdictMovedHead)
-	want := endText(t, clitext.SessionPRHeadChanged, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamHead: verdictMovedHead, clitext.ParamLive: verdictRecordedHead})
+	want := endText(t, clitext.SessionPRHeadChanged, clitext.Params{clitext.ParamNumber: forgefake.Number, clitext.ParamHead: verdictMovedHead, clitext.ParamLive: verdictRecordedHead})
 	if err == nil || err.Error() != want {
 		t.Fatalf("merge on a moved head = %v, want %q", err, want)
 	}
@@ -347,7 +349,7 @@ func TestMergeReportsTheStateTheForgeRefusedItIn(t *testing.T) {
 	fake.mergeErr = &contracts.ForgeMergeRefusedError{State: contracts.MergeStateBlocked}
 	_, err := runPR(t, verdictRegistry(t, verdictSession(t, verdictRecordedHead), fake), verbPRMerge, "--name", "alpha", "--confirm", verdictRecordedHead)
 	want := endText(t, clitext.SessionPRMergeRefused, clitext.Params{
-		clitext.ParamNumber: prTestNumber,
+		clitext.ParamNumber: forgefake.Number,
 		clitext.ParamMerge:  endText(t, clitext.SessionPRMergeBlocked, nil),
 	})
 	if err == nil || err.Error() != want {
@@ -357,7 +359,7 @@ func TestMergeReportsTheStateTheForgeRefusedItIn(t *testing.T) {
 
 func TestVerdictVerbsRefuseAForgeThatCannotReview(t *testing.T) {
 	st := verdictSession(t, verdictRecordedHead)
-	client := &fakePRForge{pullRequest: prNumbered(t)}
+	client := &forgefake.Fake{Pull: forgefake.OpenPull(t)}
 	reg := verdictRegistry(t, st, client)
 	want := endText(t, clitext.SessionPRReviewUnsupported, clitext.Params{clitext.ParamForge: forgeport.Name()})
 	for _, args := range [][]string{
@@ -396,7 +398,7 @@ func requireVerdictRefusedOnRedirect(t *testing.T, tc redirectCase, name string,
 	tc.setup(t, dir, bare, decoy)
 	trace := traceGit(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
 		t.Fatal(err)
 	}
 	gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
@@ -450,7 +452,7 @@ func TestVerdictVerbsDeclareTheirLevelAndNoAgentReachesThem(t *testing.T) {
 func TestMergeTakesThePullRequestOutOfTheInboxAtOnce(t *testing.T) {
 	fake := reviewFake(t)
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}); err != nil {
 		t.Fatal(err)
 	}
 	reg := verdictRegistry(t, st, fake)
@@ -474,7 +476,7 @@ func TestMergeReportsSuccessWhenTheRecordCannotBeSaved(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: prFixtureRepo(t)}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}); err != nil {
 		t.Fatal(err)
 	}
 	fake := reviewFake(t)

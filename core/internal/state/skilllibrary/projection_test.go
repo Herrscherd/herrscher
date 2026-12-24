@@ -57,9 +57,9 @@ func readText(t *testing.T, path string) string {
 	return string(data)
 }
 
-func addWeb(t *testing.T, lib *Library, text string) {
+func addWebV2(t *testing.T, lib *Library) {
 	t.Helper()
-	if _, _, err := lib.AddVersion(context.Background(), "web", 1, mustAuthor(t), bodyNamed("web", text), "", nil); err != nil {
+	if _, _, err := lib.AddVersion(context.Background(), "web", 1, mustAuthor(t), bodyNamed("web", "v2"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -96,7 +96,7 @@ func TestProjectionFollowsANewVersionAndARollback(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
-	addWeb(t, lib, "v2")
+	addWebV2(t, lib)
 	projectSession(t, lib, base, "alpha", "web")
 	if got := readText(t, copyPath(base, "alpha", testSkillsDir(), "web")); !strings.Contains(got, "v2") {
 		t.Fatalf("after a new version the copy says %q, want v2", got)
@@ -131,7 +131,7 @@ func TestProjectionNeverOverwritesOrRemovesAHandEditedCopy(t *testing.T) {
 	if err := os.WriteFile(edited, []byte("hand edited"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	addWeb(t, lib, "v2")
+	addWebV2(t, lib)
 	report := projectSession(t, lib, base, "alpha", "web")
 	if got := readText(t, edited); got != "hand edited" {
 		t.Fatalf("hand-edited copy overwritten: %q", got)

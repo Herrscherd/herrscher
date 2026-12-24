@@ -93,7 +93,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		return err
 	}
 	defer host.CloseKeyProxy(ctx, log, keys)
-	requestFor := bridgeRequests(messages, backendFlags, *statePath, *session)
+	requestFor := bridgeRequests(log, messages, backendFlags, *statePath, *session)
 	newBackend := func(_ string) (contracts.Backend, error) {
 		req := requestFor()
 		req.Keys = keys
@@ -196,11 +196,11 @@ func runBridgeWithOutbox(ctx context.Context, newBackend bridge.BackendFactory, 
 	return bridge.Run(ctx, newBackend, orch, opts)
 }
 
-func bridgeRequests(messages *clitext.Messages, flags backendFlags, statePath, session string) func() host.BackendRequest {
+func bridgeRequests(log *slog.Logger, messages *clitext.Messages, flags backendFlags, statePath, session string) func() host.BackendRequest {
 	models := host.BridgeModelDiscovery(messages, statePath)
 	skillRoot := workingSkillRoot()
 	return func() host.BackendRequest {
-		return flags.request(models, skillRoot, host.EnsureSkillProjectionRoot(statePath, session))
+		return flags.request(models, skillRoot, host.EnsureSkillProjectionRoot(log, statePath, session))
 	}
 }
 

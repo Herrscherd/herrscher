@@ -14,6 +14,8 @@ github.com/Herrscherd/herrscher-calendar v0.10.0 h1:CXGzT0JC4W8Tcz56NvnAbdiUhvZA
 github.com/Herrscherd/herrscher-calendar v0.10.0/go.mod h1:bsUPuLo1/z/AVqnB2F0dtu2YUBOfFr3nztb8GNxnz1M=
 github.com/Herrscherd/herrscher-claude-backend v0.28.0 h1:FUJQqY9xU5z5MyNv2krQG5L9tNakpZJZzBrd52U6ZnE=
 github.com/Herrscherd/herrscher-claude-backend v0.28.0/go.mod h1:ZG9wd5iGDEED9otscIKJPsJVkOQAurj6Dmsk8Qj4X0k=
+github.com/Herrscherd/herrscher-claude-backend v0.29.0 h1:QiWxeZYrSYwMfFDXYM9yZiUN9I/W7FJheEq0uZy+PRI=
+github.com/Herrscherd/herrscher-claude-backend v0.29.0/go.mod h1:ZG9wd5iGDEED9otscIKJPsJVkOQAurj6Dmsk8Qj4X0k=
 github.com/Herrscherd/herrscher-codex-backend v0.16.0 h1:PbyO3vIzPNPmz9WnPbutWSjfgPbp+2iVUxJWuYyIucg=
 github.com/Herrscherd/herrscher-codex-backend v0.16.0/go.mod h1:VRSFWwvKUmZmspg67B/GNAHPvaOPuQ5rro6p6icEjdk=
 github.com/Herrscherd/herrscher-contracts v0.129.0 h1:OCb+jg8s55rkSOLHFhQu6NpqU15eNXlBJ5e+d9bIhpE=

@@ -1,16 +1,19 @@
 package bridge
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
+	"strings"
 	"testing"
 )
 
 func TestSkillSessionSyncsTheProjectionBeforeANativeBackendTurnsSkillsOff(t *testing.T) {
 	calls := 0
 	s := newSkillSession(testLogger(), nativeBackend{}, t.TempDir(), nil)
-	s.projection = Projection{Dir: t.TempDir(), Sync: func() ([]string, error) {
+	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
 		calls++
-		return nil, nil
+		return ProjectionReport{}, nil
 	}}
 	if _, err := s.resolve(); !errors.Is(err, errSkillsOff) {
 		t.Fatalf("resolve err = %v, want errSkillsOff for a native backend", err)
@@ -23,9 +26,9 @@ func TestSkillSessionSyncsTheProjectionBeforeANativeBackendTurnsSkillsOff(t *tes
 func TestSkillSessionRunsTheProjectionSyncOnEveryTurn(t *testing.T) {
 	calls := 0
 	s := newSkillSession(testLogger(), nativeBackend{}, t.TempDir(), nil)
-	s.projection = Projection{Dir: t.TempDir(), Sync: func() ([]string, error) {
+	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
 		calls++
-		return nil, nil
+		return ProjectionReport{}, nil
 	}}
 	for range 3 {
 		if _, err := s.resolve(); !errors.Is(err, errSkillsOff) {
@@ -40,11 +43,42 @@ func TestSkillSessionRunsTheProjectionSyncOnEveryTurn(t *testing.T) {
 func TestSkillSessionKeepsTheTurnWhenTheProjectionFails(t *testing.T) {
 	failure := errors.New("state unreadable")
 	s := newSkillSession(testLogger(), nativeBackend{}, t.TempDir(), nil)
-	s.projection = Projection{Dir: t.TempDir(), Sync: func() ([]string, error) {
-		return nil, failure
+	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
+		return ProjectionReport{}, failure
 	}}
 	_, err := s.resolve()
 	if !errors.Is(err, errSkillsOff) || errors.Is(err, failure) {
 		t.Fatalf("resolve err = %v, want only the native errSkillsOff: a failed projection never blocks the turn", err)
+	}
+}
+
+func TestSkillSessionLogsAnUnseenSkillOncePerChange(t *testing.T) {
+	var out bytes.Buffer
+	s := newSkillSession(slog.New(slog.NewTextHandler(&out, nil)), nativeBackend{}, t.TempDir(), nil)
+	report := ProjectionReport{Unseen: []string{"private-plan"}}
+	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
+		return report, nil
+	}}
+	for range 3 {
+		if _, err := s.resolve(); !errors.Is(err, errSkillsOff) {
+			t.Fatalf("resolve err = %v, want errSkillsOff", err)
+		}
+	}
+	if n := strings.Count(out.String(), "private-plan"); n != 1 {
+		t.Fatalf("unseen skill logged %d times over three identical turns, want once: %s", n, out.String())
+	}
+}
+
+func TestSkillSessionDoesNotLogAProjectionWithoutUnseenSkills(t *testing.T) {
+	var out bytes.Buffer
+	s := newSkillSession(slog.New(slog.NewTextHandler(&out, nil)), nativeBackend{}, t.TempDir(), nil)
+	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
+		return ProjectionReport{}, nil
+	}}
+	if _, err := s.resolve(); !errors.Is(err, errSkillsOff) {
+		t.Fatalf("resolve err = %v, want errSkillsOff", err)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("a projection with nothing to report logged: %s", out.String())
 	}
 }

@@ -31,10 +31,16 @@ type BudgetReader func() (skills.Budget, error)
 // HiddenReader returns the skills a session must not offer. The bridge calls it on every turn, so an activation changed from the CLI applies from the next turn on. A nil map with an error means the state could not be read and the set in force stays; a map with an error means the set applies and the problem is reported.
 type HiddenReader func() (map[string]bool, error)
 
-// Projection is the directory a session's skill library is projected into and the sync that brings it up to date. The bridge runs Sync on every turn before it resolves the skills; Sync returns the copies a person changed by hand, which it leaves alone. An empty Dir or a nil Sync projects nothing.
+// Projection is the directory a session's skill library is projected into and the sync that brings it up to date. The bridge runs Sync on every turn before it resolves the skills. An empty Dir or a nil Sync projects nothing.
 type Projection struct {
 	Dir  string
-	Sync func() ([]string, error)
+	Sync func() (ProjectionReport, error)
+}
+
+// ProjectionReport is what a sync left in place: the copies a person changed by hand, and the active skills the session's person cannot see, which are not projected.
+type ProjectionReport struct {
+	Diverged []string
+	Unseen   []string
 }
 
 // AgentBudgetReader reads the skills budget stored for the named agent on every call.
@@ -132,6 +138,7 @@ type skillSession struct {
 	projection    Projection
 	projectionErr string
 	diverged      string
+	unseen        string
 	log           *slog.Logger
 	messages      *bridgeMessages
 	engine        *skills.Engine
@@ -190,9 +197,21 @@ func (s *skillSession) syncProjection() {
 	if s.projection.Sync == nil {
 		return
 	}
-	diverged, err := s.projection.Sync()
+	report, err := s.projection.Sync()
 	s.reportProjectionErr(err)
-	s.reportDiverged(diverged)
+	s.reportDiverged(report.Diverged)
+	s.reportUnseen(report.Unseen)
+}
+
+func (s *skillSession) reportUnseen(names []string) {
+	if len(names) == 0 {
+		s.unseen = ""
+		return
+	}
+	if joined := strings.Join(names, ", "); joined != s.unseen {
+		s.unseen = joined
+		s.log.Warn("active skills not projected: the session's person cannot see them", "skills", names)
+	}
 }
 
 func (s *skillSession) reportProjectionErr(err error) {

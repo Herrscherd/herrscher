@@ -254,7 +254,7 @@ func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, se
 		Kind:         sess.Backend,
 		Dir:          dir,
 		SkillRoot:    learnedHomeOf(seedRunDir(sess)),
-		LibraryRoot:  EnsureSkillProjectionRoot(DefaultStatePath(), sess.Name),
+		LibraryRoot:  EnsureSkillProjectionRoot(Logger(false).With("component", "backend"), DefaultStatePath(), sess.Name),
 		Resume:       sess.ResumeToken,
 		ModelID:      sess.ModelID,
 		Account:      sess.Account,

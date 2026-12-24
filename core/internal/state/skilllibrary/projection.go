@@ -39,15 +39,16 @@ type Projection struct {
 	Dirs    []string
 }
 
-// Copy records the version and digest of a copy herrscher wrote into a session.
+// Copy records the version and digest of a copy herrscher wrote into a session. Pending is the copy herrscher is about to write in its place, recorded before the old copy is removed, so that a copy stopped at any step is still recognised as herrscher's.
 type Copy struct {
 	Version int    `json:"version"`
 	Digest  string `json:"digest"`
+	Pending *Copy  `json:"pending,omitempty"`
 }
 
 type manifest map[string]Copy
 
-// ProjectionReport lists the copies that were changed by hand and were left in place.
+// ProjectionReport lists the copies that were changed by hand, or that herrscher does not manage, and were left in place.
 type ProjectionReport struct {
 	Diverged []string
 }
@@ -89,8 +90,11 @@ func (l *Library) projectIn(ctx context.Context, base *os.Root, projection Proje
 		return ProjectionReport{}, err
 	}
 	next := maps.Clone(held)
-	report, err := l.syncSession(sess, projection.Dirs, standings, held, next)
-	return report, errors.Join(err, finishSession(sess), writeManifest(base, manifestName, next))
+	record := func(current manifest) error {
+		return writeManifest(base, manifestName, current)
+	}
+	report, err := l.syncSession(sess, projection.Dirs, standings, held, next, record)
+	return report, errors.Join(err, finishSession(sess), record(next))
 }
 
 func openProjectionBase(dir string) (*os.Root, error) {
@@ -125,12 +129,12 @@ func resetStaging(sess *os.Root) error {
 	return sess.Mkdir(projectionStaging, projectionDirPerm)
 }
 
-func (l *Library) syncSession(sess *os.Root, dirs []string, standings []Standing, held, next manifest) (ProjectionReport, error) {
+func (l *Library) syncSession(sess *os.Root, dirs []string, standings []Standing, held, next manifest, record func(manifest) error) (ProjectionReport, error) {
 	var report ProjectionReport
 	var errs []error
 	wanted := wantedCopies(standings, dirs)
 	for _, key := range sortedWanted(wanted) {
-		diverged, err := l.projectOne(sess, key, wanted[key], held, next)
+		diverged, err := l.projectOne(sess, key, wanted[key], held, next, record)
 		errs = append(errs, err)
 		if diverged {
 			report.Diverged = append(report.Diverged, key)
@@ -140,7 +144,7 @@ func (l *Library) syncSession(sess *os.Root, dirs []string, standings []Standing
 		if _, ok := wanted[key]; ok {
 			continue
 		}
-		state, err := l.dropOne(sess, key, held[key])
+		state, err := dropOne(sess, key, held[key])
 		errs = append(errs, err)
 		if state == copyDiverged {
 			report.Diverged = append(report.Diverged, key)
@@ -148,21 +152,36 @@ func (l *Library) syncSession(sess *os.Root, dirs []string, standings []Standing
 		}
 		delete(next, key)
 	}
+	unmanaged, err := unmanagedCopies(sess, dirs, held, wanted)
+	errs = append(errs, err)
+	report.Diverged = append(report.Diverged, unmanaged...)
+	slices.Sort(report.Diverged)
 	return report, errors.Join(errs...)
 }
 
-func (l *Library) projectOne(sess *os.Root, key string, standing Standing, held, next manifest) (bool, error) {
-	prior, tracked := held[key]
-	state, err := copyStateOf(sess, key, prior, tracked)
-	if err != nil || state == copyDiverged {
+func (l *Library) projectOne(sess *os.Root, key string, standing Standing, held, next manifest, record func(manifest) error) (bool, error) {
+	want := Copy{Version: standing.Current.Number, Digest: standing.Current.Digest}
+	state, onDisk, err := copyStateOf(sess, key, held[key], want)
+	if err != nil {
 		return state == copyDiverged, err
 	}
-	want := Copy{Version: standing.Current.Number, Digest: standing.Current.Digest}
-	if state == copyClean && prior.Digest == want.Digest {
+	if state == copyClean && onDisk.Digest == want.Digest {
 		next[key] = want
 		return false, nil
 	}
-	if err := l.stageCopy(sess, projectionStaging, standing); err != nil {
+	stageErr := l.stageCopy(sess, projectionStaging, standing)
+	if state == copyDiverged {
+		return true, stageErr
+	}
+	if stageErr != nil {
+		if _, corrupt := errors.AsType[*CorruptError](stageErr); corrupt {
+			delete(next, key)
+			return false, errors.Join(stageErr, sess.RemoveAll(key))
+		}
+		return false, stageErr
+	}
+	next[key] = Copy{Version: onDisk.Version, Digest: onDisk.Digest, Pending: &want}
+	if err := record(next); err != nil {
 		return false, err
 	}
 	if err := placeCopy(sess, projectionStaging, key); err != nil {
@@ -172,15 +191,12 @@ func (l *Library) projectOne(sess *os.Root, key string, standing Standing, held,
 	return false, nil
 }
 
-func (l *Library) dropOne(sess *os.Root, key string, prior Copy) (copyState, error) {
-	state, err := copyStateOf(sess, key, prior, true)
-	if err != nil {
+func dropOne(sess *os.Root, key string, prior Copy) (copyState, error) {
+	state, _, err := copyStateOf(sess, key, prior, Copy{})
+	if err != nil || state != copyClean {
 		return state, err
 	}
-	if state == copyClean {
-		return state, sess.RemoveAll(key)
-	}
-	return state, nil
+	return state, sess.RemoveAll(key)
 }
 
 func (l *Library) stageCopy(sess *os.Root, stage string, standing Standing) error {
@@ -220,25 +236,59 @@ func placeCopy(sess *os.Root, stage, key string) error {
 	return sess.Rename(stage, key)
 }
 
-func copyStateOf(sess *os.Root, key string, prior Copy, tracked bool) (copyState, error) {
+func copyStateOf(sess *os.Root, key string, prior, want Copy) (copyState, Copy, error) {
 	info, err := sess.Lstat(key)
-	if errors.Is(err, fs.ErrNotExist) {
-		return copyAbsent, nil
-	}
-	if err != nil {
-		return copyDiverged, err
-	}
-	if !info.IsDir() || !tracked {
-		return copyDiverged, nil
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return copyAbsent, Copy{}, nil
+	case err != nil:
+		return copyDiverged, Copy{}, err
+	case !info.IsDir():
+		return copyDiverged, Copy{}, nil
 	}
 	digest, err := skills.TreeDigest(sess.FS(), key)
 	if err != nil {
-		return copyDiverged, err
+		return copyDiverged, Copy{}, err
 	}
-	if digest != prior.Digest {
-		return copyDiverged, nil
+	if digest == want.Digest {
+		return copyClean, Copy{Version: want.Version, Digest: digest}, nil
 	}
-	return copyClean, nil
+	if recorded, ok := prior.recognise(digest); ok {
+		return copyClean, recorded, nil
+	}
+	return copyDiverged, Copy{}, nil
+}
+
+func (c Copy) recognise(digest string) (Copy, bool) {
+	switch {
+	case digest == c.Digest:
+		return Copy{Version: c.Version, Digest: digest}, true
+	case c.Pending != nil && digest == c.Pending.Digest:
+		return Copy{Version: c.Pending.Version, Digest: digest}, true
+	}
+	return Copy{}, false
+}
+
+func unmanagedCopies(sess *os.Root, dirs []string, held manifest, wanted map[string]Standing) ([]string, error) {
+	var keys []string
+	for _, dir := range dirs {
+		entries, err := fs.ReadDir(sess.FS(), dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, entry := range entries {
+			key := path.Join(dir, entry.Name())
+			_, inHeld := held[key]
+			_, inWanted := wanted[key]
+			if !inHeld && !inWanted {
+				keys = append(keys, key)
+			}
+		}
+	}
+	return keys, nil
 }
 
 func ensureDir(root *os.Root, dir string) error {

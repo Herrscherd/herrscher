@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -24,47 +25,81 @@ func skillProjectionBase(statePath string) string {
 	return filepath.Join(filepath.Dir(statePath), skillProjectionDir)
 }
 
-// EnsureSkillProjectionRoot creates the directory the skills of the session named session are projected into, next to the state, and returns it; it returns the empty string when the session name names no directory or the directory cannot be made.
-func EnsureSkillProjectionRoot(statePath, session string) string {
-	if localname.Check(session) != nil {
-		return ""
+func skillProjectionRoot(statePath, session string) (string, error) {
+	if err := localname.Check(session); err != nil {
+		return "", err
 	}
-	root := filepath.Join(skillProjectionBase(statePath), session)
-	if os.MkdirAll(root, skillProjectionDirPerm) != nil {
+	return filepath.Join(skillProjectionBase(statePath), session), nil
+}
+
+// EnsureSkillProjectionRoot creates the directory the skills of the session named session are projected into, with the skill directories the backends declare in it, and returns it. When it cannot, it logs the cause and returns the empty string, so the backend starts without a library root.
+func EnsureSkillProjectionRoot(log *slog.Logger, statePath, session string) string {
+	root, err := skillProjectionRoot(statePath, session)
+	if err == nil {
+		err = makeSkillProjectionRoot(root)
+	}
+	if err != nil {
+		log.Warn("skill projection root unavailable; the session starts without the skill library", "session", session, "err", err)
 		return ""
 	}
 	return root
 }
 
+func makeSkillProjectionRoot(root string) error {
+	if err := os.MkdirAll(root, skillProjectionDirPerm); err != nil {
+		return err
+	}
+	for _, dir := range declaration.SkillsDirs() {
+		if err := os.MkdirAll(filepath.Join(root, dir), skillProjectionDirPerm); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // SkillProjectionOf is the projection of the session named session, whose skills are the ones it may use in dir.
 func SkillProjectionOf(ctx context.Context, statePath, dir, session string) bridge.Projection {
-	return bridge.Projection{
-		Dir:  EnsureSkillProjectionRoot(statePath, session),
-		Sync: SkillProjectionSync(ctx, statePath, dir, session),
+	projection := bridge.Projection{Sync: SkillProjectionSync(ctx, statePath, dir, session)}
+	if root, err := skillProjectionRoot(statePath, session); err == nil {
+		projection.Dir = root
 	}
+	return projection
 }
 
 func sessionStandings(statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
 	found, _ := live.FindSession(session)
-	actor, actorErr := actorOfPrincipal(live, authz.SessionPrincipal(session))
+	actor, err := actorOfPrincipal(live, authz.SessionPrincipal(session))
+	if err != nil {
+		return nil, err
+	}
 	return skilllibrary.Standings(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
-		return actorErr == nil && skillVisibleTo(live, actor, owner) == nil
+		return skillVisibleTo(live, actor, owner) == nil
 	})
 }
 
-// SkillProjectionSync returns the sync that brings the projection of the session named session up to date with the skills it may use in dir, and returns the copies a person changed by hand.
-func SkillProjectionSync(ctx context.Context, statePath, dir, session string) func() ([]string, error) {
-	return func() ([]string, error) {
+// SkillProjectionSync returns the sync that brings the projection of the session named session up to date with the skills it may use in dir. It reports the copies a person changed by hand and the active skills the session's person cannot see; when the state or the person cannot be read, it returns an error and leaves the copies in force as they are.
+func SkillProjectionSync(ctx context.Context, statePath, dir, session string) func() (bridge.ProjectionReport, error) {
+	return func() (bridge.ProjectionReport, error) {
 		live, err := state.ReadState(statePath)
 		if err != nil {
-			return nil, err
+			return bridge.ProjectionReport{}, err
 		}
 		standings, listErr := sessionStandings(statePath, dir, session, live)
 		if standings == nil {
-			return nil, listErr
+			return bridge.ProjectionReport{}, listErr
 		}
 		lib := skilllibrary.Open(skillLibraryRoot(statePath), nil)
 		report, projectErr := lib.Project(ctx, skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Dirs: declaration.SkillsDirs()}, standings)
-		return report.Diverged, errors.Join(listErr, projectErr)
+		return bridge.ProjectionReport{Diverged: report.Diverged, Unseen: unseenSkills(standings)}, errors.Join(listErr, projectErr)
 	}
+}
+
+func unseenSkills(standings []skilllibrary.Standing) []string {
+	var names []string
+	for _, standing := range standings {
+		if standing.Reason == skilllibrary.ReasonNotVisible {
+			names = append(names, standing.Name)
+		}
+	}
+	return names
 }

@@ -73,35 +73,26 @@ type listing struct {
 }
 
 func (c commands) list(ctx context.Context, held contracts.Memory, input contracts.Input) (contracts.Result, error) {
-	nodes, err := held.Search(ctx, contracts.Query{Kinds: memory.Kinds()})
+	found, err := c.Shelf.List(ctx, held, cli.Limit(input, paramLimit, cli.ListLimit))
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	entries := memory.Catalogue(nodes)
-	shown := entries[:min(cli.Limit(input, paramLimit, cli.ListLimit), len(entries))]
-	counts, warning := c.counts()
-	rows := make([]listedMemory, len(shown))
-	for index := range shown {
-		rows[index] = listed(&shown[index], &counts)
+	rows := make([]listedMemory, len(found.Memories))
+	for index := range found.Memories {
+		rows[index] = listed(&found.Memories[index])
 	}
-	return cli.JSONText(listing{Memories: rows, Total: len(entries), Truncated: len(shown) < len(entries), RecallsWarning: warning}), nil
+	shown := listing{Memories: rows, Total: found.Total, Truncated: len(rows) < found.Total}
+	if found.Uncounted {
+		shown.RecallsWarning = c.Messages.For(c.Language()).Text(clitext.HostFaultMemoryRecallsUnreadable, clitext.Params{clitext.ParamPath: c.LedgerPath})
+	}
+	return cli.JSONText(shown), nil
 }
 
-func listed(entry *memory.Entry, counts *memory.Counts) listedMemory {
-	row := listedMemory{ID: entry.Key, Scope: entry.Scope, Title: entry.Title, Date: entry.Date}
-	if tally, known := counts.Of(entry.Key); known {
-		row.Recalls = &tally.Recalls
-		row.LastRecalledAt = tally.Last
+func listed(found *memory.Listed) listedMemory {
+	row := listedMemory{ID: found.Key, Scope: found.Scope, Title: found.Title, Date: found.Date}
+	if found.Recalled != nil {
+		row.Recalls = &found.Recalled.Recalls
+		row.LastRecalledAt = found.Recalled.Last
 	}
 	return row
-}
-
-func (c commands) counts() (memory.Counts, string) {
-	counts, err := c.Ledger.Read()
-	if err == nil {
-		return counts, ""
-	}
-	path := c.Ledger.Path()
-	c.Log.Warn("memory recall ledger unreadable: memory list shows no recall counts", "path", path, "err", err)
-	return memory.Counts{}, c.Messages.For(c.Language()).Text(clitext.HostFaultMemoryRecallsUnreadable, clitext.Params{clitext.ParamPath: path})
 }

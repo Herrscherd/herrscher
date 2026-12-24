@@ -21,7 +21,7 @@ type Counts struct {
 	Turns     []string
 }
 
-// Of returns the tally of the memory at key, and whether it is known.
+// Of returns the tally of the memory at key, and whether recalls are counted at all: a memory never recalled then has an empty tally.
 func (c *Counts) Of(key string) (Tally, bool) {
 	return c.Memories[key], c.Counted
 }

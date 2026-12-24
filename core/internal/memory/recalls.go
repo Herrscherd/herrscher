@@ -21,7 +21,7 @@ type Ledger interface {
 	Change(ctx context.Context, edit func(*Counts)) error
 }
 
-// Needs is everything the recalls are built from.
+// Needs is everything the recalls and the shelf are built from.
 type Needs struct {
 	Ledger Ledger
 	Now    func() time.Time

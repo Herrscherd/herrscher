@@ -5,13 +5,15 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 func registerDocsAndMail(t *testing.T, s *State) {
 	t.Helper()
-	if err := s.AddMCPServers([]MCPServer{
-		{Name: "docs", Transport: "stdio", Command: "docs-mcp", Status: MCPPending},
-		{Name: "post", Transport: "stdio", Command: "post-mcp", Status: MCPPending},
+	if err := s.AddMCPServers([]mcp.Record{
+		{Name: "docs", Transport: "stdio", Command: "docs-mcp", Status: mcp.StatusPending},
+		{Name: "post", Transport: "stdio", Command: "post-mcp", Status: mcp.StatusPending},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +167,7 @@ func TestMCPUseOfAnUnknownServerIsRefused(t *testing.T) {
 		"cut":     s.SetSessionMCPCut("s1", "ghost", true),
 	}
 	for scope, err := range checks {
-		if !errors.Is(err, ErrUnknownMCPServer) {
+		if !errors.Is(err, mcp.ErrUnknownServer) {
 			t.Fatalf("%s use of an unknown server = %v, want ErrUnknownMCPServer", scope, err)
 		}
 	}

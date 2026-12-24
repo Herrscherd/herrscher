@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
@@ -17,7 +17,7 @@ func TestMCPRemoveRefusesANameThatReachesAnotherServersSecret(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "a.b"})
-	if _, ok := errors.AsType[*agent.InvalidMCPNameError](err); !ok || !strings.Contains(err.Error(), "server name a.b is not valid") {
+	if _, ok := errors.AsType[*mcp.InvalidNameError](err); !ok || !strings.Contains(err.Error(), "server name a.b is not valid") {
 		t.Fatalf("remove of a.b = %v, want the invalid name refusal", err)
 	}
 	record, ok := store.FindMCPServer("a")

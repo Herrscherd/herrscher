@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 const missingCommand = "/nonexistent/herrscher-mcp-weight-missing"
@@ -55,7 +55,7 @@ func TestMeasureReportsParentCancellationAsCanceled(t *testing.T) {
 }
 
 func TestMeasureReportsHTTPServerAsNotMeasuredWithoutStarting(t *testing.T) {
-	remote := agent.MCPServer{Name: "remote", Type: "http", URL: "https://example.invalid/mcp", Command: missingCommand}
+	remote := mcp.Server{Name: "remote", Type: "http", URL: "https://example.invalid/mcp", Command: missingCommand}
 	result := Measure(context.Background(), remote, DefaultTimeout)
 	if result.Measured || result.Cause != CauseNotStdio {
 		t.Fatalf("Measure = %+v, want a server not measured", result)
@@ -66,7 +66,7 @@ func TestMeasureReportsHTTPServerAsNotMeasuredWithoutStarting(t *testing.T) {
 }
 
 func TestMeasureReportsMissingCommandAsStartFailure(t *testing.T) {
-	result := Measure(context.Background(), agent.MCPServer{Name: "gone", Command: missingCommand}, DefaultTimeout)
+	result := Measure(context.Background(), mcp.Server{Name: "gone", Command: missingCommand}, DefaultTimeout)
 	if result.Measured || result.Cause != CauseStart {
 		t.Fatalf("Measure = %+v, want a start failure", result)
 	}
@@ -137,11 +137,11 @@ func TestMeasureSkipsServerRequestsThatReuseAnID(t *testing.T) {
 }
 
 func TestDescribeNamesWhyAServerIsNotStarted(t *testing.T) {
-	stdio := Describe(agent.MCPServer{Name: "local", Command: missingCommand})
-	if stdio.Measured || stdio.Cause != CauseNotStarted || stdio.Transport != agent.TransportStdio {
+	stdio := Describe(mcp.Server{Name: "local", Command: missingCommand})
+	if stdio.Measured || stdio.Cause != CauseNotStarted || stdio.Transport != mcp.TransportStdio {
 		t.Fatalf("Describe(stdio) = %+v, want a server not started", stdio)
 	}
-	sse := Describe(agent.MCPServer{Name: "stream", Type: "sse"})
+	sse := Describe(mcp.Server{Name: "stream", Type: "sse"})
 	if sse.Cause != CauseNotStdio || sse.Transport != "sse" {
 		t.Fatalf("Describe(sse) = %+v, want a server not stdio", sse)
 	}

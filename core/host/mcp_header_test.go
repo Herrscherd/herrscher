@@ -18,8 +18,9 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpauth"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -68,7 +69,7 @@ func newHeaderFixture(t *testing.T, provider *httptest.Server, tokens oauthflow.
 	}
 	server := oauthServerAt(provider)
 	server.Owner = state.LocalPersonID
-	if err := store.AddMCPServers([]state.MCPServer{server}); err != nil {
+	if err := store.AddMCPServers([]mcp.Record{server}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	return headerFixture{
@@ -215,7 +216,7 @@ func TestMCPHeaderNeverSendsTheTokenToAPlainHTTPServer(t *testing.T) {
 	provider, tokenCalls := oauthProviderServing(t, "AT-owner")
 	fx := newHeaderFixture(t, provider, freshTokens())
 	plain := "http://" + strings.TrimPrefix(provider.URL, "https://") + "/mcp"
-	if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *state.MCPServer) { server.URL = plain }); err != nil {
+	if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *mcp.Record) { server.URL = plain }); err != nil {
 		t.Fatalf("UpdateMCPServer: %v", err)
 	}
 	headers, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
@@ -234,7 +235,7 @@ func TestMCPHeaderRefusesAPlainHTTPServerInFrench(t *testing.T) {
 	provider, _ := oauthProviderServing(t, "AT-owner")
 	fx := newHeaderFixture(t, provider, freshTokens())
 	plain := "http://" + strings.TrimPrefix(provider.URL, "https://") + "/mcp"
-	if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *state.MCPServer) { server.URL = plain }); err != nil {
+	if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *mcp.Record) { server.URL = plain }); err != nil {
 		t.Fatalf("UpdateMCPServer: %v", err)
 	}
 	_, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)

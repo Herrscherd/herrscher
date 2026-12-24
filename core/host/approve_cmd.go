@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -467,13 +468,13 @@ func mcpToolPolicy(hostState *state.State) approval.Policy {
 	return policy
 }
 
-func mcpToolDecision(rule state.MCPToolRule) (approval.Decision, bool) {
+func mcpToolDecision(rule mcp.ToolRule) (approval.Decision, bool) {
 	switch rule {
-	case state.MCPToolAuto:
+	case mcp.ToolAuto:
 		return approval.Allow, true
-	case state.MCPToolAsk:
+	case mcp.ToolAsk:
 		return approval.Ask, true
-	case state.MCPToolNever:
+	case mcp.ToolNever:
 		return approval.Deny, true
 	}
 	return 0, false

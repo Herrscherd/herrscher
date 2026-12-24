@@ -8,17 +8,18 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func oauthRecord(name string) state.MCPServer {
-	return state.MCPServer{
+func oauthRecord(name string) mcp.Record {
+	return mcp.Record{
 		Name:      name,
 		Transport: "http",
 		URL:       "https://mcp.example.test/mcp",
-		Status:    state.MCPConnected,
-		OAuth: &state.MCPOAuth{
+		Status:    mcp.StatusConnected,
+		OAuth: &mcp.OAuth{
 			AuthURL:  "https://auth.example.test/authorize",
 			TokenURL: "https://auth.example.test/token",
 			ClientID: "client-1",
@@ -46,10 +47,10 @@ func TestResolveSendsTheStoredTokenAsBearer(t *testing.T) {
 func TestServersLeaveOutAnOAuthServerWithoutTokens(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddMCPServers([]state.MCPServer{oauthRecord("nettle")}); err != nil {
+	if err := store.AddMCPServers([]mcp.Record{oauthRecord("nettle")}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
-	servers, err := Servers(t.Context(), store, NewKeeper(t.TempDir()), Scope{})
+	servers, err := NewCatalog(store, NewKeeper(t.TempDir())).Servers(t.Context(), Scope{})
 	if err != nil {
 		t.Fatalf("Servers: %v", err)
 	}
@@ -57,7 +58,7 @@ func TestServersLeaveOutAnOAuthServerWithoutTokens(t *testing.T) {
 		t.Fatalf("servers = %v, want the expired one left out", servers)
 	}
 	record, _ := store.FindMCPServer("nettle")
-	if record.Status != state.MCPPending || record.Cause != CauseOAuthExpired {
+	if record.Status != mcp.StatusPending || record.Cause != CauseOAuthExpired {
 		t.Fatalf("record = %+v, want pending with cause %q", record, CauseOAuthExpired)
 	}
 }

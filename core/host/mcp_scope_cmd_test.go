@@ -9,9 +9,9 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -58,7 +58,7 @@ func registerScopeDocs(t *testing.T, cmds map[string]mountedCommand) {
 	}
 }
 
-func weightedProbe(context.Context, agent.MCPServer) mcpweight.Result {
+func weightedProbe(context.Context, mcp.Server) mcpweight.Result {
 	return mcpweight.Result{Name: "docs", Transport: "stdio", Measured: true, Tools: 3, Bytes: 120, Tokens: 40}
 }
 

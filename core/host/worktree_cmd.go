@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 )
@@ -207,7 +208,7 @@ func provisionWorktreeMCP(ctx context.Context, messages *clitext.Messages, lang 
 	}
 	var payload mcpPayload
 	if err := json.NewDecoder(src).Decode(&payload); err != nil {
-		return localizedMCPProfileError(messages, lang, "", agent.RedactJSONError(err))
+		return localizedMCPProfileError(messages, lang, "", redact.JSONError(err))
 	}
 	if err := (agent.Workspaces{SelfToolsOff: payload.SelfToolsOff}).ProvisionMCP(ctx, agent.SessionWorkspace{Worktree: worktreePath, Kind: payload.Kind, Selection: agent.MCPSelection{Servers: payload.Servers}}); err != nil {
 		return localizedMCPProfileError(messages, lang, "", err)

@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 type session struct {
@@ -103,7 +103,7 @@ func (b *tailBuffer) String() string {
 	return strings.TrimSpace(string(b.data))
 }
 
-func start(ctx context.Context, server agent.MCPServer, dir string, cfg settings) (*session, error) {
+func start(ctx context.Context, server mcp.Server, dir string, cfg settings) (*session, error) {
 	cmd := exec.CommandContext(ctx, substitute(server.Command, dir), substituteAll(server.Args, dir)...)
 	cmd.Dir = dir
 	cmd.Env = environment(cfg.base(), server.Env, dir)

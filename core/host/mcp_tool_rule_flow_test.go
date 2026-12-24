@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -33,10 +34,10 @@ func decideRequestInBackground(desk *approvalDesk, session string, req approval.
 func TestMCPNeverRuleHoldsInBypassWithoutAPrompt(t *testing.T) {
 	desk, approvalTab, _ := newTestDesk(t)
 	addSessionInMode(t, desk.store, "bypassed", approval.ModeBypass)
-	if err := desk.store.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+	if err := desk.store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := desk.store.SetMCPToolRule("docs", "write_file", state.MCPToolNever); err != nil {
+	if _, err := desk.store.SetMCPToolRule("docs", "write_file", mcp.ToolNever); err != nil {
 		t.Fatal(err)
 	}
 	decided := decideInBackground(desk, "bypassed", "mcp__docs__write_file")
@@ -61,10 +62,10 @@ func TestSmartAskRuledToolIsNotJudged(t *testing.T) {
 		return approval.RiskLow, nil
 	}
 	addSessionInMode(t, desk.store, "smart", approval.ModeSmart)
-	if err := desk.store.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+	if err := desk.store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := desk.store.SetMCPToolRule("docs", "search", state.MCPToolAsk); err != nil {
+	if _, err := desk.store.SetMCPToolRule("docs", "search", mcp.ToolAsk); err != nil {
 		t.Fatal(err)
 	}
 	decided := decideInBackground(desk, "smart", "mcp__docs__search")
@@ -85,10 +86,10 @@ func TestAskRuleGoesToTheOperatorInAskMode(t *testing.T) {
 		t.Run(answer.String(), func(t *testing.T) {
 			desk, approvalTab, _ := newTestDesk(t)
 			addSessionInMode(t, desk.store, "asking", approval.ModeAsk)
-			if err := desk.store.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+			if err := desk.store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := desk.store.SetMCPToolRule("docs", "search", state.MCPToolAsk); err != nil {
+			if _, err := desk.store.SetMCPToolRule("docs", "search", mcp.ToolAsk); err != nil {
 				t.Fatal(err)
 			}
 			decided := decideInBackground(desk, "asking", "mcp__docs__search")

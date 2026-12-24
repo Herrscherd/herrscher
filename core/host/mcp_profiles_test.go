@@ -12,7 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -20,8 +21,8 @@ func profiledWeight(t *testing.T, profiles string) (singleAgent, *state.State) {
 	t.Helper()
 	store := weightRegistry(
 		t,
-		state.MCPServer{Name: "keep", Transport: transportStdio, Command: "/nonexistent/keep", Status: state.MCPPending},
-		state.MCPServer{Name: "drop", Transport: transportStdio, Command: "/nonexistent/drop", Status: state.MCPPending},
+		mcp.Record{Name: "keep", Transport: transportStdio, Command: "/nonexistent/keep", Status: mcp.StatusPending},
+		mcp.Record{Name: "drop", Transport: transportStdio, Command: "/nonexistent/drop", Status: mcp.StatusPending},
 	)
 	useFor(t, store, "roled", "keep", "drop")
 	home := t.TempDir()

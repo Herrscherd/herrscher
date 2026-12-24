@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 const (
@@ -48,14 +48,14 @@ func TestFakeServer(_ *testing.T) {
 	os.Exit(0)
 }
 
-func fakeServer(mode string) agent.MCPServer {
+func fakeServer(mode string) mcp.Server {
 	return fakeServerWithEnv(mode, nil)
 }
 
-func fakeServerWithEnv(mode string, extra map[string]string) agent.MCPServer {
+func fakeServerWithEnv(mode string, extra map[string]string) mcp.Server {
 	env := map[string]string{fakeModeEnv: mode}
 	maps.Copy(env, extra)
-	return agent.MCPServer{
+	return mcp.Server{
 		Name:    "fake-" + mode,
 		Command: os.Args[0],
 		Args:    []string{"-test.run=^TestFakeServer$"},

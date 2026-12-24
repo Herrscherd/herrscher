@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 func TestUnauthorizedReportsA401OfTheServer(t *testing.T) {
@@ -17,7 +17,7 @@ func TestUnauthorizedReportsA401OfTheServer(t *testing.T) {
 		writer.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(server.Close)
-	refused, err := Unauthorized(t.Context(), http.DefaultClient, agent.MCPServer{URL: server.URL, Headers: map[string]string{"Authorization": "Bearer AT-stale"}})
+	refused, err := Unauthorized(t.Context(), http.DefaultClient, mcp.Server{URL: server.URL, Headers: map[string]string{"Authorization": "Bearer AT-stale"}})
 	if err != nil {
 		t.Fatalf("Unauthorized: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestUnauthorizedReportsAnAcceptedRequest(t *testing.T) {
 		writer.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(server.Close)
-	refused, err := Unauthorized(t.Context(), http.DefaultClient, agent.MCPServer{URL: server.URL, Headers: map[string]string{"Authorization": "Bearer AT-new"}})
+	refused, err := Unauthorized(t.Context(), http.DefaultClient, mcp.Server{URL: server.URL, Headers: map[string]string{"Authorization": "Bearer AT-new"}})
 	if err != nil {
 		t.Fatalf("Unauthorized: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestUnauthorizedSendsTheInitializeRequestOfTheServer(t *testing.T) {
 		writer.WriteHeader(http.StatusOK)
 	}))
 	t.Cleanup(server.Close)
-	refused, err := Unauthorized(t.Context(), http.DefaultClient, agent.MCPServer{URL: server.URL})
+	refused, err := Unauthorized(t.Context(), http.DefaultClient, mcp.Server{URL: server.URL})
 	if err != nil {
 		t.Fatalf("Unauthorized: %v", err)
 	}

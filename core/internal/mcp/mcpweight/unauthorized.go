@@ -5,13 +5,13 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 const initializeRequest = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"herrscher","version":"1"}}}`
 
 // Unauthorized reports whether the HTTP MCP server of server answers 401 to an initialize request that carries the headers of server.
-func Unauthorized(ctx context.Context, client *http.Client, server agent.MCPServer) (bool, error) {
+func Unauthorized(ctx context.Context, client *http.Client, server mcp.Server) (bool, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL, strings.NewReader(initializeRequest))
 	if err != nil {
 		return false, err

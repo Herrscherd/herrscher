@@ -237,7 +237,7 @@ func newTestHandlerWithUpdater(t *testing.T, channelKind string) (*Handler, *fak
 	st.ApplyDefaults(nil, "", "")
 	st.InstanceID = testInstance
 	agents := agent.NewStore(t.TempDir())
-	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, up, agents, st, "banyan", t.TempDir(), []string{"chat"}, nil, nil), up, d, sup, wt, fg, st
+	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, up, agents, st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st)), up, d, sup, wt, fg, st
 }
 
 func args(kv ...string) contracts.Input {

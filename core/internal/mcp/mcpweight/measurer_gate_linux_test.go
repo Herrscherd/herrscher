@@ -12,14 +12,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 const fakeTagEnv = "HERRSCHER_MCPWEIGHT_TAG"
 
 func TestConcurrentReportsShareTheConcurrencyLimit(t *testing.T) {
 	tag := t.Name() + "-" + strconv.FormatInt(time.Now().UnixNano(), 36)
-	servers := make([]agent.MCPServer, 0, 2*Concurrency)
+	servers := make([]mcp.Server, 0, 2*Concurrency)
 	for range 2 * Concurrency {
 		servers = append(servers, fakeServerWithEnv("silent", map[string]string{fakeTagEnv: tag}))
 	}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -13,9 +14,9 @@ func scopedRegistry(t *testing.T) *state.State {
 	t.Helper()
 	keyring.MockInit()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddMCPServers([]state.MCPServer{
-		{Name: "alpha", Transport: "stdio", Command: "alpha-mcp", Status: state.MCPPending},
-		{Name: "beta", Transport: "stdio", Command: "beta-mcp", Status: state.MCPPending},
+	if err := store.AddMCPServers([]mcp.Record{
+		{Name: "alpha", Transport: "stdio", Command: "alpha-mcp", Status: mcp.StatusPending},
+		{Name: "beta", Transport: "stdio", Command: "beta-mcp", Status: mcp.StatusPending},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +25,7 @@ func scopedRegistry(t *testing.T) *state.State {
 
 func unusedByName(t *testing.T, store *state.State, scope Scope) map[string]bool {
 	t.Helper()
-	servers, err := Servers(t.Context(), store, NewKeeper(t.TempDir()), scope)
+	servers, err := NewCatalog(store, NewKeeper(t.TempDir())).Servers(t.Context(), scope)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,12 +47,12 @@ func TestServersKeepOnlyTheAgentSet(t *testing.T) {
 	}
 }
 
-func TestSourceServesTheScopeOfTheSession(t *testing.T) {
+func TestServersFollowTheScopeOfTheSession(t *testing.T) {
 	store := scopedRegistry(t)
 	if err := store.SetMCPAgentUse("worker", "beta", true); err != nil {
 		t.Fatal(err)
 	}
-	servers, err := Source(t.Context(), store, NewKeeper(t.TempDir()), Scope{Agent: "worker"})()
+	servers, err := NewCatalog(store, NewKeeper(t.TempDir())).Servers(t.Context(), Scope{Agent: "worker"})
 	if err != nil {
 		t.Fatal(err)
 	}

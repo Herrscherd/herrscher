@@ -58,7 +58,7 @@ func runExportVerb(ctx context.Context, recipient string) (string, error) {
 		return "", err
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.MountNative(node); err != nil {
+	if err = reg.MountNative(node); err != nil {
 		return "", err
 	}
 	result, err := reg.Run(ctx, []string{FamilyName, VerbExport}, contracts.Input{Args: map[string]string{ParamTo: recipient}})
@@ -315,7 +315,7 @@ func TestDaemonRefusesExportOutWithoutWritingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := reg.MountNative(node); err != nil {
+	if err = reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
 	_, err = reg.Run(t.Context(), []string{FamilyName, VerbExport}, contracts.Input{Args: map[string]string{ParamTo: identity.Recipient().String(), ParamOut: out}})

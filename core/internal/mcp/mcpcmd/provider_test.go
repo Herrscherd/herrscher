@@ -139,11 +139,11 @@ func recordingAuthorization(seen *[]string) probe {
 	}
 }
 
-func (d *desk) stored(t *testing.T, server string) mcp.Record {
+func (d *desk) storedNettle(t *testing.T) mcp.Record {
 	t.Helper()
-	record, ok := d.store.FindMCPServer(server)
+	record, ok := d.store.FindMCPServer(nettle)
 	if !ok {
-		t.Fatalf("%s left the registry", server)
+		t.Fatalf("%s left the registry", nettle)
 	}
 	return record
 }

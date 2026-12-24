@@ -27,7 +27,7 @@ func TestMCPRestartSaysTheSignInExpiredWhenEvenARenewedTokenIsRefused(t *testing
 		if err == nil {
 			t.Fatal("restart succeeded against a server that refuses the renewed token")
 		}
-		if cause := desk.stored(t, nettle).Cause; cause != mcpregistry.CauseOAuthExpired {
+		if cause := desk.storedNettle(t).Cause; cause != mcpregistry.CauseOAuthExpired {
 			t.Fatalf("cause after the refusal = %q, want %q", cause, mcpregistry.CauseOAuthExpired)
 		}
 		if got := renewals.Load(); got != 1 {
@@ -50,7 +50,7 @@ func TestMCPRestartRenewsARefusedTokenOnceAndProbesWithTheRenewedOne(t *testing.
 		if got := renewals.Load(); got != 1 {
 			t.Fatalf("%d token renewals, want one", got)
 		}
-		if status := desk.stored(t, nettle).Status; status != mcp.StatusConnected {
+		if status := desk.storedNettle(t).Status; status != mcp.StatusConnected {
 			t.Fatalf("status after the accepted restart = %q, want connected", status)
 		}
 	})

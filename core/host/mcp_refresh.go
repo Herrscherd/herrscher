@@ -16,7 +16,6 @@ type mcpRefresher interface {
 	ChangeMCPUse(ctx context.Context, change func() error) error
 }
 
-// ChangeMCPUse carries the change to the sessions that run and says which of them could not follow it.
 func (s mcpSessions) ChangeMCPUse(ctx context.Context, change func() error) error {
 	err := s.refresher.ChangeMCPUse(ctx, change)
 	if rollback, ok := errors.AsType[*manager.MCPRollbackError](err); ok {

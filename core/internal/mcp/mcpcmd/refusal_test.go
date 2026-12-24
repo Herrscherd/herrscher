@@ -23,78 +23,83 @@ const (
 )
 
 type phrase struct {
-	key    clitext.Key
-	params clitext.Params
-	cause  error
+	refusal mcpregistry.Refusal
+	key     clitext.Key
+	params  clitext.Params
+	cause   error
 }
 
 func about(param string) clitext.Params {
 	return clitext.Params{param: refusedSubject}
 }
 
-func phrases() map[mcpregistry.Refusal]phrase {
+func phrases() []phrase {
 	variable := clitext.Params{clitext.ParamServer: refusedServer, clitext.ParamKey: refusedSubject}
 	named, from := about(clitext.ParamName), about(clitext.ParamFrom)
-	return map[mcpregistry.Refusal]phrase{
-		mcpregistry.RefusedNoName:         {key: clitext.MCPErrNoName},
-		mcpregistry.RefusedName:           {key: clitext.MCPErrName, params: named},
-		mcpregistry.RefusedUnknown:        {key: clitext.MCPErrUnknown, params: named},
-		mcpregistry.RefusedExists:         {key: clitext.MCPErrExists, params: named},
-		mcpregistry.RefusedDisabled:       {key: clitext.MCPErrDisabled, params: named},
-		mcpregistry.RefusedTransport:      {key: clitext.MCPErrTransport, params: clitext.Params{clitext.ParamTransport: refusedSubject, clitext.ParamChoices: "stdio, http"}},
-		mcpregistry.RefusedTarget:         {key: clitext.MCPErrTarget},
-		mcpregistry.RefusedEnvKey:         {key: clitext.MCPErrEnvEquals, params: variable, cause: &mcp.InvalidEnvKeyError{Server: refusedServer, Key: refusedSubject, Reason: mcp.EnvKeyEquals}},
-		mcpregistry.RefusedEnvNewline:     {key: clitext.MCPErrEnvValueNewline, params: variable},
-		mcpregistry.RefusedEnvNUL:         {key: clitext.MCPErrEnvValueNUL, params: variable},
-		mcpregistry.RefusedEnvShort:       {key: clitext.MCPErrEnvShort, params: variable},
-		mcpregistry.RefusedNoTool:         {key: clitext.MCPErrNoTool},
-		mcpregistry.RefusedTool:           {key: clitext.MCPErrTool, params: about(clitext.ParamTool)},
-		mcpregistry.RefusedToolRule:       {key: clitext.MCPErrToolRule, params: clitext.Params{clitext.ParamRule: refusedSubject, clitext.ParamChoices: clitext.Choices(mcpcmd.ToolRuleNames())}},
-		mcpregistry.RefusedTargets:        {key: clitext.MCPErrScope},
-		mcpregistry.RefusedImportRead:     {key: clitext.MCPErrImportRead, params: from},
-		mcpregistry.RefusedImportLink:     {key: clitext.MCPErrImportLink, params: from},
-		mcpregistry.RefusedImportNotFile:  {key: clitext.MCPErrImportNotFile, params: from},
-		mcpregistry.RefusedImportTooLarge: {key: clitext.MCPErrImportTooLarge, params: from},
-		mcpregistry.RefusedImportParse:    {key: clitext.MCPErrImportParse, params: from, cause: errors.New("no server")},
-		mcpregistry.RefusedVault:          {key: clitext.MCPErrEnvMissing, params: variable, cause: &mcp.MissingEnvError{Server: refusedServer, Key: refusedSubject}},
-		mcpregistry.RefusedForget:         {key: clitext.MCPErrForget, params: named},
-		mcpregistry.RefusedNotRemote:      {key: clitext.MCPErrConnectNotRemote, params: named},
-		mcpregistry.RefusedOtherOwner:     {key: clitext.MCPErrConnectOtherOwner, params: named},
-		mcpregistry.RefusedConnect:        {key: clitext.MCPErrConnectNoPKCE, cause: mcpauth.ErrNoPKCE},
-		mcpregistry.RefusedSignInExpired:  {key: clitext.MCPErrOAuthExpired, params: named},
-		mcpregistry.RefusedProvider:       {key: clitext.MCPErrOAuthUnavailable, params: named},
+	return []phrase{
+		{refusal: mcpregistry.RefusedNoName, key: clitext.MCPErrNoName},
+		{refusal: mcpregistry.RefusedName, key: clitext.MCPErrName, params: named},
+		{refusal: mcpregistry.RefusedUnknown, key: clitext.MCPErrUnknown, params: named},
+		{refusal: mcpregistry.RefusedExists, key: clitext.MCPErrExists, params: named},
+		{refusal: mcpregistry.RefusedDisabled, key: clitext.MCPErrDisabled, params: named},
+		{refusal: mcpregistry.RefusedTransport, key: clitext.MCPErrTransport, params: clitext.Params{clitext.ParamTransport: refusedSubject, clitext.ParamChoices: "stdio, http"}},
+		{refusal: mcpregistry.RefusedTarget, key: clitext.MCPErrTarget},
+		{refusal: mcpregistry.RefusedEnvKey, key: clitext.MCPErrEnvEquals, params: variable, cause: &mcp.InvalidEnvKeyError{Server: refusedServer, Key: refusedSubject, Reason: mcp.EnvKeyEquals}},
+		{refusal: mcpregistry.RefusedEnvNewline, key: clitext.MCPErrEnvValueNewline, params: variable},
+		{refusal: mcpregistry.RefusedEnvNUL, key: clitext.MCPErrEnvValueNUL, params: variable},
+		{refusal: mcpregistry.RefusedEnvShort, key: clitext.MCPErrEnvShort, params: variable},
+		{refusal: mcpregistry.RefusedNoTool, key: clitext.MCPErrNoTool},
+		{refusal: mcpregistry.RefusedTool, key: clitext.MCPErrTool, params: about(clitext.ParamTool)},
+		{refusal: mcpregistry.RefusedToolRule, key: clitext.MCPErrToolRule, params: clitext.Params{clitext.ParamRule: refusedSubject, clitext.ParamChoices: clitext.Choices(mcpcmd.ToolRuleNames())}},
+		{refusal: mcpregistry.RefusedTargets, key: clitext.MCPErrScope},
+		{refusal: mcpregistry.RefusedImportRead, key: clitext.MCPErrImportRead, params: from},
+		{refusal: mcpregistry.RefusedImportLink, key: clitext.MCPErrImportLink, params: from},
+		{refusal: mcpregistry.RefusedImportNotFile, key: clitext.MCPErrImportNotFile, params: from},
+		{refusal: mcpregistry.RefusedImportTooLarge, key: clitext.MCPErrImportTooLarge, params: from},
+		{refusal: mcpregistry.RefusedImportParse, key: clitext.MCPErrImportParse, params: from, cause: errors.New("no server")},
+		{refusal: mcpregistry.RefusedVault, key: clitext.MCPErrEnvMissing, params: variable, cause: &mcp.MissingEnvError{Server: refusedServer, Key: refusedSubject}},
+		{refusal: mcpregistry.RefusedForget, key: clitext.MCPErrForget, params: named},
+		{refusal: mcpregistry.RefusedNotRemote, key: clitext.MCPErrConnectNotRemote, params: named},
+		{refusal: mcpregistry.RefusedOtherOwner, key: clitext.MCPErrConnectOtherOwner, params: named},
+		{refusal: mcpregistry.RefusedConnect, key: clitext.MCPErrConnectNoPKCE, cause: mcpauth.ErrNoPKCE},
+		{refusal: mcpregistry.RefusedSignInExpired, key: clitext.MCPErrOAuthExpired, params: named},
+		{refusal: mcpregistry.RefusedProvider, key: clitext.MCPErrOAuthUnavailable, params: named},
 	}
 }
 
 func TestExplainSaysEveryRefusalInTheLanguageOfTheCaller(t *testing.T) {
 	messages := clitext.NewMessages()
-	for refusal, said := range phrases() {
+	for _, said := range phrases() {
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 			want, err := messages.Text(lang, said.key, said.params)
 			if err != nil {
 				t.Fatal(err)
 			}
-			refused := &mcpregistry.RefusedError{Refusal: refusal, Subject: refusedSubject, Server: refusedServer, Cause: said.cause}
+			refused := &mcpregistry.RefusedError{Refusal: said.refusal, Subject: refusedSubject, Server: refusedServer, Cause: said.cause}
 			explained := mcpcmd.Explain(messages, lang, refused)
 			if !strings.Contains(explained.Error(), want) {
-				t.Errorf("%s in %s = %q, want %q", refusal, lang, explained, want)
+				t.Errorf("%s in %s = %q, want %q", said.refusal, lang, explained, want)
 			}
 			if !errors.Is(explained, refused) {
-				t.Errorf("%s in %s lost the refusal it explains", refusal, lang)
+				t.Errorf("%s in %s lost the refusal it explains", said.refusal, lang)
 			}
 		}
 	}
 }
 
 func TestExplainGivesTheHeaderHelperANoticeItCanTranslate(t *testing.T) {
-	codes := map[mcpregistry.Refusal]contracts.Code{
-		mcpregistry.RefusedImportTracked:    contracts.CodeMCPImportTracked,
-		mcpregistry.RefusedCaller:           contracts.CodeMCPHeaderUnauthenticated,
-		mcpregistry.RefusedHeaders:          contracts.CodeMCPHeaderNotYours,
-		mcpregistry.RefusedHeadersProvider:  contracts.CodeMCPHeaderUnavailable,
-		mcpregistry.RefusedHeadersTransport: contracts.CodeMCPHeaderInsecure,
+	cases := []struct {
+		refusal mcpregistry.Refusal
+		code    contracts.Code
+	}{
+		{refusal: mcpregistry.RefusedImportTracked, code: contracts.CodeMCPImportTracked},
+		{refusal: mcpregistry.RefusedCaller, code: contracts.CodeMCPHeaderUnauthenticated},
+		{refusal: mcpregistry.RefusedHeaders, code: contracts.CodeMCPHeaderNotYours},
+		{refusal: mcpregistry.RefusedHeadersProvider, code: contracts.CodeMCPHeaderUnavailable},
+		{refusal: mcpregistry.RefusedHeadersTransport, code: contracts.CodeMCPHeaderInsecure},
 	}
-	for refusal, code := range codes {
+	for _, tc := range cases {
+		refusal, code := tc.refusal, tc.code
 		refused := &mcpregistry.RefusedError{Refusal: refusal, Subject: refusedSubject}
 		explained := mcpcmd.Explain(clitext.NewMessages(), i18n.French, refused)
 		noticed, ok := errors.AsType[contracts.NoticeError](explained)

@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"io"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -12,14 +13,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func TestMCPToolPolicyTurnsEachRuleIntoItsDecision(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
-	for tool, rule := range map[string]string{"write_file": "never", "search": "ask", "read_file": "auto"} {
-		if _, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: tool, paramMCPRule: rule}); err != nil {
-			t.Fatal(err)
-		}
+func declareRuledDocs(t *testing.T, store *state.State, rules map[string]mcp.ToolRule) {
+	t.Helper()
+	if err := store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp", ToolRules: rules}}); err != nil {
+		t.Fatal(err)
 	}
+}
+
+func TestMCPToolPolicyTurnsEachRuleIntoItsDecision(t *testing.T) {
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	declareRuledDocs(t, store, map[string]mcp.ToolRule{"write_file": mcp.ToolNever, "search": mcp.ToolAsk, "read_file": mcp.ToolAuto})
 	policy := mcpToolPolicy(store)
 	want := map[string]approval.Decision{
 		"write_file": approval.Deny,
@@ -38,11 +41,8 @@ func TestMCPToolPolicyTurnsEachRuleIntoItsDecision(t *testing.T) {
 }
 
 func TestMCPToolRulesReachSessionsWithoutAgent(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
-	if _, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_file", paramMCPRule: "never"}); err != nil {
-		t.Fatal(err)
-	}
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	declareRuledDocs(t, store, map[string]mcp.ToolRule{"write_file": mcp.ToolNever})
 	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "plain", ChannelID: "c1", Approvals: "strict"}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -54,14 +54,7 @@ func TestMCPToolRulesReachSessionsWithoutAgent(t *testing.T) {
 
 func TestMCPToolRuleDecidesBeforeAnyPrompt(t *testing.T) {
 	desk, _, _ := newTestDesk(t)
-	if err := desk.store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
-		t.Fatal(err)
-	}
-	for tool, rule := range map[string]mcp.ToolRule{"write_file": mcp.ToolNever, "read_file": mcp.ToolAuto} {
-		if _, err := desk.store.SetMCPToolRule("docs", tool, rule); err != nil {
-			t.Fatal(err)
-		}
-	}
+	declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"write_file": mcp.ToolNever, "read_file": mcp.ToolAuto})
 	for tool, want := range map[string]approval.Decision{"write_file": approval.Deny, "read_file": approval.Allow} {
 		decided := make(chan approval.Decision, 1)
 		go func() {

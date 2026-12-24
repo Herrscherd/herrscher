@@ -3,7 +3,6 @@ package state
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
@@ -58,37 +57,6 @@ func (s *State) AddMCPServers(servers []mcp.Record) error {
 		return err
 	}
 	return nil
-}
-
-// SetMCPToolRule sets the rule of one tool of the MCP server name, and saves it.
-func (s *State) SetMCPToolRule(name, tool string, rule mcp.ToolRule) (mcp.Record, error) {
-	if !mcp.ValidToolName(tool) {
-		return mcp.Record{}, fmt.Errorf("%w: %q", mcp.ErrInvalidTool, tool)
-	}
-	if _, ok := mcp.ParseToolRule(string(rule)); !ok {
-		return mcp.Record{}, fmt.Errorf("%w: %q", mcp.ErrInvalidToolRule, rule)
-	}
-	return s.UpdateMCPServer(name, func(server *mcp.Record) {
-		rules := maps.Clone(server.ToolRules)
-		if rules == nil {
-			rules = make(map[string]mcp.ToolRule, 1)
-		}
-		rules[tool] = rule
-		server.ToolRules = rules
-	})
-}
-
-// SetMCPDisabled turns the MCP server named name off or back on, and saves the result.
-func (s *State) SetMCPDisabled(name string, disabled bool) (mcp.Record, error) {
-	return s.UpdateMCPServer(name, func(server *mcp.Record) {
-		if disabled {
-			server.Status, server.Cause, server.Journal = mcp.StatusDisabled, "", ""
-			return
-		}
-		if server.Status == mcp.StatusDisabled {
-			server.Status = mcp.StatusPending
-		}
-	})
 }
 
 // UpdateMCPServer applies change to the stored record of name, under the state lock, and saves the result. change must not do I/O.

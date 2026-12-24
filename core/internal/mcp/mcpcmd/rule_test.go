@@ -28,6 +28,24 @@ func TestMCPRuleSetsAndListsTheRule(t *testing.T) {
 	}
 }
 
+func TestTheLastRuleOfAToolReplacesTheFormerAndLeavesTheOthers(t *testing.T) {
+	desk := newDesk(t, setup{probe: answering("", false)})
+	desk.addDocs(t)
+	for _, given := range []args{
+		{"name": "docs", "tool": "read_file", "rule": "auto"},
+		{"name": "docs", "tool": "write_file", "rule": "never"},
+		{"name": "docs", "tool": "write_file", "rule": "ask"},
+	} {
+		if _, err := desk.run(t, "rule", given); err != nil {
+			t.Fatalf("mcp rule %v: %v", given, err)
+		}
+	}
+	got, _ := desk.store.FindMCPServer("docs")
+	if len(got.ToolRules) != 2 || got.ToolRules["write_file"] != mcp.ToolAsk || got.ToolRules["read_file"] != mcp.ToolAuto {
+		t.Fatalf("rules = %v, want the last rule of each tool", got.ToolRules)
+	}
+}
+
 func TestMCPRuleRefusesWhatItCannotRule(t *testing.T) {
 	desk := newDesk(t, setup{probe: answering("", false)})
 	store := desk.store

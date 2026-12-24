@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 )
 
 func TestTheRouteOfEachVerbComesFromItsLeaf(t *testing.T) {
@@ -13,7 +14,7 @@ func TestTheRouteOfEachVerbComesFromItsLeaf(t *testing.T) {
 		path   []string
 		daemon contracts.Daemon
 	}{
-		{"mcp weight is decided by the daemon only", []string{nsMCP, verbWeight}, contracts.DaemonRequired},
+		{"mcp weight is decided by the daemon only", []string{mcpcmd.FamilyName, "weight"}, contracts.DaemonRequired},
 		{"session seed runs locally", []string{nsSession, verbSeed}, contracts.DaemonNone},
 		{"session close is owned by the running daemon", []string{nsSession, "close"}, contracts.DaemonIfRunning},
 		{"role grant is owned by the running daemon", []string{"role", "grant"}, contracts.DaemonIfRunning},

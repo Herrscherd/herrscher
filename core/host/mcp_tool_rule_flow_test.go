@@ -34,12 +34,7 @@ func decideRequestInBackground(desk *approvalDesk, session string, req approval.
 func TestMCPNeverRuleHoldsInBypassWithoutAPrompt(t *testing.T) {
 	desk, approvalTab, _ := newTestDesk(t)
 	addSessionInMode(t, desk.store, "bypassed", approval.ModeBypass)
-	if err := desk.store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := desk.store.SetMCPToolRule("docs", "write_file", mcp.ToolNever); err != nil {
-		t.Fatal(err)
-	}
+	declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"write_file": mcp.ToolNever})
 	decided := decideInBackground(desk, "bypassed", "mcp__docs__write_file")
 	select {
 	case decision := <-decided:
@@ -62,12 +57,7 @@ func TestSmartAskRuledToolIsNotJudged(t *testing.T) {
 		return approval.RiskLow, nil
 	}
 	addSessionInMode(t, desk.store, "smart", approval.ModeSmart)
-	if err := desk.store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := desk.store.SetMCPToolRule("docs", "search", mcp.ToolAsk); err != nil {
-		t.Fatal(err)
-	}
+	declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"search": mcp.ToolAsk})
 	decided := decideInBackground(desk, "smart", "mcp__docs__search")
 	pending := awaitPendingLive(t, approvalTab, 1)
 	if !answerApproval(approvalTab, pending[0].ID, approval.Allow) {
@@ -86,12 +76,7 @@ func TestAskRuleGoesToTheOperatorInAskMode(t *testing.T) {
 		t.Run(answer.String(), func(t *testing.T) {
 			desk, approvalTab, _ := newTestDesk(t)
 			addSessionInMode(t, desk.store, "asking", approval.ModeAsk)
-			if err := desk.store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := desk.store.SetMCPToolRule("docs", "search", mcp.ToolAsk); err != nil {
-				t.Fatal(err)
-			}
+			declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"search": mcp.ToolAsk})
 			decided := decideInBackground(desk, "asking", "mcp__docs__search")
 			pending := awaitPendingLive(t, approvalTab, 1)
 			if !answerApproval(approvalTab, pending[0].ID, answer) {

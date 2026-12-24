@@ -34,11 +34,12 @@ func signedInDesk(t *testing.T, handler http.Handler, tokens oauthflow.Tokens, s
 	if err := desk.store.AddPerson(state.Person{ID: otherPerson}); err != nil {
 		t.Fatal(err)
 	}
-	for _, session := range []state.Session{
+	sessions := []state.Session{
 		{Name: ownerSession, ChannelID: "c-owner", Vendor: backendfixture.Kind, Person: state.LocalPersonID},
 		{Name: otherSession, ChannelID: "c-other", Vendor: backendfixture.Kind, Person: otherPerson},
-	} {
-		if err := desk.store.AddSessionInSlot(session, nil); err != nil {
+	}
+	for idx := range sessions {
+		if err := desk.store.AddSessionInSlot(sessions[idx], nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -151,7 +152,7 @@ func TestMCPHeaderMarksTheServerWhenItsTokenIsRefused(t *testing.T) {
 			if renewals.Load() != 1 {
 				t.Fatalf("%d token renewals for a refused token, want exactly one", renewals.Load())
 			}
-			if cause := desk.stored(t, nettle).Cause; cause != mcpregistry.CauseOAuthExpired {
+			if cause := desk.storedNettle(t).Cause; cause != mcpregistry.CauseOAuthExpired {
 				t.Fatalf("cause after a refused token = %q, want %q", cause, mcpregistry.CauseOAuthExpired)
 			}
 		})

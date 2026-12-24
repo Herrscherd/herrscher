@@ -10,13 +10,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func (c commands) prompt() mcpregistry.Prompt {
 	return mcpregistry.Prompt{
 		Pages: oauthflow.Pages{Success: c.phrase(clitext.MCPConnectPageSuccess, nil), Failure: c.phrase(clitext.MCPConnectPageFailure, nil)},
 		Link: func(address string) {
-			_, _ = fmt.Fprintln(c.Links, c.phrase(clitext.MCPConnectLink, clitext.Params{clitext.ParamLink: address}))
+			obs.LogWriteFailure(fmt.Fprintln(c.Links, c.phrase(clitext.MCPConnectLink, clitext.Params{clitext.ParamLink: address})))
 		},
 	}
 }

@@ -25,7 +25,6 @@ func (e *trackedImportError) Unwrap() error {
 	return e.cause
 }
 
-// Notice returns the notice that asks to read the file, then to trust it.
 func (e *trackedImportError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeMCPImportTracked, Args: []contracts.Arg{contracts.Text("From", e.from)}}
 }
@@ -44,110 +43,129 @@ func Explain(messages *clitext.Messages, lang i18n.Language, err error) error {
 	if !ok {
 		return err
 	}
-	if refused.Refusal == mcpregistry.RefusedImportTracked {
-		return &trackedImportError{from: refused.Subject, cause: refused}
-	}
-	if key, code, ok := headerPhrase(refused.Refusal); ok {
-		return clitext.RefuseNamed(messages, refused, key, code, refused.Subject)
-	}
-	key, params := phraseOf(refused)
-	if key == "" {
+	answer, ok := answers()[refused.Refusal]
+	if !ok {
 		return err
 	}
-	return messages.Failure(lang, refused, key, clitext.Printable(params))
+	return answer(speaker{messages: messages, lang: lang}, refused)
 }
 
-func headerPhrase(refusal mcpregistry.Refusal) (clitext.Key, contracts.Code, bool) {
-	switch refusal {
-	case mcpregistry.RefusedCaller:
-		return clitext.McpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, true
-	case mcpregistry.RefusedHeaders:
-		return clitext.McpHeaderNotYours, contracts.CodeMCPHeaderNotYours, true
-	case mcpregistry.RefusedHeadersProvider:
-		return clitext.McpHeaderUnavailable, contracts.CodeMCPHeaderUnavailable, true
-	case mcpregistry.RefusedHeadersTransport:
-		return clitext.McpHeaderInsecure, contracts.CodeMCPHeaderInsecure, true
-	}
-	return "", 0, false
+type speaker struct {
+	messages *clitext.Messages
+	lang     i18n.Language
 }
 
-func phraseOf(refused *mcpregistry.RefusedError) (clitext.Key, clitext.Params) {
-	switch refused.Refusal {
-	case mcpregistry.RefusedConnect:
-		return connectKey(refused.Cause), clitext.Params{}
-	case mcpregistry.RefusedTransport:
-		return clitext.MCPErrTransport, clitext.Params{clitext.ParamTransport: refused.Subject, clitext.ParamChoices: clitext.Choices(mcp.Transports())}
-	case mcpregistry.RefusedToolRule:
-		return clitext.MCPErrToolRule, clitext.Params{clitext.ParamRule: refused.Subject, clitext.ParamChoices: clitext.Choices(ToolRuleNames())}
-	case mcpregistry.RefusedEnvKey, mcpregistry.RefusedVault, mcpregistry.RefusedImportParse:
-		return causePhrase(refused)
+func (s speaker) failure(refused *mcpregistry.RefusedError, key clitext.Key, params clitext.Params) error {
+	return s.messages.Failure(s.lang, refused, key, clitext.Printable(params))
+}
+
+type answer func(speaker, *mcpregistry.RefusedError) error
+
+func answers() map[mcpregistry.Refusal]answer {
+	return map[mcpregistry.Refusal]answer{
+		mcpregistry.RefusedNoName:           saying(clitext.MCPErrNoName),
+		mcpregistry.RefusedName:             naming(clitext.MCPErrName, clitext.ParamName),
+		mcpregistry.RefusedUnknown:          naming(clitext.MCPErrUnknown, clitext.ParamName),
+		mcpregistry.RefusedExists:           naming(clitext.MCPErrExists, clitext.ParamName),
+		mcpregistry.RefusedDisabled:         naming(clitext.MCPErrDisabled, clitext.ParamName),
+		mcpregistry.RefusedTransport:        choosing(clitext.MCPErrTransport, clitext.ParamTransport, clitext.Choices(mcp.Transports())),
+		mcpregistry.RefusedTarget:           saying(clitext.MCPErrTarget),
+		mcpregistry.RefusedEnvKey:           blamingDeclaration,
+		mcpregistry.RefusedEnvNewline:       namingVariable(clitext.MCPErrEnvValueNewline),
+		mcpregistry.RefusedEnvNUL:           namingVariable(clitext.MCPErrEnvValueNUL),
+		mcpregistry.RefusedEnvShort:         namingVariable(clitext.MCPErrEnvShort),
+		mcpregistry.RefusedNoTool:           saying(clitext.MCPErrNoTool),
+		mcpregistry.RefusedTool:             naming(clitext.MCPErrTool, clitext.ParamTool),
+		mcpregistry.RefusedToolRule:         choosing(clitext.MCPErrToolRule, clitext.ParamRule, clitext.Choices(ToolRuleNames())),
+		mcpregistry.RefusedTargets:          saying(clitext.MCPErrScope),
+		mcpregistry.RefusedImportRead:       naming(clitext.MCPErrImportRead, clitext.ParamFrom),
+		mcpregistry.RefusedImportLink:       naming(clitext.MCPErrImportLink, clitext.ParamFrom),
+		mcpregistry.RefusedImportNotFile:    naming(clitext.MCPErrImportNotFile, clitext.ParamFrom),
+		mcpregistry.RefusedImportTooLarge:   naming(clitext.MCPErrImportTooLarge, clitext.ParamFrom),
+		mcpregistry.RefusedImportTracked:    askingForTrust,
+		mcpregistry.RefusedImportParse:      blamingDocument,
+		mcpregistry.RefusedVault:            blamingDeclaration,
+		mcpregistry.RefusedForget:           naming(clitext.MCPErrForget, clitext.ParamName),
+		mcpregistry.RefusedNotRemote:        naming(clitext.MCPErrConnectNotRemote, clitext.ParamName),
+		mcpregistry.RefusedOtherOwner:       naming(clitext.MCPErrConnectOtherOwner, clitext.ParamName),
+		mcpregistry.RefusedConnect:          blamingSignIn,
+		mcpregistry.RefusedSignInExpired:    naming(clitext.MCPErrOAuthExpired, clitext.ParamName),
+		mcpregistry.RefusedProvider:         naming(clitext.MCPErrOAuthUnavailable, clitext.ParamName),
+		mcpregistry.RefusedCaller:           notifying(clitext.McpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated),
+		mcpregistry.RefusedHeaders:          notifying(clitext.McpHeaderNotYours, contracts.CodeMCPHeaderNotYours),
+		mcpregistry.RefusedHeadersProvider:  notifying(clitext.McpHeaderUnavailable, contracts.CodeMCPHeaderUnavailable),
+		mcpregistry.RefusedHeadersTransport: notifying(clitext.McpHeaderInsecure, contracts.CodeMCPHeaderInsecure),
 	}
-	if key, ok := variablePhrases()[refused.Refusal]; ok {
-		return key, clitext.Params{clitext.ParamServer: refused.Server, clitext.ParamKey: refused.Subject}
+}
+
+func saying(key clitext.Key) answer {
+	return func(s speaker, refused *mcpregistry.RefusedError) error {
+		return s.failure(refused, key, nil)
 	}
-	phrase, ok := subjectPhrases()[refused.Refusal]
+}
+
+func naming(key clitext.Key, param string) answer {
+	return func(s speaker, refused *mcpregistry.RefusedError) error {
+		return s.failure(refused, key, clitext.Params{param: refused.Subject})
+	}
+}
+
+func namingVariable(key clitext.Key) answer {
+	return func(s speaker, refused *mcpregistry.RefusedError) error {
+		return s.failure(refused, key, clitext.Params{clitext.ParamServer: refused.Server, clitext.ParamKey: refused.Subject})
+	}
+}
+
+func choosing(key clitext.Key, param string, choices clitext.Choices) answer {
+	return func(s speaker, refused *mcpregistry.RefusedError) error {
+		return s.failure(refused, key, clitext.Params{param: refused.Subject, clitext.ParamChoices: choices})
+	}
+}
+
+func notifying(key clitext.Key, code contracts.Code) answer {
+	return func(s speaker, refused *mcpregistry.RefusedError) error {
+		return clitext.RefuseNamed(s.messages, refused, key, code, refused.Subject)
+	}
+}
+
+func askingForTrust(_ speaker, refused *mcpregistry.RefusedError) error {
+	return &trackedImportError{from: refused.Subject, cause: refused}
+}
+
+func blamingSignIn(s speaker, refused *mcpregistry.RefusedError) error {
+	return s.failure(refused, connectKey(refused.Cause), clitext.Params{})
+}
+
+func blamingDeclaration(s speaker, refused *mcpregistry.RefusedError) error {
+	key, params, ok := declarationPhrase(refused.Cause)
 	if !ok {
-		return "", nil
+		return s.failure(refused, clitext.MCPErrVault, nil)
 	}
-	if phrase.subject == "" {
-		return phrase.key, nil
-	}
-	return phrase.key, clitext.Params{phrase.subject: refused.Subject}
+	return s.failure(refused, key, params)
 }
 
-func variablePhrases() map[mcpregistry.Refusal]clitext.Key {
-	return map[mcpregistry.Refusal]clitext.Key{
-		mcpregistry.RefusedEnvNewline: clitext.MCPErrEnvValueNewline,
-		mcpregistry.RefusedEnvNUL:     clitext.MCPErrEnvValueNUL,
-		mcpregistry.RefusedEnvShort:   clitext.MCPErrEnvShort,
-	}
-}
-
-type subjectPhrase struct {
-	key     clitext.Key
-	subject string
-}
-
-func subjectPhrases() map[mcpregistry.Refusal]subjectPhrase {
-	return map[mcpregistry.Refusal]subjectPhrase{
-		mcpregistry.RefusedNoName:         {key: clitext.MCPErrNoName},
-		mcpregistry.RefusedName:           {key: clitext.MCPErrName, subject: clitext.ParamName},
-		mcpregistry.RefusedUnknown:        {key: clitext.MCPErrUnknown, subject: clitext.ParamName},
-		mcpregistry.RefusedExists:         {key: clitext.MCPErrExists, subject: clitext.ParamName},
-		mcpregistry.RefusedDisabled:       {key: clitext.MCPErrDisabled, subject: clitext.ParamName},
-		mcpregistry.RefusedTarget:         {key: clitext.MCPErrTarget},
-		mcpregistry.RefusedNoTool:         {key: clitext.MCPErrNoTool},
-		mcpregistry.RefusedTool:           {key: clitext.MCPErrTool, subject: clitext.ParamTool},
-		mcpregistry.RefusedTargets:        {key: clitext.MCPErrScope},
-		mcpregistry.RefusedImportRead:     {key: clitext.MCPErrImportRead, subject: clitext.ParamFrom},
-		mcpregistry.RefusedImportLink:     {key: clitext.MCPErrImportLink, subject: clitext.ParamFrom},
-		mcpregistry.RefusedImportNotFile:  {key: clitext.MCPErrImportNotFile, subject: clitext.ParamFrom},
-		mcpregistry.RefusedImportTooLarge: {key: clitext.MCPErrImportTooLarge, subject: clitext.ParamFrom},
-		mcpregistry.RefusedForget:         {key: clitext.MCPErrForget, subject: clitext.ParamName},
-		mcpregistry.RefusedNotRemote:      {key: clitext.MCPErrConnectNotRemote, subject: clitext.ParamName},
-		mcpregistry.RefusedOtherOwner:     {key: clitext.MCPErrConnectOtherOwner, subject: clitext.ParamName},
-		mcpregistry.RefusedSignInExpired:  {key: clitext.MCPErrOAuthExpired, subject: clitext.ParamName},
-		mcpregistry.RefusedProvider:       {key: clitext.MCPErrOAuthUnavailable, subject: clitext.ParamName},
-	}
-}
-
-func causePhrase(refused *mcpregistry.RefusedError) (clitext.Key, clitext.Params) {
-	if invalid, ok := errors.AsType[*mcp.InvalidNameError](refused.Cause); ok {
-		return clitext.MCPErrName, clitext.Params{clitext.ParamName: invalid.Name}
-	}
-	if invalid, ok := errors.AsType[*mcp.InvalidEnvKeyError](refused.Cause); ok {
-		return envKeyPhrase(invalid)
-	}
-	if missing, ok := errors.AsType[*mcp.MissingEnvError](refused.Cause); ok {
-		return clitext.MCPErrEnvMissing, clitext.Params{clitext.ParamServer: missing.Server, clitext.ParamKey: missing.Key}
-	}
-	if refused.Refusal != mcpregistry.RefusedImportParse {
-		return clitext.MCPErrVault, nil
+func blamingDocument(s speaker, refused *mcpregistry.RefusedError) error {
+	if key, params, ok := declarationPhrase(refused.Cause); ok {
+		return s.failure(refused, key, params)
 	}
 	if key, params, ok := clitext.PayloadProblem(refused.Cause); ok {
-		return key, params
+		return s.failure(refused, key, params)
 	}
-	return clitext.MCPErrImportParse, clitext.Params{clitext.ParamFrom: refused.Subject}
+	return s.failure(refused, clitext.MCPErrImportParse, clitext.Params{clitext.ParamFrom: refused.Subject})
+}
+
+func declarationPhrase(cause error) (clitext.Key, clitext.Params, bool) {
+	if invalid, ok := errors.AsType[*mcp.InvalidNameError](cause); ok {
+		return clitext.MCPErrName, clitext.Params{clitext.ParamName: invalid.Name}, true
+	}
+	if invalid, ok := errors.AsType[*mcp.InvalidEnvKeyError](cause); ok {
+		key, params := envKeyPhrase(invalid)
+		return key, params, true
+	}
+	if missing, ok := errors.AsType[*mcp.MissingEnvError](cause); ok {
+		return clitext.MCPErrEnvMissing, clitext.Params{clitext.ParamServer: missing.Server, clitext.ParamKey: missing.Key}, true
+	}
+	return "", nil, false
 }
 
 func envKeyPhrase(invalid *mcp.InvalidEnvKeyError) (clitext.Key, clitext.Params) {

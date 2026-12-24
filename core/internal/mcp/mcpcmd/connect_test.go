@@ -112,7 +112,7 @@ func TestMCPConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t 
 	if opened := attempt.operator.opened; len(opened) != 1 || !strings.Contains(opened[0], "code_challenge_method=S256") || !strings.Contains(opened[0], "client_id=client-7") {
 		t.Fatalf("authorization links = %q, want one with PKCE S256 and the registered client", opened)
 	}
-	record := attempt.desk.stored(t, nettle)
+	record := attempt.desk.storedNettle(t)
 	if record.Status != mcp.StatusConnected || record.Owner != state.LocalPersonID {
 		t.Fatalf("server after connect = %+v, want it connected and owned by the local person", record)
 	}
@@ -154,7 +154,7 @@ func TestMCPConnectRefusesAServerOfAnotherPerson(t *testing.T) {
 	if len(attempt.operator.opened) != 0 {
 		t.Fatalf("links %q handed out for a server of another person", attempt.operator.opened)
 	}
-	if record := attempt.desk.stored(t, nettle); record.Owner != otherPerson || record.OAuth != nil || record.Status != mcp.StatusPending {
+	if record := attempt.desk.storedNettle(t); record.Owner != otherPerson || record.OAuth != nil || record.Status != mcp.StatusPending {
 		t.Fatalf("server after the refused connect = %+v, want it untouched", record)
 	}
 	if signedIn := attempt.desk.sessions.signedIn; len(signedIn) != 0 {

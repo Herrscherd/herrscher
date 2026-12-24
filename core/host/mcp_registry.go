@@ -45,7 +45,6 @@ type mcpAgents struct {
 	agents   agentLookup
 }
 
-// Known refuses the name of an agent that does not exist.
 func (a mcpAgents) Known(name string) error {
 	if _, ok := a.agents.Get(name); !ok {
 		return &UnknownError{Kind: kindAgent, Name: name}
@@ -53,7 +52,6 @@ func (a mcpAgents) Known(name string) error {
 	return nil
 }
 
-// SelectMCP returns what the role of the agent keeps of the declared servers.
 func (a mcpAgents) SelectMCP(name, role string, declared []mcp.Server) (mcpregistry.Selection, error) {
 	found, ok := a.agents.Get(name)
 	if !ok {
@@ -78,7 +76,6 @@ type mcpSessions struct {
 	refresher mcpRefresher
 }
 
-// Known refuses the name of a session that does not exist.
 func (s mcpSessions) Known(session string) error {
 	if _, ok := s.store.FindSession(session); !ok {
 		return &NotFoundError{Kind: kindSession, Name: session}
@@ -86,18 +83,15 @@ func (s mcpSessions) Known(session string) error {
 	return nil
 }
 
-// Person returns who the session belongs to.
 func (s mcpSessions) Person(session string) (string, bool) {
 	found, ok := s.store.FindSession(session)
 	return found.Person, ok
 }
 
-// HoldsToken reports whether the caller of ctx presented the token of the session.
 func (s mcpSessions) HoldsToken(ctx context.Context, session string) bool {
 	return s.table.tokenMatches(session, authz.CallerToken(ctx))
 }
 
-// SignedIn lets the turns that waited for a sign in of the person go on.
 func (s mcpSessions) SignedIn(person string) {
 	s.table.signIns.signalConnected(person)
 }

@@ -9,8 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/mcp"
-	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpauth"
 )
 
 func noticeCode(err error) contracts.Code {
@@ -69,73 +67,5 @@ func TestApproveAskWithoutTokenNoticeCarriesItsCode(t *testing.T) {
 	}
 	if got := noticeArg(t, contracts.NoticeOf(err), clitext.ParamName); got != "s1" {
 		t.Fatalf("notice %s = %q, want the session", paramName, got)
-	}
-}
-
-func TestMCPHeaderRefusalsCarryTheirCodes(t *testing.T) {
-	provider, _ := oauthProviderServing(t, "AT-owner")
-	plain := "http://" + provider.URL[len("https://"):] + "/mcp"
-	cases := []struct {
-		name    string
-		token   string
-		session string
-		setup   func(fx headerFixture)
-		want    contracts.Code
-		cause   error
-	}{
-		{
-			name:    "caller without the session token",
-			token:   "forged",
-			session: headerOwnerSession,
-			want:    contracts.CodeMCPHeaderUnauthenticated,
-			cause:   errMCPHeaderUnauthenticated,
-		},
-		{
-			name:    "another person's session",
-			session: headerOtherSession,
-			want:    contracts.CodeMCPHeaderNotYours,
-			cause:   errMCPHeaderNotYours,
-		},
-		{
-			name:    "plain HTTP server",
-			session: headerOwnerSession,
-			setup: func(fx headerFixture) {
-				if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *mcp.Record) { server.URL = plain }); err != nil {
-					t.Fatalf("UpdateMCPServer: %v", err)
-				}
-			},
-			want:  contracts.CodeMCPHeaderInsecure,
-			cause: mcpauth.ErrInsecureServer,
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			fx := newHeaderFixture(t, provider, freshTokens())
-			if tc.setup != nil {
-				tc.setup(fx)
-			}
-			token := tc.token
-			if token == "" {
-				token = fx.sessions.issueToken(tc.session)
-			}
-			_, err := runHeader(t, fx, token, tc.session)
-			if got := noticeCode(err); got != tc.want {
-				t.Fatalf("notice code = %v, want %v (err %v)", got, tc.want, err)
-			}
-			if !errors.Is(err, tc.cause) {
-				t.Fatalf("err = %v, want it to wrap %v", err, tc.cause)
-			}
-		})
-	}
-}
-
-func TestMCPHeaderUnavailableNoticeCarriesItsCode(t *testing.T) {
-	fx := newHeaderFixture(t, stallingProvider(t), expiredTokens())
-	_, err := runHeader(t, fx, fx.sessions.issueToken(headerOwnerSession), headerOwnerSession)
-	if got := noticeCode(err); got != contracts.CodeMCPHeaderUnavailable {
-		t.Fatalf("notice code = %v, want %v", got, contracts.CodeMCPHeaderUnavailable)
-	}
-	if !errors.Is(err, errMCPHeaderUnavailable) {
-		t.Fatalf("err = %v, want it to wrap errMCPHeaderUnavailable", err)
 	}
 }

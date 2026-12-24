@@ -121,10 +121,10 @@ func TestTheLastAdminCannotLeaveWhileMembersRemain(t *testing.T) {
 	if _, _, err := st.AcceptInvite(InviteDigest("t"), "bob", orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.LeaveOrg("vsk", "alice"); !errors.Is(err, ErrOrgLastAdmin) {
+	if err := st.LeaveOrg("vsk", "alice", false); !errors.Is(err, ErrOrgLastAdmin) {
 		t.Fatalf("last admin leaving = %v, want ErrOrgLastAdmin", err)
 	}
-	if err := st.LeaveOrg("vsk", "bob"); err != nil {
+	if err := st.LeaveOrg("vsk", "bob", false); err != nil {
 		t.Fatal(err)
 	}
 	if got := st.OrgsOf("bob"); len(got) != 0 {
@@ -140,7 +140,7 @@ func TestTheLastMemberLeavesAndTheEmptyOrganisationIsDropped(t *testing.T) {
 	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("pending"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.LeaveOrg("vsk", "alice"); err != nil {
+	if err := st.LeaveOrg("vsk", "alice", false); err != nil {
 		t.Fatalf("sole member leaving = %v, want nil", err)
 	}
 	if _, found := st.FindOrg("vsk"); found {
@@ -162,7 +162,7 @@ func TestTheLastMemberCannotLeaveAnOrganisationThatOwnsAConnection(t *testing.T)
 	if err := st.MoveConnectionToOrg("chatnet:vsk", "vsk"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.LeaveOrg("vsk", "alice"); !errors.Is(err, ErrOrgOwnsConnections) {
+	if err := st.LeaveOrg("vsk", "alice", false); !errors.Is(err, ErrOrgOwnsConnections) {
 		t.Fatalf("leave = %v, want ErrOrgOwnsConnections", err)
 	}
 	if _, found := st.FindOrg("vsk"); !found {

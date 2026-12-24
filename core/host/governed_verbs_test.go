@@ -72,6 +72,8 @@ func governedReads() []string {
 		"setup check",
 		"setup screen",
 		"skill list",
+		"skill show",
+		"skill versions",
 		"ui apps get",
 		"ui apps list",
 		"ui catalog",
@@ -189,6 +191,10 @@ func governedLevels() map[string]contracts.Level {
 	m["set lang"] = contracts.LevelAdmin
 	m["set source"] = contracts.LevelAdmin
 	m["settings set"] = contracts.LevelAdmin
+	m["skill create"] = contracts.LevelWrite
+	m["skill edit"] = contracts.LevelWrite
+	m["skill revert"] = contracts.LevelWrite
+	m["skill share"] = contracts.LevelWrite
 	m["ui apps delete"] = contracts.LevelWrite
 	m["ui apps set"] = contracts.LevelWrite
 	m["ui prefs reset"] = contracts.LevelWrite

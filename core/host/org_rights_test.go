@@ -21,7 +21,7 @@ func TestAnExMembersAdminShareGivesNoRightAnywhere(t *testing.T) {
 		t.Fatal(err)
 	}
 	putShareTest(t, store, shareTestConnection, contracts.LevelAdmin)
-	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
+	if err := store.LeaveOrg(orgTestName, reviewAna, false); err != nil {
 		t.Fatal(err)
 	}
 	ctx := principalCtx(t, reviewAna)
@@ -85,7 +85,7 @@ func TestAnExMemberCannotRequestAnOrganisationConnection(t *testing.T) {
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
+	if err := store.LeaveOrg(orgTestName, reviewAna, false); err != nil {
 		t.Fatal(err)
 	}
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
@@ -115,7 +115,7 @@ func TestAnAnswerToAnExMembersQuestionIsRefused(t *testing.T) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)
 	}
 	id := accessTestPending(t, sessions).id
-	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
+	if err := store.LeaveOrg(orgTestName, reviewAna, false); err != nil {
 		t.Fatal(err)
 	}
 	owner := WithLocalOperator(context.Background())

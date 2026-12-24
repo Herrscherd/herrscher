@@ -271,9 +271,10 @@ from that set instead of adding it. `--when <path>` makes the activation conditi
 and cannot be combined with `--off`. `--off` on a skill that is already in the set removes it without
 reading the library, so it works even when the skill has since been deleted or cannot be read.
 `skill activate` can only add a skill the caller sees in the library, the same skills `skill show`
-returns. Any other name, whether it is unknown, private to another person, held by an organisation
-the caller does not belong to or unreadable, gets the same reply as a skill that does not exist, for
-the local operator too. A malformed name gets its own refusal.
+returns. A skill that is private to another person or held by an organisation the caller does not
+belong to gets the same reply as a skill that does not exist, for the local operator too. A skill
+whose record cannot be read gets that reply as well, except for the local operator, who gets the
+cause. A malformed name gets its own refusal.
 When `--off` leaves the set of an agent empty, the reply says that the agent now has its own empty
 set and no longer inherits from its parent session. The empty set stays declared: the command does
 not remove it, so the agent keeps ignoring its parent until a skill is added to it again.

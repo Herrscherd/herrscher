@@ -24,7 +24,7 @@ const (
 const maxExportBytes = 4 << 20
 
 // ErrExportOut reports a vault export the daemon was asked to write to a file.
-var ErrExportOut = errors.New("vault export --out writes a file on the client, the daemon never writes it")
+var ErrExportOut = errors.New("the export file is written by the client; the daemon does not write files for vault export --out")
 
 func exportLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
 	return contracts.Leaf(path, contracts.EffectAdmin, run).Role(contracts.RoleOwner).HumanDecides(cli.AlwaysHuman).Access(resource).

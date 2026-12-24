@@ -176,7 +176,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	defer cancel()
 	out := make(chan askResult, 1)
 	go func() {
-		decision, reason := askDesk(ctx, approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute, 0)
+		decision, reason := askDesk(ctx, approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 		out <- askResult{decision: decision, reason: reason}
 	}()
 	pending := onlyPending(t, approvals)

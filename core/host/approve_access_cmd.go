@@ -34,9 +34,10 @@ func approveListRun(hostState *state.State, approvals *approvaldesk.Desk, sessio
 	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		now := time.Now()
 		pending := make([]PendingApproval, 0)
-		for _, waiting := range approvals.Waiting() {
-			if toolApprovalListed(ctx, hostState, tree, waiting) {
-				pending = append(pending, pendingApprovalOf(sessions, waiting, now))
+		waiting := approvals.Waiting()
+		for index := range waiting {
+			if toolApprovalListed(ctx, hostState, tree, waiting[index]) {
+				pending = append(pending, pendingApprovalOf(sessions, waiting[index], now))
 			}
 		}
 		pending = append(pending, accessPending(ctx, hostState, access, now)...)

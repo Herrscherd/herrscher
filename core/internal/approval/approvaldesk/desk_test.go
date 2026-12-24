@@ -31,13 +31,15 @@ func TestADenyRuleIsAnsweredWithoutAPerson(t *testing.T) {
 	}
 }
 
+type answeredRequest struct {
+	answer  approvaldesk.Answer
+	want    verdict
+	outcome approvaldesk.Outcome
+	grants  int
+}
+
 func TestTheAnswerOfAPersonDecides(t *testing.T) {
-	for _, answered := range []struct {
-		answer  approvaldesk.Answer
-		want    verdict
-		outcome approvaldesk.Outcome
-		grants  int
-	}{
+	for _, answered := range []answeredRequest{
 		{approvaldesk.Answer{Scope: approvaldesk.Once}, verdict{decision: approval.Allow}, approvaldesk.Allowed, 1},
 		{approvaldesk.Answer{Scope: approvaldesk.ForSession}, verdict{decision: approval.Allow}, approvaldesk.Allowed, 1},
 		{approvaldesk.Answer{Scope: approvaldesk.Always}, verdict{decision: approval.Allow}, approvaldesk.Allowed, 1},
@@ -47,25 +49,28 @@ func TestTheAnswerOfAPersonDecides(t *testing.T) {
 			approvaldesk.Denied, 0,
 		},
 	} {
-		synctest.Test(t, func(t *testing.T) {
-			o := openOffice()
-			decided := o.submit(t.Context(), asking("review", push()))
-			if !o.desk.Settle(o.onlyWaiting(t).ID, answered.answer) {
-				t.Fatal("the answer was not taken")
-			}
-			if got := <-decided; got != answered.want {
-				t.Errorf("answer %+v = %+v, want %+v", answered.answer, got, answered.want)
-			}
-			if !slices.Equal(o.session.outcomes, []approvaldesk.Outcome{answered.outcome}) {
-				t.Errorf("answer %+v closed the request with %v, want %d", answered.answer, o.session.outcomes, answered.outcome)
-			}
-			if o.ledger.grants != answered.grants {
-				t.Errorf("answer %+v counted %d grants, want %d", answered.answer, o.ledger.grants, answered.grants)
-			}
-			if len(o.desk.Waiting()) != 0 {
-				t.Errorf("answer %+v left the request waiting", answered.answer)
-			}
-		})
+		synctest.Test(t, func(t *testing.T) { decideWith(t, answered) })
+	}
+}
+
+func decideWith(t *testing.T, answered answeredRequest) {
+	t.Helper()
+	o := openOffice()
+	decided := o.submit(t.Context(), asking("review", push()))
+	if !o.desk.Settle(o.onlyWaiting(t).ID, answered.answer) {
+		t.Fatal("the answer was not taken")
+	}
+	if got := <-decided; got != answered.want {
+		t.Errorf("answer %+v = %+v, want %+v", answered.answer, got, answered.want)
+	}
+	if !slices.Equal(o.session.outcomes, []approvaldesk.Outcome{answered.outcome}) {
+		t.Errorf("answer %+v closed the request with %v, want %d", answered.answer, o.session.outcomes, answered.outcome)
+	}
+	if o.ledger.grants != answered.grants {
+		t.Errorf("answer %+v counted %d grants, want %d", answered.answer, o.ledger.grants, answered.grants)
+	}
+	if len(o.desk.Waiting()) != 0 {
+		t.Errorf("answer %+v left the request waiting", answered.answer)
 	}
 }
 

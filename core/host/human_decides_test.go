@@ -73,7 +73,7 @@ func TestMountedVerbsNeedAPersonThroughTheTreeOnTheRealPath(t *testing.T) {
 	}
 	for _, tc := range cases {
 		req := approval.Request{Tool: "Bash", Subject: tc.subject}
-		decision, _ := askDesk(unanswered, approvals, "s1", req, everyCall, approval.ModeAsk, time.Minute, 0)
+		decision, _ := askDesk(unanswered, approvals, "s1", req, everyCall, approval.ModeAsk, time.Minute)
 		if asked := decision != approval.Allow; asked != tc.human {
 			t.Errorf("%q: human = %v, want %v", tc.subject, asked, tc.human)
 		}

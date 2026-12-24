@@ -33,15 +33,6 @@ func listedApprovalRows(t *testing.T, listed string) []listedApprovalRow {
 	return rows
 }
 
-func pendingRows(approvals *approvaldesk.Desk, sessions *sessionTable) []PendingApproval {
-	waiting := approvals.Waiting()
-	rows := make([]PendingApproval, 0, len(waiting))
-	for idx := range waiting {
-		rows = append(rows, pendingApprovalOf(sessions, waiting[idx], time.Now()))
-	}
-	return rows
-}
-
 func listPendingApprovalsJSON(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable) string {
 	t.Helper()
 	listed, err := renderApprovalListing(i18n.English, pendingRows(approvals, sessions), true)

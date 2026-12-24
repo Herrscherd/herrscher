@@ -60,7 +60,7 @@ func openGate() chan struct{} {
 }
 
 func gatedDriver(gateways ...contracts.GatewaySet) *sessionDriver {
-	return newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", gateways, nil, nil, io.Discard)
+	return newSessionDriver(clitext.NewMessages(), "s1", gateways, nil, nil, io.Discard)
 }
 
 func awaitWithin(t *testing.T, condition func() bool) {

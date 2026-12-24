@@ -49,7 +49,7 @@ func triggerDriver(host, trigger int) *sessionDriver {
 	if trigger != 0 {
 		policy.triggers["oak"] = trigger
 	}
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 	d.compaction = policy
 	return d
 }
@@ -108,7 +108,7 @@ func TestStackWithoutTriggerKeepsTheHostThreshold(t *testing.T) {
 		{used: 160_000, want: []string{contracts.CompactStageBackend}, full: true},
 	}
 	for _, tt := range tests {
-		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 		d.compaction = compactPolicy(80)
 		run := d.automaticRun(tt.used, triggerLimit)
 		if run.due() != (len(tt.want) > 0) || run.full != tt.full || !slices.Equal(run.names, tt.want) {

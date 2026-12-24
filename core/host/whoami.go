@@ -149,12 +149,12 @@ func ParseWhoami(messages *clitext.Messages, args []string) (contracts.Input, er
 	return input, err
 }
 
-func whoamiNode(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.LeafNode, error) {
+func whoamiNode(messages *clitext.Messages, lang languageSource, store *state.State) (contracts.LeafNode, error) {
 	name, err := contracts.ParseName(whoamiName)
 	if err != nil {
 		return contracts.LeafNode{}, err
 	}
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		return whoamiDaemonOut(ctx, cliMessages, lang(), store)
+		return whoamiDaemonOut(ctx, messages, lang(), store)
 	}).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionReads), nil
 }

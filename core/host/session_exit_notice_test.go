@@ -14,7 +14,7 @@ import (
 )
 
 func TestSessionBridgeExitIsPublishedAsUnexpectedWithTheCause(t *testing.T) {
-	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
 	var published []contracts.Event
 	h.eventPublisher = func(_ string, event contracts.Event) {
 		published = append(published, event)

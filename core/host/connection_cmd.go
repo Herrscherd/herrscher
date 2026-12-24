@@ -59,7 +59,7 @@ type connectionRow struct {
 	KeyHint  string     `json:"keyHint,omitempty"`
 }
 
-func revokeRelayedGrants(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
+func revokeRelayedGrants(ctx context.Context, messages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
 	connID := optionalConnectionOperand(input)
 	session := strings.TrimSpace(input.Get(connSessionParam))
 	if connID == "" && session == "" {
@@ -69,7 +69,7 @@ func revokeRelayedGrants(ctx context.Context, cliMessages *clitext.Messages, lan
 		return "", err
 	}
 	ended := relay.revoke(connID, session)
-	return cliMessages.For(lang).Text(clitext.HostConnectionRevoked, clitext.Params{clitext.ParamCount: ended}), nil
+	return messages.For(lang).Text(clitext.HostConnectionRevoked, clitext.Params{clitext.ParamCount: ended}), nil
 }
 
 type connectionLogGroup struct {
@@ -160,63 +160,63 @@ func (log connectionLogCalls) MarshalJSON() ([]byte, error) {
 	return json.Marshal(log.group.Calls)
 }
 
-func (log connectionLogCalls) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
-	return renderConnectionLogText(cliMessages, lang, log.group), nil
+func (log connectionLogCalls) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
+	return renderConnectionLogText(messages, lang, log.group), nil
 }
 
-func renderConnectionLogText(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
-	text := cliMessages.For(lang).Text(clitext.HostConnectionLogEmpty, nil)
+func renderConnectionLogText(messages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
+	text := messages.For(lang).Text(clitext.HostConnectionLogEmpty, nil)
 	if len(group.Calls) > 0 {
-		text = formatConnectionLogRows(cliMessages, lang, group.Calls)
+		text = formatConnectionLogRows(messages, lang, group.Calls)
 	}
-	return withSkippedNote(text, cliMessages, lang, group.Skipped)
+	return withSkippedNote(text, messages, lang, group.Skipped)
 }
 
-func withSkippedNote(text string, cliMessages *clitext.Messages, lang i18n.Language, skipped int) string {
+func withSkippedNote(text string, messages *clitext.Messages, lang i18n.Language, skipped int) string {
 	if skipped == 0 {
 		return text
 	}
-	note := cliMessages.For(lang).Text(clitext.HostConnectionLogSkipped, clitext.Params{clitext.ParamCount: skipped})
+	note := messages.For(lang).Text(clitext.HostConnectionLogSkipped, clitext.Params{clitext.ParamCount: skipped})
 	return text + "\n" + note
 }
 
 type connectionLogGroups []connectionLogGroup
 
-func (groups connectionLogGroups) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+func (groups connectionLogGroups) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	sections := make([]string, 0, len(groups))
 	for _, group := range groups {
-		header := cliMessages.For(lang).Text(clitext.HostConnectionLogGroup, clitext.Params{clitext.ParamConnection: group.Connection})
-		sections = append(sections, header+"\n"+renderGroupRows(cliMessages, lang, group))
+		header := messages.For(lang).Text(clitext.HostConnectionLogGroup, clitext.Params{clitext.ParamConnection: group.Connection})
+		sections = append(sections, header+"\n"+renderGroupRows(messages, lang, group))
 	}
 	return strings.Join(sections, "\n\n"), nil
 }
 
-func renderGroupRows(cliMessages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
+func renderGroupRows(messages *clitext.Messages, lang i18n.Language, group connectionLogGroup) string {
 	if group.Truncated {
-		return withSkippedNote(cliMessages.For(lang).Text(clitext.HostConnectionLogTruncated, nil), cliMessages, lang, group.Skipped)
+		return withSkippedNote(messages.For(lang).Text(clitext.HostConnectionLogTruncated, nil), messages, lang, group.Skipped)
 	}
-	return renderConnectionLogText(cliMessages, lang, group)
+	return renderConnectionLogText(messages, lang, group)
 }
 
-func formatConnectionLogRows(cliMessages *clitext.Messages, lang i18n.Language, records []json.RawMessage) string {
+func formatConnectionLogRows(messages *clitext.Messages, lang i18n.Language, records []json.RawMessage) string {
 	var body strings.Builder
 	for _, raw := range records {
 		var call *keyproxy.Call
 		if err := json.Unmarshal(raw, &call); err != nil || call == nil {
 			continue
 		}
-		row := cliMessages.For(lang).Text(clitext.HostConnectionLogRow, clitext.Printable(clitext.Params{
+		row := messages.For(lang).Text(clitext.HostConnectionLogRow, clitext.Printable(clitext.Params{
 			clitext.ParamTime:    call.Time.Format(connTimeLayout),
 			clitext.ParamMethod:  call.Method,
 			clitext.ParamPath:    call.Path,
 			clitext.ParamStatus:  call.Status,
 			clitext.ParamOutcome: string(call.Outcome),
-			clitext.ParamLevel:   levelText(cliMessages, lang, call.Level),
+			clitext.ParamLevel:   levelText(messages, lang, call.Level),
 			clitext.ParamPerson:  call.Person,
 			clitext.ParamSession: call.Session,
 		}))
 		if call.FieldsCut {
-			row += cliMessages.For(lang).Text(clitext.HostConnectionLogCut, nil)
+			row += messages.For(lang).Text(clitext.HostConnectionLogCut, nil)
 		}
 		body.WriteString(row + "\n")
 	}
@@ -237,12 +237,12 @@ func readJournal(journal *connlog.Store, connID string, limit int) ([]json.RawMe
 	return records, skipped, nil
 }
 
-func levelText(cliMessages *clitext.Messages, lang i18n.Language, level contracts.Level) string {
+func levelText(messages *clitext.Messages, lang i18n.Language, level contracts.Level) string {
 	key, known := levelKey(level)
 	if !known {
 		return level.String()
 	}
-	return cliMessages.For(lang).Text(key, nil)
+	return messages.For(lang).Text(key, nil)
 }
 
 func levelKey(level contracts.Level) (clitext.Key, bool) {
@@ -306,19 +306,19 @@ func listConnections(ctx context.Context, messages *clitext.Messages, store *sta
 
 type connectionListing []connectionRow
 
-func (rows connectionListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+func (rows connectionListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(rows) == 0 {
-		return cliMessages.For(lang).Text(clitext.HostConnectionListEmpty, nil), nil
+		return messages.For(lang).Text(clitext.HostConnectionListEmpty, nil), nil
 	}
 	var body strings.Builder
 	for _, row := range rows {
-		line := cliMessages.For(lang).Text(clitext.HostConnectionRow, clitext.Params{
+		line := messages.For(lang).Text(clitext.HostConnectionRow, clitext.Params{
 			clitext.ParamID:       row.ID,
 			clitext.ParamType:     row.Type,
 			clitext.ParamOwner:    row.Owner,
 			clitext.ParamSource:   row.Source,
-			clitext.ParamDefault:  yesNo(cliMessages, lang, row.Default),
-			clitext.ParamLastUsed: lastUsedText(cliMessages, lang, row.LastUsed),
+			clitext.ParamDefault:  yesNo(messages, lang, row.Default),
+			clitext.ParamLastUsed: lastUsedText(messages, lang, row.LastUsed),
 		})
 		body.WriteString(line + "\n")
 	}
@@ -413,19 +413,19 @@ func publicKeyVendors() []string {
 	return []string{"sk-proj", "sk-ant", "sk"}
 }
 
-func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *time.Time) string {
+func lastUsedText(messages *clitext.Messages, lang i18n.Language, lastUsed *time.Time) string {
 	if lastUsed == nil {
-		return cliMessages.For(lang).Text(clitext.HostConnectionNever, nil)
+		return messages.For(lang).Text(clitext.HostConnectionNever, nil)
 	}
 	return lastUsed.Format(connTimeLayout)
 }
 
-func addConnection(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+func addConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
 	connID, err := declareConnection(ctx, messages, store, catalog, input)
 	if err != nil {
 		return "", err
 	}
-	return cliMessages.For(lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
+	return messages.For(lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
 }
 
 func declareConnection(ctx context.Context, messages *clitext.Messages, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
@@ -471,26 +471,26 @@ func declareConnection(ctx context.Context, messages *clitext.Messages, store *s
 	return connID, nil
 }
 
-func addConnectionWithToken(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens, input contracts.Input) (string, error) {
+func addConnectionWithToken(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens, input contracts.Input) (string, error) {
 	if input.Bool(connSubscriptionParam) && input.Bool(connTokenParam) {
-		return "", localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultConnectionAuthConflict, nil), cause: errConnectionAuthConflict}
+		return "", localizedHostError{text: messages.Line(lang, clitext.HostFaultConnectionAuthConflict, nil), cause: errConnectionAuthConflict}
 	}
 	if !input.Bool(connTokenParam) {
-		return addConnection(ctx, messages, cliMessages, lang, store, catalog, input)
+		return addConnection(ctx, messages, lang, store, catalog, input)
 	}
 	connID, err := declareConnection(ctx, messages, store, catalog, input)
 	if err != nil {
 		return "", err
 	}
 	connType, _, _ := strings.Cut(connID, ":")
-	token, err := readConnectionToken(cliMessages, lang, secrets, connType)
+	token, err := readConnectionToken(messages, lang, secrets, connType)
 	if err != nil {
 		return "", rollbackConnection(ctx, store, connID, err)
 	}
 	if err = storeConnectionToken(ctx, messages, store, tokens, connID, token); err != nil {
 		return "", rollbackConnection(ctx, store, connID, err)
 	}
-	return cliMessages.For(lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
+	return messages.For(lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
 }
 
 func storeConnectionToken(ctx context.Context, messages *clitext.Messages, store *state.State, tokens connectionTokens, connID, token string) error {
@@ -508,11 +508,11 @@ func storeConnectionToken(ctx context.Context, messages *clitext.Messages, store
 	return nil
 }
 
-func readConnectionToken(cliMessages *clitext.Messages, lang i18n.Language, secrets secretSource, connType string) (string, error) {
+func readConnectionToken(messages *clitext.Messages, lang i18n.Language, secrets secretSource, connType string) (string, error) {
 	if _, declared := declaration.Token(connType); !declared {
 		return "", errConnectionTokenVendor
 	}
-	secret, err := secrets.read(cliMessages, lang)
+	secret, err := secrets.read(messages, lang)
 	if err != nil {
 		return "", err
 	}
@@ -578,7 +578,7 @@ func removeConnectionWithToken(ctx context.Context, messages *clitext.Messages, 
 	return nil
 }
 
-func defaultConnection(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+func defaultConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
@@ -597,7 +597,7 @@ func defaultConnection(ctx context.Context, messages *clitext.Messages, cliMessa
 	if err := store.SetDefaultConnection(connID, entry.Type, catalog.liveness(messages)); err != nil {
 		return "", connectionStoreError(messages, err, connID)
 	}
-	return cliMessages.For(lang).Text(clitext.HostConnectionDefault, clitext.Params{clitext.ParamID: connID}), nil
+	return messages.For(lang).Text(clitext.HostConnectionDefault, clitext.Params{clitext.ParamID: connID}), nil
 }
 
 func connectionIDOperand(input contracts.Input) (string, error) {

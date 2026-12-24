@@ -216,7 +216,7 @@ func sweepStaleIncoming(ctx context.Context, run hostRunner, binDir string) {
 	obs.LogCleanup(err)
 }
 
-func provisionHost(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, run hostRunner, host state.Host, src string) (state.Host, error) {
+func provisionHost(ctx context.Context, messages *clitext.Messages, lang languageSource, run hostRunner, host state.Host, src string) (state.Host, error) {
 	if src == "" {
 		return host, &noSourceCheckoutError{Host: host.Name}
 	}
@@ -236,7 +236,7 @@ func provisionHost(ctx context.Context, messages *clitext.Messages, cliMessages 
 	}
 	defer func() { obs.LogCleanup(os.RemoveAll(stage)) }()
 	staged := filepath.Join(stage, "herrscher")
-	if buildErr := service.BuildFor(ctx, cliMessages, clitext.CallerLanguage(ctx, lang), src, staged, target.goos, target.goarch); buildErr != nil {
+	if buildErr := service.BuildFor(ctx, messages, clitext.CallerLanguage(ctx, lang), src, staged, target.goos, target.goarch); buildErr != nil {
 		return host, buildErr
 	}
 	stagedDigest, err := runner.FileSHA256(staged)

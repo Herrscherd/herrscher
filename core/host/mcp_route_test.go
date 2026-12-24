@@ -35,7 +35,7 @@ func weighedRunner(context.Context, contracts.Input) (contracts.Result, error) {
 func mcpRouteHub(t *testing.T) *hub {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	return testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: mcpRouteRegistry(t, weighedRunner), live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: mcpRouteRegistry(t, weighedRunner), live: make(map[string]liveSession)})
 }
 
 func TestMCPWeightDoesNotWaitForTheDispatchLock(t *testing.T) {

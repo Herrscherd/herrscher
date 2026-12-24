@@ -42,7 +42,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	}
 	toBridge := make(chan contracts.Event)
 	fromBridge := make(chan contracts.Event)
-	driver := newSessionDriver(sessions.messages, sessions.cliMessages, name, gws, toBridge, fromBridge, warnings)
+	driver := newSessionDriver(sessions.messages, name, gws, toBridge, fromBridge, warnings)
 	driver.renewLease = sessions.renewLease
 	driver.sessions = sessions
 	driver.persists = sessions.persists

@@ -17,7 +17,7 @@ func TestAnAgentsSessionEndOfADelegateWaitsForTheOperator(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, nil)
 		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-		sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 		h := lifecycleHub(t, st, approvalTab)
 		h.desk = hubDesk(st, approvalTab, sessionTab)
 		results := make(chan error, 1)

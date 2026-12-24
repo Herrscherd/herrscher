@@ -16,7 +16,7 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 	var entries []state.TranscriptEntry
 	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
 	defer es.closeAll()
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.emitTap = eventTap(es.Publish, "s1")
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
 
@@ -40,7 +40,7 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 
 func TestAssistantTraceRecordsNoOrigin(t *testing.T) {
 	var entries []state.TranscriptEntry
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
 	reply := contracts.Event{T: eventwire.EventReply, Text: "salut", Origin: "passerelle", Done: true}
 

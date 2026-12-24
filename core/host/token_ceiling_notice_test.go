@@ -11,7 +11,7 @@ import (
 )
 
 func TestTokenCeilingEventCarriesTheCodeAndItsFigures(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", []contracts.GatewaySet{}, nil, nil, io.Discard)
 	var bus []contracts.Event
 	driver.emitTap = func(event contracts.Event) { bus = append(bus, event) }
 

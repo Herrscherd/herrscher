@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/bridge"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -43,7 +42,7 @@ func TestBuildOrchestratorHandsThePluginItsScopeAndMemory(t *testing.T) {
 		},
 	})
 	mem := quietMemory{}
-	orch := buildOrchestrator(context.Background(), testMessages(), clitext.NewMessages(), mem, "sess", "alpha", "bishop",
+	orch := buildOrchestrator(context.Background(), testMessages(), mem, "sess", "alpha", "bishop",
 		learnConfig{extractor: "distil", journal: "calls.log", consolidateEvery: 3}, host.Logger(false))
 	built, ok := orch.(recordingOrchestrator)
 	if !ok {
@@ -83,7 +82,7 @@ func (sharedTwinMemory) Recall(_ context.Context, key string, _ int) (contracts.
 func TestLearnedSkillsProjectTheSharedTwinWhenTheAgentsPrivateOneIsEmpty(t *testing.T) {
 	t.Setenv("MEMORY_LEARNED_SKILLS", "true")
 	cwd := t.TempDir()
-	orch := buildOrchestrator(context.Background(), testMessages(), clitext.NewMessages(), sharedTwinMemory{}, "sess", "p", "alpha", learnConfig{}, host.Logger(false))
+	orch := buildOrchestrator(context.Background(), testMessages(), sharedTwinMemory{}, "sess", "p", "alpha", learnConfig{}, host.Logger(false))
 	bridge.ProjectLearnedSkills(context.Background(), host.Logger(false), orch, cwd)
 	root := skills.LearnedRoots(cwd)[0]
 	if _, err := os.Stat(filepath.Join(root, skills.LearnedDirName("agents/alpha/skills/deploy"), "SKILL.md")); err == nil {
@@ -117,7 +116,7 @@ func TestBuildOrchestratorMarksOnlyAGovernedProjectExplicit(t *testing.T) {
 		{name: "personal project", explicit: false, want: ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			orch := buildOrchestrator(context.Background(), testMessages(), clitext.NewMessages(), quietMemory{}, "sess", "alpha", "",
+			orch := buildOrchestrator(context.Background(), testMessages(), quietMemory{}, "sess", "alpha", "",
 				learnConfig{explicitProject: tc.explicit}, host.Logger(false))
 			built, ok := orch.(recordingOrchestrator)
 			if !ok {
@@ -168,7 +167,7 @@ func (stubBackend) Respond(context.Context, contracts.Prompt, func(contracts.Bac
 func (stubBackend) Close() error { return nil }
 
 func TestNewBackendForRefusesModelWithRemoteBackend(t *testing.T) {
-	_, err := newBackendFor(context.Background(), testMessages(), clitext.NewMessages(), remoteStub{}, host.BackendRequest{
+	_, err := newBackendFor(context.Background(), testMessages(), remoteStub{}, host.BackendRequest{
 		Cmd: "banyan", ModelID: "gw-banyan-opal-5",
 	})
 	if err == nil {
@@ -180,7 +179,7 @@ func TestNewBackendForRefusesModelWithRemoteBackend(t *testing.T) {
 }
 
 func TestNewBackendForKeepsRemoteBackendWithoutModel(t *testing.T) {
-	be, err := newBackendFor(context.Background(), testMessages(), clitext.NewMessages(), remoteStub{}, host.BackendRequest{Cmd: "banyan"})
+	be, err := newBackendFor(context.Background(), testMessages(), remoteStub{}, host.BackendRequest{Cmd: "banyan"})
 	if err != nil {
 		t.Fatalf("newBackendFor: %v", err)
 	}
@@ -190,7 +189,7 @@ func TestNewBackendForKeepsRemoteBackendWithoutModel(t *testing.T) {
 }
 
 func TestNewBackendForRefusesAccountWithRemoteBackend(t *testing.T) {
-	_, err := newBackendFor(context.Background(), testMessages(), clitext.NewMessages(), remoteStub{}, host.BackendRequest{Cmd: "banyan", Account: "perso"})
+	_, err := newBackendFor(context.Background(), testMessages(), remoteStub{}, host.BackendRequest{Cmd: "banyan", Account: "perso"})
 	if err == nil {
 		t.Fatal("remote backend + account must be refused")
 	}
@@ -239,7 +238,7 @@ func TestBuildOrchestratorHandsThePluginTheDaemonLearnedSkills(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("MEMORY_LEARNED_SKILLS", tc.env)
-			orch := buildOrchestrator(context.Background(), testMessages(), clitext.NewMessages(), quietMemory{}, "sess", "alpha", "",
+			orch := buildOrchestrator(context.Background(), testMessages(), quietMemory{}, "sess", "alpha", "",
 				learnConfig{learnedSkills: tc.learned}, host.Logger(false))
 			built, ok := orch.(recordingOrchestrator)
 			if !ok {

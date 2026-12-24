@@ -66,8 +66,8 @@ func (d hostDiscovery) MarshalJSON() ([]byte, error) {
 	return json.Marshal(d.report)
 }
 
-func (d hostDiscovery) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
-	return formatDiscovery(cliMessages.For(lang), d.report, d.tailnetProbed), nil
+func (d hostDiscovery) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
+	return formatDiscovery(messages.For(lang), d.report, d.tailnetProbed), nil
 }
 
 func sshConfigPath() string {

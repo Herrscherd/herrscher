@@ -12,7 +12,7 @@ import (
 )
 
 func TestARegisteredConnectorFamilyTakesItsKeysFromItsCatalog(t *testing.T) {
-	hosted := newConnectorHost(clitext.NewMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})})
+	hosted := newConnectorHost(clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})})
 	messages, err := clitext.MessagesWithCatalogs(map[string]fs.FS{deskFamily: deskCatalog()})
 	if err != nil {
 		t.Fatal(err)

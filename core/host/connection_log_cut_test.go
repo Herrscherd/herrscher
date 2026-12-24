@@ -34,11 +34,11 @@ func connectionLogRecord(t *testing.T, fieldsCut bool) json.RawMessage {
 
 func TestConnectionLogTextMarksACallWhoseFieldWasCut(t *testing.T) {
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		cliMessages := clitext.NewMessages()
-		marker := cliMessages.For(lang).Text(clitext.HostConnectionLogCut, nil)
+		messages := clitext.NewMessages()
+		marker := messages.For(lang).Text(clitext.HostConnectionLogCut, nil)
 		records := []json.RawMessage{connectionLogRecord(t, true), connectionLogRecord(t, false)}
 
-		text := formatConnectionLogRows(cliMessages, lang, records)
+		text := formatConnectionLogRows(messages, lang, records)
 		lines := strings.Split(text, "\n")
 		if len(lines) != 2 {
 			t.Fatalf("%v: %d lines, want 2: %q", lang, len(lines), text)

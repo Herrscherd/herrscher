@@ -27,7 +27,7 @@ func TestStartMovedReportsAMissingSessionAsATypedError(t *testing.T) {
 
 func TestMoveStoppedAtAStepIsWrittenInFrench(t *testing.T) {
 	err := &moveStoppedError{stage: &sessionmove.StageError{Stage: sessionmove.StageReceive, Err: sessionmove.ErrBundleInvalid}}
-	french := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, err)
+	french := LocalizeError(clitext.NewMessages(), i18n.French, err)
 	want := "le déplacement de session s'est arrêté à l'étape réception et la session reste sur son hôte d'origine : le bundle ne se vérifie pas"
 	if french.Error() != want {
 		t.Fatalf("french = %q, want %q", french.Error(), want)
@@ -35,7 +35,7 @@ func TestMoveStoppedAtAStepIsWrittenInFrench(t *testing.T) {
 	if !errors.Is(french, errMoveFailed) || !errors.Is(french, sessionmove.ErrBundleInvalid) {
 		t.Fatal("the localized error lost its sentinels")
 	}
-	english := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.English, err)
+	english := LocalizeError(clitext.NewMessages(), i18n.English, err)
 	if english.Error() != err.Error() {
 		t.Fatalf("english = %q, want %q", english.Error(), err.Error())
 	}
@@ -44,7 +44,7 @@ func TestMoveStoppedAtAStepIsWrittenInFrench(t *testing.T) {
 func TestMoveStateErrorIsWrittenInFrench(t *testing.T) {
 	cause := errors.New("boom")
 	err := &moveStateError{cause: cause}
-	french := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, err)
+	french := LocalizeError(clitext.NewMessages(), i18n.French, err)
 	want := "la session reste enregistrée sur la destination et son origine est intacte, mais le démon n'a pas pu noter le retour sur l'origine : réparez l'entrée de la session à la main : boom"
 	if french.Error() != want {
 		t.Fatalf("french = %q, want %q", french.Error(), want)
@@ -57,7 +57,7 @@ func TestMoveStateErrorIsWrittenInFrench(t *testing.T) {
 func TestMoveStoppedOnAnUnreadableTranscriptIsWrittenInFrench(t *testing.T) {
 	cause := &sessionmove.TranscriptError{Cause: &fs.PathError{Op: "open", Path: "/home/u/.banyan/projects/x/tok.jsonl", Err: fs.ErrNotExist}}
 	err := &moveStoppedError{stage: &sessionmove.StageError{Stage: sessionmove.StageTranscript, Err: cause}}
-	french := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, err)
+	french := LocalizeError(clitext.NewMessages(), i18n.French, err)
 	want := "le déplacement de session s'est arrêté à l'étape transcription et la session reste sur son hôte d'origine : la transcription de la conversation de la session est illisible sur son hôte d'origine"
 	if french.Error() != want {
 		t.Fatalf("french = %q, want %q", french.Error(), want)
@@ -72,7 +72,7 @@ func TestMoveDestinationAtAnotherPathIsWrittenInFrench(t *testing.T) {
 	if _, found := errors.AsType[*moveDestinationDirError](err); !found {
 		t.Fatalf("err = %v, want a *moveDestinationDirError", err)
 	}
-	french := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, err)
+	french := LocalizeError(clitext.NewMessages(), i18n.French, err)
 	want := "la destination a créé le worktree à /srv/got au lieu de /srv/want, où le déplacement l'attend"
 	if french.Error() != want {
 		t.Fatalf("french = %q, want %q", french.Error(), want)

@@ -25,7 +25,7 @@ func TestALeaseLostBeforeItsGrantIsReleasedAndRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
-	if _, err := leaveOrg(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName}, nil)); err != nil {
+	if _, err := leaveOrg(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName}, nil)); err != nil {
 		t.Fatalf("leave: %v", err)
 	}
 

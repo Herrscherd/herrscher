@@ -16,13 +16,13 @@ import (
 func newLongWaitDesk(t *testing.T) (*approvalDesk, *approvalTable) {
 	t.Helper()
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	_, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	st.ApprovalTimeout = "20m"
-	sessionTab.register("s1", &sessionDriver{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
+	sessionTab.register("s1", &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
 	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	return desk, approvalTab
 }

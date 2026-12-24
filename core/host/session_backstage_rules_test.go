@@ -30,7 +30,7 @@ func backstageRulesHub(t *testing.T) (*hub, string) {
 		t.Fatal(err)
 	}
 	h := authzHubOver(t, st, reg)
-	h.sessions = newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	h.sessions = newSessionTable(clitext.NewMessages(), nil, nil)
 	h.sessions.readAdmission = h.admitTranscriptRead
 	partDir := t.TempDir()
 	for _, name := range []string{"revue", "release", "w1"} {
@@ -144,8 +144,8 @@ func entryTexts(entries []backstageLine) []string {
 
 func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	gateway := &backstageGateway{}
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
-	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("w1", d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
 
@@ -173,8 +173,8 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 
 func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 	gateway := &backstageGateway{}
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
-	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("w1", d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "bonjour"}}
 
@@ -192,7 +192,7 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 
 func TestAbandonedSessionMessageReachesOnlyTheTap(t *testing.T) {
 	gateway := &backstageGateway{}
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
 	var tapped []contracts.Event
 	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
 	item := queued{

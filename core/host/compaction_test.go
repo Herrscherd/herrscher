@@ -118,7 +118,7 @@ func newConfiguredCompactFixture(t *testing.T, vendor string, policy compactionP
 	f := &compactFixture{toBridge: make(chan contracts.Event, 16), from: make(chan contracts.Event, 16), seen: make(chan struct{}, 64)}
 	raw := make(chan contracts.Event, 16)
 	bridgeIn := make(chan contracts.Event, 16)
-	f.driver = newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, raw, bridgeIn, io.Discard)
+	f.driver = newSessionDriver(clitext.NewMessages(), "s1", nil, raw, bridgeIn, io.Discard)
 	f.driver.terms = func() modelTerms { return modelTerms{vendor: vendor} }
 	f.driver.compaction = policy
 	f.driver.emitTap = f.tap
@@ -404,7 +404,7 @@ func TestCompactionEventsCarryTokensOnlyWhenMeasured(t *testing.T) {
 func TestMergedRequestIsNotAcceptedWhenTheFirstEnqueueFails(t *testing.T) {
 	queue := newInputQueue(1)
 	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput}})
-	d := &sessionDriver{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond}
+	d := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond}
 	first := make(chan [2]bool, 1)
 	registered := make(chan struct{})
 	d.compactRegistered = func() { close(registered) }

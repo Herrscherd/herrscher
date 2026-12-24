@@ -14,7 +14,7 @@ import (
 
 func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)
 	defer release()
@@ -29,7 +29,7 @@ func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
 
 func TestHubPickRefusesAnotherSessionsApprovalEvenWhenItsDriverAccepts(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	beta := &sessionDriver{name: "beta", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("beta", beta)
 	p := newTestPendingApproval("alpha")

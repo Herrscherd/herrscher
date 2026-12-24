@@ -38,9 +38,9 @@ func condenseLeaf() (contracts.LeafNode, error) {
 }
 
 // RunCondense runs the command that follows `condense --filter <filter> --` once, prints its output condensed by rtk and the path of the file that keeps the complete output, and returns the command's exit code.
-func RunCondense(ctx context.Context, cliMessages *clitext.Messages, messages *clitext.Messages, stdout, stderr io.Writer, args []string) int {
+func RunCondense(ctx context.Context, messages *clitext.Messages, stdout, stderr io.Writer, args []string) int {
 	lang := language.Client(slog.Default(), "")
-	filter, argv, ok := parseCondense(cliMessages, args)
+	filter, argv, ok := parseCondense(messages, args)
 	if !ok {
 		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.For(lang).Text(clitext.CondenseUsage, nil)))
 		return condenseExitUsage
@@ -72,7 +72,7 @@ func RunCondense(ctx context.Context, cliMessages *clitext.Messages, messages *c
 	return code
 }
 
-func parseCondense(cliMessages *clitext.Messages, args []string) (string, []string, bool) {
+func parseCondense(messages *clitext.Messages, args []string) (string, []string, bool) {
 	head, argv, found := splitAtCondenseSplit(args)
 	if !found || len(argv) == 0 {
 		return "", nil, false
@@ -81,7 +81,7 @@ func parseCondense(cliMessages *clitext.Messages, args []string) (string, []stri
 	if err != nil {
 		return "", nil, false
 	}
-	_, input, err := cli.ParseNode(cliMessages, leaf, append([]string{condenseVerb}, head...))
+	_, input, err := cli.ParseNode(messages, leaf, append([]string{condenseVerb}, head...))
 	if err != nil {
 		return "", nil, false
 	}

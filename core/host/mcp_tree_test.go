@@ -146,11 +146,11 @@ func mcpHeaderRefusalIn(t *testing.T, lang i18n.Language, session string) string
 func TestTheErrorOfMCPHeaderSpeaksTheLanguageOfTheSessionItsSessionParameterNames(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead", Language: "fr"}, {Name: "docs", Language: "fr"}, {Name: "revue"}}, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	header := mcpHeaderRun(clitext.NewMessages(), st, testKeeper(t), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
+	header := mcpHeaderRun(clitext.NewMessages(), st, testKeeper(t), newSessionTable(clitext.NewMessages(), nil, nil))
 	if err := mountMCPFamily(reg, mcpRegistry{}, weighedRunner, header); err != nil {
 		t.Fatalf("mountMCPFamily: %v", err)
 	}
-	localizeCommandErrors(clitext.NewMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))
+	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))
 	if mcpHeaderRefusalIn(t, i18n.English, "lead") == mcpHeaderRefusalIn(t, i18n.French, "lead") {
 		t.Fatal("the french and english refusals of mcp header are identical, the test proves nothing")
 	}

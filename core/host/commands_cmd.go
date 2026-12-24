@@ -16,7 +16,7 @@ import (
 
 const commandsName = "commands"
 
-func commandsNode(cliMessages *clitext.Messages, lang languageSource, reg *cli.Registry) (contracts.LeafNode, error) {
+func commandsNode(messages *clitext.Messages, lang languageSource, reg *cli.Registry) (contracts.LeafNode, error) {
 	name, err := contracts.ParseName(commandsName)
 	if err != nil {
 		return contracts.LeafNode{}, err
@@ -27,7 +27,7 @@ func commandsNode(cliMessages *clitext.Messages, lang languageSource, reg *cli.R
 		if specsErr != nil {
 			slog.Warn("command help texts not fully rendered", "err", specsErr)
 		}
-		text, err := commandsText(cliMessages, language, specs, specsErr)
+		text, err := commandsText(messages, language, specs, specsErr)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -48,16 +48,16 @@ func (catalog commandCatalog) RenderText(_ *clitext.Messages, _ i18n.Language) (
 	return catalog.text, nil
 }
 
-func commandsText(cliMessages *clitext.Messages, lang i18n.Language, specs []contracts.Spec, specsErr error) (string, error) {
+func commandsText(messages *clitext.Messages, lang i18n.Language, specs []contracts.Spec, specsErr error) (string, error) {
 	usage := usageLines(specs)
 	if specsErr == nil {
 		return usage, nil
 	}
-	warning, renderErr := cliMessages.For(lang).Render(clitext.CommandsWarning, nil)
+	warning, renderErr := messages.For(lang).Render(clitext.CommandsWarning, nil)
 	if renderErr != nil {
 		return "", renderErr
 	}
-	return usage + "\n" + warning + cliMessages.CauseDetail(lang, specsErr), nil
+	return usage + "\n" + warning + messages.CauseDetail(lang, specsErr), nil
 }
 
 func usageLines(specs []contracts.Spec) string {

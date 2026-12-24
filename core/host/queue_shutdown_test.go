@@ -14,7 +14,7 @@ import (
 
 func shutdownDriver(t *testing.T) (*sessionDriver, *socketTap) {
 	t.Helper()
-	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
 	driver.emitTap = tap.record
 	driver.turn <- struct{}{}

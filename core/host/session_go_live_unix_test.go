@@ -29,7 +29,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		nil,
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
-		newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil),
+		newSessionTable(clitext.NewMessages(), nil, nil),
 		pluginWritesAllow,
 	)
 	h.runtime = layout

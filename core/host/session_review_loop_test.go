@@ -635,7 +635,7 @@ func TestRefusedByForgeClassifiesEachClearRefusal(t *testing.T) {
 func TestReplyAndObserverShareOneReviewLoop(t *testing.T) {
 	st := reviewTestState(t)
 	lang := fixedLanguage(i18n.English)
-	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), lang, st)
+	table := newSessionTable(clitext.NewMessages(), lang, st)
 	loop := table.reviewLoopFor()
 	watcher := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), prForgeOpener(&fakePRForge{}), nil, table.reviewLoopFor(), func(string, string) bool { return false }, nil, newPRSightings(prwatch.SystemClock()))
 	if watcher.reviews != loop {

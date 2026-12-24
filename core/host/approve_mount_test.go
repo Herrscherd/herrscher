@@ -12,8 +12,8 @@ import (
 func mountApproveForTest(t *testing.T, reg *cli.Registry) {
 	t.Helper()
 	st := authzState(t, nil, nil)
-	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
-	if err := mountApproveFamily(reg, clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessions, nil); err != nil {
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessions, nil); err != nil {
 		t.Fatal(err)
 	}
 }

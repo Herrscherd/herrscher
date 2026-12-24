@@ -15,11 +15,11 @@ import (
 
 func TestATapIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 	var published []string
-	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), publish: func(_ string, event contracts.Event) {
+	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), publish: func(_ string, event contracts.Event) {
 		published = append(published, event.T)
 	}}
 	sess := state.Session{Person: state.LocalPersonID, Name: "window"}
-	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	gate := attachOneShotTaps(driver, sess, runtime)
 
 	driver.tapEvent(contracts.Event{T: "before"})
@@ -33,11 +33,11 @@ func TestATapIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 
 func TestAResumeTokenIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 	var resumed []string
-	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), resume: func(_, token string) {
+	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), resume: func(_, token string) {
 		resumed = append(resumed, token)
 	}}
 	sess := state.Session{Person: state.LocalPersonID, Name: "window"}
-	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	gate := attachOneShotTaps(driver, sess, runtime)
 
 	driver.sink.Resume("before")

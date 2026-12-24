@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/host"
 )
@@ -32,7 +31,7 @@ func TestTheTerminalDefaultIsForwardedToTheDaemon(t *testing.T) {
 	fake := connectorstest.New(t, "drive")
 
 	args := []string{"bucket", "--kind", "keyed", "--region", "eu", "--secret-env", "BUCKET_SECRET", "--default"}
-	if err := runConnectorAdd(t.Context(), layout, testMessages(), clitext.NewMessages(), fake.Connector(), args); err != nil {
+	if err := runConnectorAdd(t.Context(), layout, testMessages(), fake.Connector(), args); err != nil {
 		t.Fatalf("drive add with --default: %v", err)
 	}
 	select {
@@ -53,13 +52,13 @@ func TestAFailedTerminalDefaultNamesTheRemedy(t *testing.T) {
 	fake := connectorstest.New(t, "drive")
 	args := []string{"bucket", "--kind", "keyed", "--region", "eu", "--secret-env", "BUCKET_SECRET", "--default"}
 
-	err := runConnectorAdd(t.Context(), layout, testMessages(), clitext.NewMessages(), fake.Connector(), args)
+	err := runConnectorAdd(t.Context(), layout, testMessages(), fake.Connector(), args)
 	if err == nil || !strings.Contains(err.Error(), "drive:bucket") || !strings.Contains(err.Error(), "herrscher connection default drive:bucket") {
 		t.Fatalf("runConnectorAdd = %v, want an error naming the connection and the connection default command", err)
 	}
 
 	t.Setenv("HERRSCHER_LANG", "fr")
-	err = runConnectorAdd(t.Context(), layout, testMessages(), clitext.NewMessages(), fake.Connector(), []string{"other", "--kind", "keyed", "--region", "eu", "--secret-env", "BUCKET_SECRET", "--default"})
+	err = runConnectorAdd(t.Context(), layout, testMessages(), fake.Connector(), []string{"other", "--kind", "keyed", "--region", "eu", "--secret-env", "BUCKET_SECRET", "--default"})
 	if err == nil || !strings.Contains(err.Error(), "lancez") || !strings.Contains(err.Error(), "herrscher connection default drive:other") {
 		t.Fatalf("french runConnectorAdd = %v, want the french remedy", err)
 	}

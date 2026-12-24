@@ -13,7 +13,7 @@ import (
 
 func TestAViewerRunsTheMountedHealthLeafAndWritesNothing(t *testing.T) {
 	options := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English, Warnings: io.Discard}
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), clitext.NewMessages(), nil, options)
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, options)
 	if err != nil {
 		t.Fatalf("the production registry refused to start: %v", err)
 	}

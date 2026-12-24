@@ -106,14 +106,13 @@ func flushTelemetry(t *testing.T, exporter otelexport.Exporter) {
 
 func telemetryDriver(exporter otelexport.Exporter, terms func() modelTerms) *sessionDriver {
 	return &sessionDriver{
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
-		persists:    newPersistWrites(),
-		name:        "alpha",
-		telemetry:   exporter,
-		terms:       terms,
-		gate:        noBudgetGate{},
-		metrics:     metrics.NewRegistry(),
+		messages:  clitext.NewMessages(),
+		persists:  newPersistWrites(),
+		name:      "alpha",
+		telemetry: exporter,
+		terms:     terms,
+		gate:      noBudgetGate{},
+		metrics:   metrics.NewRegistry(),
 	}
 }
 

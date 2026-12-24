@@ -45,13 +45,13 @@ func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
-	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	warnings := &lockedBuffer{}
 	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessions, pluginWritesAllow, withWarnings(warnings))
 	h.runtime = layout
 	h.teardownGrace = grace
 
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, t.TempDir(), st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, t.TempDir(), st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	wireManagerHandler(ctx, nil, io.Discard, hdl, st, layout, runner.NewSSHVersion(), "wired", nil, sessions, nil, agent.Workspaces{})
 
 	setLang := mountedSetLeaf(t, hdl, "lang")

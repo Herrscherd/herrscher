@@ -149,7 +149,7 @@ func TestThePersonVerbsAddLinkAndList(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err = mountPersonFamily(reg, personFamily{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: st}); err != nil {
+	if err = mountPersonFamily(reg, personFamily{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: st}); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()

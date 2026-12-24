@@ -16,7 +16,7 @@ import (
 func TestCompactionEndsAtTheCeilingWithTheTypedError(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, turnFrameHardLimit+16)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	d.compactionWait = time.Minute
 

@@ -34,7 +34,7 @@ func TestGroupedLogCapsTheRecordsAcrossConnections(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(nil, journal)
 	input := contracts.Input{JSON: true, Args: map[string]string{connGroupParam: "true", connLimitParam: strconv.Itoa(connectionLogMaximum)}}
-	text, err := connectionLogRendered(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), clitext.NewMessages(), i18n.English, relay, store, input)
+	text, err := connectionLogRendered(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, relay, store, input)
 	if err != nil {
 		t.Fatal(err)
 	}

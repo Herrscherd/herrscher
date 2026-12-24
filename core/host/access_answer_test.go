@@ -196,7 +196,7 @@ func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := contracts.Input{Rest: []string{"testbackend:work"}}
-	reply, err := requestConnection(principalCtx(t, "ana"), clitext.NewMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, sessions, input)
+	reply, err := requestConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, sessions, input)
 	if err != nil {
 		t.Fatalf("connection request: %v", err)
 	}

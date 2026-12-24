@@ -35,7 +35,7 @@ func placerWithLayout(t *testing.T, h state.Host, sourceVersion string, layout R
 	if err := st.AddHost(h); err != nil {
 		t.Fatal(err)
 	}
-	p := newHostPlacer(clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return sourceVersion }, agent.Workspaces{})
+	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return sourceVersion }, agent.Workspaces{})
 	p.binaryVerifier = acceptBinary
 	return p
 }
@@ -46,7 +46,7 @@ func productionPlacerWithLayout(t *testing.T, h state.Host, layout RuntimeLayout
 	if err := st.AddHost(h); err != nil {
 		t.Fatal(err)
 	}
-	return newHostPlacer(clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return "" }, agent.Workspaces{})
+	return newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return "" }, agent.Workspaces{})
 }
 
 func acceptBinary(context.Context, runner.SSH, string, string) error {

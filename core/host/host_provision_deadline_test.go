@@ -42,7 +42,7 @@ func TestProvisionVerbStopsAtItsLimit(t *testing.T) {
 	open := func(*clitext.Messages, languageSource, io.Writer, RuntimeLayout, *runner.SSHVersion, state.Host) (hostRunner, error) {
 		return blockingRunner{}, nil
 	}
-	family := hostFamily{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
+	family := hostFamily{messages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
 	_, err := family.provisionRun(50*time.Millisecond, open)(t.Context(), contracts.Input{Args: map[string]string{paramName: "build1"}})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("provision past its limit answered %v, want the deadline", err)
@@ -58,7 +58,7 @@ func TestProvisionVerbStopsAtItsLimit(t *testing.T) {
 
 func TestAddVerbPastItsBoundNamesItsLimit(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	family := hostFamily{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
+	family := hostFamily{messages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
 	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer cancel()
 	_, err := family.addRun(ctx, contracts.Input{Args: map[string]string{paramName: "build1", "ssh": "me@203.0.113.1", "workspace": "/srv/work", paramAllowAll: "true"}})

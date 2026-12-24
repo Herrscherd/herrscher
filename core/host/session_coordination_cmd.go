@@ -41,14 +41,14 @@ var (
 )
 
 type coordinationVerbDeps struct {
-	messages    *clitext.Messages
-	sessions    sessionFinder
-	operator    languageSource
-	notices     *sessionNotices
-	seedCoord   *coordinatorSlot
-	mergeMu     *ctxMutex
-	cliMessages *clitext.Messages
-	warnings    io.Writer
+	messages  *clitext.Messages
+	sessions  sessionFinder
+	operator  languageSource
+	notices   *sessionNotices
+	seedCoord *coordinatorSlot
+	mergeMu   *ctxMutex
+
+	warnings io.Writer
 }
 
 func (d coordinationVerbDeps) coordinator() (contracts.Coordinator, error) {
@@ -75,11 +75,11 @@ func (d coordinationVerbDeps) report(from, text string) string {
 }
 
 func (d coordinationVerbDeps) warnRefusal(from string, lang i18n.Language, key clitext.Key, params map[string]any, err error) {
-	warnCoordinationRefusal(d.messages, d.cliMessages, d.warnings, lang, from, d.messages.For(lang).Text(key, params), err)
+	warnCoordinationRefusal(d.messages, d.warnings, lang, from, d.messages.For(lang).Text(key, params), err)
 }
 
-func warnCoordinationRefusal(messages *clitext.Messages, cliMessages *clitext.Messages, w io.Writer, lang i18n.Language, name, refusal string, err error) {
-	warnToCaused(messages, w, lang, localizeHostError(messages, cliMessages, lang, err), clitext.WarnCoordinationRefused, map[string]any{
+func warnCoordinationRefusal(messages *clitext.Messages, w io.Writer, lang i18n.Language, name, refusal string, err error) {
+	warnToCaused(messages, w, lang, LocalizeError(messages, lang, err), clitext.WarnCoordinationRefused, map[string]any{
 		clitext.ParamName: name,
 		"Refusal":         refusal,
 	})
@@ -136,8 +136,8 @@ func (d coordinationVerbDeps) call(ctx context.Context, handle func(coord contra
 	return handle(coord, from)
 }
 
-func sessionCoordinationLeaves(name func(string) contracts.Name, messages *clitext.Messages, cliMessages *clitext.Messages, sessions sessionFinder, operator languageSource, notices *sessionNotices, warnings io.Writer, seedCoord *coordinatorSlot, mergeMu *ctxMutex) []contracts.Command {
-	deps := coordinationVerbDeps{messages: messages, cliMessages: cliMessages, sessions: sessions, operator: operator, notices: notices, warnings: warnings, seedCoord: seedCoord, mergeMu: mergeMu}
+func sessionCoordinationLeaves(name func(string) contracts.Name, messages *clitext.Messages, sessions sessionFinder, operator languageSource, notices *sessionNotices, warnings io.Writer, seedCoord *coordinatorSlot, mergeMu *ctxMutex) []contracts.Command {
+	deps := coordinationVerbDeps{messages: messages, sessions: sessions, operator: operator, notices: notices, warnings: warnings, seedCoord: seedCoord, mergeMu: mergeMu}
 	return []contracts.Command{
 		sessionDelegateLeaf(name, deps),
 		sessionFanoutLeaf(name, deps),

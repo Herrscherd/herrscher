@@ -28,15 +28,14 @@ func connectionLeafRegistry(t *testing.T, store *state.State, relay *relayHub, s
 	catalog := connectionTestCatalog(t, "")
 	reg := cli.NewRegistry(clitext.NewMessages())
 	family := connectionFamily{
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
-		lang:        func() i18n.Language { return i18n.English },
-		store:       store,
-		catalog:     catalog,
-		relay:       relay,
-		sessions:    sessions,
-		secrets:     consoleSecrets(),
-		tokens:      defaultConnectionTokens(),
+		messages: clitext.NewMessages(),
+		lang:     func() i18n.Language { return i18n.English },
+		store:    store,
+		catalog:  catalog,
+		relay:    relay,
+		sessions: sessions,
+		secrets:  consoleSecrets(),
+		tokens:   defaultConnectionTokens(),
 	}
 	if err := mountConnectionFamily(reg, family); err != nil {
 		t.Fatal(err)

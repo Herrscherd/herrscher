@@ -18,12 +18,11 @@ func orgLeafRegistry(t *testing.T, store *state.State, relay *relayHub, source *
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	family := orgFamily{
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
-		lang:        func() i18n.Language { return i18n.English },
-		store:       store,
-		relay:       relay,
-		usage:       source,
+		messages: clitext.NewMessages(),
+		lang:     func() i18n.Language { return i18n.English },
+		store:    store,
+		relay:    relay,
+		usage:    source,
 	}
 	if err := mountOrgFamily(reg, family); err != nil {
 		t.Fatal(err)

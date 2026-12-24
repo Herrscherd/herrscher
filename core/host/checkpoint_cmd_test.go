@@ -100,7 +100,7 @@ func TestCheckpointsListsMessagesWithTheFilesTheyTouched(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFrame(t, repo, "v2\nv2b\n")
-	reg := checkpointRegistry(st, newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
+	reg := checkpointRegistry(st, newSessionTable(clitext.NewMessages(), nil, nil))
 
 	out, err := dispatchText(ctx, reg, []string{nsSession, verbCheckpoints, "--name", "alpha", "--json"})
 	if err != nil {
@@ -120,7 +120,7 @@ func TestCheckpointsListsMessagesWithTheFilesTheyTouched(t *testing.T) {
 
 func TestCheckpointsRefusesASessionWithNoWorktreeWithItsOwnNotice(t *testing.T) {
 	st := checkpointState(t, "")
-	reg := checkpointRegistry(st, newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
+	reg := checkpointRegistry(st, newSessionTable(clitext.NewMessages(), nil, nil))
 
 	_, err := reg.Dispatch(context.Background(), []string{nsSession, verbCheckpoints, "--name", "alpha"})
 	if !errors.Is(err, errNotCheckpointable) {
@@ -160,7 +160,7 @@ func TestRewindRestoresCodeAndRefusesConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFrame(t, repo, "v2\n")
-	reg := checkpointRegistry(st, newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
+	reg := checkpointRegistry(st, newSessionTable(clitext.NewMessages(), nil, nil))
 
 	_, err := reg.Dispatch(ctx, []string{nsSession, verbRewind, "--name", "alpha", "--to", "1", "--what", "both"})
 	if err == nil || !strings.Contains(err.Error(), "not available") {
@@ -193,8 +193,8 @@ func TestRewindRefusedWhileTurnInFlight(t *testing.T) {
 	if _, err := checkpoints.Take(ctx, repo, alphaCheckpointKey(t, st), checkpoint.Meta{Turn: "t1", Text: "avant"}); err != nil {
 		t.Fatal(err)
 	}
-	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
-	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "alpha", nil, nil, nil, io.Discard)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, io.Discard)
 	if !driver.claimTurn() {
 		t.Fatal("the fixture must put a turn in flight")
 	}
@@ -312,7 +312,7 @@ func TestRewindConversationResumesAtTheCheckpointPosition(t *testing.T) {
 		t.Fatal(err)
 	}
 	restarter := &fakeRestarter{}
-	reg := checkpointRegistry(st, newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
+	reg := checkpointRegistry(st, newSessionTable(clitext.NewMessages(), nil, nil))
 
 	if _, err := reg.Dispatch(withRestarter(ctx, restarter), []string{nsSession, verbRewind, "--name", "alpha", "--to", "1", "--what", "conversation"}); err != nil {
 		t.Fatal(err)
@@ -414,8 +414,8 @@ func testConversations(home string) conversation.Store {
 	return conversation.Store{Backend: backendfixture.Kind, Home: home}
 }
 
-func addSessionRepoVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, models *ModelDiscovery) error {
-	repo, err := sessionRepoCommands(cliMessages, lang, store, "", sessions, models)
+func addSessionRepoVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, models *ModelDiscovery) error {
+	repo, err := sessionRepoCommands(messages, lang, store, "", sessions, models)
 	if err != nil {
 		return err
 	}
@@ -424,7 +424,7 @@ func addSessionRepoVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang 
 
 func TestHubDispatchForkReceivesTheForker(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
 	var failures []error
 	hadForker := false
 	fork := contracts.Leaf(sessionLeafNames(&failures)(verbFork), contracts.EffectWrite, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {

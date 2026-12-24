@@ -129,7 +129,26 @@ func OAuthSignInKey(err error) (clitext.Key, bool) {
 
 // LocalizeError returns err written in lang, from the catalog messages and the faults of the packages the host assembles.
 func LocalizeError(messages *clitext.Messages, lang i18n.Language, err error) error {
-	return localizeHostError(messages, messages, lang, err)
+	if err == nil {
+		return nil
+	}
+	resolved := i18n.Resolve(lang)
+	if stateText, ok := storedInstanceText(messages, resolved, err); ok {
+		return localizedHostError{text: stateText, cause: err}
+	}
+	if personText, ok := approvalPersonText(messages, resolved, err); ok {
+		return localizedHostError{text: personText, cause: err}
+	}
+	if refusedText, ok := authzRefusalText(messages, resolved, err); ok {
+		return localizedHostError{text: refusedText, cause: err}
+	}
+	if terminalText, ok := terminalOnlyText(messages, resolved, err); ok {
+		return localizedHostError{text: terminalText, cause: err}
+	}
+	if moveText, ok := localizedMoveError(messages, resolved, err); ok {
+		return localizedHostError{text: moveText, cause: err}
+	}
+	return localizeResolvedHostError(messages, resolved, err)
 }
 
 func errorText(messages *clitext.Messages, lang i18n.Language, err error) string {
@@ -137,39 +156,16 @@ func errorText(messages *clitext.Messages, lang i18n.Language, err error) string
 	return text
 }
 
-func localizeHostError(messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, err error) error {
-	if err == nil {
-		return nil
-	}
-	resolved := i18n.Resolve(lang)
-	if stateText, ok := storedInstanceText(cliMessages, resolved, err); ok {
-		return localizedHostError{text: stateText, cause: err}
-	}
-	if personText, ok := approvalPersonText(cliMessages, resolved, err); ok {
-		return localizedHostError{text: personText, cause: err}
-	}
-	if refusedText, ok := authzRefusalText(cliMessages, resolved, err); ok {
-		return localizedHostError{text: refusedText, cause: err}
-	}
-	if terminalText, ok := terminalOnlyText(cliMessages, resolved, err); ok {
-		return localizedHostError{text: terminalText, cause: err}
-	}
-	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
-		return localizedHostError{text: moveText, cause: err}
-	}
-	return localizeResolvedHostError(cliMessages, resolved, err)
-}
-
-func localizeResolvedHostError(cliMessages *clitext.Messages, resolved i18n.Language, err error) error {
-	text, translated := cliMessages.ErrorText(resolved, err)
+func localizeResolvedHostError(messages *clitext.Messages, resolved i18n.Language, err error) error {
+	text, translated := messages.ErrorText(resolved, err)
 	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase, tlsHalfConfiguredPhrase, tlsCAFilePhrase} {
-		if phrase, original, ok := phraseOf(cliMessages, resolved, err); ok {
+		if phrase, original, ok := phraseOf(messages, resolved, err); ok {
 			text = strings.Replace(text, original, phrase, 1)
 			translated = true
 		}
 	}
 	for _, known := range sentinelPhrases(err) {
-		phrase, textErr := cliMessages.Text(resolved, known.key, known.params)
+		phrase, textErr := messages.Text(resolved, known.key, known.params)
 		if textErr != nil {
 			continue
 		}
@@ -182,59 +178,59 @@ func localizeResolvedHostError(cliMessages *clitext.Messages, resolved i18n.Lang
 	return localizedHostError{text: text, cause: err}
 }
 
-func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+func symlinkPhrase(messages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
 	linkErr, found := errors.AsType[*agent.SymlinkedFileError](err)
 	if !found {
 		return "", "", false
 	}
-	phrase, textErr := cliMessages.Text(lang, clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamPath: linkErr.Path})
+	phrase, textErr := messages.Text(lang, clitext.HostErrMaterializeSymlink, clitext.Params{clitext.ParamPath: linkErr.Path})
 	if textErr != nil {
 		return "", "", false
 	}
 	return phrase, linkErr.Error(), true
 }
 
-func tlsHalfConfiguredPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+func tlsHalfConfiguredPhrase(messages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
 	half, found := errors.AsType[*transport.TLSHalfConfiguredError](err)
 	if !found {
 		return "", "", false
 	}
-	phrase, textErr := cliMessages.Text(lang, clitext.HostFaultTLSPartial, clitext.Params{clitext.ParamSettings: strings.Join(half.Missing, ", ")})
+	phrase, textErr := messages.Text(lang, clitext.HostFaultTLSPartial, clitext.Params{clitext.ParamSettings: strings.Join(half.Missing, ", ")})
 	if textErr != nil {
 		return "", "", false
 	}
 	return phrase, half.Error(), true
 }
 
-func tlsCAFilePhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+func tlsCAFilePhrase(messages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
 	caErr, found := errors.AsType[*transport.CAFileError](err)
 	if !found {
 		return "", "", false
 	}
-	phrase, textErr := cliMessages.Text(lang, clitext.HostFaultTLSCAFile, clitext.Params{clitext.ParamFile: caErr.File})
+	phrase, textErr := messages.Text(lang, clitext.HostFaultTLSCAFile, clitext.Params{clitext.ParamFile: caErr.File})
 	if textErr != nil {
 		return "", "", false
 	}
 	return phrase, caErr.Error(), true
 }
 
-func tailscaleTimeoutPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
+func tailscaleTimeoutPhrase(messages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
 	timeout, found := errors.AsType[*tailscale.TimeoutError](err)
 	if !found {
 		return "", "", false
 	}
-	phrase, textErr := cliMessages.Text(lang, clitext.DeviceFaultTailscaleTimeout, clitext.Params{clitext.ParamDuration: clitext.FormatDuration(lang, timeout.After)})
+	phrase, textErr := messages.Text(lang, clitext.DeviceFaultTailscaleTimeout, clitext.Params{clitext.ParamDuration: clitext.FormatDuration(lang, timeout.After)})
 	if textErr != nil {
 		return "", "", false
 	}
 	return phrase, tailscale.ErrTimeout.Error(), true
 }
 
-func localizeCommandErrors(messages *clitext.Messages, cliMessages *clitext.Messages, reg *cli.Registry, store *state.State, live *operatorLanguage) {
+func localizeCommandErrors(messages *clitext.Messages, reg *cli.Registry, store *state.State, live *operatorLanguage) {
 	reg.Intercept(nil, func(facts contracts.Facts, next cli.Runner) cli.Runner {
 		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			res, err := next(ctx, input)
-			return res, localizeHostError(messages, cliMessages, commandErrorLanguage(store, live.Get(), input, facts.SessionParam), err)
+			return res, LocalizeError(messages, commandErrorLanguage(store, live.Get(), input, facts.SessionParam), err)
 		}
 	})
 }

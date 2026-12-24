@@ -32,13 +32,13 @@ func hostKeyArgument(args []string) bool {
 }
 
 type hostFamily struct {
-	messages    *clitext.Messages
-	cliMessages *clitext.Messages
-	lang        languageSource
-	warn        io.Writer
-	store       *state.State
-	layout      RuntimeLayout
-	sshVersion  *runner.SSHVersion
+	messages *clitext.Messages
+
+	lang       languageSource
+	warn       io.Writer
+	store      *state.State
+	layout     RuntimeLayout
+	sshVersion *runner.SSHVersion
 }
 
 func mountHostFamily(reg *cli.Registry, family hostFamily) error {
@@ -97,10 +97,10 @@ func (f hostFamily) node() (contracts.FamilyNode, error) {
 }
 
 func (f hostFamily) addRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	outcome, err := addHost(ctx, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.sshVersion, f.store, input)
-	err = interruptedAdd(f.messages, f.cliMessages, &outcome, err)
+	outcome, err := addHost(ctx, f.messages, f.lang, f.warn, f.layout, f.sshVersion, f.store, input)
+	err = interruptedAdd(f.messages, &outcome, err)
 	if err != nil {
-		return contracts.Result{}, outcome.stop(err, f.cliMessages, f.lang())
+		return contracts.Result{}, outcome.stop(err, f.messages, f.lang())
 	}
 	return outcome.result(), nil
 }
@@ -111,7 +111,7 @@ func (f hostFamily) listRun(_ context.Context, _ contracts.Input) (contracts.Res
 
 func (f hostFamily) checkRun(plan checkPlan) cli.Runner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		rep, err := checkRegisteredHost(ctx, plan, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.sshVersion, f.store, input)
+		rep, err := checkRegisteredHost(ctx, plan, f.messages, f.lang, f.warn, f.layout, f.sshVersion, f.store, input)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -123,7 +123,7 @@ func (f hostFamily) provisionRun(limit time.Duration, open runnerOpener) cli.Run
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		ctx, cancel := context.WithTimeout(ctx, limit)
 		defer cancel()
-		text, err := provisionRegisteredHost(ctx, open, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.sshVersion, f.store, input)
+		text, err := provisionRegisteredHost(ctx, open, f.messages, f.lang, f.warn, f.layout, f.sshVersion, f.store, input)
 		if errors.Is(err, context.DeadlineExceeded) {
 			err = f.messages.CausedFailure(i18n.English, err, clitext.ProvisionDeadline, map[string]any{clitext.ParamLimit: limit.String()})
 		}
@@ -132,11 +132,11 @@ func (f hostFamily) provisionRun(limit time.Duration, open runnerOpener) cli.Run
 }
 
 func (f hostFamily) trustRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(trustHost(ctx, f.messages, f.cliMessages, f.lang, f.sshVersion, f.store, input))
+	return cli.Data(trustHost(ctx, f.messages, f.lang, f.sshVersion, f.store, input))
 }
 
 func (f hostFamily) setRun(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(setHost(f.cliMessages, f.lang, f.store, input))
+	return cli.Data(setHost(f.messages, f.lang, f.store, input))
 }
 
 func (f hostFamily) rmRun(_ context.Context, input contracts.Input) (contracts.Result, error) {

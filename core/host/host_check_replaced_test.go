@@ -84,7 +84,7 @@ func runChangedHostCheck(t *testing.T, lang i18n.Language, recreate bool) {
 	ctx, cancel := context.WithTimeout(t.Context(), checkTestSafety)
 	defer cancel()
 
-	_, err := checkRegisteredHost(ctx, plan, clitext.NewMessages(), clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, runner.NewSSHVersion(), st, contracts.Input{Args: map[string]string{paramName: name}})
+	_, err := checkRegisteredHost(ctx, plan, clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, runner.NewSSHVersion(), st, contracts.Input{Args: map[string]string{paramName: name}})
 	requireReplacedAnswer(t, lang, err)
 	host, found := st.FindHost(name)
 	if !recreate {
@@ -103,7 +103,7 @@ func requireReplacedAnswer(t *testing.T, lang i18n.Language, err error) {
 	if !errors.Is(err, state.ErrHostReplaced) {
 		t.Fatalf("check of a host changed during its probe answered %v, want state.ErrHostReplaced", err)
 	}
-	localized := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), lang, err).Error()
+	localized := LocalizeError(clitext.NewMessages(), lang, err).Error()
 	if want := renderedNote(t, lang, clitext.HostFaultHostReplaced, nil); !strings.Contains(localized, want) {
 		t.Fatalf("answer %q does not carry the localized text %q", localized, want)
 	}

@@ -17,7 +17,7 @@ import (
 
 func withPersonFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	family := personFamily{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st}
+	family := personFamily{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st}
 	if err := mountPersonFamily(h.reg, family); err != nil {
 		t.Fatalf("mountPersonFamily: %v", err)
 	}

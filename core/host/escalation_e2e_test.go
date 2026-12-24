@@ -71,13 +71,13 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	}
 	reg := newRegistry(clitext.NewMessages())
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	if publish != nil {
 		sessionTab.register("s1", newApprovalStreamDriver(publish))
 	} else {
-		sessionTab.register("s1", newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard))
+		sessionTab.register("s1", newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard))
 	}
-	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
+	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
 		t.Fatalf("mountApproveFamily: %v", approveErr)
 	}
 	if err := mountSessionFamily(reg, sessionSendLeaf(testSessionLeafNames(), sessionTab), sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {
@@ -88,7 +88,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	mountEnvFamily(t, reg, envFile, notices)
 	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	socket := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())

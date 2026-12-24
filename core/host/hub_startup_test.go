@@ -31,7 +31,7 @@ func newStartupTestHub(t *testing.T) *hub {
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	return newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	return newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
 }
 
 func TestStopLiveJoinsAStartupItNoLongerTracksAsLive(t *testing.T) {

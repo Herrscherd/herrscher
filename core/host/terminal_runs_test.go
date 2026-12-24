@@ -25,7 +25,7 @@ func refusedTerminalRuns(t *testing.T) TerminalRuns {
 }
 
 func terminalRegistryError(runs TerminalRuns) error {
-	_, err := NewTerminalRegistry(clitext.NewMessages(), clitext.NewMessages(), runs, i18n.English)
+	_, err := NewTerminalRegistry(clitext.NewMessages(), runs, i18n.English)
 	return err
 }
 

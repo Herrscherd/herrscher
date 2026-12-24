@@ -58,32 +58,32 @@ func (l modelsListing) MarshalJSON() ([]byte, error) {
 	}{Models: models, SignedOut: logins})
 }
 
-func (l modelsListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+func (l modelsListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	entries, logins := l.entries, l.logins
 	if len(entries) == 0 && len(logins) == 0 {
-		return cliMessages.For(lang).Text(clitext.HostModelsNone, nil), nil
+		return messages.For(lang).Text(clitext.HostModelsNone, nil), nil
 	}
 	var builder strings.Builder
 	for idx := range entries {
 		entry := &entries[idx]
 		fmt.Fprintf(&builder, "%-32s %-24s %-8s %s\n", entry.ID, entry.Label, entry.Route, entry.Vendor)
 		if entry.Hidden {
-			builder.WriteString(cliMessages.For(lang).Text(clitext.HostModelsHidden, nil) + "\n")
+			builder.WriteString(messages.For(lang).Text(clitext.HostModelsHidden, nil) + "\n")
 		}
 	}
 	for _, login := range logins {
-		writeVendorLine(&builder, login.Vendor, signedOutText(cliMessages, lang, login.Command))
+		writeVendorLine(&builder, login.Vendor, signedOutText(messages, lang, login.Command))
 	}
 	return strings.TrimRight(builder.String(), "\n"), nil
 }
 
-func modelsRefreshText(cliMessages *clitext.Messages, lang i18n.Language, outcomes []discoveryOutcome) string {
+func modelsRefreshText(messages *clitext.Messages, lang i18n.Language, outcomes []discoveryOutcome) string {
 	if len(outcomes) == 0 {
-		return cliMessages.For(lang).Text(clitext.HostModelsRefreshNone, nil)
+		return messages.For(lang).Text(clitext.HostModelsRefreshNone, nil)
 	}
 	var builder strings.Builder
 	for _, outcome := range outcomes {
-		writeVendorLine(&builder, outcome.Vendor, outcomeSummary(cliMessages, lang, outcome))
+		writeVendorLine(&builder, outcome.Vendor, outcomeSummary(messages, lang, outcome))
 	}
 	return strings.TrimRight(builder.String(), "\n")
 }
@@ -92,22 +92,22 @@ func writeVendorLine(builder *strings.Builder, vendor, text string) {
 	fmt.Fprintf(builder, "%-12s %s\n", vendor, text)
 }
 
-func signedOutText(cliMessages *clitext.Messages, lang i18n.Language, command string) string {
-	return cliMessages.For(lang).Text(clitext.HostModelsSignedOut, clitext.Params{clitext.ParamCommand: command})
+func signedOutText(messages *clitext.Messages, lang i18n.Language, command string) string {
+	return messages.For(lang).Text(clitext.HostModelsSignedOut, clitext.Params{clitext.ParamCommand: command})
 }
 
-func outcomeSummary(cliMessages *clitext.Messages, lang i18n.Language, outcome discoveryOutcome) string {
+func outcomeSummary(messages *clitext.Messages, lang i18n.Language, outcome discoveryOutcome) string {
 	switch {
 	case outcome.Refreshed:
-		return cliMessages.For(lang).Text(clitext.HostModelsDiscovered, clitext.Params{clitext.ParamCount: outcome.Count})
+		return messages.For(lang).Text(clitext.HostModelsDiscovered, clitext.Params{clitext.ParamCount: outcome.Count})
 	case outcome.SignedOut && outcome.Login != "":
-		return signedOutText(cliMessages, lang, outcome.Login)
+		return signedOutText(messages, lang, outcome.Login)
 	case outcome.SignedOut:
-		return cliMessages.For(lang).Text(clitext.HostModelsSignedOutBare, nil)
+		return messages.For(lang).Text(clitext.HostModelsSignedOutBare, nil)
 	case outcome.Kept:
-		return cliMessages.For(lang).Text(clitext.HostModelsDiscoveryKept, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
+		return messages.For(lang).Text(clitext.HostModelsDiscoveryKept, nil) + messages.CauseDetail(i18n.Resolve(lang), outcome.Err)
 	default:
-		return cliMessages.For(lang).Text(clitext.HostModelsDiscoveryFailed, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
+		return messages.For(lang).Text(clitext.HostModelsDiscoveryFailed, nil) + messages.CauseDetail(i18n.Resolve(lang), outcome.Err)
 	}
 }
 
@@ -126,7 +126,7 @@ func modelDiscoveryFor(messages *clitext.Messages, input contracts.Input) *Model
 	return newModelDiscovery(messages, statePath)
 }
 
-func refreshModels(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, plugins []contracts.Plugin, models *ModelDiscovery) (string, error) {
+func refreshModels(ctx context.Context, messages *clitext.Messages, lang i18n.Language, plugins []contracts.Plugin, models *ModelDiscovery) (string, error) {
 	if err := models.prices.Refresh(ctx); err != nil {
 		slog.Warn("price list not refreshed", "err", err)
 	}
@@ -134,7 +134,7 @@ func refreshModels(ctx context.Context, cliMessages *clitext.Messages, lang i18n
 	if err != nil {
 		return "", err
 	}
-	return modelsRefreshText(cliMessages, lang, outcomes), nil
+	return modelsRefreshText(messages, lang, outcomes), nil
 }
 
 const (
@@ -146,7 +146,7 @@ const (
 	modelsResource    = contracts.Resource(modelsFamily)
 )
 
-func modelsFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
+func modelsFamilyNode(messages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(modelsFamily, &failures), contracts.RoleViewer,
@@ -160,7 +160,7 @@ func modelsFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages,
 		contracts.Leaf(cli.TreeName(modelsRefreshName, &failures), contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			ctx, cancel := context.WithTimeout(ctx, modelsRefreshLimit)
 			defer cancel()
-			return cli.Data(refreshModels(ctx, cliMessages, lang(), contracts.Default.Backends(), modelDiscoveryFor(messages, input)))
+			return cli.Data(refreshModels(ctx, messages, lang(), contracts.Default.Backends(), modelDiscoveryFor(messages, input)))
 		}).Role(contracts.RoleOperator).Access(modelsResource).Bound(modelsRefreshLimit).
 			ValueParam(modelsParamState, clitext.CmdParamModelsRefreshState, false),
 	)

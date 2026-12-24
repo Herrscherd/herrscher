@@ -15,7 +15,7 @@ import (
 )
 
 func discardAnnouncer() stateAnnouncer {
-	return stateAnnouncer{cliMessages: clitext.NewMessages(), lang: i18n.English, log: discardLogger(), out: io.Discard}
+	return stateAnnouncer{messages: clitext.NewMessages(), lang: i18n.English, log: discardLogger(), out: io.Discard}
 }
 
 type chooseInstanceIDCase struct {

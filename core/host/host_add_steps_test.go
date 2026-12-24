@@ -152,7 +152,7 @@ func TestHostAddStopsAtTheStepThatRefused(t *testing.T) {
 				blockKnownHostsDir(t, statePath)
 			}
 			st := state.NewState(statePath)
-			outcome, err := addHost(t.Context(), clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, addArgs(target, hostKey))
+			outcome, err := addHost(t.Context(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, addArgs(target, hostKey))
 			if err == nil {
 				t.Fatal("the add must stop with a refusal")
 			}
@@ -183,7 +183,7 @@ func TestHostAddRacingTheSameNameKeepsTheWinnersPin(t *testing.T) {
 		adds.Add(1)
 		go func() {
 			defer adds.Done()
-			_, errs[idx] = addHost(t.Context(), clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, layout, runner.NewSSHVersion(), st, addArgs(targets[idx], fingerprints[idx]))
+			_, errs[idx] = addHost(t.Context(), clitext.NewMessages(), testLanguage(), io.Discard, layout, runner.NewSSHVersion(), st, addArgs(targets[idx], fingerprints[idx]))
 		}()
 	}
 	adds.Wait()
@@ -235,7 +235,7 @@ func TestHostAddRefusesAHostThatExists(t *testing.T) {
 	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}); err != nil {
 		t.Fatal(err)
 	}
-	outcome, err := addHost(t.Context(), clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, addArgs("me@build1", ""))
+	outcome, err := addHost(t.Context(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, addArgs("me@build1", ""))
 	if err == nil {
 		t.Fatal("adding a host that exists must stop with a refusal")
 	}
@@ -386,7 +386,7 @@ func TestHostAddFailureCrossesTheSocket(t *testing.T) {
 	target := unreachableTarget(t)
 	serveTestCommandSocket(ctx, t, layout, sock, dispatcherFunc(func(ctx context.Context, _ []string) (string, error) {
 		st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-		outcome, err := addHost(ctx, clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, layout, runner.NewSSHVersion(), st, addArgs(target, ""))
+		outcome, err := addHost(ctx, clitext.NewMessages(), testLanguage(), io.Discard, layout, runner.NewSSHVersion(), st, addArgs(target, ""))
 		return "", renderedStop(&outcome, err)
 	}), defaultCommandReadTimeout)
 
@@ -443,7 +443,7 @@ func TestHostAddLeavesTheRegisteredHostsPinAlone(t *testing.T) {
 	if err := os.WriteFile(final, []byte("first pin\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	outcome, err := addHost(t.Context(), clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, addArgs("me@second", ""))
+	outcome, err := addHost(t.Context(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, addArgs("me@second", ""))
 	if err == nil {
 		t.Fatal("a second add of a taken name must stop with a refusal")
 	}
@@ -482,7 +482,7 @@ func addRefusal(t *testing.T, err error) (string, string) {
 }
 
 func TestHostAddCancelledByItsCallerSaysSoAtTheStepItStoppedAt(t *testing.T) {
-	family := hostFamily{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: state.NewState(filepath.Join(t.TempDir(), "state.json")), layout: testRuntime(t)}
+	family := hostFamily{messages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: state.NewState(filepath.Join(t.TempDir(), "state.json")), layout: testRuntime(t)}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	input := addArgs(unreachableTarget(t), "")
@@ -499,7 +499,7 @@ func TestHostAddCancelledByItsCallerSaysSoAtTheStepItStoppedAt(t *testing.T) {
 }
 
 func TestHostAddPastItsDeadlineNamesTheStepItExpiredAt(t *testing.T) {
-	family := hostFamily{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: state.NewState(filepath.Join(t.TempDir(), "state.json")), layout: testRuntime(t)}
+	family := hostFamily{messages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: state.NewState(filepath.Join(t.TempDir(), "state.json")), layout: testRuntime(t)}
 	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer cancel()
 	input := addArgs(unreachableTarget(t), "")
@@ -520,7 +520,7 @@ func TestHostAddPastItsDeadlineNamesTheStepItExpiredAt(t *testing.T) {
 
 func TestHostAddRunAnswersAFailureAsTheStepReportWhenJSONIsAsked(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	family := hostFamily{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: testRuntime(t)}
+	family := hostFamily{messages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: testRuntime(t)}
 	input := addArgs(unreachableTarget(t), "")
 	input.JSON = true
 	_, err := family.addRun(t.Context(), input)

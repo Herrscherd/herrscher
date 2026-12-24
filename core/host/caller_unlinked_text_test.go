@@ -10,7 +10,7 @@ import (
 
 func TestAnUnlinkedCallerIsToldInFrench(t *testing.T) {
 	want := "votre identité n'est liée à aucune personne et ne vous donne aucun droit sur un projet"
-	french := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, state.ErrCallerUnlinked)
+	french := LocalizeError(clitext.NewMessages(), i18n.French, state.ErrCallerUnlinked)
 	if french.Error() != want {
 		t.Fatalf("french = %q, want %q", french.Error(), want)
 	}

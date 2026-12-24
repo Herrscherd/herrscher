@@ -18,15 +18,15 @@ type approveRunner = func(context.Context, contracts.Input) (contracts.Result, e
 
 const approveResource = contracts.Resource(nsApprove)
 
-func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) error {
-	node, err := approveFamilyNode(messages, cliMessages, lang, warn, hostState, agents, approvals, sessions, hook, reg.Index())
+func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) error {
+	node, err := approveFamilyNode(messages, lang, warn, hostState, agents, approvals, sessions, hook, reg.Index())
 	if err != nil {
 		return err
 	}
 	return reg.MountNative(node)
 }
 
-func approveFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter, tree approval.Tree) (contracts.FamilyNode, error) {
+func approveFamilyNode(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter, tree approval.Tree) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)
@@ -34,14 +34,14 @@ func approveFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages
 		name(nsApprove), contracts.RoleOperator,
 		contracts.Leaf(name("list"), contracts.EffectRead, approveListRun(hostState, approvals, sessions, tree)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Core(true).AcrossPersons(true),
 		contracts.Leaf(name("granted"), contracts.EffectRead, approveGrantedRun(hostState)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
-		contracts.Leaf(name(verbAllow), contracts.EffectAdmin, approveAllowRun(cliMessages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).HumanDecides(alwaysHuman).Answers(true).
+		contracts.Leaf(name(verbAllow), contracts.EffectAdmin, approveAllowRun(messages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).HumanDecides(alwaysHuman).Answers(true).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).
 			Param(paramSession, clitext.CmdParamApproveAllowSession, false).
 			Param("always", clitext.CmdParamApproveAllowAlways, false),
-		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, approveDenyRun(cliMessages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).Answers(true).
+		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, approveDenyRun(messages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).Answers(true).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).
 			ValueParam(paramReason, clitext.CmdParamApproveDenyReason, false),
-		contracts.Leaf(name("defaults"), contracts.EffectAdmin, approveDefaultsRun(cliMessages, lang, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).
+		contracts.Leaf(name("defaults"), contracts.EffectAdmin, approveDefaultsRun(messages, lang, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).
 			ValueParam("wait", clitext.CmdParamApproveDefaultsWait, false).
 			ValueParam("mode", clitext.CmdParamApproveDefaultsMode, false).
 			ValueParam("session-cost", clitext.CmdParamApproveDefaultsCost, false).
@@ -49,11 +49,11 @@ func approveFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages
 			ValueParam("subagents", clitext.CmdParamApproveDefaultsAgents, false).
 			ValueParam("subscriptions", clitext.CmdParamApproveDefaultsSubs, false).
 			ValueParam("learned-skills", clitext.CmdParamApproveDefaultsLearned, false),
-		contracts.Leaf(name(verbQuiet), contracts.EffectAdmin, approveQuietRun(cliMessages, lang, hostState)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).
+		contracts.Leaf(name(verbQuiet), contracts.EffectAdmin, approveQuietRun(messages, lang, hostState)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).
 			ValueParam(flagFrom, clitext.CmdParamApproveQuietFrom, false).
 			ValueParam(flagTo, clitext.CmdParamApproveQuietTo, false).
 			ValueParam(flagRemind, clitext.CmdParamApproveQuietRemind, false),
-		contracts.Leaf(name("rule"), contracts.EffectAdmin, approveRuleRun(cliMessages, lang, hostState)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).
+		contracts.Leaf(name("rule"), contracts.EffectAdmin, approveRuleRun(messages, lang, hostState)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).
 			ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
 			ValueParam("rm", clitext.CmdParamApproveRuleRm, false).
 			ValueParam(paramSession, clitext.CmdParamApproveRuleSession, false),
@@ -63,7 +63,7 @@ func approveFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages
 			ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
 			ValueParam("tool", clitext.CmdParamApproveAskTool, true).
 			ValueParam("subject", clitext.CmdParamApproveAskSubject, false).CommandLine(),
-		contracts.Leaf(name("mode"), contracts.EffectAdmin, approveModeRun(cliMessages, hostState, lang, hook)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).Bound(manager.MCPOperationTimeout+manager.MCPRefreshMargin).SessionParam(paramSession).
+		contracts.Leaf(name("mode"), contracts.EffectAdmin, approveModeRun(messages, hostState, lang, hook)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).Bound(manager.MCPOperationTimeout+manager.MCPRefreshMargin).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
 			ValueParam("mode", clitext.CmdParamApproveModeMode, false),
 	).Reconciled(false).Daemon(contracts.DaemonIfRunning)

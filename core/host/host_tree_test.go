@@ -95,11 +95,11 @@ func hostRmErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessio
 	t.Helper()
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	family := hostFamily{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguageSource(operator), warn: io.Discard, store: st}
+	family := hostFamily{messages: clitext.NewMessages(), lang: fixedLanguageSource(operator), warn: io.Discard, store: st}
 	if err := mountHostFamily(reg, family); err != nil {
 		t.Fatalf("mountHostFamily: %v", err)
 	}
-	localizeCommandErrors(clitext.NewMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(operator))
+	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(operator))
 	_, err := reg.Dispatch(context.Background(), []string{nsHost, "rm", "--name", "build1"})
 	if err == nil {
 		t.Fatal("host rm of an unknown host succeeded")

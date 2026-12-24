@@ -123,13 +123,13 @@ type connectorRemover interface {
 }
 
 type connectorVerbs struct {
-	family    string
-	hosted    map[string]bool
-	service   connectors.Service
-	remover   connectorRemover
-	store     *state.State
-	hosts     *clitext.Messages
-	messages  *clitext.Messages
+	family  string
+	hosted  map[string]bool
+	service connectors.Service
+	remover connectorRemover
+	store   *state.State
+	hosts   *clitext.Messages
+
 	lang      languageSource
 	notices   *noticeSlot
 	signIns   *sync.Mutex
@@ -140,10 +140,10 @@ type connectorVerbs struct {
 	retained  retainedWithdrawals
 }
 
-func newConnectorVerbs(hosts *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
+func newConnectorVerbs(hosts *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
 	service := connectorService(partDir, store, connector)
 	return &connectorVerbs{
-		family: connector.Family(), service: service, remover: service, store: store, hosts: hosts, messages: cliMessages, lang: lang, notices: notices,
+		family: connector.Family(), service: service, remover: service, store: store, hosts: hosts, lang: lang, notices: notices,
 		signIns: &sync.Mutex{}, ledger: newOperatorPostLedger(service.Catalog().Dir()),
 		pending: newProposalLedger(service.Catalog().Dir()), decisions: &sync.Mutex{}, claimed: make(map[string]struct{}),
 	}
@@ -332,11 +332,11 @@ func (v *connectorVerbs) text(ctx context.Context, key clitext.Key, params clite
 }
 
 func (v *connectorVerbs) textIn(lang i18n.Language, key clitext.Key, params clitext.Params) string {
-	return v.messages.For(lang).Text(key, params)
+	return v.hosts.For(lang).Text(key, params)
 }
 
 func (v *connectorVerbs) pluginText(lang i18n.Language) func(key string, params map[string]any) string {
-	translator := v.messages.For(lang)
+	translator := v.hosts.For(lang)
 	return func(key string, params map[string]any) string {
 		return translator.Text(clitext.ExternalKey(key), params)
 	}
@@ -378,10 +378,10 @@ func (v *connectorVerbs) runFailure(ctx context.Context, caller connectors.Calle
 func (v *connectorVerbs) localizedFailure(ctx context.Context, err error) error {
 	lang := i18n.Resolve(v.language(ctx))
 	if journal, journaled := errors.AsType[*connectors.JournalError](err); journaled {
-		return v.messages.CausedFailure(lang, journal.Cause, journal.Key(), nil)
+		return v.hosts.CausedFailure(lang, journal.Cause, journal.Key(), nil)
 	}
 	if stalled, found := errors.AsType[*connectors.ForgetStalledError](err); found {
-		failure := v.messages.CausedFailure(lang, stalled.Cause, clitext.HostFaultConnectorForgetStalled, nil)
+		failure := v.hosts.CausedFailure(lang, stalled.Cause, clitext.HostFaultConnectorForgetStalled, nil)
 		return localizedHostError{text: failure.Error(), cause: err}
 	}
 	var keyed localized.Keyed
@@ -390,10 +390,10 @@ func (v *connectorVerbs) localizedFailure(ctx context.Context, err error) error 
 	}
 	key := keyed.MessageKey()
 	params := keyed.MessageParams()
-	if _, textErr := v.messages.Text(lang, key, params); textErr != nil {
+	if _, textErr := v.hosts.Text(lang, key, params); textErr != nil {
 		return err
 	}
-	return v.messages.Failure(lang, err, key, params)
+	return v.hosts.Failure(lang, err, key, params)
 }
 
 func (v *connectorVerbs) tellReconnect(ctx context.Context, session, instance string) {
@@ -524,7 +524,7 @@ func (v *connectorVerbs) logText(lang i18n.Language, log connectors.Log) string 
 	lines := make([]string, 0, len(log.Entries)+1)
 	for index := range log.Entries {
 		entry := &log.Entries[index]
-		line := journalLine(entry, v.messages.For(lang))
+		line := journalLine(entry, v.hosts.For(lang))
 		if entry.Suppressed > 0 {
 			line += "  " + v.textIn(lang, clitext.HostConnectorLogSuppressed, clitext.Params{clitext.ParamCount: entry.Suppressed})
 		}

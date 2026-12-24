@@ -362,10 +362,10 @@ func TestASendThroughTheGatewayPathIsRoutedToTheChild(t *testing.T) {
 
 func wireRoutedTable(t *testing.T, h *hub) (*sessionDriver, *sessionDriver) {
 	t.Helper()
-	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
+	table := newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	table.routes = h.routeMention
-	lead := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
-	worker := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
+	lead := newSessionDriver(clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
+	worker := newSessionDriver(clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
 	lead.sessions, worker.sessions = table, table
 	table.register("lead", lead)
 	table.register("worker", worker)
@@ -408,7 +408,7 @@ func TestAnAmbiguousAtNameIsWrittenInFrenchForAFrenchCaller(t *testing.T) {
 	if err == nil {
 		t.Fatal("an ambiguous @name was not refused")
 	}
-	text := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, err).Error()
+	text := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
 	if !strings.Contains(text, "désigne plusieurs sessions") || !strings.Contains(text, `"worker"`) {
 		t.Fatalf("refusal %q, want the French text naming the matching sessions", text)
 	}

@@ -59,7 +59,7 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() {
-		ended <- RunHub(ctx, clitext.NewMessages(), clitext.NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: layout, Warnings: io.Discard})
+		ended <- RunHub(ctx, clitext.NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: layout, Warnings: io.Discard})
 	}()
 	defer func() {
 		cancel()

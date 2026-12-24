@@ -69,29 +69,28 @@ func telemetryDisabledText(messages *clitext.Messages, lang i18n.Language, err e
 // health/liveness. gws are the gateway sets the daemon owns (built from the
 // registry by the caller). Command dispatch no longer runs here.
 // Session/service commands run through the operator CLI (see NewRegistry).
-func RunHub(ctx context.Context, cliMessages *clitext.Messages, hostMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options) error {
-	messages := hostMessages
+func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options) error {
 	clock, tick, settingsErr := schedulerSettings(messages)
 	if settingsErr != nil {
 		closeGateways(ctx, closers, operatorLogger(options.Warnings))
-		return localizeHostError(messages, cliMessages, options.operatorLanguage(), settingsErr)
+		return LocalizeError(messages, options.operatorLanguage(), settingsErr)
 	}
-	serveErr := serveHub(ctx, messages, cliMessages, gws, closers, options, clock, tick)
-	return localizeServeError(messages, cliMessages, options.operatorLanguage(), serveErr)
+	serveErr := serveHub(ctx, messages, gws, closers, options, clock, tick)
+	return localizeServeError(messages, options.operatorLanguage(), serveErr)
 }
 
-func localizeServeError(messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, serveErr error) error {
-	if text, ok := storedInstanceText(cliMessages, lang, serveErr); ok {
+func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr error) error {
+	if text, ok := storedInstanceText(messages, lang, serveErr); ok {
 		return localizedHostError{text: text, cause: serveErr}
 	}
 	if settings, ok := errors.AsType[compactorSettingsError](serveErr); ok {
-		return localizeCompactorSettings(messages, cliMessages, lang, settings)
+		return localizeCompactorSettings(messages, lang, settings)
 	}
-	return localizeHostError(messages, cliMessages, lang, serveErr)
+	return LocalizeError(messages, lang, serveErr)
 }
 
-func localizeCompactorSettings(messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, settings compactorSettingsError) error {
-	notice := cli.Localize(cliMessages, settings, lang).Error()
+func localizeCompactorSettings(messages *clitext.Messages, lang i18n.Language, settings compactorSettingsError) error {
+	notice := cli.Localize(messages, settings, lang).Error()
 	text := messages.CausedText(lang, localized.CauseError(notice), clitext.CompactionStackNamed, map[string]any{clitext.ParamName: settings.stage})
 	return localizedHostError{text: text, cause: settings}
 }
@@ -190,7 +189,7 @@ func loadHubKeys(ctx context.Context, messages *clitext.Messages, cfg config.Con
 	return loaded, nil
 }
 
-func serveHub(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
+func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers []contracts.Gateway, options Options, clock func() time.Time, tick time.Duration) error {
 	base := operatorLogger(options.Warnings)
 	defer closeGateways(ctx, closers, base)
 	tailnet := tailscale.Client{Socket: tailscale.DefaultSocket}
@@ -207,7 +206,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, cliMessages *clit
 
 	options = options.withDefaultGateways(gws)
 	options.sshVersion = runner.NewSSHVersion()
-	announcer := stateAnnouncer{cliMessages: cliMessages, lang: options.operatorLanguage(), log: log, out: options.Warnings}
+	announcer := stateAnnouncer{messages: messages, lang: options.operatorLanguage(), log: log, out: options.Warnings}
 	cfg, contextDelta, stablePrefix := settings.cfg, settings.contextDelta, settings.stablePrefix
 	store, err := loadHubState(options, log)
 	if err != nil {
@@ -237,9 +236,9 @@ func serveHub(ctx context.Context, messages *clitext.Messages, cliMessages *clit
 	partDir := filepath.Dir(options.StatePath)
 	sup := newHubSupervisor(ctx, self, options.Runtime, options.sshVersion, base, monitor, partDir, options.StatePath)
 
-	reg := newRegistry(cliMessages)
+	reg := newRegistry(messages)
 	approvals := newApprovalTable(options.Warnings, reg).withRules(store).withLedger(store).withNotifications(store).withMessages(messages, options.languageSource())
-	sessions, err := sessionTableAfterRestart(messages, cliMessages, options.languageSource(), store)
+	sessions, err := sessionTableAfterRestart(messages, options.languageSource(), store)
 	if err != nil {
 		return err
 	}
@@ -329,7 +328,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, cliMessages *clit
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
-	runningHub.hosts = newHostPlacer(messages, sessions.cliMessages, options.languageSource(), options.Warnings, store, options.Runtime, options.sshVersion, instID, nil, func() string { return sourceVersionOf(ctx, store) }, options.workspaces)
+	runningHub.hosts = newHostPlacer(messages, options.languageSource(), options.Warnings, store, options.Runtime, options.sshVersion, instID, nil, func() string { return sourceVersionOf(ctx, store) }, options.workspaces)
 	runningHub.models = options.Models
 	runningHub.seedBackend = boundSeedBackend(messages, store, connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: deps.connectors.familyNames()}, keys, runningHub.models, options.usage.limits, sessions, deps.handler.MCPKeeper())
 	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)
@@ -380,7 +379,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, cliMessages *clit
 	}()
 	deps.schedSlot.sched = intake.sched
 	intake.startScheduler(ctx)
-	prWatcher := newSessionPRWatcher(sessions.cliMessages, options.languageSource(), store, forgeRepositoryGate(options.StatePath, store), openForgeSession, sessions.notices, sessions.reviewLoopFor(), sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) }, sessions.prSightings)
+	prWatcher := newSessionPRWatcher(sessions.messages, options.languageSource(), store, forgeRepositoryGate(options.StatePath, store), openForgeSession, sessions.notices, sessions.reviewLoopFor(), sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) }, sessions.prSightings)
 	prWatchStopped := make(chan struct{})
 	go func() {
 		defer close(prWatchStopped)

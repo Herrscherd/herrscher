@@ -108,7 +108,7 @@ func TestUnjoinedBridgeClosesMemoryOnlyWhenItEnds(t *testing.T) {
 		return seedBackend{reply: "réponse"}, nil
 	}
 	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
-	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), backend: backend, joinGrace: oneShotTestGrace}
+	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, joinGrace: oneShotTestGrace}
 
 	type outcome struct {
 		reply string
@@ -178,12 +178,11 @@ func TestOneShotSeedClosesMemoryOnlyWhenTheBridgeEnds(t *testing.T) {
 	}
 	opened := registerSeedPlugins(t, mem, orch)
 	runtime := oneShotSeedRuntime{
-		desk:        seedDesk(t),
-		persists:    newPersistWrites(),
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
-		backend:     backend,
-		joinGrace:   oneShotTestGrace,
+		desk:      seedDesk(t),
+		persists:  newPersistWrites(),
+		messages:  clitext.NewMessages(),
+		backend:   backend,
+		joinGrace: oneShotTestGrace,
 	}
 
 	returned := make(chan error, 1)
@@ -233,9 +232,8 @@ func TestOneShotSeedWithoutDeskOpensNothing(t *testing.T) {
 	}
 	opened := registerSeedPlugins(t, newCloseGuardMemory(), nil)
 	runtime := oneShotSeedRuntime{
-		persists:    newPersistWrites(),
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
+		persists: newPersistWrites(),
+		messages: clitext.NewMessages(),
 	}
 	_, err := runOneShotSeedIDWithRuntime(t.Context(), store, "solo", "tâche", newTurnID(), runtime)
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
@@ -248,7 +246,7 @@ func TestOneShotSeedWithoutDeskOpensNothing(t *testing.T) {
 
 func TestRefusedSeedClosesMemoryHandedToIt(t *testing.T) {
 	mem := newCloseGuardMemory()
-	runtime := oneShotSeedRuntime{persists: newPersistWrites(), messages: clitext.NewMessages(), cliMessages: clitext.NewMessages()}
+	runtime := oneShotSeedRuntime{persists: newPersistWrites(), messages: clitext.NewMessages()}
 	_, err := runOneShotSeedWithIDRuntime(t.Context(), state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime, mem)
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
 		t.Fatalf("err = %v, want %v", err, errSeedWithoutApprovalDesk)
@@ -266,16 +264,15 @@ func TestLocalOneShotReportsAFailedLedgerWrite(t *testing.T) {
 	var warnings bytes.Buffer
 	messages := clitext.NewMessages()
 	runtime := oneShotSeedRuntime{
-		localRun:    true,
-		desk:        seedDesk(t),
-		persists:    newPersistWrites(),
-		messages:    messages,
-		cliMessages: clitext.NewMessages(),
-		warnings:    &warnings,
+		localRun: true,
+		desk:     seedDesk(t),
+		persists: newPersistWrites(),
+		messages: messages,
+		warnings: &warnings,
 	}
 	ledger := localUsageLedger(partDir, state.NewState(filepath.Join(t.TempDir(), "state.json")), messages, &warnings, discardLogger())
 	runtime.recordUsage = ledger.oneShotRecorder(runtime)
-	driver := &sessionDriver{messages: messages, cliMessages: runtime.cliMessages, persists: runtime.persists}
+	driver := &sessionDriver{messages: messages, persists: runtime.persists}
 	gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "solo"}, runtime)
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 3, Out: 2}})
 	gate.shut()

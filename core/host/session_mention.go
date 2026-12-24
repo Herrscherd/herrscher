@@ -138,7 +138,7 @@ func (d *sessionDriver) ackMention(ctx context.Context, child string) {
 }
 
 func (d *sessionDriver) mentionStatus(err error) contracts.Event {
-	text := localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()
+	text := LocalizeError(d.messages, d.textLanguage()(), err).Error()
 	return contracts.Event{T: eventwire.EventStatus, Text: text}
 }
 

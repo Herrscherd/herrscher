@@ -23,10 +23,10 @@ type connectorHost struct {
 	families map[string]*connectorVerbs
 }
 
-func newConnectorHost(hosts *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, declared []*contracts.Connector) *connectorHost {
+func newConnectorHost(hosts *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, declared []*contracts.Connector) *connectorHost {
 	host := &connectorHost{families: make(map[string]*connectorVerbs, len(declared))}
 	for _, connector := range declared {
-		verbs := newConnectorVerbs(hosts, cliMessages, lang, store, partDir, notices, connector)
+		verbs := newConnectorVerbs(hosts, lang, store, partDir, notices, connector)
 		verbs.bindPeers(declared)
 		host.families[connector.Family()] = verbs
 	}
@@ -139,18 +139,18 @@ func (c *connectorHost) withdrawLeft(ctx context.Context, gateways func() []Deps
 	}
 }
 
-func (o Options) hostedConnectors(families []string, cliMessages *clitext.Messages) []*contracts.Connector {
+func (o Options) hostedConnectors(families []string, messages *clitext.Messages) []*contracts.Connector {
 	reserved := slices.Concat(families, ReservedFamilies())
-	refused := warnRefusedConnector(o.Warnings, cliMessages, o.languageSource())
+	refused := warnRefusedConnector(o.Warnings, messages, o.languageSource())
 	if o.Connectors == nil {
 		return Connectors(o.StatePath, reserved, refused)
 	}
 	return acceptedConnectors(o.Connectors, o.StatePath, reserved, refused)
 }
 
-func warnRefusedConnector(out io.Writer, cliMessages *clitext.Messages, lang languageSource) func(family string, err error) {
+func warnRefusedConnector(out io.Writer, messages *clitext.Messages, lang languageSource) func(family string, err error) {
 	return func(family string, err error) {
-		warnCatalog(out, cliMessages, lang, refusedConnectorKey(err), clitext.Params{clitext.ParamFamily: family})
+		warnCatalog(out, messages, lang, refusedConnectorKey(err), clitext.Params{clitext.ParamFamily: family})
 	}
 }
 

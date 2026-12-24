@@ -67,7 +67,6 @@ func TestTheSeedReportsAMalformedSkillBudgetInTheSessionLanguage(t *testing.T) {
 		desk:            seedDesk(t),
 		persists:        newPersistWrites(),
 		messages:        clitext.NewMessages(),
-		cliMessages:     clitext.NewMessages(),
 		sessionLanguage: french,
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
 			return idleSeedBackend{}, nil
@@ -107,7 +106,6 @@ func TestTheSeedReportsAMenuFloorInTheSessionLanguage(t *testing.T) {
 		desk:            seedDesk(t),
 		persists:        newPersistWrites(),
 		messages:        clitext.NewMessages(),
-		cliMessages:     clitext.NewMessages(),
 		sessionLanguage: french,
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
 			return idleSeedBackend{}, nil

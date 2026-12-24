@@ -50,7 +50,7 @@ func peerAddVerbs(t *testing.T) (*connectorVerbs, context.Context) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "worker"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, peerDeclaringConnector())
+	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, peerDeclaringConnector())
 	return verbs, authz.WithPrincipal(t.Context(), authz.SessionPrincipal("worker"))
 }
 

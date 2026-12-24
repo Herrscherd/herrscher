@@ -31,7 +31,7 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages := clitext.NewMessages()
-	sessions := newSessionTable(messages, clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(messages, nil, nil)
 	models := newModelDiscovery(messages, statePath)
 	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
 	layout := RuntimeLayout{}

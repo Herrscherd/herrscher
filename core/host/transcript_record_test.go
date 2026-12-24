@@ -12,7 +12,7 @@ import (
 
 func TestDriverRecordsTranscript(t *testing.T) {
 	var got []state.TranscriptEntry
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
 
 	obs.LogCleanup(d.recordEntry("user", "", exchange{}, "hello", "hello", 0, turnUsage{}))
@@ -35,7 +35,7 @@ func TestDriverRecordsTranscript(t *testing.T) {
 
 func TestDriverRecordsUserOriginOnTheUserEntry(t *testing.T) {
 	var got []state.TranscriptEntry
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
 
 	obs.LogCleanup(d.recordEntry("user", "passerelle", exchange{}, "bonjour", "bonjour", 0, turnUsage{}))

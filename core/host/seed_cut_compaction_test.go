@@ -117,20 +117,19 @@ func seedWithHistoryStage(backend contracts.Backend, budget time.Duration, emiss
 }
 
 func seedWithStage(stage contracts.Compactor, backend contracts.Backend, budget time.Duration, emissions *seedEmissions) (string, error) {
-	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	policy := compactPolicy(50, "oak")
 	policy.plugins["oak"] = stage
 	policy.historyEditors[backendfixture.Kind] = true
 	policy.limits = contextwindow.NewLimits("1000", nil)
 	table.compaction = policy
 	runtime := oneShotSeedRuntime{
-		desk:        stubSeedDesk(),
-		persists:    newPersistWrites(),
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
-		timeout:     budget,
-		sessions:    table,
-		publish:     emissions.record,
+		desk:     stubSeedDesk(),
+		persists: newPersistWrites(),
+		messages: clitext.NewMessages(),
+		timeout:  budget,
+		sessions: table,
+		publish:  emissions.record,
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
 			return backend, nil
 		},

@@ -109,7 +109,7 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 	provisioned := provisionE2EHost(ctx, t, st, target, src)
 	initE2EProject(t, local)
 
-	p := newHostPlacer(clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, noMultiplexingLayout(), runner.NewSSHVersion(), "e2e", nil, func() string { return service.SourceVersion(ctx, src) }, agent.Workspaces{})
+	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, noMultiplexingLayout(), runner.NewSSHVersion(), "e2e", nil, func() string { return service.SourceVersion(ctx, src) }, agent.Workspaces{})
 	repo := provisioned.Workspace + "/app"
 	t.Cleanup(func() {
 		_, rmErr := capture(context.Background(), runnerForTest(t, provisioned), "rm", "-rf", repo)
@@ -144,7 +144,7 @@ func e2eHost(ctx context.Context, t *testing.T, target, workspace string) state.
 func provisionE2EHost(ctx context.Context, t *testing.T, st *state.State, target, src string) state.Host {
 	t.Helper()
 	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, clitext.NewMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
+	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -322,7 +322,7 @@ func TestE2ERemoteCommandSocketForward(t *testing.T) {
 	layout := testRuntime(t)
 
 	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, clitext.NewMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
+	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -362,7 +362,7 @@ func TestE2ETwoSessionsReachTheDaemonAtOnce(t *testing.T) {
 	layout := testRuntime(t)
 
 	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, clitext.NewMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
+	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -409,7 +409,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	layout := testRuntime(t)
 
 	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, clitext.NewMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
+	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}

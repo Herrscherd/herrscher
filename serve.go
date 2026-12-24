@@ -30,10 +30,10 @@ func withCompactionConfig(opts *host.Options, cfg config.Config) {
 	opts.ContextLimits = cfg.ContextLimits
 }
 
-type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string, cfg config.Config, langs language.Languages) error
+type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string, cfg config.Config, langs language.Languages) error
 
-func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string, serve serveFunc) error {
-	cfg, err := host.LoadConfig(hostMessages, scanFlag(args, "config", config.DefaultPath()))
+func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string, serve serveFunc) error {
+	cfg, err := host.LoadConfig(messages, scanFlag(args, "config", config.DefaultPath()))
 	if err != nil {
 		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
@@ -41,11 +41,11 @@ func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 	if err != nil {
 		return err
 	}
-	return serve(ctx, layout, messages, hostMessages, args, cfg, langs)
+	return serve(ctx, layout, messages, args, cfg, langs)
 }
 
-func serveDaemon(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string, cfg config.Config, langs language.Languages) error {
-	return serveWith(ctx, layout, messages, hostMessages, args, cfg, langs)
+func serveDaemon(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string, cfg config.Config, langs language.Languages) error {
+	return serveWith(ctx, layout, messages, args, cfg, langs)
 }
 
 func serveLanguages(log *slog.Logger, cfg config.Config, args []string) (language.Languages, error) {
@@ -74,7 +74,7 @@ func homeRef(cfg config.Config) *host.HomeRef {
 	return &host.HomeRef{ID: cfg.Home.ID, Type: cfg.Home.Type}
 }
 
-func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string, cfg config.Config, langs language.Languages) error {
+func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string, cfg config.Config, langs language.Languages) error {
 	usage, err := serveFlagUsageIn(messages, langs.Operator)
 	if err != nil {
 		return err
@@ -92,16 +92,16 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 			return loadErr
 		}
 	}
-	defaultCmd, err := defaultCommand(messages, hostMessages, langs.Operator, *parsed.cmd)
+	defaultCmd, err := defaultCommand(messages, langs.Operator, *parsed.cmd)
 	if err != nil {
 		return err
 	}
-	models := host.ModelDiscoveryFor(hostMessages, *parsed.state)
+	models := host.ModelDiscoveryFor(messages, *parsed.state)
 	instance := host.FirstIDSetting(host.IDSetting{Value: *parsed.instance, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
 	home := homeRef(cfg)
 
-	unlock, err := host.LockState(hostMessages, *parsed.state)
+	unlock, err := host.LockState(messages, *parsed.state)
 	if err != nil {
 		return host.LocalizeError(messages, langs.Operator, err)
 	}
@@ -151,7 +151,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 			slog.Error("restore stderr", "err", restoreErr)
 		}
 	}()
-	return runHub(ctx, messages, hostMessages, started.gws, started.closers, opts)
+	return runHub(ctx, messages, started.gws, started.closers, opts)
 }
 
 type gatewayStatus interface {
@@ -245,8 +245,8 @@ func hubGateways(hub *host.GatewayHub) []host.Deps {
 	return sets
 }
 
-func runHub(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, gws []host.Deps, closers []contracts.Gateway, opts host.Options) error {
-	return host.RunHub(ctx, messages, hostMessages, gws, closers, opts)
+func runHub(ctx context.Context, messages *clitext.Messages, gws []host.Deps, closers []contracts.Gateway, opts host.Options) error {
+	return host.RunHub(ctx, messages, gws, closers, opts)
 }
 
 func bindGateways(sets []host.Deps) ([]host.Deps, []contracts.Gateway, []host.ContributedFamily, error) {
@@ -261,8 +261,8 @@ func bindGateways(sets []host.Deps) ([]host.Deps, []contracts.Gateway, []host.Co
 	return gws, closers, families, refusals
 }
 
-func loadOperator(messages *clitext.Messages, hostMessages *clitext.Messages) (config.Config, language.Languages, error) {
-	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
+func loadOperator(messages *clitext.Messages) (config.Config, language.Languages, error) {
+	cfg, err := host.LoadConfig(messages, config.DefaultPath())
 	if err != nil {
 		return config.Config{}, language.Languages{}, host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
@@ -270,7 +270,7 @@ func loadOperator(messages *clitext.Messages, hostMessages *clitext.Messages) (c
 	return cfg, langs, err
 }
 
-func defaultCommand(messages *clitext.Messages, hostMessages *clitext.Messages, lang i18n.Language, configured string) (string, error) {
+func defaultCommand(messages *clitext.Messages, lang i18n.Language, configured string) (string, error) {
 	command, err := host.DefaultCommand(configured, host.PreferredBackend(os.Getenv), contracts.Default.Backends())
 	if err != nil {
 		return "", host.LocalizeError(messages, lang, err)
@@ -278,8 +278,8 @@ func defaultCommand(messages *clitext.Messages, hostMessages *clitext.Messages, 
 	return command, nil
 }
 
-func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, cfg config.Config, lang i18n.Language, ownsState bool) (*cli.Registry, error) {
-	defaultCmd, err := defaultCommand(messages, hostMessages, lang, cfg.Cmd)
+func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, cfg config.Config, lang i18n.Language, ownsState bool) (*cli.Registry, error) {
+	defaultCmd, err := defaultCommand(messages, lang, cfg.Cmd)
 	if err != nil {
 		return nil, err
 	}
@@ -301,15 +301,15 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 		Language:   lang,
 	}
 	withCompactionConfig(&opts, cfg)
-	return host.NewRegistry(ctx, messages, hostMessages, built.sets, opts)
+	return host.NewRegistry(ctx, messages, built.sets, opts)
 }
 
-func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, verb string, args []string) error {
-	cfg, langs, err := loadOperator(messages, hostMessages)
+func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, verb string, args []string) error {
+	cfg, langs, err := loadOperator(messages)
 	if err != nil {
 		return err
 	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, false)
+	reg, err := newOperatorRegistry(ctx, layout, messages, cfg, langs.Client, false)
 	if err != nil {
 		return err
 	}
@@ -349,29 +349,29 @@ type verbDispatcher interface {
 	WantsJSON([]string) bool
 }
 
-func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, task task) error {
+func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, task task) error {
 	name := sessionNameFor(task.Text)
-	cfg, langs, err := loadOperator(messages, hostMessages)
+	cfg, langs, err := loadOperator(messages)
 	if err != nil {
 		return err
 	}
-	reg, err := newPromptRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client)
+	reg, err := newPromptRegistry(ctx, layout, messages, cfg, langs.Client)
 	if err != nil {
 		return err
 	}
 	return runPromptWith(host.WithLocalOperator(ctx), messages, reg, name, task.Text, langs.Client, os.Stdout, os.Stderr)
 }
 
-func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
-	unlock, lockErr := host.LockState(hostMessages, host.DefaultStatePath())
+func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
+	unlock, lockErr := host.LockState(messages, host.DefaultStatePath())
 	if lockErr != nil && !host.IsStateLockHeld(lockErr) {
 		return nil, host.LocalizeError(messages, lang, lockErr)
 	}
 	if lockErr != nil {
-		return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, false)
+		return newOperatorRegistry(ctx, layout, messages, cfg, lang, false)
 	}
 	defer unlock()
-	return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, true)
+	return newOperatorRegistry(ctx, layout, messages, cfg, lang, true)
 }
 
 func createTaskSession(ctx context.Context, name string) []string {
@@ -413,14 +413,14 @@ func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher v
 
 const forwardTimeout = 60 * time.Second
 
-func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, hostMessages *clitext.Messages, argv []string) (string, bool, error) {
-	return forwardWithin(ctx, forwardTimeout, layout, hostMessages, argv)
+func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, argv []string) (string, bool, error) {
+	return forwardWithin(ctx, forwardTimeout, layout, messages, argv)
 }
 
-func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, hostMessages *clitext.Messages, argv []string) (string, bool, error) {
+func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, messages *clitext.Messages, argv []string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return host.ForwardToDaemon(ctx, hostMessages, layout, host.DefaultStatePath(), configuredInstanceID(), argv)
+	return host.ForwardToDaemon(ctx, messages, layout, host.DefaultStatePath(), configuredInstanceID(), argv)
 }
 
 func configuredInstanceID() string {

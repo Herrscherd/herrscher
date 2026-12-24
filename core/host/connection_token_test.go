@@ -52,7 +52,7 @@ func tokenSecrets(input string) secretSource {
 func addWithToken(t *testing.T, fx tokenFixture, ref, input string) (string, error) {
 	t.Helper()
 	args := map[string]string{connRefParam: ref, connTokenParam: "true"}
-	return addConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(input), fx.tokens, connectionInput(args))
+	return addConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(input), fx.tokens, connectionInput(args))
 }
 
 func TestTokenIsStoredInTheVaultAndNoProfileFileIsWritten(t *testing.T) {
@@ -100,7 +100,7 @@ func TestTokenIsAbsentFromTheReplyAndTheList(t *testing.T) {
 		t.Fatalf("reply = %q, must not carry the token", reply)
 	}
 	for _, asJSON := range []bool{false, true} {
-		text, listErr := listConnectionsRendered(t.Context(), clitext.NewMessages(), clitext.NewMessages(), fx.store, fx.catalog, asJSON)
+		text, listErr := listConnectionsRendered(t.Context(), clitext.NewMessages(), fx.store, fx.catalog, asJSON)
 		if listErr != nil {
 			t.Fatal(listErr)
 		}
@@ -272,7 +272,7 @@ func TestEmptyTokenIsRefusedAndNothingIsDeclared(t *testing.T) {
 func TestTokenOptionOffKeepsTheTokenFreeAddition(t *testing.T) {
 	fx := isolateTokenTest(t)
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
-	if _, err := addConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(""), fx.tokens, input); err != nil {
+	if _, err := addConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(""), fx.tokens, input); err != nil {
 		t.Fatal(err)
 	}
 	if _, found, err := fx.tokens.load(WithLocalOperator(t.Context()), "testbackend:work"); err != nil || found {

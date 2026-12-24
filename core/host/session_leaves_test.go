@@ -43,7 +43,7 @@ func runSessionLeaf(t *testing.T, reg *cli.Registry, verb string, input contract
 
 func mountSessionSettingsForTest(t *testing.T, reg *cli.Registry, st *state.State, handler *manager.Handler) {
 	t.Helper()
-	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	commands, err := sessionSettingsCommands(sessions, fixedLanguage(i18n.English), st, handler, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -85,7 +85,7 @@ func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) si
 		t.Fatalf("AddSession: %v", err)
 	}
 	notice := &recordedSignInNotice{announced: make(chan string, 8)}
-	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", []contracts.GatewaySet{}, nil, nil, io.Discard)
 	driver.signIns = newSignInWaits()
 	driver.signInStore = store
 	driver.signInKeeper = testKeeper(t)

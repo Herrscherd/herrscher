@@ -31,7 +31,7 @@ const (
 	sha256Prefix      = "SHA256:"
 )
 
-func trustHost(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, sshVersion *runner.SSHVersion, store *state.State, input contracts.Input) (string, error) {
+func trustHost(ctx context.Context, messages *clitext.Messages, lang languageSource, sshVersion *runner.SSHVersion, store *state.State, input contracts.Input) (string, error) {
 	name := targetHostName(store, input)
 	host, ok := store.FindHost(name)
 	if !ok {
@@ -43,7 +43,7 @@ func trustHost(ctx context.Context, messages *clitext.Messages, cliMessages *cli
 	}
 	given := strings.TrimSpace(input.Get(paramHostKey))
 	if given == "" {
-		return presentedKey(cliMessages, lang(), name, key), nil
+		return presentedKey(messages, lang(), name, key), nil
 	}
 	if checkErr := checkGivenKey(given, key); checkErr != nil {
 		return "", checkErr
@@ -59,7 +59,7 @@ func trustHost(ctx context.Context, messages *clitext.Messages, cliMessages *cli
 	if _, updateErr := store.UpdateHost(name, pinKey(key.Fingerprint, knownHosts)); updateErr != nil {
 		return "", hostLookupError(store, name, "trust", updateErr)
 	}
-	return cliMessages.Text(lang(), clitext.HostKeyTrusted, clitext.Params{clitext.ParamHost: name, clitext.ParamFingerprint: key.Fingerprint})
+	return messages.Text(lang(), clitext.HostKeyTrusted, clitext.Params{clitext.ParamHost: name, clitext.ParamFingerprint: key.Fingerprint})
 }
 
 func pinKey(fingerprint, knownHosts string) func(*state.Host) error {
@@ -86,7 +86,7 @@ func hostLookupError(store *state.State, name, verb string, err error) error {
 	return err
 }
 
-func setHost(cliMessages *clitext.Messages, lang languageSource, store *state.State, input contracts.Input) (string, error) {
+func setHost(messages *clitext.Messages, lang languageSource, store *state.State, input contracts.Input) (string, error) {
 	name := targetHostName(store, input)
 	if _, ok := store.FindHost(name); !ok {
 		return "", unknownHost(store, name, "set")
@@ -97,11 +97,11 @@ func setHost(cliMessages *clitext.Messages, lang languageSource, store *state.St
 	if _, err := store.UpdateHost(name, func(host *state.Host) error { return applySettings(host, input) }); err != nil {
 		return "", hostLookupError(store, name, "set", err)
 	}
-	return cliMessages.Text(lang(), clitext.HostSetDone, clitext.Params{clitext.ParamHost: name})
+	return messages.Text(lang(), clitext.HostSetDone, clitext.Params{clitext.ParamHost: name})
 }
 
-func presentedKey(cliMessages *clitext.Messages, lang i18n.Language, name string, key runner.HostKey) string {
-	text, err := cliMessages.Text(lang, clitext.HostKeyPresented, clitext.Params{clitext.ParamHost: name, clitext.ParamFingerprint: key.Fingerprint})
+func presentedKey(messages *clitext.Messages, lang i18n.Language, name string, key runner.HostKey) string {
+	text, err := messages.Text(lang, clitext.HostKeyPresented, clitext.Params{clitext.ParamHost: name, clitext.ParamFingerprint: key.Fingerprint})
 	if err != nil {
 		return err.Error()
 	}
@@ -268,49 +268,49 @@ func hostKeyStateKey(host state.Host) clitext.Key {
 	}
 }
 
-func hostKeyLine(cliMessages *clitext.Messages, lang i18n.Language, host state.Host, running int) string {
-	keyState, err := cliMessages.Text(lang, hostKeyStateKey(host), nil)
+func hostKeyLine(messages *clitext.Messages, lang i18n.Language, host state.Host, running int) string {
+	keyState, err := messages.Text(lang, hostKeyStateKey(host), nil)
 	if err != nil {
 		return err.Error()
 	}
-	sessions, err := sessionsText(cliMessages, lang, host, running)
+	sessions, err := sessionsText(messages, lang, host, running)
 	if err != nil {
 		return err.Error()
 	}
-	load, err := loadText(cliMessages, lang, host)
+	load, err := loadText(messages, lang, host)
 	if err != nil {
 		return err.Error()
 	}
-	text, err := cliMessages.Text(lang, clitext.HostListDetail, clitext.Params{clitext.ParamKey: keyState, clitext.ParamSessions: sessions, clitext.ParamLoad: load})
+	text, err := messages.Text(lang, clitext.HostListDetail, clitext.Params{clitext.ParamKey: keyState, clitext.ParamSessions: sessions, clitext.ParamLoad: load})
 	if err != nil {
 		return err.Error()
 	}
 	return text
 }
 
-func sessionsText(cliMessages *clitext.Messages, lang i18n.Language, host state.Host, running int) (string, error) {
+func sessionsText(messages *clitext.Messages, lang i18n.Language, host state.Host, running int) (string, error) {
 	maxText := strconv.Itoa(host.MaxSessions)
 	if host.MaxSessions == 0 {
-		text, err := cliMessages.Text(lang, clitext.HostSessionsUnlimited, nil)
+		text, err := messages.Text(lang, clitext.HostSessionsUnlimited, nil)
 		if err != nil {
 			return "", err
 		}
 		maxText = text
 	}
-	return cliMessages.Text(lang, clitext.HostSessionsLine, clitext.Params{clitext.ParamSessions: running, clitext.ParamMax: maxText})
+	return messages.Text(lang, clitext.HostSessionsLine, clitext.Params{clitext.ParamSessions: running, clitext.ParamMax: maxText})
 }
 
-func resourcesText(cliMessages *clitext.Messages, lang i18n.Language, cores int, memoryBytes uint64) string {
+func resourcesText(messages *clitext.Messages, lang i18n.Language, cores int, memoryBytes uint64) string {
 	if cores == 0 {
-		return textOrError(cliMessages.Text(lang, clitext.HostResourcesUnknown, nil))
+		return textOrError(messages.Text(lang, clitext.HostResourcesUnknown, nil))
 	}
 	params := clitext.Params{clitext.ParamCores: strconv.Itoa(cores), clitext.ParamMemory: fmt.Sprintf("%.1f", float64(memoryBytes)/bytesPerGiB)}
-	return textOrError(cliMessages.Text(lang, clitext.HostResourcesLine, params))
+	return textOrError(messages.Text(lang, clitext.HostResourcesLine, params))
 }
 
-func loadText(cliMessages *clitext.Messages, lang i18n.Language, host state.Host) (string, error) {
+func loadText(messages *clitext.Messages, lang i18n.Language, host state.Host) (string, error) {
 	if host.Load == nil {
-		return cliMessages.Text(lang, clitext.HostLoadUnknown, nil)
+		return messages.Text(lang, clitext.HostLoadUnknown, nil)
 	}
-	return cliMessages.Text(lang, clitext.HostLoadLine, clitext.Params{clitext.ParamLoad: fmt.Sprintf("%.2f", *host.Load)})
+	return messages.Text(lang, clitext.HostLoadLine, clitext.Params{clitext.ParamLoad: fmt.Sprintf("%.2f", *host.Load)})
 }

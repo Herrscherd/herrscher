@@ -307,9 +307,6 @@ linters:
       - path: ^core/clitext/clitext\.go$
         linters: [gochecknoglobals]
         text: "^(hostCatalog|pluginCatalogMemo|sharedDeclaredKeys) is a global"
-      - path: ^core/host/messages\.go$
-        linters: [gochecknoglobals]
-        text: "^embeddedHostCatalog is a global"
       - path: ^core/bridge/log.go$
         linters: [gochecknoglobals]
         text: "^logger is a global"

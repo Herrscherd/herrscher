@@ -10,12 +10,11 @@ import (
 )
 
 func TestSeedTranscriptWriteErrorReachesTheTurn(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "main", nil, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "main", nil, nil, nil, io.Discard)
 	runtime := oneShotSeedRuntime{
-		persists:    newPersistWrites(),
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
-		record:      func(string, state.TranscriptEntry) error { return errTraceRefused },
+		persists: newPersistWrites(),
+		messages: clitext.NewMessages(),
+		record:   func(string, state.TranscriptEntry) error { return errTraceRefused },
 	}
 	attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "main"}, runtime)
 

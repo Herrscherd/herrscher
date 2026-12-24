@@ -90,7 +90,7 @@ func TestTheRefusedNoticeNamesOnlyTheVerbAndItsCause(t *testing.T) {
 	for _, tc := range refusedNoticeCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			approvals := frenchApprovalTable()
-			sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 			notice := selfToolsRefusedNotice(approvals, tc.cause(t, approvals, sessions), refusedVerb)
 			assertRefusedNotice(t, notice, tc.want)
 		})
@@ -99,7 +99,7 @@ func TestTheRefusedNoticeNamesOnlyTheVerbAndItsCause(t *testing.T) {
 
 func TestTheAgentStillGetsTheFullReasonWithItsSubject(t *testing.T) {
 	approvals := frenchApprovalTable()
-	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	subject := "sudo " + refusedSecret
 	pol := approval.Policy{{Decision: approval.Deny, Tool: "Bash", Pattern: "sudo*"}}
 	decision, cause := decideApproval(context.Background(), approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: subject}, pol, approval.ModeAsk, time.Minute, 0)

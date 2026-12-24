@@ -40,7 +40,7 @@ var (
 	errConnectionMoveRight = localized.NewSentinel(clitext.HostFaultConnectionMove, "herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one")
 )
 
-func createOrg(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
+func createOrg(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
 	name, err := orgNameOf(messages, in)
 	if err != nil {
 		return "", err
@@ -52,15 +52,15 @@ func createOrg(ctx context.Context, messages *clitext.Messages, cliMessages *cli
 	if err := store.CreateOrg(name, person); err != nil {
 		return "", orgStoreError(messages, err, name, person)
 	}
-	return cliMessages.For(lang).Text(clitext.HostOrgCreated, clitext.Params{clitext.ParamName: name}), nil
+	return messages.For(lang).Text(clitext.HostOrgCreated, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func inviteToOrg(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+func inviteToOrg(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
 	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return "", err
 	}
-	role, err := orgRoleOf(cliMessages, input.Get(orgRoleParam))
+	role, err := orgRoleOf(messages, input.Get(orgRoleParam))
 	if err != nil {
 		return "", err
 	}
@@ -80,7 +80,7 @@ func inviteToOrg(ctx context.Context, messages *clitext.Messages, cliMessages *c
 	if err := store.IssueInvite(name, role, person, state.InviteDigest(token), expires, now); err != nil {
 		return "", orgStoreError(messages, err, name, person)
 	}
-	reply := cliMessages.For(lang)
+	reply := messages.For(lang)
 	return reply.Text(clitext.HostOrgInvited, clitext.Params{
 		clitext.ParamName:    name,
 		clitext.ParamRole:    string(role),
@@ -89,7 +89,7 @@ func inviteToOrg(ctx context.Context, messages *clitext.Messages, cliMessages *c
 	}) + "\n" + reply.Text(clitext.ProjectInviteWarning, nil), nil
 }
 
-func joinOrg(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
+func joinOrg(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
 	token := strings.TrimSpace(firstOperand(in))
 	if token == "" {
 		return "", messages.CausedFailure(i18n.English, errOrgOperand, clitext.OrgTokenMissing, nil)
@@ -102,10 +102,10 @@ func joinOrg(ctx context.Context, messages *clitext.Messages, cliMessages *clite
 	if err != nil {
 		return "", orgStoreError(messages, err, "", person)
 	}
-	return cliMessages.For(lang).Text(clitext.HostOrgJoined, clitext.Params{clitext.ParamName: org.Name, clitext.ParamRole: string(role)}), nil
+	return messages.For(lang).Text(clitext.HostOrgJoined, clitext.Params{clitext.ParamName: org.Name, clitext.ParamRole: string(role)}), nil
 }
 
-func listOrgMembers(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (contracts.Result, error) {
+func listOrgMembers(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (contracts.Result, error) {
 	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -121,13 +121,13 @@ func listOrgMembers(ctx context.Context, messages *clitext.Messages, cliMessages
 	return cli.Rendered(org.Members, func(*clitext.Messages, i18n.Language) (string, error) {
 		rows := make([]string, 0, len(org.Members))
 		for _, member := range org.Members {
-			rows = append(rows, cliMessages.For(lang).Text(clitext.HostOrgMemberRow, clitext.Params{clitext.ParamPerson: member.Person, clitext.ParamRole: string(member.Role)}))
+			rows = append(rows, messages.For(lang).Text(clitext.HostOrgMemberRow, clitext.Params{clitext.ParamPerson: member.Person, clitext.ParamRole: string(member.Role)}))
 		}
 		return strings.Join(rows, "\n"), nil
 	}), nil
 }
 
-func leaveOrg(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
+func leaveOrg(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
 	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return "", err
@@ -140,10 +140,10 @@ func leaveOrg(ctx context.Context, messages *clitext.Messages, cliMessages *clit
 		return "", orgStoreError(messages, err, name, person)
 	}
 	revokeOrgLeases(relay, store, name, person)
-	return cliMessages.For(lang).Text(clitext.HostOrgLeft, clitext.Params{clitext.ParamName: name}), nil
+	return messages.For(lang).Text(clitext.HostOrgLeft, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func removeOrgMember(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
+func removeOrgMember(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
 	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return "", err
@@ -163,7 +163,7 @@ func removeOrgMember(ctx context.Context, messages *clitext.Messages, cliMessage
 		return "", orgStoreError(messages, removeErr, name, member)
 	}
 	revokeOrgLeases(relay, store, name, member)
-	return cliMessages.For(lang).Text(clitext.HostOrgMemberRemoved, clitext.Params{clitext.ParamName: name, clitext.ParamPerson: member}), nil
+	return messages.For(lang).Text(clitext.HostOrgMemberRemoved, clitext.Params{clitext.ParamName: name, clitext.ParamPerson: member}), nil
 }
 
 func orgMemberOperand(input contracts.Input) (string, error) {
@@ -194,7 +194,7 @@ func requireMove(ctx context.Context, store *state.State, connID string) error {
 	return nil
 }
 
-func moveConnection(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
+func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
 	connID, err := connectionOperands(input)
 	if err != nil {
 		return "", err
@@ -220,7 +220,7 @@ func moveConnection(ctx context.Context, messages *clitext.Messages, cliMessages
 		return "", connectionStoreError(messages, err, connID)
 	}
 	relay.revokeConnection(connID)
-	return cliMessages.For(lang).Text(clitext.HostConnectionMoved, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: state.OrgOwner(org)}), nil
+	return messages.For(lang).Text(clitext.HostConnectionMoved, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: state.OrgOwner(org)}), nil
 }
 
 func orgTargetOf(messages *clitext.Messages, raw string) (string, error) {
@@ -279,7 +279,7 @@ func orgRoleNames() []string {
 	return names
 }
 
-func orgRoleOf(cliMessages *clitext.Messages, raw string) (state.OrgRole, error) {
+func orgRoleOf(messages *clitext.Messages, raw string) (state.OrgRole, error) {
 	word := strings.TrimSpace(raw)
 	if word == "" {
 		return state.OrgRoleMember, nil
@@ -289,7 +289,7 @@ func orgRoleOf(cliMessages *clitext.Messages, raw string) (state.OrgRole, error)
 			return entry.role, nil
 		}
 	}
-	return "", cliMessages.Failure(i18n.English, errOrgRoleWord, clitext.HostFaultOrgRoleInvalid, clitext.Params{clitext.ParamChoices: clitext.Choices(orgRoleNames())})
+	return "", messages.Failure(i18n.English, errOrgRoleWord, clitext.HostFaultOrgRoleInvalid, clitext.Params{clitext.ParamChoices: clitext.Choices(orgRoleNames())})
 }
 
 func orgStoreError(messages *clitext.Messages, err error, org, person string) error {

@@ -29,7 +29,7 @@ func placerAtVersion(t *testing.T, version string, hosts ...state.Host) (hostPla
 			t.Fatal(err)
 		}
 	}
-	p := newHostPlacer(clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, testRuntime(t), runner.NewSSHVersion(), "inst", nil, func() string { return version }, agent.Workspaces{})
+	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, testRuntime(t), runner.NewSSHVersion(), "inst", nil, func() string { return version }, agent.Workspaces{})
 	p.binaryVerifier = acceptBinary
 	return p, st
 }

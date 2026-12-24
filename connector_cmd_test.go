@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -54,7 +53,7 @@ func TestATypedSignInGetsItsSecretsAndTheHostStoresNone(t *testing.T) {
 	t.Setenv("PROTON_CODE", "246810")
 	fake := connectorstest.New(t, "drive")
 
-	err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), clitext.NewMessages(), fake.Connector(), []string{"pd", "--kind", "typed", "--username", "alice", "--secret-env", "PROTON_PASSWORD", "--code-env", "PROTON_CODE"})
+	err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), fake.Connector(), []string{"pd", "--kind", "typed", "--username", "alice", "--secret-env", "PROTON_PASSWORD", "--code-env", "PROTON_CODE"})
 	if err != nil {
 		t.Fatalf("drive add: %v", err)
 	}
@@ -82,7 +81,7 @@ func TestAKeySecretIsReadFromTheVariableTheOperatorNames(t *testing.T) {
 	t.Setenv("BUCKET_SECRET", "s3cr3t")
 	fake := connectorstest.New(t, "drive")
 
-	if err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), clitext.NewMessages(), fake.Connector(), []string{"bucket", "--kind", "keyed", "--region", "eu", "--secret-env", "BUCKET_SECRET"}); err != nil {
+	if err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), fake.Connector(), []string{"bucket", "--kind", "keyed", "--region", "eu", "--secret-env", "BUCKET_SECRET"}); err != nil {
 		t.Fatalf("drive add: %v", err)
 	}
 	value, err := vaultValue(t, stateDir, "connector.drive.bucket")
@@ -90,10 +89,10 @@ func TestAKeySecretIsReadFromTheVariableTheOperatorNames(t *testing.T) {
 		t.Fatalf("vault entry = %q, %v, want the secret under the instance", value, err)
 	}
 	assertNoFileHolds(t, stateDir, "s3cr3t")
-	if err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), clitext.NewMessages(), fake.Connector(), []string{"other", "--kind", "keyed", "--region", "eu", "--secret-env", "UNSET_SECRET"}); err == nil {
+	if err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), fake.Connector(), []string{"other", "--kind", "keyed", "--region", "eu", "--secret-env", "UNSET_SECRET"}); err == nil {
 		t.Fatal("an add whose variable holds nothing succeeded")
 	}
-	if err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), clitext.NewMessages(), fake.Connector(), []string{"spaced", "--kind", "keyed", "--region", "e u", "--secret-env", "BUCKET_SECRET"}); err == nil {
+	if err := runConnectorAdd(t.Context(), testRuntime(t), testMessages(), fake.Connector(), []string{"spaced", "--kind", "keyed", "--region", "e u", "--secret-env", "BUCKET_SECRET"}); err == nil {
 		t.Fatal("an add with a setting holding a space succeeded")
 	}
 }

@@ -281,7 +281,7 @@ func materializeStaged(t *testing.T, dst string) error {
 		os.Stdin = old
 		obs.LogCleanup(r.Close())
 	}()
-	return RunWorktree(t.Context(), clitext.NewMessages(), clitext.NewMessages(), []string{"materialize", "--worktree", dst})
+	return RunWorktree(t.Context(), clitext.NewMessages(), []string{"materialize", "--worktree", dst})
 }
 
 func readHostFile(t *testing.T, path string) string {

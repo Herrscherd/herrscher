@@ -117,7 +117,7 @@ func lastUsedOf(t *testing.T, st *state.State, connID string) time.Time {
 func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
+	if _, err := addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetDefaultConnection("testbackend:work", backendfixture.Kind, catalog.liveness(clitext.NewMessages())); err != nil {
@@ -171,7 +171,7 @@ func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 	catalog.families = []string{"testforge"}
 	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
 	st := connectionTestState(t)
-	if _, err := defaultConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testforge:perso"})); err != nil {
+	if _, err := defaultConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testforge:perso"})); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "revue", Vendor: backendfixture.Kind}, nil); err != nil {
@@ -185,7 +185,7 @@ func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 	if bound.Connection != "" {
 		t.Fatalf("session connection = %q with only a connector default, want none: no session binds a connector connection", bound.Connection)
 	}
-	if _, err = addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work", connDefaultParam: "true"})); err != nil {
+	if _, err = addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work", connDefaultParam: "true"})); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ = st.FindSession("revue")

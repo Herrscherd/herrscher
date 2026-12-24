@@ -23,7 +23,7 @@ func condenseEnv(t *testing.T) string {
 func runCondenseArgs(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
 	var out, errOut strings.Builder
-	code := RunCondense(context.Background(), clitext.NewMessages(), clitext.NewMessages(), &out, &errOut, args)
+	code := RunCondense(context.Background(), clitext.NewMessages(), &out, &errOut, args)
 	return code, out.String(), errOut.String()
 }
 

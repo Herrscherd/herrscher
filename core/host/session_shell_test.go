@@ -30,7 +30,7 @@ func shellFixture(t *testing.T, mode string) (*state.State, *approvalTable, *ses
 			t.Fatalf("SetSessionApprovals: %v", err)
 		}
 	}
-	return st, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil), dir
+	return st, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), dir
 }
 
 func TestSessionShellRunsInTheSessionDirAndReturnsOutput(t *testing.T) {
@@ -135,7 +135,7 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 		t.Fatal(err)
 	}
 	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	h := authzHubWithApprovals(t, st, approvals)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

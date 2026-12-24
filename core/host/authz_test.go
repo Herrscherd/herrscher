@@ -33,7 +33,7 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTab
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if approvals != nil {
-		if err := mountApproveFamily(reg, clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil), nil); err != nil {
+		if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, newSessionTable(clitext.NewMessages(), nil, nil), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -95,7 +95,7 @@ func testVerbRun(context.Context, contracts.Input) (contracts.Result, error) {
 
 func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	t.Helper()
-	return testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func lifecycleHub(t *testing.T, st *state.State, approvals *approvalTable) *hub {
@@ -104,7 +104,7 @@ func lifecycleHub(t *testing.T, st *state.State, approvals *approvalTable) *hub 
 	t.Cleanup(cancel)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(t.TempDir(), "state.json"), DefaultCmd: "banyan"}
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, approvals, newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, approvals, newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +298,7 @@ func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
 		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-		sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 		h := lifecycleHub(t, st, approvalTab)
 		h.desk = hubDesk(st, approvalTab, sessionTab)
 		results := make(chan error, 1)
@@ -320,7 +320,7 @@ func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testin
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release", Person: "sam"}}, nil)
 		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-		sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 		h := lifecycleHub(t, st, approvalTab)
 		h.desk = hubDesk(st, approvalTab, sessionTab)
 		results := make(chan error, 1)
@@ -417,7 +417,7 @@ func TestDispatchRefusesBeforeReachingTheRegistry(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, "approve"), contracts.RoleOperator, approveRule)); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 	if _, err := h.Dispatch(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"approve", "rule", "allow Bash(*)"}); err == nil {
 		t.Fatal("Dispatch must refuse")
 	}
@@ -450,7 +450,7 @@ func operatorRegistryForTest(t *testing.T) *cli.Registry {
 func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, hostDeps) {
 	t.Helper()
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	dir := t.TempDir()

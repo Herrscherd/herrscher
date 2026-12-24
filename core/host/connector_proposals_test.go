@@ -208,7 +208,7 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 }
 
 func TestProposalVerbsAreGatedByTheirKindOfAccess(t *testing.T) {
-	hosted := newConnectorHost(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{deskOperations(&memoryRemote{})})
+	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{deskOperations(&memoryRemote{})})
 	reg := cli.NewRegistry(clitext.NewMessages())
 	hosted.register(reg)
 	for _, path := range [][]string{{deskFamily, "invite"}, {deskFamily, "keep"}, {deskFamily, "ignore"}, {deskFamily, "proposals"}} {
@@ -302,7 +302,7 @@ func TestAnOperationThatIsProposableCannotRunFromASessionButTheOperatorCan(t *te
 func TestAClaimedProposalCannotBeClaimedTwice(t *testing.T) {
 	rig, _ := newDeskRig(t)
 	id := proposeRevue(t, rig)
-	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), rig.store, rig.partDir, &noticeSlot{}, deskOperations(&memoryRemote{}))
+	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), rig.store, rig.partDir, &noticeSlot{}, deskOperations(&memoryRemote{}))
 	if _, err := verbs.claim(id); err != nil {
 		t.Fatalf("first claim: %v", err)
 	}

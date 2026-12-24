@@ -327,7 +327,7 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	probe := probeHost(t.Context(), clitext.NewMessages(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, run, true, 0)
+	probe := probeHost(t.Context(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, run, true, 0)
 	checked := host
 	if err := probe.apply(&checked); err != nil {
 		t.Fatal(err)
@@ -415,7 +415,7 @@ func TestE2EHostAddProvisionsOverAnSSHURITarget(t *testing.T) {
 	if err := st.SetSource(sourceRoot(t)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addHost(t.Context(), clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, addArgs(target, hostKey)); err != nil {
+	if _, err := addHost(t.Context(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, addArgs(target, hostKey)); err != nil {
 		t.Fatalf("a host that presents the given key must provision: %v", err)
 	}
 	added, ok := st.FindHost("build1")

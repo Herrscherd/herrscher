@@ -206,7 +206,7 @@ func TestMemoryListAsksOnlyForMemoryKindsAndNoLimitOfItsOwn(t *testing.T) {
 }
 
 func listRunnerOf(st *state.State) cli.Runner {
-	return memoryListRun(clitext.NewMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
+	return memoryListRun(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
 }
 
 func TestMemoryListOmitsRecallsWhenTheOrchestratorDoesNotCount(t *testing.T) {

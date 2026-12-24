@@ -21,7 +21,7 @@ import (
 func hostRegistryAt(t *testing.T, st *state.State, layout RuntimeLayout) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountHostFamily(reg, hostFamily{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: layout}); err != nil {
+	if err := mountHostFamily(reg, hostFamily{messages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: layout}); err != nil {
 		t.Fatal(err)
 	}
 	return reg
@@ -56,7 +56,7 @@ func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testi
 	if strings.Contains(listed, "key pinned") || !strings.Contains(listed, "key changed") {
 		t.Fatalf("host list must show the host blocked, not pinned:\n%s", listed)
 	}
-	p := newHostPlacer(clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return "" }, agent.Workspaces{})
+	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return "" }, agent.Workspaces{})
 	p.waitLimit, p.pollInterval = time.Hour, time.Hour
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()

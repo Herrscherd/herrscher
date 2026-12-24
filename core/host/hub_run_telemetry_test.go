@@ -94,7 +94,7 @@ func TestRunHubHonoursTheConfigFileTelemetrySwitch(t *testing.T) {
 	cancel()
 	var logs lockedBuffer
 
-	err := RunHub(ctx, clitext.NewMessages(), clitext.NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Warnings: &logs})
+	err := RunHub(ctx, clitext.NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Warnings: &logs})
 
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("RunHub returned %v, want the cancellation of its run context", err)

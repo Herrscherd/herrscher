@@ -139,10 +139,10 @@ func TestTheErrorOfAMountedScheduleLeafSpeaksTheLanguageOfTheSessionItsParameter
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, clitext.NewMessages(), clitext.NewMessages(), testLanguage(), st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), testLanguage(), st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
-	localizeCommandErrors(clitext.NewMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))
+	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))
 	english, french := projectRolePhrase(t, i18n.English), projectRolePhrase(t, i18n.French)
 	if english == french {
 		t.Fatal("the french and english texts of a project role too low are identical, the test proves nothing")

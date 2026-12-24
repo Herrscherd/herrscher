@@ -31,7 +31,7 @@ type healthOptions struct {
 	pal     termpaint.Palette
 }
 
-func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string) error {
+func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
 	opts, err := healthOptionsFrom(messages, lang, args)
 	if err != nil {
@@ -43,9 +43,9 @@ func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	}
 	statePath := host.DefaultStatePath()
 	if opts.watch {
-		return watchHealth(ctx, layout, messages, hostMessages, statePath, opts, lang)
+		return watchHealth(ctx, layout, messages, statePath, opts, lang)
 	}
-	code, err := checkHealth(ctx, layout, messages, hostMessages, readServedInstance(statePath), opts, lang, os.Stdout)
+	code, err := checkHealth(ctx, layout, messages, readServedInstance(statePath), opts, lang, os.Stdout)
 	if err != nil {
 		return err
 	}
@@ -55,11 +55,11 @@ func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	return nil
 }
 
-func watchHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, statePath string, opts healthOptions, lang i18n.Language) error {
+func watchHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, statePath string, opts healthOptions, lang i18n.Language) error {
 	ticker := time.NewTicker(healthWatchInterval)
 	defer ticker.Stop()
 	return watchServedInstance(ctx, statePath, ticker.C, func(served servedInstance) error {
-		if _, err := checkHealth(ctx, layout, messages, hostMessages, served, opts, lang, os.Stdout); err != nil {
+		if _, err := checkHealth(ctx, layout, messages, served, opts, lang, os.Stdout); err != nil {
 			return err
 		}
 		return writeRefreshed(messages, os.Stdout, lang)
@@ -119,8 +119,8 @@ func daemonDownNotice(messages *clitext.Messages, lang i18n.Language, layout hos
 	return socketText(messages, lang, host.CommandSocketPathIn(layout, served.id))
 }
 
-func checkHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, served servedInstance, opts healthOptions, lang i18n.Language, writer io.Writer) (int, error) {
-	snapshot, err := fetchHealth(ctx, hostMessages, layout, served.id, opts)
+func checkHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, served servedInstance, opts healthOptions, lang i18n.Language, writer io.Writer) (int, error) {
+	snapshot, err := fetchHealth(ctx, messages, layout, served.id, opts)
 	if host.IsDaemonNotRunning(err) {
 		text, textErr := daemonDownNotice(messages, lang, layout, served, daemonDownText)
 		if textErr != nil {
@@ -164,7 +164,7 @@ func writeHealth(writer io.Writer, messages *clitext.Messages, snapshot health.S
 	return snapshot.Table(writer, messages, lang, opts.pal)
 }
 
-func fetchHealth(ctx context.Context, hostMessages *clitext.Messages, layout host.RuntimeLayout, instance string, opts healthOptions) (health.Snapshot, error) {
+func fetchHealth(ctx context.Context, messages *clitext.Messages, layout host.RuntimeLayout, instance string, opts healthOptions) (health.Snapshot, error) {
 	argv := []string{healthVerb}
 	if opts.deep {
 		argv = append(argv, "--"+host.HealthParamDeep)
@@ -175,7 +175,7 @@ func fetchHealth(ctx context.Context, hostMessages *clitext.Messages, layout hos
 	if opts.repo != "" {
 		argv = append(argv, cli.FlagArg(host.HealthParamOrigin, opts.repo)...)
 	}
-	out, err := host.DaemonDispatch(ctx, hostMessages, layout, instance, argv)
+	out, err := host.DaemonDispatch(ctx, messages, layout, instance, argv)
 	if err != nil {
 		return health.Snapshot{}, err
 	}

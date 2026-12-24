@@ -53,7 +53,7 @@ func parkingDriverOn(st *state.State, name string, gate budgetGate) (*sessionDri
 	a := &fanRecorder{}
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 	d.gate = gate
 	d.parkStore = st
 	return d, toBridge, fromBridge
@@ -264,7 +264,7 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Sessions = []state.Session{{Name: "s1", Archived: true}}
-	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.store = st
 	d, _, _ := newParkingDriver(t, &switchGate{})
 	d.name = "s1"
@@ -284,7 +284,7 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 }
 
 func TestTableResumesEveryParkedTurnAfterADayCapChange(t *testing.T) {
-	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	first, _, _ := newNamedParkingDriver(t, "a", &switchGate{})
 	second, _, _ := newNamedParkingDriver(t, "b", &switchGate{})
 	table.register("a", first)

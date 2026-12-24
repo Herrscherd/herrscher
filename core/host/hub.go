@@ -56,10 +56,10 @@ type hub struct {
 	warnings    io.Writer
 	messages    *clitext.Messages
 	log         *slog.Logger
-	cliMessages *clitext.Messages
-	sink        *warningSink
-	hosts       manager.Hosts
-	stopped     <-chan struct{}
+
+	sink    *warningSink
+	hosts   manager.Hosts
+	stopped <-chan struct{}
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
@@ -141,7 +141,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, writes pluginWrites, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
+	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
@@ -175,11 +175,11 @@ func (h *hub) writeStillRunningLine() string {
 }
 
 func (h *hub) operatorCommands() asOperator {
-	return asOperator{disp: h, lang: h.textLanguage(), messages: h.cliMessages}
+	return asOperator{disp: h, lang: h.textLanguage(), messages: h.messages}
 }
 
 func (h *hub) sessionCommands(name string) asSession {
-	return asSession{disp: h, session: name, lang: h.sessionLanguageSource(name), messages: h.cliMessages}
+	return asSession{disp: h, session: name, lang: h.sessionLanguageSource(name), messages: h.messages}
 }
 
 func (h *hub) reportSessionFailure(sess state.Session, stage supervisor.Stage, cause error) {
@@ -315,7 +315,6 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 	return oneShotSeedRuntime{
 		warnings:        h.warnings,
 		messages:        h.messages,
-		cliMessages:     h.cliMessages,
 		sessionLanguage: h.sessionLanguageSource,
 		publish:         h.eventPublisher,
 		backend:         h.seedBackend,

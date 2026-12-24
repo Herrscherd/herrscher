@@ -11,8 +11,8 @@ import (
 
 func TestASettleAfterTheDeadlineIsRefusedWithoutARule(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
-	sessionTab.register("s1", &sessionDriver{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	sessionTab.register("s1", &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
 	p := newTestPendingApproval("s1")
 	p.req = approval.Request{Tool: "Bash", Subject: "git push"}
 	p.deadline = time.Now().Add(-time.Second)

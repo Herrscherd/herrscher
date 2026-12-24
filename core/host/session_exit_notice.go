@@ -24,7 +24,7 @@ func (h *hub) exitNotice(name string, cause error) (contracts.Notice, bool) {
 		return memoryCeilingNotice(name, ceiling), true
 	}
 	lang := h.sessionLanguageSource(name)()
-	detail, err := h.cliMessages.Text(lang, clitext.SessionBridgeExited, clitext.Params{clitext.ParamName: name, clitext.ParamDetail: cause.Error()})
+	detail, err := h.messages.Text(lang, clitext.SessionBridgeExited, clitext.Params{clitext.ParamName: name, clitext.ParamDetail: cause.Error()})
 	if err != nil {
 		slog.Error("session exit notice not rendered", "session", name, "err", err)
 		return contracts.Notice{}, false

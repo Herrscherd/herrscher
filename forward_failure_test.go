@@ -46,7 +46,7 @@ func TestForwardDecodeFr(t *testing.T) {
 	if derr == nil {
 		t.Fatal("want a decode failure from the daemon answer")
 	}
-	line := forwardedFailureLine(testMessages(), clitext.NewMessages(), i18n.French, derr)
+	line := forwardedFailureLine(testMessages(), i18n.French, derr)
 	if !strings.Contains(line, "décodage de la réponse impossible") {
 		t.Fatalf("french line = %q", line)
 	}

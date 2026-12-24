@@ -20,7 +20,7 @@ func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, strin
 	h.openTurnMark("main", "turn-1")
 	sink := h.liveSink(context.Background(), state.Session{Person: state.LocalPersonID, Name: "main"})
 	sink.TurnSettled = nil
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.gate = noBudgetGate{}
 	d.activeTurnID = "turn-1"
 	d.sink = sink

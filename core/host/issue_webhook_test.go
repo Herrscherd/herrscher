@@ -143,7 +143,7 @@ func TestWebhookConfigIsValidatedBeforeTheStateAndThePluginsStart(t *testing.T) 
 		RemoteCategories: categorySet(contracts.CategoryGateway),
 		Warnings:         &warnings,
 	}
-	err := serveHub(context.Background(), clitext.NewMessages(), nil, nil, nil, options, time.Now, time.Second)
+	err := serveHub(context.Background(), clitext.NewMessages(), nil, nil, options, time.Now, time.Second)
 	if !errors.Is(err, issuewebhook.ErrSecretMissing) {
 		t.Fatalf("error = %v, want ErrSecretMissing before the state is loaded", err)
 	}

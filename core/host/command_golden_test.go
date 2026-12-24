@@ -649,7 +649,7 @@ func goldenRenderLines(t *testing.T) []string {
 func goldenConnectorSubjectLines(t *testing.T) []string {
 	t.Helper()
 	connector := connectorstest.New(t, "alpha").Connector()
-	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
+	verbs := newConnectorVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
 	node, err := verbs.node()
 	if err != nil {
 		return []string{"connector-subject\terr=" + goldenErrorType(err)}

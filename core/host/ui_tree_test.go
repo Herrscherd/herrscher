@@ -22,7 +22,7 @@ func mountedUIRegistry(t *testing.T) (*cli.Registry, *hub, *state.State) {
 	st := authzState(t, nil, map[string]string{"chat:2": "operator"})
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}
-	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestTheSessionWriteGuardRefusesAMountedSessionWriteThroughTheHub(t *testing
 
 func TestTheErrorLocalizerTranslatesAMountedUILeafError(t *testing.T) {
 	reg, _, st := mountedUIRegistry(t)
-	localizeCommandErrors(clitext.NewMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.French))
+	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.French))
 	_, err := reg.Run(context.Background(), []string{"ui", "prefs", "get"}, contracts.Input{})
 	if !errors.Is(err, errUIProfileNoPerson) {
 		t.Fatalf("ui prefs get gave %v, want the no-person refusal", err)
@@ -167,7 +167,7 @@ func TestAnUnlinkedGatewayIsRefusedAtTheHubForAMountedUILeaf(t *testing.T) {
 
 func TestTheProductionRegistryStartsWithTheUIFamilyMounted(t *testing.T) {
 	options := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English, Warnings: io.Discard}
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), clitext.NewMessages(), nil, options)
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, options)
 	if err != nil {
 		t.Fatalf("the production registry refused to start: %v", err)
 	}

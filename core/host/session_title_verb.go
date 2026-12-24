@@ -10,15 +10,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionTitleLeaf(name func(string) contracts.Name, cliMessages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
+func sessionTitleLeaf(name func(string) contracts.Name, messages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
 	return contracts.Leaf(name("set-title"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(setSessionTitle(cliMessages, store, operator(), input.Get(paramName), input.Get(paramTitle)))
+		return cli.Data(setSessionTitle(messages, store, operator(), input.Get(paramName), input.Get(paramTitle)))
 	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramTitle, clitext.CmdParamSessionSetTitleTitle, true)
 }
 
-func setSessionTitle(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {
+func setSessionTitle(messages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {
 	title, err := state.ParseSessionTitle(raw)
 	if err != nil {
 		return "", err
@@ -31,7 +31,7 @@ func setSessionTitle(cliMessages *clitext.Messages, store *state.State, operator
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
 	if title.String() == "" {
-		return cliMessages.For(operator).Text(clitext.HostSessionTitleReset, clitext.Params{clitext.ParamName: name}), nil
+		return messages.For(operator).Text(clitext.HostSessionTitleReset, clitext.Params{clitext.ParamName: name}), nil
 	}
-	return cliMessages.For(operator).Text(clitext.HostSessionTitleSet, clitext.Params{clitext.ParamName: name, clitext.ParamTitle: title.String()}), nil
+	return messages.For(operator).Text(clitext.HostSessionTitleSet, clitext.Params{clitext.ParamName: name, clitext.ParamTitle: title.String()}), nil
 }

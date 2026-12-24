@@ -98,16 +98,16 @@ func assertTypedNilMatchesNothing(t *testing.T, typedNil, wrapped, foreign error
 
 func assertTypedNilRendersAsNilText(t *testing.T, owner *clitext.Messages, lang i18n.Language, typedNil, wrapped, plainWrap error) {
 	t.Helper()
-	if got, want := localizeHostError(owner, clitext.NewMessages(), lang, typedNil).Error(), "<nil>"; got != want {
+	if got, want := LocalizeError(owner, lang, typedNil).Error(), "<nil>"; got != want {
 		t.Fatalf("a bare typed nil %T rendered %q in %v, want %q", typedNil, got, lang, want)
 	}
-	if got, want := localizeHostError(owner, clitext.NewMessages(), lang, fmt.Errorf("contexte: %w", typedNil)).Error(), "contexte: <nil>"; got != want {
+	if got, want := LocalizeError(owner, lang, fmt.Errorf("contexte: %w", typedNil)).Error(), "contexte: <nil>"; got != want {
 		t.Fatalf("a typed nil %T under %%w rendered %q in %v, want %q", typedNil, got, lang, want)
 	}
-	if got, want := localizeHostError(owner, clitext.NewMessages(), lang, errors.Join(errors.New("a"), typedNil)).Error(), "a\n<nil>"; got != want {
+	if got, want := LocalizeError(owner, lang, errors.Join(errors.New("a"), typedNil)).Error(), "a\n<nil>"; got != want {
 		t.Fatalf("a typed nil %T under errors.Join rendered %q in %v, want %q", typedNil, got, lang, want)
 	}
-	if got, want := localizeHostError(owner, clitext.NewMessages(), lang, wrapped).Error(), localizeHostError(owner, clitext.NewMessages(), lang, plainWrap).Error(); got != want {
+	if got, want := LocalizeError(owner, lang, wrapped).Error(), LocalizeError(owner, lang, plainWrap).Error(); got != want {
 		t.Fatalf("a typed nil %T in a host wrap rendered %q in %v, want %q", typedNil, got, lang, want)
 	}
 }
@@ -116,10 +116,10 @@ func TestLocalizeHostErrorTranslatesASentinelBesideATypedNil(t *testing.T) {
 	owner := clitext.NewMessages()
 	var nilWrap *localized.Error
 	err := errors.Join(fmt.Errorf("a: %w", errHubClosed), nilWrap)
-	if got, want := localizeHostError(owner, clitext.NewMessages(), i18n.French, err).Error(), "a: le démon s'arrête et ne démarre plus de session\n<nil>"; got != want {
+	if got, want := LocalizeError(owner, i18n.French, err).Error(), "a: le démon s'arrête et ne démarre plus de session\n<nil>"; got != want {
 		t.Fatalf("a sentinel beside a typed nil rendered %q in French, want %q", got, want)
 	}
-	if got, want := localizeHostError(owner, clitext.NewMessages(), i18n.English, err).Error(), "a: the daemon is shutting down and starts no session\n<nil>"; got != want {
+	if got, want := LocalizeError(owner, i18n.English, err).Error(), "a: the daemon is shutting down and starts no session\n<nil>"; got != want {
 		t.Fatalf("a sentinel beside a typed nil rendered %q in English, want %q", got, want)
 	}
 }
@@ -127,13 +127,13 @@ func TestLocalizeHostErrorTranslatesASentinelBesideATypedNil(t *testing.T) {
 func TestSessionlessOperatorFrenchReachesTheWrappedMessage(t *testing.T) {
 	live := newOperatorLanguage(i18n.French)
 	err := busyRewindError(clitext.NewMessages(), "alpha")
-	got := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), err).Error()
+	got := LocalizeError(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), err).Error()
 	want := `la session "alpha" a un tour en cours : interrompez-le (échap) avant de revenir en arrière`
 	if got != want {
 		t.Fatalf("sessionless fr operator got %q, want %q", got, want)
 	}
 	wrapped := fmt.Errorf("commande refusée: %w", busyRewindError(clitext.NewMessages(), "alpha"))
-	gotWrapped := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), wrapped).Error()
+	gotWrapped := LocalizeError(clitext.NewMessages(), commandErrorLanguage(nil, live.Get(), contracts.Input{}, paramName), wrapped).Error()
 	wantWrapped := "commande refusée: " + want
 	if gotWrapped != wantWrapped {
 		t.Fatalf("fmt-wrapped sessionless fr operator got %q, want %q", gotWrapped, wantWrapped)

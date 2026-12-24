@@ -78,7 +78,7 @@ func TestMaterializeWorktreeLocalizesSymlinkRefusal(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			dst, _ := symlinkedWorktree(t, ".mcp.json")
 			link := filepath.Join(dst, ".mcp.json")
-			err := materializeWorktree(context.Background(), clitext.NewMessages(), clitext.NewMessages(), tc.lang, dst, symlinkedMemberArchive(t, ".mcp.json"))
+			err := materializeWorktree(context.Background(), clitext.NewMessages(), tc.lang, dst, symlinkedMemberArchive(t, ".mcp.json"))
 			want := strings.Replace(tc.want, "%s", link, 1)
 			if err == nil || !strings.Contains(err.Error(), want) {
 				t.Fatalf("error = %v, want it to contain %q", err, want)

@@ -15,7 +15,7 @@ import (
 func TestClosedCeilingBeatsReadyBridge(t *testing.T) {
 	toBridge := make(chan contracts.Event, 64)
 	fromBridge := make(chan contracts.Event)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	d.compacting.Store(true)
 	full := make(chan struct{})
 	close(full)
@@ -44,7 +44,7 @@ func TestClosedCeilingBeatsReadyBridge(t *testing.T) {
 func TestSentCallWithoutOverflowReportsAfterSend(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	full := make(chan struct{})
 	result := make(chan error, 1)
 	go func() {

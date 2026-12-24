@@ -86,7 +86,7 @@ func cursorState(t *testing.T, write func(string, []byte, os.FileMode) error) *s
 }
 
 func cursorDriver(st *state.State, warnings *bytes.Buffer) *sessionDriver {
-	driver := newSessionDriver(clitext.NewMessages(), nil, "alpha", nil, nil, nil, warnings)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, warnings)
 	driver.cursorStore = st
 	return driver
 }

@@ -31,11 +31,11 @@ const (
 )
 
 type roleFamily struct {
-	cliMessages *clitext.Messages
-	lang        languageSource
-	store       *state.State
-	reg         *cli.Registry
-	writes      pluginWrites
+	messages *clitext.Messages
+	lang     languageSource
+	store    *state.State
+	reg      *cli.Registry
+	writes   pluginWrites
 }
 
 func mountRoleFamily(reg *cli.Registry, family roleFamily) error {
@@ -75,31 +75,31 @@ func (f roleFamily) listRun(_ context.Context, _ contracts.Input) (contracts.Res
 }
 
 func (f roleFamily) grantRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(grantRole(f.cliMessages, f.lang(), f.store, in))
+	return cli.Data(grantRole(f.messages, f.lang(), f.store, in))
 }
 
 func (f roleFamily) revokeRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(revokeRole(f.cliMessages, f.lang(), f.store, in))
+	return cli.Data(revokeRole(f.messages, f.lang(), f.store, in))
 }
 
 func (f roleFamily) showRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(showRole(f.cliMessages, f.lang(), f.store, f.reg.Index(), f.writes, in))
+	return cli.Data(showRole(f.messages, f.lang(), f.store, f.reg.Index(), f.writes, in))
 }
 
 type roleAssignmentTable map[string]state.RoleAssignment
 
-func (t roleAssignmentTable) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+func (t roleAssignmentTable) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	var body strings.Builder
-	writeRoleAssignments(cliMessages, lang, &body, t)
-	_, _ = body.WriteString(cliMessages.For(lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: clitext.Choices(displayNames(authz.GrantableRoles()))}) + "\n")
-	_, _ = body.WriteString(cliMessages.For(lang).Text(clitext.HostRoleAgentNote, nil))
+	writeRoleAssignments(messages, lang, &body, t)
+	_, _ = body.WriteString(messages.For(lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: clitext.Choices(displayNames(authz.GrantableRoles()))}) + "\n")
+	_, _ = body.WriteString(messages.For(lang).Text(clitext.HostRoleAgentNote, nil))
 	return body.String(), nil
 }
 
-func writeRoleAssignments(cliMessages *clitext.Messages, lang i18n.Language, body *strings.Builder, assignments map[string]state.RoleAssignment) {
+func writeRoleAssignments(messages *clitext.Messages, lang i18n.Language, body *strings.Builder, assignments map[string]state.RoleAssignment) {
 	if len(assignments) == 0 {
-		_, _ = body.WriteString(cliMessages.For(lang).Text(clitext.HostRoleNone, nil) + "\n")
-		_, _ = body.WriteString(cliMessages.For(lang).Text(clitext.HostRoleFirstGrant, nil) + "\n\n")
+		_, _ = body.WriteString(messages.For(lang).Text(clitext.HostRoleNone, nil) + "\n")
+		_, _ = body.WriteString(messages.For(lang).Text(clitext.HostRoleFirstGrant, nil) + "\n\n")
 		return
 	}
 	for _, principal := range sortedPrincipals(assignments) {
@@ -113,11 +113,11 @@ func writeRoleAssignments(cliMessages *clitext.Messages, lang i18n.Language, bod
 	_, _ = body.WriteString("\n")
 }
 
-func grantRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
+func grantRole(messages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
 	ops := parseGrantOperands(input)
 	principal, role := ops.principal, ops.role
 	if err := grantable(principal, role); err != nil {
-		return "", localizedGrantRefusal(cliMessages, lang, err)
+		return "", localizedGrantRefusal(messages, lang, err)
 	}
 	assignments, err := assignmentsOf(store)
 	if err != nil {
@@ -127,9 +127,9 @@ func grantRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 	if _, err := store.SetRole(principal, role, strings.TrimSpace(input.Get(paramRoleLabel))); err != nil {
 		return "", err
 	}
-	out := cliMessages.For(lang).Text(clitext.HostRoleGranted, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: role})
+	out := messages.For(lang).Text(clitext.HostRoleGranted, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: role})
 	if firstHuman {
-		out += "\n" + cliMessages.For(lang).Text(clitext.HostRoleFirstGrant, nil)
+		out += "\n" + messages.For(lang).Text(clitext.HostRoleFirstGrant, nil)
 	}
 	return out, nil
 }
@@ -152,7 +152,7 @@ func parseGrantOperands(input contracts.Input) grantOperands {
 	return grantOperands{principal: principal, role: role}
 }
 
-func revokeRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
+func revokeRole(messages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
 	principal := strings.TrimSpace(firstOf(in.Get(paramPrincipal), in.Rest))
 	if principal == "" {
 		return "", errPrincipalMissing
@@ -169,12 +169,12 @@ func revokeRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 		return "", err
 	}
 	if !isSessionPrincipal(principal) && !authz.HoldsHumanAssignment(assignments) {
-		return cliMessages.For(lang).Text(clitext.HostRoleRevokedLast, clitext.Params{clitext.ParamPrincipal: principal}), nil
+		return messages.For(lang).Text(clitext.HostRoleRevokedLast, clitext.Params{clitext.ParamPrincipal: principal}), nil
 	}
-	return cliMessages.For(lang).Text(clitext.HostRoleRevoked, clitext.Params{clitext.ParamPrincipal: principal}), nil
+	return messages.For(lang).Text(clitext.HostRoleRevoked, clitext.Params{clitext.ParamPrincipal: principal}), nil
 }
 
-func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, index cli.CommandIndex, writes pluginWrites, in contracts.Input) (string, error) {
+func showRole(messages *clitext.Messages, lang i18n.Language, store *state.State, index cli.CommandIndex, writes pluginWrites, in contracts.Input) (string, error) {
 	principal := strings.TrimSpace(firstOf(in.Get(paramPrincipal), in.Rest))
 	if principal == "" {
 		return "", errPrincipalMissing
@@ -183,11 +183,11 @@ func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.St
 	if err != nil {
 		return "", err
 	}
-	return cliMessages.For(lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: holder.String()}) + "\n" + describeScope(cliMessages, lang, authz.Describe(holder, pluginVerbs(index, writes))), nil
+	return messages.For(lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: holder.String()}) + "\n" + describeScope(messages, lang, authz.Describe(holder, pluginVerbs(index, writes))), nil
 }
 
-func describeScope(cliMessages *clitext.Messages, lang i18n.Language, scope authz.Scope) string {
-	translator := cliMessages.For(lang)
+func describeScope(messages *clitext.Messages, lang i18n.Language, scope authz.Scope) string {
+	translator := messages.For(lang)
 	if !scope.Defined {
 		return translator.Text(clitext.HostRoleUndefined, nil)
 	}
@@ -214,12 +214,12 @@ func principalNamed(principal string) authz.Principal {
 	return authz.Principal{ID: principal}
 }
 
-func localizedGrantRefusal(cliMessages *clitext.Messages, lang i18n.Language, err error) error {
+func localizedGrantRefusal(messages *clitext.Messages, lang i18n.Language, err error) error {
 	refusal, refused := any(err).(roleRefusal)
 	if !refused {
 		return err
 	}
-	return cliMessages.Failure(lang, err, refusal.refusalKey(), refusal.refusalParams(lang))
+	return messages.Failure(lang, err, refusal.refusalKey(), refusal.refusalParams(lang))
 }
 
 func grantable(principal, role string) error {

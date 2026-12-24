@@ -24,7 +24,7 @@ func TestRunRegistryVerbRefusesAConfigThatIsNotJSONInBothLanguages(t *testing.T)
 	for lang, want := range cases {
 		t.Run(lang, func(t *testing.T) {
 			text := refusedEntryOutput(t, lang, func() error {
-				return runRegistryVerb(context.Background(), testRuntime(t), clitext.NewMessages(), clitext.NewMessages(), "status", nil)
+				return runRegistryVerb(context.Background(), testRuntime(t), clitext.NewMessages(), "status", nil)
 			})
 			requireFragments(t, lang, text, want)
 		})
@@ -39,7 +39,7 @@ func TestRunBridgeRefusesAConfigThatIsNotJSONInBothLanguages(t *testing.T) {
 	for lang, want := range cases {
 		t.Run(lang, func(t *testing.T) {
 			text := refusedEntryOutput(t, lang, func() error {
-				return runBridge(context.Background(), clitext.NewMessages(), clitext.NewMessages(), nil)
+				return runBridge(context.Background(), clitext.NewMessages(), nil)
 			})
 			requireFragments(t, lang, text, want)
 		})
@@ -50,7 +50,7 @@ func TestRunBridgeLeavesTheAnnounceKeyInTheEnvironmentWhenItRefusesTheConfig(t *
 	const secret = "a-long-enough-announce-secret-value-0123456789"
 	t.Setenv("HERRSCHER_ANNOUNCE_KEY", secret)
 	refusedEntryOutput(t, "en", func() error {
-		return runBridge(context.Background(), clitext.NewMessages(), clitext.NewMessages(), nil)
+		return runBridge(context.Background(), clitext.NewMessages(), nil)
 	})
 	got, ok := os.LookupEnv("HERRSCHER_ANNOUNCE_KEY")
 	if !ok || got != secret {
@@ -65,7 +65,7 @@ func TestARegistryVerbAnswersInTheClientLanguage(t *testing.T) {
 	want := map[i18n.Language]string{i18n.English: "no model", i18n.French: "aucun modèle"}
 	for lang, fragment := range want {
 		t.Run(lang.String(), func(t *testing.T) {
-			reg, err := newOperatorRegistry(context.Background(), testRuntime(t), clitext.NewMessages(), clitext.NewMessages(), config.Config{}, lang, false)
+			reg, err := newOperatorRegistry(context.Background(), testRuntime(t), clitext.NewMessages(), config.Config{}, lang, false)
 			if err != nil {
 				t.Fatal(err)
 			}

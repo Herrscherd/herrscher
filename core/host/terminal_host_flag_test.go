@@ -17,7 +17,7 @@ func TestTheClientPassesTheHostFlagToTheNamedHost(t *testing.T) {
 		received = input
 		return contracts.DataResult("listed"), nil
 	}
-	reg, err := NewTerminalRegistry(clitext.NewMessages(), clitext.NewMessages(), runs, i18n.English)
+	reg, err := NewTerminalRegistry(clitext.NewMessages(), runs, i18n.English)
 	if err != nil {
 		t.Fatalf("the registry refused to start: %v", err)
 	}

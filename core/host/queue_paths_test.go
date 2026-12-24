@@ -19,7 +19,7 @@ import (
 
 func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver, *socketTap) {
 	t.Helper()
-	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
 	driver.emitTap = tap.record
 	driver.queue = newInputQueue(1)
@@ -65,7 +65,7 @@ func TestAFullQueueRefusingASeedAndWaitAnnouncesItOnceWhenItsSendIsCancelled(t *
 
 func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.T) {
 	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("api", driver)
 	c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
 	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
@@ -95,7 +95,7 @@ func TestASeedGateRunsADeliveryOutsideItsLock(t *testing.T) {
 func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-		sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 		sessions.register("api", driver)
 		c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
 		if c.seedWithRetry(context.Background(), "api", "tâche épuisée", handoffSender{}) {
@@ -114,12 +114,11 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 			desk:        seedDesk(t),
 			persists:    newPersistWrites(),
 			messages:    clitext.NewMessages(),
-			cliMessages: clitext.NewMessages(),
 			publish:     func(_ string, event contracts.Event) { published <- event },
 			record:      func(string, state.TranscriptEntry) error { return nil },
 			recordUsage: func(context.Context, state.Session, []usage.Record) {},
 		}
-		driver := &sessionDriver{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites()}
+		driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
 		gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-q"}, runtime)
 		gate.deliverMu.Lock()
 		defer gate.deliverMu.Unlock()

@@ -98,7 +98,7 @@ func runCheck(t *testing.T, run checkStallRunner, rounds checkRounds, lang i18n.
 	defer cancel()
 
 	started := time.Now()
-	rep, err := checkRegisteredHost(ctx, plan, clitext.NewMessages(), clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, runner.NewSSHVersion(), st, contracts.Input{Args: map[string]string{paramName: name}})
+	rep, err := checkRegisteredHost(ctx, plan, clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, runner.NewSSHVersion(), st, contracts.Input{Args: map[string]string{paramName: name}})
 	var text string
 	if err == nil {
 		text, err = cli.Render(clitext.NewMessages(), contracts.DataResult(&rep), nil, asJSON, lang)
@@ -226,7 +226,7 @@ func runKeyScanUnderRound(t *testing.T, lang i18n.Language) (state.Host, hostPro
 	host := state.Host{Name: "build1", SSH: checkTestSSH, HostKey: checkTestPinned}
 	ctx, cancel := context.WithTimeout(t.Context(), checkTestKeyRound)
 	defer cancel()
-	probe := probeHost(ctx, clitext.NewMessages(), clitext.NewMessages(), lang, runner.NewSSHVersion(), host, nil, true, 0)
+	probe := probeHost(ctx, clitext.NewMessages(), lang, runner.NewSSHVersion(), host, nil, true, 0)
 	if err := probe.apply(&host); err != nil {
 		t.Fatal(err)
 	}

@@ -37,7 +37,7 @@ func TestProbeRecordsTheCPUAndRAMOfAReachableHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	host, _ := st.FindHost("build1")
-	probe := probeHost(t.Context(), clitext.NewMessages(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, resourcesRunner{}, true, 0)
+	probe := probeHost(t.Context(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, resourcesRunner{}, true, 0)
 	if _, err := st.UpdateHost("build1", probe.apply); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func (unreadableResourcesRunner) Command(ctx context.Context, _ string, argv ...
 
 func TestProbeWarnsWhenTheCPUAndRAMCannotBeRead(t *testing.T) {
 	host := state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}
-	probe := probeHost(t.Context(), clitext.NewMessages(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, unreadableResourcesRunner{}, true, 0)
+	probe := probeHost(t.Context(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, unreadableResourcesRunner{}, true, 0)
 	notes := strings.Join(probe.notes, "\n")
 	if !strings.Contains(notes, "the CPU and RAM could not be read") {
 		t.Fatalf("host check must warn that the CPU and RAM were not read:\n%s", notes)
@@ -149,7 +149,7 @@ func newBuild1(t *testing.T) *state.State {
 func probeBuild1(t *testing.T, st *state.State, run hostRunner, reachable bool) state.Host {
 	t.Helper()
 	host, _ := st.FindHost("build1")
-	probe := probeHost(t.Context(), clitext.NewMessages(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, run, reachable, 0)
+	probe := probeHost(t.Context(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, run, reachable, 0)
 	if _, err := st.UpdateHost("build1", probe.apply); err != nil {
 		t.Fatal(err)
 	}

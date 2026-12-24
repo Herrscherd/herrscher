@@ -39,7 +39,7 @@ func awaitDemuxStopped(t *testing.T, d *sessionDriver) {
 func TestTurnFrameSurvivesTheEndOfAProbeContext(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 
 	probeCtx, cancelProbe := context.WithCancel(context.Background())
@@ -68,7 +68,7 @@ func TestTurnFrameSurvivesTheEndOfAProbeContext(t *testing.T) {
 func TestHistoryCallKeepsTurnFramesForTheTurnReader(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 
 	historyCtx, cancelHistory := context.WithCancel(context.Background())
@@ -98,7 +98,7 @@ func TestHistoryCallKeepsTurnFramesForTheTurnReader(t *testing.T) {
 func TestDemuxStartsOnlyOnceForTheSession(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 64)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	for range 5 {
 		mustStartDemux(context.Background(), t, d)
 	}
@@ -126,7 +126,7 @@ func TestDemuxBacklogIsBoundedUntilTheTurnReadsIt(t *testing.T) {
 		defer cancel()
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 8)
-		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 		mustStartDemux(ctx, t, d)
 
 		const total = turnFrameQueueLimit + 100
@@ -162,7 +162,7 @@ func TestDemuxBacklogIsBoundedUntilTheTurnReadsIt(t *testing.T) {
 func TestDemuxRefusesARestartOnceItsContextEnded(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	first, cancelFirst := context.WithCancel(context.Background())
 	mustStartDemux(first, t, d)
 	cancelFirst()
@@ -179,7 +179,7 @@ func TestCompactionReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 		defer cancel()
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 1024)
-		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 		mustStartDemux(ctx, t, d)
 
 		const backlog = turnFrameQueueLimit + 1
@@ -219,7 +219,7 @@ func TestHistoryReturnsWhileTheTurnBacklogIsFull(t *testing.T) {
 		defer cancel()
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 1024)
-		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 		mustStartDemux(ctx, t, d)
 
 		const backlog = turnFrameQueueLimit + 1

@@ -14,7 +14,7 @@ import (
 
 func TestContextVerbNamesAnUnknownSession(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 
 	_, err := sizeSessionContext(context.Background(), store, sessions, "ghost")
 
@@ -29,7 +29,7 @@ func TestContextVerbNamesASessionWithoutALiveDriver(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "api", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 
 	_, err := sizeSessionContext(context.Background(), store, sessions, "api")
 

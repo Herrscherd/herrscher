@@ -29,7 +29,7 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 		},
 		tell: func(context.Context, string, contracts.Notice) {},
 	})
-	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), testLanguage(), nil, partDir, notices, fake.Connector())
+	verbs := newConnectorVerbs(clitext.NewMessages(), testLanguage(), nil, partDir, notices, fake.Connector())
 	held, release := fake.Hold()
 	t.Cleanup(release)
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}

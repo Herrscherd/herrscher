@@ -17,7 +17,7 @@ func TestSubmitCarriesTheGatewayTurnContextToTheBridge(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		_, stop := tapping(d)
 		defer stop()
 
@@ -46,7 +46,7 @@ func TestSubmitWithoutGatewayContextKeepsTurnNil(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		_, stop := tapping(d)
 		defer stop()
 
@@ -71,7 +71,7 @@ func TestSubmitWithoutGatewayContextKeepsTurnNil(t *testing.T) {
 func TestTurnContextNeverLeavesTheHostInBroadcasts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := &fanRecorder{}
-		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, make(chan contracts.Event, 4), make(chan contracts.Event, 4), io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, make(chan contracts.Event, 4), make(chan contracts.Event, 4), io.Discard)
 		seen, stop := tapping(d)
 		defer stop()
 

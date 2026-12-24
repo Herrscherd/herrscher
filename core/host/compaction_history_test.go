@@ -218,7 +218,7 @@ func TestMissingCompactorSettingKeepsStageAndRemedyAtTheOperator(t *testing.T) {
 			if renderErr != nil {
 				t.Fatalf("contracts render: %v", renderErr)
 			}
-			got := localizeCompactorSettings(clitext.NewMessages(), clitext.NewMessages(), tc.lang, settings).Error()
+			got := localizeCompactorSettings(clitext.NewMessages(), tc.lang, settings).Error()
 			if !strings.Contains(got, tc.remedy) || !strings.Contains(got, notice) {
 				t.Fatalf("operator text = %q, want the stage, the remedy %q and the notice %q", got, tc.remedy, notice)
 			}

@@ -132,9 +132,9 @@ func assertGitRefusalRendersInFrench(t *testing.T, p sessionPRs, refusal error) 
 	if !strings.Contains(french, local) || strings.Contains(french, refusal.Error()) {
 		t.Fatalf("Render(fr) = %q, want the French refusal %q and no English %q", french, local, refusal.Error())
 	}
-	shown := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, got)
+	shown := LocalizeError(clitext.NewMessages(), i18n.French, got)
 	if strings.Contains(shown.Error(), refusal.Error()) || !strings.Contains(shown.Error(), local) {
-		t.Fatalf("localizeHostError(fr) = %q, want the French refusal without the English one", shown.Error())
+		t.Fatalf("LocalizeError(fr) = %q, want the French refusal without the English one", shown.Error())
 	}
 }
 

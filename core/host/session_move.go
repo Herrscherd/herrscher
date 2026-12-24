@@ -57,21 +57,21 @@ type moveWaitPolicy struct {
 }
 
 type moveDeps struct {
-	cliMessages *clitext.Messages
-	messages    *clitext.Messages
-	lang        languageSource
-	store       *state.State
-	wait        moveWaitPolicy
-	reserve     func(ctx context.Context, host string) (*state.HostSlot, error)
-	claim       func(session string) (func(), bool)
-	sides       func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
-	setMoved    func(name, host, worktree, token string) error
-	restart     func(sess state.Session) error
-	handoff     func(ctx context.Context, name string) bool
-	seed        func(name, task string) bool
-	refuse      func(name, task string)
-	runs        *moveRuns
-	spawn       func(run func(ctx context.Context)) bool
+	messages *clitext.Messages
+
+	lang     languageSource
+	store    *state.State
+	wait     moveWaitPolicy
+	reserve  func(ctx context.Context, host string) (*state.HostSlot, error)
+	claim    func(session string) (func(), bool)
+	sides    func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
+	setMoved func(name, host, worktree, token string) error
+	restart  func(sess state.Session) error
+	handoff  func(ctx context.Context, name string) bool
+	seed     func(name, task string) bool
+	refuse   func(name, task string)
+	runs     *moveRuns
+	spawn    func(run func(ctx context.Context)) bool
 }
 
 type moveServices struct {
@@ -144,23 +144,22 @@ func (r *moveRuns) stopped() <-chan struct{} {
 	return done
 }
 
-func newMoveDeps(cliMessages *clitext.Messages, lang languageSource, store *state.State, runs *moveRuns, services moveServices) moveDeps {
+func newMoveDeps(messages *clitext.Messages, lang languageSource, store *state.State, runs *moveRuns, services moveServices) moveDeps {
 	return moveDeps{
-		cliMessages: cliMessages,
-		messages:    services.messages,
-		lang:        lang,
-		store:       store,
-		wait:        moveWaitPolicy{poll: moveWaitPoll, limit: moveWaitLimit},
-		reserve:     services.reserve,
-		claim:       services.claim,
-		sides:       services.sides,
-		setMoved:    store.SetMovedSession,
-		restart:     services.restart,
-		handoff:     services.handoff,
-		seed:        services.seed,
-		refuse:      services.refuse,
-		runs:        runs,
-		spawn:       runs.start,
+		messages: messages,
+		lang:     lang,
+		store:    store,
+		wait:     moveWaitPolicy{poll: moveWaitPoll, limit: moveWaitLimit},
+		reserve:  services.reserve,
+		claim:    services.claim,
+		sides:    services.sides,
+		setMoved: store.SetMovedSession,
+		restart:  services.restart,
+		handoff:  services.handoff,
+		seed:     services.seed,
+		refuse:   services.refuse,
+		runs:     runs,
+		spawn:    runs.start,
 	}
 }
 
@@ -175,8 +174,8 @@ func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destinat
 	return p.moveTargetFor(sess, destination)
 }
 
-func sessionMoveCmd(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) contracts.LeafNode {
-	return sessionMoveVerb(name, newMoveDeps(cliMessages, lang, store, runs, moveServices{
+func sessionMoveCmd(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, placer hostPlacer, sessions *sessionTable, sup supervisorRestarter, partDir string, runs *moveRuns) contracts.LeafNode {
+	return sessionMoveVerb(name, newMoveDeps(messages, lang, store, runs, moveServices{
 		messages: placer.messages,
 		reserve:  placer.reserveMoveSlot,
 		sides:    placer.moveSidesFor,
@@ -345,11 +344,11 @@ func (d moveDeps) reportDeferred(ctx context.Context, name, destination string, 
 	host := hostLabel(destination)
 	lang := namedSessionLanguage(d.store, name, d.lang())
 	d.store.Log().Warn("session move deferred to the end of its turn failed", "session", name, "host", host, "err", err)
-	reason := localizeHostError(d.messages, d.cliMessages, lang, err).Error()
-	notice := d.cliMessages.For(lang).Text(clitext.SessionMoveDeferredFailed, clitext.Params{
+	reason := LocalizeError(d.messages, lang, err).Error()
+	notice := d.messages.For(lang).Text(clitext.SessionMoveDeferredFailed, clitext.Params{
 		clitext.ParamName: name,
 		clitext.ParamHost: host,
-	}) + d.cliMessages.CauseDetail(i18n.Resolve(lang), localized.CauseError(reason))
+	}) + d.messages.CauseDetail(i18n.Resolve(lang), localized.CauseError(reason))
 	if !manager.DeliverSeed(ctx, d.seed, d.refuse, name, notice) {
 		d.store.Log().Warn("session move notice not delivered", "session", name)
 	}
@@ -357,7 +356,7 @@ func (d moveDeps) reportDeferred(ctx context.Context, name, destination string, 
 
 func (d moveDeps) deferredReply(name, destination string) string {
 	lang := namedSessionLanguage(d.store, name, d.lang())
-	return d.cliMessages.For(lang).Text(clitext.SessionMoveDeferred, clitext.Params{
+	return d.messages.For(lang).Text(clitext.SessionMoveDeferred, clitext.Params{
 		clitext.ParamName: name,
 		clitext.ParamHost: hostLabel(destination),
 	})
@@ -438,8 +437,8 @@ func (e *moveStateError) Error() string {
 	return e.render(clitext.NewMessages(), i18n.English, englishText)
 }
 
-func (e *moveStateError) render(cliMessages *clitext.Messages, lang i18n.Language, localize func(error) string) string {
-	return moveText(cliMessages, lang, clitext.HostFaultMoveStateAtDest, nil) + cliMessages.CauseDetail(lang, localized.CauseError(localize(e.cause)))
+func (e *moveStateError) render(messages *clitext.Messages, lang i18n.Language, localize func(error) string) string {
+	return moveText(messages, lang, clitext.HostFaultMoveStateAtDest, nil) + messages.CauseDetail(lang, localized.CauseError(localize(e.cause)))
 }
 
 func (e *moveStateError) Unwrap() []error {
@@ -455,8 +454,8 @@ func (e *moveDestinationDirError) Error() string {
 	return e.render(clitext.NewMessages(), i18n.English)
 }
 
-func (e *moveDestinationDirError) render(cliMessages *clitext.Messages, lang i18n.Language) string {
-	return moveText(cliMessages, lang, clitext.HostFaultMoveDestinationDir, clitext.Params{
+func (e *moveDestinationDirError) render(messages *clitext.Messages, lang i18n.Language) string {
+	return moveText(messages, lang, clitext.HostFaultMoveDestinationDir, clitext.Params{
 		clitext.ParamPath: e.path,
 		clitext.ParamWant: e.want,
 	})
@@ -470,12 +469,12 @@ func (e *moveStoppedError) Error() string {
 	return e.render(clitext.NewMessages(), i18n.English, englishText)
 }
 
-func (e *moveStoppedError) render(cliMessages *clitext.Messages, lang i18n.Language, localize func(error) string) string {
-	text := moveText(cliMessages, lang, clitext.HostFaultMoveStopped, clitext.Params{
-		clitext.ParamStage: moveStageText(cliMessages, lang, e.stage.Stage),
-	}) + cliMessages.CauseDetail(lang, localized.CauseError(localize(e.stage.Err)))
+func (e *moveStoppedError) render(messages *clitext.Messages, lang i18n.Language, localize func(error) string) string {
+	text := moveText(messages, lang, clitext.HostFaultMoveStopped, clitext.Params{
+		clitext.ParamStage: moveStageText(messages, lang, e.stage.Stage),
+	}) + messages.CauseDetail(lang, localized.CauseError(localize(e.stage.Err)))
 	if e.stage.Partial() {
-		text += " " + moveText(cliMessages, lang, clitext.HostFaultMovePartial, nil) + cliMessages.CauseDetail(lang, localized.CauseError(localize(e.stage.Cleanup)))
+		text += " " + moveText(messages, lang, clitext.HostFaultMovePartial, nil) + messages.CauseDetail(lang, localized.CauseError(localize(e.stage.Cleanup)))
 	}
 	return text
 }
@@ -500,16 +499,16 @@ func moveStageKey(stage sessionmove.Stage) (clitext.Key, bool) {
 	return "", false
 }
 
-func moveStageText(cliMessages *clitext.Messages, lang i18n.Language, stage sessionmove.Stage) string {
+func moveStageText(messages *clitext.Messages, lang i18n.Language, stage sessionmove.Stage) string {
 	key, known := moveStageKey(stage)
 	if !known {
 		return string(stage)
 	}
-	return moveText(cliMessages, lang, key, nil)
+	return moveText(messages, lang, key, nil)
 }
 
-func moveText(cliMessages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params) string {
-	text, err := cliMessages.Text(lang, key, params)
+func moveText(messages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params) string {
+	text, err := messages.Text(lang, key, params)
 	if err != nil {
 		return err.Error()
 	}
@@ -520,18 +519,18 @@ func englishText(err error) string {
 	return err.Error()
 }
 
-func localizedMoveError(messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
+func localizedMoveError(messages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
 	localize := func(cause error) string {
-		return localizeHostError(messages, cliMessages, lang, cause).Error()
+		return LocalizeError(messages, lang, cause).Error()
 	}
 	if stopped, found := errors.AsType[*moveStoppedError](err); found {
-		return stopped.render(cliMessages, lang, localize), true
+		return stopped.render(messages, lang, localize), true
 	}
 	if stateErr, found := errors.AsType[*moveStateError](err); found {
-		return stateErr.render(cliMessages, lang, localize), true
+		return stateErr.render(messages, lang, localize), true
 	}
 	if dirErr, found := errors.AsType[*moveDestinationDirError](err); found {
-		return dirErr.render(cliMessages, lang), true
+		return dirErr.render(messages, lang), true
 	}
 	return "", false
 }
@@ -671,7 +670,7 @@ func createAt(ctx context.Context, want string, create func(context.Context) (st
 
 func (d moveDeps) reply(name, destination string, outcome sessionmove.Outcome, sess state.Session) string {
 	lang := namedSessionLanguage(d.store, sess.Name, d.lang())
-	text := d.cliMessages.For(lang)
+	text := d.messages.For(lang)
 	host := hostLabel(destination)
 	var key clitext.Key = clitext.SessionMoved
 	if !outcome.Resumed {
@@ -679,7 +678,7 @@ func (d moveDeps) reply(name, destination string, outcome sessionmove.Outcome, s
 	}
 	out := text.Text(key, clitext.Params{clitext.ParamName: name, clitext.ParamHost: host})
 	if outcome.OriginLeft != nil {
-		out += "\n" + text.Text(clitext.SessionMoveOriginLeft, clitext.Params{clitext.ParamName: name}) + d.cliMessages.CauseDetail(i18n.Resolve(lang), outcome.OriginLeft)
+		out += "\n" + text.Text(clitext.SessionMoveOriginLeft, clitext.Params{clitext.ParamName: name}) + d.messages.CauseDetail(i18n.Resolve(lang), outcome.OriginLeft)
 	}
 	return out
 }

@@ -13,7 +13,7 @@ import (
 
 func TestAwaitTurnPersistsSettledProject(t *testing.T) {
 	from := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	var gotResume, gotProject string
 	d.sink.Resume = func(tok string) { gotResume = tok }
@@ -33,7 +33,7 @@ func TestAwaitTurnPersistsSettledProject(t *testing.T) {
 
 func TestAwaitTurnSkipsAnEmptyProject(t *testing.T) {
 	from := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	called := false
 	d.sink.Project = func(string) { called = true }
@@ -47,7 +47,7 @@ func TestAwaitTurnSkipsAnEmptyProject(t *testing.T) {
 
 func TestAwaitTurnKeepsALateHistoryAnswerFromTheGateways(t *testing.T) {
 	from := make(chan contracts.Event, 2)
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	var tapped []contracts.Event
 	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }

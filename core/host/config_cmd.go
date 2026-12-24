@@ -67,17 +67,17 @@ func loadHubConfig(messages *clitext.Messages, path string) (config.Config, erro
 
 const configResource = contracts.Resource(nsConfig)
 
-func configFamilyNode(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) (contracts.FamilyNode, error) {
+func configFamilyNode(messages *clitext.Messages, lang languageSource, path func() string, edits *editLock) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(nsConfig), contracts.RoleOperator,
 		contracts.Leaf(name("get"), contracts.EffectRead, configGetRun(path)).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).
 			ValueParam(paramKey, clitext.CmdParamConfigGetKey, false),
-		contracts.Leaf(name("set"), contracts.EffectAdmin, configSetRun(cliMessages, lang, path, edits)).HumanDecides(approvalsSetArgument).Stewards(contracts.SessionAsks).Access(configResource).
+		contracts.Leaf(name("set"), contracts.EffectAdmin, configSetRun(messages, lang, path, edits)).HumanDecides(approvalsSetArgument).Stewards(contracts.SessionAsks).Access(configResource).
 			Param(paramKey, clitext.CmdParamConfigSetKey, true).
 			Param(paramValue, clitext.CmdParamConfigSetValue, true).Secret(),
-		contracts.Leaf(name("unset"), contracts.EffectAdmin, configUnsetRun(cliMessages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(configResource).
+		contracts.Leaf(name("unset"), contracts.EffectAdmin, configUnsetRun(messages, lang, path, edits)).Stewards(contracts.SessionAsks).Access(configResource).
 			Param(paramKey, clitext.CmdParamConfigUnsetKey, true),
 	)
 	if len(failures) > 0 {
@@ -96,21 +96,21 @@ func configGetRun(path func() string) func(context.Context, contracts.Input) (co
 	}
 }
 
-func configSetRun(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) func(context.Context, contracts.Input) (contracts.Result, error) {
+func configSetRun(messages *clitext.Messages, lang languageSource, path func() string, edits *editLock) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(editConfig(cliMessages, lang, path(), input.Get(paramKey), clitext.HostConfigSet, edits, func(doc *config.Document, key string) error {
+		return cli.Data(editConfig(messages, lang, path(), input.Get(paramKey), clitext.HostConfigSet, edits, func(doc *config.Document, key string) error {
 			return doc.Set(key, input.Get(paramValue))
 		}))
 	}
 }
 
-func configUnsetRun(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock) func(context.Context, contracts.Input) (contracts.Result, error) {
+func configUnsetRun(messages *clitext.Messages, lang languageSource, path func() string, edits *editLock) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(editConfig(cliMessages, lang, path(), input.Get(paramKey), clitext.HostConfigUnset, edits, (*config.Document).Unset))
+		return cli.Data(editConfig(messages, lang, path(), input.Get(paramKey), clitext.HostConfigUnset, edits, (*config.Document).Unset))
 	}
 }
 
-func editConfig(cliMessages *clitext.Messages, lang languageSource, path, rawKey string, done clitext.Key, edits *editLock, edit func(*config.Document, string) error) (string, error) {
+func editConfig(messages *clitext.Messages, lang languageSource, path, rawKey string, done clitext.Key, edits *editLock, edit func(*config.Document, string) error) (string, error) {
 	key := strings.TrimSpace(rawKey)
 	release := edits.hold(path)
 	defer release()
@@ -125,7 +125,7 @@ func editConfig(cliMessages *clitext.Messages, lang languageSource, path, rawKey
 	if err != nil {
 		return "", err
 	}
-	text := cliMessages.For(lang())
+	text := messages.For(lang())
 	out := text.Text(done, clitext.Params{clitext.ParamKey: key, clitext.ParamPath: path})
 	if backup != "" {
 		out += "\n" + text.Text(clitext.HostConfigBackup, clitext.Params{clitext.ParamPath: backup})

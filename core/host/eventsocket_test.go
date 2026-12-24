@@ -79,7 +79,7 @@ func TestPublishNilSocketNoop(_ *testing.T) {
 
 func TestFanOutFiresEmitTap(t *testing.T) {
 	var got []contracts.Event
-	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s", nil, nil, nil, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s", nil, nil, nil, io.Discard)
 	d.emitTap = func(e contracts.Event) { got = append(got, e) }
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventThinking, Text: "hmm"})
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "done", Done: true})

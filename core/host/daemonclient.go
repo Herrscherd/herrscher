@@ -126,8 +126,8 @@ func (e *stateUnreadableError) Error() string {
 func (e *stateUnreadableError) Unwrap() error { return e.cause }
 
 // StateUnreadableText renders in lang why StoredInstanceID could not read the state.
-func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err error) string {
-	if text, ok := storedInstanceText(cliMessages, lang, err); ok {
+func StateUnreadableText(messages *clitext.Messages, lang i18n.Language, err error) string {
+	if text, ok := storedInstanceText(messages, lang, err); ok {
 		return text
 	}
 	unreadable, ok := errors.AsType[*stateUnreadableError](err)
@@ -138,7 +138,7 @@ func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err 
 	if pathErr, isPath := errors.AsType[*fs.PathError](detail); isPath {
 		detail = pathErr.Err
 	}
-	return cliMessages.Line(lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path}) + cliMessages.CauseDetail(i18n.Resolve(lang), detail)
+	return messages.Line(lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path}) + messages.CauseDetail(i18n.Resolve(lang), detail)
 }
 
 // DaemonDispatch runs one operator command inside the running daemon and returns

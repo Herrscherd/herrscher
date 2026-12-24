@@ -186,7 +186,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 
 	declaration := make(chan error, 1)
 	go func() {
-		_, addErr := addConnection(t.Context(), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
+		_, addErr := addConnection(t.Context(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
 		declaration <- addErr
 	}()
 	declarationErr := receive(t, declaration, "the declaration while the terminal prompt is open")
@@ -238,7 +238,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 
 	declaration := make(chan error, 1)
 	go func() {
-		_, addErr := addConnection(t.Context(), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
+		_, addErr := addConnection(t.Context(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
 		close(declared)
 		declaration <- addErr
 	}()

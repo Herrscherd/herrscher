@@ -41,7 +41,7 @@ func memoryPluginOf(nodes ...contracts.FamilyNode) contracts.Plugin {
 func memoryRegistry(t *testing.T) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountMemoryFamily(reg, clitext.NewMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil); err != nil {
+	if err := mountMemoryFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil); err != nil {
 		t.Fatalf("mountMemoryFamily: %v", err)
 	}
 	return reg
@@ -117,7 +117,7 @@ func TestTheMemoryLenderIsHandedToEveryFactory(t *testing.T) {
 func skillApproveHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	skills, err := skillFamilyNode(clitext.NewMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English })
+	skills, err := skillFamilyNode(clitext.NewMessages(), func() i18n.Language { return i18n.English })
 	if err != nil {
 		t.Fatalf("skillFamilyNode: %v", err)
 	}
@@ -128,7 +128,7 @@ func skillApproveHub(t *testing.T, st *state.State) *hub {
 	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(approve)}); err != nil {
 		t.Fatalf("mount plugin skill approve: %v", err)
 	}
-	return testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func TestAPluginSkillApproveIsRefusedToAStewardSession(t *testing.T) {
@@ -166,7 +166,7 @@ func memoryKindHub(t *testing.T, st *state.State, cmds ...contracts.Command) *hu
 	if err := mountContributedFamilies(clitext.NewMessages(), reg, families); err != nil {
 		t.Fatalf("a gateway of kind memory was refused: %v", err)
 	}
-	return testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func TestAGatewayOfKindMemoryMountsIntoTheOpenMemoryFamily(t *testing.T) {
@@ -265,7 +265,7 @@ func TestAGatewayVerbDeclaringItsAccessRunsForAStewardAndAnAgent(t *testing.T) {
 		}
 	}
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "agent"}}, map[string]string{"session:revue": "steward"})
-	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 	for _, session := range []string{"revue", "agent"} {
 		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"alpha", "channel", "post"}); err != nil {
 			t.Fatalf("%s was refused the declared gateway verb: %v", session, err)
@@ -358,5 +358,5 @@ func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings, Connectors: connectors}
-	return buildTestRegistry(ctx, options, store, sup, extra, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
+	return buildTestRegistry(ctx, options, store, sup, extra, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
 }

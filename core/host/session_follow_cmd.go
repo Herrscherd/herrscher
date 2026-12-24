@@ -163,7 +163,7 @@ func (t *sessionTable) archiveSalons(ctx context.Context, salons map[string]stri
 	if !failed {
 		return ""
 	}
-	return t.cliMessages.For(lang).Text(clitext.HostWarnSalonArchive, nil)
+	return t.messages.For(lang).Text(clitext.HostWarnSalonArchive, nil)
 }
 
 func (t *sessionTable) discardFollowSalon(ctx context.Context, kind, salon string) {

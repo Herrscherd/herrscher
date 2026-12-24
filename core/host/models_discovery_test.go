@@ -394,7 +394,7 @@ func TestModelDiscoveryForLeavesTheEnvironmentAlone(t *testing.T) {
 
 func modelsVerb(t *testing.T, verb string) mountedCommand {
 	t.Helper()
-	node, err := modelsFamilyNode(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English))
+	node, err := modelsFamilyNode(clitext.NewMessages(), fixedLanguage(i18n.English))
 	if err != nil {
 		t.Fatal(err)
 	}

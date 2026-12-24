@@ -24,19 +24,19 @@ const accountArgCount = 2
 
 var errAccountUsage = errors.New("account usage")
 
-func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages) host.TerminalRuns {
+func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) host.TerminalRuns {
 	runs := host.TerminalRuns{
 		host.TerminalKey("account", "list"):                          accountListRun(messages),
-		host.TerminalKey("account", "add"):                           accountAddRun(messages, hostMessages),
-		host.TerminalKey("account", "remove"):                        accountRemoveRun(messages, hostMessages),
-		host.TerminalKey("account", "default"):                       accountDefaultRun(messages, hostMessages),
+		host.TerminalKey("account", "add"):                           accountAddRun(messages),
+		host.TerminalKey("account", "remove"):                        accountRemoveRun(messages),
+		host.TerminalKey("account", "default"):                       accountDefaultRun(messages),
 		host.TerminalKey(connectVerb, connectSubStatus):              connectTerminalRun(messages, connectVerb, connectSubStatus),
 		host.TerminalKey(connectVerb, connectSubLogin):               connectTerminalRun(messages, connectVerb, connectSubLogin),
 		host.TerminalKey(connectVerb, connectSubLogout):              connectTerminalRun(messages, connectVerb, connectSubLogout),
-		host.TerminalKey(host.ProxyVerb, host.ProxyCommand.String()): proxyTerminalRun(layout, messages, hostMessages, host.ProxyCommand),
-		host.TerminalKey(host.ProxyVerb, host.ProxyEvents.String()):  proxyTerminalRun(layout, messages, hostMessages, host.ProxyEvents),
+		host.TerminalKey(host.ProxyVerb, host.ProxyCommand.String()): proxyTerminalRun(layout, messages, host.ProxyCommand),
+		host.TerminalKey(host.ProxyVerb, host.ProxyEvents.String()):  proxyTerminalRun(layout, messages, host.ProxyEvents),
 	}
-	maps.Copy(runs, manageTerminalRuns(messages, hostMessages))
+	maps.Copy(runs, manageTerminalRuns(messages))
 	return runs
 }
 
@@ -48,34 +48,34 @@ func accountListRun(messages *clitext.Messages) host.TerminalRun {
 	}
 }
 
-func accountAddRun(messages *clitext.Messages, hostMessages *clitext.Messages) host.TerminalRun {
+func accountAddRun(messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
 			vendor, name, err := accountArgs(messages, input.Rest)
 			if err != nil {
 				return err
 			}
-			return addAccount(ctx, messages, store, vendor, name, modelReload(messages, hostMessages), os.Stdin, os.Stdout)
+			return addAccount(ctx, messages, store, vendor, name, modelReload(messages), os.Stdin, os.Stdout)
 		})
 	}
 }
 
-func accountRemoveRun(messages *clitext.Messages, hostMessages *clitext.Messages) host.TerminalRun {
+func accountRemoveRun(messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
 			vendor, name, err := accountArgs(messages, input.Rest)
 			if err != nil {
 				return err
 			}
-			return removeAccount(ctx, messages, hostMessages, store, vendor, name, os.Stdin, os.Stdout)
+			return removeAccount(ctx, messages, store, vendor, name, os.Stdin, os.Stdout)
 		})
 	}
 }
 
-func accountDefaultRun(messages *clitext.Messages, hostMessages *clitext.Messages) host.TerminalRun {
+func accountDefaultRun(messages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
-			return setAccountDefault(ctx, messages, hostMessages, store, input.Rest)
+			return setAccountDefault(ctx, messages, store, input.Rest)
 		})
 	}
 }
@@ -88,7 +88,7 @@ func accountStoreRun(messages *clitext.Messages, run func(accounts.Store) error)
 	return run(accounts.Store{Root: accounts.DefaultRoot(home)})
 }
 
-func setAccountDefault(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, store accounts.Store, rest []string) error {
+func setAccountDefault(ctx context.Context, messages *clitext.Messages, store accounts.Store, rest []string) error {
 	vendor, name, err := accountArgs(messages, rest)
 	if err != nil {
 		return err
@@ -100,7 +100,7 @@ func setAccountDefault(ctx context.Context, messages *clitext.Messages, hostMess
 	if defaultErr := writeText(os.Stdout, translator, clitext.AccountDefault, clitext.Params{clitext.ParamVendor: vendor, clitext.ParamName: string(name)}); defaultErr != nil {
 		return defaultErr
 	}
-	return warnResumingSessions(messages, hostMessages, vendor, os.Stdout)
+	return warnResumingSessions(messages, vendor, os.Stdout)
 }
 
 func accountUsage(messages *clitext.Messages, lang i18n.Language) error {
@@ -209,9 +209,9 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 	return nil
 }
 
-func modelReload(messages *clitext.Messages, hostMessages *clitext.Messages) func(context.Context, string) string {
+func modelReload(messages *clitext.Messages) func(context.Context, string) string {
 	return func(ctx context.Context, vendor string) string {
-		refreshed, err := host.DefaultModelDiscovery(hostMessages).RefreshVendor(ctx, contracts.Default.Backends(), vendor)
+		refreshed, err := host.DefaultModelDiscovery(messages).RefreshVendor(ctx, contracts.Default.Backends(), vendor)
 		if err != nil {
 			slog.Warn("models listed after the sign-in were not saved", "vendor", vendor, "err", err)
 		}
@@ -219,13 +219,13 @@ func modelReload(messages *clitext.Messages, hostMessages *clitext.Messages) fun
 	}
 }
 
-func removeAccount(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
+func removeAccount(ctx context.Context, messages *clitext.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
 	translator := messages.For(clitext.ClientLanguage())
 	defaultName, err := store.Default(vendor)
 	if err != nil {
 		return err
 	}
-	users, err := host.ProfileUsers(hostMessages, vendor, string(name), defaultName == string(name))
+	users, err := host.ProfileUsers(messages, vendor, string(name), defaultName == string(name))
 	if err != nil {
 		return err
 	}
@@ -260,8 +260,8 @@ func refuseProfileInUse(messages *clitext.Messages, vendor string, name contract
 	})
 }
 
-func warnResumingSessions(messages *clitext.Messages, hostMessages *clitext.Messages, vendor string, output io.Writer) error {
-	names, err := host.ResumingSessions(hostMessages, vendor)
+func warnResumingSessions(messages *clitext.Messages, vendor string, output io.Writer) error {
+	names, err := host.ResumingSessions(messages, vendor)
 	if err != nil {
 		return err
 	}

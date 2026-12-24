@@ -54,7 +54,7 @@ func e2eSession(dir, cmd string) state.Session {
 func provisionedE2EHost(ctx context.Context, t *testing.T, target string) state.Host {
 	t.Helper()
 	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, clitext.NewMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
+	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}

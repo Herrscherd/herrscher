@@ -117,8 +117,8 @@ func (listing checkpointListing) MarshalJSON() ([]byte, error) {
 	return json.Marshal(listing.views)
 }
 
-func (listing checkpointListing) RenderText(cliMessages *clitext.Messages, _ i18n.Language) (string, error) {
-	return formatCheckpoints(cliMessages, listing.lang, listing.views), nil
+func (listing checkpointListing) RenderText(messages *clitext.Messages, _ i18n.Language) (string, error) {
+	return formatCheckpoints(messages, listing.lang, listing.views), nil
 }
 
 type forkedCheckpoint struct {
@@ -131,20 +131,20 @@ func (forked forkedCheckpoint) RenderText(_ *clitext.Messages, _ i18n.Language) 
 	return forked.Name, nil
 }
 
-func rewindVerb(name func(string) contracts.Name, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.LeafNode {
+func rewindVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.LeafNode {
 	return contracts.Leaf(name(verbRewind), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		ctx, cancel := context.WithTimeout(ctx, sessionGitLimit)
 		defer cancel()
-		return cli.Data(rewindSession(ctx, messages, cliMessages, lang(), sessionStore, sessions, models, input))
+		return cli.Data(rewindSession(ctx, messages, lang(), sessionStore, sessions, models, input))
 	}).Bound(sessionGitLimit).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true)
 }
 
-func rewindSession(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery, input contracts.Input) (string, error) {
+func rewindSession(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery, input contracts.Input) (string, error) {
 	sess, position, err := checkpointTarget(messages, sessionStore, input)
 	if err != nil {
 		return "", err
 	}
-	what, err := rewindWhat(cliMessages, input)
+	what, err := rewindWhat(messages, input)
 	if err != nil {
 		return "", err
 	}
@@ -174,17 +174,17 @@ func rewindSession(ctx context.Context, messages *clitext.Messages, cliMessages 
 		}
 	}
 	params := clitext.Params{clitext.ParamName: sess.Name, clitext.ParamPosition: strconv.Itoa(position), clitext.ParamWhat: what}
-	return cliMessages.For(namedSessionLanguage(sessionStore, sess.Name, lang)).Text(clitext.HostCheckpointRewound, params), nil
+	return messages.For(namedSessionLanguage(sessionStore, sess.Name, lang)).Text(clitext.HostCheckpointRewound, params), nil
 }
 
 func whatValues() []string {
 	return []string{whatCode, whatConversation, whatBoth}
 }
 
-func rewindWhat(cliMessages *clitext.Messages, input contracts.Input) (string, error) {
+func rewindWhat(messages *clitext.Messages, input contracts.Input) (string, error) {
 	what := input.Get(paramWhat)
 	if !slices.Contains(whatValues(), what) {
-		return "", cliMessages.Failure(i18n.English, errWhatInvalid, clitext.HostFaultWhatInvalid, clitext.Params{clitext.ParamChoices: clitext.Choices(whatValues())})
+		return "", messages.Failure(i18n.English, errWhatInvalid, clitext.HostFaultWhatInvalid, clitext.Params{clitext.ParamChoices: clitext.Choices(whatValues())})
 	}
 	return what, nil
 }
@@ -200,7 +200,7 @@ func restartWithConversation(ctx context.Context, messages *clitext.Messages, na
 	return nil
 }
 
-func undoVerb(name func(string) contracts.Name, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) contracts.LeafNode {
+func undoVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name(verbUndo), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		sess, err := checkpointSession(sessionStore, input.Get(paramName))
 		if err != nil {
@@ -214,7 +214,7 @@ func undoVerb(name func(string) contracts.Name, messages *clitext.Messages, cliM
 		if err := sessions.checkpoints.Undo(ctx, sess.Worktree, sess.Incarnation); err != nil {
 			return contracts.Result{}, err
 		}
-		return contracts.DataResult(cliMessages.For(namedSessionLanguage(sessionStore, sess.Name, lang())).Text(clitext.HostCheckpointUndone, clitext.Params{clitext.ParamName: sess.Name})), nil
+		return contracts.DataResult(messages.For(namedSessionLanguage(sessionStore, sess.Name, lang())).Text(clitext.HostCheckpointUndone, clitext.Params{clitext.ParamName: sess.Name})), nil
 	}).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
@@ -466,9 +466,9 @@ func checkpointViews(ctx context.Context, checkpoints *checkpoint.Store, worktre
 	return views, nil
 }
 
-func formatCheckpoints(cliMessages *clitext.Messages, lang i18n.Language, views []checkpointView) string {
+func formatCheckpoints(messages *clitext.Messages, lang i18n.Language, views []checkpointView) string {
 	if len(views) == 0 {
-		return cliMessages.For(lang).Text(clitext.HostCheckpointNone, nil)
+		return messages.For(lang).Text(clitext.HostCheckpointNone, nil)
 	}
 	var text strings.Builder
 	for _, view := range views {

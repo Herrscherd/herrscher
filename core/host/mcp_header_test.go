@@ -73,7 +73,7 @@ func newHeaderFixture(t *testing.T, provider *httptest.Server, tokens oauthflow.
 	}
 	return headerFixture{
 		store:    store,
-		sessions: newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil),
+		sessions: newSessionTable(clitext.NewMessages(), nil, nil),
 		keeper:   mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
 	}
 }

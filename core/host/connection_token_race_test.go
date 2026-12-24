@@ -33,7 +33,7 @@ func TestRemoveDuringTokenPromptLeavesNoOrphanToken(t *testing.T) {
 	fx := isolateTokenTest(t)
 	prompt := &removeDuringTokenPrompt{t: t, fx: fx, token: strings.NewReader(tokenSentinel + "\n")}
 	args := map[string]string{connRefParam: "testbackend:work", connTokenParam: "true"}
-	_, err := addConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, secretSource{in: prompt, prompt: io.Discard}, fx.tokens, connectionInput(args))
+	_, err := addConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, secretSource{in: prompt, prompt: io.Discard}, fx.tokens, connectionInput(args))
 	if !errors.Is(err, state.ErrConnectionUnknown) {
 		t.Fatalf("err = %v, want the add refused with ErrConnectionUnknown once the connection was removed", err)
 	}

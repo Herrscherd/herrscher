@@ -27,7 +27,7 @@ func TestTheLoginCommandTheScreenShowsIsACommandOfTheConnectorTree(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
+	verbs := newConnectorVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
 	node, err := verbs.node()
 	if err != nil {
 		t.Fatal(err)

@@ -32,8 +32,8 @@ const seedJoinGrace = 2 * time.Second
 var errSeedWithoutApprovalDesk = localized.NewSentinel(clitext.HostFaultSeedWithoutApprovalDesk, "the seed runtime has no approval desk")
 
 type oneShotSeedRuntime struct {
-	messages        *clitext.Messages
-	cliMessages     *clitext.Messages
+	messages *clitext.Messages
+
 	warnings        io.Writer
 	sessionLanguage func(name string) languageSource
 	publish         func(session string, event contracts.Event)
@@ -73,10 +73,10 @@ func withOneShotSeedRuntime(ctx context.Context, provide func() oneShotSeedRunti
 	return context.WithValue(ctx, oneShotSeedRuntimeKey{}, provide)
 }
 
-func oneShotSeedRuntimeFrom(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, newOneShot func() *persistWrites) oneShotSeedRuntime {
+func oneShotSeedRuntimeFrom(ctx context.Context, messages *clitext.Messages, newOneShot func() *persistWrites) oneShotSeedRuntime {
 	provide, ok := ctx.Value(oneShotSeedRuntimeKey{}).(func() oneShotSeedRuntime)
 	if !ok {
-		return oneShotSeedRuntime{messages: messages, cliMessages: cliMessages, persists: newOneShot(), localRun: true}
+		return oneShotSeedRuntime{messages: messages, persists: newOneShot(), localRun: true}
 	}
 	return provide()
 }
@@ -114,7 +114,7 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 	memProject, _ := sess.MemoryRoots()
 	orch, mem, err := seedOrchestrator(ctx, runtime.messages, sess, store.ProjectGoverned(memProject), store.ExecutionDefaults().LearnedSkills)
 	if err != nil {
-		return "", localizeHostError(runtime.messages, runtime.cliMessages, runtime.languageOf(sess)(), err)
+		return "", LocalizeError(runtime.messages, runtime.languageOf(sess)(), err)
 	}
 	return runOneShotSeedWithIDRuntime(ctx, sess, task, turnID, orch, runtime, mem)
 }
@@ -143,7 +143,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	toBridge := make(chan contracts.Event, 1)
 	bridgeIn := make(chan contracts.Event)
 	fromBridge := make(chan contracts.Event, bridgeEventBuffer)
-	driver := newSessionDriver(runtime.messages, runtime.cliMessages, sess.Name, nil, toBridge, fromBridge, runtime.warnings)
+	driver := newSessionDriver(runtime.messages, sess.Name, nil, toBridge, fromBridge, runtime.warnings)
 	driver.renewLease = runtime.sessions.renewLease
 	driver.recalls = runtime.sessions.recallLedger()
 	runtime.sessions.observe(sess.Name, driver)

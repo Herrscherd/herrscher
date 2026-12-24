@@ -32,9 +32,8 @@ type handoffRecord struct {
 
 func fakeHandoff(rec *handoffRecord, clock func() time.Time, known ...string) handoffDeps {
 	return handoffDeps{
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
-		lang:        fixedLanguage(i18n.English),
+		messages: clitext.NewMessages(),
+		lang:     fixedLanguage(i18n.English),
 		exists: func(name string) bool {
 			for _, k := range known {
 				if k == name {
@@ -645,13 +644,13 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "c1", Vendor: backendfixture.Kind, Connection: "banyan:work"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	create := contracts.Leaf(mustName(t, "create"), contracts.EffectWrite, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 		name := in.Get(paramName)
 		if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c2", Vendor: in.Get("vendor")}, nil); err != nil {
 			return contracts.Result{}, err
 		}
-		sessions.register(name, &sessionDriver{name: name, messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: newInputQueue(4)})
+		sessions.register(name, &sessionDriver{name: name, messages: clitext.NewMessages(), persists: newPersistWrites(), queue: newInputQueue(4)})
 		return cli.Data("created", nil)
 	})
 	brief := func(_ context.Context, source string) (string, error) { return "BRIEF of " + source, nil }

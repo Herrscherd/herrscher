@@ -60,7 +60,7 @@ func TestAReadOnlyMemberCannotPauseOrRunASchedule(t *testing.T) {
 	nightlyBy(t, st)
 	ctx := withPrincipal(authz.Principal{ID: "chat:2"})
 	input := contracts.Input{Args: map[string]string{paramName: "nightly"}}
-	if _, err := schedulePauseRun(clitext.NewMessages(), clitext.NewMessages(), englishLanguage(), st, true)(ctx, input); !errors.Is(err, errProjectRoleTooLow) {
+	if _, err := schedulePauseRun(clitext.NewMessages(), englishLanguage(), st, true)(ctx, input); !errors.Is(err, errProjectRoleTooLow) {
 		t.Fatalf("a lire member paused a schedule: err = %v, want errProjectRoleTooLow", err)
 	}
 	if _, err := scheduleRunRun(clitext.NewMessages(), englishLanguage(), st, nil)(ctx, input); !errors.Is(err, errProjectRoleTooLow) {

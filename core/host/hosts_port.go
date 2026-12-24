@@ -40,11 +40,11 @@ type hostPlacer struct {
 	sourceVersion  func() string
 	newRemote      func(runner.SSH, string) *worktree.Remote
 	binaryVerifier binaryVerifier
-	cli            *clitext.Messages
-	waitLimit      time.Duration
-	pollInterval   time.Duration
-	queue          *admissionQueue
-	workspaces     agent.Workspaces
+
+	waitLimit    time.Duration
+	pollInterval time.Duration
+	queue        *admissionQueue
+	workspaces   agent.Workspaces
 }
 
 type admissionQueue struct {
@@ -85,9 +85,8 @@ func (q *admissionQueue) leave(name string, ticket uint64) {
 
 type binaryVerifier func(ctx context.Context, transport runner.SSH, bin, digest string) error
 
-func newHostPlacer(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instanceID string, local *worktree.Worktreer, sourceVersion func() string, workspaces agent.Workspaces) hostPlacer {
+func newHostPlacer(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instanceID string, local *worktree.Worktreer, sourceVersion func() string, workspaces agent.Workspaces) hostPlacer {
 	return hostPlacer{
-		cli:           cliMessages,
 		messages:      messages,
 		lang:          lang,
 		warn:          warn,
@@ -97,7 +96,7 @@ func newHostPlacer(messages *clitext.Messages, cliMessages *clitext.Messages, la
 		local:         local,
 		sourceVersion: sourceVersion,
 		newRemote: func(r runner.SSH, bin string) *worktree.Remote {
-			return worktree.NewRemote(cliMessages, r, bin, instanceID)
+			return worktree.NewRemote(messages, r, bin, instanceID)
 		},
 		binaryVerifier: runner.VerifyBinaryOver,
 		waitLimit:      defaultHostWaitLimit,

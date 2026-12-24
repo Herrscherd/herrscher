@@ -22,7 +22,7 @@ var (
 	errMoveManifest    = localized.NewSentinel(clitext.HostFaultMoveManifest, "the move manifest is not valid JSON")
 )
 
-func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, messages *clitext.Messages, input contracts.Input) error {
+func runWorktreeMove(ctx context.Context, messages *clitext.Messages, input contracts.Input) error {
 	step := sessionmove.Op(input.Get(worktreeParamOp))
 	repo := input.Get(worktreeParamRepo)
 	instance := input.Get(worktreeParamInstance)
@@ -31,7 +31,7 @@ func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, message
 		return &worktreeFlagsError{Sub: worktreeSubMove}
 	}
 	if !instanceid.Validate(instance) {
-		text := cliMessages.Line(clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instance)})
+		text := messages.Line(clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instance)})
 		return &worktreeInstanceError{text: text}
 	}
 	if step != sessionmove.OpAccount && !worktree.OwnsSessionPath(repo, instance, worktreePath) {

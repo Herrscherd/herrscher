@@ -21,7 +21,7 @@ import (
 func newTestDesk(t *testing.T) (*approvalDesk, *approvalTable, *cli.Registry) {
 	t.Helper()
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
@@ -31,7 +31,7 @@ func newTestDesk(t *testing.T) (*approvalDesk, *approvalTable, *cli.Registry) {
 }
 
 func stubSeedDesk() *approvalDesk {
-	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
+	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
 }
 
 func hubDesk(st *state.State, approvals *approvalTable, sessions *sessionTable) *approvalDesk {
@@ -131,8 +131,7 @@ func TestSeedBridgeBuildsItsBackendWithTheSessionAsker(t *testing.T) {
 func TestSeedWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 	built := false
 	runtime := oneShotSeedRuntime{
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
+		messages: clitext.NewMessages(),
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
 			built = true
 			return nil, errors.New("stop")
@@ -154,10 +153,9 @@ func TestLocalSeedWithoutADeskStillRunsItsBackend(t *testing.T) {
 	built := false
 	failure := errors.New("stop after the backend was asked for")
 	runtime := oneShotSeedRuntime{
-		localRun:    true,
-		persists:    newPersistWrites(),
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
+		localRun: true,
+		persists: newPersistWrites(),
+		messages: clitext.NewMessages(),
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
 			built = true
 			return nil, failure
@@ -202,12 +200,11 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 	events := make(chan contracts.Event, 8)
 	failure := errors.New("stop after the approval was settled")
 	runtime := oneShotSeedRuntime{
-		desk:        desk,
-		sessions:    desk.sessions,
-		messages:    clitext.NewMessages(),
-		cliMessages: clitext.NewMessages(),
-		warnings:    io.Discard,
-		persists:    newPersistWrites(),
+		desk:     desk,
+		sessions: desk.sessions,
+		messages: clitext.NewMessages(),
+		warnings: io.Discard,
+		persists: newPersistWrites(),
 		publish: func(session string, event contracts.Event) {
 			if session == "seed" && strings.HasPrefix(event.T, "approval") {
 				events <- event

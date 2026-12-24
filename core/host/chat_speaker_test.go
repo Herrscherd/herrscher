@@ -16,14 +16,14 @@ import (
 func chatHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 	t.Helper()
 	h := authzHub(t, st, verbs...)
-	h.sessions = newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	h.sessions = newSessionTable(clitext.NewMessages(), nil, nil)
 	return h
 }
 
 func chatHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	t.Helper()
 	h := authzHubOver(t, st, reg)
-	h.sessions = newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	h.sessions = newSessionTable(clitext.NewMessages(), nil, nil)
 	return h
 }
 

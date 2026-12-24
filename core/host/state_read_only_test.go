@@ -84,7 +84,7 @@ func readPersistedSessions(t *testing.T, path string) {
 
 func runOperatorReadVerb(t *testing.T, path string) {
 	t.Helper()
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}

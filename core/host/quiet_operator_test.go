@@ -16,7 +16,7 @@ import (
 
 func operatorTableIn(t *testing.T, window state.QuietHours, gateway contracts.Gateway) *sessionTable {
 	t.Helper()
-	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	driver.quiet = noticeGate{store: storeWithWindow(t, window), now: quietNoon}
 	return &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 }

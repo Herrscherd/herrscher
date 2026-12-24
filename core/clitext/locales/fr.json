@@ -11065,7 +11065,7 @@
   },
   {
     "id": "cli.host.fault.connector_log_limit",
-    "description": "Le journal d’un connecteur est demandé avec une limite qui n’est pas un entier positif",
+    "description": "Le journal d'un connecteur est demandé avec une limite qui n'est pas un entier positif",
     "other": "--limit attend un nombre entier positif"
   },
   {

@@ -74,7 +74,7 @@ func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, 
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
 	edits := newEditLock()
-	vaultNode, err := vaultcmd.Family(vaultcmd.Keeper{Messages: sessions.messages, Language: options.live.Get}, vaultcmd.StandardConsole())
+	vaultNode, err := vaultcmd.Family(vaultcmd.Needs{Messages: sessions.messages, Language: options.live.Get, Console: vaultcmd.StandardConsole()})
 	if err != nil {
 		return err
 	}

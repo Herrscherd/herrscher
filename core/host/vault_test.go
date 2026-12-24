@@ -48,7 +48,11 @@ func vaultHub(t *testing.T, stdin string) (*hub, *[]contracts.Event) {
 	t.Helper()
 	h := newTestHub(t)
 	h.reg = cli.NewRegistry(clitext.NewMessages())
-	node, err := vaultcmd.Family(vaultcmd.Keeper{Messages: clitext.NewMessages(), Language: func() i18n.Language { return i18n.English }}, vaultcmd.Console{In: strings.NewReader(stdin), Prompt: io.Discard})
+	node, err := vaultcmd.Family(vaultcmd.Needs{
+		Messages: clitext.NewMessages(),
+		Language: func() i18n.Language { return i18n.English },
+		Console:  vaultcmd.Console{In: strings.NewReader(stdin), Prompt: io.Discard},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,15 +135,16 @@ func TestEveryVaultSentinelHasItsText(t *testing.T) {
 		"ErrExportWrite":     vault.ErrExportWrite,
 		"ErrExportTooLarge":  vault.ErrExportTooLarge,
 		"ErrExportExists":    vault.ErrExportExists,
+		"ErrExportOut":       vaultcmd.ErrExportOut,
 	}
 	exported := exportedVaultSentinels(t)
 	if len(exported) != len(sentinels) {
-		t.Fatalf("core/vault exports %d sentinels %v, the test lists %d", len(exported), exported, len(sentinels))
+		t.Fatalf("the vault exports %d sentinels %v, the test lists %d", len(exported), exported, len(sentinels))
 	}
 	for _, name := range exported {
 		sentinel, known := sentinels[name]
 		if !known {
-			t.Fatalf("core/vault exports %s, which this test does not list", name)
+			t.Fatalf("the vault exports %s, which this test does not list", name)
 		}
 		probe := fmt.Errorf("probe: %w", sentinel)
 		french := LocalizeError(clitext.NewMessages(), i18n.French, probe)
@@ -158,9 +163,13 @@ func TestEveryVaultSentinelHasItsText(t *testing.T) {
 
 func exportedVaultSentinels(t *testing.T) []string {
 	t.Helper()
-	paths, err := filepath.Glob(filepath.Join("..", "vault", "*.go"))
-	if err != nil {
-		t.Fatal(err)
+	var paths []string
+	for _, dir := range []string{filepath.Join("..", "vault"), filepath.Join("..", "vault", "vaultcmd")} {
+		found, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, found...)
 	}
 	fset := token.NewFileSet()
 	var names []string

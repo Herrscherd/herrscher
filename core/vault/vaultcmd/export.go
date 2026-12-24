@@ -49,7 +49,7 @@ func (c commands) exportRun(ctx context.Context, input contracts.Input) (contrac
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return cli.Data(c.keeper.Edit(ctx, false, func(opened *vault.Editor) (string, error) {
+	return cli.Data(c.keeper().Edit(ctx, false, func(opened *vault.Editor) (string, error) {
 		return exportArmored(&opened.Vault, recipient, maxExportBytes)
 	}))
 }

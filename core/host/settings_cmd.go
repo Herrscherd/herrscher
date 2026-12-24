@@ -152,7 +152,7 @@ func storeSetting(ctx context.Context, messages *clitext.Messages, lang language
 		return "", err
 	}
 	if storedInVault(setting) {
-		keeper := vaultcmd.Keeper{Messages: messages, Language: lang}
+		keeper := vaultcmd.Keeper{Messages: messages, Language: lang()}
 		return keeper.Edit(ctx, value != "", func(opened *vault.Editor) (string, error) {
 			if err := writeVaultSetting(opened, setting.Env, value); err != nil {
 				return "", err

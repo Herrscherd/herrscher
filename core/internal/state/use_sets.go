@@ -53,19 +53,19 @@ func (u useSets[T]) prune(key string) {
 	*u.defaults = withoutEntry(*u.defaults, key, u.keyOf)
 }
 
-func (u useSets[T]) active(s *State, agentName, parent string, cut []T, depth int, cutOf func(*Session) []T) []T {
-	names := u.inherited(s, agentName, parent, depth, cutOf)
+func (u useSets[T]) active(live *State, agentName, parent string, cut []T, depth int, cutOf func(*Session) []T) []T {
+	names := u.inherited(live, agentName, parent, depth, cutOf)
 	return slices.DeleteFunc(slices.Clone(names), func(entry T) bool { return slices.Contains(cut, entry) })
 }
 
-func (u useSets[T]) inherited(s *State, agentName, parent string, depth int, cutOf func(*Session) []T) []T {
+func (u useSets[T]) inherited(live *State, agentName, parent string, depth int, cutOf func(*Session) []T) []T {
 	if declared, ok := (*u.agents)[agentName]; agentName != "" && ok {
 		return declared
 	}
-	idx, found := s.sessionIndexLocked(parent)
+	idx, found := live.sessionIndexLocked(parent)
 	if found && depth < maxUseParentDepth {
-		session := &s.Sessions[idx]
-		return u.active(s, session.Agent, session.Parent, cutOf(session), depth+1, cutOf)
+		session := &live.Sessions[idx]
+		return u.active(live, session.Agent, session.Parent, cutOf(session), depth+1, cutOf)
 	}
 	if agentName == "" {
 		return *u.defaults
@@ -81,11 +81,11 @@ func (s *State) commitUseLocked(restore func()) error {
 	return nil
 }
 
-func cloneUses[T any](uses map[string][]T) map[string][]T {
+func cloneUses[Entry any](uses map[string][]Entry) map[string][]Entry {
 	if uses == nil {
 		return nil
 	}
-	cloned := make(map[string][]T, len(uses))
+	cloned := make(map[string][]Entry, len(uses))
 	for agentName := range uses {
 		cloned[agentName] = slices.Clone(uses[agentName])
 	}

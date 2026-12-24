@@ -8,6 +8,7 @@ import (
 	"strings"
 )
 
+// Errors of a skill activation, matched with errors.Is.
 var (
 	ErrNoSkillName    = errors.New("a skill activation names the skill it activates")
 	ErrSkillCondition = errors.New("a skill condition is a relative path inside the session directory, with optional glob wildcards")

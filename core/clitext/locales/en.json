@@ -12684,6 +12684,16 @@
     "other": "the MCP server is already registered"
   },
   {
+    "id": "cli.state.err.skill_name_missing",
+    "description": "Message of the state failure ErrNoSkillName, rendered at the operator boundary",
+    "other": "a skill activation names the skill it activates"
+  },
+  {
+    "id": "cli.state.err.skill_condition_invalid",
+    "description": "Message of the state failure ErrSkillCondition, rendered at the operator boundary",
+    "other": "a skill condition is a relative path inside the session directory, with optional glob wildcards"
+  },
+  {
     "id": "cli.state.err.session_has_project",
     "description": "Message of the state failure ErrSessionHasProject, rendered at the operator boundary",
     "other": "the session already belongs to a project"

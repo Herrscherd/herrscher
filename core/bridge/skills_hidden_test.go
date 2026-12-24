@@ -14,12 +14,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-func hiddenFixture(t *testing.T) (statePath, libraryDir, sessionDir string) {
+func hiddenFixture(t *testing.T) (string, string, string) {
 	t.Helper()
-	statePath = filepath.Join(t.TempDir(), "state.json")
-	libraryDir = filepath.Join(filepath.Dir(statePath), "skill-library")
-	sessionDir = t.TempDir()
-	return statePath, libraryDir, sessionDir
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	libraryDir := filepath.Join(filepath.Dir(statePath), "skill-library")
+	return statePath, libraryDir, t.TempDir()
 }
 
 func createLibrarySkill(t *testing.T, libraryDir, name string) {
@@ -62,15 +61,23 @@ func TestLibraryHiddenReaderTakesAChangeOnTheNextTurn(t *testing.T) {
 	createLibrarySkill(t, libraryDir, "pdf-fill")
 	live := state.NewState(statePath)
 	reader := LibraryHiddenReader(statePath, libraryDir, sessionDir, "", "")
-	if hidden, _ := reader(); !hidden["pdf-fill"] {
+	hidden, err := reader()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hidden["pdf-fill"] {
 		t.Fatalf("hidden = %v, want pdf-fill hidden before any activation", hidden)
 	}
 
-	if err := live.SetSkillDefaultUse(state.SkillActivation{Name: "pdf-fill"}, true); err != nil {
+	if err = live.SetSkillDefaultUse(state.SkillActivation{Name: "pdf-fill"}, true); err != nil {
 		t.Fatal(err)
 	}
 
-	if hidden, _ := reader(); hidden["pdf-fill"] {
+	hidden, err = reader()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hidden["pdf-fill"] {
 		t.Fatalf("hidden = %v, want pdf-fill shown from the next read", hidden)
 	}
 }

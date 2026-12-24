@@ -12684,6 +12684,16 @@
     "other": "le serveur MCP est déjà enregistré"
   },
   {
+    "id": "cli.state.err.skill_name_missing",
+    "description": "Message of the state failure ErrNoSkillName, rendered at the operator boundary",
+    "other": "une activation de compétence nomme la compétence qu'elle active"
+  },
+  {
+    "id": "cli.state.err.skill_condition_invalid",
+    "description": "Message of the state failure ErrSkillCondition, rendered at the operator boundary",
+    "other": "une condition de compétence est un chemin relatif dans le dossier de la session, avec des jokers glob facultatifs"
+  },
+  {
     "id": "cli.state.err.session_has_project",
     "description": "Message of the state failure ErrSessionHasProject, rendered at the operator boundary",
     "other": "la session appartient déjà à un projet"

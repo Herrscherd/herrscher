@@ -13,6 +13,7 @@ import (
 // Reason says why a skill of the library is or is not active for one session.
 type Reason uint8
 
+// Reason says why a library skill is offered, or hidden, in a session.
 const (
 	ReasonActive Reason = iota + 1
 	ReasonNotActivated
@@ -32,7 +33,6 @@ func Standings(lib *Library, uses []state.SkillActivation, dir string) ([]Standi
 	skills, listErr := lib.List()
 	conditions := conditionsByName(uses)
 	probe := newConditionProbe(dir)
-	defer probe.close()
 	standings := make([]Standing, 0, len(skills))
 	var probeErrs []error
 	for _, skill := range skills {
@@ -42,6 +42,7 @@ func Standings(lib *Library, uses []state.SkillActivation, dir string) ([]Standi
 		}
 		standings = append(standings, standing)
 	}
+	probeErrs = append(probeErrs, probe.close())
 	for _, name := range corruptNames(listErr) {
 		standings = append(standings, Standing{Name: name, Reason: ReasonUnreadable})
 	}
@@ -127,27 +128,33 @@ func (p *conditionProbe) matches(pattern string) (bool, error) {
 	return len(matches) > 0, err
 }
 
-func (p *conditionProbe) close() {
-	if p.root != nil {
-		_ = p.root.Close()
+func (p *conditionProbe) close() error {
+	if p.root == nil {
+		return nil
 	}
+	return p.root.Close()
 }
 
 func corruptNames(err error) []string {
 	var names []string
 	var walk func(error)
 	walk = func(current error) {
-		switch wrapped := current.(type) {
-		case nil:
-		case *CorruptError:
-			names = append(names, wrapped.Skill)
-		case interface{ Unwrap() []error }:
-			for _, inner := range wrapped.Unwrap() {
+		if current == nil {
+			return
+		}
+		var many interface{ Unwrap() []error }
+		if errors.As(current, &many) {
+			for _, inner := range many.Unwrap() {
 				walk(inner)
 			}
-		case interface{ Unwrap() error }:
-			walk(wrapped.Unwrap())
+			return
 		}
+		var corrupt *CorruptError
+		if errors.As(current, &corrupt) {
+			names = append(names, corrupt.Skill)
+			return
+		}
+		walk(errors.Unwrap(current))
 	}
 	walk(err)
 	return names

@@ -44,7 +44,7 @@ func LibraryHiddenReader(statePath, libraryDir, dir, agentName, parent string) H
 	}
 }
 
-// HiddenSkills returns the skills of the library that a session of the agent agentName and the parent parent must not load in dir.
+// HiddenSkills returns the skills of the library that a session of the agent agentName, whose parent session is named parent, must not load in dir.
 func HiddenSkills(live *state.State, libraryDir, dir, agentName, parent string) (map[string]bool, error) {
 	standings, err := skilllibrary.Standings(skilllibrary.Open(libraryDir, nil), live.SkillActivationsFor(agentName, parent), dir)
 	return skilllibrary.Hidden(standings), err

@@ -84,7 +84,7 @@ func TestSkillActivationsSurviveAReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSkillAgentUse("builder", activation, true); err != nil {
+	if err = s.SetSkillAgentUse("builder", activation, true); err != nil {
 		t.Fatal(err)
 	}
 	reloaded, err := ReadState(path)

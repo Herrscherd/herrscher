@@ -385,15 +385,15 @@ func TestReadBoundedLineStopsOnCtrlC(t *testing.T) {
 
 func TestVaultKeysRenderInFrench(t *testing.T) {
 	err := fmt.Errorf("keys.providers.arbor: %w", config.ErrKeysVaultName)
-	french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
+	french := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, err)
 	if !strings.Contains(french.Error(), "lettre ou un chiffre") || !errors.Is(french, config.ErrKeysVaultName) {
 		t.Fatalf("french = %q, want the localized vault name rule with its sentinel", french.Error())
 	}
 	missing := fmt.Errorf("keys.providers.arbor: %w", keyproxy.ErrKeyVault)
-	if got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, missing).Error(); !strings.Contains(got, "aucun coffre n'est ouvert") {
+	if got := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, missing).Error(); !strings.Contains(got, "aucun coffre n'est ouvert") {
 		t.Fatalf("french = %q, want the localized missing vault", got)
 	}
-	if got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.English, missing).Error(); got != missing.Error() {
+	if got := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.English, missing).Error(); got != missing.Error() {
 		t.Fatalf("english = %q, want %q", got, missing.Error())
 	}
 }
@@ -524,14 +524,14 @@ func TestEveryVaultSentinelHasItsText(t *testing.T) {
 			t.Fatalf("core/vault exports %s, which this test does not list", name)
 		}
 		probe := fmt.Errorf("probe: %w", sentinel)
-		french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, probe)
+		french := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, probe)
 		if !errors.Is(french, sentinel) {
 			t.Fatalf("%s lost its sentinel in French: %v", name, french)
 		}
 		if strings.Contains(french.Error(), sentinel.Error()) {
 			t.Fatalf("%s has no French text: %q", name, french.Error())
 		}
-		english := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.English, probe)
+		english := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.English, probe)
 		if !strings.Contains(english.Error(), sentinel.Error()) {
 			t.Fatalf("%s has no English text: %q", name, english.Error())
 		}

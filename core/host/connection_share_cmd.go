@@ -161,7 +161,7 @@ func shareLevelOf(cliMessages *clitext.Messages, input contracts.Input) (contrac
 	}
 	level, err := contracts.ParseLevel(raw)
 	if err != nil {
-		return 0, &cliKeyError{messages: cliMessages, key: clitext.HostFaultConnectionShareLevel, params: clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())}, cause: errConnectionShareLevel}
+		return 0, cliMessages.Failure(i18n.English, errConnectionShareLevel, clitext.HostFaultConnectionShareLevel, clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())})
 	}
 	return level, nil
 }
@@ -173,7 +173,7 @@ func connectionOperands(input contracts.Input) (string, error) {
 	return strings.TrimSpace(input.Rest[0]), nil
 }
 
-func shareConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, relay *relayHub, input contracts.Input) (string, error) {
+func shareConnection(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, relay *relayHub, input contracts.Input) (string, error) {
 	connID, err := connectionOperands(input)
 	if err != nil {
 		return "", err

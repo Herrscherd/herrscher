@@ -63,7 +63,7 @@ func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *te
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	got := localizeHostError(newHostMessages(), clitext.NewMessages(), commandErrorLanguage(st, i18n.English, contracts.Input{Args: map[string]string{paramName: "alpha"}}, paramName), err).Error()
+	got := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), commandErrorLanguage(st, i18n.English, contracts.Input{Args: map[string]string{paramName: "alpha"}}, paramName), err).Error()
 	if !strings.Contains(got, phrase) || strings.Contains(got, language.ErrUnsupportedLang.Error()) {
 		t.Fatalf("error for a french session = %q, want the french phrase %q", got, phrase)
 	}
@@ -71,7 +71,7 @@ func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *te
 
 func TestLocalizeHostErrorTranslatesEverySentinelInOneError(t *testing.T) {
 	err := fmt.Errorf("%w; %w", errNoPendingChoice, errNoPendingChoice)
-	got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err).Error()
+	got := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, err).Error()
 	if strings.Contains(got, errNoPendingChoice.Error()) {
 		t.Fatalf("%q still carries the english sentinel %q", got, errNoPendingChoice.Error())
 	}

@@ -28,7 +28,7 @@ const (
 )
 
 type personFamily struct {
-	messages    *hostMessages
+	messages    *clitext.Messages
 	cliMessages *clitext.Messages
 	lang        languageSource
 	store       *state.State
@@ -71,7 +71,7 @@ func (f personFamily) listRun(_ context.Context, _ contracts.Input) (contracts.R
 	return contracts.DataResult(peopleListing(f.store.SnapshotPeople())), nil
 }
 
-func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
+func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *clitext.Messages, input contracts.Input) (string, error) {
 	personID, err := personIDOperand(input)
 	if err != nil {
 		return "", err
@@ -82,7 +82,7 @@ func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 	return cliMessages.For(lang).Text(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: personID}), nil
 }
 
-func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
+func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *clitext.Messages, input contracts.Input) (string, error) {
 	personID, err := personIDOperand(input)
 	if err != nil {
 		return "", err
@@ -98,7 +98,7 @@ func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	}
 	for _, identity := range identities {
 		if owner, linked := store.PersonOf(identity); linked && owner != personID {
-			return "", wrapHost(messages, state.ErrIdentityLinked, msgPersonIdentityLinked, map[string]any{nameParam: identity})
+			return "", messages.CausedFailure(i18n.English, state.ErrIdentityLinked, clitext.PersonIdentityLinked, map[string]any{clitext.ParamName: identity})
 		}
 	}
 	person, err := store.LinkIdentities(personID, identities)
@@ -152,12 +152,12 @@ func validIdentity(identity string) bool {
 	return found && kind != "" && id != "" && !strings.ContainsAny(identity, " \t\n")
 }
 
-func personStoreError(messages *hostMessages, err error, personID string) error {
+func personStoreError(messages *clitext.Messages, err error, personID string) error {
 	switch {
 	case errors.Is(err, state.ErrPersonExists):
-		return wrapHost(messages, err, msgPersonExists, map[string]any{nameParam: personID})
+		return messages.CausedFailure(i18n.English, err, clitext.PersonExists, map[string]any{clitext.ParamName: personID})
 	case errors.Is(err, state.ErrUnknownPerson):
-		return wrapHost(messages, err, msgPersonUnknown, map[string]any{nameParam: personID})
+		return messages.CausedFailure(i18n.English, err, clitext.PersonUnknown, map[string]any{clitext.ParamName: personID})
 	}
 	return err
 }

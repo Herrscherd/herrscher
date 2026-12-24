@@ -24,7 +24,7 @@ var (
 
 // SignInConnections is the interactive sign in of one connector family, as run from a terminal.
 type SignInConnections struct {
-	messages  *Messages
+	messages  *clitext.Messages
 	statePath string
 	connector *contracts.Connector
 	kind      contracts.ConnectorKind
@@ -61,7 +61,7 @@ func NewSignInConnections(statePath string, connector *contracts.Connector) (Sig
 	if index < 0 {
 		return SignInConnections{}, errSignInKindMissing
 	}
-	return SignInConnections{messages: NewMessages(), statePath: statePath, connector: connector, kind: kinds[index]}, nil
+	return SignInConnections{messages: clitext.NewMessages(), statePath: statePath, connector: connector, kind: kinds[index]}, nil
 }
 
 // Family returns the connector family of the sign in.

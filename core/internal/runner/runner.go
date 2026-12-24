@@ -107,7 +107,8 @@ func (s SSH) hostKeyPolicy(ctx context.Context) []string {
 	if s.KnownHosts == "" {
 		return policy
 	}
-	return append(policy,
+	return append(
+		policy,
 		"-o", "StrictHostKeyChecking=yes",
 		"-o", "UserKnownHostsFile=\""+s.KnownHosts+"\"",
 		"-o", "GlobalKnownHostsFile="+os.DevNull,

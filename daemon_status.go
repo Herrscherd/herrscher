@@ -23,12 +23,12 @@ const (
 
 var errDaemonExited = errors.New("the daemon process exited before taking the state lock")
 
-func runDaemonStatus(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, mayStart bool) error {
+func runDaemonStatus(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, mayStart bool) error {
 	lang := clitext.ClientLanguage()
 	statePath := host.DefaultStatePath()
 	running, err := daemonRunning(hostMessages, statePath)
 	if err != nil {
-		return hostMessages.Localize(messages, lang, err)
+		return host.LocalizeError(messages, lang, err)
 	}
 	var key clitext.Key = clitext.BareDaemonRunning
 	if !running {
@@ -51,7 +51,7 @@ func usageExit(messages *clitext.Messages) error {
 	return exitStatusError{code: exitUsage}
 }
 
-func daemonRunning(hostMessages *host.Messages, statePath string) (bool, error) {
+func daemonRunning(hostMessages *clitext.Messages, statePath string) (bool, error) {
 	unlock, err := host.LockState(hostMessages, statePath)
 	if err == nil {
 		unlock()
@@ -63,7 +63,7 @@ func daemonRunning(hostMessages *host.Messages, statePath string) (bool, error) 
 	return false, err
 }
 
-func startDaemon(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, statePath string) error {
+func startDaemon(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, lang i18n.Language, statePath string) error {
 	logPath := filepath.Join(filepath.Dir(statePath), daemonLogFile)
 	failure := clitext.Params{clitext.ParamPath: logPath}
 	logFile, err := os.OpenFile(filepath.Clean(logPath), os.O_CREATE|os.O_WRONLY|os.O_APPEND, modeSecret)
@@ -101,7 +101,7 @@ func launchDaemon(ctx context.Context, logFile *os.File) (<-chan error, error) {
 	return exited, nil
 }
 
-func awaitDaemon(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, statePath, logPath string, exited <-chan error) error {
+func awaitDaemon(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, lang i18n.Language, statePath, logPath string, exited <-chan error) error {
 	deadline := time.NewTimer(daemonStartTimeout)
 	defer deadline.Stop()
 	ticker := time.NewTicker(daemonPollInterval)
@@ -117,7 +117,7 @@ func awaitDaemon(ctx context.Context, messages *clitext.Messages, hostMessages *
 		case <-ticker.C:
 			running, err := daemonRunning(hostMessages, statePath)
 			if err != nil {
-				return hostMessages.Localize(messages, lang, err)
+				return host.LocalizeError(messages, lang, err)
 			}
 			if running {
 				return nil

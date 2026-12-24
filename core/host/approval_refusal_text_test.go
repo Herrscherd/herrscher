@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
 	"github.com/Herrscherd/herrscher/core/language"
 )
@@ -76,7 +77,7 @@ const (
 )
 
 func TestAKnownRefusalHasItsTextInEnglishAndFrench(t *testing.T) {
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	for _, tc := range knownRefusalTexts() {
 		if got := approvalRefusalText(messages, i18n.English, tc.code); got != tc.en {
 			t.Errorf("%s in english = %q, want %q", tc.code, got, tc.en)
@@ -88,7 +89,7 @@ func TestAKnownRefusalHasItsTextInEnglishAndFrench(t *testing.T) {
 }
 
 func TestAnUnknownRefusalGivesTheGenericTextInEachLanguage(t *testing.T) {
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	martian := contracts.ApprovalRefusal("martian")
 	if got := approvalRefusalText(messages, i18n.English, martian); got != unknownRefusalEnglish {
 		t.Errorf("unknown in english = %q, want %q", got, unknownRefusalEnglish)
@@ -228,7 +229,7 @@ func runHookOnServedSocket(ctx context.Context, t *testing.T, path string) hookR
 	}
 	var out, errOut bytes.Buffer
 	noCommandSocket := func(context.Context, []string) (string, bool, error) { return "", false, nil }
-	err := RunPermissionHook(ctx, NewMessages(), strings.NewReader(bashPayload), &out, &errOut, testTarget, HookAnswerWait(), noCommandSocket)
+	err := RunPermissionHook(ctx, clitext.NewMessages(), strings.NewReader(bashPayload), &out, &errOut, testTarget, HookAnswerWait(), noCommandSocket)
 	return hookRun{out: out.String(), errOut: errOut.String(), err: err}
 }
 

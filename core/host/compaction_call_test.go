@@ -14,7 +14,7 @@ import (
 func TestLateCompactionReplyIsNotTakenByTheNextCompaction(t *testing.T) {
 	toBridge := make(chan contracts.Event, 8)
 	fromBridge := make(chan contracts.Event, 8)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	request := contracts.CompactRequest{Trigger: contracts.TriggerManual}
 
@@ -58,7 +58,7 @@ func TestLateCompactionReplyIsNotTakenByTheNextCompaction(t *testing.T) {
 }
 
 func TestProductionCompactionDeadlineIsTenMinutes(t *testing.T) {
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 	if compactionCallTimeout != 10*time.Minute {
 		t.Fatalf("compactionCallTimeout = %v, want 10m", compactionCallTimeout)
 	}

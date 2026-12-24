@@ -35,26 +35,26 @@ type hostRunner interface {
 	Describe() string
 }
 
-func runnerFor(messages *hostMessages, lang languageSource, warn io.Writer, layout RuntimeLayout, host state.Host) (hostRunner, error) {
+func runnerFor(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host state.Host) (hostRunner, error) {
 	if host.SSH == "" {
 		return runner.Local{}, nil
 	}
-	ssh, err := sshRunner(messages, lang, warn, layout, host)
+	ssh, err := sshRunner(messages, lang, warn, layout, sshVersion, host)
 	if err != nil {
 		return nil, err
 	}
 	return ssh, nil
 }
 
-func sshRunner(messages *hostMessages, lang languageSource, warn io.Writer, layout RuntimeLayout, host state.Host) (runner.SSH, error) {
+func sshRunner(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host state.Host) (runner.SSH, error) {
 	if err := runner.CheckTarget(host.SSH); err != nil {
 		return runner.SSH{}, err
 	}
 	controlPath, err := runner.ControlPathFor(layout, host.SSH)
 	if err != nil {
-		warnLive(messages, warn, lang, msgWarnSSHMultiplexingDisabled, map[string]any{nameParam: host.SSH, detailParam: err})
+		warnLiveCaused(messages, warn, lang, err, clitext.WarnSSHMultiplexingDisabled, map[string]any{clitext.ParamName: host.SSH})
 	}
-	transport := runner.SSH{Target: host.SSH, ControlPath: controlPath, Version: messages.sshVersion}
+	transport := runner.SSH{Target: host.SSH, ControlPath: controlPath, Version: sshVersion}
 	if host.HostKey == "" || host.KnownHosts == "" {
 		return runner.SSH{}, withDetail(errHostKeyPinMissing, fmt.Sprintf("host %q", host.Name))
 	}
@@ -216,7 +216,7 @@ func sweepStaleIncoming(ctx context.Context, run hostRunner, binDir string) {
 	obs.LogCleanup(err)
 }
 
-func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, run hostRunner, host state.Host, src string) (state.Host, error) {
+func provisionHost(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, run hostRunner, host state.Host, src string) (state.Host, error) {
 	if src == "" {
 		return host, &noSourceCheckoutError{Host: host.Name}
 	}
@@ -247,7 +247,7 @@ func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *cli
 		return host, err
 	}
 	if _, err := capture(ctx, run, bin, "--help"); err != nil {
-		return host, wrapHost(messages, err, msgProvisionSmoke, map[string]any{"Host": host.Name})
+		return host, messages.CausedFailure(i18n.English, err, clitext.ProvisionSmoke, map[string]any{"Host": host.Name})
 	}
 
 	host.Bin, host.GOOS, host.GOARCH, host.BinSHA256 = bin, target.goos, target.goarch, stagedDigest

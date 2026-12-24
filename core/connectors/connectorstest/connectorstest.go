@@ -150,7 +150,8 @@ func (f *Fake) Connector() *contracts.Connector {
 	path := func(required bool) contracts.OperationParam {
 		return contracts.OperationParam{Name: "path", Help: "fake.param.path", Role: contracts.ParamScopedPath, Required: required}
 	}
-	return contracts.NewConnector(f.family, f.kinds(), f.build,
+	return contracts.NewConnector(
+		f.family, f.kinds(), f.build,
 		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.ResourceFolder, Name: "ls", Help: "fake.op.ls", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, path(false)}}, f.list).WithText(listText),
 		contracts.NewOperation(contracts.OperationSpec{
 			Resource: contracts.ResourceFolder, Name: "read", Help: "fake.op.read", Effect: contracts.EffectRead, Stream: true, MaxBytes: copyBytes,

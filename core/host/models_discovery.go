@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -135,7 +136,7 @@ func (a discoveryAnswer) under(policy contracts.RoutePolicy) discoveryAnswer {
 
 // ModelDiscovery reads and refreshes the model cache beside one daemon state file.
 type ModelDiscovery struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	dir      string
 	prices   *usage.PriceSource
 	notices  *onceNotices
@@ -153,7 +154,7 @@ func (d *ModelDiscovery) Sources() Sources {
 	return sources
 }
 
-func loadSourcesAt(messages *hostMessages, path string, notices *onceNotices) Sources {
+func loadSourcesAt(messages *clitext.Messages, path string, notices *onceNotices) Sources {
 	sources := Sources{hidden: splitSet(envx.Getenv(envModelsHidden)), notices: notices}
 	cache, err := loadDiscoveryCache(messages, path)
 	if err != nil && notices.first(path) {
@@ -389,11 +390,11 @@ func discoveryCacheIn(stateDir string) string {
 }
 
 // ModelDiscoveryFor returns the model discovery whose cache sits beside statePath.
-func ModelDiscoveryFor(owner *Messages, statePath string) *ModelDiscovery {
-	return newModelDiscovery(owner.owner, statePath)
+func ModelDiscoveryFor(owner *clitext.Messages, statePath string) *ModelDiscovery {
+	return newModelDiscovery(owner, statePath)
 }
 
-func newModelDiscovery(messages *hostMessages, statePath string) *ModelDiscovery {
+func newModelDiscovery(messages *clitext.Messages, statePath string) *ModelDiscovery {
 	dir := filepath.Dir(statePath)
 	if envDir := envx.Get("STATE_DIR"); envDir != "" && filepath.Clean(envDir) != filepath.Clean(dir) {
 		slog.Warn("HERRSCHER_STATE_DIR differs from --state, the model cache follows --state", "env", envDir, "state", dir)
@@ -408,19 +409,19 @@ func newModelDiscovery(messages *hostMessages, statePath string) *ModelDiscovery
 }
 
 // DefaultModelDiscovery returns the model discovery of the default daemon state file.
-func DefaultModelDiscovery(owner *Messages) *ModelDiscovery {
+func DefaultModelDiscovery(owner *clitext.Messages) *ModelDiscovery {
 	return ModelDiscoveryFor(owner, DefaultStatePath())
 }
 
 // BridgeModelDiscovery returns the model discovery a bridge reads: the one beside statePath, or the default one when the bridge was started without --state.
-func BridgeModelDiscovery(owner *Messages, statePath string) *ModelDiscovery {
+func BridgeModelDiscovery(owner *clitext.Messages, statePath string) *ModelDiscovery {
 	if statePath == "" {
 		return DefaultModelDiscovery(owner)
 	}
 	return ModelDiscoveryFor(owner, statePath)
 }
 
-func (o Options) modelDiscovery(messages *hostMessages) *ModelDiscovery {
+func (o Options) modelDiscovery(messages *clitext.Messages) *ModelDiscovery {
 	if o.Models != nil {
 		return o.Models
 	}
@@ -434,13 +435,13 @@ func (d *ModelDiscovery) cachePath() string {
 	return discoveryCacheIn(d.dir)
 }
 
-func loadDiscoveryCache(messages *hostMessages, path string) (discoveryCache, error) {
+func loadDiscoveryCache(messages *clitext.Messages, path string) (discoveryCache, error) {
 	data, err := readFileIn(filepath.Dir(path), filepath.Base(path))
 	if errors.Is(err, fs.ErrNotExist) {
 		return emptyDiscoveryCache(), nil
 	}
 	if err != nil {
-		return emptyDiscoveryCache(), wrapHost(messages, err, msgModelsCacheRead, nil)
+		return emptyDiscoveryCache(), messages.CausedFailure(i18n.English, err, clitext.ModelsCacheRead, nil)
 	}
 	return decodeDiscoveryCache(messages, data)
 }
@@ -449,10 +450,10 @@ func emptyDiscoveryCache() discoveryCache {
 	return discoveryCache{Vendors: make(map[string]vendorDiscovery)}
 }
 
-func decodeDiscoveryCache(messages *hostMessages, data []byte) (discoveryCache, error) {
+func decodeDiscoveryCache(messages *clitext.Messages, data []byte) (discoveryCache, error) {
 	var cache discoveryCache
 	if err := json.Unmarshal(data, &cache); err != nil {
-		return emptyDiscoveryCache(), wrapHost(messages, err, msgModelsCacheDecode, nil)
+		return emptyDiscoveryCache(), messages.CausedFailure(i18n.English, err, clitext.ModelsCacheDecode, nil)
 	}
 	if cache.Vendors == nil {
 		cache.Vendors = make(map[string]vendorDiscovery)
@@ -460,14 +461,14 @@ func decodeDiscoveryCache(messages *hostMessages, data []byte) (discoveryCache, 
 	return cache, nil
 }
 
-func updateDiscoveryCache(ctx context.Context, messages *hostMessages, path string, change func(latest discoveryCache) discoveryCache) error {
+func updateDiscoveryCache(ctx context.Context, messages *clitext.Messages, path string, change func(latest discoveryCache) discoveryCache) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, cacheDirMode); err != nil {
-		return wrapHost(messages, err, msgModelsCacheDir, nil)
+		return messages.CausedFailure(i18n.English, err, clitext.ModelsCacheDir, nil)
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return wrapHost(messages, err, msgModelsCacheDirOpen, nil)
+		return messages.CausedFailure(i18n.English, err, clitext.ModelsCacheDirOpen, nil)
 	}
 	update := atomicfile.UpdateIn(ctx, root, filepath.Base(path), cacheFileMode, func(current []byte) ([]byte, error) {
 		latest := emptyDiscoveryCache()
@@ -480,18 +481,18 @@ func updateDiscoveryCache(ctx context.Context, messages *hostMessages, path stri
 		}
 		data, encodeErr := json.MarshalIndent(change(latest), "", "  ")
 		if encodeErr != nil {
-			return nil, wrapHost(messages, encodeErr, msgModelsCacheEncode, nil)
+			return nil, messages.CausedFailure(i18n.English, encodeErr, clitext.ModelsCacheEncode, nil)
 		}
 		return data, nil
 	})
 	var replaceErr error
 	if update != nil {
-		replaceErr = wrapHost(messages, update, msgModelsCacheReplace, nil)
+		replaceErr = messages.CausedFailure(i18n.English, update, clitext.ModelsCacheReplace, nil)
 	}
 	return errors.Join(replaceErr, root.Close())
 }
 
-func persistRefreshed(ctx context.Context, messages *hostMessages, path string, next discoveryCache, outcomes []discoveryOutcome) error {
+func persistRefreshed(ctx context.Context, messages *clitext.Messages, path string, next discoveryCache, outcomes []discoveryOutcome) error {
 	lockCtx, cancel := context.WithTimeout(ctx, cacheUpdateTimeout)
 	defer cancel()
 	err := updateDiscoveryCache(lockCtx, messages, path, func(latest discoveryCache) discoveryCache {

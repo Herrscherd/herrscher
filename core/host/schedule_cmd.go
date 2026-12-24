@@ -19,7 +19,7 @@ import (
 
 const scheduleResource = contracts.Resource(nsSchedule)
 
-func mountScheduleFamily(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, slot *schedulerSlot) error {
+func mountScheduleFamily(reg *cli.Registry, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, slot *schedulerSlot) error {
 	node, err := scheduleFamilyNode(messages, cliMessages, lang, store, agents, slot)
 	if err != nil {
 		return err
@@ -27,7 +27,7 @@ func mountScheduleFamily(reg *cli.Registry, messages *hostMessages, cliMessages 
 	return reg.MountNative(node)
 }
 
-func scheduleFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, slot *schedulerSlot) (contracts.FamilyNode, error) {
+func scheduleFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, slot *schedulerSlot) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
@@ -58,7 +58,7 @@ func scheduleFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, l
 	return node, nil
 }
 
-func scheduleAddRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup) func(context.Context, contracts.Input) (contracts.Result, error) {
+func scheduleAddRun(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		now, err := currentScheduleTime(messages)
 		if err != nil {
@@ -68,10 +68,10 @@ func scheduleAddRun(messages *hostMessages, cliMessages *clitext.Messages, lang 
 	}
 }
 
-func currentScheduleTime(messages *hostMessages) (time.Time, error) {
+func currentScheduleTime(messages *clitext.Messages) (time.Time, error) {
 	clock, err := schedulerClock()
 	if err != nil {
-		return time.Time{}, wrapHost(messages, err, msgServeSchedulerClock, nil)
+		return time.Time{}, messages.CausedFailure(i18n.English, err, clitext.ServeSchedulerClock, nil)
 	}
 	return clock(), nil
 }
@@ -178,7 +178,7 @@ func checkNewSchedule(agents agentLookup, definition schedule.Schedule, now time
 	return nil
 }
 
-func scheduleListRun(messages *hostMessages, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+func scheduleListRun(messages *clitext.Messages, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 		now, err := currentScheduleTime(messages)
 		if err != nil {
@@ -253,7 +253,7 @@ func scheduleRmRun(cliMessages *clitext.Messages, lang languageSource, store *st
 	}
 }
 
-func schedulePauseRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, paused bool) func(context.Context, contracts.Input) (contracts.Result, error) {
+func schedulePauseRun(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State, paused bool) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		name := strings.TrimSpace(input.Get(paramName))
 		actor, err := store.ActorOfPrincipal(authz.PrincipalFrom(cmdCtx).ID)

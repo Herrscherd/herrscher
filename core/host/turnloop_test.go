@@ -111,7 +111,7 @@ func TestDriverFanOutToAllBoundGateways(t *testing.T) {
 
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}, {Gateway: b, Reader: b}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}, {Gateway: b, Reader: b}}, toBridge, fromBridge, io.Discard)
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -146,7 +146,7 @@ func TestDriverPollsSessionChannel(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		d.channel = "sess-chan"
 
 		ctx, cancel := context.WithCancel(context.Background())
@@ -184,7 +184,7 @@ func TestDriverDoesNotReplayHistoryWhenCursorInitFails(t *testing.T) {
 		a.feed("marrant tu fonctionne encore?")
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		d.channel = "sess-chan"
 
 		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
@@ -205,7 +205,7 @@ func TestDriverNonEventSinkPostsOnlyFinalReply(t *testing.T) {
 		a.feed("hello")
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		startDriver(ctx, t, d)
@@ -255,7 +255,7 @@ func TestDriverResolvesAttachmentsOntoInput(t *testing.T) {
 	})
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDriver(ctx, t, d)
@@ -277,7 +277,7 @@ func TestDriverEmitsAbandonedOnHangup(t *testing.T) {
 
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}, {Gateway: rec, Reader: rec}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}, {Gateway: rec, Reader: rec}}, toBridge, fromBridge, io.Discard)
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -308,7 +308,7 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		startDriver(ctx, t, d)
@@ -334,7 +334,7 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 
 func TestPickRegistryRoutesToLiveSession(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	a := &fanRecorder{}
 	a.feed("ping")
 	sock := tmpSock(t)
@@ -350,17 +350,17 @@ func TestPickRegistryRoutesToLiveSession(t *testing.T) {
 	c := dialCtl(t, sock)
 	defer obs.CloseRead(c)
 	gotInput(t, c, "ping")
-	if !testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("pickreg", "1") {
+	if !testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("pickreg", "1") {
 		t.Fatal("Pick must route to the session that is serving its control socket")
 	}
-	if testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("does-not-exist", "1") {
+	if testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("does-not-exist", "1") {
 		t.Fatal("Pick must report false for an unknown session")
 	}
 }
 
 func TestSeedEnqueuesInput(t *testing.T) {
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "beta", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "beta", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	sessionTab.register("beta", d)
 	defer sessionTab.unregister("beta", d)
 
@@ -383,7 +383,7 @@ func TestSeedAndWaitReturnsReply(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		toBridge := make(chan contracts.Event, 8)
 		from := make(chan contracts.Event, 8)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "solo", nil, toBridge, from, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "solo", nil, toBridge, from, io.Discard)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go d.pump(ctx)
@@ -403,7 +403,7 @@ func TestSeedAndWaitReturnsReply(t *testing.T) {
 func TestSeedAndWaitAbandonOnCancel(t *testing.T) {
 	toBridge := make(chan contracts.Event, 8)
 	from := make(chan contracts.Event, 8)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "solo", nil, toBridge, from, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "solo", nil, toBridge, from, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	go d.pump(ctx)
 	go func() {
@@ -423,7 +423,7 @@ func TestDriverJournalsParticipants(t *testing.T) {
 		journal := filepath.Join(t.TempDir(), "demo.log")
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		d.participants = journal
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -443,7 +443,7 @@ func TestDriverFIFOSerializesTurns(t *testing.T) {
 		a.feed("second")
 		toBridge := make(chan contracts.Event, 8)
 		fromBridge := make(chan contracts.Event, 8)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		startDriver(ctx, t, d)
@@ -473,7 +473,7 @@ func TestDriverResetMidTurnDoesNotEndTurn(t *testing.T) {
 
 		toBridge := make(chan contracts.Event, 8)
 		fromBridge := make(chan contracts.Event, 8)
-		d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}, {Gateway: rec, Reader: rec}}, toBridge, fromBridge, io.Discard)
+		d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}, {Gateway: rec, Reader: rec}}, toBridge, fromBridge, io.Discard)
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -517,7 +517,7 @@ func requireSettled(t *testing.T, cond func() bool, what string) {
 }
 
 func TestRunSessionReconnectsAndResumes(t *testing.T) {
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	a := &fanRecorder{}
 	a.feed("q1")
 	sock := tmpSock(t)
@@ -542,7 +542,7 @@ func TestRunSessionReconnectsAndResumes(t *testing.T) {
 }
 
 func TestRunSessionReconnectsAfterCompletedTurn(t *testing.T) {
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	a := &fanRecorder{}
 	a.feed("q1")
 	sock := tmpSock(t)
@@ -615,7 +615,7 @@ func (stopScanError) Error() string { return "stop" }
 
 func TestFanOutPrefersRoutedEventSink(t *testing.T) {
 	rec := &routedRec{}
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: rec}}, nil, nil, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: rec}}, nil, nil, io.Discard)
 	d.channel = "chan-1"
 
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "hi"})
@@ -737,8 +737,8 @@ func (e *erroringCoord) Route(context.Context, contracts.RouteRequest) (string, 
 }
 
 func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 	sessionTab.register("s1", d)
 	defer sessionTab.unregister("s1", d)
 
@@ -755,16 +755,16 @@ func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 }
 
 func TestSubmitOnUnknownSessionReportsFalse(t *testing.T) {
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	if sessionTab.Submit(t.Context(), "nobody-home", contracts.Inbound{Text: "hi"}) == nil {
 		t.Fatal("Submit reported success for an unregistered session")
 	}
 }
 
 func TestSubmitJournalsTheAuthor(t *testing.T) {
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	dir := t.TempDir()
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s2", nil, nil, nil, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s2", nil, nil, nil, io.Discard)
 	d.participants = filepath.Join(dir, "participants")
 	sessionTab.register("s2", d)
 	defer sessionTab.unregister("s2", d)

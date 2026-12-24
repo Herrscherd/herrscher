@@ -46,7 +46,7 @@ func terminalConnector(family string) (*contracts.Connector, bool) {
 	return nil, false
 }
 
-func runConnector(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, connector *contracts.Connector, args []string) error {
+func runConnector(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, connector *contracts.Connector, args []string) error {
 	inSession := os.Getenv(host.SessionCommandSocketVar) != ""
 	if len(args) > 0 && args[0] == connectorSubAdd && !inSession {
 		return runConnectorAdd(ctx, layout, messages, hostMessages, connector, args[1:])
@@ -196,7 +196,7 @@ func (r *connectorAdd) instance() connectors.Instance {
 	return instance
 }
 
-func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, connector *contracts.Connector, args []string) error {
+func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, connector *contracts.Connector, args []string) error {
 	lang := clitext.ClientLanguage()
 	request, err := connectorAddFromArgs(messages, lang, connector, args)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -58,10 +59,10 @@ func (h *hub) routeMentionTo(ctx context.Context, candidate mentionCandidate, ch
 	permitted, denied := h.splitWritable(ctx, children, candidate.rest)
 	switch {
 	case len(permitted) > 1:
-		return "", "", false, wrapHost(h.messages, nil, msgMentionAmbiguous, mentionParams(candidate.handle, quotedNames(permitted)))
+		return "", "", false, h.messages.CausedFailure(i18n.English, nil, clitext.MentionAmbiguous, mentionParams(candidate.handle, quotedNames(permitted)))
 	case len(permitted) == 1:
 		if candidate.rest == "" && !attached {
-			return "", "", false, wrapHost(h.messages, nil, msgMentionEmpty, localized.Params{nameParam: candidate.handle})
+			return "", "", false, h.messages.CausedFailure(i18n.English, nil, clitext.MentionEmpty, localized.Params{clitext.ParamName: candidate.handle})
 		}
 		return permitted[0], candidate.rest, true, nil
 	case len(denied) > 0 && h.sessionListVisible(ctx):
@@ -133,7 +134,7 @@ func (t *sessionTable) mentionOf(ctx context.Context, parent, text string, attac
 }
 
 func (d *sessionDriver) ackMention(ctx context.Context, child string) {
-	d.fanOutHost(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgMentionRouted, mentionParams(child, ""))})
+	d.fanOutHost(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(clitext.MentionRouted, mentionParams(child, ""))})
 }
 
 func (d *sessionDriver) mentionStatus(err error) contracts.Event {
@@ -146,7 +147,7 @@ func sendArgs(session, text string) []string {
 }
 
 func (h *hub) mentionAck(ctx context.Context, child string) contracts.Result {
-	text, err := h.messages.Text(clitext.CallerLanguage(ctx, h.textLanguage()), catalogKey(msgMentionRouted), mentionParams(child, ""))
+	text, err := h.messages.Text(clitext.CallerLanguage(ctx, h.textLanguage()), clitext.MentionRouted, mentionParams(child, ""))
 	if err != nil {
 		slog.Warn("mention acknowledgement not rendered, the message was sent", "child", child, "err", err)
 		return contracts.Result{}
@@ -223,5 +224,5 @@ func inlineFlag(flag, value string) string {
 }
 
 func mentionParams(name, sessions string) localized.Params {
-	return localized.Params{nameParam: name, sessionsKey: sessions}
+	return localized.Params{clitext.ParamName: name, sessionsKey: sessions}
 }

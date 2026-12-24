@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -30,7 +32,7 @@ func TestTheDaemonStartsBesideIgnoredValuesAndWarnsOnceForEach(t *testing.T) {
 	t.Setenv(EnvContextDelta, "")
 	var warnings bytes.Buffer
 	options := Options{ConfigPath: writeConfig(t, configWithIgnoredValues), Warnings: &warnings, Language: i18n.English}
-	settings, err := hubSettingsBeforeState(t.Context(), newHostMessages(), options, tailscale.Client{})
+	settings, err := hubSettingsBeforeState(t.Context(), clitext.NewMessages(), options, tailscale.Client{})
 	if err != nil {
 		t.Fatalf("start settings beside ignored values: %v", err)
 	}
@@ -51,7 +53,7 @@ func TestTheDaemonStartsBesideIgnoredValuesAndWarnsOnceForEach(t *testing.T) {
 	if strings.Count(out, "\n") != 4 || !strings.Contains(out, "so it reads it as off") || !strings.Contains(out, "unset, its built-in default applying") {
 		t.Fatalf("warnings:\n%s\nwant one line per value naming its fallback", out)
 	}
-	if _, err := loadHubConfig(newHostMessages(), options.ConfigPath); err != nil || strings.Count(warnings.String(), "\n") != 4 {
+	if _, err := loadHubConfig(clitext.NewMessages(), options.ConfigPath); err != nil || strings.Count(warnings.String(), "\n") != 4 {
 		t.Fatalf("a later read of the config = %v, warnings:\n%s\nwant no warning repeated", err, warnings.String())
 	}
 }
@@ -61,7 +63,7 @@ func TestTheDaemonStartsBesideABadSwitchVariableAndWarnsOnce(t *testing.T) {
 	t.Setenv(EnvStablePrefix, "")
 	var warnings bytes.Buffer
 	options := Options{ConfigPath: writeConfig(t, `{"contextDelta": {"enabled": true}}`), Warnings: &warnings, Language: i18n.English}
-	settings, err := hubSettingsBeforeState(t.Context(), newHostMessages(), options, tailscale.Client{})
+	settings, err := hubSettingsBeforeState(t.Context(), clitext.NewMessages(), options, tailscale.Client{})
 	if err != nil {
 		t.Fatalf("start settings beside a bad HERRSCHER_CONTEXT_DELTA: %v", err)
 	}
@@ -105,7 +107,7 @@ func TestHealthCarriesTheIgnoredValuesInADegradedConfigCheck(t *testing.T) {
 }
 
 func TestEveryFallbackValueHasABranch(t *testing.T) {
-	keys := make(map[messageKey]bool)
+	keys := make(map[clitext.Key]bool)
 	for _, fallback := range config.Fallbacks() {
 		key, named := fallbackKey(fallback)
 		if !named {
@@ -122,7 +124,7 @@ func TestAnUnhandledFallbackValueRendersVisibly(t *testing.T) {
 	unknown := config.Fallback(len(config.Fallbacks()))
 	var warnings bytes.Buffer
 	ignored := []config.IgnoredValue{{Key: "compactAt", Value: "150", Reason: config.ErrWrongType, Fallback: unknown}}
-	warnIgnored(newHostMessages(), &warnings, func() i18n.Language { return i18n.English }, msgWarnConfigIgnored, ignored)
+	warnIgnored(clitext.NewMessages(), &warnings, func() i18n.Language { return i18n.English }, clitext.WarnConfigIgnored, ignored)
 	if !strings.Contains(warnings.String(), "compactAt") || !strings.Contains(warnings.String(), unknown.String()) {
 		t.Fatalf("warnings:\n%s\nwant the ignored key and the raw fallback %s named", warnings.String(), unknown)
 	}

@@ -13,7 +13,7 @@ import (
 func TestSinkSerializesDrainAndDirectWritesOnABareBuffer(t *testing.T) {
 	const writes = 300
 	var out bytes.Buffer
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: &out, teardownGrace: 10 * time.Second})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: &out, teardownGrace: 10 * time.Second})
 	direct := runInBackground(func() {
 		for range writes {
 			if err := h.sink.announce("direct"); err != nil {
@@ -40,7 +40,7 @@ func TestSinkSerializesDrainAndDirectWritesOnABareBuffer(t *testing.T) {
 func TestOverrunWaitsForAPendingDirectWriteInsteadOfBeingRefused(t *testing.T) {
 	writer := newGatedWarnings("late")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger())
 	_ = sink.Enqueue([]byte("late\n"))
 	awaitGatedWrite(t, writer)
@@ -63,7 +63,7 @@ func TestOverrunWaitsForAPendingDirectWriteInsteadOfBeingRefused(t *testing.T) {
 func TestOverrunIsCountedWhenTheWriterStaysFrozenForTheWholeBudget(t *testing.T) {
 	writer := newGatedWarnings("late")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger())
 	if _, err := sink.Write([]byte("late\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("a late write behind a frozen writer returned %v, want errWarningLate", err)
@@ -87,7 +87,7 @@ func TestAbandonedOverrunIsSilentUntilTheBilan(t *testing.T) {
 	logger, logs := newCapturedLogger(nil)
 	writer := newGatedWarnings("slow")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), logger)
 	_ = sink.Enqueue([]byte("slow\n"))
 	awaitGatedWrite(t, writer)
@@ -103,7 +103,7 @@ func TestAbandonedOverrunIsSilentUntilTheBilan(t *testing.T) {
 func TestDirectWriteBehindAStalledSinkNeverWaitsAndIsLostNeverWritten(t *testing.T) {
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger())
 	if _, err := sink.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)

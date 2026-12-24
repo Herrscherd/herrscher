@@ -128,7 +128,7 @@ type connectorVerbs struct {
 	service   connectors.Service
 	remover   connectorRemover
 	store     *state.State
-	hosts     *hostMessages
+	hosts     *clitext.Messages
 	messages  *clitext.Messages
 	lang      languageSource
 	notices   *noticeSlot
@@ -140,7 +140,7 @@ type connectorVerbs struct {
 	retained  retainedWithdrawals
 }
 
-func newConnectorVerbs(hosts *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
+func newConnectorVerbs(hosts *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
 	service := connectorService(partDir, store, connector)
 	return &connectorVerbs{
 		family: connector.Family(), service: service, remover: service, store: store, hosts: hosts, messages: cliMessages, lang: lang, notices: notices,

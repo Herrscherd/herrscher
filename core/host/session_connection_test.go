@@ -18,25 +18,25 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 	createTestProfile(t, catalog, "max-1")
 	createTestProfile(t, catalog, "max-2")
 	st := connectionTestState(t)
-	if err := st.SetDefaultConnection("testbackend:max-1", backendfixture.Kind, catalog.liveness(newHostMessages())); err != nil {
+	if err := st.SetDefaultConnection("testbackend:max-1", backendfixture.Kind, catalog.liveness(clitext.NewMessages())); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "revue", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
-	bound, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now())
+	bound, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bound.Connection != "testbackend:max-1" {
 		t.Fatalf("session connection = %q, want the default banyan:max-1", bound.Connection)
 	}
-	if err = st.SetDefaultConnection("testbackend:max-2", backendfixture.Kind, catalog.liveness(newHostMessages())); err != nil {
+	if err = st.SetDefaultConnection("testbackend:max-2", backendfixture.Kind, catalog.liveness(clitext.NewMessages())); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ = st.FindSession("revue")
-	again, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now())
+	again, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestASessionBoundToAVanishedConnectionIsReported(t *testing.T) {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
-	_, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now())
+	_, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, time.Now())
 	if !errors.Is(err, state.ErrConnectionUnknown) {
 		t.Fatalf("binding to a vanished connection gave %v, want ErrConnectionUnknown", err)
 	}
@@ -65,7 +65,7 @@ func TestResolvingASessionTouchesItsConnectionAtMostOncePerMinute(t *testing.T) 
 	catalog := connectionTestCatalog(t, "")
 	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
-	if err := st.SetDefaultConnection("testbackend:max-1", backendfixture.Kind, catalog.liveness(newHostMessages())); err != nil {
+	if err := st.SetDefaultConnection("testbackend:max-1", backendfixture.Kind, catalog.liveness(clitext.NewMessages())); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "revue", Vendor: backendfixture.Kind}, nil); err != nil {
@@ -73,16 +73,16 @@ func TestResolvingASessionTouchesItsConnectionAtMostOncePerMinute(t *testing.T) 
 	}
 	sess, _ := st.FindSession("revue")
 	first := time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)
-	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, first); err != nil {
+	if _, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, first); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, first.Add(20*time.Second)); err != nil {
+	if _, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, first.Add(20*time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	if got := lastUsedOf(t, st, "testbackend:max-1"); !got.Equal(first) {
 		t.Fatalf("lastUsed = %v, want %v: a second resolution within the minute must not write", got, first)
 	}
-	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, first.Add(90*time.Second)); err != nil {
+	if _, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, first.Add(90*time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	if got := lastUsedOf(t, st, "testbackend:max-1"); !got.Equal(first.Add(90 * time.Second)) {
@@ -97,7 +97,7 @@ func TestASessionWithNoDefaultOfItsTypeRunsWithoutAConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
-	bound, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now())
+	bound, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, time.Now())
 	if err != nil || bound.Connection != "" {
 		t.Fatalf("bound = %q, %v; want no connection and no error", bound.Connection, err)
 	}
@@ -117,20 +117,20 @@ func lastUsedOf(t *testing.T, st *state.State, connID string) time.Time {
 func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
+	if _, err := addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetDefaultConnection("testbackend:work", backendfixture.Kind, catalog.liveness(newHostMessages())); err != nil {
+	if err := st.SetDefaultConnection("testbackend:work", backendfixture.Kind, catalog.liveness(clitext.NewMessages())); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "revue", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
-	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now()); err != nil {
+	if _, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	err := removeConnection(newHostMessages(), st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	err := removeConnection(clitext.NewMessages(), st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"}))
 	if !errors.Is(err, state.ErrConnectionInUse) || !strings.Contains(err.Error(), "revue") {
 		t.Fatalf("remove of a bound declared connection gave %v, want ErrConnectionInUse naming the session revue", err)
 	}
@@ -146,7 +146,7 @@ func TestBindingAVendorSessionKeepsTheDefaultOfAConnectorType(t *testing.T) {
 	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
 	createTestProfile(t, catalog, "max-1")
 	st := connectionTestState(t)
-	live := catalog.liveness(newHostMessages())
+	live := catalog.liveness(clitext.NewMessages())
 	if err := st.SetDefaultConnection("testforge:perso", "testforge", live); err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestBindingAVendorSessionKeepsTheDefaultOfAConnectorType(t *testing.T) {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
-	if _, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now()); err != nil {
+	if _, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if st.DefaultConnection(state.LocalPersonID, "testforge", liveSetOf(t, catalog, st)) != "testforge:perso" {
@@ -171,25 +171,25 @@ func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 	catalog.families = []string{"testforge"}
 	addTestConnector(t, catalog, "perso", "herrscher-connector-token")
 	st := connectionTestState(t)
-	if _, err := defaultConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testforge:perso"})); err != nil {
+	if _, err := defaultConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testforge:perso"})); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "revue", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
-	bound, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now())
+	bound, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if bound.Connection != "" {
 		t.Fatalf("session connection = %q with only a connector default, want none: no session binds a connector connection", bound.Connection)
 	}
-	if _, err = addConnection(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work", connDefaultParam: "true"})); err != nil {
+	if _, err = addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work", connDefaultParam: "true"})); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ = st.FindSession("revue")
-	bound, err = bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now())
+	bound, err = bindSessionConnection(clitext.NewMessages(), st, catalog, sess, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ func TestMemorySearchVerbReturnsFormattedHits(t *testing.T) {
 	useFakeMemory(t, &fakeMemory{nodes: map[string]contracts.Node{
 		"facts/a": {Key: "facts/a", Kind: contracts.KindDecision, Title: "Some Decision"},
 	}})
-	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
+	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +28,7 @@ func TestMemorySearchVerbReturnsFormattedHits(t *testing.T) {
 
 func TestMemorySearchVerbRawFlag(t *testing.T) {
 	mem := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
-	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
+	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestMemorySearchVerbRawFlag(t *testing.T) {
 
 func TestMemoryUnlinkVerbDispatchesToMemory(t *testing.T) {
 	mem := useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
-	reg, err := NewRegistry(WithLocalOperator(context.Background()), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
+	reg, err := NewRegistry(WithLocalOperator(context.Background()), clitext.NewMessages(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -64,7 +64,7 @@ func TestEveryDeclaredOperationAdmitsAtTheLevelOfItsEffect(t *testing.T) {
 
 func mountedConnectorRegistry(t *testing.T, connector *contracts.Connector) *cli.Registry {
 	t.Helper()
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
+	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
 	node, err := verbs.node()
 	if err != nil {
 		t.Fatal(err)

@@ -58,7 +58,7 @@ type moveWaitPolicy struct {
 
 type moveDeps struct {
 	cliMessages *clitext.Messages
-	messages    *hostMessages
+	messages    *clitext.Messages
 	lang        languageSource
 	store       *state.State
 	wait        moveWaitPolicy
@@ -75,7 +75,7 @@ type moveDeps struct {
 }
 
 type moveServices struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	reserve  func(ctx context.Context, host string) (*state.HostSlot, error)
 	sides    func(ctx context.Context, sess state.Session, destination string) (moveTarget, error)
 	claim    func(session string) (func(), bool)
@@ -520,7 +520,7 @@ func englishText(err error) string {
 	return err.Error()
 }
 
-func localizedMoveError(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
+func localizedMoveError(messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
 	localize := func(cause error) string {
 		return localizeHostError(messages, cliMessages, lang, cause).Error()
 	}
@@ -598,7 +598,7 @@ func (p hostPlacer) moveEndAt(hostName string, side moveSide) (moveEnd, error) {
 	if err != nil {
 		return nil, err
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, host)
+	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
 	if err != nil {
 		return nil, err
 	}

@@ -70,11 +70,11 @@ func TestTheHubPreparesItsWorkspacesWithTheSelfToolsSwitch(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() {
-		ended <- RunHub(ctx, clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: layout, Warnings: io.Discard})
+		ended <- RunHub(ctx, clitext.NewMessages(), clitext.NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: layout, Warnings: io.Discard})
 	}()
 	socket := CommandSocketPathIn(layout, "inst")
 	awaitSocket(t, socket, ended)
-	_, _, err := dispatchLiveCommand(ctx, newHostMessages(), layout, socket, []string{"session", "set-mode", "--name", "s1", "--mode", "strict"})
+	_, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), layout, socket, []string{"session", "set-mode", "--name", "s1", "--mode", "strict"})
 	cancel()
 	if stopped := <-ended; stopped != nil && !errors.Is(stopped, context.Canceled) {
 		t.Errorf("RunHub = %v", stopped)
@@ -95,7 +95,7 @@ func requireCommandHooks(t *testing.T, command string) {
 	t.Helper()
 	t.Setenv(EnvSelfTools, "off")
 	statePath, worktree := archivedSessionState(t)
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Instance: IDSetting{Value: "inst"}, OwnsState: true, Warnings: io.Discard})
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), clitext.NewMessages(), nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Instance: IDSetting{Value: "inst"}, OwnsState: true, Warnings: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}

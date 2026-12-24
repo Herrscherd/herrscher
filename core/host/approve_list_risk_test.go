@@ -68,7 +68,7 @@ func parseGatewayInstant(t *testing.T, text string) time.Time {
 }
 
 func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testing.T) {
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	sessions.setVerdict("s1", req, approval.RiskHigh)
@@ -93,7 +93,7 @@ func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testin
 }
 
 func TestApproveListJSONCarriesAnUnknownRiskAsNull(t *testing.T) {
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
@@ -119,8 +119,8 @@ func TestApproveListJSONCarriesAnUnknownRiskAsNull(t *testing.T) {
 
 func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{}}
-	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	driver := &sessionDriver{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
+	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	sessions.register("s1", driver)
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	sessions.setVerdict("s1", req, approval.RiskMedium)
@@ -163,7 +163,7 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
 	var tapped []contracts.Event
-	driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), emitTap: func(event contracts.Event) { tapped = append(tapped, event) }}
+	driver := &sessionDriver{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), emitTap: func(event contracts.Event) { tapped = append(tapped, event) }}
 	question := &accessQuestion{id: "q1", connection: "testbackend:work", person: "ana", level: accessLevel, session: "s1", asked: clock, expires: clock.Add(accessQuestionTTL).In(zone)}
 	if !sessions.access.open(question) {
 		t.Fatal("the access question was not opened")
@@ -198,7 +198,7 @@ func TestApproveListStatesTheDeadlineInUTCWhateverTheZone(t *testing.T) {
 	zone := time.FixedZone("UTC+2", 2*60*60)
 	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.warn = &bytes.Buffer{}
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	pending := newTestPendingApproval("s1")
 	pending.deadline = time.Date(2026, 12, 21, 12, 0, 0, 0, zone)
 	release := registerTestApproval(t, approvals, pending)

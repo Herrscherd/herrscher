@@ -1,0 +1,15 @@
+package clitext
+
+const (
+	WarnConfigFallbackAsk   = "cli.warn.config_fallback_ask"
+	WarnConfigFallbackOff   = "cli.warn.config_fallback_off"
+	WarnConfigFallbackUnset = "cli.warn.config_fallback_unset"
+)
+
+func configKeys() map[Key][]string {
+	return map[Key][]string{
+		WarnConfigFallbackAsk:   nil,
+		WarnConfigFallbackOff:   nil,
+		WarnConfigFallbackUnset: nil,
+	}
+}

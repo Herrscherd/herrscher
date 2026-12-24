@@ -85,7 +85,7 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "full", nil, make(chan contracts.Event, 1), make(chan contracts.Event), io.Discard)
+			d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "full", nil, make(chan contracts.Event, 1), make(chan contracts.Event), io.Discard)
 			d.enqueueTimeout = 50 * time.Millisecond
 			for d.queue.pending() < d.queue.limit {
 				mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput}})
@@ -107,7 +107,7 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 func TestGoDeadDoesNotHoldTheHubLockWhileWaiting(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		stuck := make(chan struct{})
-		h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, live: make(map[string]liveSession), teardownGrace: 100 * time.Millisecond})
+		h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, live: make(map[string]liveSession), teardownGrace: 100 * time.Millisecond})
 		h.live["wedged"] = liveSession{cancel: func() {}, done: stuck, release: func() {}}
 
 		returned := make(chan struct{})

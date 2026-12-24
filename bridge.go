@@ -24,7 +24,7 @@ import (
 
 var errModelNotRoutable = errors.New("cannot be routed through the remote backend resolver")
 
-func agentSwitches(hostMessages *host.Messages, log *slog.Logger, rosterRoot, name string) (bool, bool) {
+func agentSwitches(hostMessages *clitext.Messages, log *slog.Logger, rosterRoot, name string) (bool, bool) {
 	lang := clitext.ClientLanguage()
 	switches := []host.AgentSwitch{
 		host.AgentContextDelta(hostMessages, lang, rosterRoot, name, os.Getenv(host.EnvContextDelta)),
@@ -38,7 +38,7 @@ func agentSwitches(hostMessages *host.Messages, log *slog.Logger, rosterRoot, na
 	return switches[0].On, switches[1].On
 }
 
-func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, args []string) error {
 	translator := messages.For(clitext.ClientLanguage())
 	flags := flag.NewFlagSet("bridge", flag.ContinueOnError)
 	channel := channelFlag(messages, flags)
@@ -75,7 +75,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 
 	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
 	if err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 
 	host.CaptureGatewayCreds()
@@ -85,7 +85,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 
 	resolver, err := newResolver(messages, hostMessages, log, host.AnnounceKeySecret())
 	if err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 	keys, err := keyproxy.Open(ctx, cfg.Keys, keyproxy.OSLoader(), log, nil)
 	if err != nil && !errors.Is(err, keyproxy.ErrDisabled) {
@@ -189,7 +189,7 @@ func runBridgeWithOutbox(ctx context.Context, newBackend bridge.BackendFactory, 
 	return bridge.Run(ctx, newBackend, orch, opts)
 }
 
-func bridgeRequests(messages *host.Messages, flags backendFlags, statePath string) func() host.BackendRequest {
+func bridgeRequests(messages *clitext.Messages, flags backendFlags, statePath string) func() host.BackendRequest {
 	models := host.BridgeModelDiscovery(messages, statePath)
 	skillRoot := workingSkillRoot()
 	return func() host.BackendRequest {
@@ -201,12 +201,12 @@ type backendResolver interface {
 	Backend(context.Context, []contracts.Plugin, ...string) (contracts.Backend, bool, error)
 }
 
-func newBackendFor(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, br backendResolver, req host.BackendRequest) (contracts.Backend, error) {
+func newBackendFor(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, br backendResolver, req host.BackendRequest) (contracts.Backend, error) {
 	backend, err := resolveBackendFor(ctx, messages, hostMessages, br, req)
-	return backend, hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+	return backend, host.LocalizeError(messages, clitext.ClientLanguage(), err)
 }
 
-func resolveBackendFor(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, br backendResolver, req host.BackendRequest) (contracts.Backend, error) {
+func resolveBackendFor(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, br backendResolver, req host.BackendRequest) (contracts.Backend, error) {
 	backend, fromRemote, err := br.Backend(ctx, contracts.Default.Backends())
 	if err != nil {
 		return nil, err
@@ -223,7 +223,7 @@ func resolveBackendFor(ctx context.Context, messages *clitext.Messages, hostMess
 	return host.BuildBackendFor(ctx, hostMessages, req)
 }
 
-func buildMemory(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, log *slog.Logger) contracts.Memory {
+func buildMemory(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, log *slog.Logger) contracts.Memory {
 	disabled := func(kind string, err error) contracts.Memory {
 		log.Debug("memory disabled", "kind", kind, "err", err)
 		return nil
@@ -316,7 +316,7 @@ func sessionMayPin(statePath, session, project string, log *slog.Logger) bool {
 	return allowed
 }
 
-func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, mem contracts.Memory, session, project, agent string, learn learnConfig, log *slog.Logger) contracts.Orchestrator {
+func buildOrchestrator(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, mem contracts.Memory, session, project, agent string, learn learnConfig, log *slog.Logger) contracts.Orchestrator {
 	disabled := func(kind string, err error) contracts.Orchestrator {
 		log.Debug("orchestrator disabled", "kind", kind, "err", err)
 		return nil

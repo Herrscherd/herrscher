@@ -73,7 +73,7 @@ func relaySession(t *testing.T, fx tokenFixture, proxy *keyproxy.Proxy) (map[str
 func relaySessionAs(t *testing.T, fx tokenFixture, proxy *keyproxy.Proxy, person string) (map[string]string, func(), error) {
 	t.Helper()
 	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Keys: proxy, Session: "s1", Person: person}
-	return sessionEnv(t.Context(), newHostMessages(), req, relayTokenKind, modelRoute{})
+	return sessionEnv(t.Context(), clitext.NewMessages(), req, relayTokenKind, modelRoute{})
 }
 
 func TestConnectionTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
@@ -142,7 +142,7 @@ func TestConnectionTokenRouteEndsWhenTheConnectionIsRemoved(t *testing.T) {
 	defer release()
 
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addConnectionFamilyForTest(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), fx.store, fx.catalog, relay); err != nil {
+	if err := addConnectionFamilyForTest(reg, clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), fx.store, fx.catalog, relay); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := reg.Dispatch(WithLocalOperator(t.Context()), []string{"connection", "remove", relayConnection}); err != nil {
@@ -207,7 +207,7 @@ func TestRawConnectionTokenIsRefusedBelowTheAdminLevel(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := shareRelayConnection(t, fx, contracts.LevelRead)
-	env, _, err := sessionEnv(t.Context(), newHostMessages(), req, relayTokenKind, modelRoute{})
+	env, _, err := sessionEnv(t.Context(), clitext.NewMessages(), req, relayTokenKind, modelRoute{})
 	if !errors.Is(err, errConnectionRawTokenLevel) {
 		t.Fatalf("err = %v, want errConnectionRawTokenLevel", err)
 	}
@@ -225,7 +225,7 @@ func TestRawConnectionTokenReachesAnAdminShare(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := shareRelayConnection(t, fx, contracts.LevelAdmin)
-	env, release, err := sessionEnv(WithLocalOperator(t.Context()), newHostMessages(), req, relayTokenKind, modelRoute{})
+	env, release, err := sessionEnv(WithLocalOperator(t.Context()), clitext.NewMessages(), req, relayTokenKind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestTokenProbeIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 		},
 	}
 	req := BackendRequest{Connection: relayConnection, AccountRoot: fx.accounts, Session: "s1", Person: "ana", Shares: newShareLedger(fx.store)}
-	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), newHostMessages(), plugin); !errors.Is(err, errConnectionNotShared) {
+	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), clitext.NewMessages(), plugin); !errors.Is(err, errConnectionNotShared) {
 		t.Fatalf("err = %v, want errConnectionNotShared", err)
 	}
 	if probed {
@@ -262,7 +262,7 @@ func TestAConnectionWithoutTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T
 	registerTokenKind(t, "")
 	isolateTokenTest(t)
 	req := BackendRequest{Connection: relayConnection, Session: "s1", Person: "ana"}
-	if _, _, _, err := connectionTokenEnv(t.Context(), newHostMessages(), req, relayTokenKind); !errors.Is(err, errConnectionNotShared) {
+	if _, _, _, err := connectionTokenEnv(t.Context(), clitext.NewMessages(), req, relayTokenKind); !errors.Is(err, errConnectionNotShared) {
 		t.Fatalf("err = %v, want errConnectionNotShared before any token read", err)
 	}
 }

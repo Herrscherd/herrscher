@@ -4,12 +4,13 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestSessionConnectionAdmitsOnlyAKeyOfTheVendor(t *testing.T) {
 	fx := isolateTokenTest(t)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	createTestProfile(t, fx.catalog, "max-1")
 	live := fx.catalog.liveness(messages)
 	for _, connID := range []string{"testbackend:key-1", "testbackend:sub-1"} {
@@ -49,7 +50,7 @@ func TestSessionConnectionAdmitsOnlyAKeyOfTheVendor(t *testing.T) {
 
 func TestSessionConnectionRefusesADeclaredKeyWithoutItsToken(t *testing.T) {
 	fx := isolateTokenTest(t)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	live := fx.catalog.liveness(messages)
 	if err := fx.store.AddDeclaredConnection("testbackend:key-2", backendfixture.Kind, state.LocalPersonID, false, live); err != nil {
 		t.Fatal(err)

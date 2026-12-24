@@ -16,7 +16,7 @@ func TestAgreementsLevelKeepsOperatorNoticeOutOfTheLedger(t *testing.T) {
 	ledger := newOperatorPostLedger(t.TempDir())
 	quiet := &namedGateway{kind: "chat"}
 	loud := &namedGateway{kind: "lobby"}
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: quiet}, {Gateway: loud}}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: quiet}, {Gateway: loud}}, nil, nil, io.Discard)
 	driver.levels = map[string]string{"chat": followAgreement}
 	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 
@@ -49,7 +49,7 @@ func TestAgreementsLevelKeepsOperatorLinkOutOfReach(t *testing.T) {
 	ledger := newOperatorPostLedger(t.TempDir())
 	quiet := &namedOperatorGateway{kind: "chat"}
 	loud := &namedOperatorGateway{kind: "lobby"}
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: quiet}, {Gateway: loud}}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: quiet}, {Gateway: loud}}, nil, nil, io.Discard)
 	driver.levels = map[string]string{"chat": followAgreement}
 	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 

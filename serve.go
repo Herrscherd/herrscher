@@ -30,12 +30,12 @@ func withCompactionConfig(opts *host.Options, cfg config.Config) {
 	opts.ContextLimits = cfg.ContextLimits
 }
 
-type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, cfg config.Config, langs language.Languages) error
+type serveFunc func(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string, cfg config.Config, langs language.Languages) error
 
-func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, serve serveFunc) error {
+func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string, serve serveFunc) error {
 	cfg, err := host.LoadConfig(hostMessages, scanFlag(args, "config", config.DefaultPath()))
 	if err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 	langs, err := serveLanguages(slog.Default(), cfg, args)
 	if err != nil {
@@ -44,7 +44,7 @@ func runServe(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 	return serve(ctx, layout, messages, hostMessages, args, cfg, langs)
 }
 
-func serveDaemon(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, cfg config.Config, langs language.Languages) error {
+func serveDaemon(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string, cfg config.Config, langs language.Languages) error {
 	return serveWith(ctx, layout, messages, hostMessages, args, cfg, langs)
 }
 
@@ -74,7 +74,7 @@ func homeRef(cfg config.Config) *host.HomeRef {
 	return &host.HomeRef{ID: cfg.Home.ID, Type: cfg.Home.Type}
 }
 
-func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string, cfg config.Config, langs language.Languages) error {
+func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string, cfg config.Config, langs language.Languages) error {
 	usage, err := serveFlagUsageIn(messages, langs.Operator)
 	if err != nil {
 		return err
@@ -103,7 +103,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 
 	unlock, err := host.LockState(hostMessages, *parsed.state)
 	if err != nil {
-		return hostMessages.Localize(messages, langs.Operator, err)
+		return host.LocalizeError(messages, langs.Operator, err)
 	}
 	defer unlock()
 
@@ -245,7 +245,7 @@ func hubGateways(hub *host.GatewayHub) []host.Deps {
 	return sets
 }
 
-func runHub(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, gws []host.Deps, closers []contracts.Gateway, opts host.Options) error {
+func runHub(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, gws []host.Deps, closers []contracts.Gateway, opts host.Options) error {
 	return host.RunHub(ctx, messages, hostMessages, gws, closers, opts)
 }
 
@@ -261,24 +261,24 @@ func bindGateways(sets []host.Deps) ([]host.Deps, []contracts.Gateway, []host.Co
 	return gws, closers, families, refusals
 }
 
-func loadOperator(messages *clitext.Messages, hostMessages *host.Messages) (config.Config, language.Languages, error) {
+func loadOperator(messages *clitext.Messages, hostMessages *clitext.Messages) (config.Config, language.Languages, error) {
 	cfg, err := host.LoadConfig(hostMessages, config.DefaultPath())
 	if err != nil {
-		return config.Config{}, language.Languages{}, hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return config.Config{}, language.Languages{}, host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 	langs, err := prepareLanguages(slog.Default(), cfg, host.DefaultStatePath())
 	return cfg, langs, err
 }
 
-func defaultCommand(messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, configured string) (string, error) {
+func defaultCommand(messages *clitext.Messages, hostMessages *clitext.Messages, lang i18n.Language, configured string) (string, error) {
 	command, err := host.DefaultCommand(configured, host.PreferredBackend(os.Getenv), contracts.Default.Backends())
 	if err != nil {
-		return "", hostMessages.Localize(messages, lang, err)
+		return "", host.LocalizeError(messages, lang, err)
 	}
 	return command, nil
 }
 
-func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language, ownsState bool) (*cli.Registry, error) {
+func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, cfg config.Config, lang i18n.Language, ownsState bool) (*cli.Registry, error) {
 	defaultCmd, err := defaultCommand(messages, hostMessages, lang, cfg.Cmd)
 	if err != nil {
 		return nil, err
@@ -304,7 +304,7 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	return host.NewRegistry(ctx, messages, hostMessages, built.sets, opts)
 }
 
-func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, verb string, args []string) error {
+func runRegistryVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, verb string, args []string) error {
 	cfg, langs, err := loadOperator(messages, hostMessages)
 	if err != nil {
 		return err
@@ -349,7 +349,7 @@ type verbDispatcher interface {
 	WantsJSON([]string) bool
 }
 
-func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, task task) error {
+func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, task task) error {
 	name := sessionNameFor(task.Text)
 	cfg, langs, err := loadOperator(messages, hostMessages)
 	if err != nil {
@@ -362,10 +362,10 @@ func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	return runPromptWith(host.WithLocalOperator(ctx), messages, reg, name, task.Text, langs.Client, os.Stdout, os.Stderr)
 }
 
-func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
+func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
 	unlock, lockErr := host.LockState(hostMessages, host.DefaultStatePath())
 	if lockErr != nil && !host.IsStateLockHeld(lockErr) {
-		return nil, hostMessages.Localize(messages, lang, lockErr)
+		return nil, host.LocalizeError(messages, lang, lockErr)
 	}
 	if lockErr != nil {
 		return newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, lang, false)
@@ -413,11 +413,11 @@ func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher v
 
 const forwardTimeout = 60 * time.Second
 
-func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, hostMessages *host.Messages, argv []string) (string, bool, error) {
+func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, hostMessages *clitext.Messages, argv []string) (string, bool, error) {
 	return forwardWithin(ctx, forwardTimeout, layout, hostMessages, argv)
 }
 
-func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, hostMessages *host.Messages, argv []string) (string, bool, error) {
+func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, hostMessages *clitext.Messages, argv []string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	return host.ForwardToDaemon(ctx, hostMessages, layout, host.DefaultStatePath(), configuredInstanceID(), argv)

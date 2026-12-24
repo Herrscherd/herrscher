@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 var errModelsOffline = errors.New("vendor down")
@@ -45,7 +46,7 @@ func TestAModelReleasedWhileTheDaemonRunsAppearsWithoutARestart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var released atomic.Bool
 		plugins := releasingPlugins(&released)
-		models := newModelDiscovery(newHostMessages(), statePath)
+		models := newModelDiscovery(clitext.NewMessages(), statePath)
 		models.prices.Client = &http.Client{Transport: refusingTransport{}}
 		stop := models.Start(t.Context(), plugins)
 		defer stop()
@@ -88,7 +89,7 @@ func TestTheLoopDownloadsThePricesUnlessDiscoveryIsOff(t *testing.T) {
 			statePath := filepath.Join(t.TempDir(), "state.json")
 			synctest.Test(t, func(t *testing.T) {
 				transport := &countingTransport{}
-				models := newModelDiscovery(newHostMessages(), statePath)
+				models := newModelDiscovery(clitext.NewMessages(), statePath)
 				models.prices.Client = &http.Client{Transport: transport}
 				stop := models.Start(t.Context(), nil)
 				defer stop()
@@ -108,7 +109,7 @@ func TestEnsureListedAsksOnlyWhenNoModelIsKnown(t *testing.T) {
 		asked.Add(1)
 		return []contracts.ModelSpec{nativeModel("a-1")}, nil
 	})
-	models := newModelDiscovery(newHostMessages(), filepath.Join(t.TempDir(), "state.json"))
+	models := newModelDiscovery(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
 	for range 2 {
 		if err := models.EnsureListed(t.Context(), plugins); err != nil {
 			t.Fatalf("EnsureListed: %v", err)
@@ -127,7 +128,7 @@ func TestEnsureListedReportsWhyNoModelIsKnown(t *testing.T) {
 	plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		return nil, errModelsOffline
 	})
-	models := newModelDiscovery(newHostMessages(), filepath.Join(t.TempDir(), "state.json"))
+	models := newModelDiscovery(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
 	if err := models.EnsureListed(t.Context(), plugins); !errors.Is(err, errModelsOffline) {
 		t.Fatalf("EnsureListed = %v, want errModelsOffline", err)
 	}

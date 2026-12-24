@@ -31,7 +31,7 @@ func TestHostAddRefusesAShortRSAHostKeyAtTheKeyStep(t *testing.T) {
 	server := startTestSSHDWithHostKey(t, "-t", "rsa", "-b", "1024")
 	target, _ := matchingTarget(t, server)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	outcome, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs(target, ""))
+	outcome, err := addHost(t.Context(), clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, addArgs(target, ""))
 	if err == nil {
 		t.Fatal("a short RSA host key must stop the add")
 	}

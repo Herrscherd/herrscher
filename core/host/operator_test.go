@@ -21,7 +21,8 @@ func operatorReg(t *testing.T, ran *[]string) *cli.Registry {
 		}
 	}
 	nodes := []contracts.TreeNode{
-		contracts.Family(mustName(t, "session"), contracts.RoleOperator,
+		contracts.Family(
+			mustName(t, "session"), contracts.RoleOperator,
 			contracts.Leaf(mustName(t, "close"), contracts.EffectWrite, local("close")).Param("name", "session name", true).Param("force", "kill it", false),
 			contracts.Leaf(mustName(t, "seed"), contracts.EffectWrite, local("seed")).Param("name", "session name", true).Param("task", "opening task", true).Daemon(contracts.DaemonNone),
 		).Daemon(contracts.DaemonIfRunning),

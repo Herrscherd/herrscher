@@ -2,16 +2,11 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io/fs"
 	"strings"
 	"testing"
-	"testing/fstest"
-	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -21,14 +16,14 @@ import (
 func chatHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 	t.Helper()
 	h := authzHub(t, st, verbs...)
-	h.sessions = newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	h.sessions = newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	return h
 }
 
 func chatHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	t.Helper()
 	h := authzHubOver(t, st, reg)
-	h.sessions = newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	h.sessions = newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	return h
 }
 
@@ -401,16 +396,6 @@ func TestAccessRefusalHidesAnEnglishGuardReasonBehindTheGenericText(t *testing.T
 	}
 }
 
-func TestAccessRefusalTextFallsBackToTheGenericReason(t *testing.T) {
-	messages := newHostMessages()
-	if got, err := accessRefusalText(messages, i18n.English, "access.refusal.absent"); err != nil || got != accessGenericEN {
-		t.Fatalf("a missing key gave %q, %v, want the generic text %q", got, err, accessGenericEN)
-	}
-	if got, err := accessRefusalText(messages, i18n.French, "access.refusal.absent"); err != nil || got != accessGenericFR {
-		t.Fatalf("a missing key in french gave %q, %v, want %q", got, err, accessGenericFR)
-	}
-}
-
 func TestSendRefusalForAnUnlinkedIdentityInFrenchGivesItsRemedy(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "fr"}}, nil)
 	h := chatHub(t, st, []string{"session", "send"})
@@ -444,52 +429,12 @@ func TestAccessRefusalWithAnUnmappedKindGivesTheGenericText(t *testing.T) {
 	}
 }
 
-func refusalMessagesFrom(t *testing.T, en, fr string) *hostMessages {
-	t.Helper()
-	catalog, err := i18n.NewCatalog(nil, fstest.MapFS{
-		"en.json": {Data: []byte(en)},
-		"fr.json": {Data: []byte(fr)},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &hostMessages{catalog: func() (*i18n.Catalog, error) { return catalog, nil }}
-}
-
-func TestAccessRefusalFallsBackToTheEnglishGenericWhenTheSessionLanguageFails(t *testing.T) {
-	messages := refusalMessagesFrom(
-		t,
-		`[{"id":"access.refusal.generic","other":"`+accessGenericEN+`"}]`,
-		`[{"id":"access.refusal.generic","other":"{{ . 1 }}"},{"id":"access.refusal.identity_unlinked","other":"{{ . 1 }}"}]`,
-	)
-	got, err := accessRefusalText(messages, i18n.French, msgAccessRefusalIdentityUnlinked)
-	if err != nil {
-		t.Fatalf("no reason rendered, want the english generic: %v", err)
-	}
-	if got != accessGenericEN {
-		t.Fatalf("reason = %q, want the english generic %q", got, accessGenericEN)
-	}
-}
-
-func TestAccessRefusalFallsBackToTheGenericWhenTheTextIsBlank(t *testing.T) {
-	messages := refusalMessagesFrom(
-		t,
-		`[{"id":"access.refusal.generic","other":"`+accessGenericEN+`"}]`,
-		`[{"id":"access.refusal.generic","other":"`+accessGenericFR+`"},{"id":"access.refusal.identity_unlinked","other":"   "}]`,
-	)
-	got, err := accessRefusalText(messages, i18n.French, msgAccessRefusalIdentityUnlinked)
-	if err != nil || got != accessGenericFR {
-		t.Fatalf("a blank text gave %q, %v, want the french generic %q", got, err, accessGenericFR)
-	}
-}
-
 func TestAccessRefusalIsNotConvertedWhenNoReasonRenders(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue", Person: "sam", Language: "en"}}, nil)
 	linkedGateway(t, st, "member")
 	h := chatHub(t, st)
-	h.messages = refusalMessagesFrom(t, `[]`, `[]`)
 	refusal := &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson, Session: "revue", Owner: "sam", Principal: linkedChatIdentity, Person: "alex"}}
-	got := h.accessRefused(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", refusal)
+	got := h.chatRefusal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", clitext.ExternalKey("access.refusal.absent"), refusal)
 	if _, converted := errors.AsType[refusedAccessError](got); converted || !errors.Is(got, refusal) {
 		t.Fatalf("with no reason rendered the refusal came back as %v, want the original cause kept", got)
 	}
@@ -501,41 +446,5 @@ func TestAccessRefusalIsNotConvertedWhenNoReasonRenders(t *testing.T) {
 	}
 	if reason != accessUnavailableEN {
 		t.Fatalf("reason = %q, want %q", reason, accessUnavailableEN)
-	}
-}
-
-type localeEntry struct {
-	ID    string `json:"id"`
-	Other string `json:"other"`
-}
-
-func localeEntries(t *testing.T, file string) []localeEntry {
-	t.Helper()
-	raw, err := fs.ReadFile(hostLocaleSource(t), file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var entries []localeEntry
-	if err := json.Unmarshal(raw, &entries); err != nil {
-		t.Fatal(err)
-	}
-	return entries
-}
-
-func TestAccessRefusalTextsHaveAReadableLength(t *testing.T) {
-	for _, file := range []string{"en.json", "fr.json"} {
-		found := 0
-		for _, entry := range localeEntries(t, file) {
-			if !strings.HasPrefix(entry.ID, "access.refusal.") {
-				continue
-			}
-			found++
-			if n := utf8.RuneCountInString(entry.Other); n < 1 || n > 1000 {
-				t.Errorf("%s in %s has %d runes, want from 1 to 1000", entry.ID, file, n)
-			}
-		}
-		if found == 0 {
-			t.Fatalf("%s declares no access.refusal text", file)
-		}
 	}
 }

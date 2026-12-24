@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -25,7 +26,7 @@ func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testin
 		<-stuck
 		return "late", nil
 	})
-	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), path)
+	listener, err := openSocket(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestCommandSocketClosesIdleConnectionsOnOverrun(t *testing.T) {
 	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), path)
+	listener, err := openSocket(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +101,7 @@ func TestCommandSocketReportsNoOverrunWhenNothingIsRunning(t *testing.T) {
 	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), path)
+	listener, err := openSocket(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), path)
 	if err != nil {
 		t.Fatal(err)
 	}

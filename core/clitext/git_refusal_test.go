@@ -26,19 +26,19 @@ func TestGitRefusalIsRenderedInEveryDeclaredLanguage(t *testing.T) {
 	for _, refusal := range refusals {
 		wrapped := fmt.Errorf("git commit: %w", refusal)
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-			english, local, found := messages.GitRefusal(lang, wrapped)
+			local, found := messages.ErrorText(lang, wrapped)
 			if !found {
 				t.Fatalf("%T in %s: not found", refusal, lang)
 			}
-			if english != refusal.Error() {
-				t.Fatalf("%T english = %q, want %q", refusal, english, refusal.Error())
+			if !strings.HasPrefix(local, "git commit: ") {
+				t.Fatalf("%T in %s lost the words around the refusal: %q", refusal, lang, local)
 			}
 			if local == "" || strings.Contains(local, "%!") || strings.Contains(local, "{{") {
 				t.Fatalf("%T in %s: rendered %q", refusal, lang, local)
 			}
 		}
-		_, french, _ := messages.GitRefusal(i18n.French, wrapped)
-		if strings.HasPrefix(french, "refused:") {
+		french, _ := messages.ErrorText(i18n.French, wrapped)
+		if strings.Contains(french, "refused:") {
 			t.Fatalf("%T rendered in French still reads English: %q", refusal, french)
 		}
 	}
@@ -57,7 +57,7 @@ func TestGitRefusalEnglishCatalogReadsLikeTheErrorText(t *testing.T) {
 		gitenv.GlobalRedirectRefusalError{Option: "--git-dir"},
 		gitenv.SettingsError{Err: errors.New("boom")},
 	} {
-		_, english, found := messages.GitRefusal(i18n.English, refusal)
+		english, found := messages.ErrorText(i18n.English, refusal)
 		if !found || english != refusal.Error() {
 			t.Fatalf("%T english catalog = %q, Error() = %q", refusal, english, refusal.Error())
 		}
@@ -65,7 +65,7 @@ func TestGitRefusalEnglishCatalogReadsLikeTheErrorText(t *testing.T) {
 }
 
 func TestGitRefusalIgnoresAnErrorThatIsNotARefusal(t *testing.T) {
-	if _, _, found := NewMessages().GitRefusal(i18n.French, errors.New("plain")); found {
+	if _, found := NewMessages().ErrorText(i18n.French, errors.New("plain")); found {
 		t.Fatal("a plain error was taken for a git refusal")
 	}
 }

@@ -136,21 +136,21 @@ func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *t
 
 func mcpHeaderRefusalIn(t *testing.T, lang i18n.Language, session string) string {
 	t.Helper()
-	refusal, typed := errors.AsType[*hostRefusalError](nameRefusal(newHostMessages(), errMCPHeaderUnauthenticated, msgMcpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session))
+	refusal, typed := errors.AsType[*hostRefusalError](nameRefusal(clitext.NewMessages(), errMCPHeaderUnauthenticated, clitext.McpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session))
 	if !typed {
 		t.Fatal("the refusal of mcp header is not a host refusal")
 	}
-	return refusal.render(newHostMessages(), lang)
+	return refusal.Phrase(clitext.NewMessages(), lang)
 }
 
 func TestTheErrorOfMCPHeaderSpeaksTheLanguageOfTheSessionItsSessionParameterNames(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead", Language: "fr"}, {Name: "docs", Language: "fr"}, {Name: "revue"}}, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	header := mcpHeaderRun(newHostMessages(), st, testKeeper(t), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	header := mcpHeaderRun(clitext.NewMessages(), st, testKeeper(t), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
 	if err := mountMCPFamily(reg, mcpRegistry{}, weighedRunner, header); err != nil {
 		t.Fatalf("mountMCPFamily: %v", err)
 	}
-	localizeCommandErrors(newHostMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))
+	localizeCommandErrors(clitext.NewMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))
 	if mcpHeaderRefusalIn(t, i18n.English, "lead") == mcpHeaderRefusalIn(t, i18n.French, "lead") {
 		t.Fatal("the french and english refusals of mcp header are identical, the test proves nothing")
 	}

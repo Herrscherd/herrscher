@@ -24,7 +24,7 @@ const accountArgCount = 2
 
 var errAccountUsage = errors.New("account usage")
 
-func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages) host.TerminalRuns {
+func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages) host.TerminalRuns {
 	runs := host.TerminalRuns{
 		host.TerminalKey("account", "list"):                          accountListRun(messages),
 		host.TerminalKey("account", "add"):                           accountAddRun(messages, hostMessages),
@@ -48,7 +48,7 @@ func accountListRun(messages *clitext.Messages) host.TerminalRun {
 	}
 }
 
-func accountAddRun(messages *clitext.Messages, hostMessages *host.Messages) host.TerminalRun {
+func accountAddRun(messages *clitext.Messages, hostMessages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
 			vendor, name, err := accountArgs(messages, input.Rest)
@@ -60,7 +60,7 @@ func accountAddRun(messages *clitext.Messages, hostMessages *host.Messages) host
 	}
 }
 
-func accountRemoveRun(messages *clitext.Messages, hostMessages *host.Messages) host.TerminalRun {
+func accountRemoveRun(messages *clitext.Messages, hostMessages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
 			vendor, name, err := accountArgs(messages, input.Rest)
@@ -72,7 +72,7 @@ func accountRemoveRun(messages *clitext.Messages, hostMessages *host.Messages) h
 	}
 }
 
-func accountDefaultRun(messages *clitext.Messages, hostMessages *host.Messages) host.TerminalRun {
+func accountDefaultRun(messages *clitext.Messages, hostMessages *clitext.Messages) host.TerminalRun {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, accountStoreRun(messages, func(store accounts.Store) error {
 			return setAccountDefault(ctx, messages, hostMessages, store, input.Rest)
@@ -88,7 +88,7 @@ func accountStoreRun(messages *clitext.Messages, run func(accounts.Store) error)
 	return run(accounts.Store{Root: accounts.DefaultRoot(home)})
 }
 
-func setAccountDefault(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, store accounts.Store, rest []string) error {
+func setAccountDefault(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, store accounts.Store, rest []string) error {
 	vendor, name, err := accountArgs(messages, rest)
 	if err != nil {
 		return err
@@ -209,7 +209,7 @@ func addAccount(ctx context.Context, messages *clitext.Messages, store accounts.
 	return nil
 }
 
-func modelReload(messages *clitext.Messages, hostMessages *host.Messages) func(context.Context, string) string {
+func modelReload(messages *clitext.Messages, hostMessages *clitext.Messages) func(context.Context, string) string {
 	return func(ctx context.Context, vendor string) string {
 		refreshed, err := host.DefaultModelDiscovery(hostMessages).RefreshVendor(ctx, contracts.Default.Backends(), vendor)
 		if err != nil {
@@ -219,7 +219,7 @@ func modelReload(messages *clitext.Messages, hostMessages *host.Messages) func(c
 	}
 }
 
-func removeAccount(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
+func removeAccount(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, store accounts.Store, vendor string, name contracts.ProfileName, input io.Reader, output io.Writer) error {
 	translator := messages.For(clitext.ClientLanguage())
 	defaultName, err := store.Default(vendor)
 	if err != nil {
@@ -260,7 +260,7 @@ func refuseProfileInUse(messages *clitext.Messages, vendor string, name contract
 	})
 }
 
-func warnResumingSessions(messages *clitext.Messages, hostMessages *host.Messages, vendor string, output io.Writer) error {
+func warnResumingSessions(messages *clitext.Messages, hostMessages *clitext.Messages, vendor string, output io.Writer) error {
 	names, err := host.ResumingSessions(hostMessages, vendor)
 	if err != nil {
 		return err

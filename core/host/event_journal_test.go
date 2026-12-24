@@ -559,7 +559,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	}
 	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
 	partDir := t.TempDir()
-	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	reg := sessionVerbs(t, map[string]func() error{"touch": func() error { return nil }})
 	lifecycle, err := hdl.SessionLifecycleCommands()
 	if err != nil {
@@ -569,7 +569,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	mountSessionSettingsForTest(t, reg, st, hdl)
-	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 	events := newJournaledEventSocket(h.eventJournal())
@@ -605,7 +605,7 @@ func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	run := sessionWatchRun(newHostMessages(), st, newEventJournalFrom(journalTestBase))
+	run := sessionWatchRun(clitext.NewMessages(), st, newEventJournalFrom(journalTestBase))
 	for _, flag := range []string{paramHistory, paramSinceTurn} {
 		_, err := run(context.Background(), contracts.Input{Args: map[string]string{paramName: "a", flag: "1"}})
 		if !errors.Is(err, errSessionWatchLocalOnly) {
@@ -622,7 +622,7 @@ func TestSessionWatchVerb(t *testing.T) {
 	journal := newEventJournalFrom(journalTestBase)
 	first := journal.record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	journal.record("a", contracts.Event{T: eventwire.EventStatus, Text: "x"})
-	watch := sessionWatchRun(newHostMessages(), st, journal)
+	watch := sessionWatchRun(clitext.NewMessages(), st, journal)
 	run := func(args map[string]string) ([]wireEvent, error) {
 		res, err := watch(context.Background(), contracts.Input{Args: args})
 		if err != nil {

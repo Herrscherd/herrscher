@@ -66,7 +66,7 @@ type accountEnd interface {
 type accountEndOf func(sess state.Session) (accountEnd, error)
 
 type localAccounts struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	vendor   string
 	dir      string
 }
@@ -156,7 +156,7 @@ func findSession(store *state.State, name string) (state.Session, bool) {
 	return state.Session{}, false
 }
 
-func listSessionAccounts(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, name string) (string, error) {
+func listSessionAccounts(messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, name string) (string, error) {
 	sess, ok := findSession(store, name)
 	if !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
@@ -324,7 +324,7 @@ func carryAccount(ctx context.Context, store *state.State, end accountEnd, sess 
 	return nil
 }
 
-func conversationStoreOf(messages *hostMessages, vendor, account string) (conversation.Store, error) {
+func conversationStoreOf(messages *clitext.Messages, vendor, account string) (conversation.Store, error) {
 	accountsStore, err := accountStore(messages, BackendRequest{})
 	if err != nil {
 		return conversation.Store{}, err
@@ -335,12 +335,12 @@ func conversationStoreOf(messages *hostMessages, vendor, account string) (conver
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return conversation.Store{}, wrapHost(messages, err, msgAccountHome, nil)
+		return conversation.Store{}, messages.CausedFailure(i18n.English, err, clitext.AccountHome, nil)
 	}
 	return conversation.Store{Backend: vendor, Home: home, Profile: profileDir}, nil
 }
 
-func validateProfileChoice(messages *hostMessages, vendor, profile string) error {
+func validateProfileChoice(messages *clitext.Messages, vendor, profile string) error {
 	root, err := accountRoot(messages, BackendRequest{})
 	if err != nil {
 		return err

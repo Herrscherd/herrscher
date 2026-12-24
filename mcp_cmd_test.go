@@ -14,7 +14,7 @@ func TestMCPWeightRoutesToTheWeightVerbNotTheSessionServer(t *testing.T) {
 	t.Setenv(host.SessionCommandSocketVar, "")
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
-	err := runMCP(context.Background(), host.RuntimeLayout{}, clitext.NewMessages(), host.NewMessages(), []string{mcpWeightSubcommand})
+	err := runMCP(context.Background(), host.RuntimeLayout{}, clitext.NewMessages(), clitext.NewMessages(), []string{mcpWeightSubcommand})
 	if errors.Is(err, errNoSessionSocket) {
 		t.Fatalf("runMCP(weight) = %v, the weight verb fell back to the session MCP server", err)
 	}
@@ -29,7 +29,7 @@ func TestMCPRelayUsageErrorIsLocalized(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("LANG", "fr_FR.UTF-8")
 	messages := clitext.NewMessages()
-	err := runMCPRelay(context.Background(), host.RuntimeLayout{}, messages, host.NewMessages(), nil)
+	err := runMCPRelay(context.Background(), host.RuntimeLayout{}, messages, clitext.NewMessages(), nil)
 	french, textErr := messages.Text(i18n.French, clitext.MCPErrRelayArgs, clitext.Params{})
 	if textErr != nil {
 		t.Fatalf("catalogue text: %v", textErr)

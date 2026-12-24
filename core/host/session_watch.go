@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -43,7 +44,7 @@ func ParseSessionFollow(messages *clitext.Messages, args []string) (contracts.In
 
 var errSessionWatchLocalOnly = localized.NewSentinel(clitext.HostFaultSessionWatchLocalOnly, "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")
 
-func sessionWatchRun(messages *hostMessages, store *state.State, journal *eventJournal) func(context.Context, contracts.Input) (contracts.Result, error) {
+func sessionWatchRun(messages *clitext.Messages, store *state.State, journal *eventJournal) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		if replayRequested(input) {
 			return contracts.Result{}, errSessionWatchLocalOnly
@@ -76,7 +77,7 @@ func SessionSlug(name string) string {
 	return manager.SessionSlug(name)
 }
 
-func journaledEvents(messages *hostMessages, store *state.State, journal *eventJournal, raw, rawSince string) ([]wireEvent, error) {
+func journaledEvents(messages *clitext.Messages, store *state.State, journal *eventJournal, raw, rawSince string) ([]wireEvent, error) {
 	name := SessionSlug(raw)
 	if _, ok := store.FindSession(name); !ok {
 		return nil, &NotFoundError{Kind: kindSession, Name: name}
@@ -85,7 +86,7 @@ func journaledEvents(messages *hostMessages, store *state.State, journal *eventJ
 	if rawSince != "" {
 		after, err := strconv.ParseUint(rawSince, 10, 64)
 		if err != nil {
-			return nil, wrapHost(messages, err, msgSessionSince, map[string]any{"Raw": rawSince})
+			return nil, messages.CausedFailure(i18n.English, err, clitext.SessionSince, map[string]any{"Raw": rawSince})
 		}
 		cursor.Since = &after
 	}

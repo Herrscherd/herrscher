@@ -9,9 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/nats-io/nats.go"
-
-	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func TestRunPluginHostFailsClosedOnHalfTLS(t *testing.T) {
@@ -33,7 +32,7 @@ func TestRunPluginHostFailsClosedOnHalfTLS(t *testing.T) {
 			t.Setenv("HERRSCHER_TLS_KEY", tc.key)
 			t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 			t.Setenv("LANG", "en_US.UTF-8")
-			err := runPluginHost(context.Background(), testMessages(), host.NewMessages(), []string{"--category", "memory"})
+			err := runPluginHost(context.Background(), testMessages(), clitext.NewMessages(), []string{"--category", "memory"})
 			if err == nil || !strings.HasPrefix(err.Error(), "plugin-host") || !strings.Contains(err.Error(), "TLS is half-configured") {
 				t.Fatalf("want a fail-closed TLS error, got %v", err)
 			}
@@ -47,7 +46,7 @@ func TestRunPluginHostLocalizesHalfTLSInFrench(t *testing.T) {
 	t.Setenv("HERRSCHER_TLS_KEY", "/k.pem")
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	t.Setenv("LANG", "fr_FR.UTF-8")
-	err := runPluginHost(context.Background(), testMessages(), host.NewMessages(), []string{"--category", "memory"})
+	err := runPluginHost(context.Background(), testMessages(), clitext.NewMessages(), []string{"--category", "memory"})
 	if err == nil || !strings.HasPrefix(err.Error(), "plugin-host") || !strings.Contains(err.Error(), "configuré à moitié") || strings.Contains(err.Error(), "half-configured") {
 		t.Fatalf("want the French partial TLS error, got %v", err)
 	}
@@ -83,7 +82,7 @@ func TestPluginHostHelpNeverShowsTheNATSURL(t *testing.T) {
 		}
 	})
 	os.Stderr = write
-	helpErr := runPluginHost(context.Background(), testMessages(), host.NewMessages(), []string{"-h"})
+	helpErr := runPluginHost(context.Background(), testMessages(), clitext.NewMessages(), []string{"-h"})
 	os.Stderr = stderr
 	if !errors.Is(helpErr, flag.ErrHelp) {
 		t.Fatalf("plugin-host -h err = %v, want flag.ErrHelp", helpErr)

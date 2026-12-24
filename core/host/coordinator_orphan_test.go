@@ -23,7 +23,7 @@ func cancelledContext() context.Context {
 
 func orphanCoordinator(closer *fakeCloser, agents fakeAgents, sessions []state.Session) *coordinator {
 	seed := func(string, string, handoffSender) bool { return false }
-	return newCoordinator(newHostMessages(), &fakeCreator{}, agents, &fakeWTC{clean: true}, fakeSessions{list: sessions}, closer, seed)
+	return newCoordinator(clitext.NewMessages(), &fakeCreator{}, agents, &fakeWTC{clean: true}, fakeSessions{list: sessions}, closer, seed)
 }
 
 func assertOrphanedSession(t *testing.T, err error, session string) {
@@ -41,7 +41,7 @@ func assertOrphanedSession(t *testing.T, err error, session string) {
 	if !errors.Is(err, errSeedTimedOut) {
 		t.Fatalf("seed cause not reachable through errors.Is: %v", err)
 	}
-	owner := newHostMessages()
+	owner := clitext.NewMessages()
 	english := localizeHostError(owner, clitext.NewMessages(), i18n.English, err).Error()
 	if !strings.Contains(english, `session "`+session+`" is still running`) || !strings.Contains(english, "herrscher session close "+session) {
 		t.Fatalf("English error does not name the orphan and the command to close it: %q", english)
@@ -184,8 +184,8 @@ func TestRollbackThatSucceedsReportsOnlyTheSeedTimeout(t *testing.T) {
 		t.Fatalf("seed timeout not reachable through errors.Is: %v", err)
 	}
 	const frenchSeedTimeout = `la session "alpha-scripter" a été créée, le semis a expiré : retour en arrière effectué`
-	messages := newHostMessages()
-	seedText := (&seedTimedOutError{messages: messages, Session: "alpha-scripter"}).render(messages, i18n.French)
+	messages := clitext.NewMessages()
+	seedText := (&seedTimedOutError{messages: messages, Session: "alpha-scripter"}).Phrase(messages, i18n.French)
 	if seedText != frenchSeedTimeout {
 		t.Fatalf("seed timeout rendered %q in French, want %q", seedText, frenchSeedTimeout)
 	}

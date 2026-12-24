@@ -14,7 +14,7 @@ func sendWithOrigin(origin string) contracts.Input {
 }
 
 func TestOnlyTheOperatorNamesTheGatewayOfAMessage(t *testing.T) {
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	sessions.gateways = []Deps{kindedDep("gateway-a")}
 
 	if err := sendToSession(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("alpha")), sessions, sendWithOrigin("gateway-a")); !errors.Is(err, errSessionOriginForged) {
@@ -26,7 +26,7 @@ func TestOnlyTheOperatorNamesTheGatewayOfAMessage(t *testing.T) {
 }
 
 func TestTheOriginOfAMessageIsTheTerminalOrARunningGateway(t *testing.T) {
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	sessions.gateways = []Deps{kindedDep("gateway-a"), {}}
 	operator := WithLocalOperator(t.Context())
 

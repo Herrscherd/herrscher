@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 type salonReader struct {
@@ -40,7 +41,7 @@ func (r *salonReader) readChannels() []string {
 
 func TestAFollowedGatewayPollerReadsItsSalon(t *testing.T) {
 	for _, shared := range []string{"", "C0"} {
-		driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+		driver := newSessionDriver(clitext.NewMessages(), nil, "alpha", nil, nil, nil, nil)
 		driver.channel = shared
 		ctx, cancel := context.WithCancel(context.Background())
 		reader := &salonReader{home: "HOME"}
@@ -68,7 +69,7 @@ func (r *cancellingReader) Read(ctx context.Context, channel string, n int, afte
 func (r *cancellingReader) DefaultChannel() string { return r.salonReader.DefaultChannel() }
 
 func TestAFollowedGatewayPollerIsKeyedBySalon(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), nil, "alpha", nil, nil, nil, nil)
 	reader := &salonReader{home: "HOME"}
 	var started []string
 	cancelled := 0
@@ -92,7 +93,7 @@ func TestAFollowedGatewayPollerIsKeyedBySalon(t *testing.T) {
 }
 
 func TestAReplyTypedInTheSalonReachesTheSession(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), nil, "alpha", nil, nil, nil, nil)
 	reader := &salonReader{home: "HOME", script: [][]contracts.Message{nil, {{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "oui"}}}}
 	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}, Reader: reader}
 	driver.bind([]contracts.GatewaySet{gateway}, nil, map[string]string{followProbeKind: "S1"})
@@ -119,7 +120,7 @@ func TestAReplyTypedInTheSalonReachesTheSession(t *testing.T) {
 }
 
 func TestPollSubmitsNothingOnceCancelled(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), nil, "alpha", nil, nil, nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	batch := []contracts.Message{{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "a"}, {ID: "m2", AuthorName: "Shan", AuthorID: "u1", Content: "b"}}
@@ -130,7 +131,7 @@ func TestPollSubmitsNothingOnceCancelled(t *testing.T) {
 }
 
 func TestPollCursorStaysBehindAMessageCancelledBeforeItIsForwarded(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), nil, "alpha", nil, nil, nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	batch := []contracts.Message{{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "a"}}

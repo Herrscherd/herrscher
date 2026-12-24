@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -163,7 +164,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		_, known := hostState.FindHost(name)
 		return known
 	})
-	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, instID, worktrees, sessions, models, options.workspaces)
+	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces)
 	hdl.SetConnectionValidator(sessionConnectionValidator(sessions.messages, hostState, connectionCatalog{configPath: options.ConfigPath, partDir: partDir}))
 	hdl.SetTrackedConsent(newApprovalDesk(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals, sessions).trackedConsent)
 	warnMCPPending(options.Warnings, sessions.cliMessages, options.live.Get, hostState)
@@ -193,7 +194,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, handoff)
-	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)
+	placer := newHostPlacer(sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, options.Runtime, options.sshVersion, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)
 	moves := newMoveRuns(ctx)
 	registry := newMCPRegistry(sessions.cliMessages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns)
 	err = mountMCPFamily(reg, registry, mcpWeightRun(sessions.cliMessages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()), mcpHeaderRun(sessions.messages, hostState, hdl.MCPKeeper(), sessions))
@@ -264,7 +265,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountScheduleFamily(reg, sessions.messages, sessions.cliMessages, options.live.Get, hostState, agents, schedSlot); err != nil {
 		return err
 	}
-	if err := mountHostFamily(reg, hostFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, warn: options.Warnings, store: hostState, layout: options.Runtime}); err != nil {
+	if err := mountHostFamily(reg, hostFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, warn: options.Warnings, store: hostState, layout: options.Runtime, sshVersion: options.sshVersion}); err != nil {
 		return err
 	}
 	if err := mountApproveFamily(reg, sessions.messages, sessions.cliMessages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, hook); err != nil {
@@ -286,7 +287,7 @@ func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Opti
 	return mountOrgFamily(reg, orgFamily{messages: sessions.messages, cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, relay: &sessions.relay, usage: options.usage})
 }
 
-func mountContributedFamilies(messages *hostMessages, reg *cli.Registry, families []ContributedFamily) error {
+func mountContributedFamilies(messages *clitext.Messages, reg *cli.Registry, families []ContributedFamily) error {
 	var refused []error
 	for index := range families {
 		if err := reg.Mount(contracts.PluginRoot(), families[index].Node); err != nil {
@@ -296,7 +297,7 @@ func mountContributedFamilies(messages *hostMessages, reg *cli.Registry, familie
 	return errors.Join(refused...)
 }
 
-func pluginMountRefusal(messages *hostMessages, kind string, err error) error {
+func pluginMountRefusal(messages *clitext.Messages, kind string, err error) error {
 	if _, typed := errors.AsType[*pluginMemoryFamilyError](err); typed {
 		return err
 	}
@@ -306,7 +307,7 @@ func pluginMountRefusal(messages *hostMessages, kind string, err error) error {
 	return &pluginRefusedError{Kind: kind, Reason: err}
 }
 
-func setAsideConnectorFamilies(messages *hostMessages, families []ContributedFamily, connectorFamilies []string) ([]ContributedFamily, error) {
+func setAsideConnectorFamilies(messages *clitext.Messages, families []ContributedFamily, connectorFamilies []string) ([]ContributedFamily, error) {
 	var kept []ContributedFamily
 	var refused []error
 	for index := range families {
@@ -327,7 +328,7 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	return reg
 }
 
-func newManagerHandler(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery) *manager.Handler {
+func newManagerHandler(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery) *manager.Handler {
 	options = withOperatorLanguage(options)
 	launch := func(vendor, modelID, cmd string) (string, error) {
 		return launchListedVendor(ctx, models, vendor, modelID, cmd)
@@ -340,11 +341,11 @@ func newManagerHandler(ctx context.Context, messages *hostMessages, cliMessages 
 	return hdl
 }
 
-func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *ModelDiscovery, workspaces agent.Workspaces) {
+func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *ModelDiscovery, workspaces agent.Workspaces) {
 	hdl.SetSeeder(sessions.attemptSeeder())
 	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
-	hdl.SetHosts(newHostPlacer(sessions.messages, sessions.cliMessages, lang, warn, hostState, layout, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, workspaces))
+	hdl.SetHosts(newHostPlacer(sessions.messages, sessions.cliMessages, lang, warn, hostState, layout, sshVersion, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, workspaces))
 	hdl.SetVendorInstalled(func(vendor string) bool {
 		_, ok := declaration.Of(vendor)
 		return ok
@@ -473,8 +474,9 @@ func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *sta
 // does: which admin a session channel is minted on is a question about the set:
 // the home's owner for a normal session, the terminal gateway for a
 // terminal-only one. One set can only ever answer the first.
-func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessages *Messages, gws []Deps, options Options) (*cli.Registry, error) {
-	messages := hostMessages.owner
+func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessages *clitext.Messages, gws []Deps, options Options) (*cli.Registry, error) {
+	messages := hostMessages
+	options.sshVersion = runner.NewSSHVersion()
 	lang := options.operatorLanguage()
 	hostState, err := loadOperatorState(options)
 	if err != nil {
@@ -501,7 +503,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 
 	self, execErr := os.Executable()
 	obs.LogCleanup(execErr)
-	sup := supervisor.NewSupervisor(ctx, self, options.Runtime, messages.sshVersion)
+	sup := supervisor.NewSupervisor(ctx, self, options.Runtime, options.sshVersion)
 	sup.SetStatePath(options.StatePath)
 	sup.SetBridgeEnv(append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
@@ -630,13 +632,13 @@ func admitPluginVerbs(err error, options Options, sessions *sessionTable) error 
 	return hard
 }
 
-func warnPluginRefusal(out io.Writer, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, err error) {
+func warnPluginRefusal(out io.Writer, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, err error) {
 	refused, typed := errors.AsType[*pluginRefusedError](err)
 	if !typed {
 		warnHostError(out, messages, cliMessages, lang, err)
 		return
 	}
-	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), refused.render(messages, i18n.Resolve(lang()))))
+	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), refused.Phrase(messages, i18n.Resolve(lang()))))
 }
 
 func isPluginRefusal(err error) bool {

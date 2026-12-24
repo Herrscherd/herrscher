@@ -21,7 +21,7 @@ func (g *eventRecordingGateway) Emit(event contracts.Event) {
 }
 
 func newReleasedDropDriver(survivors ...contracts.GatewaySet) *sessionDriver {
-	return newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", survivors, nil, nil, io.Discard)
+	return newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", survivors, nil, nil, io.Discard)
 }
 
 func TestTextsDroppedForAReleasedGatewayAreCountedOnceOnTheSurvivor(t *testing.T) {

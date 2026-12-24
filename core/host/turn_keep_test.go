@@ -112,7 +112,7 @@ func recordedParkingDriver(st *state.State, gate budgetGate) (*sessionDriver, *s
 	sink := &sinkRecorder{}
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: sink, Reader: sink}}, toBridge, fromBridge, nil)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: sink, Reader: sink}}, toBridge, fromBridge, nil)
 	d.gate = gate
 	d.parkStore = st
 	return d, sink
@@ -122,7 +122,7 @@ func dayCapTable(t *testing.T, path string, gate budgetGate, clock *dayClock, ol
 	t.Helper()
 	st := openParkingState(t, path, "s1")
 	d, _ := recordedParkingDriver(st, gate)
-	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	table.store = st
 	table.relief = dayRelief{clock: clock, oldest: func() (time.Time, bool) { return oldest, true }, wake: make(chan struct{}, 1)}
 	table.register("s1", d)
@@ -232,7 +232,7 @@ func TestClosedSessionNoticesItsKeptTurns(t *testing.T) {
 	st := openParkingState(t, path, "s1")
 	gate := &lockedGate{reason: state.PausedCost}
 	d, sink := recordedParkingDriver(st, gate)
-	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	table.store = st
 	table.register("s1", d)
 	d.park(inputItem("hello"), state.PausedCost)

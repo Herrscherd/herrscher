@@ -54,7 +54,7 @@ type hub struct {
 	deviceSpans commandExporter
 	now         func() time.Time
 	warnings    io.Writer
-	messages    *hostMessages
+	messages    *clitext.Messages
 	log         *slog.Logger
 	cliMessages *clitext.Messages
 	sink        *warningSink
@@ -167,11 +167,11 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 }
 
 func (h *hub) lostWarningLine(lost int) string {
-	return h.messages.text(h.textLanguage()(), msgWarnWarningsDropped, map[string]any{countParam: lost})
+	return h.messages.For(h.textLanguage()()).Text(clitext.WarnWarningsDropped, map[string]any{clitext.ParamCount: lost})
 }
 
 func (h *hub) writeStillRunningLine() string {
-	return h.messages.text(h.textLanguage()(), msgWarnWriteStillRunning, nil)
+	return h.messages.For(h.textLanguage()()).Text(clitext.WarnWriteStillRunning, nil)
 }
 
 func (h *hub) operatorCommands() asOperator {
@@ -256,11 +256,11 @@ func (h *hub) announceSelfRun(admitted admission, runErr error) {
 }
 
 func selfRanNotice(how, subject string) contracts.Notice {
-	return contracts.Notice{Code: selfRanCode(how), Args: []contracts.Arg{contracts.Text(subjectParam, subject)}}
+	return contracts.Notice{Code: selfRanCode(how), Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, subject)}}
 }
 
 func selfFailedNotice(how, subject, detail string) contracts.Notice {
-	return contracts.Notice{Code: selfFailedCode(how), Args: []contracts.Arg{contracts.Text(subjectParam, subject), contracts.Text(detailParam, detail)}}
+	return contracts.Notice{Code: selfFailedCode(how), Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, subject), contracts.Text(clitext.ParamDetail, detail)}}
 }
 
 func selfRanCode(how string) contracts.Code {
@@ -332,7 +332,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		record: func(session string, entry state.TranscriptEntry) error {
 			err := h.appendTranscriptWith(oneShot, session, entry)
 			if err != nil {
-				warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionSeedTranscript, map[string]any{nameParam: session, detailParam: err})
+				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionSeedTranscript, map[string]any{clitext.ParamName: session})
 			}
 			return err
 		},
@@ -375,7 +375,7 @@ func (h *hub) refusedTakenName(ctx context.Context, err error) error {
 	if owner != "" && owner == personOf(h.st, authz.PrincipalFrom(ctx)) {
 		return err
 	}
-	return h.chatRefusal(ctx, taken.Name, msgAccessRefusalNameTaken, err)
+	return h.chatRefusal(ctx, taken.Name, clitext.AccessRefusalNameTaken, err)
 }
 
 func guestSpec(spec contracts.CreateSession) contracts.CreateSession {
@@ -579,7 +579,7 @@ func (h *hub) keepResumeTokenWith(persists *persistWrites, session, token string
 	end := persists.begin()
 	defer end()
 	if err := h.st.SetResumeToken(session, token); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionResumeToken, map[string]any{nameParam: session, detailParam: err})
+		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionResumeToken, map[string]any{clitext.ParamName: session})
 	}
 }
 

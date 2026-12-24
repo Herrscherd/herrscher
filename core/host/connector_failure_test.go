@@ -27,7 +27,7 @@ func (f keyedFailureError) MessageParams() map[string]any { return f.params }
 
 func failureVerbs(t *testing.T) *connectorVerbs {
 	t.Helper()
-	return newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, connectorstest.New(t, "alpha").Connector())
+	return newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, connectorstest.New(t, "alpha").Connector())
 }
 
 func TestAKeyedFailureReadsAsItsCatalogTextAndKeepsItsCause(t *testing.T) {
@@ -63,7 +63,7 @@ func TestAFailureWithoutAKeyIsReturnedUnchanged(t *testing.T) {
 
 func TestAJournalErrorReadsInTheOperatorLanguageWithItsCauseAfterTheFrenchSeparator(t *testing.T) {
 	messages := clitext.NewMessages()
-	verbs := newConnectorVerbs(newHostMessages(), messages, fixedLanguage(i18n.French), nil, t.TempDir(), &noticeSlot{}, connectorstest.New(t, "alpha").Connector())
+	verbs := newConnectorVerbs(clitext.NewMessages(), messages, fixedLanguage(i18n.French), nil, t.TempDir(), &noticeSlot{}, connectorstest.New(t, "alpha").Connector())
 	err := verbs.localizedFailure(t.Context(), &connectors.JournalError{Cause: errors.New("disk full")})
 	separator, sepErr := messages.Text(i18n.French, clitext.DetailCause, nil)
 	phrase, phraseErr := messages.Text(i18n.French, clitext.HostFaultJournalUnwritten, nil)
@@ -91,7 +91,7 @@ func TestAForgetStalledFailureReadsInTheOperatorLanguageWithItsCause(t *testing.
 		t.Run(tc.name, func(t *testing.T) {
 			cause := errors.New("disk full")
 			stalled := &connectors.ForgetStalledError{Name: "alpha", Cause: cause}
-			verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(tc.lang), nil, t.TempDir(), &noticeSlot{}, connectorstest.New(t, "alpha").Connector())
+			verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(tc.lang), nil, t.TempDir(), &noticeSlot{}, connectorstest.New(t, "alpha").Connector())
 			err := verbs.localizedFailure(t.Context(), errors.Join(connectors.ErrRemoveAgain, stalled))
 			if err.Error() != tc.want {
 				t.Fatalf("error text = %q, want %q", err.Error(), tc.want)

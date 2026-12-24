@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
@@ -27,7 +28,7 @@ func writeAgentStablePrefix(t *testing.T, root, name, setting string) {
 
 func stablePrefixFor(t *testing.T, root, name, rawEnv string) bool {
 	t.Helper()
-	got := AgentStablePrefix(NewMessages(), i18n.English, root, name, rawEnv)
+	got := AgentStablePrefix(clitext.NewMessages(), i18n.English, root, name, rawEnv)
 	if got.Warning != "" {
 		t.Fatalf("AgentStablePrefix(%q, env %q) warned %q", name, rawEnv, got.Warning)
 	}
@@ -41,7 +42,7 @@ func TestAgentStablePrefixOffIgnoresAnUnreadableConfig(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(state, "config.json"), []byte(`{"stablePrefix":`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := AgentStablePrefix(NewMessages(), i18n.English, t.TempDir(), "nobody", ""); got.On || got.Warning != "" {
+	if got := AgentStablePrefix(clitext.NewMessages(), i18n.English, t.TempDir(), "nobody", ""); got.On || got.Warning != "" {
 		t.Fatalf("AgentStablePrefix with an unreadable config.json and no switch = %+v, want off without a warning", got)
 	}
 }
@@ -80,11 +81,11 @@ func TestAgentStablePrefixReadsAnUnknownFileValueAsOffAndWarns(t *testing.T) {
 	root := t.TempDir()
 	writeAgentStablePrefix(t, root, "eve", "maybe")
 	file := filepath.Join(root, "eve", agent.StablePrefixFile)
-	english := AgentStablePrefix(NewMessages(), i18n.English, root, "eve", "1")
+	english := AgentStablePrefix(clitext.NewMessages(), i18n.English, root, "eve", "1")
 	if english.On || !strings.Contains(english.Warning, "neither on nor off") || !strings.Contains(english.Warning, file) || !strings.Contains(english.Warning, `"maybe"`) {
 		t.Fatalf("AgentStablePrefix = %+v, want off and a warning naming the file %q and the value", english, file)
 	}
-	french := AgentStablePrefix(NewMessages(), i18n.French, root, "eve", "1")
+	french := AgentStablePrefix(clitext.NewMessages(), i18n.French, root, "eve", "1")
 	if french.On || !strings.Contains(french.Warning, "ni on ni off") || !strings.Contains(french.Warning, file) {
 		t.Fatalf("AgentStablePrefix in French = %+v, want off and the warning in French", french)
 	}
@@ -93,7 +94,7 @@ func TestAgentStablePrefixReadsAnUnknownFileValueAsOffAndWarns(t *testing.T) {
 func TestAgentStablePrefixReadsAnUnknownEnvValueAsOffWithoutAWarning(t *testing.T) {
 	root := t.TempDir()
 	writeAgentStablePrefix(t, root, "fay", "")
-	if got := AgentStablePrefix(NewMessages(), i18n.English, root, "fay", "maybe"); got.On || got.Warning != "" {
+	if got := AgentStablePrefix(clitext.NewMessages(), i18n.English, root, "fay", "maybe"); got.On || got.Warning != "" {
 		t.Fatalf("AgentStablePrefix with HERRSCHER_STABLE_PREFIX maybe = %+v, want off, the daemon warns once at its start", got)
 	}
 }

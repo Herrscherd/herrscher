@@ -14,7 +14,7 @@ import (
 
 func TestHubScrollbackAndResume(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")

@@ -21,9 +21,9 @@ import (
 func releasingQuietDriver(t *testing.T, gateway contracts.Gateway) (*sessionDriver, *func()) {
 	t.Helper()
 	var release func()
-	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	table.quiet = noticeGate{store: storeWithWindow(t, windowAroundNoon()), now: quietNoon, after: func(_ time.Duration, fire func()) { release = fire }}
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	table.register("s1", driver)
 	return driver, &release
 }
@@ -506,7 +506,7 @@ func TestStopReportsTheNoticesItStillHolds(t *testing.T) {
 }
 
 func TestRunEndsTheHeldLifetime(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 	parent, cancel := context.WithCancel(t.Context())
 	returned := make(chan struct{})
 	go func() {

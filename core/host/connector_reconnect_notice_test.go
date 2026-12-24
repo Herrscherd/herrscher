@@ -37,7 +37,7 @@ func operatorRecording(told *[]toldOperator) *noticeSlot {
 
 func TestARefusedRenewalTellsTheOperatorToReconnectThatInstance(t *testing.T) {
 	var told []toldOperator
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), operatorRecording(&told), connectorstest.New(t, "drive").Connector())
+	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), operatorRecording(&told), connectorstest.New(t, "drive").Connector())
 	caller := connectors.Caller{Session: "s1", Incarnation: "inc_s1"}
 
 	if err := verbs.runFailure(t.Context(), caller, "gdrive", oauthflow.ErrReconnect); err == nil {
@@ -57,7 +57,7 @@ func TestARefusedRenewalTellsTheOperatorToReconnectThatInstance(t *testing.T) {
 
 func TestAFailureThatIsNotARefusedRenewalTellsTheOperatorNothing(t *testing.T) {
 	var told []toldOperator
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), operatorRecording(&told), connectorstest.New(t, "drive").Connector())
+	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), operatorRecording(&told), connectorstest.New(t, "drive").Connector())
 
 	if err := verbs.runFailure(t.Context(), connectors.Caller{Session: "s1"}, "gdrive", errors.New("network down")); err == nil {
 		t.Fatal("an ordinary failure returned no error to the caller")

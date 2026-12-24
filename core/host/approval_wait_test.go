@@ -16,7 +16,7 @@ import (
 func newStoredWaitDesk(t *testing.T, wait time.Duration) *approvalDesk {
 	t.Helper()
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	_, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
@@ -24,8 +24,8 @@ func newStoredWaitDesk(t *testing.T, wait time.Duration) *approvalDesk {
 	if err := st.SetExecutionDefaults(state.ExecutionDefaults{ApprovalWait: wait, Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatalf("SetExecutionDefaults: %v", err)
 	}
-	sessionTab.register("s1", &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
-	return newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
+	sessionTab.register("s1", &sessionDriver{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
+	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 }
 
 func TestTheStoredWaitIsTheWaitTheBridgeGateApplies(t *testing.T) {

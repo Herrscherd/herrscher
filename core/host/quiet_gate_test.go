@@ -99,9 +99,9 @@ func TestAnAgreementIsNotHeldByTheQuietWindow(t *testing.T) {
 
 func quietDriver(t *testing.T, window state.QuietHours, gateway contracts.Gateway) (*sessionTable, *sessionDriver) {
 	t.Helper()
-	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	table.quiet = noticeGate{store: storeWithWindow(t, window), now: quietNoon}
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	table.register("s1", driver)
 	return table, driver
 }

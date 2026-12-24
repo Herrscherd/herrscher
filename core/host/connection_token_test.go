@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/localized"
 
 	"github.com/zalando/go-keyring"
 
@@ -51,7 +52,7 @@ func tokenSecrets(input string) secretSource {
 func addWithToken(t *testing.T, fx tokenFixture, ref, input string) (string, error) {
 	t.Helper()
 	args := map[string]string{connRefParam: ref, connTokenParam: "true"}
-	return addConnectionWithToken(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(input), fx.tokens, connectionInput(args))
+	return addConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(input), fx.tokens, connectionInput(args))
 }
 
 func TestTokenIsStoredInTheVaultAndNoProfileFileIsWritten(t *testing.T) {
@@ -99,7 +100,7 @@ func TestTokenIsAbsentFromTheReplyAndTheList(t *testing.T) {
 		t.Fatalf("reply = %q, must not carry the token", reply)
 	}
 	for _, asJSON := range []bool{false, true} {
-		text, listErr := listConnectionsRendered(t.Context(), newHostMessages(), clitext.NewMessages(), fx.store, fx.catalog, asJSON)
+		text, listErr := listConnectionsRendered(t.Context(), clitext.NewMessages(), clitext.NewMessages(), fx.store, fx.catalog, asJSON)
 		if listErr != nil {
 			t.Fatal(listErr)
 		}
@@ -115,7 +116,7 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := BackendRequest{Connection: "testbackend:work", AccountRoot: fx.accounts, Person: state.LocalPersonID}
-	env, release, err := sessionEnv(WithLocalOperator(t.Context()), newHostMessages(), req, backendfixture.Kind, modelRoute{})
+	env, release, err := sessionEnv(WithLocalOperator(t.Context()), clitext.NewMessages(), req, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -137,7 +138,7 @@ func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
 	isolateTokenTest(t)
 	root, _ := profileRoot(t, backendfixture.Kind, "perso")
 	req := BackendRequest{Connection: "testbackend:perso", AccountRoot: root, Account: "perso", Person: state.LocalPersonID}
-	env, release, err := sessionEnv(t.Context(), newHostMessages(), req, backendfixture.Kind, modelRoute{})
+	env, release, err := sessionEnv(t.Context(), clitext.NewMessages(), req, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -163,7 +164,7 @@ func TestRemoveForgetsTheTokenWithTheConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
-	if err := removeConnectionWithToken(WithLocalOperator(t.Context()), newHostMessages(), fx.store, fx.catalog, fx.tokens, input); err != nil {
+	if err := removeConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), fx.store, fx.catalog, fx.tokens, input); err != nil {
 		t.Fatal(err)
 	}
 	if _, found, err := fx.tokens.load(WithLocalOperator(t.Context()), "testbackend:work"); err != nil || found {
@@ -184,7 +185,7 @@ func TestRemoveRefusedForABoundConnectionKeepsItsToken(t *testing.T) {
 	}
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
 	var inUse *state.ConnectionInUseError
-	if err := removeConnectionWithToken(WithLocalOperator(t.Context()), newHostMessages(), fx.store, fx.catalog, fx.tokens, input); !errors.As(err, &inUse) {
+	if err := removeConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), fx.store, fx.catalog, fx.tokens, input); !errors.As(err, &inUse) {
 		t.Fatalf("err = %v, want the removal refused because a live session uses the connection", err)
 	}
 	if _, found, err := fx.tokens.load(t.Context(), "testbackend:work"); err != nil || !found {
@@ -206,15 +207,15 @@ func TestOrphanTokenWarnsTheOperatorWithTheRemovalCommand(t *testing.T) {
 	}
 	fx.tokens = connectionTokens{dir: blocker}
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
-	err := removeConnectionWithToken(WithLocalOperator(t.Context()), newHostMessages(), fx.store, fx.catalog, fx.tokens, input)
-	var warning *hostWrapError
+	err := removeConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), fx.store, fx.catalog, fx.tokens, input)
+	var warning *localized.Error
 	if !errors.As(err, &warning) {
 		t.Fatalf("err = %v, want the orphan token warning", err)
 	}
 	const command = "herrscher vault rm " + backendfixture.TokenVaultPrefix + "work"
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		if text := warning.render(nil, lang); !strings.Contains(text, command) {
-			t.Fatalf("%v warning = %q, want the exact removal command %q", lang, text, command)
+		if text, renderErr := warning.Render(lang); renderErr != nil || !strings.Contains(text, command) {
+			t.Fatalf("%v warning = %q, %v, want the exact removal command %q", lang, text, renderErr, command)
 		}
 	}
 	if rows := connectionRowsOf(t, fx.catalog, fx.store); len(rows) != 0 {
@@ -271,7 +272,7 @@ func TestEmptyTokenIsRefusedAndNothingIsDeclared(t *testing.T) {
 func TestTokenOptionOffKeepsTheTokenFreeAddition(t *testing.T) {
 	fx := isolateTokenTest(t)
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work"})
-	if _, err := addConnectionWithToken(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(""), fx.tokens, input); err != nil {
+	if _, err := addConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, tokenSecrets(""), fx.tokens, input); err != nil {
 		t.Fatal(err)
 	}
 	if _, found, err := fx.tokens.load(WithLocalOperator(t.Context()), "testbackend:work"); err != nil || found {

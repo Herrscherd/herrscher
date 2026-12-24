@@ -3,13 +3,16 @@ package host
 import (
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // EnvSeedTimeout names the variable that overrides the default seed turn timeout.
 const EnvSeedTimeout = "HERRSCHER_SEED_TIMEOUT"
 
-func resolveSeedTimeout(raw string, getenv func(string) string, messages *hostMessages) (time.Duration, error) {
+func resolveSeedTimeout(raw string, getenv func(string) string, messages *clitext.Messages) (time.Duration, error) {
 	source, value := "--timeout", raw
 	if value == "" {
 		source, value = EnvSeedTimeout, getenv(EnvSeedTimeout)
@@ -25,7 +28,7 @@ func resolveSeedTimeout(raw string, getenv func(string) string, messages *hostMe
 		return 0, &nonPositiveDurationError{Source: source, Duration: duration}
 	}
 	if duration > seedMaxTurnTimeout {
-		return 0, wrapHost(messages, errSeedTimeout, msgSeedTimeoutAboveCap, localized.Params{sourceParam: source, valueParam: value, "Max": seedMaxTurnTimeout.String()})
+		return 0, messages.CausedFailure(i18n.English, errSeedTimeout, clitext.SeedTimeoutAboveCap, localized.Params{clitext.ParamSource: source, clitext.ParamValue: value, "Max": seedMaxTurnTimeout.String()})
 	}
 	return duration, nil
 }

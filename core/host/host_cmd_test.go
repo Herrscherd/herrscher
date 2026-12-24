@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -18,7 +19,7 @@ func hostRegistry(t *testing.T) (*cli.Registry, *state.State) {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountHostFamily(reg, hostFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: testRuntime(t)}); err != nil {
+	if err := mountHostFamily(reg, hostFamily{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: testRuntime(t)}); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st
@@ -143,7 +144,7 @@ func TestHostAddRefusesADuplicateNameBeforeAnyRemoteCall(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	input := contracts.Input{Args: map[string]string{"name": "build1", "ssh": "me@second", "workspace": "/srv/work"}}
-	_, err := addHost(ctx, newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, input)
+	_, err := addHost(ctx, clitext.NewMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, input)
 	var exists *hostExistsError
 	if !errors.As(err, &exists) {
 		t.Fatalf("a taken name must be refused before the host is probed, got %v", err)

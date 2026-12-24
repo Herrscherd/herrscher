@@ -19,7 +19,7 @@ func renamedCoordinator(t *testing.T, sessions []state.Session, cr *fakeCreator,
 	t.Helper()
 	seed := func(sess, task string, _ handoffSender) bool { *seeded = append(*seeded, sess+"|"+task); return true }
 	wt := worktree.NewWorktreer(clitext.NewMessages(), "inst")
-	return newCoordinator(newHostMessages(), cr, fakeAgents{known: map[string]bool{"scripter": true}}, wt, fakeSessions{list: sessions}, &fakeCloser{}, seed)
+	return newCoordinator(clitext.NewMessages(), cr, fakeAgents{known: map[string]bool{"scripter": true}}, wt, fakeSessions{list: sessions}, &fakeCloser{}, seed)
 }
 
 func sessionWorktree(t *testing.T, repo, name string) string {

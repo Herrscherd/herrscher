@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 )
 
@@ -77,7 +78,7 @@ func runHookWithDecision(t *testing.T, cwd, command, decision string, rtkOn bool
 		return `{"decision":"` + decision + `"}`, true, nil
 	}
 	var out, errOut strings.Builder
-	err := runPermissionHook(context.Background(), NewMessages(), strings.NewReader(rtkHookBashPayload(t, command)), &out, &errOut, func() string { return "" }, time.Second, ask, rtkRewriter(rtkOn))
+	err := runPermissionHook(context.Background(), clitext.NewMessages(), strings.NewReader(rtkHookBashPayload(t, command)), &out, &errOut, func() string { return "" }, time.Second, ask, rtkRewriter(rtkOn))
 	if err != nil {
 		t.Fatalf("runPermissionHook: %v", err)
 	}
@@ -228,7 +229,7 @@ func TestAnUnansweredHookNeverRewrites(t *testing.T) {
 		return "", false, nil
 	}
 	var out, errOut strings.Builder
-	err := runPermissionHook(context.Background(), NewMessages(), strings.NewReader(rtkHookBashPayload(t, "rg foo")), &out, &errOut, func() string { return "" }, time.Second, noDaemon, rtkRewriter(true))
+	err := runPermissionHook(context.Background(), clitext.NewMessages(), strings.NewReader(rtkHookBashPayload(t, "rg foo")), &out, &errOut, func() string { return "" }, time.Second, noDaemon, rtkRewriter(true))
 	if err != nil {
 		t.Fatalf("runPermissionHook: %v", err)
 	}

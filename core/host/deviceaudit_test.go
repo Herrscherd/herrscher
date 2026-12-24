@@ -133,7 +133,7 @@ func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry,
 	fixture.hub.now = now
 	fixture.hub.approvals = newApprovalTableWithNoMountedLeaf(io.Discard)
 	ctx, cancel := context.WithCancel(t.Context())
-	listener, err := openDeviceListener(ctx, newHostMessages(), "127.0.0.1:0", fixture.st, time.Now)
+	listener, err := openDeviceListener(ctx, clitext.NewMessages(), "127.0.0.1:0", fixture.st, time.Now)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -151,12 +151,12 @@ func auditedTailnetRig(t *testing.T, client tailscale.Client, spans commandExpor
 	fixture := newDeviceFixtureAt(t, time.Now)
 	fixture.hub.deviceSpans = spans
 	ctx, cancel := context.WithCancel(t.Context())
-	server, err := loadDeviceServer(ctx, newHostMessages(), fixture.st, time.Now, tailnetTestAddresses().hosts())
+	server, err := loadDeviceServer(ctx, clitext.NewMessages(), fixture.st, time.Now, tailnetTestAddresses().hosts())
 	if err != nil {
 		cancel()
 		t.Fatal(err)
 	}
-	route, err := listenTailnet(ctx, newHostMessages(), server, tailnetTestAddresses(), 0, client)
+	route, err := listenTailnet(ctx, clitext.NewMessages(), server, tailnetTestAddresses(), 0, client)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -442,7 +442,7 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	if err := mountApproveFamily(rig.reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, rig.hub.approvals, nil, nil); err != nil {
+	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, rig.hub.approvals, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	operator, _ := rig.pairAndApprove("operator")

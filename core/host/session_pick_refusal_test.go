@@ -14,7 +14,7 @@ import (
 
 func TestSessionPickRefusedByAnUnknownSessionReturnsTheChoiceRefusedNotice(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "revue", "value": "no-such-choice"}})

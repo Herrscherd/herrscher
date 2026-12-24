@@ -24,7 +24,6 @@ const (
 	condenseKeep        = 50
 	condenseExitUsage   = 2
 	condenseFilterParam = "filter"
-	limitParam          = "Limit"
 )
 
 func condenseLeaf() (contracts.LeafNode, error) {
@@ -39,16 +38,16 @@ func condenseLeaf() (contracts.LeafNode, error) {
 }
 
 // RunCondense runs the command that follows `condense --filter <filter> --` once, prints its output condensed by rtk and the path of the file that keeps the complete output, and returns the command's exit code.
-func RunCondense(ctx context.Context, cliMessages *clitext.Messages, messages *Messages, stdout, stderr io.Writer, args []string) int {
+func RunCondense(ctx context.Context, cliMessages *clitext.Messages, messages *clitext.Messages, stdout, stderr io.Writer, args []string) int {
 	lang := language.Client(slog.Default(), "")
 	filter, argv, ok := parseCondense(cliMessages, args)
 	if !ok {
-		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, msgCondenseUsage, nil)))
+		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.For(lang).Text(clitext.CondenseUsage, nil)))
 		return condenseExitUsage
 	}
 	session := strings.TrimSpace(os.Getenv(SessionVar))
 	if session == "" {
-		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, msgCondenseNoSession, map[string]any{variableParam: SessionVar})))
+		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.For(lang).Text(clitext.CondenseNoSession, map[string]any{clitext.ParamVariable: SessionVar})))
 		return condenseExitUsage
 	}
 	job := rtk.Job{
@@ -60,15 +59,15 @@ func RunCondense(ctx context.Context, cliMessages *clitext.Messages, messages *M
 		Keep:     condenseKeep,
 		Stdout:   stdout,
 		Marker: func(path string) string {
-			return messages.owner.text(lang, msgCondenseMarker, map[string]any{pathParam: path})
+			return messages.For(lang).Text(clitext.CondenseMarker, map[string]any{clitext.ParamVaultPath: path})
 		},
 		Skipped: func(limit int64) string {
-			return messages.owner.text(lang, msgCondenseSkipped, map[string]any{limitParam: limit})
+			return messages.For(lang).Text(clitext.CondenseSkipped, map[string]any{clitext.ParamLimit: limit})
 		},
 	}
 	code, err := rtk.Run(ctx, job)
 	if err != nil {
-		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, msgCondenseFailed, map[string]any{detailParam: err})))
+		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.CausedText(lang, err, clitext.CondenseFailed, nil)))
 	}
 	return code
 }

@@ -10,7 +10,7 @@ import (
 )
 
 func TestRootTerminalRunsCoverEveryTerminalCommand(t *testing.T) {
-	messages, hostMessages := clitext.NewMessages(), host.NewMessages()
+	messages, hostMessages := clitext.NewMessages(), clitext.NewMessages()
 	runs := rootTerminalRuns(host.RuntimeLayout{}, messages, hostMessages)
 	if _, err := host.NewTerminalRegistry(messages, hostMessages, runs, i18n.English); err != nil {
 		t.Fatal(err)

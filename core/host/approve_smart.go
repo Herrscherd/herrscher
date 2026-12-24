@@ -70,7 +70,7 @@ func registryRiskJudge(cliMessages *clitext.Messages) riskJudge {
 		}
 		risk, ok := approval.ParseRisk(answer)
 		if !ok {
-			return 0, &cliKeyError{messages: cliMessages, key: clitext.HostFaultRiskUnreadable, params: clitext.Params{clitext.ParamChoices: clitext.Choices(riskNames())}, cause: errRiskUnreadable}
+			return 0, cliMessages.Failure(i18n.English, errRiskUnreadable, clitext.HostFaultRiskUnreadable, clitext.Params{clitext.ParamChoices: clitext.Choices(riskNames())})
 		}
 		return risk, nil
 	}

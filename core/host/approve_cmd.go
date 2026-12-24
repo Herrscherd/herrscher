@@ -281,7 +281,7 @@ func approveAskRun(desk *approvalDesk) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		session := strings.TrimSpace(input.Get(paramSession))
 		if !desk.sessions.tokenMatches(session, authz.CallerToken(ctx)) {
-			return contracts.Result{}, nameRefusal(desk.messages, errApproveAskUnauthenticated, msgApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)
+			return contracts.Result{}, nameRefusal(desk.messages, errApproveAskUnauthenticated, clitext.ApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)
 		}
 		req := approval.Request{
 			Tool:    strings.TrimSpace(input.Get("tool")),
@@ -367,7 +367,7 @@ func firstOf(flag string, rest []string) string {
 	return ""
 }
 
-func readAgentPolicy(messages *hostMessages, lang languageSource, warn io.Writer, home string) approval.Policy {
+func readAgentPolicy(messages *clitext.Messages, lang languageSource, warn io.Writer, home string) approval.Policy {
 	if home == "" {
 		return nil
 	}
@@ -375,18 +375,18 @@ func readAgentPolicy(messages *hostMessages, lang languageSource, warn io.Writer
 	buf, err := readFileIn(home, approvalsFile)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
-			warnLive(messages, warn, lang, msgWarnApprovalsUnreadable, map[string]any{pathParam: path, detailParam: err})
+			warnLiveCaused(messages, warn, lang, err, clitext.WarnApprovalsUnreadable, map[string]any{clitext.ParamVaultPath: path})
 		}
 		return nil
 	}
 	pol, errs := approval.ParsePolicy(string(buf))
 	for _, e := range errs {
-		warnLive(messages, warn, lang, msgWarnApprovalsFile, map[string]any{pathParam: path, detailParam: e})
+		warnLiveCaused(messages, warn, lang, e, clitext.WarnApprovalsFile, map[string]any{clitext.ParamVaultPath: path})
 	}
 	return pol
 }
 
-func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, session string) (approval.Policy, approval.Mode) {
+func sessionPolicy(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, session string) (approval.Policy, approval.Mode) {
 	daemon := stateRulesPolicy(messages, lang, warn, hostState, session)
 	daemon = append(daemon, lockedRulesPolicy(messages, lang, warn)...)
 	daemon = append(daemon, mcpToolPolicy(hostState)...)
@@ -395,13 +395,13 @@ func sessionPolicy(messages *hostMessages, lang languageSource, warn io.Writer, 
 	return approval.Merge(daemon, readAgentPolicy(messages, lang, warn, home)), mode
 }
 
-func stateRulesPolicy(messages *hostMessages, lang languageSource, warn io.Writer, hostState *state.State, session string) approval.Policy {
+func stateRulesPolicy(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, session string) approval.Policy {
 	own, _ := hostState.SessionApprovalRules(session)
 	var policy approval.Policy
 	for _, raw := range append(hostState.ApprovalRules(), own...) {
 		rule, err := approval.ParseRule(raw)
 		if err != nil {
-			warnLive(messages, warn, lang, msgWarnApprovalsStateRule, map[string]any{ruleParam: raw, detailParam: err})
+			warnLiveCaused(messages, warn, lang, err, clitext.WarnApprovalsStateRule, map[string]any{clitext.ParamRule: raw})
 			continue
 		}
 		policy = append(policy, rule)
@@ -409,10 +409,10 @@ func stateRulesPolicy(messages *hostMessages, lang languageSource, warn io.Write
 	return policy
 }
 
-func lockedRulesPolicy(messages *hostMessages, lang languageSource, warn io.Writer) approval.Policy {
+func lockedRulesPolicy(messages *clitext.Messages, lang languageSource, warn io.Writer) approval.Policy {
 	locked, lockedIssues := parseLockedRules(configuredLockedRules())
 	for _, issue := range lockedIssues {
-		warnLive(messages, warn, lang, msgWarnApprovalsLockedRule, map[string]any{ruleParam: issue.raw, detailParam: issue.err})
+		warnLiveCaused(messages, warn, lang, issue.err, clitext.WarnApprovalsLockedRule, map[string]any{clitext.ParamRule: issue.raw})
 	}
 	return locked
 }

@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -52,10 +53,10 @@ func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *te
 		if cr.spec.Name != "" || len(seeded) != 0 {
 			t.Fatalf("reason %s must create nothing: spec %q seeded %v", tc.reason, cr.spec.Name, seeded)
 		}
-		if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, tc.en) {
+		if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, tc.en) {
 			t.Fatalf("English error for %s = %q, want it to contain %q", tc.reason, got, tc.en)
 		}
-		if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, tc.fr) {
+		if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, tc.fr) {
 			t.Fatalf("French error for %s = %q, want it to contain %q", tc.reason, got, tc.fr)
 		}
 	}
@@ -80,10 +81,10 @@ func TestDelegateAsRoleRefusesAnUnreadableWorkerModelsWithItsCause(t *testing.T)
 	if cr.spec.Name != "" || len(seeded) != 0 {
 		t.Fatalf("unreadable roles must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent scripter cannot be read: permission denied") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent scripter cannot be read: permission denied") {
 		t.Fatalf("English error does not name the agent and cause: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "worker-models de l'agent scripter ne se lit pas : permission refusée") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "worker-models de l'agent scripter ne se lit pas : permission refusée") {
 		t.Fatalf("French error does not name the agent and cause: %q", got)
 	}
 }
@@ -178,15 +179,15 @@ func TestUnreadableWorkerModelsCauseIsLocalizedAndCarriesNoOSText(t *testing.T) 
 			fr: "worker-models de l'agent scripter ne se lit pas",
 		},
 	}
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			refusal := &workerModelsError{messages: messages, Agent: "scripter", Cause: tc.cause(t)}
-			english := refusal.render(messages, i18n.English)
+			english := refusal.Phrase(messages, i18n.English)
 			if english != tc.en {
 				t.Fatalf("cause in English = %q, want %q", english, tc.en)
 			}
-			french := refusal.render(messages, i18n.French)
+			french := refusal.Phrase(messages, i18n.French)
 			if french != tc.fr {
 				t.Fatalf("cause in French = %q, want %q", french, tc.fr)
 			}
@@ -216,14 +217,14 @@ func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) 
 	if cr.spec.Name != "" || len(seeded) != 0 {
 		t.Fatalf("refused role must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
 	}
-	english := errorTextIn(newHostMessages(), i18n.English, err)
+	english := errorText(clitext.NewMessages(), i18n.English, err)
 	if !strings.Contains(english, "as scripter/research (model gum-mini): no backend resolves, so the model cannot be checked") {
 		t.Fatalf("English error does not name the agent, role and model without a backend: %q", english)
 	}
 	if strings.Contains(english, "unknown model") {
 		t.Fatalf("English error blames the model although the vendor is what is missing: %q", english)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "en scripter/research (modèle gum-mini) : aucun backend ne se résout, le modèle ne peut donc pas être vérifié") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "en scripter/research (modèle gum-mini) : aucun backend ne se résout, le modèle ne peut donc pas être vérifié") {
 		t.Fatalf("French error does not name the agent, role and model without a backend: %q", got)
 	}
 }
@@ -253,10 +254,10 @@ func TestRoleModelRefusedByValidateModelChoiceCreatesNothing(t *testing.T) {
 	if created != 0 || len(seeded) != 0 {
 		t.Fatalf("refused role must create no session: created %d seeded %v", created, seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, `model "a-native" belongs to backend "alpha"`) {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, `model "a-native" belongs to backend "alpha"`) {
 		t.Fatalf("English error does not name the owner backend: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "le modèle « a-native » appartient au backend « alpha »") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "le modèle « a-native » appartient au backend « alpha »") {
 		t.Fatalf("French error does not name the owner backend: %q", got)
 	}
 }

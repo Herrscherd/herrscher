@@ -552,8 +552,8 @@ func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[
 		lines = append(lines, fmt.Sprintf("export-file\t%s\tto=%q out=%q rest=%q\terr=%s", strings.Join(argv, " "), input.Get(VaultParamTo), input.Get(VaultParamOut), input.Rest, goldenErrorType(err)))
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		claimed := &pluginKindClaimedError{messages: newHostMessages(), Kind: "golden-kind"}
-		lines = append(lines, fmt.Sprintf("plugin-kind\t%s\t%s", lang, claimed.render(claimed.messages, lang)))
+		claimed := &pluginKindClaimedError{messages: clitext.NewMessages(), Kind: "golden-kind"}
+		lines = append(lines, fmt.Sprintf("plugin-kind\t%s\t%s", lang, claimed.Phrase(claimed.messages, lang)))
 	}
 	return lines
 }
@@ -649,7 +649,7 @@ func goldenRenderLines(t *testing.T) []string {
 func goldenConnectorSubjectLines(t *testing.T) []string {
 	t.Helper()
 	connector := connectorstest.New(t, "alpha").Connector()
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
+	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
 	node, err := verbs.node()
 	if err != nil {
 		return []string{"connector-subject\terr=" + goldenErrorType(err)}
@@ -765,11 +765,11 @@ func refusalSentinelName(t *testing.T, err error) string {
 func goldenRefusalLines(t *testing.T) []string {
 	t.Helper()
 	var lines []string
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	for _, sample := range goldenRefusalSamples(t) {
 		key := accessRefusalKey(sample.err)
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-			text, err := accessRefusalText(messages, lang, key)
+			text, err := messages.Text(lang, key, nil)
 			lines = append(lines, fmt.Sprintf("refusal\t%s\t%s\t%s\t%s\terr=%s", sample.name, key, lang, text, goldenErrorType(err)))
 		}
 	}

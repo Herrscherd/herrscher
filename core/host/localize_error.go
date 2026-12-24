@@ -92,7 +92,7 @@ func externalSentinelPhrases(err error) []sentinelPhrase {
 
 func sentinelPhrases(err error) []sentinelPhrase {
 	var phrases []sentinelPhrase
-	for _, sentinel := range slices.Concat(localized.Sentinels(err), stateFaultSentinels(err)) {
+	for _, sentinel := range stateFaultSentinels(err) {
 		phrases = append(phrases, sentinelPhrase{sentinel.Key(), sentinel.Error(), nil})
 	}
 	return append(phrases, externalSentinelPhrases(err)...)
@@ -127,7 +127,17 @@ func OAuthSignInKey(err error) (clitext.Key, bool) {
 	return "", false
 }
 
-func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, err error) error {
+// LocalizeError returns err written in lang, from the catalog messages and the faults of the packages the host assembles.
+func LocalizeError(messages *clitext.Messages, lang i18n.Language, err error) error {
+	return localizeHostError(messages, messages, lang, err)
+}
+
+func errorText(messages *clitext.Messages, lang i18n.Language, err error) string {
+	text, _ := messages.ErrorText(i18n.Resolve(lang), err)
+	return text
+}
+
+func localizeHostError(messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, err error) error {
 	if err == nil {
 		return nil
 	}
@@ -147,14 +157,12 @@ func localizeHostError(messages *hostMessages, cliMessages *clitext.Messages, la
 	if moveText, ok := localizedMoveError(messages, cliMessages, resolved, err); ok {
 		return localizedHostError{text: moveText, cause: err}
 	}
-	return localizeResolvedHostError(messages, cliMessages, resolved, err)
+	return localizeResolvedHostError(cliMessages, resolved, err)
 }
 
-func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Messages, resolved i18n.Language, err error) error {
-	text := errorTextIn(messages, resolved, err)
-	isLocal := isLocalized(err)
-	translated := false
-	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase, tlsHalfConfiguredPhrase, tlsCAFilePhrase, turnIDPhrase} {
+func localizeResolvedHostError(cliMessages *clitext.Messages, resolved i18n.Language, err error) error {
+	text, translated := cliMessages.ErrorText(resolved, err)
+	for _, phraseOf := range [...]func(*clitext.Messages, i18n.Language, error) (string, string, bool){symlinkPhrase, tailscaleTimeoutPhrase, tlsHalfConfiguredPhrase, tlsCAFilePhrase} {
 		if phrase, original, ok := phraseOf(cliMessages, resolved, err); ok {
 			text = strings.Replace(text, original, phrase, 1)
 			translated = true
@@ -168,7 +176,7 @@ func localizeResolvedHostError(messages *hostMessages, cliMessages *clitext.Mess
 		text = strings.Replace(text, known.original, phrase, 1)
 		translated = true
 	}
-	if !translated && !isLocal {
+	if !translated {
 		return err
 	}
 	return localizedHostError{text: text, cause: err}
@@ -184,18 +192,6 @@ func symlinkPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error)
 		return "", "", false
 	}
 	return phrase, linkErr.Error(), true
-}
-
-func turnIDPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
-	turnErr, found := errors.AsType[*TurnIDError](err)
-	if !found {
-		return "", "", false
-	}
-	phrase, textErr := cliMessages.Text(lang, turnErr.key, turnErr.params)
-	if textErr != nil {
-		return "", "", false
-	}
-	return phrase, turnErr.Error(), true
 }
 
 func tlsHalfConfiguredPhrase(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {
@@ -234,7 +230,7 @@ func tailscaleTimeoutPhrase(cliMessages *clitext.Messages, lang i18n.Language, e
 	return phrase, tailscale.ErrTimeout.Error(), true
 }
 
-func localizeCommandErrors(messages *hostMessages, cliMessages *clitext.Messages, reg *cli.Registry, store *state.State, live *operatorLanguage) {
+func localizeCommandErrors(messages *clitext.Messages, cliMessages *clitext.Messages, reg *cli.Registry, store *state.State, live *operatorLanguage) {
 	reg.Intercept(nil, func(facts contracts.Facts, next cli.Runner) cli.Runner {
 		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			res, err := next(ctx, input)

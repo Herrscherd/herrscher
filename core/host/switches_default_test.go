@@ -5,6 +5,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 )
 
@@ -12,7 +13,7 @@ func switchesWithoutEnv(string) string { return "" }
 
 func TestStablePrefixIsOffWithoutFileVariableOrKey(t *testing.T) {
 	root := t.TempDir()
-	if got := AgentStablePrefix(NewMessages(), i18n.English, root, "ada", ""); got.On || got.Warning != "" {
+	if got := AgentStablePrefix(clitext.NewMessages(), i18n.English, root, "ada", ""); got.On || got.Warning != "" {
 		t.Fatalf("AgentStablePrefix with no file and no variable = %+v, want off without a warning", got)
 	}
 	daemon, ignored := stablePrefixSetting(switchesWithoutEnv, config.Config{})

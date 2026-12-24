@@ -76,7 +76,7 @@ func sessionSeenLeaf(name func(string) contracts.Name, seen *seenTable) contract
 		Param(paramName, clitext.CmdParamSessionName, true)
 }
 
-func localUsageLedger(partDir string, store *state.State, messages *hostMessages, warnings io.Writer, log *slog.Logger) usageLedger {
+func localUsageLedger(partDir string, store *state.State, messages *clitext.Messages, warnings io.Writer, log *slog.Logger) usageLedger {
 	return usageLedger{partDir: partDir, current: store, messages: messages, warnings: warnings, log: log}
 }
 
@@ -109,7 +109,7 @@ func (o seedOutcome) RenderText(_ *clitext.Messages, _ i18n.Language) (string, e
 	return o.text, nil
 }
 
-func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *ModelDiscovery, ledger usageLedger) (seedOutcome, error) {
+func runSeedVerb(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *ModelDiscovery, ledger usageLedger) (seedOutcome, error) {
 	rawTurnID, supplied := input.Lookup("turn-id")
 	turnID, err := resolveTurnID(rawTurnID, supplied)
 	if err != nil {
@@ -232,10 +232,10 @@ func sessionPickLeaf(names func(string) contracts.Name, cliMessages *clitext.Mes
 			return contracts.DataResult(cliMessages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		if approvalPickMalformed(value) {
-			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalPickMalformed, msgApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
+			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalPickMalformed, clitext.ApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
 		}
 		if approvalPickNotOwned(approvals, name, value) {
-			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalNotOwned, msgApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
+			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalNotOwned, clitext.ApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
 		}
 		handled, err := answerApprovalPick(approvals, name, value)
 		if err != nil {
@@ -321,7 +321,7 @@ func mergedCompactNotice(cliMessages *clitext.Messages, lang i18n.Language, name
 	return cliMessages.For(lang).Text(key, clitext.Params{clitext.ParamName: name})
 }
 
-func sessionSetCompactLeaf(name func(string) contracts.Name, messages *hostMessages, store *state.State) contracts.LeafNode {
+func sessionSetCompactLeaf(name func(string) contracts.Name, messages *clitext.Messages, store *state.State) contracts.LeafNode {
 	return contracts.Leaf(name("set-compact"), contracts.EffectAdmin, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		target := input.Get(paramName)
 		ok, err := applyCompactPercent(messages, store, target, input.Get("percent"))
@@ -337,13 +337,13 @@ func sessionSetCompactLeaf(name func(string) contracts.Name, messages *hostMessa
 		Param("percent", clitext.CmdParamSessionSetCompactPercent, false)
 }
 
-func applyCompactPercent(messages *hostMessages, store *state.State, name, raw string) (bool, error) {
+func applyCompactPercent(messages *clitext.Messages, store *state.State, name, raw string) (bool, error) {
 	if raw == "" {
 		return store.SetCompactPercent(name, nil)
 	}
 	percent, err := strconv.Atoi(raw)
 	if err != nil {
-		return false, wrapHost(messages, err, msgSessionPercent, map[string]any{"Raw": raw})
+		return false, messages.CausedFailure(i18n.English, err, clitext.SessionPercent, map[string]any{"Raw": raw})
 	}
 	if err := contracts.ValidateAutoCompactPercent(percent); err != nil {
 		return false, err
@@ -362,7 +362,7 @@ func sessionLangLeaf(name func(string) contracts.Name, cliMessages *clitext.Mess
 func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {
 	choice, reset, err := parseSessionLangChoice(strings.TrimSpace(raw))
 	if err != nil {
-		return "", &cliKeyError{messages: cliMessages, key: clitext.HostErrUnsupportedLang, params: clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: clitext.Choices(language.Settings())}, cause: err}
+		return "", cliMessages.Failure(i18n.English, err, clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: clitext.Choices(language.Settings())})
 	}
 	stored := ""
 	if !reset {

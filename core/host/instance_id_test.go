@@ -44,7 +44,7 @@ func checkChooseInstanceID(t *testing.T, tt chooseInstanceIDCase) {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	st.InstanceID = tt.stored
-	got, origin, err := chooseInstanceID(newHostMessages(), st, tt.ids)
+	got, origin, err := chooseInstanceID(clitext.NewMessages(), st, tt.ids)
 	if err != nil {
 		t.Fatalf("chooseInstanceID error = %v", err)
 	}
@@ -58,7 +58,7 @@ func checkChooseInstanceID(t *testing.T, tt chooseInstanceIDCase) {
 
 func TestChooseInstanceIDGeneratesAValidIDWhenNothingIsConfigured(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	got, origin, err := chooseInstanceID(newHostMessages(), st, idRequest{})
+	got, origin, err := chooseInstanceID(clitext.NewMessages(), st, idRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestChooseInstanceIDRefuses(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 			st.InstanceID = tt.stored
-			if _, _, err := chooseInstanceID(newHostMessages(), st, tt.ids); err == nil {
+			if _, _, err := chooseInstanceID(clitext.NewMessages(), st, tt.ids); err == nil {
 				t.Fatal("chooseInstanceID accepted the id, want a refusal")
 			}
 		})
@@ -98,7 +98,7 @@ func TestPersistInstanceIDFreezesAGeneratedIDAndAnnouncesIt(t *testing.T) {
 	announcer := discardAnnouncer()
 	announcer.out = &out
 	id := instanceid.Generate()
-	if err := persistInstanceID(newHostMessages(), announcer, st, id, instanceGenerated); err != nil {
+	if err := persistInstanceID(clitext.NewMessages(), announcer, st, id, instanceGenerated); err != nil {
 		t.Fatal(err)
 	}
 	reloaded, err := state.LoadState(path)
@@ -115,7 +115,7 @@ func TestPersistInstanceIDFreezesAGeneratedIDAndAnnouncesIt(t *testing.T) {
 
 func TestAnOperatorWithoutTheStateRefusesToInventAnInstanceID(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	_, err := operatorInstanceID(newHostMessages(), discardAnnouncer(), st, Options{})
+	_, err := operatorInstanceID(clitext.NewMessages(), discardAnnouncer(), st, Options{})
 	if _, ok := errors.AsType[*instanceUnsetError](err); !ok {
 		t.Fatalf("operator instance id with nothing configured = %v, want an instanceUnsetError", err)
 	}
@@ -125,7 +125,7 @@ func TestAnOperatorAdoptsTheConfiguredIDWithoutWritingTheState(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
 	options := Options{Instance: IDSetting{Value: "alice", From: IDFromFlag}}
-	got, err := operatorInstanceID(newHostMessages(), discardAnnouncer(), st, options)
+	got, err := operatorInstanceID(clitext.NewMessages(), discardAnnouncer(), st, options)
 	if err != nil {
 		t.Fatal(err)
 	}

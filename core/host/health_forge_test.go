@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -302,7 +303,7 @@ func TestForgeCredentialsReachTheProbe(t *testing.T) {
 			return connectedAs(4000), nil
 		},
 	})
-	inputs := newHealthInputs(newHostMessages(), runtimedir.Layout{}, "test", nil, nil, compactionPolicy{}, t.TempDir(), []connectors.ForgeConnection{{Name: "octo", Host: testForgeHost(), Credentials: creds}}, discardLogger())
+	inputs := newHealthInputs(clitext.NewMessages(), runtimedir.Layout{}, "test", nil, nil, compactionPolicy{}, t.TempDir(), []connectors.ForgeConnection{{Name: "octo", Host: testForgeHost(), Credentials: creds}}, discardLogger())
 	probes := forgeProbes(inputs)
 	if len(probes) != 1 {
 		t.Fatalf("forge probes = %d, want the forge probe", len(probes))

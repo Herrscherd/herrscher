@@ -179,10 +179,10 @@ func TestCacheRoundTripsThroughDisk(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "models-discovered.json")
 	fetched := time.Date(2026, 11, 4, 9, 0, 0, 0, time.UTC)
 	want := cacheWith(fetched, cachedModel{ID: "a-live", Label: "A live", Arg: "live", Efforts: []string{"low", "high"}, Route: "native"})
-	if err := saveDiscoveryCache(newHostMessages(), path, want); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), path, want); err != nil {
 		t.Fatalf("saveDiscoveryCache: %v", err)
 	}
-	got, err := loadDiscoveryCache(newHostMessages(), path)
+	got, err := loadDiscoveryCache(clitext.NewMessages(), path)
 	if err != nil {
 		t.Fatalf("loadDiscoveryCache: %v", err)
 	}
@@ -193,7 +193,7 @@ func TestCacheRoundTripsThroughDisk(t *testing.T) {
 }
 
 func TestMissingCacheFileLoadsEmpty(t *testing.T) {
-	got, err := loadDiscoveryCache(newHostMessages(), filepath.Join(t.TempDir(), "absent.json"))
+	got, err := loadDiscoveryCache(clitext.NewMessages(), filepath.Join(t.TempDir(), "absent.json"))
 	if err != nil {
 		t.Fatalf("loadDiscoveryCache on a missing file: %v", err)
 	}
@@ -209,11 +209,11 @@ func TestSourcesReadTheCacheBesideTheStateFile(t *testing.T) {
 		cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"},
 		cachedModel{ID: "a-native", Label: "A native", Arg: "an", Route: "native"},
 	)
-	if err := saveDiscoveryCache(newHostMessages(), filepath.Join(dir, discoveryCacheName), cache); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(dir, discoveryCacheName), cache); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(envModelsHidden, "a-native")
-	sources := ModelDiscoveryFor(NewMessages(), filepath.Join(dir, "state.json")).Sources()
+	sources := ModelDiscoveryFor(clitext.NewMessages(), filepath.Join(dir, "state.json")).Sources()
 	got := Catalog(fakePlugins(), contracts.PolicyAll, sources)
 	ids := make(map[string]bool)
 	for _, entry := range got {
@@ -277,16 +277,16 @@ func TestPersistRefreshedKeepsVendorsWrittenByOthers(t *testing.T) {
 	onDisk := discoveryCache{Vendors: map[string]vendorDiscovery{
 		"beta": {FetchedAt: now, Models: []cachedModel{{ID: "b-live", Label: "B live", Arg: "live", Route: "native"}}},
 	}}
-	if err := saveDiscoveryCache(newHostMessages(), path, onDisk); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), path, onDisk); err != nil {
 		t.Fatal(err)
 	}
 	next := discoveryCache{Vendors: map[string]vendorDiscovery{
 		"alpha": {FetchedAt: now, Models: []cachedModel{{ID: "a-new", Label: "A new", Arg: "new", Route: "native"}}},
 	}}
-	if err := persistRefreshed(t.Context(), newHostMessages(), path, next, []discoveryOutcome{{Vendor: "alpha", Refreshed: true}}); err != nil {
+	if err := persistRefreshed(t.Context(), clitext.NewMessages(), path, next, []discoveryOutcome{{Vendor: "alpha", Refreshed: true}}); err != nil {
 		t.Fatalf("persistRefreshed: %v", err)
 	}
-	got, err := loadDiscoveryCache(newHostMessages(), path)
+	got, err := loadDiscoveryCache(clitext.NewMessages(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestGatewayRoutesDroppedWithoutCredentials(t *testing.T) {
 		cachedModel{ID: "a-via-gw", Label: "via gw", Arg: "gw", Route: "gateway"},
 		cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"},
 	)
-	if err := saveDiscoveryCache(newHostMessages(), filepath.Join(stateDir, discoveryCacheName), cache); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(stateDir, discoveryCacheName), cache); err != nil {
 		t.Fatal(err)
 	}
 	if ids := catalogIDs(t); ids["a-via-gw"] || !ids["a-live"] {
@@ -320,7 +320,7 @@ func TestGatewayRoutesDroppedWithoutCredentials(t *testing.T) {
 
 func catalogIDs(t *testing.T) map[string]bool {
 	t.Helper()
-	got := Catalog(fakePlugins(), contracts.PolicyAll, DefaultModelDiscovery(NewMessages()).Sources())
+	got := Catalog(fakePlugins(), contracts.PolicyAll, DefaultModelDiscovery(clitext.NewMessages()).Sources())
 	ids := make(map[string]bool)
 	for idx := range got {
 		ids[got[idx].ID] = true
@@ -360,7 +360,7 @@ func TestGatewayOnlyDiscoversThroughTheGatewayWhenCredentialsExist(t *testing.T)
 
 func TestSaveDiscoveryCacheCreatesItsDirectoryPrivately(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state", "nested")
-	if err := saveDiscoveryCache(newHostMessages(), filepath.Join(dir, discoveryCacheName), cacheWith(time.Now())); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(dir, discoveryCacheName), cacheWith(time.Now())); err != nil {
 		t.Fatalf("saveDiscoveryCache into a missing directory: %v", err)
 	}
 	if runtime.GOOS == "windows" {
@@ -378,7 +378,7 @@ func TestSaveDiscoveryCacheCreatesItsDirectoryPrivately(t *testing.T) {
 func TestModelDiscoveryPutsTheCacheBesideTheDaemonState(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", "")
 	state := filepath.Join(t.TempDir(), "elsewhere", "state.json")
-	path := ModelDiscoveryFor(NewMessages(), state).cachePath()
+	path := ModelDiscoveryFor(clitext.NewMessages(), state).cachePath()
 	if want := filepath.Join(filepath.Dir(state), discoveryCacheName); path != want {
 		t.Fatalf("cache path = %s, want %s beside the --state file", path, want)
 	}
@@ -386,7 +386,7 @@ func TestModelDiscoveryPutsTheCacheBesideTheDaemonState(t *testing.T) {
 
 func TestModelDiscoveryForLeavesTheEnvironmentAlone(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", "")
-	_ = ModelDiscoveryFor(NewMessages(), filepath.Join(t.TempDir(), "state.json"))
+	_ = ModelDiscoveryFor(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
 	if inherited := os.Getenv("HERRSCHER_STATE_DIR"); inherited != "" {
 		t.Fatalf("ModelDiscoveryFor exported HERRSCHER_STATE_DIR=%q to child processes", inherited)
 	}
@@ -394,7 +394,7 @@ func TestModelDiscoveryForLeavesTheEnvironmentAlone(t *testing.T) {
 
 func modelsVerb(t *testing.T, verb string) mountedCommand {
 	t.Helper()
-	node, err := modelsFamilyNode(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English))
+	node, err := modelsFamilyNode(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +410,7 @@ func TestModelsListFollowsTheStateFlag(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	dir := t.TempDir()
 	cache := cacheWith(time.Now(), cachedModel{ID: "alpha-state-live", Label: "state live", Arg: "sl", Route: "native"})
-	if err := saveDiscoveryCache(newHostMessages(), discoveryCacheIn(dir), cache); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), discoveryCacheIn(dir), cache); err != nil {
 		t.Fatal(err)
 	}
 	out, err := plain(modelsVerb(t, "list").Run(context.Background(), contracts.Input{Args: map[string]string{"state": filepath.Join(dir, "state.json")}}))
@@ -433,10 +433,10 @@ func clashingCache() discoveryCache {
 func TestClashWarnsOncePerCacheAcrossLoads(t *testing.T) {
 	logs := captureDefaultLog(t)
 	path := discoveryCacheIn(t.TempDir())
-	if err := saveDiscoveryCache(newHostMessages(), path, clashingCache()); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), path, clashingCache()); err != nil {
 		t.Fatal(err)
 	}
-	models := ModelDiscoveryFor(NewMessages(), filepath.Join(filepath.Dir(path), "state.json"))
+	models := ModelDiscoveryFor(clitext.NewMessages(), filepath.Join(filepath.Dir(path), "state.json"))
 	for range 5 {
 		Catalog(fakePlugins(), contracts.PolicyAll, models.Sources())
 	}
@@ -481,7 +481,7 @@ func TestConcurrentPersistKeepsEveryWriterVendor(t *testing.T) {
 			go func(vendor string) {
 				defer group.Done()
 				<-start
-				errs <- persistRefreshed(t.Context(), newHostMessages(), path, oneVendorCache(vendor), []discoveryOutcome{{Vendor: vendor, Refreshed: true}})
+				errs <- persistRefreshed(t.Context(), clitext.NewMessages(), path, oneVendorCache(vendor), []discoveryOutcome{{Vendor: vendor, Refreshed: true}})
 			}(vendor)
 		}
 		close(start)
@@ -492,7 +492,7 @@ func TestConcurrentPersistKeepsEveryWriterVendor(t *testing.T) {
 				t.Fatalf("round %d: persistRefreshed: %v", round, err)
 			}
 		}
-		got, err := loadDiscoveryCache(newHostMessages(), path)
+		got, err := loadDiscoveryCache(clitext.NewMessages(), path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -529,11 +529,11 @@ func TestGatewayOnlyDropsNativeAnswersOfABackendThatIgnoresThePolicy(t *testing.
 func TestBridgeModelDiscoveryReadsTheCacheBesideItsStateFile(t *testing.T) {
 	stateDir := t.TempDir()
 	cache := cacheWith(time.Now(), cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"})
-	if err := saveDiscoveryCache(newHostMessages(), filepath.Join(stateDir, discoveryCacheName), cache); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(stateDir, discoveryCacheName), cache); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	sources := BridgeModelDiscovery(NewMessages(), filepath.Join(stateDir, "state.json")).Sources()
+	sources := BridgeModelDiscovery(clitext.NewMessages(), filepath.Join(stateDir, "state.json")).Sources()
 	got := Catalog(fakePlugins(), contracts.PolicyAll, sources)
 	for _, entry := range got {
 		if entry.ID == "a-live" {
@@ -597,10 +597,10 @@ func TestResolvingAVisibleModelDoesNotWarn(t *testing.T) {
 func TestCacheCarriesContextWindowAndHidden(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "models-discovered.json")
 	want := cacheWith(time.Now(), cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native", ContextWindow: 400_000, Hidden: true})
-	if err := saveDiscoveryCache(newHostMessages(), path, want); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), path, want); err != nil {
 		t.Fatalf("saveDiscoveryCache: %v", err)
 	}
-	got, err := loadDiscoveryCache(newHostMessages(), path)
+	got, err := loadDiscoveryCache(clitext.NewMessages(), path)
 	if err != nil {
 		t.Fatalf("loadDiscoveryCache: %v", err)
 	}
@@ -626,6 +626,6 @@ func TestModelsListTextFollowsTheLanguage(t *testing.T) {
 	}
 }
 
-func saveDiscoveryCache(messages *hostMessages, path string, cache discoveryCache) error {
+func saveDiscoveryCache(messages *clitext.Messages, path string, cache discoveryCache) error {
 	return updateDiscoveryCache(context.Background(), messages, path, func(discoveryCache) discoveryCache { return cache })
 }

@@ -7,27 +7,26 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestDeferredWarningsKeepTheOrderOfTheLockHolders(t *testing.T) {
 	gate := newGatedWarnings("blocker")
 	t.Cleanup(gate.open)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second})
 	if _, err := h.warnings.Write([]byte("blocker\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
 	}
 	awaitGatedWrite(t, gate)
 
 	h.lifecycle.Lock()
-	h.deferWarning(i18n.English, msgWarnSessionStartRecovered, map[string]any{nameParam: "first"})
+	h.deferWarning("first")
 	if queued := queuedWarnings(h.sink); queued != 1 {
 		t.Fatalf("the warning deferred under the lock is queued %d times before the lock is released, want 1", queued)
 	}
 	second := runInBackground(func() {
 		h.lifecycle.Lock()
-		h.deferWarning(i18n.English, msgWarnSessionStartRecovered, map[string]any{nameParam: "second"})
+		h.deferWarning("second")
 		h.releaseLifecycle()
 	})
 	h.releaseLifecycle()
@@ -47,13 +46,13 @@ func TestReleaseLifecycleSharesOneBudgetAcrossDeferredWarnings(t *testing.T) {
 		const budget = 50 * time.Millisecond
 		gate := newGatedWarnings("frozen")
 		t.Cleanup(gate.open)
-		h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second, warnBudget: budget})
+		h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second, warnBudget: budget})
 		h.sink.Enqueue([]byte("frozen\n"))
 		awaitGatedWrite(t, gate)
 
 		h.lifecycle.Lock()
 		for range deferred {
-			h.deferWarning(i18n.English, msgWarnSessionStartRecovered, map[string]any{nameParam: "stalled"})
+			h.deferWarning("stalled")
 		}
 		started := time.Now()
 		h.releaseLifecycle()

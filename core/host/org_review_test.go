@@ -35,7 +35,7 @@ func TestAShareOfAdminDoesNotLetItsHolderMoveAConnection(t *testing.T) {
 	store := orgTestStore(t)
 	reviewJoin(t, store, reviewAna, state.OrgRoleAdmin)
 	putShareTest(t, store, shareTestConnection, contracts.LevelAdmin)
-	_, err := moveConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestConnection))
+	_, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestConnection))
 	if !errors.Is(err, errConnectionMoveRight) {
 		t.Fatalf("err = %v, want errConnectionMoveRight: a share never moves a connection", err)
 	}
@@ -48,7 +48,7 @@ func TestTheOwnerMovesItsConnectionOnlyWhenItAdministersTheTarget(t *testing.T) 
 	store := orgTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
-	_, err := moveConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna))
+	_, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna))
 	if !errors.Is(err, state.ErrOrgRole) {
 		t.Fatalf("err = %v, want state.ErrOrgRole: a member of the target cannot move into it", err)
 	}
@@ -58,7 +58,7 @@ func TestTheOwnerWhoAdministersTheTargetMovesTheConnection(t *testing.T) {
 	store := orgTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	reviewJoin(t, store, reviewAna, state.OrgRoleAdmin)
-	if _, err := moveConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {
+	if _, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	if owner := store.ConnectionOwner(shareTestOwnedByAna); owner != state.OrgOwner(orgTestName) {
@@ -68,7 +68,7 @@ func TestTheOwnerWhoAdministersTheTargetMovesTheConnection(t *testing.T) {
 
 func TestAnInviteWarnsThatItsTokenGivesAccessAndExpiresAfterADay(t *testing.T) {
 	store := orgTestStore(t)
-	text, err := inviteToOrg(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, map[string]string{orgRoleParam: orgRoleMemberEN}))
+	text, err := inviteToOrg(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, map[string]string{orgRoleParam: orgRoleMemberEN}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestAnInviteWarnsThatItsTokenGivesAccessAndExpiresAfterADay(t *testing.T) {
 func TestAMemberCannotIssueAnAdministratorInvite(t *testing.T) {
 	store := orgTestStore(t)
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
-	_, err := inviteToOrg(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, map[string]string{orgRoleParam: orgRoleAdminArg}))
+	_, err := inviteToOrg(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, map[string]string{orgRoleParam: orgRoleAdminArg}))
 	if !errors.Is(err, state.ErrOrgRole) {
 		t.Fatalf("err = %v, want state.ErrOrgRole", err)
 	}
@@ -92,7 +92,7 @@ func TestAMemberCannotIssueAnAdministratorInvite(t *testing.T) {
 
 func TestTheLastAdministratorCannotBeRemoved(t *testing.T) {
 	store := orgTestStore(t)
-	_, err := removeOrgMember(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName, state.LocalPersonID}, nil))
+	_, err := removeOrgMember(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName, state.LocalPersonID}, nil))
 	if !errors.Is(err, state.ErrOrgLastAdmin) {
 		t.Fatalf("err = %v, want state.ErrOrgLastAdmin", err)
 	}
@@ -102,7 +102,7 @@ func TestOnlyAnAdministratorRemovesAMember(t *testing.T) {
 	store := orgTestStore(t)
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
 	reviewJoin(t, store, "bob", state.OrgRoleMember)
-	_, err := removeOrgMember(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName, "bob"}, nil))
+	_, err := removeOrgMember(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName, "bob"}, nil))
 	if !errors.Is(err, state.ErrOrgRole) {
 		t.Fatalf("err = %v, want state.ErrOrgRole", err)
 	}
@@ -120,7 +120,7 @@ func TestRemovingAMemberRevokesTheLeasesOnTheOrganisationsConnections(t *testing
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
 	grantAs(t, proxy, "s-ana", reviewAna)
-	if _, err := removeOrgMember(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName, reviewAna}, nil)); err != nil {
+	if _, err := removeOrgMember(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName, reviewAna}, nil)); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 	if left := proxy.RevokePerson(shareTestConnection, reviewAna); left != 0 {
@@ -140,7 +140,7 @@ func TestLeavingRevokesTheLeasesOfTheDepartingPerson(t *testing.T) {
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
 	grantAs(t, proxy, "s-ana", reviewAna)
-	if _, err := leaveOrg(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName}, nil)); err != nil {
+	if _, err := leaveOrg(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName}, nil)); err != nil {
 		t.Fatalf("leave: %v", err)
 	}
 	if left := proxy.RevokePerson(shareTestConnection, reviewAna); left != 0 {
@@ -179,7 +179,7 @@ func TestTheSoleMemberCannotLeaveAnOrganisationThatStillOwnsAConnection(t *testi
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	_, err := leaveOrg(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil))
+	_, err := leaveOrg(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil))
 	if !errors.Is(err, state.ErrOrgOwnsConnections) {
 		t.Fatalf("err = %v, want state.ErrOrgOwnsConnections", err)
 	}
@@ -190,7 +190,7 @@ func TestTheSoleMemberCannotLeaveAnOrganisationThatStillOwnsAConnection(t *testi
 
 func TestTheSoleMemberMayLeaveAnEmptyOrganisation(t *testing.T) {
 	store := orgTestStore(t)
-	if _, err := leaveOrg(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil)); err != nil {
+	if _, err := leaveOrg(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil)); err != nil {
 		t.Fatalf("leave: %v", err)
 	}
 	if _, ok := store.FindOrg(orgTestName); ok {
@@ -210,7 +210,7 @@ func TestAShareHolderCannotMakeAConnectionTheDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	putShareTest(t, st, "testbackend:max-1", contracts.LevelSend)
-	_, err := defaultConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"}))
+	_, err := defaultConnection(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"}))
 	if !errors.Is(err, errConnectionRight) {
 		t.Fatalf("err = %v, want errConnectionRight", err)
 	}
@@ -218,7 +218,7 @@ func TestAShareHolderCannotMakeAConnectionTheDefault(t *testing.T) {
 
 func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 	store := orgTestStore(t)
-	text, err := inviteToOrg(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, map[string]string{orgRoleParam: orgRoleMemberEN}))
+	text, err := inviteToOrg(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, map[string]string{orgRoleParam: orgRoleMemberEN}))
 	if err != nil {
 		t.Fatalf("invite: %v", err)
 	}
@@ -230,10 +230,10 @@ func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 			t.Fatalf("a member is refused %v", path)
 		}
 	}
-	if _, err = joinOrg(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{tokenOfInviteText(t, text)}, nil)); err != nil {
+	if _, err = joinOrg(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{tokenOfInviteText(t, text)}, nil)); err != nil {
 		t.Fatalf("join: %v", err)
 	}
-	members, err := renderedText(listOrgMembers(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, nil)))
+	members, err := renderedText(listOrgMembers(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, orgTestInput([]string{orgTestName}, nil)))
 	if err != nil {
 		t.Fatalf("members: %v", err)
 	}
@@ -250,14 +250,14 @@ func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	report, err := renderedText(orgUsage(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &usageSource{ledger: ledger}, orgTestInput([]string{orgTestName}, nil)))
+	report, err := renderedText(orgUsage(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &usageSource{ledger: ledger}, orgTestInput([]string{orgTestName}, nil)))
 	if err != nil {
 		t.Fatalf("usage: %v", err)
 	}
 	if !strings.Contains(report, "member "+reviewAna+": 1 calls") || strings.Contains(report, "member "+state.LocalPersonID) {
 		t.Fatalf("member usage %q should show only the member's own calls", report)
 	}
-	if _, err := leaveOrg(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil)); err != nil {
+	if _, err := leaveOrg(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil)); err != nil {
 		t.Fatalf("leave: %v", err)
 	}
 	if _, ok := store.OrgRoleOf(orgTestName, reviewAna); ok {

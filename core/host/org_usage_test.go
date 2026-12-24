@@ -43,7 +43,7 @@ func orgUsageFixture(t *testing.T) (*state.State, *usageSource) {
 
 func orgUsageRun(t *testing.T, store *state.State, source *usageSource, person string, args map[string]string) (string, error) {
 	t.Helper()
-	res, err := orgUsage(principalCtx(t, person), newHostMessages(), clitext.NewMessages(), i18n.English, store, source, orgTestInput([]string{orgTestName}, args))
+	res, err := orgUsage(principalCtx(t, person), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, source, orgTestInput([]string{orgTestName}, args))
 	return cli.Render(clitext.NewMessages(), res, err, false, i18n.English)
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/echotest"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -49,7 +50,7 @@ func startDaemonSide(t *testing.T, daemonSide *control.Conn, approvals bridgeApp
 }
 
 func deskApprovals(asker contracts.ApprovalAsker) bridgeApprovals {
-	return bridgeApprovals{asker: asker, messages: newHostMessages(), lang: fixedLanguageSource(i18n.English)}
+	return bridgeApprovals{asker: asker, messages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English)}
 }
 
 func readBridgeAnswers(t *testing.T, bridgeSide *control.Conn) <-chan contracts.ApprovalAnswer {

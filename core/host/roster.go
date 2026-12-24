@@ -8,12 +8,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
 type storeRoster struct {
 	store    *agent.Store
-	messages *hostMessages
+	messages *clitext.Messages
 }
 
 // DefaultAgentsRoot returns the directory holding agent homes, derived the same
@@ -25,7 +26,7 @@ func DefaultAgentsRoot() string {
 
 // NewRoster builds a RosterProvider over the agent homes under root.
 func NewRoster(root string) contracts.RosterProvider {
-	return storeRoster{store: agent.NewStore(root), messages: newHostMessages()}
+	return storeRoster{store: agent.NewStore(root), messages: clitext.NewMessages()}
 }
 
 func (r storeRoster) Agents() []contracts.AgentInfo {
@@ -49,7 +50,7 @@ func (r storeRoster) AgentsAndUnreadableWorkerRoles(lang i18n.Language) ([]contr
 				unreadable = make(map[string]string)
 			}
 			cause := &workerModelsError{messages: r.messages, Agent: entry.Name, Cause: entry.WorkerModelsErr}
-			unreadable[entry.Name] = cause.render(r.messages, lang)
+			unreadable[entry.Name] = cause.Phrase(r.messages, lang)
 			continue
 		}
 		for _, role := range slices.Sorted(maps.Keys(entry.WorkerModels)) {

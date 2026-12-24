@@ -16,7 +16,7 @@ func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 		t.Cleanup(end)
 
 		oneShot := shared.child()
-		messages := newHostMessages()
+		messages := clitext.NewMessages()
 		started := time.Now()
 		awaitOneShotWrites(messages, oneShot, io.Discard, testLanguage())
 		if elapsed := time.Since(started); elapsed != 0 {
@@ -27,7 +27,7 @@ func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 
 func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+		sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 		end := sessions.persists.begin()
 		t.Cleanup(end)
 
@@ -41,7 +41,7 @@ func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T
 }
 
 func TestOneShotPersistsIsAChildOfTheDaemonTracker(t *testing.T) {
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	oneShot := sessions.oneShotPersists()
 	if oneShot == sessions.persists || oneShot.parent != sessions.persists {
 		t.Fatal("the one-shot of the handoff brief must run on a child of the daemon tracker, not on the tracker itself")
@@ -57,9 +57,9 @@ func TestContextRuntimeNeverCreatesAOneShotChild(t *testing.T) {
 		return daemon.child()
 	}
 	ctx := withOneShotSeedRuntime(t.Context(), func() oneShotSeedRuntime {
-		return oneShotSeedRuntime{desk: seedDesk(t), persists: fromContext, messages: newHostMessages(), cliMessages: clitext.NewMessages()}
+		return oneShotSeedRuntime{desk: seedDesk(t), persists: fromContext, messages: clitext.NewMessages(), cliMessages: clitext.NewMessages()}
 	})
-	runtime := oneShotSeedRuntimeFrom(ctx, newHostMessages(), clitext.NewMessages(), newOneShot)
+	runtime := oneShotSeedRuntimeFrom(ctx, clitext.NewMessages(), clitext.NewMessages(), newOneShot)
 	if created != 0 {
 		t.Fatalf("a call carrying a runtime in its context created %d one-shot children, want none", created)
 	}

@@ -84,7 +84,7 @@ func TestASessionRunsTheMountedWorktreeOnlyWhenTheOperatorAllowsIt(t *testing.T)
 				t.Fatalf("a session running %v without a desk: err = %v, want a session-alone refusal", args[:2], err)
 			}
 			approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-			h.desk = hubDesk(st, approvalTab, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+			h.desk = hubDesk(st, approvalTab, newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
 			results := make(chan error, 1)
 			go func() {
 				_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), args)

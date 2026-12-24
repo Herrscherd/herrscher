@@ -11,7 +11,7 @@ import (
 func TestWorktreeMoveRefusesAPathThisInstanceDidNotRecord(t *testing.T) {
 	instance := instanceid.Generate()
 	args := []string{"move", "--op", "capture", "--repo", t.TempDir(), "--instance", instance, "--worktree", t.TempDir()}
-	if err := RunWorktree(t.Context(), clitext.NewMessages(), NewMessages(), args); !errors.Is(err, errMoveForeignPath) {
+	if err := RunWorktree(t.Context(), clitext.NewMessages(), clitext.NewMessages(), args); !errors.Is(err, errMoveForeignPath) {
 		t.Fatalf("err = %v, want errMoveForeignPath", err)
 	}
 }
@@ -19,7 +19,7 @@ func TestWorktreeMoveRefusesAPathThisInstanceDidNotRecord(t *testing.T) {
 func TestWorktreeMoveNeedsItsRepositoryAndWorktree(t *testing.T) {
 	args := []string{"move", "--op", "capture", "--instance", instanceid.Generate()}
 	var flagsErr *worktreeFlagsError
-	if err := RunWorktree(t.Context(), clitext.NewMessages(), NewMessages(), args); !errors.As(err, &flagsErr) {
+	if err := RunWorktree(t.Context(), clitext.NewMessages(), clitext.NewMessages(), args); !errors.As(err, &flagsErr) {
 		t.Fatalf("err = %v, want a worktreeFlagsError", err)
 	}
 }

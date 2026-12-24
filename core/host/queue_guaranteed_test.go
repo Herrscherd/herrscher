@@ -13,7 +13,7 @@ import (
 )
 
 func guaranteedDriver() *sessionDriver {
-	return newSessionDriver(newHostMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	return newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 }
 
 func TestQueueRefusesToDropAHandoffSentWithSeedFrom(t *testing.T) {

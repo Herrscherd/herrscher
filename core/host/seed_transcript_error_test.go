@@ -10,10 +10,10 @@ import (
 )
 
 func TestSeedTranscriptWriteErrorReachesTheTurn(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "main", nil, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "main", nil, nil, nil, io.Discard)
 	runtime := oneShotSeedRuntime{
 		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 		record:      func(string, state.TranscriptEntry) error { return errTraceRefused },
 	}

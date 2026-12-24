@@ -44,7 +44,7 @@ var (
 )
 
 type handoffDeps struct {
-	messages       *hostMessages
+	messages       *clitext.Messages
 	cliMessages    *clitext.Messages
 	lang           languageSource
 	sessionLang    func(name string) i18n.Language
@@ -272,7 +272,7 @@ func (d handoffDeps) checkedArgs(source, target, parent string, input contracts.
 func (d handoffDeps) launch(ctx context.Context, source string, input contracts.Input, account string, args map[string]string) (string, string, error) {
 	brief, err := d.brief(ctx, source)
 	if err != nil {
-		return "", "", wrapHost(d.messages, err, msgHandoffBriefFrom, map[string]any{sourceParam: source})
+		return "", "", d.messages.CausedFailure(i18n.English, err, clitext.HandoffBriefFrom, map[string]any{clitext.ParamSource: source})
 	}
 	reply, err := d.create(ctx, contracts.Input{Args: args})
 	if err != nil {
@@ -305,11 +305,11 @@ func isAccountRefusal(err error) bool {
 		errors.Is(err, manager.ErrAccountRemote)
 }
 
-func inheritedAccountError(messages *hostMessages, input contracts.Input, source, account string, err error) error {
+func inheritedAccountError(messages *clitext.Messages, input contracts.Input, source, account string, err error) error {
 	if _, given := input.Lookup("account"); given || account == "" || !isAccountRefusal(err) {
 		return err
 	}
-	return wrapHost(messages, err, msgHandoffAccountInherited, map[string]any{"Account": account, sourceParam: source, commandParam: retryCommand(source, input)})
+	return messages.CausedFailure(i18n.English, err, clitext.HandoffAccountInherited, map[string]any{"Account": account, clitext.ParamSource: source, clitext.ParamCommand: retryCommand(source, input)})
 }
 
 func retryCommand(source string, input contracts.Input) string {
@@ -333,7 +333,7 @@ func retryFlag(key, value string) string {
 
 func (d handoffDeps) deliver(ctx context.Context, source, target, reply, brief, account string) (string, error) {
 	if err := d.send(ctx, target, "session "+source, handoffMessage(source, brief)); err != nil {
-		return "", wrapHost(d.messages, err, msgHandoffNotDelivered, map[string]any{nameParam: target})
+		return "", d.messages.CausedFailure(i18n.English, err, clitext.HandoffNotDelivered, map[string]any{clitext.ParamName: target})
 	}
 	return handoffReport(d.cliMessages, d.replyLang(source), source, target, reply, brief, account), nil
 }

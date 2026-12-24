@@ -7,6 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/config"
@@ -50,9 +53,9 @@ func issueTriggerFilters(trigger config.IssueTriggerConfig) ([]issuetrigger.Filt
 	return filters, nil
 }
 
-func issueTriggerTask(messages *hostMessages, lang languageSource) func(contracts.ForgeRepoRef, contracts.Issue) string {
+func issueTriggerTask(messages *clitext.Messages, lang languageSource) func(contracts.ForgeRepoRef, contracts.Issue) string {
 	return func(_ contracts.ForgeRepoRef, issue contracts.Issue) string {
-		return messages.text(lang(), msgServeIssueTask, map[string]any{
+		return messages.For(lang()).Text(clitext.ServeIssueTask, map[string]any{
 			"Number": issue.Ref.Number(),
 			"Title":  neutralizeTags(escapeLine(issue.Title)),
 			"URL":    neutralizeTags(escapeLine(issue.URL)),
@@ -66,15 +69,15 @@ type issueTriggers struct {
 	targets []issuetrigger.Target
 }
 
-func checkedIssueTriggerTargets(messages *hostMessages, triggers map[string]config.IssueTriggerConfig) ([]issuetrigger.Target, error) {
+func checkedIssueTriggerTargets(messages *clitext.Messages, triggers map[string]config.IssueTriggerConfig) ([]issuetrigger.Target, error) {
 	targets, err := issueTriggerTargets(triggers)
 	if err != nil {
-		return nil, wrapHost(messages, err, msgServeIssueTrigger, nil)
+		return nil, messages.CausedFailure(i18n.English, err, clitext.ServeIssueTrigger, nil)
 	}
 	return targets, nil
 }
 
-func newIssueTriggers(messages *hostMessages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, forges *connectorHost) issueTriggers {
+func newIssueTriggers(messages *clitext.Messages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, forges *connectorHost) issueTriggers {
 	poller := issuetrigger.NewPoller(store, issueTriggerOpener(forges), runningHub, sessions.Seed, issueTriggerTask(messages, options.languageSource()), clock)
 	poller.SetNotifier(func(repo string, number, failures int) {
 		sessions.notices.fleet(issueUndeliveredNotice(repo, number, failures))

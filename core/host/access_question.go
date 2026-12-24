@@ -233,8 +233,8 @@ func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connec
 }
 
 func (d *sessionDriver) askAccess(ctx context.Context, question *accessQuestion) {
-	prompt := d.hostText(msgAccessPrompt, map[string]any{clitext.ParamPerson: question.person, clitext.ParamConnection: question.connection})
-	hint := d.hostText(msgApprovalHint, map[string]any{commandParam: "approve allow|deny " + question.id, "Help": "approve --help"})
+	prompt := d.hostText(clitext.AccessPrompt, map[string]any{clitext.ParamPerson: question.person, clitext.ParamConnection: question.connection})
+	hint := d.hostText(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + question.id, "Help": "approve --help"})
 	events := []contracts.Event{
 		{T: eventwire.EventApproval, Value: question.id, Text: approvalDeadlineText(question.expires)},
 		{T: eventwire.EventApprovalSubject, Value: question.id, Text: question.connection + " " + question.person},
@@ -422,7 +422,7 @@ func putAccessShare(store *state.State, live func() (map[string]bool, error), of
 	return store.PutShare(share, live)
 }
 
-func requestConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, sessions *sessionTable, input contracts.Input) (string, error) {
+func requestConnection(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, sessions *sessionTable, input contracts.Input) (string, error) {
 	connID, err := connectionOperands(input)
 	if err != nil {
 		return "", err
@@ -467,7 +467,7 @@ func requestLevelOf(cliMessages *clitext.Messages, input contracts.Input) (contr
 	if level, err := contracts.ParseLevel(raw); err == nil {
 		return level, nil
 	}
-	return 0, &cliKeyError{messages: cliMessages, key: clitext.HostFaultConnectionRequestLevel, params: clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())}, cause: errConnectionRequestLevel}
+	return 0, cliMessages.Failure(i18n.English, errConnectionRequestLevel, clitext.HostFaultConnectionRequestLevel, clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())})
 }
 
 func (h *hub) answersAccessQuestion(path []string, input contracts.Input) bool {

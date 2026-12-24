@@ -5,6 +5,8 @@ import (
 	"io"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 type countingLedger struct {
@@ -75,7 +77,7 @@ func TestSettleApprovalDoesNotCountAnAnswerThatWasNotDelivered(t *testing.T) {
 func TestSettleApprovalWarnsWhenTheGrantCannotBeCounted(t *testing.T) {
 	var warnings bytes.Buffer
 	ledger := &countingLedger{err: io.ErrShortWrite}
-	table := newApprovalTableWithNoMountedLeaf(&warnings).withLedger(ledger).withMessages(newHostMessages(), testLanguage())
+	table := newApprovalTableWithNoMountedLeaf(&warnings).withLedger(ledger).withMessages(clitext.NewMessages(), testLanguage())
 	pendingApprovalFor(table, make(chan approvalVerdict, 1), time.Now().Add(time.Hour))
 	if !settleApproval(table, pendingApprovalID, approvalAnswer{scope: scopeOnce}) {
 		t.Fatal("the answer is delivered even when the count fails")

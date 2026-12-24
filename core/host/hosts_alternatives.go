@@ -6,19 +6,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const maxHostOffers = 3
-
-const (
-	offerSessionParam = "Session"
-	offerHostParam    = "Host"
-	offerProjectParam = "Project"
-	offerCommandParam = "Command"
-	offerOffersParam  = "Offers"
-)
 
 // PlacementOffer is a host that could take a refused session now, by this daemon's own count.
 type PlacementOffer struct {
@@ -94,7 +88,7 @@ func compareOffers(first, second PlacementOffer) int {
 
 // AlternativesError is a refusal for a full or unreachable host that carries the other hosts proposed.
 type AlternativesError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	cause    error
 	session  string
 	project  string
@@ -102,7 +96,7 @@ type AlternativesError struct {
 }
 
 func (e *AlternativesError) Error() string {
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
 func (e *AlternativesError) Unwrap() error {
@@ -124,29 +118,29 @@ func (e *AlternativesError) Project() string {
 	return e.project
 }
 
-func (e *AlternativesError) render(messages *hostMessages, lang i18n.Language) string {
+func (e *AlternativesError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	if len(e.offers) == 0 {
-		return messages.text(lang, msgHostsAlternativesNone, map[string]any{detailParam: e.cause})
+		return messages.CausedText(lang, e.cause, clitext.HostsAlternativesNone, nil)
 	}
 	commands := make([]string, 0, len(e.offers))
 	for _, offer := range e.offers {
 		commands = append(commands, e.offerText(messages, lang, offer))
 	}
-	return messages.text(lang, msgHostsAlternatives, map[string]any{detailParam: e.cause, offerOffersParam: strings.Join(commands, "; ")})
+	return messages.CausedText(lang, e.cause, clitext.HostsAlternatives, map[string]any{clitext.ParamOffers: strings.Join(commands, "; ")})
 }
 
-func (e *AlternativesError) offerText(messages *hostMessages, lang i18n.Language, offer PlacementOffer) string {
-	commandKey := msgHostsOfferCommand
+func (e *AlternativesError) offerText(messages *clitext.Messages, lang i18n.Language, offer PlacementOffer) string {
+	var commandKey clitext.Key = clitext.HostsOfferCommand
 	if e.project != "" {
-		commandKey = msgHostsOfferCommandProject
+		commandKey = clitext.HostsOfferCommandProject
 	}
-	command := messages.text(lang, commandKey, map[string]any{
-		offerSessionParam: e.session,
-		offerHostParam:    offer.Name,
-		offerProjectParam: e.project,
+	command := messages.For(lang).Text(commandKey, map[string]any{
+		clitext.ParamSession: e.session,
+		clitext.ParamHost:    offer.Name,
+		clitext.ParamProject: e.project,
 	})
 	if offer.Unlimited {
-		return messages.text(lang, msgHostsOfferUnlimited, map[string]any{offerCommandParam: command})
+		return messages.For(lang).Text(clitext.HostsOfferUnlimited, map[string]any{clitext.ParamCommand: command})
 	}
-	return messages.text(lang, msgHostsOfferFree, map[string]any{offerCommandParam: command, countParam: offer.Free})
+	return messages.For(lang).Text(clitext.HostsOfferFree, map[string]any{clitext.ParamCommand: command, clitext.ParamCount: offer.Free})
 }

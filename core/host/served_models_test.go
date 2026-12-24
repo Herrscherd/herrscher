@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func servingPlugin(kind string, models ...contracts.ModelSpec) contracts.Plugin {
@@ -44,10 +45,10 @@ func listedModels(t *testing.T, plugins []contracts.Plugin) *ModelDiscovery {
 
 func listedModelsAt(t *testing.T, statePath string, plugins []contracts.Plugin) *ModelDiscovery {
 	t.Helper()
-	if err := saveDiscoveryCache(newHostMessages(), discoveryCacheIn(filepath.Dir(statePath)), servedCache(t, plugins)); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), discoveryCacheIn(filepath.Dir(statePath)), servedCache(t, plugins)); err != nil {
 		t.Fatalf("save the served models: %v", err)
 	}
-	return newModelDiscovery(newHostMessages(), statePath)
+	return newModelDiscovery(clitext.NewMessages(), statePath)
 }
 
 func registerPlugins(t *testing.T, plugins []contracts.Plugin) {

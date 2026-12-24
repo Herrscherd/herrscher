@@ -13,14 +13,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionLifecycleCommands(hdl *manager.Handler, cliMessages *clitext.Messages, lang languageSource, messages *hostMessages, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, placer hostPlacer, sup supervisorRestarter, partDir string, moves *moveRuns) ([]contracts.Command, error) {
+func sessionLifecycleCommands(hdl *manager.Handler, cliMessages *clitext.Messages, lang languageSource, messages *clitext.Messages, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, placer hostPlacer, sup supervisorRestarter, partDir string, moves *moveRuns) ([]contracts.Command, error) {
 	managed, err := hdl.SessionLifecycleCommands()
 	if err != nil {
 		return nil, err
 	}
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	managed = append(managed,
+	managed = append(
+		managed,
 		sessionInterruptVerb(name, cliMessages, lang, sessions),
 		sessionCompactVerb(name, cliMessages, lang, store, sessions),
 		sessionShellVerb(name, messages, lang, warn, store, agents, approvals, sessions),

@@ -67,7 +67,7 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := &accessDeniedError{Refusal: tc.refusal}
-			french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
+			french := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, err)
 			if french.Error() != tc.want {
 				t.Fatalf("french = %q, want %q", french.Error(), tc.want)
 			}
@@ -105,7 +105,7 @@ func TestAConnectorRefusalIsFrench(t *testing.T) {
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
-			french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, test.refusal)
+			french := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, test.refusal)
 			if !strings.Contains(french.Error(), test.want) || strings.Contains(french.Error(), test.refusal.Error()) {
 				t.Fatalf("french = %q, want %q and not the English sentence", french, test.want)
 			}

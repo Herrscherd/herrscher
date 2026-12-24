@@ -323,7 +323,7 @@ func neutralizeTags(text string) string {
 	return strings.NewReplacer("<", "&lt;", ">", "&gt;").Replace(text)
 }
 
-func sessionTableAfterRestart(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (*sessionTable, error) {
+func sessionTableAfterRestart(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (*sessionTable, error) {
 	if _, err := store.FailRunningAgentReviews(); err != nil {
 		return nil, err
 	}

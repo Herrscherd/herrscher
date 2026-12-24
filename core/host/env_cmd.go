@@ -25,9 +25,6 @@ import (
 const (
 	nsEnv          = "env"
 	paramReason    = "reason"
-	keyParam       = "Key"
-	reasonParam    = "Reason"
-	requestParam   = "Request"
 	envFileVar     = "HERRSCHER_ENV_FILE"
 	envFileMode    = 0o600
 	hiddenEnvValue = "(set, hidden)"
@@ -362,7 +359,7 @@ func envRequestRun(cliMessages *clitext.Messages, lang languageSource, notices *
 		if session == "" {
 			return contracts.Result{}, errEnvRequestOutside
 		}
-		if !notices.send(session, contracts.Notice{Code: contracts.CodeDaemonEnvRequested, Args: []contracts.Arg{contracts.Text(keyParam, key), contracts.Text(reasonParam, strings.TrimSpace(input.Get(paramReason)))}}) {
+		if !notices.send(session, contracts.Notice{Code: contracts.CodeDaemonEnvRequested, Args: []contracts.Arg{contracts.Text(clitext.ParamKey, key), contracts.Text(clitext.ParamReason, strings.TrimSpace(input.Get(paramReason)))}}) {
 			return contracts.Result{}, errEnvRequestUnheard
 		}
 		return contracts.DataResult(cliMessages.For(lang()).Text(clitext.HostEnvRequested, clitext.Params{clitext.ParamKey: key})), nil

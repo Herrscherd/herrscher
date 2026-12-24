@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -42,14 +44,8 @@ type sessionCloser interface {
 	Close(ctx context.Context, name string, force bool) (contracts.Result, error)
 }
 
-const (
-	leadParam      = "Lead"
-	workerParam    = "Worker"
-	conflictsParam = "Conflicts"
-)
-
 type coordinator struct {
-	messages   *hostMessages
+	messages   *clitext.Messages
 	creator    sessionCreator
 	agents     agentLookup
 	wt         cleanBrancher
@@ -68,7 +64,7 @@ type coordinator struct {
 	orphans  map[string]string
 }
 
-func newCoordinator(messages *hostMessages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string, handoffSender) bool) *coordinator {
+func newCoordinator(messages *clitext.Messages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string, handoffSender) bool) *coordinator {
 	return &coordinator{
 		messages: messages, creator: creator, agents: agents, wt: worktrees, sessions: sessions, closer: closer, seed: seed,
 		workerMode: noWorkerModeCheck,
@@ -204,7 +200,7 @@ func (p spawnPlan) checkedVendor() string {
 }
 
 func (p spawnPlan) params(name, role string) map[string]any {
-	return map[string]any{nameParam: name, roleParam: role, modelParam: p.model}
+	return map[string]any{clitext.ParamName: name, clitext.ParamRole: role, clitext.ParamModel: p.model}
 }
 
 func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, task string, plan spawnPlan) (string, error) {
@@ -213,7 +209,7 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}
 	approvals, err := c.delegatePosture(from, plan.approvals)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.CoordinationWrap, nil)
 	}
 	plan.approvals = approvals
 	bName, err := c.reserveSpawnName(ctx, from, toAgent, plan)
@@ -222,7 +218,7 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 	}
 	fromBranch, err := c.sessionBranch(ctx, from)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.CoordinationWrap, nil)
 	}
 	c.unmarkOrphan(bName)
 	if contracts.PrincipalFrom(ctx) == "" {
@@ -236,7 +232,7 @@ func (c *coordinator) spawn(ctx context.Context, from state.Session, toAgent, ta
 		Base:    fromBranch,
 		Parent:  plan.parent,
 	}, plan.vendor, plan.model); err != nil {
-		return "", wrapHost(c.messages, err, msgCoordinationCreate, map[string]any{nameParam: bName})
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.CoordinationCreate, map[string]any{clitext.ParamName: bName})
 	}
 	if err := c.seedSpawn(ctx, from, bName, task, plan); err != nil {
 		return "", err
@@ -257,14 +253,14 @@ func (c *coordinator) reserveSpawnName(ctx context.Context, from state.Session, 
 
 func (c *coordinator) requireCleanSource(ctx context.Context, from state.Session) error {
 	if from.Worktree == "" {
-		return wrapHost(c.messages, &noIsolatedWorktreeError{Session: from.Name}, msgCoordinationWrap, nil)
+		return c.messages.CausedFailure(i18n.English, &noIsolatedWorktreeError{Session: from.Name}, clitext.CoordinationWrap, nil)
 	}
 	clean, err := c.wt.IsCleanAt(ctx, from.Worktree)
 	if err != nil {
-		return wrapHost(c.messages, err, msgCoordinationWrap, nil)
+		return c.messages.CausedFailure(i18n.English, err, clitext.CoordinationWrap, nil)
 	}
 	if !clean {
-		return wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: from.Name}, msgCoordinationRefused, nil)
+		return c.messages.CausedFailure(i18n.English, &uncommittedError{Role: roleSession, Name: from.Name}, clitext.CoordinationRefused, nil)
 	}
 	return nil
 }
@@ -274,13 +270,13 @@ func (c *coordinator) freeSpawnName(ctx context.Context, from state.Session, bas
 	for attempt := 2; ; attempt++ {
 		exists, err := c.wt.BranchExistsAt(ctx, from.Worktree, c.wt.Branch(name))
 		if err != nil {
-			return "", wrapHost(c.messages, err, msgCoordinationWrap, nil)
+			return "", c.messages.CausedFailure(i18n.English, err, clitext.CoordinationWrap, nil)
 		}
 		if !exists {
 			return name, nil
 		}
 		if attempt > maxSpawnNameProbes {
-			return "", wrapHost(c.messages, &freeNameExhaustedError{Base: base, Tries: maxSpawnNameProbes}, msgCoordinationWrap, nil)
+			return "", c.messages.CausedFailure(i18n.English, &freeNameExhaustedError{Base: base, Tries: maxSpawnNameProbes}, clitext.CoordinationWrap, nil)
 		}
 		name = fmt.Sprintf("%s-%d", base, attempt)
 	}
@@ -291,7 +287,7 @@ func (c *coordinator) checkSpawnMode(name string, plan spawnPlan) error {
 		return nil
 	}
 	if err := c.workerMode(name, plan.checkedVendor(), plan.approvals); err != nil {
-		return wrapHost(c.messages, err, msgCoordinationWrap, nil)
+		return c.messages.CausedFailure(i18n.English, err, clitext.CoordinationWrap, nil)
 	}
 	return nil
 }
@@ -327,9 +323,9 @@ func (c *coordinator) abandonSpawn(ctx context.Context, name string, cause error
 	if _, rollbackErr := c.closer.Close(context.WithoutCancel(ctx), name, true); rollbackErr != nil {
 		c.markOrphan(name)
 		orphan := &orphanedSessionError{messages: c.messages, Session: name, seed: cause, rollback: rollbackErr}
-		return wrapHost(c.messages, orphan, msgCoordinationWrap, nil)
+		return c.messages.CausedFailure(i18n.English, orphan, clitext.CoordinationWrap, nil)
 	}
-	return wrapHost(c.messages, cause, msgCoordinationWrap, nil)
+	return c.messages.CausedFailure(i18n.English, cause, clitext.CoordinationWrap, nil)
 }
 
 func (c *coordinator) rollbackSeed(ctx context.Context, name string) error {
@@ -337,9 +333,9 @@ func (c *coordinator) rollbackSeed(ctx context.Context, name string) error {
 	if _, rollbackErr := c.closer.Close(context.WithoutCancel(ctx), name, true); rollbackErr != nil {
 		c.markOrphan(name)
 		orphan := &orphanedSessionError{messages: c.messages, Session: name, seed: seedErr, rollback: rollbackErr}
-		return wrapHost(c.messages, orphan, msgCoordinationWrap, nil)
+		return c.messages.CausedFailure(i18n.English, orphan, clitext.CoordinationWrap, nil)
 	}
-	return wrapHost(c.messages, seedErr, msgCoordinationWrap, nil)
+	return c.messages.CausedFailure(i18n.English, seedErr, clitext.CoordinationWrap, nil)
 }
 
 func (c *coordinator) sessionBranch(ctx context.Context, sess state.Session) (string, error) {
@@ -352,11 +348,11 @@ func (c *coordinator) sessionBranch(ctx context.Context, sess state.Session) (st
 func (c *coordinator) Handoff(ctx context.Context, req contracts.HandoffRequest) (string, error) {
 	target, ok := c.agents.Get(req.ToAgent)
 	if !ok {
-		return "", wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: req.ToAgent}, msgHandoffWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &UnknownError{Kind: kindAgent, Name: req.ToAgent}, clitext.HandoffWrap, nil)
 	}
 	from, ok := c.findSession(req.FromSession)
 	if !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: kindSession, Name: req.FromSession}, msgHandoffWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &NotFoundError{Kind: kindSession, Name: req.FromSession}, clitext.HandoffWrap, nil)
 	}
 	return c.spawn(ctx, from, req.ToAgent, req.Task, inheritedRuntimePlan(from, target))
 }
@@ -376,18 +372,18 @@ func (c *coordinator) DelegateRecording(ctx context.Context, req contracts.Deleg
 func (c *coordinator) delegate(ctx context.Context, req contracts.DelegateRequest, how delegation) (string, error) {
 	name, role, err := splitAgentRole(req.ToAgent, req.Role)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgDelegateWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.DelegateWrap, nil)
 	}
 	if role == "" && req.Model != "" {
-		return "", wrapHost(c.messages, &modelWithoutRoleError{Agent: name, Model: req.Model}, msgDelegateWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &modelWithoutRoleError{Agent: name, Model: req.Model}, clitext.DelegateWrap, nil)
 	}
 	target, ok := c.agents.Get(name)
 	if !ok {
-		return "", wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: name}, msgDelegateWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &UnknownError{Kind: kindAgent, Name: name}, clitext.DelegateWrap, nil)
 	}
 	from, ok := c.findSession(req.FromSession)
 	if !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgDelegateWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &NotFoundError{Kind: kindLead, Name: req.FromSession}, clitext.DelegateWrap, nil)
 	}
 	if role != "" {
 		return c.delegateAsRole(ctx, from, name, role, req.Model, req.Task, target, how)
@@ -427,7 +423,7 @@ func splitAgentRole(toAgent, role string) (string, string, error) {
 }
 
 func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, name, role, model, task string, target agent.Agent, how delegation) (string, error) {
-	plan, err := c.resolveRole(msgDelegateWrap, from, name, role, model, target)
+	plan, err := c.resolveRole(clitext.DelegateWrap, from, name, role, model, target)
 	if err != nil {
 		return "", err
 	}
@@ -435,28 +431,28 @@ func (c *coordinator) delegateAsRole(ctx context.Context, from state.Session, na
 	plan.beforeSeed = how.beforeSeed
 	worker, err := c.spawn(ctx, from, name, task, plan)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgDelegateRole, plan.params(name, role))
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.DelegateRole, plan.params(name, role))
 	}
 	return worker, nil
 }
 
-func (c *coordinator) resolveRole(operation messageKey, from state.Session, name, role, requestedModel string, target agent.Agent) (spawnPlan, error) {
+func (c *coordinator) resolveRole(operation clitext.Key, from state.Session, name, role, requestedModel string, target agent.Agent) (spawnPlan, error) {
 	if target.WorkerModelsErr != nil {
-		return spawnPlan{}, wrapHost(c.messages, &workerModelsError{messages: c.messages, Agent: name, Cause: target.WorkerModelsErr}, operation, nil)
+		return spawnPlan{}, c.messages.CausedFailure(i18n.English, &workerModelsError{messages: c.messages, Agent: name, Cause: target.WorkerModelsErr}, operation, nil)
 	}
 	model, ok := target.WorkerModels[role]
 	if !ok {
-		return spawnPlan{}, wrapHost(c.messages, &unknownWorkerRoleError{Agent: name, Role: role}, operation, nil)
+		return spawnPlan{}, c.messages.CausedFailure(i18n.English, &unknownWorkerRoleError{Agent: name, Role: role}, operation, nil)
 	}
 	if requestedModel != "" && requestedModel != model {
-		return spawnPlan{}, wrapHost(c.messages, &roleModelMismatchError{Agent: name, Role: role, Requested: requestedModel, Mapped: model}, operation, nil)
+		return spawnPlan{}, c.messages.CausedFailure(i18n.English, &roleModelMismatchError{Agent: name, Role: role, Requested: requestedModel, Mapped: model}, operation, nil)
 	}
 	vendor := target.Backend
 	if vendor == "" {
 		vendor = from.Vendor
 	}
 	if vendor == "" {
-		return spawnPlan{}, wrapHost(c.messages, &noVendorRoleError{Agent: name, Role: role, Model: model}, operation, nil)
+		return spawnPlan{}, c.messages.CausedFailure(i18n.English, &noVendorRoleError{Agent: name, Role: role, Model: model}, operation, nil)
 	}
 	return spawnPlan{parent: from.Name, vendor: vendor, model: model}, nil
 }
@@ -465,34 +461,34 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	sessions := c.sessions.SnapshotSessions()
 	from, ok := findByName(sessions, req.FromSession)
 	if !ok {
-		return "", wrapHost(c.messages, &UnknownError{Kind: kindWorker, Name: req.FromSession}, msgReportWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &UnknownError{Kind: kindWorker, Name: req.FromSession}, clitext.ReportWrap, nil)
 	}
 	if c.isOrphan(&from) {
-		return "", wrapHost(c.messages, &orphanReportError{messages: c.messages, Session: from.Name}, msgReportWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &orphanReportError{messages: c.messages, Session: from.Name}, clitext.ReportWrap, nil)
 	}
 	if from.Parent == "" {
-		return "", wrapHost(c.messages, &noParentError{Session: req.FromSession}, msgReportWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &noParentError{Session: req.FromSession}, clitext.ReportWrap, nil)
 	}
 	clean, err := c.wt.IsCleanAt(ctx, from.Worktree)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgReportWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.ReportWrap, nil)
 	}
 	if !clean {
-		return "", wrapHost(c.messages, &uncommittedError{Role: roleSession, Name: req.FromSession}, msgReportRefused, nil)
+		return "", c.messages.CausedFailure(i18n.English, &uncommittedError{Role: roleSession, Name: req.FromSession}, clitext.ReportRefused, nil)
 	}
 	_, ok = findByName(sessions, from.Parent)
 	if !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: "parent", Name: from.Parent}, msgReportWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &NotFoundError{Kind: "parent", Name: from.Parent}, clitext.ReportWrap, nil)
 	}
 
 	branch, err := c.sessionBranch(ctx, from)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgReportWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.ReportWrap, nil)
 	}
 
 	leave, entered := c.enterDelivery(ctx, from.Parent)
 	if !entered {
-		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, msgReportWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, clitext.ReportWrap, nil)
 	}
 	defer leave()
 
@@ -518,7 +514,7 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 		if !wasReported {
 			c.unmarkReported(from.Parent, req.FromSession)
 		}
-		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, msgReportWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &deliveryTimeoutError{Role: roleParent, Name: from.Parent}, clitext.ReportWrap, nil)
 	}
 	return from.Parent, nil
 }
@@ -565,50 +561,50 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 	sessions := c.sessions.SnapshotSessions()
 	lead, ok := findByName(sessions, req.FromSession)
 	if !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgMergeWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &NotFoundError{Kind: kindLead, Name: req.FromSession}, clitext.MergeWrap, nil)
 	}
 	worker, ok := findByName(sessions, req.Worker)
 	if !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: kindWorker, Name: req.Worker}, msgMergeWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &NotFoundError{Kind: kindWorker, Name: req.Worker}, clitext.MergeWrap, nil)
 	}
 	if worker.Parent != req.FromSession {
-		return "", wrapHost(c.messages, &notAWorkerError{Worker: req.Worker, Lead: req.FromSession}, msgMergeRefused, nil)
+		return "", c.messages.CausedFailure(i18n.English, &notAWorkerError{Worker: req.Worker, Lead: req.FromSession}, clitext.MergeRefused, nil)
 	}
 	wClean, err := c.wt.IsCleanAt(ctx, worker.Worktree)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgMergeWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.MergeWrap, nil)
 	}
 	if !wClean {
-		return "", wrapHost(c.messages, &uncommittedError{Role: roleWorker, Name: req.Worker}, msgMergeRefused, nil)
+		return "", c.messages.CausedFailure(i18n.English, &uncommittedError{Role: roleWorker, Name: req.Worker}, clitext.MergeRefused, nil)
 	}
 	lClean, err := c.wt.IsCleanAt(ctx, lead.Worktree)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgMergeWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.MergeWrap, nil)
 	}
 	if !lClean {
-		return "", wrapHost(c.messages, &uncommittedError{Role: roleLead, Name: req.FromSession}, msgMergeRefused, nil)
+		return "", c.messages.CausedFailure(i18n.English, &uncommittedError{Role: roleLead, Name: req.FromSession}, clitext.MergeRefused, nil)
 	}
 
 	workerBranch, err := c.sessionBranch(ctx, worker)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgMergeWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.MergeWrap, nil)
 	}
 	outcome, conflicts, err := c.wt.MergeInto(ctx, lead.Worktree, workerBranch)
 	if err != nil {
-		return "", wrapHost(c.messages, err, msgMergeWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, err, clitext.MergeWrap, nil)
 	}
 	lang := sessionLanguage(lead, i18n.French)
 	var msg string
 	switch outcome {
 	case worktree.MergeApplied:
-		msg = c.messages.text(lang, msgCoordinationMergeApplied, map[string]any{workerParam: req.Worker, leadParam: req.FromSession})
+		msg = c.messages.For(lang).Text(clitext.CoordinationMergeApplied, map[string]any{clitext.ParamWorker: req.Worker, clitext.ParamLead: req.FromSession})
 	case worktree.MergeUpToDate:
-		msg = c.messages.text(lang, msgCoordinationMergeUpToDate, map[string]any{workerParam: req.Worker, leadParam: req.FromSession})
+		msg = c.messages.For(lang).Text(clitext.CoordinationMergeUpToDate, map[string]any{clitext.ParamWorker: req.Worker, clitext.ParamLead: req.FromSession})
 	case worktree.MergeConflict:
-		msg = c.messages.text(lang, msgCoordinationMergeConflict, map[string]any{workerParam: req.Worker, conflictsParam: strings.Join(conflicts, ", ")})
+		msg = c.messages.For(lang).Text(clitext.CoordinationMergeConflict, map[string]any{clitext.ParamWorker: req.Worker, clitext.ParamConflicts: strings.Join(conflicts, ", ")})
 	}
 	if !c.seedWithRetry(ctx, req.FromSession, msg, handoffSender{exchange: exchange{from: req.Worker, genre: state.GenreFusion}}) {
-		return "", wrapHost(c.messages, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, msgMergeWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, clitext.MergeWrap, nil)
 	}
 	return req.FromSession, nil
 }
@@ -616,14 +612,14 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 func (c *coordinator) Seal(_ context.Context, req contracts.SealRequest) (string, error) {
 	sessions := c.sessions.SnapshotSessions()
 	if _, ok := findByName(sessions, req.FromSession); !ok {
-		return "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgSealWrap, nil)
+		return "", c.messages.CausedFailure(i18n.English, &NotFoundError{Kind: kindLead, Name: req.FromSession}, clitext.SealWrap, nil)
 	}
 	if req.Expected <= 0 {
 		return "", errSealExpectedPositive
 	}
 	cohort := c.cohortSize(sessions, req.FromSession)
 	if req.Expected < cohort {
-		return "", wrapHost(c.messages, &sealBelowCohortError{Expected: req.Expected, Cohort: cohort}, msgSealRefused, nil)
+		return "", c.messages.CausedFailure(i18n.English, &sealBelowCohortError{Expected: req.Expected, Cohort: cohort}, clitext.SealRefused, nil)
 	}
 	c.mu.Lock()
 	c.expected[req.FromSession] = req.Expected
@@ -634,16 +630,16 @@ func (c *coordinator) Seal(_ context.Context, req contracts.SealRequest) (string
 func (c *coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) ([]string, error) {
 	name, role, err := splitAgentRole(req.ToAgent, req.Role)
 	if err != nil {
-		return nil, wrapHost(c.messages, err, msgFanoutWrap, nil)
+		return nil, c.messages.CausedFailure(i18n.English, err, clitext.FanoutWrap, nil)
 	}
 	target, ok := c.agents.Get(name)
 	if !ok {
-		return nil, wrapHost(c.messages, &UnknownError{Kind: kindAgent, Name: name}, msgFanoutWrap, nil)
+		return nil, c.messages.CausedFailure(i18n.English, &UnknownError{Kind: kindAgent, Name: name}, clitext.FanoutWrap, nil)
 	}
 	sessions := c.sessions.SnapshotSessions()
 	lead, ok := findByName(sessions, req.FromSession)
 	if !ok {
-		return nil, wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgFanoutWrap, nil)
+		return nil, c.messages.CausedFailure(i18n.English, &NotFoundError{Kind: kindLead, Name: req.FromSession}, clitext.FanoutWrap, nil)
 	}
 	if len(req.Tasks) == 0 {
 		return nil, errFanoutNoTasks
@@ -651,7 +647,7 @@ func (c *coordinator) FanOut(ctx context.Context, req contracts.FanOutRequest) (
 	plan := inheritedRuntimePlan(lead, target)
 	plan.parent = req.FromSession
 	if role != "" {
-		resolved, err := c.resolveRole(msgFanoutWrap, lead, name, role, "", target)
+		resolved, err := c.resolveRole(clitext.FanoutWrap, lead, name, role, "", target)
 		if err != nil {
 			return nil, err
 		}
@@ -682,11 +678,11 @@ func (c *coordinator) Route(ctx context.Context, req contracts.RouteRequest) (st
 	}
 	from, ok := c.findSession(req.FromSession)
 	if !ok {
-		return "", "", wrapHost(c.messages, &NotFoundError{Kind: kindLead, Name: req.FromSession}, msgRouteWrap, nil)
+		return "", "", c.messages.CausedFailure(i18n.English, &NotFoundError{Kind: kindLead, Name: req.FromSession}, clitext.RouteWrap, nil)
 	}
 	roster, err := c.agents.List()
 	if err != nil {
-		return "", "", wrapHost(c.messages, err, msgRouteWrap, nil)
+		return "", "", c.messages.CausedFailure(i18n.English, err, clitext.RouteWrap, nil)
 	}
 	if req.Role != "" {
 		return c.routeAsRole(ctx, from, roster, req)
@@ -720,16 +716,16 @@ func (c *coordinator) routeAsRole(ctx context.Context, from state.Session, roste
 		chosen, ok = pickAgent(broken, req.Task)
 	}
 	if !ok {
-		return "", "", wrapHost(c.messages, &noRoleAgentError{Role: req.Role}, msgRouteWrap, nil)
+		return "", "", c.messages.CausedFailure(i18n.English, &noRoleAgentError{Role: req.Role}, clitext.RouteWrap, nil)
 	}
 	target := agentNamed(roster, chosen)
-	plan, err := c.resolveRole(msgRouteWrap, from, chosen, req.Role, "", target)
+	plan, err := c.resolveRole(clitext.RouteWrap, from, chosen, req.Role, "", target)
 	if err != nil {
 		return "", "", err
 	}
 	session, err := c.spawn(ctx, from, chosen, req.Task, plan)
 	if err != nil {
-		return "", "", wrapHost(c.messages, err, msgRouteWrap, plan.params(chosen, req.Role))
+		return "", "", c.messages.CausedFailure(i18n.English, err, clitext.RouteWrap, plan.params(chosen, req.Role))
 	}
 	return chosen, session, nil
 }

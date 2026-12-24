@@ -7,13 +7,14 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestContextVerbNamesAnUnknownSession(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	sessions := newSessionTable(newHostMessages(), nil, nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil, nil)
 
 	_, err := sizeSessionContext(context.Background(), store, sessions, "ghost")
 
@@ -28,7 +29,7 @@ func TestContextVerbNamesASessionWithoutALiveDriver(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "api", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	sessions := newSessionTable(newHostMessages(), nil, nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil, nil)
 
 	_, err := sizeSessionContext(context.Background(), store, sessions, "api")
 

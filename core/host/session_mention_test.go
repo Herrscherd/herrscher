@@ -312,7 +312,7 @@ func TestAnUnwritableChildIsNotRevealedToASenderWhoCannotListSessions(t *testing
 	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
 	_, hidden := h.Dispatch(ctx, humanSend("@reviewer relis"))
 	_, unknown := h.Dispatch(ctx, humanSend("@ghost relis"))
-	if errorText(hidden, "reviewer") != errorText(unknown, "ghost") {
+	if withoutName(hidden, "reviewer") != withoutName(unknown, "ghost") {
 		t.Fatalf("an unwritable child answers %v, an unknown name answers %v: the sender learns the child exists", hidden, unknown)
 	}
 	if len(sent) != 0 {
@@ -320,7 +320,7 @@ func TestAnUnwritableChildIsNotRevealedToASenderWhoCannotListSessions(t *testing
 	}
 }
 
-func errorText(err error, name string) string {
+func withoutName(err error, name string) string {
 	if err == nil {
 		return ""
 	}
@@ -362,10 +362,10 @@ func TestASendThroughTheGatewayPathIsRoutedToTheChild(t *testing.T) {
 
 func wireRoutedTable(t *testing.T, h *hub) (*sessionDriver, *sessionDriver) {
 	t.Helper()
-	table := newSessionTable(newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
+	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	table.routes = h.routeMention
-	lead := newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
-	worker := newSessionDriver(newHostMessages(), clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
+	lead := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
+	worker := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
 	lead.sessions, worker.sessions = table, table
 	table.register("lead", lead)
 	table.register("worker", worker)
@@ -408,7 +408,7 @@ func TestAnAmbiguousAtNameIsWrittenInFrenchForAFrenchCaller(t *testing.T) {
 	if err == nil {
 		t.Fatal("an ambiguous @name was not refused")
 	}
-	text := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err).Error()
+	text := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, err).Error()
 	if !strings.Contains(text, "désigne plusieurs sessions") || !strings.Contains(text, `"worker"`) {
 		t.Fatalf("refusal %q, want the French text naming the matching sessions", text)
 	}

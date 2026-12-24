@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -20,7 +21,7 @@ func TestWorktreeCommandRoutesFacadeSubcommands(t *testing.T) {
 
 	const facadeRefusal = "--repo and --name are required"
 	messages := testMessages()
-	hostMessages := host.NewMessages()
+	hostMessages := clitext.NewMessages()
 
 	createErr := runCommand(ctx, layout, messages, hostMessages, "worktree", []string{"create"})
 	if createErr == nil || !strings.Contains(createErr.Error(), facadeRefusal) {

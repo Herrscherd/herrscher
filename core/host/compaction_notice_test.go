@@ -256,7 +256,7 @@ func TestSessionLanguageFallsBackToTheOperator(t *testing.T) {
 }
 
 func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	name := "lang-" + newTurnID()
 	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation", Language: "en"}, nil); err != nil {
@@ -330,7 +330,7 @@ func TestNoticeIsDeliveredWhenTheParentContextIsCancelledDuringANotify(t *testin
 	gateway := newNoticeGateway()
 	gateway.entered = make(chan struct{}, 1)
 	gateway.release = make(chan struct{})
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	parent, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go d.deliverNotices(parent)
@@ -349,7 +349,7 @@ func TestNoticeIsDeliveredWhenTheParentContextIsCancelledDuringANotify(t *testin
 
 func TestNoticesReachTheGatewayInTheOrderTheyWereRaised(t *testing.T) {
 	gateway := newNoticeGateway()
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go d.deliverNotices(ctx)
@@ -592,7 +592,7 @@ func TestPostOnlyGatewayAndNoticeSinkEachReceiveTheNoticeOnce(t *testing.T) {
 }
 
 func TestCompactionFailureReasonReachesTheTapWithoutAGateway(t *testing.T) {
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 	var tapped []contracts.Event
 	d.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
 
@@ -781,7 +781,7 @@ func outcomeGateway(outcome failureOutcome, emitted chan contracts.Event, notifi
 
 func newOutcomeDriver(t *testing.T, outcome failureOutcome, gateway contracts.GatewaySet, tapped *[]contracts.Event) *sessionDriver {
 	t.Helper()
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{gateway}, nil, nil, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{gateway}, nil, nil, io.Discard)
 	d.operator = fixedLanguageSource(i18n.French)
 	d.emitTap = func(event contracts.Event) { *tapped = append(*tapped, event) }
 	if outcome.full {

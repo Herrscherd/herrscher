@@ -31,13 +31,13 @@ const (
 	sha256Prefix      = "SHA256:"
 )
 
-func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, input contracts.Input) (string, error) {
+func trustHost(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, sshVersion *runner.SSHVersion, store *state.State, input contracts.Input) (string, error) {
 	name := targetHostName(store, input)
 	host, ok := store.FindHost(name)
 	if !ok {
 		return "", unknownHost(store, name, "trust")
 	}
-	key, err := runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
+	key, err := runner.ScanHostKey(ctx, host.SSH, sshVersion)
 	if err != nil {
 		return "", err
 	}

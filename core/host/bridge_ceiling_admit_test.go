@@ -17,7 +17,7 @@ import (
 func TestCompactionIsNotSentOnceTheCeilingIsReached(t *testing.T) {
 	toBridge := make(chan contracts.Event, 64)
 	fromBridge := make(chan contracts.Event, turnFrameHardLimit+16)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	d.replies.open("holder")
 	for i := range turnFrameHardLimit {
@@ -68,7 +68,7 @@ func awaitCeiling(t *testing.T, d *sessionDriver, timeout time.Duration) error {
 }
 
 func TestAwaitCeilingReportsAStoppedDemux(t *testing.T) {
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event), make(chan contracts.Event), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event), make(chan contracts.Event), io.Discard)
 	d.replies.stop()
 	err := awaitCeiling(t, d, 200*time.Millisecond)
 	if !errors.Is(err, errDemuxStopped) {
@@ -77,7 +77,7 @@ func TestAwaitCeilingReportsAStoppedDemux(t *testing.T) {
 }
 
 func TestAwaitCeilingTimesOutWithoutACeiling(t *testing.T) {
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event), make(chan contracts.Event), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event), make(chan contracts.Event), io.Discard)
 	err := awaitCeiling(t, d, 20*time.Millisecond)
 	if !errors.Is(err, errCeilingWaitTimedOut) {
 		t.Fatalf("awaitCeiling without a ceiling = %v, want errCeilingWaitTimedOut", err)

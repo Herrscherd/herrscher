@@ -3,6 +3,8 @@ package host
 import (
 	"context"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -36,13 +38,13 @@ func (h *hub) liveSink(ctx context.Context, sess state.Session) sessionSink {
 			end := h.persists.begin()
 			defer end()
 			if err := h.st.SetProjectPinned(sess.Name, pinned); err != nil {
-				warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), msgWarnSessionProjectPin, map[string]any{nameParam: sess.Name, detailParam: err})
+				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), err, clitext.WarnSessionProjectPin, map[string]any{clitext.ParamName: sess.Name})
 			}
 		},
 		Transcript: func(e state.TranscriptEntry) error {
 			err := h.appendTranscript(sess.Name, e)
 			if err != nil {
-				warnLive(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), msgWarnSessionTranscript, map[string]any{nameParam: sess.Name, detailParam: err})
+				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), err, clitext.WarnSessionTranscript, map[string]any{clitext.ParamName: sess.Name})
 			}
 			return err
 		},

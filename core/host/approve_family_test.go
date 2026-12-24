@@ -118,7 +118,7 @@ func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg, live: make(map[string]liveSession)})
 	_, err := h.dispatchAuthorized(context.Background(), []string{"slowfam", "wait"})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a leaf that skips the dispatch lock must be cut at its bound, got %v", err)
@@ -231,10 +231,10 @@ func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessi
 	t.Helper()
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), nil); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil), nil); err != nil {
 		t.Fatal(err)
 	}
-	localizeCommandErrors(newHostMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(operator))
+	localizeCommandErrors(clitext.NewMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(operator))
 	_, err := reg.Dispatch(context.Background(), args)
 	if err == nil {
 		t.Fatalf("%v succeeded, want an error", args)

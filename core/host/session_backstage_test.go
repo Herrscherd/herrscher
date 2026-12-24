@@ -27,7 +27,7 @@ func (g *backstageGateway) Emit(e contracts.Event) {
 func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 	gateway := &backstageGateway{}
 	fromBridge := make(chan contracts.Event, 1)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	var entries []state.TranscriptEntry
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
@@ -56,7 +56,7 @@ func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 func TestOperatorMessageStillReachesGateways(t *testing.T) {
 	gateway := &backstageGateway{}
 	fromBridge := make(chan contracts.Event, 1)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	d.sink.Transcript = func(state.TranscriptEntry) error { return nil }
 	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
@@ -178,7 +178,7 @@ func TestReportAndDelegateSeedTheExchangeGenre(t *testing.T) {
 	}
 	known := map[string]bool{"scripter": true}
 	seed := func(_, _ string, sender handoffSender) bool { senders = append(senders, sender); return true }
-	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: known}, &fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, fakeAgents{known: known}, &fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
 
 	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "worker", Summary: "ok"}); err != nil {
 		t.Fatalf("report: %v", err)

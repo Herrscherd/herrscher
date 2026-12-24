@@ -33,7 +33,7 @@ type sessionTable struct {
 	watchers      map[string]*sessionDriver
 	claimed       map[string]bool
 	starting      map[string]bool
-	messages      *hostMessages
+	messages      *clitext.Messages
 	cliMessages   *clitext.Messages
 	checkpoints   checkpoint.Store
 	prSightings   *prSightings
@@ -83,7 +83,7 @@ func (t *sessionTable) percentOfSession(name string) int {
 	return t.compaction.percent
 }
 
-func newSessionTable(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
+func newSessionTable(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
 	table := &sessionTable{m: make(map[string]*sessionDriver), access: newAccessTable(), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}, signIns: newSignInWaits()}
 	table.reviews = newReviewLoop(cliMessages, lang, store, table.Seed)
 	table.prSightings = newPRSightings(prwatch.SystemClock())
@@ -307,7 +307,7 @@ func (t *sessionTable) postponeResume(session string) {
 	if driver == nil {
 		return
 	}
-	driver.tapEvent(driver.stamp(contracts.Event{T: eventwire.EventStatus, Text: driver.hostText(msgResumePostponed, map[string]any{nameParam: session})}))
+	driver.tapEvent(driver.stamp(contracts.Event{T: eventwire.EventStatus, Text: driver.hostText(clitext.ResumePostponed, map[string]any{clitext.ParamName: session})}))
 }
 
 func (t *sessionTable) attemptSeeder() func(name, task string) bool {

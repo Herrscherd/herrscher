@@ -262,7 +262,7 @@ func materializeStaged(t *testing.T, dst string) error {
 	}
 	a.Backend = backendfixture.Kind
 	a.MCPSource = noMCPRegistry()
-	payload, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, dst, "/far/bin/herrscher")
+	payload, err := stageAgentTar(t.Context(), clitext.NewMessages(), agent.Workspaces{}, a, dst, "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func materializeStaged(t *testing.T, dst string) error {
 		os.Stdin = old
 		obs.LogCleanup(r.Close())
 	}()
-	return RunWorktree(t.Context(), clitext.NewMessages(), NewMessages(), []string{"materialize", "--worktree", dst})
+	return RunWorktree(t.Context(), clitext.NewMessages(), clitext.NewMessages(), []string{"materialize", "--worktree", dst})
 }
 
 func readHostFile(t *testing.T, path string) string {

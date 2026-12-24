@@ -32,11 +32,11 @@ func newRelayFixtureOver(t *testing.T, st *state.State) *relayFixture {
 	t.Helper()
 	fx := &relayFixture{}
 	h := mentionHub(t, st, &fx.sent)
-	fx.table = newSessionTable(newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
+	fx.table = newSessionTable(clitext.NewMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	fx.table.routes = h.routeMention
-	fx.lead = newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
+	fx.lead = newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
 	fx.lead.emitTap = func(event contracts.Event) { fx.events = append(fx.events, event) }
-	fx.worker = newSessionDriver(newHostMessages(), clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
+	fx.worker = newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
 	fx.lead.sessions = fx.table
 	fx.worker.sessions = fx.table
 	fx.table.register("lead", fx.lead)

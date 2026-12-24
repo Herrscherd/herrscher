@@ -19,6 +19,14 @@ const (
 	AccountCancelled         = "cli.account.cancelled"
 	AccountInUse             = "cli.account.in_use"
 	AccountResuming          = "cli.account.resuming"
+	AccountGatewayApply      = "cli.account.gateway_apply"
+	AccountGatewayPrepare    = "cli.account.gateway_prepare"
+	AccountHome              = "cli.account.home"
+	AccountProfileOpen       = "cli.account.profile_open"
+	AccountProxyHomeCreate   = "cli.account.proxy_home_create"
+	AccountTokenExhausted    = "cli.account.token_exhausted"
+	AccountTokenRead         = "cli.account.token_read"
+	AccountTokenRefused      = "cli.account.token_refused"
 )
 
 func accountKeys() map[Key][]string {
@@ -42,5 +50,13 @@ func accountKeys() map[Key][]string {
 		AccountCancelled:         nil,
 		AccountInUse:             {ParamVendor, ParamName, ParamSessions},
 		AccountResuming:          {ParamCount, ParamVendor, ParamSessions},
+		AccountGatewayApply:      nil,
+		AccountGatewayPrepare:    nil,
+		AccountHome:              nil,
+		AccountProfileOpen:       nil,
+		AccountProxyHomeCreate:   nil,
+		AccountTokenExhausted:    {ParamName},
+		AccountTokenRead:         nil,
+		AccountTokenRefused:      {ParamCommand, ParamName},
 	}
 }

@@ -5,12 +5,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func noEnv(string) string { return "" }
 
 func TestResolveSeedTimeoutUnsetMeansZero(t *testing.T) {
-	got, err := resolveSeedTimeout("", noEnv, newHostMessages())
+	got, err := resolveSeedTimeout("", noEnv, clitext.NewMessages())
 	if err != nil {
 		t.Fatalf("resolveSeedTimeout: %v", err)
 	}
@@ -26,7 +28,7 @@ func TestResolveSeedTimeoutParamWins(t *testing.T) {
 		}
 		return ""
 	}
-	got, err := resolveSeedTimeout("5m", env, newHostMessages())
+	got, err := resolveSeedTimeout("5m", env, clitext.NewMessages())
 	if err != nil {
 		t.Fatalf("resolveSeedTimeout: %v", err)
 	}
@@ -42,7 +44,7 @@ func TestResolveSeedTimeoutFallsBackToEnv(t *testing.T) {
 		}
 		return ""
 	}
-	got, err := resolveSeedTimeout("", env, newHostMessages())
+	got, err := resolveSeedTimeout("", env, clitext.NewMessages())
 	if err != nil {
 		t.Fatalf("resolveSeedTimeout: %v", err)
 	}
@@ -73,7 +75,7 @@ func TestResolveSeedTimeoutRefusesBadValues(t *testing.T) {
 				}
 				return ""
 			}
-			if _, err := resolveSeedTimeout(tc.raw, env, newHostMessages()); err == nil {
+			if _, err := resolveSeedTimeout(tc.raw, env, clitext.NewMessages()); err == nil {
 				t.Fatalf("resolveSeedTimeout(%q, env=%q) accepted a value it must refuse", tc.raw, tc.env)
 			}
 		})
@@ -81,7 +83,7 @@ func TestResolveSeedTimeoutRefusesBadValues(t *testing.T) {
 }
 
 func TestResolveSeedTimeoutAcceptsTheCap(t *testing.T) {
-	got, err := resolveSeedTimeout(seedMaxTurnTimeout.String(), noEnv, newHostMessages())
+	got, err := resolveSeedTimeout(seedMaxTurnTimeout.String(), noEnv, clitext.NewMessages())
 	if err != nil {
 		t.Fatalf("resolveSeedTimeout at the cap: %v", err)
 	}
@@ -91,7 +93,7 @@ func TestResolveSeedTimeoutAcceptsTheCap(t *testing.T) {
 }
 
 func TestResolveSeedTimeoutAboveCapNamesTheCap(t *testing.T) {
-	_, err := resolveSeedTimeout("31m", noEnv, newHostMessages())
+	_, err := resolveSeedTimeout("31m", noEnv, clitext.NewMessages())
 	if !errors.Is(err, errSeedTimeout) {
 		t.Fatalf("err = %v, want errSeedTimeout", err)
 	}

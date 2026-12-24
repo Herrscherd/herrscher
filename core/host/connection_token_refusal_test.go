@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -55,7 +57,7 @@ func tokenRefusal(t *testing.T, req BackendRequest, plugin contracts.Plugin) err
 	if req.Limits == nil {
 		req.Limits = newLimitsCache()
 	}
-	return req.connectionTokenRefusal(WithLocalOperator(t.Context()), newHostMessages(), plugin)
+	return req.connectionTokenRefusal(WithLocalOperator(t.Context()), clitext.NewMessages(), plugin)
 }
 
 func exhaustedLimits() []contracts.Limit {
@@ -183,7 +185,7 @@ func TestBuildBackendRefusesAnExhaustedTokenConnectionBeforeStarting(t *testing.
 		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
-	_, _, err := buildBackend(WithLocalOperator(t.Context()), newHostMessages(), req)
+	_, _, err := buildBackend(WithLocalOperator(t.Context()), clitext.NewMessages(), req)
 	if !errors.Is(err, errTokenExhausted) {
 		t.Fatalf("err = %v, want the exhausted refusal before the backend starts", err)
 	}
@@ -205,7 +207,7 @@ func TestBuildBackendStartsAToken(t *testing.T) {
 		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
-	_, _, err := buildBackend(WithLocalOperator(t.Context()), newHostMessages(), req)
+	_, _, err := buildBackend(WithLocalOperator(t.Context()), clitext.NewMessages(), req)
 	if !errors.Is(err, errBackendStarted) {
 		t.Fatalf("err = %v, want the backend to start with quota left", err)
 	}
@@ -224,8 +226,8 @@ func TestExpiredTokenRefusesTheSessionWithItsRemedy(t *testing.T) {
 	if got := noticeCode(err); got != contracts.CodeAccountTokenRefused {
 		t.Fatalf("notice code = %v, want %v", got, contracts.CodeAccountTokenRefused)
 	}
-	if got := noticeArg(t, contracts.NoticeOf(err), commandParam); got != "testbackend setup-token" {
-		t.Fatalf("notice %s = %q, want the setup command", commandParam, got)
+	if got := noticeArg(t, contracts.NoticeOf(err), clitext.ParamCommand); got != "testbackend setup-token" {
+		t.Fatalf("notice %s = %q, want the setup command", clitext.ParamCommand, got)
 	}
 	text := err.Error()
 	for _, want := range []string{"testbackend:work", "testbackend setup-token", "herrscher connection add testbackend:work --token"} {
@@ -251,7 +253,7 @@ func TestRefusedTokenDoesNotStartTheBackend(t *testing.T) {
 		Plugins:    []contracts.Plugin{fixturePlugin(reader.read)},
 		Limits:     &usage.LimitsCache{Now: time.Now, Timeout: time.Second},
 	}
-	_, _, err := buildBackend(t.Context(), newHostMessages(), req)
+	_, _, err := buildBackend(t.Context(), clitext.NewMessages(), req)
 	if !errors.Is(err, errTokenRefused) {
 		t.Fatalf("err = %v, want the refused token before the backend starts", err)
 	}
@@ -268,7 +270,7 @@ func TestRefusedTokenIsReadAgainOnceReplaced(t *testing.T) {
 	reader := &fakeTokenReader{err: refusedByVendor()}
 	req := BackendRequest{Connection: "testbackend:work", Person: state.LocalPersonID, Limits: &usage.LimitsCache{Now: time.Now, Timeout: time.Second}}
 	plugin := fixturePlugin(reader.read)
-	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), newHostMessages(), plugin); !errors.Is(err, errTokenRefused) {
+	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), clitext.NewMessages(), plugin); !errors.Is(err, errTokenRefused) {
 		t.Fatalf("err = %v, want the refused token", err)
 	}
 
@@ -278,7 +280,7 @@ func TestRefusedTokenIsReadAgainOnceReplaced(t *testing.T) {
 	}
 	reader.err = nil
 	reader.limits = []contracts.Limit{{UsedPercent: 20}}
-	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), newHostMessages(), plugin); err != nil {
+	if err := req.connectionTokenRefusal(WithLocalOperator(t.Context()), clitext.NewMessages(), plugin); err != nil {
 		t.Fatalf("err = %v, want the renewed token to start the session at once", err)
 	}
 	if reader.seen != renewed {
@@ -332,7 +334,7 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 	plugin := fixturePlugin(reader)
 
 	slow := make(chan error, 1)
-	go func() { slow <- req.connectionTokenRefusal(t.Context(), newHostMessages(), plugin) }()
+	go func() { slow <- req.connectionTokenRefusal(t.Context(), clitext.NewMessages(), plugin) }()
 	if got := nextLimitRead(t, started); got != tokenSentinel {
 		t.Fatalf("the first read ran with %q, want the old token", got)
 	}
@@ -341,7 +343,7 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	fresh := make(chan error, 1)
-	go func() { fresh <- req.connectionTokenRefusal(t.Context(), newHostMessages(), plugin) }()
+	go func() { fresh <- req.connectionTokenRefusal(t.Context(), clitext.NewMessages(), plugin) }()
 	select {
 	case err := <-fresh:
 		if err != nil {

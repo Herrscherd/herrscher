@@ -23,7 +23,7 @@ func TestOneShotSeedRefusesAnArchivedSession(t *testing.T) {
 	runtime := oneShotSeedRuntime{
 		desk:        seedDesk(t),
 		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 		timeout:     time.Millisecond,
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {

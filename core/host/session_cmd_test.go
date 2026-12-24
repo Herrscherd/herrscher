@@ -23,9 +23,9 @@ func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable
 		t.Fatalf("AddSession: %v", err)
 	}
 	queue := newInputQueue(1)
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	sessions.register("api", &sessionDriver{
-		messages:       newHostMessages(),
+		messages:       clitext.NewMessages(),
 		cliMessages:    clitext.NewMessages(),
 		persists:       newPersistWrites(),
 		name:           "api",

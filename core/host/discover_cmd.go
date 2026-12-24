@@ -32,19 +32,19 @@ const (
 
 var errTailnetPort = localized.NewSentinel(clitext.HostFaultTailnetPort, "the tailnet port must be from 1 to 65535")
 
-func tailnetProbePort(messages *hostMessages, in contracts.Input) (int, error) {
+func tailnetProbePort(messages *clitext.Messages, in contracts.Input) (int, error) {
 	raw, given := in.Lookup(paramTailnetPort)
 	if !given {
 		return configuredTailnetPort(messages)
 	}
 	port, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || port < 1 || port > maxTailnetPort {
-		return 0, wrapHost(messages, errTailnetPort, msgDiscoverTailnetPort, map[string]any{valueParam: raw})
+		return 0, messages.CausedFailure(i18n.English, errTailnetPort, clitext.DiscoverTailnetPort, map[string]any{clitext.ParamValue: raw})
 	}
 	return port, nil
 }
 
-func configuredTailnetPort(messages *hostMessages) (int, error) {
+func configuredTailnetPort(messages *clitext.Messages) (int, error) {
 	cfg, err := loadHubConfig(messages, "")
 	if err != nil {
 		return 0, err

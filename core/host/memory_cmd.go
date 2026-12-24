@@ -32,7 +32,7 @@ const (
 	memoryResource = contracts.Resource(memoryFamily)
 )
 
-func mountMemoryFamily(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
+func mountMemoryFamily(reg *cli.Registry, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State) error {
 	node, err := memoryFamilyNode(messages, cliMessages, lang, store)
 	if err != nil {
 		return err
@@ -40,7 +40,7 @@ func mountMemoryFamily(reg *cli.Registry, messages *hostMessages, cliMessages *c
 	return reg.MountNative(node)
 }
 
-func memoryFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.FamilyNode, error) {
+func memoryFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
@@ -70,7 +70,7 @@ func memoryFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lan
 	return node, nil
 }
 
-func mountPluginMemoryCommands(reg *cli.Registry, messages *hostMessages, plugins []contracts.Plugin) error {
+func mountPluginMemoryCommands(reg *cli.Registry, messages *clitext.Messages, plugins []contracts.Plugin) error {
 	open := reg.Index().OpenFamilies()
 	families := strings.Join(slices.Sorted(maps.Keys(open)), ", ")
 	lend := func(ctx context.Context, use func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
@@ -108,7 +108,7 @@ func familyTreeNodes(families []contracts.FamilyNode) []contracts.TreeNode {
 	return nodes
 }
 
-func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
+func withFirstMemory(ctx context.Context, messages *clitext.Messages, run func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
 	mem, err := buildFirstMemory(ctx, messages)
 	if err != nil {
 		return contracts.Result{}, err
@@ -117,7 +117,7 @@ func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contr
 	return run(mem)
 }
 
-func memoryLocateRun(messages *hostMessages, store *state.State) cli.Runner {
+func memoryLocateRun(messages *clitext.Messages, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		if err := requireSessionMemoryReader(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
@@ -151,7 +151,7 @@ func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts
 	return contracts.DataResult(memoryLocation{Location: line}), nil
 }
 
-func memoryForgetRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
+func memoryForgetRun(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		if err := requireSessionMemoryWriter(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
@@ -178,7 +178,7 @@ func forgetMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	return cliMessages.For(lang).Text(clitext.HostMemoryForgotten, clitext.Params{clitext.ParamKey: input.Get("key")}), nil
 }
 
-func memoryRecordRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
+func memoryRecordRun(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		if err := requireSessionMemoryWriter(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
@@ -228,7 +228,7 @@ func recordMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	return cliMessages.For(lang).Text(clitext.HostMemoryRecorded, clitext.Params{clitext.ParamKey: node.Key}), nil
 }
 
-func memoryUnlinkRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
+func memoryUnlinkRun(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		if err := requireSessionMemoryWriter(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
@@ -248,7 +248,7 @@ const (
 	skillParamLimit = "limit"
 )
 
-func skillFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
+func skillFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
 	family, err := contracts.ParseName(skillFamily)
 	if err != nil {
 		return contracts.FamilyNode{}, err
@@ -541,7 +541,7 @@ func lastSeenOf(n contracts.Node) string {
 	return "never"
 }
 
-func memorySearchRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
+func memorySearchRun(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		if err := requireSessionMemoryReader(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
@@ -595,7 +595,7 @@ type memoryRow struct {
 	LastRecalledAt string `json:"lastRecalledAt,omitempty"`
 }
 
-func memoryListRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
+func memoryListRun(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		if err := requireSessionMemoryReader(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err

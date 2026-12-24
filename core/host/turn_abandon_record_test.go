@@ -12,7 +12,7 @@ import (
 )
 
 func abandonDriver(h *hub, toBridge, from chan contracts.Event) *sessionDriver {
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "main", nil, toBridge, from, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "main", nil, toBridge, from, io.Discard)
 	d.gate = noBudgetGate{}
 	d.sink = sessionSink{
 		Transcript:  func(e state.TranscriptEntry) error { return h.appendTranscript("main", e) },

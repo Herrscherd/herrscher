@@ -12,7 +12,7 @@ func TestAttachIsTheSessionTail(t *testing.T) {
 	ctx := context.Background()
 	layout := host.RuntimeLayout{}
 	messages := clitext.NewMessages()
-	hostMessages := host.NewMessages()
+	hostMessages := clitext.NewMessages()
 	for _, args := range [][]string{{"--bogus"}, {}, {"--name", "  "}} {
 		attached := runCommand(ctx, layout, messages, hostMessages, attachVerbName, args)
 		watched := runCommand(ctx, layout, messages, hostMessages, verbSession, append([]string{watchVerb}, args...))

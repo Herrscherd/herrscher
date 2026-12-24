@@ -59,7 +59,8 @@ func TestAGatewayCommandInAConnectorFamilyIsSetAsideAndTheConnectorStaysHosted(t
 
 func TestGatewayCommandsOfOneConnectorKindAreNoticedOnce(t *testing.T) {
 	healthy := connectorstest.New(t, "alpha").Connector()
-	families := gatewayFamiliesOf(t, "alpha",
+	families := gatewayFamiliesOf(
+		t, "alpha",
 		contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection),
 		contracts.Leaf(mustName(t, "other"), contracts.EffectRead, keyedRun).Access(contracts.ResourceConnection),
 	)

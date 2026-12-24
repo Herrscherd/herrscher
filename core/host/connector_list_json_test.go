@@ -75,7 +75,7 @@ func listedAs(t *testing.T, instances ...connectors.Instance) string {
 		}
 	}
 	fake := connectorstest.New(t, "alpha")
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
+	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
 	res, err := verbs.list(WithLocalOperator(t.Context()), contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatalf("alpha list --json: %v", err)

@@ -118,7 +118,7 @@ func listCatalog(all bool, plugins []contracts.Plugin, policy contracts.RoutePol
 	return Catalog(plugins, policy, sources)
 }
 
-func modelDiscoveryFor(messages *hostMessages, input contracts.Input) *ModelDiscovery {
+func modelDiscoveryFor(messages *clitext.Messages, input contracts.Input) *ModelDiscovery {
 	statePath := input.Get(modelsParamState)
 	if statePath == "" {
 		statePath = DefaultStatePath()
@@ -146,7 +146,7 @@ const (
 	modelsResource    = contracts.Resource(modelsFamily)
 )
 
-func modelsFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
+func modelsFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(modelsFamily, &failures), contracts.RoleViewer,

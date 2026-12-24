@@ -21,6 +21,7 @@ const (
 	DiscoverReasonNotRegular   = "cli.discover.reason.not_regular"
 	DiscoverReasonTooLarge     = "cli.discover.reason.too_large"
 	DiscoverReasonStatus       = "cli.discover.reason.status"
+	DiscoverTailnetPort        = "cli.discover.tailnet_port"
 )
 
 // Params of the discover replies, named as the catalog fields that carry them.
@@ -51,5 +52,6 @@ func discoverKeys() map[Key][]string {
 		DiscoverReasonNotRegular:   nil,
 		DiscoverReasonTooLarge:     nil,
 		DiscoverReasonStatus:       nil,
+		DiscoverTailnetPort:        {ParamValue},
 	}
 }

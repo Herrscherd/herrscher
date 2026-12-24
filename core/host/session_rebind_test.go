@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -39,8 +40,8 @@ func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", boundGateways([]Deps{kindedDep("chat"), kindedDep("relay")}, []string{"chat"}), nil, nil, nil)
-	table := newSessionTable(newHostMessages(), nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), nil, "alpha", boundGateways([]Deps{kindedDep("chat"), kindedDep("relay")}, []string{"chat"}), nil, nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil, nil)
 	table.gateways = []Deps{kindedDep("chat"), kindedDep("relay")}
 	table.register("alpha", driver)
 
@@ -68,7 +69,7 @@ func TestRebindReportsNoLiveSession(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	table := newSessionTable(newHostMessages(), nil, nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil, nil)
 	table.gateways = []Deps{kindedDep("chat")}
 
 	if table.Rebind(st, "alpha") {
@@ -107,9 +108,9 @@ func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 		t.Fatal(err)
 	}
 	chat, relay := &countingReader{}, &countingReader{}
-	table := newSessionTable(newHostMessages(), nil, nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil, nil)
 	table.gateways = []Deps{readingDep("chat", chat), readingDep("relay", relay)}
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), nil, "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
 	driver.channel = "chan"
 	table.register("alpha", driver)
 
@@ -174,9 +175,9 @@ func (s *scriptedStore) FindSession(string) (state.Session, bool) {
 }
 
 func TestRebindsAreSerializedSoTheLastStoreReadWins(t *testing.T) {
-	table := newSessionTable(newHostMessages(), nil, nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil, nil)
 	table.gateways = []Deps{readingDep("chat", &countingReader{}), readingDep("relay", &countingReader{})}
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), nil, "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
 	driver.channel = "chan"
 	table.register("alpha", driver)
 

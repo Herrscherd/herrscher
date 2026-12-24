@@ -44,7 +44,7 @@ func hangingWorktreeSessions(t *testing.T, count int) *state.State {
 func TestSessionsGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := testHub(t, &hub{
-			messages:    newHostMessages(),
+			messages:    clitext.NewMessages(),
 			cliMessages: clitext.NewMessages(),
 			warnings:    io.Discard,
 			st:          hangingWorktreeSessions(t, 4),
@@ -70,7 +70,7 @@ func TestSessionOverviewGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 			st:        hangingWorktreeSessions(t, 4),
 			branches:  hangingBranches{},
 			partDir:   t.TempDir(),
-			sessions:  newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+			sessions:  newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil),
 			approvals: newApprovalTableWithNoMountedLeaf(io.Discard),
 			folds:     transcripts.NewCache(discardLogger()),
 			seen:      newSeenTable(time.Now()),
@@ -90,7 +90,7 @@ func TestSessionInfoGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 		reg := mountSessionReads(t, sessionReadSource{
 			store:    hangingWorktreeSessions(t, 4),
 			partDir:  t.TempDir(),
-			sessions: newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+			sessions: newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil),
 			folds:    transcripts.NewCache(discardLogger()),
 			branches: hangingBranches{},
 		})

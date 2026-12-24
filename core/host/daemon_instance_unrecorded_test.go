@@ -12,7 +12,7 @@ import (
 
 func TestADispatchWithoutARecordedIDSaysTheDaemonHasNoIDYetInsteadOfNamingASocket(t *testing.T) {
 	t.Setenv(control.CommandSocketVar, "")
-	_, err := DaemonDispatch(t.Context(), NewMessages(), isolatedRuntimeDir(t), "", []string{"session", "list"})
+	_, err := DaemonDispatch(t.Context(), clitext.NewMessages(), isolatedRuntimeDir(t), "", []string{"session", "list"})
 	if !IsDaemonNotRunning(err) || !errors.Is(err, errDaemonInstanceUnrecorded) {
 		t.Fatalf("DaemonDispatch without an id = %v, want the unrecorded id error", err)
 	}
@@ -20,7 +20,7 @@ func TestADispatchWithoutARecordedIDSaysTheDaemonHasNoIDYetInsteadOfNamingASocke
 }
 
 func TestAnAttachWithoutARecordedIDSaysTheDaemonHasNoIDYetInsteadOfAnEmptySocket(t *testing.T) {
-	_, err := SubscribeDaemonEvents(t.Context(), NewMessages(), isolatedRuntimeDir(t), "")
+	_, err := SubscribeDaemonEvents(t.Context(), clitext.NewMessages(), isolatedRuntimeDir(t), "")
 	if !errors.Is(err, errDaemonInstanceUnrecorded) {
 		t.Fatalf("SubscribeDaemonEvents without an id = %v, want the unrecorded id error", err)
 	}
@@ -34,7 +34,7 @@ func assertNoNamelessSocket(t *testing.T, err error) {
 		i18n.French:  "n'a encore enregistré aucun identifiant d'instance",
 	}
 	for lang, want := range wants {
-		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
+		text := LocalizeError(clitext.NewMessages(), lang, err).Error()
 		if !strings.Contains(text, want) || strings.Contains(text, "herrscher-command-") || strings.Contains(text, "socket :") || strings.Contains(text, "socket: ") {
 			t.Errorf("%s text = %q, want %q and no socket path", lang, text, want)
 		}

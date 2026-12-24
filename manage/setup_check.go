@@ -51,7 +51,7 @@ func (r SetupReport) Text() string {
 
 // CheckSetup reads the settings the way `herrscher setup` does and reports each section,
 // running the account checks too when probe is set. It writes nothing and opens no sign-in.
-func CheckSetup(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, probe bool) SetupReport {
+func CheckSetup(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, probe bool) SetupReport {
 	deps := liveDeps(messages, hostMessages, availableModules(), "")
 	_, statErr := os.Stat(deps.envPath)
 	model := newSetupModel(messages, deps, setupStart{ctx: ctx, getenv: envx.Getenv, screen: screenHub, envExists: statErr == nil})
@@ -129,7 +129,7 @@ func (model *setupModel) checksUnattended(mod *setupModule) bool {
 }
 
 // SetupCheck runs the setup check and returns its report with the exit code.
-func SetupCheck(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, input contracts.Input) (contracts.Result, int) {
+func SetupCheck(ctx context.Context, messages *clitext.Messages, hostMessages *clitext.Messages, input contracts.Input) (contracts.Result, int) {
 	report := CheckSetup(ctx, messages, hostMessages, input.Bool(host.ProbeParam))
 	code := 0
 	if report.Broken() {

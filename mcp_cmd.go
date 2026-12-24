@@ -31,7 +31,7 @@ var (
 type sessionDaemon struct {
 	layout       host.RuntimeLayout
 	messages     *clitext.Messages
-	hostMessages *host.Messages
+	hostMessages *clitext.Messages
 }
 
 func (d sessionDaemon) Dispatch(ctx context.Context, argv []string) (string, error) {
@@ -40,12 +40,12 @@ func (d sessionDaemon) Dispatch(ctx context.Context, argv []string) (string, err
 		return "", errNoDaemon
 	}
 	if err != nil {
-		return "", d.hostMessages.Localize(d.messages, clitext.ClientLanguage(), err)
+		return "", host.LocalizeError(d.hostMessages, clitext.ClientLanguage(), err)
 	}
 	return out, nil
 }
 
-func runMCP(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runMCP(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string) error {
 	if len(args) > 0 && args[0] == mcpWeightSubcommand {
 		return runMCPWeight(ctx, layout, messages, hostMessages, args)
 	}
@@ -69,24 +69,24 @@ func runMCP(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Me
 
 var errMCPHeaderName = errors.New("herrscher mcp header: name the OAuth MCP server whose headers are wanted")
 
-func runMCPHeader(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runMCPHeader(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string) error {
 	if len(args) != 1 {
 		return errMCPHeaderName
 	}
 	if err := host.RunMCPHeader(ctx, layout, hostMessages, os.Stdout, args[0]); err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 	return nil
 }
 
 var errMCPRelayArgs = errors.New("herrscher mcp relay: name the OAuth MCP server and give its upstream URL")
 
-func runMCPRelay(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runMCPRelay(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string) error {
 	if len(args) != mcpRelayArgCount {
 		return renderError(messages, clitext.ClientLanguage(), errMCPRelayArgs, clitext.MCPErrRelayArgs, clitext.Params{})
 	}
 	if err := host.RunMCPRelay(ctx, layout, hostMessages, os.Stdin, os.Stdout, args[0], args[1]); err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 	return nil
 }

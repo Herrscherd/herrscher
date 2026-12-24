@@ -23,7 +23,7 @@ type connectorHost struct {
 	families map[string]*connectorVerbs
 }
 
-func newConnectorHost(hosts *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, declared []*contracts.Connector) *connectorHost {
+func newConnectorHost(hosts *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, declared []*contracts.Connector) *connectorHost {
 	host := &connectorHost{families: make(map[string]*connectorVerbs, len(declared))}
 	for _, connector := range declared {
 		verbs := newConnectorVerbs(hosts, cliMessages, lang, store, partDir, notices, connector)
@@ -241,7 +241,7 @@ func ConnectorTerminalService(statePath string, connector *contracts.Connector) 
 type ConnectorTerminalWrite func(write func() error) error
 
 // ConnectorTerminalAdd refuses name when a catalogue instance or a declared connection holds it, then runs add, which records through its commit argument.
-func ConnectorTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, add func(commit ConnectorTerminalWrite) error) error {
+func ConnectorTerminalAdd(ctx context.Context, messages *clitext.Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, add func(commit ConnectorTerminalWrite) error) error {
 	if err := checkTerminalAdd(ctx, messages, statePath, connector, name); err != nil {
 		return err
 	}
@@ -260,7 +260,7 @@ func ConnectorTerminalOAuth(ctx context.Context, service connectors.Service, ins
 	return service.ConnectOAuth(ctx, instance, link, pages, commit)
 }
 
-func commitTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, write func() error) error {
+func commitTerminalAdd(ctx context.Context, messages *clitext.Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, write func() error) error {
 	unlock, lockErr := lockConnectionIDs(ctx, statePath)
 	if lockErr != nil {
 		return lockErr
@@ -272,7 +272,7 @@ func commitTerminalAdd(ctx context.Context, messages *Messages, statePath string
 	return write()
 }
 
-func recheckTerminalAdd(messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
+func recheckTerminalAdd(messages *clitext.Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
 	_, findErr := ConnectorTerminalService(statePath, connector).Catalog().Find(name.String())
 	if findErr == nil {
 		return &connectors.ExistsError{Family: connector.Family()}
@@ -283,20 +283,20 @@ func recheckTerminalAdd(messages *Messages, statePath string, connector *contrac
 	return checkDeclaredConnection(messages, statePath, connector, name)
 }
 
-func checkTerminalAdd(ctx context.Context, messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
+func checkTerminalAdd(ctx context.Context, messages *clitext.Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
 	if err := ConnectorTerminalService(statePath, connector).Free(ctx, name); err != nil {
 		return err
 	}
 	return checkDeclaredConnection(messages, statePath, connector, name)
 }
 
-func checkDeclaredConnection(messages *Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
+func checkDeclaredConnection(messages *clitext.Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
 	store, err := state.ReadState(statePath)
 	if err != nil {
 		return err
 	}
 	connID := connectorConnectionID(connector.Family(), name.String())
-	return connectionStoreError(messages.owner, store.CheckNewConnection(connID, state.LocalPersonID), connID)
+	return connectionStoreError(messages, store.CheckNewConnection(connID, state.LocalPersonID), connID)
 }
 
 func (c *connectorHost) familyNames() []string {

@@ -117,7 +117,7 @@ func seedWithHistoryStage(backend contracts.Backend, budget time.Duration, emiss
 }
 
 func seedWithStage(stage contracts.Compactor, backend contracts.Backend, budget time.Duration, emissions *seedEmissions) (string, error) {
-	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	policy := compactPolicy(50, "oak")
 	policy.plugins["oak"] = stage
 	policy.historyEditors[backendfixture.Kind] = true
@@ -126,7 +126,7 @@ func seedWithStage(stage contracts.Compactor, backend contracts.Backend, budget 
 	runtime := oneShotSeedRuntime{
 		desk:        stubSeedDesk(),
 		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 		timeout:     budget,
 		sessions:    table,

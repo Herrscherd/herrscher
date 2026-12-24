@@ -268,12 +268,12 @@ func TestUIPrefsRefusalNeverCarriesTheProfile(t *testing.T) {
 			t.Fatalf("refusal = %q, want no profile in it", err.Error())
 		}
 		for _, language := range []i18n.Language{i18n.English, i18n.French} {
-			localized := localizeHostError(newHostMessages(), clitext.NewMessages(), language, err)
+			localized := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), language, err)
 			if localized == nil || strings.Contains(localized.Error(), marker) {
 				t.Fatalf("refusal in %s = %v, want a message without the profile", language, localized)
 			}
 		}
-		french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err).Error()
+		french := localizeHostError(clitext.NewMessages(), clitext.NewMessages(), i18n.French, err).Error()
 		if french == err.Error() || !strings.Contains(french, "relisez") {
 			t.Fatalf("french refusal = %q, want the french catalogue text", french)
 		}

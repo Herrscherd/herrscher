@@ -108,7 +108,7 @@ func TestUnjoinedBridgeClosesMemoryOnlyWhenItEnds(t *testing.T) {
 		return seedBackend{reply: "réponse"}, nil
 	}
 	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
-	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), backend: backend, joinGrace: oneShotTestGrace}
+	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), backend: backend, joinGrace: oneShotTestGrace}
 
 	type outcome struct {
 		reply string
@@ -180,7 +180,7 @@ func TestOneShotSeedClosesMemoryOnlyWhenTheBridgeEnds(t *testing.T) {
 	runtime := oneShotSeedRuntime{
 		desk:        seedDesk(t),
 		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 		backend:     backend,
 		joinGrace:   oneShotTestGrace,
@@ -234,7 +234,7 @@ func TestOneShotSeedWithoutDeskOpensNothing(t *testing.T) {
 	opened := registerSeedPlugins(t, newCloseGuardMemory(), nil)
 	runtime := oneShotSeedRuntime{
 		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 	}
 	_, err := runOneShotSeedIDWithRuntime(t.Context(), store, "solo", "tâche", newTurnID(), runtime)
@@ -248,7 +248,7 @@ func TestOneShotSeedWithoutDeskOpensNothing(t *testing.T) {
 
 func TestRefusedSeedClosesMemoryHandedToIt(t *testing.T) {
 	mem := newCloseGuardMemory()
-	runtime := oneShotSeedRuntime{persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages()}
+	runtime := oneShotSeedRuntime{persists: newPersistWrites(), messages: clitext.NewMessages(), cliMessages: clitext.NewMessages()}
 	_, err := runOneShotSeedWithIDRuntime(t.Context(), state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime, mem)
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
 		t.Fatalf("err = %v, want %v", err, errSeedWithoutApprovalDesk)
@@ -264,7 +264,7 @@ func TestLocalOneShotReportsAFailedLedgerWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	var warnings bytes.Buffer
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	runtime := oneShotSeedRuntime{
 		localRun:    true,
 		desk:        seedDesk(t),

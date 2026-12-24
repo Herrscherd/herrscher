@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -137,7 +138,7 @@ func TestADefinitiveCloseAbandonsTheQueuedMessages(t *testing.T) {
 
 func TestAnAcceptedTurnSettlesItsCursorBeforeItRuns(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, toBridge, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), nil, "alpha", nil, toBridge, nil, nil)
 	driver.gate = &lockedGate{}
 	var persisted []string
 	ledger := &readLedger{persist: func(message string, _ []string) { persisted = append(persisted, message) }}

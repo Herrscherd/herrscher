@@ -76,7 +76,7 @@ func readStoredInstance(t *testing.T, path string) {
 func readPersistedSessions(t *testing.T, path string) {
 	t.Helper()
 	t.Setenv("HERRSCHER_STATE_DIR", filepath.Dir(path))
-	sessions, err := persistedSessions(newHostMessages())
+	sessions, err := persistedSessions(clitext.NewMessages())
 	if err != nil || len(sessions) != 1 || sessions[0].Incarnation != "inc_alpha" {
 		t.Fatalf("persistedSessions = %+v, %v, want alpha with its incarnation", sessions, err)
 	}
@@ -84,7 +84,7 @@ func readPersistedSessions(t *testing.T, path string) {
 
 func runOperatorReadVerb(t *testing.T, path string) {
 	t.Helper()
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}

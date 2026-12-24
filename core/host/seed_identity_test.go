@@ -99,7 +99,7 @@ func (identitySeedBackend) Close() error { return nil }
 func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contracts.Event, context.Context) {
 	t.Helper()
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	ctx := context.Background()
 	dir := t.TempDir()
 	isolateSeedAgent(t, dir, "reviewer")
@@ -120,7 +120,7 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 		return oneShotSeedRuntime{
 			desk:        seedDesk(t),
 			persists:    newPersistWrites(),
-			messages:    newHostMessages(),
+			messages:    clitext.NewMessages(),
 			cliMessages: clitext.NewMessages(),
 			backend: func(context.Context, state.Session) (contracts.Backend, error) {
 				return identitySeedBackend{}, nil

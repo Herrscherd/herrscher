@@ -22,6 +22,12 @@ func (e *TurnIDError) Error() string {
 	return "invalid turn-id: " + e.Reason
 }
 
+// MessageKey returns the catalog key of the refusal.
+func (e *TurnIDError) MessageKey() clitext.Key { return e.key }
+
+// MessageParams returns the values the message of the refusal carries.
+func (e *TurnIDError) MessageParams() clitext.Params { return e.params }
+
 func newTurnID() string {
 	return "turn_" + rand.Text()
 }

@@ -27,14 +27,14 @@ func TestAnOrgAdminWithTheMemberRoleMovesAndSharesItsConnections(t *testing.T) {
 	if role, err := heldBy(authz.PrincipalFrom(ctx), store); err != nil || role != authz.Human(authz.RoleMember) {
 		t.Fatalf("role = %q, want member", role)
 	}
-	if _, err := moveConnection(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {
+	if _, err := moveConnection(ctx, clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {
 		t.Fatalf("move into the administered organisation: %v", err)
 	}
 	if owner := store.ConnectionOwner(shareTestOwnedByAna); owner != state.OrgOwner(orgTestName) {
 		t.Fatalf("owner = %q, want the organisation", owner)
 	}
 	input := contracts.Input{Rest: []string{shareTestOwnedByAna, reviewAna}, Args: map[string]string{connAccessParam: contracts.LevelRead.String()}}
-	if _, err := shareConnection(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, ""), &relayHub{}, input); err != nil {
+	if _, err := shareConnection(ctx, clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, ""), &relayHub{}, input); err != nil {
 		t.Fatalf("share of the organisation's connection: %v", err)
 	}
 	if _, found := store.ShareOf(shareTestOwnedByAna, reviewAna); !found {
@@ -47,15 +47,15 @@ func TestAPlainMemberOfTheOrganisationCannotMoveOrShareItsConnection(t *testing.
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
 	setMemberRoleTest(t, store, reviewAna)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
-	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {
+	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {
 		t.Fatal(err)
 	}
 	ctx := principalCtx(t, reviewAna)
-	if _, err := moveConnection(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); !errors.Is(err, errConnectionMoveRight) {
+	if _, err := moveConnection(ctx, clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); !errors.Is(err, errConnectionMoveRight) {
 		t.Fatalf("move err = %v, want errConnectionMoveRight", err)
 	}
 	input := contracts.Input{Rest: []string{shareTestOwnedByAna, reviewAna}, Args: map[string]string{connAccessParam: contracts.LevelRead.String()}}
-	if _, err := shareConnection(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, ""), &relayHub{}, input); !errors.Is(err, errConnectionRight) {
+	if _, err := shareConnection(ctx, clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, ""), &relayHub{}, input); !errors.Is(err, errConnectionRight) {
 		t.Fatalf("share err = %v, want errConnectionRight", err)
 	}
 	if _, found := store.ShareOf(shareTestOwnedByAna, reviewAna); found {

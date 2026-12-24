@@ -29,7 +29,7 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 		},
 		tell: func(context.Context, string, contracts.Notice) {},
 	})
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), testLanguage(), nil, partDir, notices, fake.Connector())
+	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), testLanguage(), nil, partDir, notices, fake.Connector())
 	held, release := fake.Hold()
 	t.Cleanup(release)
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
@@ -46,7 +46,7 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := ConnectorTerminalService(statePath, fake.Connector())
-	err = ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), name, func(commit ConnectorTerminalWrite) error {
+	err = ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), name, func(commit ConnectorTerminalWrite) error {
 		return commit(func() error { return service.Add(t.Context(), instance, nil) })
 	})
 	if !errors.Is(err, connectors.ErrSignInNameBusy) {

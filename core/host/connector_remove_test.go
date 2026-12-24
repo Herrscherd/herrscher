@@ -28,7 +28,7 @@ func connectorRemoveVerbs(st *state.State, remover connectorRemover) *connectorV
 		family:   "testforge",
 		remover:  remover,
 		store:    st,
-		hosts:    newHostMessages(),
+		hosts:    clitext.NewMessages(),
 		messages: clitext.NewMessages(),
 		lang:     func() i18n.Language { return i18n.English },
 	}

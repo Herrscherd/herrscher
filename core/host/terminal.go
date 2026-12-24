@@ -40,19 +40,19 @@ func TerminalKey(path ...string) string {
 }
 
 // NewTerminalRegistry builds the registry of the terminal families alone. It reads neither the configuration nor the state, so a host that cannot start can still be repaired by its setup.
-func NewTerminalRegistry(cliMessages *clitext.Messages, hostMessages *Messages, runs TerminalRuns, lang i18n.Language) (*cli.Registry, error) {
+func NewTerminalRegistry(cliMessages *clitext.Messages, hostMessages *clitext.Messages, runs TerminalRuns, lang i18n.Language) (*cli.Registry, error) {
 	reg := newRegistry(cliMessages)
 	err := mountTerminalFamilies(reg, runs)
 	if err == nil {
 		err = checkEveryTerminalLeafHasARun(reg, runs)
 	}
 	if err != nil {
-		return nil, localizeHostError(hostMessages.owner, cliMessages, lang, err)
+		return nil, localizeHostError(hostMessages, cliMessages, lang, err)
 	}
 	reg.Intercept(nil, func(_ contracts.Facts, next cli.Runner) cli.Runner {
 		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			res, err := next(ctx, input)
-			return res, localizeHostError(hostMessages.owner, cliMessages, lang, err)
+			return res, localizeHostError(hostMessages, cliMessages, lang, err)
 		}
 	})
 	return reg, nil

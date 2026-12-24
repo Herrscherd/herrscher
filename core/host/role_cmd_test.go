@@ -205,7 +205,7 @@ func TestGrantConfirmationNamesThePrincipalAndTheRoleInEachLanguage(t *testing.T
 
 func TestShowRunsThroughTheLocalRegistry(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), StatePath: path, Warnings: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ import (
 const orgResource = contracts.Resource(nsOrg)
 
 type orgFamily struct {
-	messages    *hostMessages
+	messages    *clitext.Messages
 	cliMessages *clitext.Messages
 	lang        languageSource
 	store       *state.State

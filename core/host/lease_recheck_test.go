@@ -25,14 +25,14 @@ func TestALeaseLostBeforeItsGrantIsReleasedAndRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve: %v", err)
 	}
-	if _, err := leaveOrg(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName}, nil)); err != nil {
+	if _, err := leaveOrg(principalCtx(t, reviewAna), clitext.NewMessages(), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName}, nil)); err != nil {
 		t.Fatalf("leave: %v", err)
 	}
 
 	upstream := contracts.UpstreamDeclaration{BaseURL: "https://upstream.example.test"}
 	decl := contracts.TokenDeclaration{Env: "TEST_TOKEN"}
 	gateway := contracts.GatewayEnv{BaseURLEnv: "TEST_BASE_URL"}
-	if _, _, err := relayedTokenEnv(newHostMessages(), req, held, decl, gateway, upstream, "token"); !errors.Is(err, errConnectionNotShared) {
+	if _, _, err := relayedTokenEnv(clitext.NewMessages(), req, held, decl, gateway, upstream, "token"); !errors.Is(err, errConnectionNotShared) {
 		t.Fatalf("token env err = %v, want errConnectionNotShared", err)
 	}
 	if left := proxy.RevokeConnection(shareTestConnection); left != 0 {

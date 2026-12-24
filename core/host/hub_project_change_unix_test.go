@@ -59,7 +59,7 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() {
-		ended <- RunHub(ctx, clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: layout, Warnings: io.Discard})
+		ended <- RunHub(ctx, clitext.NewMessages(), clitext.NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: layout, Warnings: io.Discard})
 	}()
 	defer func() {
 		cancel()
@@ -69,12 +69,12 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 	}()
 	socket := CommandSocketPathIn(layout, "inst")
 	awaitSocket(t, socket, ended)
-	events, err := SubscribeSessionEvents(ctx, NewMessages(), layout, "inst", EventCursor{Session: "s1"})
+	events, err := SubscribeSessionEvents(ctx, clitext.NewMessages(), layout, "inst", EventCursor{Session: "s1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	awaitEvent(t, events, eventwire.EventCaughtUp)
-	if _, _, err := dispatchLiveCommand(ctx, newHostMessages(), layout, socket, []string{"session", "set-project", "--name", "s1", "--project", "lib"}); err != nil {
+	if _, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), layout, socket, []string{"session", "set-project", "--name", "s1", "--project", "lib"}); err != nil {
 		t.Fatalf("set-project = %v", err)
 	}
 	if event := awaitEvent(t, events, eventwire.EventProject); event.Session != "s1" || event.Project != "lib" {

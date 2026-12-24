@@ -48,7 +48,7 @@ func checkApprovalHooks(t *testing.T, kind string) int {
 	if writeErr := os.WriteFile(statePath, raw, 0o600); writeErr != nil {
 		t.Fatal(writeErr)
 	}
-	reg, err := host.NewRegistry(t.Context(), clitext.NewMessages(), host.NewMessages(), nil, host.Options{Runtime: testRuntime(t), Instance: host.IDSetting{Value: "inst"}, StatePath: statePath, OwnsState: true})
+	reg, err := host.NewRegistry(t.Context(), clitext.NewMessages(), clitext.NewMessages(), nil, host.Options{Runtime: testRuntime(t), Instance: host.IDSetting{Value: "inst"}, StatePath: statePath, OwnsState: true})
 	if err != nil {
 		t.Fatal(err)
 	}

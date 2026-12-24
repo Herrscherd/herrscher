@@ -24,7 +24,7 @@ func TestRemoteTLSFromEnvReadsPaths(t *testing.T) {
 
 func TestNewResolverWithTLSKeepsPlaintextWhenUnset(t *testing.T) {
 	setTLSEnvEmpty(t)
-	r, err := NewResolverWithTLS(NewMessages(), nil, "", RemoteTLSFromEnv())
+	r, err := NewResolverWithTLS(clitext.NewMessages(), nil, "", RemoteTLSFromEnv())
 	if err != nil {
 		t.Fatalf("unset TLS must not fail: %v", err)
 	}
@@ -36,7 +36,7 @@ func TestNewResolverWithTLSKeepsPlaintextWhenUnset(t *testing.T) {
 func TestNewResolverWithTLSFailsClosedOnHalfConfig(t *testing.T) {
 	setTLSEnvEmpty(t)
 	t.Setenv(transport.EnvTLSKey, "/key.pem")
-	_, err := NewResolverWithTLS(NewMessages(), nil, "", RemoteTLSFromEnv())
+	_, err := NewResolverWithTLS(clitext.NewMessages(), nil, "", RemoteTLSFromEnv())
 	var half *transport.TLSHalfConfiguredError
 	if !errors.As(err, &half) {
 		t.Fatalf("half-configured TLS must fail with *TLSHalfConfiguredError, got %v", err)
@@ -49,9 +49,9 @@ func TestNewResolverWithTLSFailsClosedOnHalfConfig(t *testing.T) {
 func TestNewResolverWithTLSHalfConfiguredLocalizesInFrench(t *testing.T) {
 	setTLSEnvEmpty(t)
 	t.Setenv(transport.EnvTLSKey, "/key.pem")
-	messages := NewMessages()
+	messages := clitext.NewMessages()
 	_, err := NewResolverWithTLS(messages, nil, "", RemoteTLSFromEnv())
-	got := messages.Localize(clitext.NewMessages(), i18n.French, err).Error()
+	got := LocalizeError(messages, i18n.French, err).Error()
 	if !strings.Contains(got, "configuré à moitié") || !strings.Contains(got, transport.EnvTLSCA) {
 		t.Fatalf("French partial TLS message = %q, want the localized text naming %s", got, transport.EnvTLSCA)
 	}
@@ -66,9 +66,9 @@ func TestNewResolverWithTLSCAFileLocalizesInFrench(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "ca.pem"), []byte("pas un certificat\n"), 0o600); err != nil {
 		t.Fatalf("write ca: %v", err)
 	}
-	messages := NewMessages()
+	messages := clitext.NewMessages()
 	_, err := NewResolverWithTLS(messages, nil, "", RemoteTLSFromEnv())
-	got := messages.Localize(clitext.NewMessages(), i18n.French, err).Error()
+	got := LocalizeError(messages, i18n.French, err).Error()
 	if !strings.Contains(got, "ne contient aucun certificat utilisable") {
 		t.Fatalf("French CA file message = %q", got)
 	}

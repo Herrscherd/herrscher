@@ -42,11 +42,11 @@ type watchOptions struct {
 
 type eventSubscriber func(ctx context.Context, cursor host.EventCursor) (<-chan host.DaemonEvent, error)
 
-func runAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string) error {
 	return runSessionWatch(ctx, layout, messages, hostMessages, watchVerb, args)
 }
 
-func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, verb string, args []string) error {
+func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, verb string, args []string) error {
 	lang := clitext.ClientLanguage()
 	input, err := host.ParseSessionFollow(messages, args)
 	if err != nil {
@@ -78,7 +78,7 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 	}
 	instance, err := host.ServedInstanceID(host.DefaultStatePath(), "")
 	if err != nil {
-		return hostMessages.Localize(messages, lang, err)
+		return host.LocalizeError(messages, lang, err)
 	}
 	subscribe := func(ctx context.Context, cursor host.EventCursor) (<-chan host.DaemonEvent, error) {
 		return host.SubscribeSessionEvents(ctx, hostMessages, layout, instance, cursor)

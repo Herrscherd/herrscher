@@ -11,7 +11,8 @@ import (
 func TestBackstageHiddenIsABooleanWhateverTheNumberOfHiddenSessions(t *testing.T) {
 	st := newBackstageStore(t)
 	partDir := t.TempDir()
-	mustAddSessions(t, st,
+	mustAddSessions(
+		t, st,
 		state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead"},
 		state.Session{Person: state.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"},
 		state.Session{Person: state.LocalPersonID, Name: "w2", ChannelID: "c-w2", Parent: "lead"},

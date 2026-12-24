@@ -22,7 +22,7 @@ func warnCatalog(out io.Writer, cliMessages *clitext.Messages, lang languageSour
 	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), text))
 }
 
-func warnHostError(out io.Writer, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, err error) {
+func warnHostError(out io.Writer, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, err error) {
 	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), localizeHostError(messages, cliMessages, lang(), err).Error()))
 }
 
@@ -47,9 +47,9 @@ type hostReadings struct {
 	resourcesErr error
 }
 
-func probeHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, host state.Host, run hostRunner, reachable bool, running int) hostProbe {
+func probeHost(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, sshVersion *runner.SSHVersion, host state.Host, run hostRunner, reachable bool, running int) hostProbe {
 	probe := hostProbe{pinned: host.HostKey, reachable: reachable}
-	readings := readHost(ctx, messages, host, run)
+	readings := readHost(ctx, sshVersion, host, run)
 	probe.checkHostKey(messages, cliMessages, lang, host, readings)
 	if run != nil {
 		probe.record(cliMessages, lang, host, readings)
@@ -58,12 +58,12 @@ func probeHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 	return probe
 }
 
-func readHost(ctx context.Context, messages *hostMessages, host state.Host, run hostRunner) hostReadings {
+func readHost(ctx context.Context, sshVersion *runner.SSHVersion, host state.Host, run hostRunner) hostReadings {
 	var readings hostReadings
 	together(
 		func() {
 			if host.SSH != "" {
-				readings.key, readings.keyErr = runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
+				readings.key, readings.keyErr = runner.ScanHostKey(ctx, host.SSH, sshVersion)
 			}
 		},
 		func() {
@@ -85,7 +85,7 @@ func readHost(ctx context.Context, messages *hostMessages, host state.Host, run 
 	return readings
 }
 
-func (probe *hostProbe) checkHostKey(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, host state.Host, readings hostReadings) {
+func (probe *hostProbe) checkHostKey(messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, host state.Host, readings hostReadings) {
 	if host.SSH == "" {
 		return
 	}

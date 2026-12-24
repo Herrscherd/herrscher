@@ -36,7 +36,7 @@ type usageOptions struct {
 	asJSON  bool
 }
 
-func runUsage(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runUsage(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
 	opts, err := parseUsageArgs(messages, lang, args)
 	if err != nil {
@@ -124,7 +124,7 @@ func isUsageView(name string) bool {
 	return slices.Contains(usageViews(), name)
 }
 
-func fetchUsage(ctx context.Context, hostMessages *host.Messages, layout host.RuntimeLayout, instance string, opts usageOptions) (usagecore.Snapshot, error) {
+func fetchUsage(ctx context.Context, hostMessages *clitext.Messages, layout host.RuntimeLayout, instance string, opts usageOptions) (usagecore.Snapshot, error) {
 	argv := []string{usageVerb}
 	if opts.rng != "" {
 		argv = append(argv, cli.FlagArg(host.UsageParamRange, opts.rng)...)

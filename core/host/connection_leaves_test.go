@@ -28,7 +28,7 @@ func connectionLeafRegistry(t *testing.T, store *state.State, relay *relayHub, s
 	catalog := connectionTestCatalog(t, "")
 	reg := cli.NewRegistry(clitext.NewMessages())
 	family := connectionFamily{
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 		lang:        func() i18n.Language { return i18n.English },
 		store:       store,

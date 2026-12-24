@@ -18,7 +18,7 @@ func orgLeafRegistry(t *testing.T, store *state.State, relay *relayHub, source *
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	family := orgFamily{
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 		lang:        func() i18n.Language { return i18n.English },
 		store:       store,

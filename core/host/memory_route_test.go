@@ -76,7 +76,7 @@ func useRouteMem(t *testing.T) *routeMem {
 func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
 	mem := useRouteMem(t)
 	ctx := context.Background()
-	first, err := buildFirstMemory(ctx, NewMessages().owner)
+	first, err := buildFirstMemory(ctx, clitext.NewMessages())
 	if err != nil {
 		t.Fatal(err)
 	}

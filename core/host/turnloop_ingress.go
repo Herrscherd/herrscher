@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -286,12 +288,12 @@ func (d *sessionDriver) keepReadCursor(kind, channel, message string, settled []
 	end := d.persists.begin()
 	defer end()
 	if _, err := d.cursorStore.SetReadCursor(d.name, kind, channel, message, settled...); err != nil {
-		warnTo(d.messages, d.warnings, d.textLanguage()(), msgWarnSessionReadCursor, map[string]any{nameParam: d.name, detailParam: err})
+		warnToCaused(d.messages, d.warnings, d.textLanguage()(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: d.name})
 	}
 }
 
 func (d *sessionDriver) warnEmptyReadCursor(channel string) {
-	warnTo(d.messages, d.warnings, d.textLanguage()(), msgWarnSessionReadEmpty, map[string]any{nameParam: d.name, channelParam: channel})
+	warnTo(d.messages, d.warnings, d.textLanguage()(), clitext.WarnSessionReadEmpty, map[string]any{clitext.ParamName: d.name, clitext.ParamChannel: channel})
 }
 
 func initPollCursor(ctx context.Context, reader contracts.ChannelReader, channel string, log *slog.Logger) (string, bool) {

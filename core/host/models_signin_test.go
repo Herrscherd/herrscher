@@ -46,7 +46,7 @@ func signInModels(t *testing.T, cache discoveryCache) *ModelDiscovery {
 	t.Setenv(envModelsDiscover, "")
 	t.Setenv(EnvRoutePolicy, "")
 	t.Setenv("HOME", t.TempDir())
-	models := newModelDiscovery(newHostMessages(), filepath.Join(t.TempDir(), "state.json"))
+	models := newModelDiscovery(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
 	if err := saveDiscoveryCache(models.messages, models.cachePath(), cache); err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func TestSignedOutVendorsAreNamedWithTheirLoginCommand(t *testing.T) {
 		t.Fatalf("err = %v, want unknownModelError", err)
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		if got := unknown.render(newHostMessages(), lang); !strings.Contains(got, "alpha (`alpha login`)") || strings.Contains(got, "beta") {
+		if got := unknown.Phrase(clitext.NewMessages(), lang); !strings.Contains(got, "alpha (`alpha login`)") || strings.Contains(got, "beta") {
 			t.Fatalf("%s error = %q, want alpha and its login", lang, got)
 		}
 	}

@@ -261,6 +261,11 @@ func (e escapedError) Error() string {
 	return termpaint.Escape(e.err.Error()).String()
 }
 
+func (e escapedError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	text, _ := messages.ErrorText(lang, e.err)
+	return termpaint.Escape(text).String()
+}
+
 func (e escapedError) Unwrap() error {
 	return e.err
 }

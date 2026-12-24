@@ -19,7 +19,7 @@ func noticeCode(err error) contracts.Code {
 
 func TestSessionPickMalformedAnswerNoticeCarriesItsCode(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)
 	defer release()
@@ -32,14 +32,14 @@ func TestSessionPickMalformedAnswerNoticeCarriesItsCode(t *testing.T) {
 	if !errors.Is(err, errApprovalPickMalformed) {
 		t.Fatalf("err = %v, want it to wrap errApprovalPickMalformed", err)
 	}
-	if got := noticeArg(t, contracts.NoticeOf(err), nameParam); got != "alpha" {
+	if got := noticeArg(t, contracts.NoticeOf(err), clitext.ParamName); got != "alpha" {
 		t.Fatalf("notice %s = %q, want the session", paramName, got)
 	}
 }
 
 func TestSessionPickAnotherSessionsApprovalNoticeCarriesItsCode(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)
 	defer release()
@@ -52,13 +52,13 @@ func TestSessionPickAnotherSessionsApprovalNoticeCarriesItsCode(t *testing.T) {
 	if !errors.Is(err, errApprovalNotOwned) {
 		t.Fatalf("err = %v, want it to wrap errApprovalNotOwned", err)
 	}
-	if got := noticeArg(t, contracts.NoticeOf(err), nameParam); got != "beta" {
+	if got := noticeArg(t, contracts.NoticeOf(err), clitext.ParamName); got != "beta" {
 		t.Fatalf("notice %s = %q, want the session that asked", paramName, got)
 	}
 }
 
 func TestApproveAskWithoutTokenNoticeCarriesItsCode(t *testing.T) {
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	sessionTab.issueToken("s1")
 	_, err := approveAskWithToken(t, sessionTab, "", "s1")
 	if got := noticeCode(err); got != contracts.CodeApproveAskUnauthenticated {
@@ -67,7 +67,7 @@ func TestApproveAskWithoutTokenNoticeCarriesItsCode(t *testing.T) {
 	if !errors.Is(err, errApproveAskUnauthenticated) {
 		t.Fatalf("err = %v, want it to wrap errApproveAskUnauthenticated", err)
 	}
-	if got := noticeArg(t, contracts.NoticeOf(err), nameParam); got != "s1" {
+	if got := noticeArg(t, contracts.NoticeOf(err), clitext.ParamName); got != "s1" {
 		t.Fatalf("notice %s = %q, want the session", paramName, got)
 	}
 }

@@ -85,7 +85,7 @@ func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) si
 		t.Fatalf("AddSession: %v", err)
 	}
 	notice := &recordedSignInNotice{announced: make(chan string, 8)}
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{}, nil, nil, io.Discard)
 	driver.signIns = newSignInWaits()
 	driver.signInStore = store
 	driver.signInKeeper = testKeeper(t)
@@ -168,8 +168,8 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 		t.Fatalf("the bus carries %d sign in notices, want 1", len(required))
 	}
 	want := contracts.Notice{Code: contracts.CodeMCPSignInRequired, Args: []contracts.Arg{
-		contracts.Text(nameParam, signInTestServer),
-		contracts.Text(signInCommandParam, signInCommand+" "+signInTestServer),
+		contracts.Text(clitext.ParamName, signInTestServer),
+		contracts.Text(clitext.ParamCommand, signInCommand+" "+signInTestServer),
 	}}
 	if !sameRendering(*required[0].Notice, want) {
 		t.Fatalf("bus notice = %+v, want the code and its parameters %+v", *required[0].Notice, want)

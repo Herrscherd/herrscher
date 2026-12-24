@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -415,7 +417,7 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 	if d.hasParked() {
 		t.Fatal("the interrupted turn is still kept")
 	}
-	expectDrop(t, d, msgTurnParkInterrupted)
+	expectDrop(t, d, clitext.TurnParkInterrupted)
 }
 
 func TestQueueDropKeepsTheTurnWhenTheStoreRefuses(t *testing.T) {

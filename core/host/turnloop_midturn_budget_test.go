@@ -54,7 +54,7 @@ func startBudgetedTurn(t *testing.T, headroom uint64) *budgetedTurn {
 
 	toBridge := make(chan contracts.Event, 8)
 	fromBridge := make(chan contracts.Event, 8)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 	d.operator = fixedLanguageSource(i18n.French)
 	d.gate = fixedGate{headroom: headroom, capped: true}
 	b := &budgetedTurn{toBridge: toBridge, fromBridge: fromBridge}

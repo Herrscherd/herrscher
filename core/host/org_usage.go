@@ -56,7 +56,7 @@ func (t orgUsageTally) rows() []orgUsageRow {
 	return rows
 }
 
-func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, source *usageSource, input contracts.Input) (contracts.Result, error) {
+func orgUsage(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, source *usageSource, input contracts.Input) (contracts.Result, error) {
 	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return contracts.Result{}, err

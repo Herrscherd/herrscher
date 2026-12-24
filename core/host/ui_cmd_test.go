@@ -169,7 +169,8 @@ func uiNoop(context.Context, contracts.Input) (contracts.Result, error) {
 }
 
 func TestUIContributionsKeepAnInterfaceBoundToItsOwnOrAReadVerbOpenedToIt(t *testing.T) {
-	leaves := leavesOf(t,
+	leaves := leavesOf(
+		t,
 		contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, uiNoop)),
 		contracts.Leaf(mustName(t, "health"), contracts.EffectRead, uiNoop).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()),
 		contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "search"), contracts.EffectRead, uiNoop).Reach(contracts.UIReachAll())),

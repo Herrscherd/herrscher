@@ -70,6 +70,20 @@ const (
 	ParamMethod                           = "Method"
 	ParamGrantedBy                        = "GrantedBy"
 	ParamCreated                          = "Created"
+	ConnectionConnectorsUnreadable        = "cli.connection.connectors_unreadable"
+	ConnectionExists                      = "cli.connection.exists"
+	ConnectionInUse                       = "cli.connection.in_use"
+	ConnectionLimitInvalid                = "cli.connection.limit_invalid"
+	ConnectionLimitTooLarge               = "cli.connection.limit_too_large"
+	ConnectionNameInvalid                 = "cli.connection.name_invalid"
+	ConnectionNoToken                     = "cli.connection.no_token"
+	ConnectionNotKey                      = "cli.connection.not_key"
+	ConnectionTokenForget                 = "cli.connection.token_forget"
+	ConnectionTokenStore                  = "cli.connection.token_store"
+	ConnectionTypeUnknown                 = "cli.connection.type_unknown"
+	ConnectionUnknown                     = "cli.connection.unknown"
+	ConnectionUnknownOwner                = "cli.connection.unknown_owner"
+	ConnectionVendor                      = "cli.connection.vendor"
 )
 
 const connectionWord = "connection"
@@ -152,5 +166,19 @@ func connectionKeys() map[Key][]string {
 		HostFaultConnectionShareKind:          nil,
 		HostFaultConnectionShareUnknown:       nil,
 		HostFaultConnectionShareTargetUnknown: nil,
+		ConnectionConnectorsUnreadable:        {ParamFamily},
+		ConnectionExists:                      {ParamName},
+		ConnectionInUse:                       {ParamName, ParamSession},
+		ConnectionLimitInvalid:                {ParamName},
+		ConnectionLimitTooLarge:               {ParamMax, ParamName},
+		ConnectionNameInvalid:                 {ParamName},
+		ConnectionNoToken:                     {ParamName},
+		ConnectionNotKey:                      {ParamName},
+		ConnectionTokenForget:                 {ParamEntry, ParamName},
+		ConnectionTokenStore:                  {ParamName},
+		ConnectionTypeUnknown:                 {ParamName},
+		ConnectionUnknown:                     {ParamName},
+		ConnectionUnknownOwner:                {ParamName},
+		ConnectionVendor:                      {ParamName, ParamVendor},
 	}
 }

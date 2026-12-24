@@ -13,7 +13,7 @@ import (
 const connectionResource = contracts.Resource(nsConnection)
 
 type connectionFamily struct {
-	messages    *hostMessages
+	messages    *clitext.Messages
 	cliMessages *clitext.Messages
 	lang        languageSource
 	store       *state.State

@@ -31,7 +31,7 @@ type healthOptions struct {
 	pal     termpaint.Palette
 }
 
-func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
 	opts, err := healthOptionsFrom(messages, lang, args)
 	if err != nil {
@@ -55,7 +55,7 @@ func runHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	return nil
 }
 
-func watchHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, statePath string, opts healthOptions, lang i18n.Language) error {
+func watchHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, statePath string, opts healthOptions, lang i18n.Language) error {
 	ticker := time.NewTicker(healthWatchInterval)
 	defer ticker.Stop()
 	return watchServedInstance(ctx, statePath, ticker.C, func(served servedInstance) error {
@@ -119,7 +119,7 @@ func daemonDownNotice(messages *clitext.Messages, lang i18n.Language, layout hos
 	return socketText(messages, lang, host.CommandSocketPathIn(layout, served.id))
 }
 
-func checkHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, served servedInstance, opts healthOptions, lang i18n.Language, writer io.Writer) (int, error) {
+func checkHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *clitext.Messages, served servedInstance, opts healthOptions, lang i18n.Language, writer io.Writer) (int, error) {
 	snapshot, err := fetchHealth(ctx, hostMessages, layout, served.id, opts)
 	if host.IsDaemonNotRunning(err) {
 		text, textErr := daemonDownNotice(messages, lang, layout, served, daemonDownText)
@@ -164,7 +164,7 @@ func writeHealth(writer io.Writer, messages *clitext.Messages, snapshot health.S
 	return snapshot.Table(writer, messages, lang, opts.pal)
 }
 
-func fetchHealth(ctx context.Context, hostMessages *host.Messages, layout host.RuntimeLayout, instance string, opts healthOptions) (health.Snapshot, error) {
+func fetchHealth(ctx context.Context, hostMessages *clitext.Messages, layout host.RuntimeLayout, instance string, opts healthOptions) (health.Snapshot, error) {
 	argv := []string{healthVerb}
 	if opts.deep {
 		argv = append(argv, "--"+host.HealthParamDeep)

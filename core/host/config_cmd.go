@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -52,14 +53,14 @@ func configPathOr(path string) string {
 }
 
 // LoadConfig reads the configuration at path, or the default one when path is empty. A value the daemon does not accept comes back read as its fallback and listed in Ignored; only a file it cannot read safely is an error.
-func LoadConfig(messages *Messages, path string) (config.Config, error) {
-	return loadHubConfig(messages.owner, path)
+func LoadConfig(messages *clitext.Messages, path string) (config.Config, error) {
+	return loadHubConfig(messages, path)
 }
 
-func loadHubConfig(messages *hostMessages, path string) (config.Config, error) {
+func loadHubConfig(messages *clitext.Messages, path string) (config.Config, error) {
 	configured, err := config.Load(configPathOr(path))
 	if err != nil {
-		return config.Config{}, wrapHost(messages, err, msgServeConfig, nil)
+		return config.Config{}, messages.CausedFailure(i18n.English, err, clitext.ServeConfig, nil)
 	}
 	return configured, nil
 }

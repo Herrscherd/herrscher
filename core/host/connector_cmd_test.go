@@ -85,15 +85,15 @@ func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry 
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(st)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
-	if err = mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
+	if err = mountApproveFamily(reg, clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	notices := &noticeSlot{}
-	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})
+	hosted := newConnectorHost(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})
 	hosted.register(reg)
 	journal := newEventJournal()
-	watch, err := sessionWatchNode(newHostMessages(), st, journal)
+	watch, err := sessionWatchNode(clitext.NewMessages(), st, journal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry 
 		t.Fatal(err)
 	}
 	eventSockets := newJournaledEventSocket(journal)
-	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
+	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
 	journaled := func(session string, event contracts.Event) {
 		events.publish(session, event)
@@ -109,7 +109,7 @@ func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry 
 	}
 	gateway := &operatorGateway{}
 	sessionTab.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, writes: policy, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, writes: policy, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
 	socket := testSocketPath(t, "s1.sock")
@@ -626,7 +626,7 @@ func operatorUsageRig(t *testing.T) (*connectorVerbs, connectors.Catalog) {
 			t.Fatal(appendErr)
 		}
 	}
-	return newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, connectorstest.New(t, "alpha").Connector()), catalog
+	return newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, connectorstest.New(t, "alpha").Connector()), catalog
 }
 
 func resultText(t *testing.T, res contracts.Result, err error) string {
@@ -731,7 +731,7 @@ func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake.Put(t, "bravo", "a.md", "x")
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
+	verbs := newConnectorVerbs(clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
 	read, _ := verbs.connector().Operation("read")
 	dest := filepath.Join(t.TempDir(), "copy")
 	input := contracts.Input{Args: map[string]string{"to": dest}, Rest: []string{"bravo", "a.md"}}
@@ -800,7 +800,7 @@ func TestTheLogShowsEveryPathOfACallWhole(t *testing.T) {
 
 func startedSessionDriver(t *testing.T, name string, gateways []contracts.GatewaySet) *sessionDriver {
 	t.Helper()
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), name, gateways, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), name, gateways, nil, nil, io.Discard)
 	go driver.deliverNotices(t.Context())
 	return driver
 }

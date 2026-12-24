@@ -18,7 +18,7 @@ type approveRunner = func(context.Context, contracts.Input) (contracts.Result, e
 
 const approveResource = contracts.Resource(nsApprove)
 
-func mountApproveFamily(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) error {
+func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) error {
 	node, err := approveFamilyNode(messages, cliMessages, lang, warn, hostState, agents, approvals, sessions, hook, reg.Index())
 	if err != nil {
 		return err
@@ -26,7 +26,7 @@ func mountApproveFamily(reg *cli.Registry, messages *hostMessages, cliMessages *
 	return reg.MountNative(node)
 }
 
-func approveFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter, tree approval.Tree) (contracts.FamilyNode, error) {
+func approveFamilyNode(messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter, tree approval.Tree) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)

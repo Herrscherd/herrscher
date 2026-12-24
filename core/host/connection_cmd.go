@@ -23,13 +23,11 @@ import (
 )
 
 const (
-	sessionParam          = "Session"
 	connRefParam          = "ref"
 	connOwnerParam        = "owner"
 	connDefaultParam      = "default"
 	connSubscriptionParam = "subscription"
 	connTokenParam        = "token"
-	connEntryParam        = "Entry"
 	connTimeLayout        = "2006-01-02 15:04"
 	connSessionParam      = "session"
 	connLimitParam        = "limit"
@@ -81,7 +79,7 @@ type connectionLogGroup struct {
 	Truncated  bool              `json:"truncated"`
 }
 
-func connectionLogText(ctx context.Context, messages *hostMessages, relay *relayHub, store *state.State, input contracts.Input) (contracts.Result, error) {
+func connectionLogText(ctx context.Context, messages *clitext.Messages, relay *relayHub, store *state.State, input contracts.Input) (contracts.Result, error) {
 	limit, err := connectionLogLimit(messages, input.Get(connLimitParam))
 	if err != nil {
 		return contracts.Result{}, err
@@ -275,17 +273,17 @@ func journalSkipped(journal *connlog.Store, connID string) (int, error) {
 	return journal.SkippedLines(connID)
 }
 
-func connectionLogLimit(messages *hostMessages, raw string) (int, error) {
+func connectionLogLimit(messages *clitext.Messages, raw string) (int, error) {
 	value := strings.TrimSpace(raw)
 	if value == "" {
 		return connectionLogDefault, nil
 	}
 	limit, err := strconv.Atoi(value)
 	if err != nil || limit <= 0 {
-		return 0, wrapHost(messages, errConnectionLimit, msgConnectionLimitInvalid, map[string]any{nameParam: escapeLine(value)})
+		return 0, messages.CausedFailure(i18n.English, errConnectionLimit, clitext.ConnectionLimitInvalid, map[string]any{clitext.ParamName: escapeLine(value)})
 	}
 	if limit > connectionLogMaximum {
-		return 0, wrapHost(messages, errConnectionLimitMaximum, msgConnectionLimitTooLarge, map[string]any{nameParam: escapeLine(value), "Max": connectionLogMaximum})
+		return 0, messages.CausedFailure(i18n.English, errConnectionLimitMaximum, clitext.ConnectionLimitTooLarge, map[string]any{clitext.ParamName: escapeLine(value), "Max": connectionLogMaximum})
 	}
 	return limit, nil
 }
@@ -294,7 +292,7 @@ func optionalConnectionOperand(input contracts.Input) string {
 	return strings.TrimSpace(firstOf(input.Get(connRefParam), input.Rest))
 }
 
-func listConnections(ctx context.Context, messages *hostMessages, store *state.State, catalog connectionCatalog, withHints bool) (contracts.Result, error) {
+func listConnections(ctx context.Context, messages *clitext.Messages, store *state.State, catalog connectionCatalog, withHints bool) (contracts.Result, error) {
 	entries, err := connectionsOf(messages, catalog, store)
 	if err != nil {
 		return contracts.Result{}, err
@@ -422,7 +420,7 @@ func lastUsedText(cliMessages *clitext.Messages, lang i18n.Language, lastUsed *t
 	return lastUsed.Format(connTimeLayout)
 }
 
-func addConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+func addConnection(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
 	connID, err := declareConnection(ctx, messages, store, catalog, input)
 	if err != nil {
 		return "", err
@@ -430,14 +428,14 @@ func addConnection(ctx context.Context, messages *hostMessages, cliMessages *cli
 	return cliMessages.For(lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
 }
 
-func declareConnection(ctx context.Context, messages *hostMessages, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+func declareConnection(ctx context.Context, messages *clitext.Messages, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
 	ref, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
 	}
 	connType, name, _ := strings.Cut(ref, ":")
 	if !declarableType(connType, catalog.families) {
-		return "", wrapHost(messages, errConnectionType, msgConnectionTypeUnknown, map[string]any{nameParam: connType})
+		return "", messages.CausedFailure(i18n.English, errConnectionType, clitext.ConnectionTypeUnknown, map[string]any{clitext.ParamName: connType})
 	}
 	owner := strings.TrimSpace(input.Get(connOwnerParam))
 	if owner == "" {
@@ -448,13 +446,13 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 		owner = caller
 	}
 	if _, found := store.FindPerson(owner); !found {
-		return "", wrapHost(messages, state.ErrUnknownPerson, msgConnectionUnknownOwner, map[string]any{nameParam: owner})
+		return "", messages.CausedFailure(i18n.English, state.ErrUnknownPerson, clitext.ConnectionUnknownOwner, map[string]any{clitext.ParamName: owner})
 	}
 	if name == "" {
 		name = owner
 	}
 	if _, err = contracts.ParseProfileName(name); err != nil {
-		return "", wrapHost(messages, err, msgConnectionNameInvalid, map[string]any{nameParam: name})
+		return "", messages.CausedFailure(i18n.English, err, clitext.ConnectionNameInvalid, map[string]any{clitext.ParamName: name})
 	}
 	connID := connType + ":" + name
 	unlock, err := lockConnectionIDs(ctx, store.Path())
@@ -473,7 +471,7 @@ func declareConnection(ctx context.Context, messages *hostMessages, store *state
 	return connID, nil
 }
 
-func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens, input contracts.Input) (string, error) {
+func addConnectionWithToken(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens, input contracts.Input) (string, error) {
 	if input.Bool(connSubscriptionParam) && input.Bool(connTokenParam) {
 		return "", localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultConnectionAuthConflict, nil), cause: errConnectionAuthConflict}
 	}
@@ -495,7 +493,7 @@ func addConnectionWithToken(ctx context.Context, messages *hostMessages, cliMess
 	return cliMessages.For(lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
 }
 
-func storeConnectionToken(ctx context.Context, messages *hostMessages, store *state.State, tokens connectionTokens, connID, token string) error {
+func storeConnectionToken(ctx context.Context, messages *clitext.Messages, store *state.State, tokens connectionTokens, connID, token string) error {
 	unlock, err := lockConnectionIDs(ctx, store.Path())
 	if err != nil {
 		return err
@@ -505,7 +503,7 @@ func storeConnectionToken(ctx context.Context, messages *hostMessages, store *st
 		return connectionStoreError(messages, state.ErrConnectionUnknown, connID)
 	}
 	if err = tokens.store(ctx, connID, token); err != nil {
-		return wrapHost(messages, err, msgConnectionTokenStore, map[string]any{nameParam: connID})
+		return messages.CausedFailure(i18n.English, err, clitext.ConnectionTokenStore, map[string]any{clitext.ParamName: connID})
 	}
 	return nil
 }
@@ -541,7 +539,7 @@ func declarableType(connType string, families []string) bool {
 	return slices.Contains(declaredConnectionKinds(), connType) || slices.Contains(families, connType)
 }
 
-func removeConnection(messages *hostMessages, store *state.State, catalog connectionCatalog, input contracts.Input) error {
+func removeConnection(messages *clitext.Messages, store *state.State, catalog connectionCatalog, input contracts.Input) error {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return err
@@ -556,7 +554,7 @@ func removeConnection(messages *hostMessages, store *state.State, catalog connec
 	return connectionStoreError(messages, store.RemoveDeclaredConnection(connID), connID)
 }
 
-func removeConnectionWithToken(ctx context.Context, messages *hostMessages, store *state.State, catalog connectionCatalog, tokens connectionTokens, input contracts.Input) error {
+func removeConnectionWithToken(ctx context.Context, messages *clitext.Messages, store *state.State, catalog connectionCatalog, tokens connectionTokens, input contracts.Input) error {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return err
@@ -574,13 +572,13 @@ func removeConnectionWithToken(ctx context.Context, messages *hostMessages, stor
 	}
 	if _, declared := connectionTokenOf(connID); declared {
 		if err = tokens.forget(ctx, connID); err != nil {
-			return wrapHost(messages, err, msgConnectionTokenForget, map[string]any{nameParam: connID, connEntryParam: tokenVaultName(tokenPrefixOf(connID), connID)})
+			return messages.CausedFailure(i18n.English, err, clitext.ConnectionTokenForget, map[string]any{clitext.ParamName: connID, clitext.ParamEntry: tokenVaultName(tokenPrefixOf(connID), connID)})
 		}
 	}
 	return nil
 }
 
-func defaultConnection(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+func defaultConnection(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
@@ -610,19 +608,19 @@ func connectionIDOperand(input contracts.Input) (string, error) {
 	return connID, nil
 }
 
-func connectionStoreError(messages *hostMessages, err error, connID string) error {
+func connectionStoreError(messages *clitext.Messages, err error, connID string) error {
 	if err == nil {
 		return nil
 	}
-	params := map[string]any{nameParam: connID}
+	params := map[string]any{clitext.ParamName: connID}
 	switch {
 	case errors.Is(err, state.ErrConnectionUnknown):
-		return wrapHost(messages, err, msgConnectionUnknown, params)
+		return messages.CausedFailure(i18n.English, err, clitext.ConnectionUnknown, params)
 	case errors.Is(err, state.ErrConnectionExists):
-		return wrapHost(messages, err, msgConnectionExists, params)
+		return messages.CausedFailure(i18n.English, err, clitext.ConnectionExists, params)
 	}
 	if inUse, ok := errors.AsType[*state.ConnectionInUseError](err); ok {
-		return wrapHost(messages, err, msgConnectionInUse, map[string]any{nameParam: connID, sessionParam: inUse.Session})
+		return messages.CausedFailure(i18n.English, err, clitext.ConnectionInUse, map[string]any{clitext.ParamName: connID, clitext.ParamSession: inUse.Session})
 	}
 	return err
 }

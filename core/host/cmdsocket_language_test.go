@@ -53,7 +53,7 @@ func TestDaemonDispatchSendsTheClientConfigLanguage(t *testing.T) {
 	disp := &languageDispatcher{}
 	layout := isolatedRuntimeDir(t)
 	serveTestCommandSocket(ctx, t, layout, path, disp, defaultCommandReadTimeout)
-	if _, _, err := dispatchLiveCommand(ctx, newHostMessages(), layout, path, []string{"session", "scrollback", "api"}); err != nil {
+	if _, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), layout, path, []string{"session", "scrollback", "api"}); err != nil {
 		t.Fatalf("dispatch: %v", err)
 	}
 	if disp.seen != i18n.French {

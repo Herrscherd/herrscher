@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 func fixedLanguage(lang i18n.Language) languageSource {
@@ -31,15 +31,15 @@ func testLanguage() languageSource {
 
 func TestWarningFollowsALiveLanguageChange(t *testing.T) {
 	live := newOperatorLanguage(i18n.English)
-	params := map[string]any{nameParam: "digest", detailParam: "boom"}
+	params := map[string]any{clitext.ParamName: "digest", clitext.ParamDetail: "boom"}
 	var printed bytes.Buffer
-	warnLive(newHostMessages(), &printed, live.Get, msgWarnSessionStart, params)
+	warnLive(clitext.NewMessages(), &printed, live.Get, clitext.WarnSessionStart, params)
 	english := printed.String()
 	printed.Reset()
 	live.set(i18n.French)
-	warnLive(newHostMessages(), &printed, live.Get, msgWarnSessionStart, params)
+	warnLive(clitext.NewMessages(), &printed, live.Get, clitext.WarnSessionStart, params)
 	french := printed.String()
-	wantFrench := newHostMessages().text(i18n.French, msgWarnSessionStart, params)
+	wantFrench := clitext.NewMessages().For(i18n.French).Text(clitext.WarnSessionStart, params)
 	if english == french {
 		t.Fatalf("the warning did not change after the operator switched to french: %q", french)
 	}
@@ -52,7 +52,7 @@ func TestBuilderRepliesFollowTheLiveOperatorLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	live := newOperatorLanguage(i18n.English)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	if err := st.PutSchedule(schedule.Schedule{
@@ -79,13 +79,13 @@ func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	live := newOperatorLanguage(i18n.English)
 	options := Options{DefaultCmd: "banyan", live: live}
-	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	setLang := mountedSetLeaf(t, hdl, "lang")
 	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	if err := st.PutSchedule(schedule.Schedule{
@@ -111,7 +111,7 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	live := newOperatorLanguage(i18n.English)
 	options := Options{DefaultCmd: "banyan", live: live}
-	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountCommands(t, reg, live.Get)
 	setLang := mountedSetLeaf(t, hdl, "lang")
@@ -155,10 +155,10 @@ func TestOperatorCommandReplyFollowsALiveLanguageChange(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	live := newOperatorLanguage(i18n.English)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
 	disp := h.operatorCommands()
 	english := missingScheduleRemoval(t, disp, "digest")
 	live.set(i18n.French)
@@ -188,10 +188,10 @@ func TestSessionCommandReplyFollowsTheOperatorUnlessItsLanguageIsRecorded(t *tes
 	}
 	live := newOperatorLanguage(i18n.English)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: map[string]bool{"scout": true}}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
 	live.set(i18n.French)
 	followed := missingScheduleRemoval(t, asSession{disp: reg, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, "weekly")
 	kept := missingScheduleRemoval(t, asSession{disp: reg, session: "s2", lang: h.sessionLanguageSource("s2"), messages: clitext.NewMessages()}, "daily")
@@ -215,7 +215,7 @@ func compactNoticeLine(t *testing.T, lang i18n.Language) string {
 	if err == nil {
 		t.Fatal("the malformed compaction frame decoded without error")
 	}
-	return newHostMessages().text(lang, msgWarnSessionCompactionNotice, map[string]any{nameParam: "s1", detailParam: err}) + "\n"
+	return clitext.NewMessages().For(lang).Text(clitext.WarnSessionCompactionNotice, map[string]any{clitext.ParamName: "s1"}) + clitext.NewMessages().CauseDetail(lang, err) + "\n"
 }
 
 func decodeMalformedCompactFrame(t *testing.T, d *sessionDriver) {
@@ -231,9 +231,9 @@ func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.English)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
 	var printed bytes.Buffer
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, &printed)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, nil, nil, &printed)
 	d.language = liveSessionLanguage(st, "s1")
 	d.operator = h.textLanguage()
 
@@ -257,9 +257,9 @@ func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T)
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.English)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
 	var printed bytes.Buffer
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, &printed)
+	d := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", nil, nil, nil, &printed)
 	d.language = liveSessionLanguage(st, "s1")
 	d.operator = h.textLanguage()
 
@@ -275,34 +275,14 @@ func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T)
 	}
 }
 
-func TestWrappedErrorDetailRendersInFrench(t *testing.T) {
-	wrapped := fmt.Errorf("reprise refusée: %w", errors.New("disque plein"))
-	params := map[string]any{nameParam: "digest", detailParam: wrapped}
-	french := newHostMessages().text(i18n.French, msgWarnSessionStart, params)
-	english := newHostMessages().text(i18n.English, msgWarnSessionStart, params)
-	want := newHostMessages().text(i18n.French, msgWarnSessionStart, map[string]any{nameParam: "digest", detailParam: wrapped.Error()})
+func TestCausedTextRendersItsCauseInTheReaderLanguage(t *testing.T) {
+	messages := clitext.NewMessages()
+	params := map[string]any{clitext.ParamName: "digest"}
+	goLive := messages.CausedFailure(i18n.English, errors.New("disque plein"), clitext.SessionGoLive, params)
+	french := messages.CausedText(i18n.French, goLive, clitext.WarnSessionStart, params)
+	want := messages.For(i18n.French).Text(clitext.WarnSessionStart, params) + " : " + messages.For(i18n.French).Text(clitext.SessionGoLive, params) + " : disque plein"
 	if french != want {
-		t.Fatalf("a wrapped error printed %q in french, want %q", french, want)
-	}
-	if french == english {
-		t.Fatalf("a wrapped error fell back to english: %q", french)
-	}
-}
-
-func TestWrapHostErrorRendersInFrench(t *testing.T) {
-	wrapped := wrapHost(newHostMessages(), errors.New("disque plein"), msgSessionGoLive, map[string]any{nameParam: "digest"})
-	if errorTextIn(newHostMessages(), i18n.French, wrapped) == errorTextIn(newHostMessages(), i18n.English, wrapped) {
-		t.Fatalf("the wrapped error renders the same in both languages: %q", errorTextIn(newHostMessages(), i18n.French, wrapped))
-	}
-	params := map[string]any{nameParam: "digest", detailParam: wrapped}
-	french := newHostMessages().text(i18n.French, msgWarnSessionStart, params)
-	english := newHostMessages().text(i18n.English, msgWarnSessionStart, params)
-	want := newHostMessages().text(i18n.French, msgWarnSessionStart, map[string]any{nameParam: "digest", detailParam: errorTextIn(newHostMessages(), i18n.French, wrapped)})
-	if french != want {
-		t.Fatalf("a wrapHost error printed %q in french, want %q", french, want)
-	}
-	if french == english {
-		t.Fatalf("a wrapHost error fell back to english: %q", french)
+		t.Fatalf("the cause printed %q in french, want %q", french, want)
 	}
 }
 
@@ -312,12 +292,12 @@ func (e *dereferencingError) Error() string { return e.text }
 
 func TestTypedNilErrorParamRendersAsNil(t *testing.T) {
 	var nilErr *dereferencingError
-	var nilWrap *hostWrapError
+	var nilWrap *localized.Error
 	for _, typedNil := range []error{nilErr, nilWrap} {
-		params := map[string]any{nameParam: "digest", detailParam: typedNil}
+		params := map[string]any{clitext.ParamName: "digest"}
 		for _, lang := range []i18n.Language{i18n.French, i18n.English} {
-			got := newHostMessages().text(lang, msgWarnSessionStart, params)
-			want := newHostMessages().text(lang, msgWarnSessionStart, map[string]any{nameParam: "digest", detailParam: "<nil>"})
+			got := clitext.NewMessages().CausedText(lang, typedNil, clitext.WarnSessionStart, params)
+			want := clitext.NewMessages().CausedText(lang, errors.New("<nil>"), clitext.WarnSessionStart, params)
 			if got != want {
 				t.Fatalf("a typed nil %T printed %q in %v, want %q", typedNil, got, lang, want)
 			}
@@ -333,7 +313,7 @@ func TestClosedHubReconcileOpensNoSessionQuietly(t *testing.T) {
 		}
 	}
 	var printed bytes.Buffer
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(&printed))
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(&printed))
 	h.runtime = isolatedRuntimeDir(t)
 	h.instanceID = "t18"
 	h.stopLive()
@@ -357,12 +337,12 @@ func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	}
 	live := newOperatorLanguage(i18n.French)
 	var printed bytes.Buffer
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(&printed))
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(&printed))
 	h.language = live.Get
 	h.reconcile(context.Background())
-	params := map[string]any{nameParam: "revue", detailParam: errNoRuntimeLayout}
-	want := newHostMessages().text(i18n.English, msgWarnSessionStart, params)
-	french := newHostMessages().text(i18n.French, msgWarnSessionStart, params)
+	params := map[string]any{clitext.ParamName: "revue", clitext.ParamDetail: errNoRuntimeLayout}
+	want := clitext.NewMessages().For(i18n.English).Text(clitext.WarnSessionStart, params)
+	french := clitext.NewMessages().For(i18n.French).Text(clitext.WarnSessionStart, params)
 	if want == french {
 		t.Fatal("the french and english session_start warnings are identical, the test proves nothing")
 	}

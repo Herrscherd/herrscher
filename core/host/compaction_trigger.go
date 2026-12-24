@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
@@ -147,7 +149,7 @@ func (d *sessionDriver) runAutomatic(ctx context.Context, run compactionPass) bo
 		return false
 	}
 	if percent := d.compactPercent(); run.full && crossed(result.TokensAfter, d.contextLimit(), percent) {
-		d.fanOutHost(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgCompactionNoEffect, map[string]any{"Percent": percent})})
+		d.fanOutHost(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(clitext.CompactionNoEffect, map[string]any{"Percent": percent})})
 	}
 	return true
 }

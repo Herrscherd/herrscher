@@ -64,7 +64,7 @@ func TestWorktreeVerbCreatesAndRemoves(t *testing.T) {
 	ctx := context.Background()
 
 	out := captureStdout(t, func() error {
-		return RunWorktree(ctx, clitext.NewMessages(), NewMessages(), []string{"pre-existing", "--repo", repo, "--name", "s1", "--instance", "inst"})
+		return RunWorktree(ctx, clitext.NewMessages(), clitext.NewMessages(), []string{"pre-existing", "--repo", repo, "--name", "s1", "--instance", "inst"})
 	})
 	var pre struct {
 		PreExisting bool `json:"preExisting"`
@@ -77,7 +77,7 @@ func TestWorktreeVerbCreatesAndRemoves(t *testing.T) {
 	}
 
 	out = captureStdout(t, func() error {
-		return RunWorktree(ctx, clitext.NewMessages(), NewMessages(), []string{"create", "--repo", repo, "--name", "s1", "--instance", "inst"})
+		return RunWorktree(ctx, clitext.NewMessages(), clitext.NewMessages(), []string{"create", "--repo", repo, "--name", "s1", "--instance", "inst"})
 	})
 	var made struct {
 		Path string `json:"path"`
@@ -94,7 +94,7 @@ func TestWorktreeVerbCreatesAndRemoves(t *testing.T) {
 	}
 
 	out = captureStdout(t, func() error {
-		return RunWorktree(ctx, clitext.NewMessages(), NewMessages(), []string{"remove", "--repo", repo, "--name", "s1", "--instance", "inst", "--force"})
+		return RunWorktree(ctx, clitext.NewMessages(), clitext.NewMessages(), []string{"remove", "--repo", repo, "--name", "s1", "--instance", "inst", "--force"})
 	})
 	var gone struct {
 		Removed bool `json:"removed"`
@@ -111,13 +111,13 @@ func TestWorktreeVerbCreatesAndRemoves(t *testing.T) {
 }
 
 func TestWorktreeVerbRejectsAnUnknownSubcommand(t *testing.T) {
-	if err := RunWorktree(context.Background(), clitext.NewMessages(), NewMessages(), []string{"frobnicate", "--repo", "/x", "--name", "s"}); err == nil {
+	if err := RunWorktree(context.Background(), clitext.NewMessages(), clitext.NewMessages(), []string{"frobnicate", "--repo", "/x", "--name", "s"}); err == nil {
 		t.Fatal("want an error for an unknown subcommand")
 	}
 }
 
 func TestWorktreeVerbNeedsASubcommand(t *testing.T) {
-	if err := RunWorktree(context.Background(), clitext.NewMessages(), NewMessages(), nil); err == nil {
+	if err := RunWorktree(context.Background(), clitext.NewMessages(), clitext.NewMessages(), nil); err == nil {
 		t.Fatal("want an error with no subcommand")
 	}
 }
@@ -132,7 +132,7 @@ func TestWorktreeVerbMaterializesFromStdin(t *testing.T) {
 	a.MCPSource = noMCPRegistry()
 	a.Backend = "banyan"
 	dst := t.TempDir()
-	payload, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, dst, "/far/bin/herrscher")
+	payload, err := stageAgentTar(t.Context(), clitext.NewMessages(), agent.Workspaces{}, a, dst, "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestWorktreeVerbMaterializesFromStdin(t *testing.T) {
 	defer func() { os.Stdin = old }()
 
 	out := captureStdout(t, func() error {
-		return RunWorktree(context.Background(), clitext.NewMessages(), NewMessages(), []string{"materialize", "--worktree", dst})
+		return RunWorktree(context.Background(), clitext.NewMessages(), clitext.NewMessages(), []string{"materialize", "--worktree", dst})
 	})
 	if !strings.Contains(out, `"materialized":true`) {
 		t.Fatalf("output = %q", out)
@@ -163,7 +163,7 @@ func TestWorktreeVerbMaterializesFromStdin(t *testing.T) {
 func TestWorktreeVerbRefusesAnEmptyOrInvalidInstance(t *testing.T) {
 	repo := tempRepo(t)
 	for _, instance := range []string{"", "../x"} {
-		err := RunWorktree(t.Context(), clitext.NewMessages(), NewMessages(), []string{"create", "--repo", repo, "--name", "s1", "--instance", instance})
+		err := RunWorktree(t.Context(), clitext.NewMessages(), clitext.NewMessages(), []string{"create", "--repo", repo, "--name", "s1", "--instance", instance})
 		if _, ok := errors.AsType[*worktreeInstanceError](err); !ok || !strings.Contains(err.Error(), "--instance "+strconv.Quote(instance)) {
 			t.Fatalf("instance %q: err = %v, want the localized invalid instance refusal", instance, err)
 		}

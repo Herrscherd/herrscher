@@ -29,7 +29,7 @@ import (
 // Answered locally rather than forwarded to a daemon, for the same reason
 // whoami is: there is no daemon on the far side, and the caller of this verb is
 // a daemon on another machine that reads its JSON.
-func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessages *Messages, args []string) error {
+func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessages *clitext.Messages, args []string) error {
 	if len(args) == 0 {
 		return errWorktreeSubcommand
 	}
@@ -39,7 +39,7 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 		return err
 	}
 	if sub == worktreeSubMove {
-		return runWorktreeMove(ctx, cliMessages, hostMessages.owner, input)
+		return runWorktreeMove(ctx, cliMessages, hostMessages, input)
 	}
 	if sub != worktreeSubMaterialize && (input.Get(worktreeParamRepo) == "" || input.Get(paramName) == "") {
 		return &worktreeFlagsError{Sub: sub}
@@ -137,7 +137,7 @@ func parseWorktree(messages *clitext.Messages, sub string, args []string) (contr
 	return cli.ParseLeaf(messages, worktreecmd.FamilyName, sub, node, cli.BareSwitches(args, declaration.flags...))
 }
 
-func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMessages *Messages, sub string, input contracts.Input) error {
+func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMessages *clitext.Messages, sub string, input contracts.Input) error {
 	worktrees := worktree.NewWorktreer(cliMessages, input.Get(worktreeParamInstance))
 	switch sub {
 	case worktreeSubCreate:
@@ -171,23 +171,23 @@ func removeWorktree(ctx context.Context, wt *worktree.Worktreer, input contracts
 	return emitJSON(map[string]bool{"removed": true})
 }
 
-func materializeWorktree(ctx context.Context, messages *Messages, cliMessages *clitext.Messages, lang i18n.Language, worktreePath string, src io.Reader) error {
+func materializeWorktree(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, lang i18n.Language, worktreePath string, src io.Reader) error {
 	if worktreePath == "" {
 		return errWorktreeMaterializeRequired
 	}
 	if err := agent.CheckProviderFiles(ctx, worktreePath); err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", err)
 	}
-	archive, err := readArchive(messages.owner, src, worktreePath)
+	archive, err := readArchive(messages, src, worktreePath)
 	if err != nil {
-		return messages.Localize(cliMessages, lang, err)
+		return localizeHostError(messages, cliMessages, lang, err)
 	}
 	settings, err := agent.PlanStagedSettings(worktreePath, archive.settings)
 	if err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", err)
 	}
-	if err := extractTar(messages.owner, bytes.NewReader(archive.files), worktreePath); err != nil {
-		return messages.Localize(cliMessages, lang, err)
+	if err := extractTar(messages, bytes.NewReader(archive.files), worktreePath); err != nil {
+		return localizeHostError(messages, cliMessages, lang, err)
 	}
 	if err := settings.Apply(); err != nil {
 		return localizedMCPProfileError(cliMessages, lang, "", err)

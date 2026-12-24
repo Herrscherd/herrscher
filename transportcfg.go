@@ -44,7 +44,7 @@ func bindAddr() string {
 	return "127.0.0.1:0"
 }
 
-func newResolver(messages *clitext.Messages, hostMessages *host.Messages, log *slog.Logger, announceSecret string) (*host.Resolver, error) {
+func newResolver(messages *clitext.Messages, hostMessages *clitext.Messages, log *slog.Logger, announceSecret string) (*host.Resolver, error) {
 	categories := remoteCategories()
 	resolver, err := host.NewResolverWithTLS(hostMessages, categories, os.Getenv("HERRSCHER_NATS"), host.RemoteTLSFromEnv())
 	if err != nil {

@@ -196,7 +196,7 @@ func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := contracts.Input{Rest: []string{"testbackend:work"}}
-	reply, err := requestConnection(principalCtx(t, "ana"), newHostMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, sessions, input)
+	reply, err := requestConnection(principalCtx(t, "ana"), clitext.NewMessages(), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, sessions, input)
 	if err != nil {
 		t.Fatalf("connection request: %v", err)
 	}
@@ -233,7 +233,7 @@ func TestBuildBackendGivesTheOnceGrantBackWhenTheBackendFailsToStart(t *testing.
 	build := req
 	build.Plugins = []contracts.Plugin{fixturePlugin(reader.read)}
 	build.Limits = &usage.LimitsCache{Now: time.Now, Timeout: time.Second}
-	if _, _, err := buildBackend(t.Context(), newHostMessages(), build); !errors.Is(err, errBackendStarted) {
+	if _, _, err := buildBackend(t.Context(), clitext.NewMessages(), build); !errors.Is(err, errBackendStarted) {
 		t.Fatalf("build err = %v, want the plugin failure after the lease", err)
 	}
 	if _, err := accessLease(context.Background(), req, level); err != nil {

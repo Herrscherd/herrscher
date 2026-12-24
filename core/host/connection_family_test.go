@@ -76,7 +76,7 @@ func sessionContext(session string) func() context.Context {
 	}
 }
 
-func addConnectionFamilyForTest(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) error {
+func addConnectionFamilyForTest(reg *cli.Registry, messages *clitext.Messages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) error {
 	return mountConnectionFamily(reg, connectionFamily{messages: messages, cliMessages: cliMessages, lang: lang, store: store, catalog: catalog, relay: relay, secrets: consoleSecrets(), tokens: defaultConnectionTokens()})
 }
 

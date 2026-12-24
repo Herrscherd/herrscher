@@ -17,7 +17,7 @@ func (unmountedTree) HumanDecides([]string) (bool, bool) { return false, false }
 func TestMountedVerbsNeedAPersonThroughTheTreeOnTheRealPath(t *testing.T) {
 	reg := productionRegistry(t)
 	approvals := newApprovalTable(io.Discard, reg)
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	cases := []struct {
 		subject string
 		human   bool

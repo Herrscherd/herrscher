@@ -21,21 +21,21 @@ import (
 func newTestDesk(t *testing.T) (*approvalDesk, *approvalTable, *cli.Registry) {
 	t.Helper()
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
-	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
+	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	return desk, approvalTab, reg
 }
 
 func stubSeedDesk() *approvalDesk {
-	return newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil))
 }
 
 func hubDesk(st *state.State, approvals *approvalTable, sessions *sessionTable) *approvalDesk {
-	return newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, sessions)
+	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, sessions)
 }
 
 func seedDesk(t *testing.T) *approvalDesk {
@@ -131,7 +131,7 @@ func TestSeedBridgeBuildsItsBackendWithTheSessionAsker(t *testing.T) {
 func TestSeedWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 	built := false
 	runtime := oneShotSeedRuntime{
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
 			built = true
@@ -156,7 +156,7 @@ func TestLocalSeedWithoutADeskStillRunsItsBackend(t *testing.T) {
 	runtime := oneShotSeedRuntime{
 		localRun:    true,
 		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
 			built = true
@@ -204,7 +204,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 	runtime := oneShotSeedRuntime{
 		desk:        desk,
 		sessions:    desk.sessions,
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 		warnings:    io.Discard,
 		persists:    newPersistWrites(),

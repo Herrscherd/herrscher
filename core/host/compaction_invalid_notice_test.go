@@ -5,6 +5,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -25,7 +26,7 @@ func (e invalidArgsNoticeError) Notice() contracts.Notice {
 }
 
 func TestNoticeWithInvalidArgumentsFallsBackToTheReason(t *testing.T) {
-	driver := &sessionDriver{name: "api", messages: newHostMessages()}
+	driver := &sessionDriver{name: "api", messages: clitext.NewMessages()}
 	event := driver.compactionFailure(contracts.TriggerManual, invalidArgsNoticeError{cause: errBridgeGone})
 	payload, err := eventwire.DecodeCompactionFailure(event.Value)
 	if err != nil {

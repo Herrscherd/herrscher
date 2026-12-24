@@ -22,6 +22,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -46,7 +47,7 @@ func (r connRig) callAsync(ctx context.Context, t *testing.T, argv ...string) <-
 	t.Helper()
 	done := make(chan connCall, 1)
 	go func() {
-		out, _, err := dispatchLiveCommand(ctx, newHostMessages(), isolatedRuntimeDir(t), r.socket, argv)
+		out, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), r.socket, argv)
 		done <- connCall{out: out, err: err}
 	}()
 	return done

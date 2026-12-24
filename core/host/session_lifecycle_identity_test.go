@@ -20,7 +20,7 @@ func TestGoDeadWaitsForRunSessionTeardown(t *testing.T) {
 	cancelled := make(chan struct{})
 	tornDown := make(chan struct{})
 	returned := make(chan struct{})
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: defaultTeardownGrace, live: map[string]liveSession{
+	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: defaultTeardownGrace, live: map[string]liveSession{
 		"same-name": {
 			cancel:  func() { close(cancelled) },
 			done:    tornDown,
@@ -58,10 +58,10 @@ func TestGoDeadWaitsForRunSessionTeardown(t *testing.T) {
 }
 
 func TestOldDriverCannotUnregisterSameNameReplacement(t *testing.T) {
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	name := "registry-" + newTurnID()
-	oldDriver := newSessionDriver(newHostMessages(), clitext.NewMessages(), name, nil, nil, nil, io.Discard)
-	newDriver := newSessionDriver(newHostMessages(), clitext.NewMessages(), name, nil, nil, nil, io.Discard)
+	oldDriver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), name, nil, nil, nil, io.Discard)
+	newDriver := newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), name, nil, nil, nil, io.Discard)
 	sessionTab.register(name, oldDriver)
 	t.Cleanup(func() { sessionTab.unregister(name, newDriver) })
 
@@ -77,7 +77,7 @@ func TestOldDriverCannotUnregisterSameNameReplacement(t *testing.T) {
 func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	name := "rebind-" + newTurnID()
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
@@ -136,7 +136,7 @@ func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {
 		nil,
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
-		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil),
 		pluginWritesAllow,
 	)
 	h.runtime = layout
@@ -159,7 +159,7 @@ func TestGoDeadWaitsForTheCommandSocketRelease(t *testing.T) {
 	done := make(chan struct{})
 	close(done)
 	released := make(chan struct{})
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: 5 * time.Second, live: map[string]liveSession{
+	h := testHub(t, &hub{messages: clitext.NewMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, teardownGrace: 5 * time.Second, live: map[string]liveSession{
 		"rebind": {cancel: func() {}, done: done, released: released, release: func() {}},
 	}})
 	returned := make(chan struct{})
@@ -191,7 +191,7 @@ func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 		nil,
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
-		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil),
 		pluginWritesAllow,
 	)
 	h.runtime = layout
@@ -214,7 +214,7 @@ func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "overrun-" + newTurnID()
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
 		nil,
@@ -255,7 +255,7 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 	if got := probe.calls.Load(); got != 1 {
 		t.Fatalf("goDead returned after %d releases of the overrun session, want 1", got)
 	}
-	if socketAnswers(t.Context(), newHostMessages(), layout, SessionCommandSocketPathIn(layout, h.instanceID, name)) {
+	if socketAnswers(t.Context(), clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, h.instanceID, name)) {
 		t.Fatal("the command socket still answers once goDead has returned")
 	}
 
@@ -307,7 +307,7 @@ func TestReleasedCommandSocketIsUnreachableOnceGoDeadReturns(t *testing.T) {
 		nil,
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
-		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil),
 		pluginWritesAllow,
 	)
 	h.runtime = layout
@@ -318,7 +318,7 @@ func TestReleasedCommandSocketIsUnreachableOnceGoDeadReturns(t *testing.T) {
 			t.Fatal(err)
 		}
 		h.goDead(name)
-		if socketAnswers(t.Context(), newHostMessages(), layout, SessionCommandSocketPathIn(layout, h.instanceID, name)) {
+		if socketAnswers(t.Context(), clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, h.instanceID, name)) {
 			t.Fatalf("session %s: the command socket still answers once goDead has returned", name)
 		}
 	}

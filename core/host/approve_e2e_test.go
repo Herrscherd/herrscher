@@ -75,11 +75,11 @@ func newApprovalRegistry(t *testing.T, approvalTab *approvalTable, menus *menuRe
 	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), clitext.NewMessages(), nil, nil)
 	t.Setenv(TokenVar, sessionTab.issueToken("s1"))
-	sessionTab.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: menus, Reader: menus}}, nil, nil, io.Discard))
+	sessionTab.register("s1", newSessionDriver(clitext.NewMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: menus, Reader: menus}}, nil, nil, io.Discard))
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	return reg
@@ -95,8 +95,8 @@ func startApprovalSocket(ctx context.Context, t *testing.T, reg *cli.Registry) s
 func runHookAsync(ctx context.Context, layout runtimedir.Layout, in io.Reader, out, errOut io.Writer, sock string) <-chan error {
 	done := make(chan error, 1)
 	go func() {
-		done <- RunPermissionHook(ctx, NewMessages(), in, out, errOut, func() string { return sock }, HookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
-			return dispatchLiveCommand(c, newHostMessages(), layout, sock, argv)
+		done <- RunPermissionHook(ctx, clitext.NewMessages(), in, out, errOut, func() string { return sock }, HookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
+			return dispatchLiveCommand(c, clitext.NewMessages(), layout, sock, argv)
 		})
 	}()
 	return done

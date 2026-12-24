@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -32,7 +33,7 @@ func routeCoordinator(cr sessionCreator, roster []agent.Agent, lead state.Sessio
 		profiles[roster[idx].Name] = roster[idx]
 	}
 	return newCoordinator(
-		newHostMessages(),
+		clitext.NewMessages(),
 		cr,
 		fakeAgents{profiles: profiles, roster: roster},
 		&fakeWTC{clean: true},
@@ -126,7 +127,7 @@ func TestFanOutAsRoleRefusesMalformedWorkerModelsBeforeCreatingAnything(t *testi
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused fanout must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent scripter, line 1: a role is lowercase") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent scripter, line 1: a role is lowercase") {
 		t.Fatalf("English error does not carry the worker-models cause: %q", got)
 	}
 }
@@ -147,10 +148,10 @@ func TestDelegateAsRoleRefusesARequestedModelThatIsNotTheMappedOne(t *testing.T)
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused model must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, `model "gum-big" is not the one mapped to role "research" of agent "scripter", which is "gum-mini"`) {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, `model "gum-big" is not the one mapped to role "research" of agent "scripter", which is "gum-mini"`) {
 		t.Fatalf("English error does not name both models: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "n'est pas celui mappé au rôle") || !strings.Contains(got, "gum-big") || !strings.Contains(got, "gum-mini") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "n'est pas celui mappé au rôle") || !strings.Contains(got, "gum-big") || !strings.Contains(got, "gum-mini") {
 		t.Fatalf("French error does not name both models: %q", got)
 	}
 }
@@ -235,10 +236,10 @@ func TestRouteAsRoleWithoutDeclaringAgentCreatesNothing(t *testing.T) {
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused route must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, `no agent declares role "research" and matches the task`) {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, `no agent declares role "research" and matches the task`) {
 		t.Fatalf("English error = %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "aucun agent ne déclare le rôle") || !strings.Contains(got, "research") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "aucun agent ne déclare le rôle") || !strings.Contains(got, "research") {
 		t.Fatalf("French error = %q", got)
 	}
 }
@@ -260,13 +261,13 @@ func TestRouteAsRoleRefusesAMatchingAgentWhoseWorkerModelsCannotBeRead(t *testin
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused route must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent broken, line 3: this role is already set above") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent broken, line 3: this role is already set above") {
 		t.Fatalf("English error does not carry the cause: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.HasPrefix(got, "route: ") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.HasPrefix(got, "route: ") {
 		t.Fatalf("English route refusal must be prefixed by route: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.HasPrefix(got, "routage : ") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.HasPrefix(got, "routage : ") {
 		t.Fatalf("French route refusal must be prefixed by routage : %q", got)
 	}
 }
@@ -287,10 +288,10 @@ func TestFanOutAsRoleRefusesABrokenAgentWithItsOwnPrefix(t *testing.T) {
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused fanout must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.HasPrefix(got, "fanout: ") || !strings.Contains(got, "worker-models of agent scripter, line 3") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.HasPrefix(got, "fanout: ") || !strings.Contains(got, "worker-models of agent scripter, line 3") {
 		t.Fatalf("English fanout refusal must be prefixed by fanout: and carry the cause: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.HasPrefix(got, "diffusion : ") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.HasPrefix(got, "diffusion : ") {
 		t.Fatalf("French fanout refusal must be prefixed by diffusion : %q", got)
 	}
 }
@@ -312,10 +313,10 @@ func TestDelegateWithoutABackendNamesTheAgentRoleAndModel(t *testing.T) {
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused delegation must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.HasPrefix(got, "delegate: ") || !strings.Contains(got, "as scripter/research (model gum-mini)") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.HasPrefix(got, "delegate: ") || !strings.Contains(got, "as scripter/research (model gum-mini)") {
 		t.Fatalf("English refusal must name the agent, role and model: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "en scripter/research (modèle gum-mini)") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "en scripter/research (modèle gum-mini)") {
 		t.Fatalf("French refusal must name the agent, role and model: %q", got)
 	}
 }
@@ -343,13 +344,13 @@ func TestDelegateAndFanOutRefuseAnEmptyAgentNameBeforeCreatingAnything(t *testin
 		if len(cr.specs) != 0 || len(seeded) != 0 {
 			t.Fatalf("%q: refused requests must create nothing: specs %d seeded %v", toAgent, len(cr.specs), seeded)
 		}
-		if got := errorTextIn(newHostMessages(), i18n.English, delegateErr); !strings.Contains(got, "no agent is named before the slash") {
+		if got := errorText(clitext.NewMessages(), i18n.English, delegateErr); !strings.Contains(got, "no agent is named before the slash") {
 			t.Fatalf("%q: English error does not explain the missing agent: %q", toAgent, got)
 		}
-		if got := errorTextIn(newHostMessages(), i18n.French, delegateErr); !strings.Contains(got, "aucun agent n'est nommé avant le slash") {
+		if got := errorText(clitext.NewMessages(), i18n.French, delegateErr); !strings.Contains(got, "aucun agent n'est nommé avant le slash") {
 			t.Fatalf("%q: French error does not explain the missing agent: %q", toAgent, got)
 		}
-		if got := errorTextIn(newHostMessages(), i18n.English, fanOutErr); strings.Contains(got, `"/"`) || strings.Contains(got, `agent ""`) {
+		if got := errorText(clitext.NewMessages(), i18n.English, fanOutErr); strings.Contains(got, `"/"`) || strings.Contains(got, `agent ""`) {
 			t.Fatalf("%q: fanout error shows an empty agent name: %q", toAgent, got)
 		}
 	}
@@ -377,10 +378,10 @@ func TestSplitAgentRoleRefusesARoleNamedTwiceWithDifferentValues(t *testing.T) {
 	if err == nil {
 		t.Fatal("a slash role and a role field that differ must be refused, not resolved silently")
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "research") || !strings.Contains(got, "audit") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "research") || !strings.Contains(got, "audit") {
 		t.Fatalf("English error does not name both roles: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "research") || !strings.Contains(got, "audit") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "research") || !strings.Contains(got, "audit") {
 		t.Fatalf("French error does not name both roles: %q", got)
 	}
 }
@@ -415,10 +416,10 @@ func TestDelegateAndFanOutRefuseAnEmptyRoleAfterTheSlashBeforeCreatingAnything(t
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused requests must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, delegateErr); !strings.Contains(got, "no role follows it") {
+	if got := errorText(clitext.NewMessages(), i18n.English, delegateErr); !strings.Contains(got, "no role follows it") {
 		t.Fatalf("English error does not explain the empty slash role: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, delegateErr); !strings.Contains(got, "ne désigne aucun rôle après le slash") {
+	if got := errorText(clitext.NewMessages(), i18n.French, delegateErr); !strings.Contains(got, "ne désigne aucun rôle après le slash") {
 		t.Fatalf("French error does not explain the empty slash role: %q", got)
 	}
 }
@@ -457,10 +458,10 @@ func TestDelegateRefusesAModelWithoutARoleBeforeCreatingAnything(t *testing.T) {
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused delegation must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "\"gum-mini\" needs a worker role") || !strings.Contains(got, "scripter/<role>") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "\"gum-mini\" needs a worker role") || !strings.Contains(got, "scripter/<role>") {
 		t.Fatalf("English error = %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "gum-mini demande un rôle de worker") || !strings.Contains(got, "scripter/<rôle>") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "gum-mini demande un rôle de worker") || !strings.Contains(got, "scripter/<rôle>") {
 		t.Fatalf("French error = %q", got)
 	}
 }
@@ -506,7 +507,7 @@ func TestRouteAsRoleStillRefusesWithTheCauseWhenOnlyABrokenAgentMatches(t *testi
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused route must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent alpha, line 1") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent alpha, line 1") {
 		t.Fatalf("English error does not carry the cause: %q", got)
 	}
 }

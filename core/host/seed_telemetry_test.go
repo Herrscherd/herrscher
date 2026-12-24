@@ -19,7 +19,7 @@ func TestSeedTurnIsExportedAsASpan(t *testing.T) {
 	runtime := oneShotSeedRuntime{
 		desk:        seedDesk(t),
 		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
+		messages:    clitext.NewMessages(),
 		cliMessages: clitext.NewMessages(),
 		backend:     backend,
 		sessions:    &sessionTable{telemetry: exporter},

@@ -32,7 +32,7 @@ const seedJoinGrace = 2 * time.Second
 var errSeedWithoutApprovalDesk = localized.NewSentinel(clitext.HostFaultSeedWithoutApprovalDesk, "the seed runtime has no approval desk")
 
 type oneShotSeedRuntime struct {
-	messages        *hostMessages
+	messages        *clitext.Messages
 	cliMessages     *clitext.Messages
 	warnings        io.Writer
 	sessionLanguage func(name string) languageSource
@@ -73,7 +73,7 @@ func withOneShotSeedRuntime(ctx context.Context, provide func() oneShotSeedRunti
 	return context.WithValue(ctx, oneShotSeedRuntimeKey{}, provide)
 }
 
-func oneShotSeedRuntimeFrom(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites) oneShotSeedRuntime {
+func oneShotSeedRuntimeFrom(ctx context.Context, messages *clitext.Messages, cliMessages *clitext.Messages, newOneShot func() *persistWrites) oneShotSeedRuntime {
 	provide, ok := ctx.Value(oneShotSeedRuntimeKey{}).(func() oneShotSeedRuntime)
 	if !ok {
 		return oneShotSeedRuntime{messages: messages, cliMessages: cliMessages, persists: newOneShot(), localRun: true}
@@ -189,7 +189,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	stopSeedWork()
 	joined, bridgeRunErr := endBridge(seedCtx, bridgeErr, grace, stopBridge)
 	if !joined {
-		warnLive(runtime.messages, runtime.warnings, runtime.languageOf(sess), msgWarnSeedBridgeUnjoined, map[string]any{graceParam: grace.String()})
+		warnLive(runtime.messages, runtime.warnings, runtime.languageOf(sess), clitext.WarnSeedBridgeUnjoined, map[string]any{clitext.ParamGrace: grace.String()})
 		go closeWhenBridgeEnds(bridgeErr, owned)
 		if replyErr != nil {
 			return "", replyErr
@@ -230,11 +230,11 @@ func seedReplyError(replyErr, bridgeRunErr error) error {
 	return nil
 }
 
-func awaitOneShotWrites(messages *hostMessages, persists *persistWrites, warnings io.Writer, lang languageSource) {
+func awaitOneShotWrites(messages *clitext.Messages, persists *persistWrites, warnings io.Writer, lang languageSource) {
 	select {
 	case <-persists.group.settled():
 	case <-time.After(persists.grace):
-		warnLive(messages, warnings, lang, msgWarnPersistOverrun, map[string]any{graceParam: persists.grace.String()})
+		warnLive(messages, warnings, lang, clitext.WarnPersistOverrun, map[string]any{clitext.ParamGrace: persists.grace.String()})
 	}
 }
 
@@ -250,7 +250,7 @@ func attachOneShotTaps(driver *sessionDriver, sess state.Session, runtime oneSho
 	if runtime.record != nil {
 		driver.sink.Transcript = func(entry state.TranscriptEntry) error {
 			var err error
-			gate.admit(msgSeedLateTranscript, func() { err = runtime.record(sess.Name, entry) })
+			gate.admit(clitext.SeedLateTranscript, func() { err = runtime.record(sess.Name, entry) })
 			return err
 		}
 	}
@@ -260,17 +260,17 @@ func attachOneShotTaps(driver *sessionDriver, sess state.Session, runtime oneSho
 				runtime.publish(sess.Name, event)
 				return
 			}
-			gate.admit(msgSeedLateEvent, func() { runtime.publish(sess.Name, event) })
+			gate.admit(clitext.SeedLateEvent, func() { runtime.publish(sess.Name, event) })
 		}
 	}
 	if runtime.recordUsage != nil {
 		driver.sink.Usage = func(turnCtx context.Context, records []usage.Record) {
-			gate.admit(msgSeedLateUsage, func() { runtime.recordUsage(turnCtx, sess, records) })
+			gate.admit(clitext.SeedLateUsage, func() { runtime.recordUsage(turnCtx, sess, records) })
 		}
 	}
 	if runtime.resume != nil {
 		driver.sink.Resume = func(token string) {
-			gate.admit(msgSeedLateResume, func() { runtime.resume(sess.Name, token) })
+			gate.admit(clitext.SeedLateResume, func() { runtime.resume(sess.Name, token) })
 		}
 	}
 	return gate
@@ -356,7 +356,7 @@ func cadenceConsolidatedTheOneShot(every int) bool {
 	return every > 0 && oneShotTurns%every == 0
 }
 
-func consolidateOneShot(ctx context.Context, orch contracts.Orchestrator, gate *seedGate, sess state.Session, messages *hostMessages, warn io.Writer, lang languageSource) {
+func consolidateOneShot(ctx context.Context, orch contracts.Orchestrator, gate *seedGate, sess state.Session, messages *clitext.Messages, warn io.Writer, lang languageSource) {
 	if orch == nil || cadenceConsolidatedTheOneShot(sess.ConsolidateEvery) {
 		return
 	}
@@ -366,6 +366,6 @@ func consolidateOneShot(ctx context.Context, orch contracts.Orchestrator, gate *
 	err := orch.Consolidate(consCtx)
 	consCancel()
 	if err != nil {
-		warnTo(messages, warn, lang(), msgSeedConsolidate, map[string]any{nameParam: sess.Name, "Elapsed": time.Since(started).Round(time.Millisecond).String(), detailParam: err})
+		warnToCaused(messages, warn, lang(), err, clitext.SeedConsolidate, map[string]any{clitext.ParamName: sess.Name, "Elapsed": time.Since(started).Round(time.Millisecond).String()})
 	}
 }

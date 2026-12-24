@@ -43,7 +43,7 @@ func deviceRigWithPendingApproval(t *testing.T) (deviceRig, chan approvalVerdict
 	approvals.m["abc"] = &pendingApproval{id: "abc", req: approval.Request{Tool: "Bash", Subject: "ls"}, answer: answer, deadline: time.Now().Add(time.Hour)}
 	rig.hub.approvals = approvals
 	lang := fixedLanguage(i18n.English)
-	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), lang, io.Discard, nil, nil, approvals, nil, nil, nil); err != nil {
+	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), lang, io.Discard, rig.st, nil, approvals, nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
 		t.Fatal(err)
 	}
 	return rig, answer

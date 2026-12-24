@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -185,7 +186,36 @@ func (s SSH) Copy(ctx context.Context, src, dst string) *exec.Cmd {
 	args = append(args, algorithms...)
 	args = append(args, s.hostKeyPolicy(ctx)...)
 	args = append(args, s.multiplex()...)
-	return s.command(ctx, "scp", append(args, "--", src, s.Target+":"+dst)...)
+	portArgs, endpoint, err := scpEndpoint(s.Target)
+	if err != nil {
+		return refused(ctx, err)
+	}
+	args = append(args, portArgs...)
+	return s.command(ctx, "scp", append(args, "--", src, endpoint+":"+dst)...)
+}
+
+func scpEndpoint(target string) ([]string, string, error) {
+	if !strings.HasPrefix(target, "ssh://") {
+		return nil, target, nil
+	}
+	parsed, err := url.Parse(target)
+	if err != nil {
+		return nil, "", fmt.Errorf("ssh target %q: %w", target, err)
+	}
+	host := parsed.Hostname()
+	if host == "" {
+		return nil, "", ErrEmptyTarget
+	}
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	if parsed.User != nil {
+		host = parsed.User.Username() + "@" + host
+	}
+	if port := parsed.Port(); port != "" {
+		return []string{"-P", port}, host, nil
+	}
+	return nil, host, nil
 }
 
 func script(dir string, argv []string) string {

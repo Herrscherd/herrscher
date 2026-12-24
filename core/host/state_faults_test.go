@@ -17,7 +17,7 @@ import (
 )
 
 func faultSources() map[string]string {
-	return map[string]string{"state": "../internal/state/*.go", "mcp": "../internal/mcp/record.go"}
+	return map[string]string{"state": "../internal/state/*.go", "mcp": "../internal/mcp/record.go", "connection": "../internal/connection/*.go"}
 }
 
 func TestEveryExportedStoreSentinelHasItsTranslation(t *testing.T) {
@@ -91,7 +91,7 @@ func stateErrSpecNames(gen *ast.GenDecl) []string {
 	var names []string
 	for _, spec := range gen.Specs {
 		valueSpec, isValue := spec.(*ast.ValueSpec)
-		if !isValue {
+		if !isValue || carriesItsTranslation(valueSpec) {
 			continue
 		}
 		for _, name := range valueSpec.Names {
@@ -101,6 +101,14 @@ func stateErrSpecNames(gen *ast.GenDecl) []string {
 		}
 	}
 	return names
+}
+
+func carriesItsTranslation(spec *ast.ValueSpec) bool {
+	if len(spec.Values) == 0 {
+		return false
+	}
+	call, isCall := spec.Values[0].(*ast.CallExpr)
+	return isCall && types.ExprString(call.Fun) == "localized.NewSentinel"
 }
 
 func tableSentinelNames(t *testing.T) []string {

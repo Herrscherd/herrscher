@@ -83,9 +83,9 @@ func relayTestProxy(t *testing.T, recorder keyproxy.Recorder) *keyproxy.Proxy {
 	return proxy
 }
 
-func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connection, session string) keyproxy.Grant {
+func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connID, session string) keyproxy.Grant {
 	t.Helper()
-	lease, err := relayLease(connection, relayOwner{Session: session, Person: state.LocalPersonID})
+	lease, err := relayLease(connID, relayOwner{Session: session, Person: state.LocalPersonID})
 	if err != nil {
 		t.Fatalf("relayLease: %v", err)
 	}

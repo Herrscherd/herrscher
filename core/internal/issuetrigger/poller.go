@@ -17,8 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
-// MaxSessionsPerRead bounds the sessions one read opens across all the filters of a repository.
-const MaxSessionsPerRead = 3
+const maxSessionsPerRead = 3
 
 const maxSessionName = 64
 
@@ -110,7 +109,7 @@ func (p *Poller) read(ctx context.Context, target Target) error {
 	if err != nil {
 		return fmt.Errorf("issue trigger %s: open forge: %w", target.Repo.String(), err)
 	}
-	remaining := MaxSessionsPerRead
+	remaining := maxSessionsPerRead
 	for _, filter := range target.Filters {
 		if remaining == 0 {
 			break

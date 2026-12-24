@@ -204,8 +204,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		return err
 	}
 	ctx, stopHub := context.WithCancelCause(ctx)
-	var background sync.WaitGroup
-	defer background.Wait()
 	defer stopHub(nil)
 	log := base.With("component", "serve")
 	monitor := health.NewHealth(time.Now())
@@ -378,6 +376,9 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	deps.handler.SetCoordinationReader(coordViewAdapter{c: coord})
 	deps.handler.SetTurnReader(sessions)
 
+	var background sync.WaitGroup
+	defer background.Wait()
+	defer stopHub(nil)
 	issues, err := openIssueIntake(ctx, stopHub, &background, webhook, issuetrigger.Needs{
 		Store:    store,
 		Open:     issueTriggerOpener(deps.connectors),

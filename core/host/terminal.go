@@ -39,44 +39,14 @@ func TerminalKey(path ...string) string {
 	return strings.Join(path, " ")
 }
 
-// TerminalPaths lists every command that only a terminal can run.
-func TerminalPaths() [][]string {
-	return [][]string{
-		{nsAccount, verbList},
-		{nsAccount, verbAdd},
-		{nsAccount, verbRemove},
-		{nsAccount, verbDefault},
-		{nsConnect, verbStatus},
-		{nsConnect, verbLogin},
-		{nsConnect, verbLogout},
-		{nsProxy, verbCommand},
-		{nsProxy, verbEvents},
-		{nsSetup, verbCheck},
-		{nsSetup, verbScreen},
-		{nsSetup, verbRun},
-		{nsPlugin, verbList},
-		{nsPlugin, verbAdd},
-		{nsPlugin, verbRm},
-		{nsPlugin, verbPin},
-		{nsPlugin, verbUnpin},
-	}
-}
-
-// TerminalFamilies names the families whose commands only a terminal can run.
-func TerminalFamilies() []string {
-	var families []string
-	for _, path := range TerminalPaths() {
-		if !slices.Contains(families, path[0]) {
-			families = append(families, path[0])
-		}
-	}
-	return families
-}
-
 // NewTerminalRegistry builds the registry of the terminal families alone. It reads neither the configuration nor the state, so a host that cannot start can still be repaired by its setup.
 func NewTerminalRegistry(cliMessages *clitext.Messages, hostMessages *Messages, runs TerminalRuns, lang i18n.Language) (*cli.Registry, error) {
 	reg := newRegistry(cliMessages)
-	if err := mountTerminalFamilies(reg, runs); err != nil {
+	err := mountTerminalFamilies(reg, runs)
+	if err == nil {
+		err = checkEveryTerminalLeafHasARun(reg, runs)
+	}
+	if err != nil {
 		return nil, localizeHostError(hostMessages.owner, cliMessages, lang, err)
 	}
 	reg.Intercept(nil, func(_ contracts.Facts, next cli.Runner) cli.Runner {
@@ -88,19 +58,21 @@ func NewTerminalRegistry(cliMessages *clitext.Messages, hostMessages *Messages, 
 	return reg, nil
 }
 
-// ValidateTerminalRuns reports each terminal command without a run and each run without a terminal command.
-func ValidateTerminalRuns(runs TerminalRuns) error {
-	declared := make(map[string]bool)
+func checkEveryTerminalLeafHasARun(reg *cli.Registry, runs TerminalRuns) error {
 	var failures []error
-	for _, path := range TerminalPaths() {
-		key := TerminalKey(path...)
-		declared[key] = true
-		if runs[key] == nil {
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		if key := TerminalKey(leaves[index].Path...); runs[key] == nil {
 			failures = append(failures, fmt.Errorf("%w: %s", errTerminalRunMissing, key))
 		}
 	}
+	return errors.Join(failures...)
+}
+
+func checkEveryTerminalRunHasALeaf(reg *cli.Registry, runs TerminalRuns) error {
+	var failures []error
 	for _, key := range slices.Sorted(maps.Keys(runs)) {
-		if !declared[key] {
+		if _, mounted := reg.Index().Mounted(strings.Fields(key)); !mounted {
 			failures = append(failures, fmt.Errorf("%w: %s", errTerminalRunOrphan, key))
 		}
 	}
@@ -119,20 +91,10 @@ func (e *terminalOnlyError) params() clitext.Params {
 	return clitext.Params{clitext.ParamPath: strings.Join(e.path, " ")}
 }
 
-// RefuseTerminal is the run of a terminal command in a process that is not a terminal.
-func RefuseTerminal(path []string) TerminalRun {
+func refuseTerminal(path []string) TerminalRun {
 	return func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, &terminalOnlyError{path: path}
 	}
-}
-
-// RefusedTerminals refuses every terminal command, for a process that is not a terminal.
-func RefusedTerminals() TerminalRuns {
-	runs := make(TerminalRuns)
-	for _, path := range TerminalPaths() {
-		runs[TerminalKey(path...)] = RefuseTerminal(path)
-	}
-	return runs
 }
 
 func terminalOnlyText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
@@ -144,10 +106,9 @@ func terminalOnlyText(cliMessages *clitext.Messages, lang i18n.Language, err err
 }
 
 func terminalLeaf(runs TerminalRuns, path []string, effect contracts.Effect, failures *[]error) contracts.LeafNode {
-	run, ok := runs[TerminalKey(path...)]
-	if !ok || run == nil {
-		*failures = append(*failures, fmt.Errorf("%w: %s", errTerminalRunMissing, TerminalKey(path...)))
-		run = RefuseTerminal(path)
+	run := runs[TerminalKey(path...)]
+	if run == nil {
+		run = refuseTerminal(path)
 	}
 	return contracts.Leaf(cli.TreeName(path[len(path)-1], failures), effect, run).Help(string(clitext.CommandHelpKey(path)))
 }
@@ -181,9 +142,6 @@ func accountFamilyNode(runs TerminalRuns) (contracts.FamilyNode, error) {
 }
 
 func mountTerminalFamilies(reg *cli.Registry, runs TerminalRuns) error {
-	if err := ValidateTerminalRuns(runs); err != nil {
-		return err
-	}
 	account, err := accountFamilyNode(runs)
 	if err != nil {
 		return err
@@ -204,5 +162,9 @@ func mountTerminalFamilies(reg *cli.Registry, runs TerminalRuns) error {
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, account, connectNode, proxyNode, setupNode, pluginNode)
+	err = mountNative(reg, account, connectNode, proxyNode, setupNode, pluginNode)
+	if err != nil {
+		return err
+	}
+	return checkEveryTerminalRunHasALeaf(reg, runs)
 }

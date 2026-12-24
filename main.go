@@ -20,7 +20,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -288,10 +287,8 @@ func runCommand(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 	if connector, ok := terminalConnector(cmd); ok {
 		return runConnector(ctx, layout, messages, hostMessages, connector, args)
 	}
-	if slices.Contains(host.TerminalFamilies(), cmd) {
-		if handled, err := runRootTerminal(ctx, layout, messages, hostMessages, append([]string{cmd}, args...)); handled {
-			return err
-		}
+	if handled, err := runRootTerminal(ctx, layout, messages, hostMessages, append([]string{cmd}, args...)); handled {
+		return err
 	}
 	return runForwarded(ctx, layout, messages, hostMessages, cmd, args)
 }

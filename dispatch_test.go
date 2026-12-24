@@ -113,7 +113,7 @@ func TestHelpFlagsKeepTheirCase(t *testing.T) {
 
 func TestNoConnectorCanTakeAWordTheClientServes(t *testing.T) {
 	reserved := host.ReservedFamilies()
-	served := append(slices.Concat(helpFlags()[2:], host.TerminalFamilies()), "version")
+	served := append(slices.Clone(helpFlags()[2:]), "version")
 	for name := range verbHandlers() {
 		served = append(served, name)
 	}

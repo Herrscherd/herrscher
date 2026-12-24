@@ -206,10 +206,7 @@ func governedLevels() map[string]contracts.Level {
 func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 	reg := realRegistry(t)
 	reads, levels := governedReads(), governedLevels()
-	terminal := make(map[string]bool)
-	for _, path := range TerminalPaths() {
-		terminal[TerminalKey(path...)] = true
-	}
+	terminal := refusedTerminalRuns(t)
 	seen := make(map[string]bool)
 	leaves := reg.Index().Leaves()
 	for index := range leaves {
@@ -219,7 +216,7 @@ func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 		}
 		verb := strings.Join(leaf.Path, " ")
 		seen[verb] = true
-		checkGovernedVerb(t, verb, *leaf, leaf.Self || terminal[verb], reads, levels)
+		checkGovernedVerb(t, verb, *leaf, leaf.Self || terminal[verb] != nil, reads, levels)
 	}
 	checkGovernedTableMounted(t, seen, reads, levels)
 }

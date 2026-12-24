@@ -4167,8 +4167,8 @@
     "other": "aucune source réglée ; lancez d'abord /set source <chemin>"
   },
   {
-    "id": "cli.host.fault.worktree_sessions_read",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree sessions read)",
+    "id": "cli.worktree.sessions_read",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.sessions_read)",
     "other": "worktree : impossible de lire le répertoire des sessions"
   },
   {
@@ -6476,7 +6476,7 @@
     "other": "nom de la branche locale à supprimer"
   },
   {
-    "id": "cli.worktree.delete_branch.unknown",
+    "id": "cli.worktree.branch.unknown",
     "description": "Erreur : la branche n'est pas une branche locale du dépôt",
     "other": "la branche {{.Name}} n'est pas une branche locale du dépôt"
   },
@@ -6501,9 +6501,9 @@
     "other": "la branche par défaut d'origin ne désigne aucun commit, aucune base n'est donc utilisée pour {{.Name}} ; réinitialisez-la avec git remote set-head origin -a"
   },
   {
-    "id": "cli.worktree.delete_branch.bad_name",
-    "description": "Erreur : le nom n'est pas un nom de branche valide, la branche est donc refusée",
-    "other": "la branche {{.Name}} n'est pas un nom de branche valide et ne peut pas être supprimée"
+    "id": "cli.worktree.branch.bad_name",
+    "description": "Erreur : le nom de branche n'est pas valide",
+    "other": "le nom de branche {{.Name}} n'est pas valide"
   },
   {
     "id": "cli.worktree.delete_branch.moved",
@@ -13117,16 +13117,6 @@
     "id": "cli.help.param.forge.repo",
     "description": "Aide du paramètre --repo des commandes forge",
     "other": "le dépôt du projet, quand le projet en porte plusieurs"
-  },
-  {
-    "id": "cli.worktree.attach.unknown",
-    "description": "Erreur : la branche n'est pas une branche locale du dépôt",
-    "other": "la branche {{.Name}} n'est pas une branche locale du dépôt"
-  },
-  {
-    "id": "cli.worktree.attach.bad_name",
-    "description": "Erreur : le nom de branche n'est pas valide",
-    "other": "le nom de branche {{.Name}} n'est pas valide"
   },
   {
     "id": "cli.worktree.prune_merged.unconfirmed",

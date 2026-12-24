@@ -25,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/service"
 )
 
@@ -111,8 +112,13 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	return reg.MountNative(configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
-func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, instID string) error {
-	worktreeNode, err := worktreeFamilyNode(messages, options.languageSource(), hostState, worktrees, instID, operatorLogger(options.Warnings))
+func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer) error {
+	inventory := worktree.NewInventory(worktree.InventoryNeeds{
+		Workspaces: recordedWorkspaces{store: hostState},
+		Checkouts:  worktrees,
+		Log:        operatorLogger(options.Warnings),
+	})
+	worktreeNode, err := worktreecmd.Family(inventory, messages, options.languageSource())
 	if err != nil {
 		return err
 	}
@@ -175,7 +181,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, managerReads...)
-	err = errors.Join(mountTerminalFamilies(reg, daemonTerminalRuns()), mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees, instID))
+	err = errors.Join(mountTerminalFamilies(reg, daemonTerminalRuns()), mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees))
 	if err != nil {
 		return hostDeps{}, err
 	}

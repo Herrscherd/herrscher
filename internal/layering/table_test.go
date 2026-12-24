@@ -5,6 +5,7 @@ type layer int
 const (
 	common layer = iota
 	domain
+	commands
 	storage
 	assembly
 	edge
@@ -17,6 +18,8 @@ func (l layer) String() string {
 		return "common"
 	case domain:
 		return "domain"
+	case commands:
+		return "commands"
 	case storage:
 		return "storage"
 	case assembly:
@@ -47,6 +50,8 @@ func (p placement) mayImport(imported placement) bool {
 		return imported.layer == common
 	case domain:
 		return imported.layer == common || imported == p
+	case commands:
+		return imported.layer == common || imported.layer == domain && imported.context == p.context
 	case storage:
 		return imported.layer == common || imported.layer == domain || imported.layer == storage
 	case assembly:
@@ -145,6 +150,7 @@ func table() []shelf {
 		}},
 		{placement{layer: domain, context: "usage"}, []string{"core/usage"}},
 		{placement{layer: domain, context: "worktree"}, []string{"core/internal/sessiondiff", "core/internal/worktree"}},
+		{placement{layer: commands, context: "worktree"}, []string{"core/internal/worktree/worktreecmd"}},
 		{placement{layer: storage}, []string{
 			"core/internal/state",
 			"core/internal/state/skilllibrary",

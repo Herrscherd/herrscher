@@ -21,13 +21,16 @@ Every production package has one place, declared in `internal/layering/table_tes
 |---|---|---|
 | common | pieces with no domain of their own | common |
 | domain | one bounded context (`worktree`, `mcp`, `device`, ...) and its rules | common, its own context |
+| commands | the commands of one context: they read arguments, ask the domain and render its answer | common, the domain of its context |
 | storage | the state store | common, domain, storage |
 | assembly | `core/host`, which builds the domains and wires them | everything except edge and tooling |
 | edge | the binary and `manage` | everything except tooling |
 | tooling | test support and checkers | everything |
 
 A domain must not import another domain or the store. It declares the port it needs
-in its own words, and the host gives it the implementation.
+in its own words, and the host gives it the implementation. It never imports its
+own commands either: what a command refuses or renders is decided in the domain,
+and only put into words by the command.
 
 `internal/layering` reads the imports of the production files and fails when a
 package breaks its row, has no place, or is placed but no longer exists. The

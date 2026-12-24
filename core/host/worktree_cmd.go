@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 )
 
 // RunWorktree is the machine-facing façade over the worktree manager. It exists
@@ -133,7 +134,7 @@ func parseWorktree(messages *clitext.Messages, sub string, args []string) (contr
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	return cli.ParseLeaf(messages, nsWorktree, sub, node, cli.BareSwitches(args, declaration.flags...))
+	return cli.ParseLeaf(messages, worktreecmd.FamilyName, sub, node, cli.BareSwitches(args, declaration.flags...))
 }
 
 func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMessages *Messages, sub string, input contracts.Input) error {

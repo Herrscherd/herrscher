@@ -1,7 +1,6 @@
 package host
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -60,25 +59,4 @@ func TestSessionChangesRefusesAnInferredBaseWhenOriginHeadIsStale(t *testing.T) 
 
 	_, err := runChanges(t, changesRegistry(t, st), "--name=alpha", "--json")
 	assertBaseStaleRefusal(t, err, "alpha")
-}
-
-func TestWorktreeBranchesRefusesWhenOriginHeadIsStale(t *testing.T) {
-	workspace, st := branchesFixture(t)
-	markOriginHeadStale(t, filepath.Join(workspace, "work"))
-
-	_, err := runBranches(t, branchesRegistry(t, st), "--project=work", "--json")
-	assertBaseStaleRefusal(t, err, "work")
-}
-
-func TestWorktreeDeleteBranchRefusesWhenOriginHeadIsStale(t *testing.T) {
-	workspace, st := branchesFixture(t)
-	repo := filepath.Join(workspace, "work")
-	gitIn(t.Context(), t, repo, "branch", "merged")
-	markOriginHeadStale(t, repo)
-
-	err := deleteBranch(t, deleteBranchRegistry(t, st), "merged")
-	assertBaseStaleRefusal(t, err, "merged")
-	if gitOutput(t, repo, "branch", "--list", "merged") == "" {
-		t.Fatal("branch deleted although its base is stale")
-	}
 }

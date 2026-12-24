@@ -124,7 +124,10 @@ func inspectSkillDir(name, dir string) (skilllibrary.Inspection, error) {
 		return skilllibrary.Inspection{}, err
 	}
 	inspection, err := skilllibrary.Inspect(name, root.FS())
-	return inspection, errors.Join(err, root.Close())
+	if closeErr := root.Close(); err == nil && closeErr != nil {
+		return skilllibrary.Inspection{}, closeErr
+	}
+	return inspection, err
 }
 
 func (v skillLibraryVerbs) importStateAgainstLibrary(actor state.Actor, name, digest string) string {
@@ -146,7 +149,7 @@ func (v skillLibraryVerbs) importStateAgainstLibrary(actor state.Actor, name, di
 	return skillImportDiverged
 }
 
-func (v skillLibraryVerbs) importNamed(ctx context.Context, actor state.Actor, name, from string, input contracts.Input) (result contracts.Result, err error) {
+func (v skillLibraryVerbs) importNamed(ctx context.Context, actor state.Actor, name, from string, input contracts.Input) (contracts.Result, error) {
 	candidate, err := v.importCandidateNamed(name, from)
 	if err != nil {
 		return contracts.Result{}, err
@@ -162,13 +165,20 @@ func (v skillLibraryVerbs) importNamed(ctx context.Context, actor state.Actor, n
 	if err != nil {
 		return contracts.Result{}, v.messages.Failure(i18n.English, err, clitext.HostFaultSkillFromRead, clitext.Params{clitext.ParamName: candidate.Dir})
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
+	result, err := v.createImported(ctx, actor, name, owner, root.FS(), input)
+	if closeErr := root.Close(); err == nil && closeErr != nil {
+		return contracts.Result{}, closeErr
+	}
+	return result, err
+}
+
+func (v skillLibraryVerbs) createImported(ctx context.Context, actor state.Actor, name string, owner skilllibrary.Owner, content fs.FS, input contracts.Input) (contracts.Result, error) {
 	author, err := skilllibrary.NewAuthor(actor.Person)
 	if err != nil {
 		return contracts.Result{}, v.failure(ctx, name, 0, err)
 	}
 	spec := skilllibrary.Spec{Name: name, Owner: owner, Source: skilllibrary.SourceImported}
-	created, notices, err := skillLibraryOf(v.store).Create(ctx, spec, author, root.FS(), input.Get(skillParamNote), skillCreatePermit(v.store, actor))
+	created, notices, err := skillLibraryOf(v.store).Create(ctx, spec, author, content, input.Get(skillParamNote), skillCreatePermit(v.store, actor))
 	if err != nil {
 		return contracts.Result{}, v.failure(ctx, name, 0, err)
 	}

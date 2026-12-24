@@ -38,33 +38,37 @@ func skillImportSnapshot(t *testing.T, dir string) map[string]string {
 		if err != nil {
 			return err
 		}
-		info, err := os.Lstat(path)
-		if err != nil {
-			return err
-		}
 		rel, err := filepath.Rel(dir, path)
 		if err != nil {
 			return err
 		}
-		var payload []byte
-		if info.Mode().IsRegular() {
-			if payload, err = os.ReadFile(path); err != nil {
-				return err
-			}
-		}
-		var target string
-		if info.Mode()&fs.ModeSymlink != 0 {
-			if target, err = os.Readlink(path); err != nil {
-				return err
-			}
-		}
-		out[rel] = info.Mode().String() + "|" + string(payload) + "|" + target
-		return nil
+		out[rel], err = skillImportEntry(path)
+		return err
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return out
+}
+
+func skillImportEntry(path string) (string, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return "", err
+	}
+	var payload []byte
+	if info.Mode().IsRegular() {
+		if payload, err = os.ReadFile(path); err != nil {
+			return "", err
+		}
+	}
+	var target string
+	if info.Mode()&fs.ModeSymlink != 0 {
+		if target, err = os.Readlink(path); err != nil {
+			return "", err
+		}
+	}
+	return info.Mode().String() + "|" + string(payload) + "|" + target, nil
 }
 
 func TestImportCopiesTheBytesAndExecBitsAndLeavesTheSourceAlone(t *testing.T) {
@@ -89,8 +93,8 @@ func TestImportCopiesTheBytesAndExecBitsAndLeavesTheSourceAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := content.Close(); err != nil {
-			t.Error(err)
+		if closeErr := content.Close(); closeErr != nil {
+			t.Error(closeErr)
 		}
 	})
 	for rel, want := range map[string]string{"SKILL.md": skillTestBody("notes", "write things down"), "annex.md": "annex\n", "scripts/run.sh": "echo hi\n"} {

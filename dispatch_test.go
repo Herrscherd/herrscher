@@ -124,15 +124,6 @@ func TestNoConnectorCanTakeAWordTheClientServes(t *testing.T) {
 	}
 }
 
-func TestEveryNativeFamilyIsReservedFromConnectors(t *testing.T) {
-	reserved := host.ReservedFamilies()
-	for _, verb := range mkReg(t).Index().Verbs() {
-		if !verb.Contributed && !slices.Contains(reserved, verb.Path[0]) {
-			t.Errorf("a connector could take the native family of %v", verb.Path)
-		}
-	}
-}
-
 func TestOnlyTheDefaultArmForwards(t *testing.T) {
 	_, defaultForwards := mainSwitches(t)
 	if !defaultForwards {

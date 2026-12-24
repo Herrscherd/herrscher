@@ -28,7 +28,7 @@ func ownedHub(t *testing.T) (*hub, *state.State) {
 	if err := st.AddSessionInSlot(state.Session{Name: "revue", Person: state.LocalPersonID}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := authzHub(t, st, []string{"session", "send"}, []string{"session", "pick"})
+	h := authzHub(t, st, []string{"session", "send"}, []string{"session", "pick"}, []string{"session", "watch"})
 	h.gws = []Deps{{Gateway: contracts.Degrade(&ownerDeclaringGateway{kindGateway: kindGateway{kind: "chat"}, owner: declaredOwner})}}
 	return h, st
 }

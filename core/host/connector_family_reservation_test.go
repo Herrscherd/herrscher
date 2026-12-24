@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"errors"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -182,5 +183,19 @@ func TestTheLocalRegistryMountsEveryVerbOfAHostedConnector(t *testing.T) {
 	}
 	if mounted == 0 {
 		t.Fatal("the hosted connector alpha exposes no verb on the local registry")
+	}
+}
+
+func TestEveryNativeFamilyIsReservedFromConnectors(t *testing.T) {
+	h := lifecycleHub(t, authzState(t, nil, nil), newApprovalTableWithNoMountedLeaf(io.Discard))
+	reserved := ReservedFamilies()
+	verbs := h.reg.Index().Verbs()
+	if len(verbs) == 0 {
+		t.Fatal("the daemon mounts no verb")
+	}
+	for index := range verbs {
+		if path := verbs[index].Path; !slices.Contains(reserved, path[0]) {
+			t.Errorf("a connector could take the native family of %v", path)
+		}
 	}
 }

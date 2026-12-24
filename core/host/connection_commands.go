@@ -19,7 +19,7 @@ type connectionFamily struct {
 	store     *state.State
 	directory *connection.Directory
 	relay     *relayHub
-	sessions  *sessionTable
+	access    *connection.Access
 	secrets   secretSource
 	tokens    connection.Tokens
 }
@@ -51,15 +51,13 @@ func (f connectionFamily) node() (contracts.FamilyNode, error) {
 			Ledger:    f.store,
 			Leases:    f.relay,
 		}),
+		Access:   f.access,
 		Log:      connection.NewLog(rights, relayJournal{relay: f.relay}),
 		Messages: f.messages,
 		Language: f.lang,
 		Secret:   func() (string, error) { return f.secrets.read(f.messages, f.lang()) },
 		Move: func(ctx context.Context, connID, target string) (string, error) {
 			return moveConnection(ctx, f.messages, f.lang(), f.store, f.relay, connID, target)
-		},
-		Request: func(ctx context.Context, connID, access string) (string, error) {
-			return requestConnection(ctx, f.messages, f.lang(), f.store, f.directory, f.sessions, connID, access)
 		},
 	})
 }

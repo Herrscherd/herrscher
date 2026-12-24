@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -28,6 +30,14 @@ func listControlState(t *testing.T) *state.State {
 	return st
 }
 
+type deskAt string
+
+func (d deskAt) SessionOf([]string) string { return string(d) }
+
+func (deskAt) Show(context.Context, *connection.Question) {}
+
+func (deskAt) Close(*connection.Question, connection.Answer) {}
+
 type listControlFixture struct {
 	store     *state.State
 	approvals *approvalTable
@@ -39,12 +49,22 @@ type listControlFixture struct {
 func newListControlFixture(t *testing.T, toolPerson string) listControlFixture {
 	t.Helper()
 	store := listControlState(t)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	now := time.Now()
 	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.m["beta"] = &pendingApproval{id: "beta", session: "beta", req: approval.Request{Tool: "shell", Person: toolPerson}, asked: now, deadline: now.Add(time.Hour)}
-	sessions := accessTestSessions(&now)
-	if !sessions.access.open(&accessQuestion{id: "q-beta", connection: listControlConnection, person: "bob", level: contracts.LevelRead, session: "beta", asked: now, expires: now.Add(time.Hour)}) {
-		t.Fatal("access question not opened")
+	access := connection.NewAccess(connection.AccessNeeds{
+		Messages:  clitext.NewMessages(),
+		Directory: connectionTestCatalog(t).over(store),
+		Rights:    connectionRights(store),
+		Ledger:    store,
+		Leases:    &relayHub{},
+		Desk:      deskAt("beta"),
+		Clock:     time.Now,
+		NewID:     newApprovalID,
+	})
+	if _, err := access.Hold(t.Context(), listControlConnection, "bob", contracts.LevelRead); !errors.Is(err, connection.ErrAsked) {
+		t.Fatalf("hold err = %v, want connection.ErrAsked", err)
 	}
 	tree := cli.NewRegistry(clitext.NewMessages()).Index()
 	return listControlFixture{
@@ -52,7 +72,7 @@ func newListControlFixture(t *testing.T, toolPerson string) listControlFixture {
 		approvals: approvals,
 		sessions:  sessions,
 		tree:      tree,
-		list:      approveListRun(store, approvals, sessions, tree),
+		list:      approveListRun(store, approvals, sessions, access, tree),
 	}
 }
 
@@ -239,7 +259,7 @@ func TestApproveListHidesASameOwnerSessionOutsideTheAgentsSubtree(t *testing.T) 
 	now := time.Now()
 	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	approvals.m["alpha"] = &pendingApproval{id: "alpha", session: "alpha", req: approval.Request{Tool: "shell"}, asked: now, deadline: now.Add(time.Hour)}
-	list := approveListRun(st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
+	list := approveListRun(st, approvals, &sessionTable{}, newAccessRig(t, st).access, cli.NewRegistry(clitext.NewMessages()).Index())
 
 	if seen := listedApprovalSessions(holderCtx(authz.SessionPrincipal("gamma"), authz.Agent()), t, list); containsSession(seen, "alpha") {
 		t.Fatalf("agent of gamma sees %v, want no entry of alpha, a session of the same person outside its subtree", seen)

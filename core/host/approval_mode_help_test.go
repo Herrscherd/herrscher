@@ -68,7 +68,7 @@ func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	if err != nil {
 		t.Fatalf("mountSessionFamily: %v", err)
 	}
-	err = mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil)
+	err = mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil)
 	if err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}

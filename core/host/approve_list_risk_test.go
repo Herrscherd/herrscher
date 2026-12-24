@@ -158,16 +158,14 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, "testbackend:work")
 	zone := time.FixedZone("UTC+2", 2*60*60)
-	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
-	sessions := accessTestSessions(&clock)
+	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, zone)
+	rig := newAccessRigOver(fx.store, fx.catalog)
+	rig.now = clock
 	var tapped []contracts.Event
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), emitTap: func(event contracts.Event) { tapped = append(tapped, event) }}
-	question := &accessQuestion{id: "q1", connection: "testbackend:work", person: "ana", level: accessLevel, session: "s1", asked: clock, expires: clock.Add(accessQuestionTTL).In(zone)}
-	if !sessions.access.open(question) {
-		t.Fatal("the access question was not opened")
-	}
+	question := rig.ask(t, contracts.LevelRead)
 	driver.askAccess(context.Background(), question)
-	gatewayDeadline, ok := gatewayText(tapped, eventwire.EventApproval, question.id)
+	gatewayDeadline, ok := gatewayText(tapped, eventwire.EventApproval, question.ID)
 	if !ok {
 		t.Fatal("the gateway was not sent the access question deadline")
 	}
@@ -175,14 +173,14 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 		t.Fatalf("the gateway deadline %q is not in UTC", gatewayDeadline)
 	}
 
-	pending := accessPendingEntries(WithLocalOperator(context.Background()), fx.store, sessions, clock)
+	pending := accessPending(WithLocalOperator(context.Background()), fx.store, rig.access, clock)
 	listed, err := renderApprovalListing(i18n.English, pending, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	rows := listedApprovalRows(t, listed)
-	if len(rows) != 1 || rows[0].ID != question.id {
-		t.Fatalf("approve list rows = %+v, want the one access question %s", rows, question.id)
+	if len(rows) != 1 || rows[0].ID != question.ID {
+		t.Fatalf("approve list rows = %+v, want the one access question %s", rows, question.ID)
 	}
 	if want := parseGatewayInstant(t, gatewayDeadline); !rows[0].Deadline.Equal(want) {
 		t.Fatalf("approve list deadline = %s, the gateway received %q", rows[0].Deadline, gatewayDeadline)

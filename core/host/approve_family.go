@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -18,27 +19,27 @@ type approveRunner = func(context.Context, contracts.Input) (contracts.Result, e
 
 const approveResource = contracts.Resource(nsApprove)
 
-func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter) error {
-	node, err := approveFamilyNode(messages, lang, warn, hostState, agents, approvals, sessions, hook, reg.Index())
+func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, access *connection.Access, hook hookWriter) error {
+	node, err := approveFamilyNode(messages, lang, warn, hostState, agents, approvals, sessions, access, hook, reg.Index())
 	if err != nil {
 		return err
 	}
 	return reg.MountNative(node)
 }
 
-func approveFamilyNode(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter, tree approval.Tree) (contracts.FamilyNode, error) {
+func approveFamilyNode(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, access *connection.Access, hook hookWriter, tree approval.Tree) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)
 	node := contracts.Family(
 		name(nsApprove), contracts.RoleOperator,
-		contracts.Leaf(name("list"), contracts.EffectRead, approveListRun(hostState, approvals, sessions, tree)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Core(true).AcrossPersons(true),
+		contracts.Leaf(name("list"), contracts.EffectRead, approveListRun(hostState, approvals, sessions, access, tree)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Core(true).AcrossPersons(true),
 		contracts.Leaf(name("granted"), contracts.EffectRead, approveGrantedRun(hostState)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
-		contracts.Leaf(name(verbAllow), contracts.EffectAdmin, approveAllowRun(messages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).HumanDecides(cli.AlwaysHuman).Answers(true).
+		contracts.Leaf(name(verbAllow), contracts.EffectAdmin, approveAllowRun(messages, lang, approvals, access)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).HumanDecides(cli.AlwaysHuman).Answers(true).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).
 			Param(paramSession, clitext.CmdParamApproveAllowSession, false).
 			Param("always", clitext.CmdParamApproveAllowAlways, false),
-		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, approveDenyRun(messages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).Answers(true).
+		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, approveDenyRun(messages, lang, approvals, access)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).Answers(true).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).
 			ValueParam(paramReason, clitext.CmdParamApproveDenyReason, false),
 		contracts.Leaf(name("defaults"), contracts.EffectAdmin, approveDefaultsRun(messages, lang, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).

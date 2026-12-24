@@ -79,7 +79,7 @@ func newApprovalRegistry(t *testing.T, approvalTab *approvalTable, menus *menuRe
 	t.Setenv(TokenVar, sessionTab.issueToken("s1"))
 	sessionTab.register("s1", newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: menus, Reader: menus}}, nil, nil, io.Discard))
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	return reg

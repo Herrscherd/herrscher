@@ -37,7 +37,7 @@ type Ledger interface {
 	ConnectionSubscription(connID string) bool
 }
 
-// Needs is what a directory is built from. Accounts and Keys are read on every listing, so a change shows without a restart.
+// Needs is what a directory is built from. Accounts, Keys and Families are read on every listing, so a change shows without a restart.
 type Needs struct {
 	Messages *clitext.Messages
 	Ledger   Ledger
@@ -45,7 +45,7 @@ type Needs struct {
 	Accounts func() ([]accounts.Profile, error)
 	Keys     func() (*config.KeysConfig, error)
 	PartDir  string
-	Families []string
+	Families func() []string
 }
 
 // Directory lists the connections the daemon can use, and picks the one a session runs on.
@@ -70,7 +70,7 @@ func DeclaredTypes() []string {
 
 // Declarable reports whether a connection of the given type can be declared here.
 func (d *Directory) Declarable(connectionType string) bool {
-	return slices.Contains(DeclaredTypes(), connectionType) || slices.Contains(d.needs.Families, connectionType)
+	return slices.Contains(DeclaredTypes(), connectionType) || slices.Contains(d.needs.Families(), connectionType)
 }
 
 // Entries lists every connection, those found in the stores and those declared by hand, sorted by identifier.
@@ -167,7 +167,7 @@ func (d *Directory) providerEntries() ([]Entry, error) {
 
 func (d *Directory) connectorEntries() ([]Entry, error) {
 	var entries []Entry
-	for _, family := range d.needs.Families {
+	for _, family := range d.needs.Families() {
 		instances, err := connectors.Open(d.needs.PartDir, family).Load()
 		if err != nil {
 			return nil, d.needs.Messages.CausedFailure(i18n.English, err, clitext.ConnectionConnectorsUnreadable, map[string]any{"Family": family})

@@ -134,7 +134,7 @@ func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
 	for _, session := range []string{"alpha", "beta"} {
 		approvals.m[session] = &pendingApproval{id: session, session: session, req: approval.Request{Tool: "shell"}, asked: time.Now(), deadline: time.Now().Add(time.Hour)}
 	}
-	list := approveListRun(st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
+	list := approveListRun(st, approvals, &sessionTable{}, newAccessRig(t, st).access, cli.NewRegistry(clitext.NewMessages()).Index())
 
 	if seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleMember)), t, list); len(seen) != 1 || seen[0] != "alpha" {
 		t.Fatalf("approve list seen by a member of ana = %v, want only alpha, the approval of his own session", seen)

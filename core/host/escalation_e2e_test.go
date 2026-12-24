@@ -77,7 +77,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	} else {
 		sessionTab.register("s1", newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard))
 	}
-	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
+	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); approveErr != nil {
 		t.Fatalf("mountApproveFamily: %v", approveErr)
 	}
 	if err := mountSessionFamily(reg, sessionSendLeaf(testSessionLeafNames(), sessionTab), sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {

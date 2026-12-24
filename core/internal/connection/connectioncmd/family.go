@@ -44,16 +44,16 @@ const (
 
 const resource = contracts.Resource(FamilyName)
 
-// Needs is everything the connection commands are built from. Language is the language of the operator, and Secret asks them for a secret. Move gives a connection to an organisation, and Request asks a manager of the connection for an access: both answer in the words of the operator.
+// Needs is everything the connection commands are built from. Language is the language of the operator, and Secret asks them for a secret. Move gives a connection to an organisation, and answers in the words of the operator.
 type Needs struct {
 	Registry *connection.Registry
 	Sharing  *connection.Sharing
+	Access   *connection.Access
 	Log      *connection.Log
 	Messages *clitext.Messages
 	Language func() i18n.Language
 	Secret   func() (string, error)
 	Move     func(ctx context.Context, connID, target string) (string, error)
-	Request  func(ctx context.Context, connID, access string) (string, error)
 }
 
 type commands struct {

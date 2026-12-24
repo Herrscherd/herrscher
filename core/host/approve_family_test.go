@@ -231,7 +231,8 @@ func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessi
 	t.Helper()
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), nil); err != nil {
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), table, accessOver(t, st, table), nil); err != nil {
 		t.Fatal(err)
 	}
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(operator))

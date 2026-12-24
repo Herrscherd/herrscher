@@ -59,7 +59,7 @@ func createTestProfile(t *testing.T, catalog connectionSources, name string) {
 	}
 }
 
-func connectionTestRegistry(t *testing.T, store *state.State, catalog connectionSources, relay *relayHub, sessions *sessionTable) *cli.Registry {
+func connectionTestRegistry(t *testing.T, store *state.State, catalog connectionSources, relay *relayHub, access *connection.Access) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	family := connectionFamily{
@@ -68,7 +68,7 @@ func connectionTestRegistry(t *testing.T, store *state.State, catalog connection
 		store:     store,
 		directory: catalog.over(store),
 		relay:     relay,
-		sessions:  sessions,
+		access:    access,
 		secrets:   consoleSecrets(),
 		tokens:    storedTokens(),
 	}

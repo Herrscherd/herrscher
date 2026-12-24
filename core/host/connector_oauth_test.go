@@ -238,7 +238,7 @@ func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testi
 
 	catalog := connectionTestCatalog(t)
 	catalog.partDir = rig.partDir
-	catalog.families = []string{"alpha"}
+	catalog.families = func() []string { return []string{"alpha"} }
 	owner, isDefault := "", false
 	for _, row := range connectionRowsOf(t, catalog, rig.store) {
 		if row.ID == "alpha:box" {

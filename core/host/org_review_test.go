@@ -156,8 +156,9 @@ func TestAnExMembersExplicitShareOfAnOrganisationConnectionDoesNotResolve(t *tes
 	if got := connection.Choose(store, reviewAna, "testbackend", live); got != shareTestConnection {
 		t.Fatalf("member's share resolves to %q, want %q", got, shareTestConnection)
 	}
-	if _, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: reviewAna, Shares: newShareLedger(store)}); err != nil {
-		t.Fatalf("member lease: %v", err)
+	standing := connection.NewStanding(store, time.Now)
+	if _, err := standing.Hold(t.Context(), shareTestConnection, reviewAna, contracts.LevelRead); err != nil {
+		t.Fatalf("member hold: %v", err)
 	}
 	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
 		t.Fatal(err)
@@ -165,9 +166,9 @@ func TestAnExMembersExplicitShareOfAnOrganisationConnectionDoesNotResolve(t *tes
 	if got := connection.Choose(store, reviewAna, "testbackend", live); got != "" {
 		t.Fatalf("ex-member's share resolves to %q, want nothing", got)
 	}
-	_, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: reviewAna, Shares: newShareLedger(store)})
-	if !errors.Is(err, errConnectionNotShared) {
-		t.Fatalf("ex-member lease: err = %v, want errConnectionNotShared", err)
+	_, err := standing.Hold(t.Context(), shareTestConnection, reviewAna, contracts.LevelRead)
+	if !errors.Is(err, connection.ErrNotShared) {
+		t.Fatalf("ex-member hold: err = %v, want connection.ErrNotShared", err)
 	}
 }
 

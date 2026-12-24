@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
 func TestEveryApprovalRiskIsAWordTheProtocolCarries(t *testing.T) {
@@ -20,10 +21,10 @@ func TestEveryApprovalRiskIsAWordTheProtocolCarries(t *testing.T) {
 	}
 }
 
-func TestEveryAccessScopeIsAnApprovalOutcomeTheProtocolCarries(t *testing.T) {
-	for _, scope := range accessScopes() {
-		if !slices.Contains(protocol.ApprovalOutcomes(), scope.String()) {
-			t.Fatalf("access scope %q is not an approval_answered outcome: %v", scope, protocol.ApprovalOutcomes())
+func TestEveryAccessAnswerIsAnApprovalOutcomeTheProtocolCarries(t *testing.T) {
+	for _, answer := range connection.Answers() {
+		if !slices.Contains(protocol.ApprovalOutcomes(), answer.String()) {
+			t.Fatalf("access answer %q is not an approval_answered outcome: %v", answer, protocol.ApprovalOutcomes())
 		}
 	}
 }

@@ -15,17 +15,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func approveListRun(hostState *state.State, approvals *approvalTable, sessions *sessionTable, tree approval.Tree) approveRunner {
+func approveListRun(hostState *state.State, approvals *approvalTable, sessions *sessionTable, access *connection.Access, tree approval.Tree) approveRunner {
 	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		pending := slices.DeleteFunc(pendingApprovals(approvals, sessions), func(entry PendingApproval) bool {
 			return !toolApprovalListed(ctx, hostState, approvals, tree, entry)
 		})
-		pending = append(pending, accessEntriesWhere(sessions, time.Now(), func(question *accessQuestion) bool {
-			return accessQuestionListed(ctx, hostState, question)
-		})...)
+		pending = append(pending, accessPending(ctx, hostState, access, time.Now())...)
 		return contracts.DataResult(approvalListing(pending)), nil
 	}
 }
@@ -36,13 +35,6 @@ func toolApprovalListed(ctx context.Context, store *state.State, approvals *appr
 	}
 	request, found := approvals.requestOf(entry.ID)
 	return found && mayAnswer(ctx) && approvalAnswerable(ctx, store, tree, request)
-}
-
-func accessQuestionListed(ctx context.Context, store *state.State, question *accessQuestion) bool {
-	if listedForCaller(ctx, store, question.session) {
-		return true
-	}
-	return store != nil && mayAnswer(ctx) && connectionRights(store).Require(ctx, question.connection) == nil
 }
 
 func mayAnswer(ctx context.Context) bool {
@@ -125,14 +117,14 @@ func riskLevelKey(risk approval.Risk) clitext.Key {
 	return clitext.HostUnknown
 }
 
-func approveAllowRun(messages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
+func approveAllowRun(messages *clitext.Messages, lang languageSource, approvals *approvalTable, access *connection.Access) approveRunner {
 	return func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		approvalID, scope, err := allowOperands(in)
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		if isAccessQuestion(sessions, approvalID) {
-			if err := answerAccessFromApprove(ctx, store, sessions, approvalID, scope); err != nil {
+		if access.Asked(approvalID) {
+			if err := answerAccessFromApprove(ctx, access, approvalID, scope); err != nil {
 				return contracts.Result{}, err
 			}
 			return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
@@ -144,14 +136,14 @@ func approveAllowRun(messages *clitext.Messages, lang languageSource, approvals 
 	}
 }
 
-func approveDenyRun(messages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
+func approveDenyRun(messages *clitext.Messages, lang languageSource, approvals *approvalTable, access *connection.Access) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		approvalID := cli.FirstOperand(input.Get("id"), input.Rest)
 		if approvalID == "" {
 			return contracts.Result{}, errRequestNameMissing
 		}
-		if isAccessQuestion(sessions, approvalID) {
-			if err := answerAccessQuestion(ctx, store, sessions, approvalID, accessDeny); err != nil {
+		if access.Asked(approvalID) {
+			if err := answerAccess(ctx, access, approvalID, connection.AnswerDeny); err != nil {
 				return contracts.Result{}, err
 			}
 			return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
@@ -162,20 +154,4 @@ func approveDenyRun(messages *clitext.Messages, lang languageSource, approvals *
 		}
 		return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
 	}
-}
-
-func isAccessQuestion(sessions *sessionTable, questionID string) bool {
-	if sessions == nil || sessions.access == nil {
-		return false
-	}
-	pending := sessions.access.has(questionID)
-	return pending
-}
-
-func answerAccessFromApprove(ctx context.Context, store *state.State, sessions *sessionTable, questionID string, scope approvalScope) error {
-	answer, err := accessScopeOf(scope)
-	if err != nil {
-		return err
-	}
-	return answerAccessQuestion(ctx, store, sessions, questionID, answer)
 }

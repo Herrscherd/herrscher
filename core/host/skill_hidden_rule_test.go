@@ -87,3 +87,40 @@ func TestLibraryCopyCitedByAnAgentHidesTheLearnedSkillOutsideIt(t *testing.T) {
 		t.Fatalf("session without agent menu = %q, want deploy hidden: the agent set cites it", menu)
 	}
 }
+
+func menuBesideTheLibrary(t *testing.T, st *state.State, installed string) string {
+	t.Helper()
+	engine := skills.NewEngine([]string{installed})
+	hidden, err := SkillsHiddenReader(st.Path(), t.TempDir(), "free")()
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine.SetHidden(hidden)
+	return engine.Menu("", noSkillNotices{})
+}
+
+func TestAMemberTakingAnInstalledNameDoesNotRemoveTheInstalledSkill(t *testing.T) {
+	cases := map[string][]string{
+		"create":  {"skill", "create", "deploy", "--body=" + skillTestBody("deploy", "mine")},
+		"promote": {"skill", "promote", "agents/ana/skills/deploy"},
+	}
+	for verb, args := range cases {
+		t.Run(verb, func(t *testing.T) {
+			st := skillTestStore(t)
+			h := skillTestHub(t, st)
+			skillPromoteMemory(t)
+			installed := t.TempDir()
+			writeHostLearnedSkill(t, installed, "deploy")
+			skillTestMustRun(t, h, skillTestAlice, args...)
+			if menu := menuBesideTheLibrary(t, st, installed); !strings.Contains(menu, "learned deploy") {
+				t.Fatalf("menu after a member's %s = %q, want the installed deploy still there", verb, menu)
+			}
+			if _, err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "deploy"}, true); err != nil {
+				t.Fatal(err)
+			}
+			if menu := menuBesideTheLibrary(t, st, installed); strings.Contains(menu, "learned deploy") {
+				t.Fatalf("menu = %q, want deploy hidden once a set cites the library name", menu)
+			}
+		})
+	}
+}

@@ -1,8 +1,10 @@
 package host
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"maps"
 	"strings"
 	"testing"
@@ -133,10 +135,17 @@ func TestPromoteAnUnreadableMemoryHidesItsCauseFromALinkedPerson(t *testing.T) {
 	h := skillTestHub(t, st)
 	mem := skillPromoteMemory(t)
 	mem.recallErr = errors.New("open /srv/herrscher/memory/ana.db: permission denied")
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 
 	_, err := skillTestRun(t, h, skillTestAlice, "skill", "promote", "agents/ana/skills/deploy")
 	if err == nil || strings.Contains(err.Error(), "/srv") || strings.Contains(err.Error(), "permission denied") {
 		t.Fatalf("linked promote err = %v, want the neutral unknown-key reply without the cause", err)
+	}
+	if got := logs.String(); !strings.Contains(got, "permission denied") || !strings.Contains(got, "agents/ana/skills/deploy") {
+		t.Fatalf("daemon log = %q, want the key and the cause hidden from the linked person", got)
 	}
 	_, err = skillTestRun(t, h, authz.LocalPrincipal, "skill", "promote", "agents/ana/skills/deploy")
 	if err == nil || !strings.Contains(err.Error(), "permission denied") {

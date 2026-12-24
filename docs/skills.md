@@ -294,9 +294,9 @@ without a native loader, such as codex, cursor and antigravity. On those, a libr
 is not active for a session is hidden from it when some set cites its name, even when a copy
 with the same name sits in one of the skill roots. A name that no set cites masks nothing: a
 learned or installed copy with that name keeps loading. Once the last set that cites a name drops
-it with `--off`, the local copy comes back. A backend that loads skills natively (claude) reads its own skill
-directories and receives nothing from the host, so the sets have no effect on it. A skill that
-does not come from the library is not affected by the sets.
+it with `--off`, the local copy comes back. A backend that loads skills natively (claude) reads
+its own skill directories and receives nothing from the host, so the sets have no effect on it.
+A skill that does not come from the library is not affected by the sets.
 
 The condition of an activation is a relative path inside the session directory, cleaned before
 it is kept, with the wildcards of `path.Match` allowed (`docs/*.md`). The skill is active only
@@ -308,8 +308,8 @@ pointing outside never matches.
 The sets and the library are read on every turn, so a change applies from the next turn on.
 When the state or the library directory cannot be read, the set in force stays and a warning is
 logged; when no set has been read yet in the session, the warning says that no activation is in
-force and nothing is hidden. When one record of the library cannot be read, that skill is hidden
-and reported, and the other skills keep working.
+force and nothing is hidden. When one record of the library cannot be read, that skill is
+reported, its name is hidden only if a set cites it, and the other skills keep working.
 
 The agent and the parent of a session are read from the state for each turn, by the session's
 name. A session that is not in the state gets the default set. Deleting or renaming an agent

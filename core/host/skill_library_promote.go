@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -66,6 +67,7 @@ func (v skillLibraryVerbs) promoteFrom(ctx context.Context, mem contracts.Memory
 func (v skillLibraryVerbs) unreadableKey(actor authz.Actor, key string, cause error) error {
 	params := clitext.Params{clitext.ParamKey: key}
 	if !actor.IsLocal() {
+		slog.Default().Warn("the memory gave no entry for the key to promote", "key", key, "err", cause)
 		return v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillKeyUnknown, params)
 	}
 	return v.messages.CausedFailure(i18n.English, cause, clitext.HostFaultSkillKeyUnknown, params)

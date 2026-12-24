@@ -26,13 +26,13 @@ func (c *Counts) Of(key string) (Tally, bool) {
 	return c.Memories[key], c.Counted
 }
 
-// Forget drops the tally of the memory at key, and every recall of it before at that is not added yet.
-func (c *Counts) Forget(key string, at time.Time) {
+// Forget drops the tally of the memory at key, and every recall of it before moment that is not added yet.
+func (c *Counts) Forget(key string, moment time.Time) {
 	delete(c.Memories, key)
 	if c.Forgotten == nil {
 		c.Forgotten = make(map[string]time.Time)
 	}
-	c.Forgotten[key] = at
+	c.Forgotten[key] = moment
 }
 
 func (c *Counts) add(seen pending) {

@@ -87,9 +87,9 @@ func (r *Recalls) Observe(reply contracts.Event) {
 	}
 	r.seen[turn] = true
 	r.pending.turns = lastOf(append(r.pending.turns, turn))
-	at := r.needs.Now()
+	moment := r.needs.Now()
 	for _, key := range keys {
-		r.pending.recalls[key] = lastOf(append(r.pending.recalls[key], at))
+		r.pending.recalls[key] = lastOf(append(r.pending.recalls[key], moment))
 	}
 }
 

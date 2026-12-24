@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	filippo.io/age v1.4.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.5.0
-	github.com/Herrscherd/herrscher-calendar v0.8.0
+	github.com/Herrscherd/herrscher-calendar v0.10.0
 	github.com/Herrscherd/herrscher-claude-backend v0.28.0
 	github.com/Herrscherd/herrscher-codex-backend v0.16.0
 	github.com/Herrscherd/herrscher-contracts v0.129.0
@@ -18,7 +18,7 @@ require (
 	github.com/Herrscherd/herrscher-imagebank v0.1.0
 	github.com/Herrscherd/herrscher-jev-compactor v0.5.1-0.20261211052047-d1f2fecb3a45
 	github.com/Herrscherd/herrscher-llm-extractor v0.4.1-0.20261211052056-f7105cc08094
-	github.com/Herrscherd/herrscher-mail v0.5.0
+	github.com/Herrscherd/herrscher-mail v0.6.0
 	github.com/Herrscherd/herrscher-obsidian-memory v0.8.1-0.20261211052031-6540775e8357
 	github.com/Herrscherd/herrscher-orchestrator v0.12.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.3.0
@@ -44,9 +44,9 @@ require (
 	go.opentelemetry.io/otel/sdk v1.48.0
 	go.opentelemetry.io/otel/trace v1.48.0
 	go.opentelemetry.io/proto/otlp v1.11.1
-	golang.org/x/sys v0.50.0
-	golang.org/x/term v0.48.0
-	golang.org/x/text v0.44.0
+	golang.org/x/sys v0.51.0
+	golang.org/x/term v0.49.0
+	golang.org/x/text v0.45.0
 	golang.org/x/tools v0.53.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
@@ -101,9 +101,9 @@ require (
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
-	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 // indirect

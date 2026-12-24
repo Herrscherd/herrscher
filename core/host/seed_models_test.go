@@ -12,11 +12,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	t.Setenv(envModelsDiscover, "")
-	t.Setenv(EnvRoutePolicy, "")
+	t.Setenv(modelcatalog.EnvRoutePolicy, "")
 	t.Setenv("HERRSCHER_BACKEND", "")
 	model := nativeModel("a-1")
 	served := servingPlugin("alpha", model)
@@ -32,7 +33,7 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	}
 	messages := clitext.NewMessages()
 	sessions := newSessionTable(messages, nil, nil)
-	models := newModelDiscovery(messages, statePath)
+	models := modelDiscoveryAt(messages, statePath)
 	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
 	layout := RuntimeLayout{}
 	reg := sessionLeafRegistry(t, seedLeaf(testLeafNames(t), sessions, store, layout, "", &coordinatorSlot{}, models, ledger))

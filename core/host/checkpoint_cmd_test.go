@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
@@ -414,7 +415,7 @@ func testConversations(home string) conversation.Store {
 	return conversation.Store{Backend: backendfixture.Kind, Home: home}
 }
 
-func addSessionRepoVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, models *ModelDiscovery) error {
+func addSessionRepoVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, models *modelcatalog.Discovery) error {
 	repo, err := sessionRepoCommands(messages, lang, store, "", sessions, models)
 	if err != nil {
 		return err

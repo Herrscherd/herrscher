@@ -19,7 +19,7 @@ type turnSpan struct {
 
 func (d *sessionDriver) openTurnSpan() turnSpan {
 	terms := d.modelNow()
-	return turnSpan{started: time.Now(), provider: genAIProvider(terms.vendor), model: terms.model}
+	return turnSpan{started: time.Now(), provider: genAIProvider(terms.Vendor), model: terms.Model}
 }
 
 func (d *sessionDriver) exportTurn(ctx context.Context, outcome otelexport.Outcome, usage contracts.Event) {

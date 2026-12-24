@@ -1,11 +1,9 @@
-package host
+package modelcatalog
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +12,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -41,19 +38,18 @@ func (v *signingVendor) plugin() contracts.Plugin {
 	}
 }
 
-func signInModels(t *testing.T, cache discoveryCache) *ModelDiscovery {
+func signInModels(t *testing.T, cache snapshot, change ...func(*Needs)) *Discovery {
 	t.Helper()
 	t.Setenv(envModelsDiscover, "")
 	t.Setenv(EnvRoutePolicy, "")
-	t.Setenv("HOME", t.TempDir())
-	models := newModelDiscovery(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
+	models := discoveryIn(t.TempDir(), change...)
 	if err := saveDiscoveryCache(models.messages, models.cachePath(), cache); err != nil {
 		t.Fatal(err)
 	}
 	return models
 }
 
-func savedAlpha(t *testing.T, models *ModelDiscovery) vendorDiscovery {
+func savedAlpha(t *testing.T, models *Discovery) vendorDiscovery {
 	t.Helper()
 	cache, err := loadDiscoveryCache(models.messages, models.cachePath())
 	if err != nil {
@@ -110,7 +106,7 @@ func TestASignedOutAnswerDoesNotEraseANewerSignIn(t *testing.T) {
 	entry := next.Vendors["alpha"]
 	entry.SignedOut = true
 	next.Vendors["alpha"] = entry
-	outcomes := []discoveryOutcome{{Vendor: "alpha", SignedOut: true, remarked: true, Err: contracts.ErrSignedOut}}
+	outcomes := []Outcome{{Vendor: "alpha", SignedOut: true, remarked: true, Err: contracts.ErrSignedOut}}
 	if err := persistRefreshed(t.Context(), models.messages, models.cachePath(), next, outcomes); err != nil {
 		t.Fatal(err)
 	}
@@ -120,12 +116,10 @@ func TestASignedOutAnswerDoesNotEraseANewerSignIn(t *testing.T) {
 }
 
 func TestTheDefaultAccountThenTheNativeLoginThenTheOthersAreAsked(t *testing.T) {
-	alpha := &signingVendor{kind: "alpha"}
-	registerPlugins(t, []contracts.Plugin{alpha.plugin()})
-	logins := loginsOf([]accounts.Profile{
-		{Vendor: "alpha", Name: "first", Dir: "/first"},
-		{Vendor: "alpha", Name: "main", Dir: "/main", Default: true},
-		{Vendor: "alpha", Name: "last", Dir: "/last"},
+	logins := loginsOf([]Account{
+		{Vendor: "alpha", Env: map[string]string{alphaHome: "/first"}},
+		{Vendor: "alpha", Env: map[string]string{alphaHome: "/main"}, Default: true},
+		{Vendor: "alpha", Env: map[string]string{alphaHome: "/last"}},
 	})
 	var homes []string
 	discover := func(signedInAt string) contracts.ModelDiscoverer {
@@ -163,18 +157,14 @@ func TestTheDefaultAccountThenTheNativeLoginThenTheOthersAreAsked(t *testing.T) 
 }
 
 func TestStoredAccountsAreAskedForTheirModels(t *testing.T) {
-	models := signInModels(t, emptyDiscoveryCache())
+	const dir = "/work"
+	models := signInModels(t, emptyDiscoveryCache(), func(needs *Needs) {
+		needs.Accounts = func() ([]Account, error) {
+			return []Account{{Vendor: "alpha", Env: map[string]string{alphaHome: dir}}}, nil
+		}
+	})
 	alpha := &signingVendor{kind: "alpha"}
 	plugin := alpha.plugin()
-	registerPlugins(t, []contracts.Plugin{plugin})
-	store, err := accountStore(models.messages, BackendRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir, err := store.Create("alpha", "work")
-	if err != nil {
-		t.Fatal(err)
-	}
 	plugin.Discover = func(_ context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		if access.Getenv(alphaHome) != dir {
 			return nil, contracts.ErrSignedOut
@@ -190,7 +180,7 @@ func TestStoredAccountsAreAskedForTheirModels(t *testing.T) {
 }
 
 func TestAnUnknownModelAsksTheSignedOutVendorsAgain(t *testing.T) {
-	models := signInModels(t, discoveryCache{Vendors: map[string]vendorDiscovery{
+	models := signInModels(t, snapshot{Vendors: map[string]vendorDiscovery{
 		"alpha": {SignedOut: true},
 		"beta":  {FetchedAt: time.Now(), Models: []cachedModel{{ID: "b-1", Route: "native"}}},
 	}})
@@ -198,19 +188,19 @@ func TestAnUnknownModelAsksTheSignedOutVendorsAgain(t *testing.T) {
 		alpha := &signingVendor{kind: "alpha", err: contracts.ErrSignedOut}
 		beta := &signingVendor{kind: "beta", models: []contracts.ModelSpec{nativeModel("b-1")}}
 		plugins := []contracts.Plugin{alpha.plugin(), beta.plugin()}
-		models.ensureListedFor(t.Context(), plugins, "b-1")
+		models.EnsureListedFor(t.Context(), plugins, "b-1")
 		if alpha.asked != 0 {
 			t.Fatal("a known model asked the signed out vendor")
 		}
-		models.ensureListedFor(t.Context(), plugins, "a-1")
-		models.ensureListedFor(t.Context(), plugins, "a-1")
+		models.EnsureListedFor(t.Context(), plugins, "a-1")
+		models.EnsureListedFor(t.Context(), plugins, "a-1")
 		if alpha.asked != 1 {
 			t.Fatalf("signed out vendor asked %d times in a row, want once", alpha.asked)
 		}
 		time.Sleep(unlistedRetryAfter)
 		alpha.models, alpha.err = []contracts.ModelSpec{nativeModel("a-1")}, nil
-		models.ensureListedFor(t.Context(), plugins, "a-1")
-		if _, err := LookupModel(plugins, contracts.PolicyAll, models.Sources(), "a-1"); err != nil {
+		models.EnsureListedFor(t.Context(), plugins, "a-1")
+		if _, err := Lookup(plugins, contracts.PolicyAll, models.Sources(), "a-1"); err != nil {
 			t.Fatalf("model of the vendor just signed in: %v", err)
 		}
 		if beta.asked != 0 {
@@ -236,42 +226,34 @@ func TestRefreshVendorAsksOnlyThatVendorWhateverItsAge(t *testing.T) {
 	if err != nil || alpha.asked != 1 || beta.asked != 0 {
 		t.Fatalf("err %v, alpha asked %d, beta asked %d, want only alpha", err, alpha.asked, beta.asked)
 	}
-	if got := refreshed.Text(clitext.NewMessages(), i18n.English); !strings.HasPrefix(got, "alpha ") || strings.Contains(got, "\n") {
-		t.Fatalf("text = %q, want one line about alpha", got)
+	if len(refreshed) != 1 || refreshed[0].Vendor != "alpha" || !refreshed[0].Refreshed {
+		t.Fatalf("outcomes = %+v, want alpha refreshed alone", refreshed)
 	}
 	unlisted, err := models.RefreshVendor(t.Context(), plugins, "gamma")
-	if err != nil || unlisted.Text(clitext.NewMessages(), i18n.English) != "" {
-		t.Fatalf("vendor without listing = %+v %v, want nothing to say", unlisted, err)
+	if err != nil || len(unlisted) != 0 {
+		t.Fatalf("vendor without listing = %+v %v, want no outcome", unlisted, err)
 	}
 }
 
 func TestSignedOutVendorsAreNamedWithTheirLoginCommand(t *testing.T) {
 	alpha, beta := &signingVendor{kind: "alpha"}, &signingVendor{kind: "beta"}
 	plugins := []contracts.Plugin{alpha.plugin(), beta.plugin()}
-	sources := Sources{discovered: discoveryCache{Vendors: map[string]vendorDiscovery{
+	sources := Sources{discovered: snapshot{Vendors: map[string]vendorDiscovery{
 		"alpha": {SignedOut: true},
 		"beta":  {Models: []cachedModel{{ID: "b-1", Route: "native"}}},
 	}}}
 	t.Setenv(envModelsDiscover, "")
-	logins := sources.pendingLogins(plugins, contracts.PolicyAll)
-	if !slices.Equal(logins, []pendingLogin{{Vendor: "alpha", Command: "alpha login"}}) {
+	logins := sources.PendingLogins(plugins, contracts.PolicyAll)
+	if !slices.Equal(logins, []PendingLogin{{Vendor: "alpha", Command: "alpha login"}}) {
 		t.Fatalf("logins = %+v, want alpha only", logins)
 	}
-	if got := sources.pendingLogins(plugins, contracts.PolicyGatewayOnly); len(got) != 0 {
+	if got := sources.PendingLogins(plugins, contracts.PolicyGatewayOnly); len(got) != 0 {
 		t.Fatalf("logins under gateway-only = %+v, want none", got)
 	}
-	messages := clitext.NewMessages()
-	want := "alpha        non connecté : lancez `alpha login`, puis `herrscher models refresh`"
-	if got := modelsListText(t, messages, i18n.French, nil, logins); got != want {
-		t.Fatalf("list = %q, want %q", got, want)
-	}
-	if got := modelsRefreshText(messages, i18n.French, []discoveryOutcome{{Vendor: "alpha", Login: "alpha login", SignedOut: true, Err: contracts.ErrSignedOut}}); got != want {
-		t.Fatalf("refresh = %q, want %q", got, want)
-	}
-	_, err := LookupModel(plugins, contracts.PolicyAll, sources, "a-1")
-	unknown, ok := errors.AsType[*unknownModelError](err)
+	_, err := Lookup(plugins, contracts.PolicyAll, sources, "a-1")
+	unknown, ok := errors.AsType[*UnknownModelError](err)
 	if !ok {
-		t.Fatalf("err = %v, want unknownModelError", err)
+		t.Fatalf("err = %v, want UnknownModelError", err)
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		if got := unknown.Phrase(clitext.NewMessages(), lang); !strings.Contains(got, "alpha (`alpha login`)") || strings.Contains(got, "beta") {
@@ -279,7 +261,7 @@ func TestSignedOutVendorsAreNamedWithTheirLoginCommand(t *testing.T) {
 		}
 	}
 	t.Setenv(envModelsDiscover, "beta")
-	if got := sources.pendingLogins(plugins, contracts.PolicyAll); len(got) != 0 {
+	if got := sources.PendingLogins(plugins, contracts.PolicyAll); len(got) != 0 {
 		t.Fatalf("logins of a vendor that is never asked = %+v, want none", got)
 	}
 }
@@ -288,42 +270,16 @@ func TestAVendorWithoutADeclaredLoginIsNeverGivenACommand(t *testing.T) {
 	alpha := &signingVendor{kind: "alpha", err: contracts.ErrSignedOut}
 	undeclared := alpha.plugin()
 	undeclared.Declaration = nil
-	models := signInModels(t, discoveryCache{Vendors: map[string]vendorDiscovery{"alpha": {SignedOut: true}}})
-	sources := Sources{discovered: discoveryCache{Vendors: map[string]vendorDiscovery{"alpha": {SignedOut: true}}}}
-	if got := sources.pendingLogins([]contracts.Plugin{undeclared}, contracts.PolicyAll); len(got) != 0 {
+	models := signInModels(t, snapshot{Vendors: map[string]vendorDiscovery{"alpha": {SignedOut: true}}})
+	sources := Sources{discovered: snapshot{Vendors: map[string]vendorDiscovery{"alpha": {SignedOut: true}}}}
+	if got := sources.PendingLogins([]contracts.Plugin{undeclared}, contracts.PolicyAll); len(got) != 0 {
 		t.Fatalf("logins = %+v, want none", got)
 	}
 	answer, err := models.RefreshVendor(t.Context(), []contracts.Plugin{undeclared}, "alpha")
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "alpha        non connecté : connectez-vous chez ce fournisseur, puis `herrscher models refresh`"
-	if got := answer.Text(clitext.NewMessages(), i18n.French); got != want {
-		t.Fatalf("refresh = %q, want %q", got, want)
-	}
-}
-
-func TestModelsListJSONNamesTheSignedOutVendors(t *testing.T) {
-	cases := map[string]struct {
-		logins []pendingLogin
-		want   string
-	}{
-		"none": {Sources{}.pendingLogins(nil, contracts.PolicyAll), `[]`},
-		"one":  {[]pendingLogin{{Vendor: "alpha", Command: "alpha login"}}, `[{"vendor":"alpha","command":"alpha login"}]`},
-	}
-	for name, test := range cases {
-		t.Run(name, func(t *testing.T) {
-			out, err := modelsListJSON(nil, test.logins)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var got map[string]json.RawMessage
-			if err := json.Unmarshal([]byte(out), &got); err != nil {
-				t.Fatal(err)
-			}
-			if string(got["signedOut"]) != test.want {
-				t.Fatalf("signedOut = %s, want %s", got["signedOut"], test.want)
-			}
-		})
+	if len(answer) != 1 || !answer[0].SignedOut || answer[0].Login != "" {
+		t.Fatalf("outcomes = %+v, want alpha signed out without a command", answer)
 	}
 }

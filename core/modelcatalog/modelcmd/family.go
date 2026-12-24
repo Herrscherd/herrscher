@@ -1,14 +1,16 @@
-package host
+// Package modelcmd declares the commands that list the models and ask the backends for them.
+package modelcmd
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -31,8 +33,8 @@ type modelJSON struct {
 }
 
 type modelsListing struct {
-	entries []CatalogEntry
-	logins  []pendingLogin
+	entries []modelcatalog.Entry
+	logins  []modelcatalog.PendingLogin
 }
 
 func (l modelsListing) MarshalJSON() ([]byte, error) {
@@ -46,15 +48,15 @@ func (l modelsListing) MarshalJSON() ([]byte, error) {
 		}
 		models = append(models, modelJSON{
 			ID: entry.ID, Label: entry.Label, Efforts: efforts,
-			Route: string(entry.Route), InputPrice: entry.rates.input,
-			OutputPrice: entry.rates.output, CacheReadPrice: entry.rates.cacheRead, CacheWritePrice: entry.rates.cacheWrite,
+			Route: string(entry.Route), InputPrice: entry.Rates.Input,
+			OutputPrice: entry.Rates.Output, CacheReadPrice: entry.Rates.CacheRead, CacheWritePrice: entry.Rates.CacheWrite,
 			ContextWindow: entry.ContextWindow, Hidden: entry.Hidden,
 			Vendor: entry.Vendor,
 		})
 	}
 	return json.Marshal(struct {
-		Models    []modelJSON    `json:"models"`
-		SignedOut []pendingLogin `json:"signedOut"`
+		Models    []modelJSON                 `json:"models"`
+		SignedOut []modelcatalog.PendingLogin `json:"signedOut"`
 	}{Models: models, SignedOut: logins})
 }
 
@@ -77,7 +79,8 @@ func (l modelsListing) RenderText(messages *clitext.Messages, lang i18n.Language
 	return strings.TrimRight(builder.String(), "\n"), nil
 }
 
-func modelsRefreshText(messages *clitext.Messages, lang i18n.Language, outcomes []discoveryOutcome) string {
+// RefreshText says how every vendor answered when it was asked for its models.
+func RefreshText(messages *clitext.Messages, lang i18n.Language, outcomes []modelcatalog.Outcome) string {
 	if len(outcomes) == 0 {
 		return messages.For(lang).Text(clitext.HostModelsRefreshNone, nil)
 	}
@@ -96,7 +99,7 @@ func signedOutText(messages *clitext.Messages, lang i18n.Language, command strin
 	return messages.For(lang).Text(clitext.HostModelsSignedOut, clitext.Params{clitext.ParamCommand: command})
 }
 
-func outcomeSummary(messages *clitext.Messages, lang i18n.Language, outcome discoveryOutcome) string {
+func outcomeSummary(messages *clitext.Messages, lang i18n.Language, outcome modelcatalog.Outcome) string {
 	switch {
 	case outcome.Refreshed:
 		return messages.For(lang).Text(clitext.HostModelsDiscovered, clitext.Params{clitext.ParamCount: outcome.Count})
@@ -111,30 +114,11 @@ func outcomeSummary(messages *clitext.Messages, lang i18n.Language, outcome disc
 	}
 }
 
-func listCatalog(all bool, plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) []CatalogEntry {
+func listCatalog(all bool, plugins []contracts.Plugin, policy contracts.RoutePolicy, sources modelcatalog.Sources) []modelcatalog.Entry {
 	if all {
-		return CatalogAll(plugins, policy, sources)
+		return modelcatalog.Known(plugins, policy, sources)
 	}
-	return Catalog(plugins, policy, sources)
-}
-
-func modelDiscoveryFor(messages *clitext.Messages, input contracts.Input) *ModelDiscovery {
-	statePath := input.Get(modelsParamState)
-	if statePath == "" {
-		statePath = DefaultStatePath()
-	}
-	return newModelDiscovery(messages, statePath)
-}
-
-func refreshModels(ctx context.Context, messages *clitext.Messages, lang i18n.Language, plugins []contracts.Plugin, models *ModelDiscovery) (string, error) {
-	if err := models.prices.Refresh(ctx); err != nil {
-		slog.Warn("price list not refreshed", "err", err)
-	}
-	outcomes, err := models.refresh(ctx, plugins, true)
-	if err != nil {
-		return "", err
-	}
-	return modelsRefreshText(messages, lang, outcomes), nil
+	return modelcatalog.Offered(plugins, policy, sources)
 }
 
 const (
@@ -146,26 +130,46 @@ const (
 	modelsResource    = contracts.Resource(modelsFamily)
 )
 
-func modelsFamilyNode(messages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
+// Needs is everything the model commands work with.
+type Needs struct {
+	Messages     *clitext.Messages
+	Lang         func() i18n.Language
+	DiscoveryAt  func(statePath string) *modelcatalog.Discovery
+	RefreshLimit time.Duration
+}
+
+// Family declares the commands that list the models and ask the backends for them.
+func Family(needs Needs) (contracts.FamilyNode, error) {
 	var failures []error
 	node := contracts.Family(
 		cli.TreeName(modelsFamily, &failures), contracts.RoleViewer,
-		contracts.Leaf(cli.TreeName(modelsListName, &failures), contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-			plugins, policy, sources := contracts.Default.Backends(), ResolvePolicy(envx.Getenv), modelDiscoveryFor(messages, input).Sources()
-			entries, logins := listCatalog(input.Bool(modelsParamAll), plugins, policy, sources), sources.pendingLogins(plugins, policy)
-			return contracts.DataResult(modelsListing{entries: entries, logins: logins}), nil
-		}).Core(true).Sessions(contracts.SessionReads).
+		contracts.Leaf(cli.TreeName(modelsListName, &failures), contracts.EffectRead, needs.list).
+			Core(true).Sessions(contracts.SessionReads).
 			ValueParam(modelsParamState, clitext.CmdParamModelsListState, false).
 			Param(modelsParamAll, clitext.CmdParamModelsListAll, false),
-		contracts.Leaf(cli.TreeName(modelsRefreshName, &failures), contracts.EffectWrite, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			ctx, cancel := context.WithTimeout(ctx, modelsRefreshLimit)
-			defer cancel()
-			return cli.Data(refreshModels(ctx, messages, lang(), contracts.Default.Backends(), modelDiscoveryFor(messages, input)))
-		}).Role(contracts.RoleOperator).Access(modelsResource).Bound(modelsRefreshLimit).
+		contracts.Leaf(cli.TreeName(modelsRefreshName, &failures), contracts.EffectWrite, needs.refresh).
+			Role(contracts.RoleOperator).Access(modelsResource).Bound(needs.RefreshLimit).
 			ValueParam(modelsParamState, clitext.CmdParamModelsRefreshState, false),
 	)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)
 	}
 	return node, nil
+}
+
+func (n Needs) list(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	plugins, policy := contracts.Default.Backends(), modelcatalog.ResolvePolicy(envx.Getenv)
+	sources := n.DiscoveryAt(input.Get(modelsParamState)).Sources()
+	entries := listCatalog(input.Bool(modelsParamAll), plugins, policy, sources)
+	return contracts.DataResult(modelsListing{entries: entries, logins: sources.PendingLogins(plugins, policy)}), nil
+}
+
+func (n Needs) refresh(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	ctx, cancel := context.WithTimeout(ctx, n.RefreshLimit)
+	defer cancel()
+	outcomes, err := n.DiscoveryAt(input.Get(modelsParamState)).Refresh(ctx, contracts.Default.Backends())
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return contracts.DataResult(RefreshText(n.Messages, n.Lang(), outcomes)), nil
 }

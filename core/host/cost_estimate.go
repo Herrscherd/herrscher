@@ -3,6 +3,7 @@ package host
 import (
 	"math"
 
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -11,16 +12,12 @@ const (
 	priceUnitPrecision = 1_000_000
 )
 
-type modelRates struct {
-	input, output, cacheRead, cacheWrite float64
-}
-
-func ratesPerUnit(perToken usage.Rates) modelRates {
-	return modelRates{
-		input:      pricePerUnit(perToken.In),
-		output:     pricePerUnit(perToken.Out),
-		cacheRead:  pricePerUnit(perToken.CacheRead),
-		cacheWrite: pricePerUnit(perToken.CacheWrite),
+func ratesPerUnit(perToken usage.Rates) modelcatalog.Rates {
+	return modelcatalog.Rates{
+		Input:      pricePerUnit(perToken.In),
+		Output:     pricePerUnit(perToken.Out),
+		CacheRead:  pricePerUnit(perToken.CacheRead),
+		CacheWrite: pricePerUnit(perToken.CacheWrite),
 	}
 }
 
@@ -32,7 +29,7 @@ type priceableTokens struct {
 	uncachedInput, output, cacheRead, cacheWrite int
 }
 
-func estimateTurnCost(reported float64, tokens priceableTokens, rates modelRates) float64 {
+func estimateTurnCost(reported float64, tokens priceableTokens, rates modelcatalog.Rates) float64 {
 	if reported > 0 {
 		return reported
 	}
@@ -40,10 +37,10 @@ func estimateTurnCost(reported float64, tokens priceableTokens, rates modelRates
 		count int
 		price float64
 	}{
-		{tokens.uncachedInput, rates.input},
-		{tokens.output, rates.output},
-		{tokens.cacheRead, rates.cacheRead},
-		{tokens.cacheWrite, rates.cacheWrite},
+		{tokens.uncachedInput, rates.Input},
+		{tokens.output, rates.Output},
+		{tokens.cacheRead, rates.CacheRead},
+		{tokens.cacheWrite, rates.CacheWrite},
 	}
 	total := 0.0
 	for _, category := range priced {

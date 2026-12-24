@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -102,16 +103,16 @@ type usageSource struct {
 	accounts        accounts.Store
 	transcripts     *usage.TranscriptIndex
 	prices          *usage.PriceSource
-	models          *ModelDiscovery
+	models          *modelcatalog.Discovery
 	mu              sync.Mutex
 	reported        map[string]bool
 	defaultVendor   func() string
 	projectSessions func() []state.Session
 }
 
-func defaultModelVendor(defaultCmd string, models *ModelDiscovery) func() string {
+func defaultModelVendor(defaultCmd string, models *modelcatalog.Discovery) func() string {
 	return func() string {
-		modelID := envx.Getenv(EnvDefaultModel)
+		modelID := envx.Getenv(modelcatalog.EnvDefaultModel)
 		if modelID == "" {
 			return ""
 		}
@@ -134,7 +135,6 @@ func newUsageSource(messages *clitext.Messages, partDir string, log *slog.Logger
 		limits:      newLimitsCache(),
 		accounts:    store,
 		transcripts: &usage.TranscriptIndex{Path: filepath.Join(usageDir(partDir), transcriptIndexFile), Now: time.Now, Log: log},
-		prices:      &usage.PriceSource{Path: filepath.Join(usageDir(partDir), pricesFile), URL: usage.PricesURL, Now: time.Now},
 	}
 }
 
@@ -445,7 +445,7 @@ func newLimitsCache() *usage.LimitsCache {
 	return &usage.LimitsCache{Now: time.Now, Timeout: limitsTimeout(os.Getenv)}
 }
 
-func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefault bool, getenv func(string) string, models *ModelDiscovery) usage.Target {
+func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefault bool, getenv func(string) string, models *modelcatalog.Discovery) usage.Target {
 	return usage.Target{
 		Vendor:  plugin.Manifest.Kind,
 		Account: account,
@@ -464,14 +464,14 @@ func authModeOf(kind string, getenv func(string) string) usage.AuthMode {
 	return usage.AuthSubscription
 }
 
-func limitReader(plugin contracts.Plugin, getenv func(string) string, models *ModelDiscovery) contracts.LimitReader {
+func limitReader(plugin contracts.Plugin, getenv func(string) string, models *modelcatalog.Discovery) contracts.LimitReader {
 	return func(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 		cfg, err := contracts.Resolve(plugin.Manifest.Config, getenv)
 		if err != nil {
 			return contracts.LimitReport{}, err
 		}
 		access.Config = cfg
-		return plugin.Limits(ctx, models.probeAccess(plugin.Manifest.Kind, access))
+		return plugin.Limits(ctx, models.ProbeAccess(contracts.Default.Backends(), plugin.Manifest.Kind, access))
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
 
@@ -95,7 +96,7 @@ func loadGatewayCreds(getenv func(string) string) (contracts.GatewayCreds, error
 	return contracts.NewGatewayCreds(getenv(EnvGatewayURL), getenv(EnvGatewayToken))
 }
 
-func spawnEnvFor(messages *clitext.Messages, entry CatalogEntry, getenv func(string) string) (map[string]string, error) {
+func spawnEnvFor(messages *clitext.Messages, entry modelcatalog.Entry, getenv func(string) string) (map[string]string, error) {
 	if entry.Route != contracts.RouteGateway {
 		return make(map[string]string), nil
 	}

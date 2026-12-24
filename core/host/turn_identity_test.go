@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -233,7 +234,7 @@ func TestPickReplyIsRecordedWithItsTurnID(t *testing.T) {
 	d, _ := identifiedTestDriver(toBridge, fromBridge)
 	recorded := make(chan state.TranscriptEntry, 8)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { recorded <- e; return nil }
-	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
+	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)
@@ -283,7 +284,7 @@ func TestDriverSendsAnEmptyLanguageFrameWhenTheSessionHasNoLanguage(t *testing.T
 	fromBridge := make(chan contracts.Event, 8)
 	d, _ := identifiedTestDriver(toBridge, fromBridge)
 	d.language = func() i18n.Language { return 0 }
-	d.terms = func() modelTerms { return modelTerms{} }
+	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{} }
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)
@@ -304,7 +305,7 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 	fromBridge := make(chan contracts.Event, 8)
 	d, _ := identifiedTestDriver(toBridge, fromBridge)
 	d.language = func() i18n.Language { return i18n.French }
-	d.terms = func() modelTerms { return modelTerms{} }
+	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{} }
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)

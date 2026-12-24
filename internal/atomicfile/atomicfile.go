@@ -512,3 +512,13 @@ func removeIn(root *os.Root, name string) error {
 	}
 	return nil
 }
+
+// ReadIn reads the file name of dir and never follows a link out of dir.
+func ReadIn(dir, name string) ([]byte, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	data, err := root.ReadFile(name)
+	return data, errors.Join(err, root.Close())
+}

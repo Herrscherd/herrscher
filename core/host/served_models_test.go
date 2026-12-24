@@ -1,54 +1,51 @@
 package host
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
+
+const envModelsDiscover = "HERRSCHER_MODELS_DISCOVER"
+
+func nativeModel(id string) contracts.ModelSpec {
+	return contracts.ModelSpec{ID: id, Label: id, Arg: id, Route: contracts.RouteNative}
+}
 
 func servingPlugin(kind string, models ...contracts.ModelSpec) contracts.Plugin {
 	return contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend},
-		Discover: liveAnswer(models...),
+		Discover: func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) { return models, nil },
 	}
 }
 
-func servedCache(t *testing.T, plugins []contracts.Plugin) discoveryCache {
-	t.Helper()
-	cache := emptyDiscoveryCache()
-	for idx := range plugins {
-		if plugins[idx].Discover == nil {
-			continue
-		}
-		models, err := plugins[idx].Discover(t.Context(), contracts.DiscoveryAccess{})
-		if err != nil {
-			t.Fatalf("discover %s: %v", plugins[idx].Manifest.Kind, err)
-		}
-		cache.Vendors[plugins[idx].Manifest.Kind] = vendorDiscovery{FetchedAt: time.Now(), Models: toCached(models)}
+func fakePlugins() []contracts.Plugin {
+	return []contracts.Plugin{
+		servingPlugin("alpha", nativeModel("a-native"), contracts.ModelSpec{ID: "a-gw", Label: "A gateway", Arg: "ag", Route: contracts.RouteGateway}),
+		servingPlugin("beta", nativeModel("b-native")),
 	}
-	return cache
 }
 
-func servedSources(t *testing.T, plugins []contracts.Plugin) Sources {
-	t.Helper()
-	return Sources{discovered: servedCache(t, plugins)}
-}
-
-func listedModels(t *testing.T, plugins []contracts.Plugin) *ModelDiscovery {
+func listedModels(t *testing.T, plugins []contracts.Plugin) *modelcatalog.Discovery {
 	t.Helper()
 	return listedModelsAt(t, filepath.Join(t.TempDir(), "state.json"), plugins)
 }
 
-func listedModelsAt(t *testing.T, statePath string, plugins []contracts.Plugin) *ModelDiscovery {
+func listedModelsAt(t *testing.T, statePath string, plugins []contracts.Plugin) *modelcatalog.Discovery {
 	t.Helper()
-	if err := saveDiscoveryCache(clitext.NewMessages(), discoveryCacheIn(filepath.Dir(statePath)), servedCache(t, plugins)); err != nil {
-		t.Fatalf("save the served models: %v", err)
+	models := modelDiscoveryAt(clitext.NewMessages(), statePath)
+	for idx := range plugins {
+		outcomes, err := models.RefreshVendor(t.Context(), plugins, plugins[idx].Manifest.Kind)
+		if err != nil || len(outcomes) != 1 || !outcomes[0].Refreshed {
+			t.Fatalf("list the models of %s: outcomes = %+v, err = %v", plugins[idx].Manifest.Kind, outcomes, err)
+		}
 	}
-	return newModelDiscovery(clitext.NewMessages(), statePath)
+	return models
 }
 
 func registerPlugins(t *testing.T, plugins []contracts.Plugin) {
@@ -61,12 +58,13 @@ func registerPlugins(t *testing.T, plugins []contracts.Plugin) {
 	}
 }
 
-func writePrices(t *testing.T, models *ModelDiscovery, list string) {
+func writePrices(t *testing.T, statePath, list string) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(models.prices.Path), 0o700); err != nil {
+	path := PriceSourceFor(statePath).Path
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(models.prices.Path, []byte(list), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(list), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

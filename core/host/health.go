@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -44,7 +45,7 @@ type healthInputs struct {
 	connectors    *connectorHost
 	configIgnored []health.ConfigValue
 	probes        *probeCache
-	models        *ModelDiscovery
+	models        *modelcatalog.Discovery
 
 	selfToolsAnswer func(ctx context.Context, socket string) (int, error)
 	interfaces      func() []uiRejection
@@ -256,14 +257,14 @@ func identified(check health.Check, manifest contracts.Manifest) health.Check {
 	return check
 }
 
-func backendProbe(plugin contracts.Plugin, check health.Check, env map[string]string, models *ModelDiscovery) health.Probe {
+func backendProbe(plugin contracts.Plugin, check health.Check, env map[string]string, models *modelcatalog.Discovery) health.Probe {
 	return health.Probe{Check: check, Run: backendRun(plugin, check.Account, env, models)}
 }
 
-func backendRun(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string, models *ModelDiscovery) runFunc {
+func backendRun(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string, models *modelcatalog.Discovery) runFunc {
 	if plugin.Probe != nil {
 		probe := func(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
-			return plugin.Probe(ctx, models.probeAccess(plugin.Manifest.Kind, access))
+			return plugin.Probe(ctx, models.ProbeAccess(contracts.Default.Backends(), plugin.Manifest.Kind, access))
 		}
 		return pluginProbeRun(plugin.Manifest.Config, probe, account, envGetter(env))
 	}
@@ -273,16 +274,7 @@ func backendRun(plugin contracts.Plugin, account contracts.ProfileName, env map[
 }
 
 func envGetter(env map[string]string) func(string) string {
-	return envOver(env, os.Getenv)
-}
-
-func envOver(env map[string]string, fallback func(string) string) func(string) string {
-	return func(name string) string {
-		if value, ok := env[name]; ok {
-			return value
-		}
-		return fallback(name)
-	}
+	return envx.Over(env, os.Getenv)
 }
 
 func closedEnvGetter(env map[string]string) func(string) string {

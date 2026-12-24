@@ -33,6 +33,7 @@ const (
 	HostFaultSkillRefused         = "cli.host.fault.skill_refused"
 	HostFaultSkillContent         = "cli.host.fault.skill_content_choice"
 	HostFaultSkillFromLocal       = "cli.host.fault.skill_from_local"
+	HostFaultSkillFromSession     = "cli.host.fault.skill_from_session"
 	HostFaultSkillFromRead        = "cli.host.fault.skill_from_read"
 	HostFaultSkillNameMissing     = "cli.host.fault.skill_name_missing"
 	HostFaultSkillNameInvalid     = "cli.host.fault.skill_name_invalid"
@@ -80,6 +81,7 @@ func skillLibraryKeys() map[Key][]string {
 		HostFaultSkillRefused:         {ParamName},
 		HostFaultSkillContent:         nil,
 		HostFaultSkillFromLocal:       nil,
+		HostFaultSkillFromSession:     nil,
 		HostFaultSkillFromRead:        {ParamName},
 		HostFaultSkillNameMissing:     nil,
 		HostFaultSkillNameInvalid:     nil,

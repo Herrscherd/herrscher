@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
@@ -83,8 +84,15 @@ func TestASessionCannotAcceptOrRefuseAProposal(t *testing.T) {
 	if _, err := skillTestRunCtx(session, t, h, "skill", "refuse", "notes", "1"); err == nil {
 		t.Fatal("a session refused a proposal")
 	}
-	if got := skillTestMustRun(t, h, skillTestAlice, "skill", "proposal", "notes", "1"); !strings.Contains(got, "open") {
-		t.Fatalf("proposal after refused decisions = %q, want it still open", got)
+	if got := skillTestMustRun(t, h, skillTestAlice, "skill", "show", "notes"); !strings.Contains(got, "version 1") {
+		t.Fatalf("show after refused session decisions = %q, want version 1 still current", got)
+	}
+	encoded, err := skillTestJSONRun(principalCtx(t, skillTestAlice), t, h, "skill", "proposal", "notes", "1", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(encoded, `"status":"open"`) {
+		t.Fatalf("proposal after refused session decisions = %s, want status open", encoded)
 	}
 }
 
@@ -98,11 +106,14 @@ func TestTheOwnerAcceptsAProposalAndADecidedOneCannotBeDecidedAgain(t *testing.T
 	if !strings.Contains(text, "version 2") || !strings.Contains(text, "two") {
 		t.Fatalf("show after accept = %q, want version 2 with the proposed body", text)
 	}
-	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "accept", "notes", "1"); err == nil {
-		t.Fatal("a decided proposal was accepted again")
+	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "accept", "notes", "1"); err == nil || !strings.Contains(err.Error(), "is no longer open") {
+		t.Fatalf("accept of a decided proposal = %v, want the no-longer-open message", err)
 	}
-	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "refuse", "notes", "1"); err == nil {
-		t.Fatal("a decided proposal was refused")
+	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "refuse", "notes", "1"); err == nil || !strings.Contains(err.Error(), "is no longer open") {
+		t.Fatalf("refuse of a decided proposal = %v, want the no-longer-open message", err)
+	}
+	if got := skillTestMustRun(t, h, skillTestAlice, "skill", "show", "notes"); !strings.Contains(got, "version 2") || strings.Contains(got, "version 3") {
+		t.Fatalf("show after the rejected second decisions = %q, want version 2 only", got)
 	}
 }
 
@@ -195,8 +206,79 @@ func TestAProposalNumberMustBeAPositiveInteger(t *testing.T) {
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
 	for _, id := range []string{"abc", "0", "-1"} {
-		if _, err := skillTestRun(t, h, skillTestAlice, "skill", "proposal", "notes", id); err == nil {
-			t.Fatalf("proposal %q was accepted as a number", id)
+		_, err := skillTestRun(t, h, skillTestAlice, "skill", "proposal", "notes", id)
+		if err == nil || !strings.Contains(err.Error(), id+" is not a proposal number") {
+			t.Fatalf("proposal %q = %v, want the not-a-proposal-number message", id, err)
 		}
+		_, err = skillTestRun(t, h, skillTestAlice, "skill", "accept", "notes", id)
+		if err == nil || !strings.Contains(err.Error(), id+" is not a proposal number") {
+			t.Fatalf("accept %q = %v, want the not-a-proposal-number message", id, err)
+		}
+	}
+	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "proposal", "notes", "9"); err == nil || !strings.Contains(err.Error(), "no proposal 9 on notes") {
+		t.Fatalf("unknown number = %v, want the no-proposal message", err)
+	}
+}
+
+func TestASessionOfTheLocalOperatorCannotProposeFromADisk(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "lead", Person: skillTestAliceOwner}, {Name: "ops", Person: authz.LocalPersonID}}, map[string]string{skillTestAlice: "member"})
+	h := skillTestHub(t, st)
+	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
+	folder := t.TempDir()
+	_, err := skillTestRunCtx(skillTestSessionCtx(t, "ops"), t, h, "skill", "propose", "notes", "--from="+folder)
+	want := "--from reads the daemon's disk: a session cannot use it, give the content with --body"
+	if err == nil || err.Error() != want {
+		t.Fatalf("session propose --from = %v, want %q", err, want)
+	}
+	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "proposal", "notes", "1"); err == nil {
+		t.Fatal("the refused session proposal was recorded")
+	}
+}
+
+func TestAnUnreadableProposalNeverFailsTheListAndOnlyTheOperatorSeesIt(t *testing.T) {
+	st := authzState(t, []state.Session{{Name: "lead", Person: skillTestAliceOwner}, {Name: "ops", Person: authz.LocalPersonID}}, map[string]string{skillTestAlice: "member"})
+	h := skillTestHub(t, st)
+	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
+	skillTestMustRun(t, h, skillTestAlice, "skill", "propose", "notes", "--body="+skillTestBody("notes", "two"))
+	if err := os.MkdirAll(filepath.Join(skillLibraryRoot(st.Path()), "notes", "proposals", "7"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	member, err := skillTestJSONRun(principalCtx(t, skillTestAlice), t, h, "skill", "proposals", "--json")
+	if err != nil {
+		t.Fatalf("list with an unreadable proposal: %v", err)
+	}
+	if !strings.Contains(member, `"skill":"notes"`) || strings.Contains(member, `"id":7`) {
+		t.Fatalf("member list = %s, want the open proposal and no unreadable entry", member)
+	}
+	operator, err := skillTestJSONRun(skillTestSessionCtx(t, "ops"), t, h, "skill", "proposals", "--json")
+	if err != nil {
+		t.Fatalf("operator list: %v", err)
+	}
+	if !strings.Contains(operator, `"skill":"notes","id":7`) {
+		t.Fatalf("operator list = %s, want the unreadable proposal 7 named", operator)
+	}
+}
+
+func TestAProjectReaderProposesButCannotAcceptOrRefuse(t *testing.T) {
+	st := skillTestStore(t)
+	skillTestProject(t, st, "atlas", map[string]projects.Role{skillTestAliceOwner: projects.RoleWrite, skillTestBobOwner: projects.RoleRead})
+	h := skillTestHub(t, st)
+	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--owner", "project:atlas", "--body="+skillTestBody("notes", "one"))
+	skillTestMustRun(t, h, skillTestBob, "skill", "propose", "notes", "--body="+skillTestBody("notes", "two"))
+	if _, err := skillTestRun(t, h, skillTestBob, "skill", "accept", "notes", "1"); err == nil {
+		t.Fatal("a project reader accepted a proposal")
+	}
+	if _, err := skillTestRun(t, h, skillTestBob, "skill", "refuse", "notes", "1"); err == nil {
+		t.Fatal("a project reader refused a proposal")
+	}
+	if got := skillTestMustRun(t, h, skillTestAlice, "skill", "show", "notes"); !strings.Contains(got, "version 1") || strings.Contains(got, "two") {
+		t.Fatalf("show after a reader's decisions = %q, want version 1 unchanged", got)
+	}
+	encoded, err := skillTestJSONRun(principalCtx(t, skillTestBob), t, h, "skill", "proposal", "notes", "1", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(encoded, `"status":"open"`) {
+		t.Fatalf("proposal after a reader's decisions = %s, want status open", encoded)
 	}
 }

@@ -15398,6 +15398,11 @@
     "other": "--from lit le disque du démon : seul l'opérateur local peut l'utiliser"
   },
   {
+    "id": "cli.host.fault.skill_from_session",
+    "description": "cli.host.fault.skill_from_session",
+    "other": "--from lit le disque du démon : une session ne peut pas l'utiliser, donne le contenu avec --body"
+  },
+  {
     "id": "cli.host.fault.skill_from_read",
     "description": "cli.host.fault.skill_from_read",
     "other": "dossier {{.Name}} illisible"
@@ -15468,6 +15473,11 @@
     "other": "refuser une proposition : la skill ne change pas"
   },
   {
+    "id": "cli.help.param.skill.file",
+    "description": "cli.help.param.skill.file",
+    "other": "le fichier de la proposition à lire en entier, chemin dans le skill"
+  },
+  {
     "id": "cli.help.param.skill.reason",
     "description": "cli.help.param.skill.reason",
     "other": "pourquoi la proposition est refusée"
@@ -15518,9 +15528,69 @@
     "other": "la différence est trop longue et a été coupée"
   },
   {
+    "id": "cli.host.skill_lib.file_added",
+    "description": "cli.host.skill_lib.file_added",
+    "other": "ajouté : {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_removed",
+    "description": "cli.host.skill_lib.file_removed",
+    "other": "supprimé : {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_modified",
+    "description": "cli.host.skill_lib.file_modified",
+    "other": "modifié : {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_binary",
+    "description": "cli.host.skill_lib.file_binary",
+    "other": "fichier binaire {{.File}} : {{.Before}} octets avant, {{.After}} après, contenu non affiché"
+  },
+  {
+    "id": "cli.host.skill_lib.file_binary_only",
+    "description": "cli.host.skill_lib.file_binary_only",
+    "other": "fichier binaire {{.File}}, {{.Bytes}} octets, non affiché en texte"
+  },
+  {
+    "id": "cli.host.skill_lib.file_exec_on",
+    "description": "cli.host.skill_lib.file_exec_on",
+    "other": "{{.File}} devient exécutable"
+  },
+  {
+    "id": "cli.host.skill_lib.file_exec_off",
+    "description": "cli.host.skill_lib.file_exec_off",
+    "other": "{{.File}} n'est plus exécutable"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_cut",
+    "description": "cli.host.skill_lib.proposal_cut",
+    "other": "[lignes inchangées omises]"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_decision",
+    "description": "cli.host.skill_lib.proposal_decision",
+    "other": "{{.Status}} par {{.Author}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_reason",
+    "description": "cli.host.skill_lib.proposal_reason",
+    "other": "motif : {{.Reason}}"
+  },
+  {
     "id": "cli.host.skill_lib.proposal_unreadable",
     "description": "cli.host.skill_lib.proposal_unreadable",
-    "other": "une proposition illisible sur {{.Name}}"
+    "other": "une proposition de {{.Name}} est illisible (numéro {{.ID}})"
+  },
+  {
+    "id": "cli.host.skill_lib.skill_unreadable",
+    "description": "cli.host.skill_lib.skill_unreadable",
+    "other": "les propositions de {{.Name}} sont illisibles"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_file",
+    "description": "cli.host.fault.skill_proposal_file",
+    "other": "la proposition {{.ID}} de {{.Name}} n'a pas le fichier {{.File}}"
   },
   {
     "id": "cli.host.fault.skill_proposal_unknown",

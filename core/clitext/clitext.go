@@ -341,6 +341,8 @@ const (
 	ParamTransport   = "Transport"
 	ParamTools       = "Tools"
 	ParamBytes       = "Bytes"
+	ParamBefore      = "Before"
+	ParamAfter       = "After"
 	ParamPermission  = "Permission"
 	ParamChannel     = "Channel"
 	ParamBanner      = "Banner"

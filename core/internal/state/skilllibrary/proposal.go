@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"time"
@@ -110,6 +111,21 @@ func proposalContentDir(name string, proposalID int) string {
 	return path.Join(proposalPath(name, proposalID), contentDir)
 }
 
+// UnreadableProposalError reports a proposal of a skill whose directory cannot be read as a proposal.
+type UnreadableProposalError struct {
+	Skill string
+	ID    int
+	Err   error
+}
+
+func (e *UnreadableProposalError) Error() string {
+	return fmt.Sprintf("%s proposal %d: %v", e.Skill, e.ID, e.Err)
+}
+
+func (e *UnreadableProposalError) Unwrap() error {
+	return e.Err
+}
+
 func loadProposal(root *os.Root, name string, proposalID int) (Proposal, error) {
 	payload, err := root.ReadFile(path.Join(proposalPath(name, proposalID), proposalRecordFile))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -128,12 +144,12 @@ func loadProposal(root *os.Root, name string, proposalID int) (Proposal, error) 
 	return prop, nil
 }
 
-func writeProposal(root *os.Root, name string, prop Proposal) error {
+func writeProposalRecord(root *os.Root, dir string, prop Proposal) error {
 	payload, err := json.MarshalIndent(prop, "", "  ")
 	if err != nil {
 		return err
 	}
-	return atomicfile.WriteIn(root, path.Join(proposalPath(name, prop.ID), proposalRecordFile), append(payload, '\n'), fileMode)
+	return atomicfile.WriteIn(root, path.Join(dir, proposalRecordFile), append(payload, '\n'), fileMode)
 }
 
 func proposalIDs(root *os.Root, name string) ([]int, error) {
@@ -176,7 +192,7 @@ func readProposals(root *os.Root, name string) ([]Proposal, []error) {
 	for _, proposalID := range ids {
 		prop, loadErr := loadProposal(root, name, proposalID)
 		if loadErr != nil {
-			unreadable = append(unreadable, loadErr)
+			unreadable = append(unreadable, &UnreadableProposalError{Skill: name, ID: proposalID, Err: loadErr})
 			continue
 		}
 		found = append(found, prop)
@@ -234,11 +250,8 @@ func (l *Library) proposeChange(ctx context.Context, name string, author Author,
 		if err != nil {
 			return err
 		}
-		if refusal := permit.allow(rec.skill()); refusal != nil {
+		if refusal := checkProposable(rec, name, permit); refusal != nil {
 			return refusal
-		}
-		if rec.Source == SourcePlugin {
-			return fmt.Errorf("%s: %w", name, ErrReadOnly)
 		}
 		existing, _ := readProposals(root, name)
 		if err = checkProposalLimits(existing, author); err != nil {
@@ -248,20 +261,46 @@ func (l *Library) proposeChange(ctx context.Context, name string, author Author,
 		if err != nil {
 			return err
 		}
-		current := rec.current()
-		ins, err := writeContent(ctx, root, proposalsOf(name), proposalContentDir(name, proposalID), content, name, func(ins inspection) error {
-			if ins.digest == current.Digest {
-				return ErrSameContent
-			}
-			return nil
-		})
+		scratch, cleanup, err := atomicfile.MakeScratchInContext(ctx, root, proposalsOf(name), scratchPrefix)
 		if err != nil {
 			return err
 		}
-		out.proposal = Proposal{ID: proposalID, Base: current.Number, Author: author, At: l.now().UTC(), Digest: ins.digest, Note: note, Origin: origin, Status: StatusOpen}
+		defer cleanup()
+		dir := path.Join(proposalsOf(name), filepath.Base(scratch))
+		ins, err := stageProposal(root, dir, name, content, rec.current())
+		if err != nil {
+			return err
+		}
+		out.proposal = Proposal{ID: proposalID, Base: rec.current().Number, Author: author, At: l.now().UTC(), Digest: ins.digest, Note: note, Origin: origin, Status: StatusOpen}
 		out.notices = ins.notices
-		return writeProposal(root, name, out.proposal)
+		return commitProposal(root, dir, name, proposalID, out.proposal)
 	}
+}
+
+func checkProposable(rec record, name string, permit Permit) error {
+	if refusal := permit.allow(rec.skill()); refusal != nil {
+		return refusal
+	}
+	if rec.Source == SourcePlugin {
+		return fmt.Errorf("%s: %w", name, ErrReadOnly)
+	}
+	return nil
+}
+
+func stageProposal(root *os.Root, dir, name string, content fs.FS, current Version) (inspection, error) {
+	return stageVersionDir(root, dir, name, content, func(ins inspection) error {
+		if ins.digest == current.Digest {
+			return ErrSameContent
+		}
+		return nil
+	})
+}
+
+func commitProposal(root *os.Root, dir, name string, proposalID int, prop Proposal) error {
+	if err := writeProposalRecord(root, dir, prop); err != nil {
+		return err
+	}
+	return root.Rename(dir, proposalPath(name, proposalID))
 }
 
 // Proposals returns the readable proposals of the skill sorted by id, and joins a CorruptError for each unreadable one.
@@ -428,7 +467,7 @@ func (l *Library) recordAcceptance(root *os.Root, rec record, prop Proposal, acc
 		return Skill{}, err
 	}
 	prop.Status, prop.Decider, prop.DecidedAt, prop.Version = StatusAccepted, &accepter, decidedAt, number
-	if err := writeProposal(root, rec.Name, prop); err != nil {
+	if err := writeProposalRecord(root, proposalPath(rec.Name, prop.ID), prop); err != nil {
 		return Skill{}, err
 	}
 	return rec.skill(), nil
@@ -463,7 +502,7 @@ func (l *Library) refuseChange(name string, proposalID int, refuser Author, reas
 			return err
 		}
 		prop.Status, prop.Decider, prop.DecidedAt, prop.Reason = StatusRefused, &refuser, l.now().UTC(), reason
-		if err := writeProposal(root, name, prop); err != nil {
+		if err := writeProposalRecord(root, proposalPath(name, prop.ID), prop); err != nil {
 			return err
 		}
 		out.proposal = prop

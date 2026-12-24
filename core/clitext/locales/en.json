@@ -15398,6 +15398,11 @@
     "other": "--from reads the daemon's disk: only the local operator may use it"
   },
   {
+    "id": "cli.host.fault.skill_from_session",
+    "description": "cli.host.fault.skill_from_session",
+    "other": "--from reads the daemon's disk: a session cannot use it, give the content with --body"
+  },
+  {
     "id": "cli.host.fault.skill_from_read",
     "description": "cli.host.fault.skill_from_read",
     "other": "cannot read the folder {{.Name}}"
@@ -15468,6 +15473,11 @@
     "other": "refuse a proposal: the skill does not change"
   },
   {
+    "id": "cli.help.param.skill.file",
+    "description": "cli.help.param.skill.file",
+    "other": "the file of the proposal to read whole, a path inside the skill"
+  },
+  {
     "id": "cli.help.param.skill.reason",
     "description": "cli.help.param.skill.reason",
     "other": "why the proposal is refused"
@@ -15518,9 +15528,69 @@
     "other": "the difference is too long and was cut short"
   },
   {
+    "id": "cli.host.skill_lib.file_added",
+    "description": "cli.host.skill_lib.file_added",
+    "other": "added: {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_removed",
+    "description": "cli.host.skill_lib.file_removed",
+    "other": "removed: {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_modified",
+    "description": "cli.host.skill_lib.file_modified",
+    "other": "modified: {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_binary",
+    "description": "cli.host.skill_lib.file_binary",
+    "other": "binary file {{.File}}: {{.Before}} bytes before, {{.After}} bytes after, content not shown"
+  },
+  {
+    "id": "cli.host.skill_lib.file_binary_only",
+    "description": "cli.host.skill_lib.file_binary_only",
+    "other": "binary file {{.File}}, {{.Bytes}} bytes, not shown as text"
+  },
+  {
+    "id": "cli.host.skill_lib.file_exec_on",
+    "description": "cli.host.skill_lib.file_exec_on",
+    "other": "{{.File}} becomes executable"
+  },
+  {
+    "id": "cli.host.skill_lib.file_exec_off",
+    "description": "cli.host.skill_lib.file_exec_off",
+    "other": "{{.File}} is no longer executable"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_cut",
+    "description": "cli.host.skill_lib.proposal_cut",
+    "other": "[unchanged lines skipped]"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_decision",
+    "description": "cli.host.skill_lib.proposal_decision",
+    "other": "{{.Status}} by {{.Author}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_reason",
+    "description": "cli.host.skill_lib.proposal_reason",
+    "other": "reason: {{.Reason}}"
+  },
+  {
     "id": "cli.host.skill_lib.proposal_unreadable",
     "description": "cli.host.skill_lib.proposal_unreadable",
-    "other": "an unreadable proposal on {{.Name}}"
+    "other": "a proposal of {{.Name}} is unreadable (number {{.ID}})"
+  },
+  {
+    "id": "cli.host.skill_lib.skill_unreadable",
+    "description": "cli.host.skill_lib.skill_unreadable",
+    "other": "the proposals of {{.Name}} are unreadable"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_file",
+    "description": "cli.host.fault.skill_proposal_file",
+    "other": "proposal {{.ID}} of {{.Name}} has no file {{.File}}"
   },
   {
     "id": "cli.host.fault.skill_proposal_unknown",

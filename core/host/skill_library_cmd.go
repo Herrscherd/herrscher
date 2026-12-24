@@ -255,7 +255,7 @@ func (v skillLibraryVerbs) create(ctx context.Context, input contracts.Input) (c
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	content, release, err := skillContentOf(v.messages, actor, input)
+	content, release, err := skillContentOf(ctx, v.messages, actor, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -282,7 +282,7 @@ func (v skillLibraryVerbs) edit(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	content, release, err := skillContentOf(v.messages, actor, input)
+	content, release, err := skillContentOf(ctx, v.messages, actor, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}

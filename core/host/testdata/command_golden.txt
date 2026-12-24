@@ -235,7 +235,7 @@ node	skill activate	read_only=false	access=skill/administrer	reach=all=false own
 node	skill create	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=owner,note,body,from
 node	skill edit	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=note,body,from,expect
 node	skill list	read_only=true	access=-	reach=all=true own=true other=true	params=limit
-node	skill proposal	read_only=true	access=skill/lire	reach=all=false own=true other=false	params=
+node	skill proposal	read_only=true	access=skill/lire	reach=all=false own=true other=false	params=file
 node	skill proposals	read_only=true	access=skill/lire	reach=all=false own=true other=false	params=
 node	skill propose	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=note,body,from
 node	skill refuse	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=reason
@@ -2873,8 +2873,8 @@ argv	skill edit	json=false	skill edit --note golden-value --body golden-value --
 argv	skill edit	json=true	skill edit --note golden-value --body golden-value --from golden-value --expect golden-value --json
 argv	skill list	json=false	skill list --limit golden-value
 argv	skill list	json=true	skill list --limit golden-value --json
-argv	skill proposal	json=false	skill proposal
-argv	skill proposal	json=true	skill proposal --json
+argv	skill proposal	json=false	skill proposal --file golden-value
+argv	skill proposal	json=true	skill proposal --file golden-value --json
 argv	skill proposals	json=false	skill proposals
 argv	skill proposals	json=true	skill proposals --json
 argv	skill propose	json=false	skill propose --note golden-value --body golden-value --from golden-value
@@ -3433,6 +3433,7 @@ shown	skill edit	body	masked=false	canary=true
 shown	skill edit	from	masked=false	canary=true
 shown	skill edit	expect	masked=false	canary=true
 shown	skill list	limit	masked=false	canary=true
+shown	skill proposal	file	masked=false	canary=true
 shown	skill propose	note	masked=false	canary=true
 shown	skill propose	body	masked=false	canary=true
 shown	skill propose	from	masked=false	canary=true
@@ -3975,6 +3976,7 @@ novalue	skill edit	note	en=skill edit: flag --note needs a value	fr=skill edit :
 novalue	skill edit	body	en=skill edit: flag --body needs a value	fr=skill edit : l'option --body attend une valeur
 novalue	skill edit	from	en=skill edit: flag --from needs a value	fr=skill edit : l'option --from attend une valeur
 novalue	skill edit	expect	en=skill edit: flag --expect needs a value	fr=skill edit : l'option --expect attend une valeur
+novalue	skill proposal	file	en=skill proposal: flag --file needs a value	fr=skill proposal : l'option --file attend une valeur
 novalue	skill propose	note	en=skill propose: flag --note needs a value	fr=skill propose : l'option --note attend une valeur
 novalue	skill propose	body	en=skill propose: flag --body needs a value	fr=skill propose : l'option --body attend une valeur
 novalue	skill propose	from	en=skill propose: flag --from needs a value	fr=skill propose : l'option --from attend une valeur
@@ -4334,7 +4336,7 @@ help	en	  skill activate [--name <name>] [--agent <agent>] [--default] [--when <
 help	en	  skill create [--owner <owner>] [--note <note>] [--body <body>] [--from <from>]: create a skill in the library from a body or from a local folder
 help	en	  skill edit [--note <note>] [--body <body>] [--from <from>] [--expect <expect>]: write a new version of a skill of the library
 help	en	  skill list [--limit]: list the skills agents wrote for themselves, with their state, approval and last use
-help	en	  skill proposal: show one proposal with its differences from the current version
+help	en	  skill proposal [--file <file>]: show one proposal with its differences from the current version
 help	en	  skill proposals: list the open proposals of the skills you can see
 help	en	  skill propose [--note <note>] [--body <body>] [--from <from>]: offer a complete content beside a skill, to be accepted later
 help	en	  skill refuse [--reason <reason>]: refuse a proposal: the skill does not change
@@ -4597,7 +4599,7 @@ help	fr	  skill activate [--name <name>] [--agent <agent>] [--default] [--when <
 help	fr	  skill create [--owner <owner>] [--note <note>] [--body <body>] [--from <from>]: créer une compétence dans la bibliothèque à partir d'un corps ou d'un dossier local
 help	fr	  skill edit [--note <note>] [--body <body>] [--from <from>] [--expect <expect>]: écrire une nouvelle version d'une compétence de la bibliothèque
 help	fr	  skill list [--limit]: lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage
-help	fr	  skill proposal: montrer une proposition avec ses différences par rapport à la version courante
+help	fr	  skill proposal [--file <file>]: montrer une proposition avec ses différences par rapport à la version courante
 help	fr	  skill proposals: lister les propositions ouvertes des skills que vous voyez
 help	fr	  skill propose [--note <note>] [--body <body>] [--from <from>]: proposer un contenu complet à côté d'une skill, à accepter plus tard
 help	fr	  skill refuse [--reason <reason>]: refuser une proposition : la skill ne change pas
@@ -4860,7 +4862,7 @@ specs-json	en	[{"path":["skill","activate"],"help":"make a library skill active 
 specs-json	en	[{"path":["skill","create"],"help":"create a skill in the library from a body or from a local folder","params":[{"name":"owner","help":"the owner of the skill: me (default), project:\u003cname\u003e or org:\u003cname\u003e","value":true,"shown":"plain"},{"name":"note","help":"a note for the new version","value":true,"shown":"plain"},{"name":"body","help":"the text of SKILL.md, instead of --from","value":true,"shown":"plain"},{"name":"from","help":"a folder of the daemon's disk holding the skill: local operator only","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","edit"],"help":"write a new version of a skill of the library","params":[{"name":"note","help":"a note for the new version","value":true,"shown":"plain"},{"name":"body","help":"the text of SKILL.md, instead of --from","value":true,"shown":"plain"},{"name":"from","help":"a folder of the daemon's disk holding the skill: local operator only","value":true,"shown":"plain"},{"name":"expect","help":"the version the edit replaces: refused when the skill has moved on","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","list"],"help":"list the skills agents wrote for themselves, with their state, approval and last use","params":[{"name":"limit","help":"max learned skills shown (default 50); library rows are never cut","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
-specs-json	en	[{"path":["skill","proposal"],"help":"show one proposal with its differences from the current version","effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
+specs-json	en	[{"path":["skill","proposal"],"help":"show one proposal with its differences from the current version","params":[{"name":"file","help":"the file of the proposal to read whole, a path inside the skill","value":true,"shown":"plain"}],"effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","proposals"],"help":"list the open proposals of the skills you can see","effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","propose"],"help":"offer a complete content beside a skill, to be accepted later","params":[{"name":"note","help":"a note for the new version","value":true,"shown":"plain"},{"name":"body","help":"the text of SKILL.md, instead of --from","value":true,"shown":"plain"},{"name":"from","help":"a folder of the daemon's disk holding the skill: local operator only","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","refuse"],"help":"refuse a proposal: the skill does not change","params":[{"name":"reason","help":"why the proposal is refused","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
@@ -5123,7 +5125,7 @@ specs-json	fr	[{"path":["skill","activate"],"help":"rendre une compétence de la
 specs-json	fr	[{"path":["skill","create"],"help":"créer une compétence dans la bibliothèque à partir d'un corps ou d'un dossier local","params":[{"name":"owner","help":"le propriétaire de la skill : me (par défaut), project:\u003cnom\u003e ou org:\u003cnom\u003e","value":true,"shown":"plain"},{"name":"note","help":"une note pour la nouvelle version","value":true,"shown":"plain"},{"name":"body","help":"le texte de SKILL.md, à la place de --from","value":true,"shown":"plain"},{"name":"from","help":"un dossier du disque du démon contenant la skill : opérateur local seulement","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","edit"],"help":"écrire une nouvelle version d'une compétence de la bibliothèque","params":[{"name":"note","help":"une note pour la nouvelle version","value":true,"shown":"plain"},{"name":"body","help":"le texte de SKILL.md, à la place de --from","value":true,"shown":"plain"},{"name":"from","help":"un dossier du disque du démon contenant la skill : opérateur local seulement","value":true,"shown":"plain"},{"name":"expect","help":"la version remplacée : refusé si la skill a changé entre-temps","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","list"],"help":"lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage","params":[{"name":"limit","help":"nombre maximal de skills appris affichés (défaut 50) ; les skills de la bibliothèque ne sont jamais coupés","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
-specs-json	fr	[{"path":["skill","proposal"],"help":"montrer une proposition avec ses différences par rapport à la version courante","effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
+specs-json	fr	[{"path":["skill","proposal"],"help":"montrer une proposition avec ses différences par rapport à la version courante","params":[{"name":"file","help":"le fichier de la proposition à lire en entier, chemin dans le skill","value":true,"shown":"plain"}],"effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","proposals"],"help":"lister les propositions ouvertes des skills que vous voyez","effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","propose"],"help":"proposer un contenu complet à côté d'une skill, à accepter plus tard","params":[{"name":"note","help":"une note pour la nouvelle version","value":true,"shown":"plain"},{"name":"body","help":"le texte de SKILL.md, à la place de --from","value":true,"shown":"plain"},{"name":"from","help":"un dossier du disque du démon contenant la skill : opérateur local seulement","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","refuse"],"help":"refuser une proposition : la skill ne change pas","params":[{"name":"reason","help":"pourquoi la proposition est refusée","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]

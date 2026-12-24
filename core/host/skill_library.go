@@ -206,13 +206,16 @@ func (bodyDir) Read([]byte) (int, error) { return 0, io.EOF }
 
 func (bodyDir) Close() error { return nil }
 
-func skillContentOf(messages *clitext.Messages, actor authz.Actor, in contracts.Input) (fs.FS, func() error, error) {
+func skillContentOf(ctx context.Context, messages *clitext.Messages, actor authz.Actor, in contracts.Input) (fs.FS, func() error, error) {
 	body, from := in.Get(skillParamBody), in.Get(skillParamFrom)
 	if (body == "") == (from == "") {
 		return nil, nil, messages.Failure(i18n.English, nil, clitext.HostFaultSkillContent, nil)
 	}
 	if body != "" {
 		return bodyFS(body), func() error { return nil }, nil
+	}
+	if authz.PrincipalFrom(ctx).Session != "" {
+		return nil, nil, messages.Failure(i18n.English, nil, clitext.HostFaultSkillFromSession, nil)
 	}
 	if !actor.IsLocal() {
 		return nil, nil, messages.Failure(i18n.English, nil, clitext.HostFaultSkillFromLocal, nil)

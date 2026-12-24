@@ -45,15 +45,9 @@ func writeContent(ctx context.Context, root *os.Root, parent, final string, src 
 		return inspection{}, err
 	}
 	defer cleanup()
-	staged := path.Join(parent, filepath.Base(scratch), contentDir)
-	if mkErr := root.Mkdir(staged, dirMode); mkErr != nil {
-		return inspection{}, mkErr
-	}
-	ins, err := copyVersionFiles(root, staged, name, src)
+	dir := path.Join(parent, filepath.Base(scratch))
+	ins, err := stageVersionDir(root, dir, name, src, accept)
 	if err != nil {
-		return inspection{}, err
-	}
-	if err := accept(ins); err != nil {
 		return inspection{}, err
 	}
 	if err := root.MkdirAll(path.Dir(final), dirMode); err != nil {
@@ -62,7 +56,22 @@ func writeContent(ctx context.Context, root *os.Root, parent, final string, src 
 	if err := root.RemoveAll(final); err != nil {
 		return inspection{}, err
 	}
-	if err := root.Rename(staged, final); err != nil {
+	if err := root.Rename(path.Join(dir, contentDir), final); err != nil {
+		return inspection{}, err
+	}
+	return ins, nil
+}
+
+func stageVersionDir(root *os.Root, dir, name string, src fs.FS, accept func(inspection) error) (inspection, error) {
+	staged := path.Join(dir, contentDir)
+	if err := root.Mkdir(staged, dirMode); err != nil {
+		return inspection{}, err
+	}
+	ins, err := copyVersionFiles(root, staged, name, src)
+	if err != nil {
+		return inspection{}, err
+	}
+	if err := accept(ins); err != nil {
 		return inspection{}, err
 	}
 	return ins, nil

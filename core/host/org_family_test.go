@@ -21,12 +21,12 @@ const (
 func orgLeafArgv() [][]string {
 	return [][]string{
 		{nsOrg, verbCreate, "acme"},
-		{nsOrg, verbOrgInvite, "acme"},
-		{nsOrg, verbOrgJoin, "token"},
-		{nsOrg, verbOrgMembers, "acme"},
-		{nsOrg, verbOrgLeave, "acme"},
-		{nsOrg, verbOrgRemove, "acme", "sam"},
-		{nsOrg, verbOrgUsage, "acme"},
+		{nsOrg, "invite", "acme"},
+		{nsOrg, "join", "token"},
+		{nsOrg, "members", "acme"},
+		{nsOrg, "leave", "acme"},
+		{nsOrg, "remove", "acme", "sam"},
+		{nsOrg, "usage", "acme"},
 	}
 }
 
@@ -97,10 +97,10 @@ func TestOrgVerbsAreDecidedByTheirLeafThroughTheHub(t *testing.T) {
 
 func TestOrgMembershipFactsSplitSelfLeavesFromOrganisationLeaves(t *testing.T) {
 	reg := productionRegistry(t)
-	for _, verb := range []string{verbOrgJoin, verbOrgLeave} {
+	for _, verb := range []string{"join", "leave"} {
 		checkOwnMembershipFacts(t, orgLeafNamed(t, verb), mountedFacts(t, reg, orgLeafNamed(t, verb)))
 	}
-	for _, verb := range []string{verbCreate, verbOrgInvite, verbOrgRemove} {
+	for _, verb := range []string{verbCreate, "invite", "remove"} {
 		checkActingOnOrganisationFacts(t, orgLeafNamed(t, verb), mountedFacts(t, reg, orgLeafNamed(t, verb)))
 	}
 }

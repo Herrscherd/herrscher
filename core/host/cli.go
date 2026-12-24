@@ -308,17 +308,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountDeviceFamily(reg, sessions.messages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
 		return err
 	}
-	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {
-		return err
-	}
-	return nil
-}
-
-func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State) error {
-	if err := mountPersonFamily(reg, personFamily{messages: sessions.messages, lang: options.live.Get, store: hostState}); err != nil {
-		return err
-	}
-	return mountOrgFamily(reg, orgFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: &sessions.relay, ledger: options.ledger})
+	return mountOrganisations(reg, organisationHost{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: &sessions.relay, ledger: options.ledger})
 }
 
 func mountContributedFamilies(messages *clitext.Messages, reg *cli.Registry, families []ContributedFamily) error {

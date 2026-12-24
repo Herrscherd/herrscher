@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func writeRawState(t *testing.T, body map[string]any) string {
@@ -25,8 +26,8 @@ func writeRawState(t *testing.T, body map[string]any) string {
 	return path
 }
 
-func localOnly() []Person {
-	return []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
+func localOnly() []organisation.Person {
+	return []organisation.Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
 }
 
 func TestAnEmptyStateGetsTheLocalPersonWithoutAsking(t *testing.T) {
@@ -94,26 +95,26 @@ func TestAnIdentityBelongsToOnePerson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddPerson(Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddPerson(Person{ID: "alex", Identities: []string{"chat:1"}}); !errors.Is(err, ErrIdentityLinked) {
-		t.Fatalf("adding alex with sam's identity gave %v, want ErrIdentityLinked", err)
+	if err := st.AddPerson(organisation.Person{ID: "alex", Identities: []string{"chat:1"}}); !errors.Is(err, organisation.ErrIdentityLinked) {
+		t.Fatalf("adding alex with sam's identity gave %v, want organisation.ErrIdentityLinked", err)
 	}
-	if err := st.AddPerson(Person{ID: "alex"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "alex"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.LinkIdentities("alex", []string{"chat:1"}); !errors.Is(err, ErrIdentityLinked) {
-		t.Fatalf("linking sam's identity to alex gave %v, want ErrIdentityLinked", err)
+	if _, err := st.LinkIdentities("alex", []string{"chat:1"}); !errors.Is(err, organisation.ErrIdentityLinked) {
+		t.Fatalf("linking sam's identity to alex gave %v, want organisation.ErrIdentityLinked", err)
 	}
 	if owner, linked := st.PersonOf("chat:1"); !linked || owner != "sam" {
 		t.Fatalf("chat:1 belongs to %q, want sam", owner)
 	}
-	if err := st.AddPerson(Person{ID: "sam"}); !errors.Is(err, ErrPersonExists) {
-		t.Fatalf("a second sam gave %v, want ErrPersonExists", err)
+	if err := st.AddPerson(organisation.Person{ID: "sam"}); !errors.Is(err, organisation.ErrPersonExists) {
+		t.Fatalf("a second sam gave %v, want organisation.ErrPersonExists", err)
 	}
-	if _, err := st.LinkIdentities("nobody", []string{"chat:2"}); !errors.Is(err, ErrUnknownPerson) {
-		t.Fatalf("linking to an unknown person gave %v, want ErrUnknownPerson", err)
+	if _, err := st.LinkIdentities("nobody", []string{"chat:2"}); !errors.Is(err, organisation.ErrPersonUnknown) {
+		t.Fatalf("linking to an unknown person gave %v, want organisation.ErrPersonUnknown", err)
 	}
 }
 
@@ -122,7 +123,7 @@ func TestLinkingTheSameIdentityTwiceKeepsOneCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
@@ -187,7 +188,7 @@ func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddPerson(Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	st.Sessions = append(

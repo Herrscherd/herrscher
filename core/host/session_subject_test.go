@@ -6,13 +6,14 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestAnIdentityLinkedToAlexIsRefusedOnSamsSessionWhenTextIsMissing(t *testing.T) {
 	h, st := linkedHub(t, []state.Session{{Name: "revue", Person: "sam"}, {Name: "alexs", Person: "alex"}})
 	for _, person := range []string{"sam", "alex"} {
-		if err := st.AddPerson(state.Person{ID: person}); err != nil {
+		if err := st.AddPerson(organisation.Person{ID: person}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -31,7 +32,7 @@ func TestAnIdentityLinkedToAlexIsRefusedOnSamsSessionWhenTextIsMissing(t *testin
 func TestAnIdentityLinkedToAlexIsRefusedOnSamsSessionWhateverTheFlagOrder(t *testing.T) {
 	h, st := linkedHub(t, []state.Session{{Name: "revue", Person: "sam"}, {Name: "alexs", Person: "alex"}})
 	for _, person := range []string{"sam", "alex"} {
-		if err := st.AddPerson(state.Person{ID: person}); err != nil {
+		if err := st.AddPerson(organisation.Person{ID: person}); err != nil {
 			t.Fatal(err)
 		}
 	}

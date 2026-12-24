@@ -6,6 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -29,23 +30,23 @@ func stateFaults() []stateFault {
 		{connection.ErrExists, clitext.StateFaultConnectionExists},
 		{connection.ErrNotMember, clitext.HostFaultConnectionNotMember},
 		{connection.ErrNoQuestion, clitext.HostFaultNoPendingChoice},
-		{state.ErrConnectionAlreadyInOrg, clitext.StateFaultConnectionAlreadyInOrg},
+		{organisation.ErrAlreadyOwns, clitext.StateFaultConnectionAlreadyInOrg},
 		{connection.ErrShareUnknown, clitext.HostFaultConnectionShareUnknown},
 		{connection.ErrShareTargetUnknown, clitext.HostFaultConnectionShareTargetUnknown},
 		{connection.ErrShareKindUnsupported, clitext.HostFaultConnectionShareKind},
 		{connection.ErrSharePermission, clitext.StateFaultSharePermission},
-		{state.ErrOrgExists, clitext.StateFaultOrgExists},
-		{state.ErrOrgUnknown, clitext.StateFaultOrgUnknown},
-		{state.ErrOrgNotMember, clitext.StateFaultOrgNotMember},
-		{state.ErrOrgRole, clitext.StateFaultOrgRole},
-		{state.ErrOrgLastAdmin, clitext.StateFaultOrgLastAdmin},
-		{state.ErrOrgOwnsConnections, clitext.StateFaultOrgOwnsConnections},
-		{state.ErrOrgOwnsSkills, clitext.StateFaultOrgOwnsSkills},
-		{state.ErrInviteUnknown, clitext.ProjectInviteUnknown},
-		{state.ErrInviteExpired, clitext.ProjectInviteExpired},
-		{state.ErrPersonExists, clitext.StateFaultPersonExists},
-		{state.ErrUnknownPerson, clitext.StateFaultUnknownPerson},
-		{state.ErrIdentityLinked, clitext.StateFaultIdentityLinked},
+		{organisation.ErrExists, clitext.StateFaultOrgExists},
+		{organisation.ErrUnknown, clitext.StateFaultOrgUnknown},
+		{organisation.ErrNotMember, clitext.StateFaultOrgNotMember},
+		{organisation.ErrRole, clitext.StateFaultOrgRole},
+		{organisation.ErrLastAdmin, clitext.StateFaultOrgLastAdmin},
+		{organisation.ErrOwnsConnections, clitext.StateFaultOrgOwnsConnections},
+		{organisation.ErrOwnsSkills, clitext.StateFaultOrgOwnsSkills},
+		{organisation.ErrInviteUnknown, clitext.ProjectInviteUnknown},
+		{organisation.ErrInviteExpired, clitext.ProjectInviteExpired},
+		{organisation.ErrPersonExists, clitext.StateFaultPersonExists},
+		{organisation.ErrPersonUnknown, clitext.StateFaultUnknownPerson},
+		{organisation.ErrIdentityLinked, clitext.StateFaultIdentityLinked},
 		{state.ErrCallerUnlinked, clitext.HostFaultCallerUnlinked},
 		{state.ErrProjectExists, clitext.StateFaultProjectExists},
 		{state.ErrNoProject, clitext.StateFaultNoProject},

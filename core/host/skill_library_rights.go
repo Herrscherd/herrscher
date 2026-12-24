@@ -1,6 +1,7 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
@@ -19,7 +20,7 @@ func skillVisibleTo(store *state.State, actor state.Actor, owner skilllibrary.Ow
 		}
 		return hiddenUnless(store.RequireProjectRole(name, actor, state.ProjectRoleRead) == nil)
 	case skilllibrary.OwnerOrg:
-		return hiddenUnless(store.RequireOrgRole(owner.ID(), actor.Person, state.OrgRoleMember) == nil)
+		return hiddenUnless(store.RequireOrgRole(owner.ID(), actor.Person, organisation.RoleMember) == nil)
 	}
 	return skilllibrary.ErrUnknownSkill
 }
@@ -45,7 +46,7 @@ func skillWritableBy(store *state.State, actor state.Actor, owner skilllibrary.O
 		}
 		return deniedUnless(store.RequireProjectRole(name, actor, state.ProjectRoleWrite) == nil)
 	case skilllibrary.OwnerOrg:
-		return deniedUnless(store.RequireOrgRole(owner.ID(), actor.Person, state.OrgRoleAdmin) == nil)
+		return deniedUnless(store.RequireOrgRole(owner.ID(), actor.Person, organisation.RoleAdmin) == nil)
 	}
 	return skilllibrary.ErrDenied
 }

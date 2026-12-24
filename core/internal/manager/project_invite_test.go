@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -24,7 +25,7 @@ func issuedToken(t *testing.T, res contracts.Result) string {
 
 func TestAnAdminInvitesAPersonWhoJoinsWithTheInvitedRole(t *testing.T) {
 	h, st := governedShop(t)
-	if err := st.AddPerson(state.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := h.projectInviteRun(asPrincipal("chat:1"), args("project", "shop", "role", "write"))
@@ -53,7 +54,7 @@ func TestAReadOnlyMemberCannotInviteToTheProject(t *testing.T) {
 
 func TestAnAdminRevokesAnInvitationSoItCannotBeJoined(t *testing.T) {
 	h, st := governedShop(t)
-	if err := st.AddPerson(state.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := h.projectInviteRun(asPrincipal("chat:1"), args("project", "shop", "role", "write"))
@@ -64,7 +65,7 @@ func TestAnAdminRevokesAnInvitationSoItCannotBeJoined(t *testing.T) {
 	if _, err := h.projectInviteRevokeRun(asPrincipal("chat:1"), contracts.Input{Rest: []string{token}}); err != nil {
 		t.Fatalf("the admin revokes the invitation: %v", err)
 	}
-	if _, err := h.projectJoinRun(asPrincipal("chat:3"), contracts.Input{Rest: []string{token}}); !errors.Is(err, state.ErrInviteUnknown) {
+	if _, err := h.projectJoinRun(asPrincipal("chat:3"), contracts.Input{Rest: []string{token}}); !errors.Is(err, organisation.ErrInviteUnknown) {
 		t.Fatalf("join with a revoked token = %v, want ErrInviteUnknown", err)
 	}
 }

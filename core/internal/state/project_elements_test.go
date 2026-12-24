@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 )
 
@@ -108,7 +109,7 @@ func TestAPublicLinkTokenSurvivesAReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, person := range []string{"alice", "carol"} {
-		if addErr := st.AddPerson(Person{ID: person, Name: person}); addErr != nil {
+		if addErr := st.AddPerson(organisation.Person{ID: person, Name: person}); addErr != nil {
 			t.Fatal(addErr)
 		}
 	}

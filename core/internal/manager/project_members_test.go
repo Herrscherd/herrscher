@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -22,7 +23,7 @@ func governedShop(t *testing.T) (*Handler, *state.State) {
 	t.Helper()
 	h, _, st := projectFixture(t, t.TempDir())
 	addProjectFixture(t, st, "shop", "api")
-	for _, person := range []state.Person{{ID: "sam", Identities: []string{"chat:1"}}, {ID: "lea", Identities: []string{"chat:2"}}} {
+	for _, person := range []organisation.Person{{ID: "sam", Identities: []string{"chat:1"}}, {ID: "lea", Identities: []string{"chat:2"}}} {
 		if err := st.AddPerson(person); err != nil {
 			t.Fatal(err)
 		}
@@ -39,7 +40,7 @@ func governedShop(t *testing.T) (*Handler, *state.State) {
 func TestAnOpenProjectIsManagedOnlyByTheLocalPerson(t *testing.T) {
 	h, _, st := projectFixture(t, t.TempDir())
 	addProjectFixture(t, st, "shop", "api")
-	if err := st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.projectAddRun(asPrincipal("chat:1"), args("project", "shop", "member", "sam", "role", "admin"))

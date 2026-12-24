@@ -4,6 +4,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
+	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
 )
 
 const (
@@ -23,7 +24,8 @@ const (
 	verbAllow       = "allow"
 	verbDeny        = "deny"
 	nsSchedule      = "schedule"
-	nsPerson        = "person"
+	nsPerson        = organisationcmd.PersonFamily
+	nsOrg           = organisationcmd.OrgFamily
 	nsConnection    = connectioncmd.FamilyName
 	verbSeed        = "seed"
 	kindSession     = "session"

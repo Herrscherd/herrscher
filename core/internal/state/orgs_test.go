@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func orgNow() time.Time {
@@ -18,7 +20,7 @@ func newOrgState(t *testing.T) *State {
 		t.Fatal(err)
 	}
 	for _, person := range []string{"alice", "bob", "carol"} {
-		if err := st.AddPerson(Person{ID: person, Name: person}); err != nil {
+		if err := st.AddPerson(organisation.Person{ID: person, Name: person}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -30,11 +32,11 @@ func TestAnOrgCreatorIsItsFirstAdmin(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if role, ok := st.OrgRoleOf("vsk", "alice"); !ok || role != OrgRoleAdmin {
+	if role, ok := st.OrgRoleOf("vsk", "alice"); !ok || role != organisation.RoleAdmin {
 		t.Fatalf("creator holds (%q, %v), want admin", role, ok)
 	}
-	if err := st.CreateOrg("vsk", "bob"); !errors.Is(err, ErrOrgExists) {
-		t.Fatalf("second create = %v, want ErrOrgExists", err)
+	if err := st.CreateOrg("vsk", "bob"); !errors.Is(err, organisation.ErrExists) {
+		t.Fatalf("second create = %v, want organisation.ErrExists", err)
 	}
 }
 
@@ -43,32 +45,32 @@ func TestAnOrgRoleCheckNamesTheRequiredRole(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("tok"), orgNow().Add(time.Hour), orgNow()); err != nil {
+	if err := st.IssueInvite("vsk", organisation.RoleMember, "alice", organisation.InviteDigest("tok"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("tok"), "bob", orgNow()); err != nil {
+	if _, _, err := st.AcceptInvite(organisation.InviteDigest("tok"), "bob", orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	err := st.RequireOrgRole("vsk", "bob", OrgRoleAdmin)
-	var roleErr *OrgRoleError
-	if !errors.Is(err, ErrOrgRole) || !errors.As(err, &roleErr) || roleErr.Required != OrgRoleAdmin {
-		t.Fatalf("member asking for admin = %v, want OrgRoleError naming admin", err)
+	err := st.RequireOrgRole("vsk", "bob", organisation.RoleAdmin)
+	var roleErr *organisation.RefusalError
+	if !errors.Is(err, organisation.ErrRole) || !errors.As(err, &roleErr) || roleErr.Required != organisation.RoleAdmin {
+		t.Fatalf("member asking for admin = %v, want organisation.RefusalError naming admin", err)
 	}
-	if err := st.RequireOrgRole("vsk", "alice", OrgRoleMember); err != nil {
+	if err := st.RequireOrgRole("vsk", "alice", organisation.RoleMember); err != nil {
 		t.Fatalf("admin passing a member check = %v", err)
 	}
 }
 
 func TestAnUnknownOrgAndAStrangerGetTypedErrors(t *testing.T) {
 	st := newOrgState(t)
-	if err := st.RequireOrgRole("nope", "alice", OrgRoleMember); !errors.Is(err, ErrOrgUnknown) {
-		t.Fatalf("unknown org = %v, want ErrOrgUnknown", err)
+	if err := st.RequireOrgRole("nope", "alice", organisation.RoleMember); !errors.Is(err, organisation.ErrUnknown) {
+		t.Fatalf("unknown org = %v, want organisation.ErrUnknown", err)
 	}
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RequireOrgRole("vsk", "bob", OrgRoleMember); !errors.Is(err, ErrOrgNotMember) {
-		t.Fatalf("stranger = %v, want ErrOrgNotMember", err)
+	if err := st.RequireOrgRole("vsk", "bob", organisation.RoleMember); !errors.Is(err, organisation.ErrNotMember) {
+		t.Fatalf("stranger = %v, want organisation.ErrNotMember", err)
 	}
 }
 
@@ -77,20 +79,20 @@ func TestAnInviteIsSingleUseAndExpires(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("once"), orgNow().Add(time.Hour), orgNow()); err != nil {
+	if err := st.IssueInvite("vsk", organisation.RoleMember, "alice", organisation.InviteDigest("once"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("once"), "bob", orgNow()); err != nil {
+	if _, _, err := st.AcceptInvite(organisation.InviteDigest("once"), "bob", orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("once"), "bob", orgNow()); !errors.Is(err, ErrInviteUnknown) {
-		t.Fatalf("second use = %v, want ErrInviteUnknown", err)
+	if _, _, err := st.AcceptInvite(organisation.InviteDigest("once"), "bob", orgNow()); !errors.Is(err, organisation.ErrInviteUnknown) {
+		t.Fatalf("second use = %v, want organisation.ErrInviteUnknown", err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("late"), orgNow().Add(time.Minute), orgNow()); err != nil {
+	if err := st.IssueInvite("vsk", organisation.RoleMember, "alice", organisation.InviteDigest("late"), orgNow().Add(time.Minute), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("late"), "carol", orgNow().Add(2*time.Minute)); !errors.Is(err, ErrInviteExpired) {
-		t.Fatalf("expired use = %v, want ErrInviteExpired", err)
+	if _, _, err := st.AcceptInvite(organisation.InviteDigest("late"), "carol", orgNow().Add(2*time.Minute)); !errors.Is(err, organisation.ErrInviteExpired) {
+		t.Fatalf("expired use = %v, want organisation.ErrInviteExpired", err)
 	}
 	if _, member := st.OrgRoleOf("vsk", "carol"); member {
 		t.Fatal("an expired invitation made the person a member")
@@ -102,10 +104,10 @@ func TestTheStateKeepsOnlyTheDigestOfAToken(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("secret-token"), orgNow().Add(time.Hour), orgNow()); err != nil {
+	if err := st.IssueInvite("vsk", organisation.RoleMember, "alice", organisation.InviteDigest("secret-token"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if st.OrgInvites[0].Digest == "secret-token" || st.OrgInvites[0].Digest != InviteDigest("secret-token") {
+	if st.OrgInvites[0].Digest == "secret-token" || st.OrgInvites[0].Digest != organisation.InviteDigest("secret-token") {
 		t.Fatalf("stored invite digest %q does not hash the token", st.OrgInvites[0].Digest)
 	}
 }
@@ -115,14 +117,14 @@ func TestTheLastAdminCannotLeaveWhileMembersRemain(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("t"), orgNow().Add(time.Hour), orgNow()); err != nil {
+	if err := st.IssueInvite("vsk", organisation.RoleMember, "alice", organisation.InviteDigest("t"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("t"), "bob", orgNow()); err != nil {
+	if _, _, err := st.AcceptInvite(organisation.InviteDigest("t"), "bob", orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.LeaveOrg("vsk", "alice", false); !errors.Is(err, ErrOrgLastAdmin) {
-		t.Fatalf("last admin leaving = %v, want ErrOrgLastAdmin", err)
+	if err := st.LeaveOrg("vsk", "alice", false); !errors.Is(err, organisation.ErrLastAdmin) {
+		t.Fatalf("last admin leaving = %v, want organisation.ErrLastAdmin", err)
 	}
 	if err := st.LeaveOrg("vsk", "bob", false); err != nil {
 		t.Fatal(err)
@@ -137,7 +139,7 @@ func TestTheLastMemberLeavesAndTheEmptyOrganisationIsDropped(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("pending"), orgNow().Add(time.Hour), orgNow()); err != nil {
+	if err := st.IssueInvite("vsk", organisation.RoleMember, "alice", organisation.InviteDigest("pending"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.LeaveOrg("vsk", "alice", false); err != nil {
@@ -162,8 +164,8 @@ func TestTheLastMemberCannotLeaveAnOrganisationThatOwnsAConnection(t *testing.T)
 	if err := st.MoveConnectionToOrg("chatnet:vsk", "vsk"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.LeaveOrg("vsk", "alice", false); !errors.Is(err, ErrOrgOwnsConnections) {
-		t.Fatalf("leave = %v, want ErrOrgOwnsConnections", err)
+	if err := st.LeaveOrg("vsk", "alice", false); !errors.Is(err, organisation.ErrOwnsConnections) {
+		t.Fatalf("leave = %v, want organisation.ErrOwnsConnections", err)
 	}
 	if _, found := st.FindOrg("vsk"); !found {
 		t.Fatal("the organisation was dropped while it still owned a connection")
@@ -178,10 +180,10 @@ func TestRemovingAMemberKeepsTheLastAdmin(t *testing.T) {
 	if err := st.CreateOrg("vsk", "alice"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("m"), orgNow().Add(time.Hour), orgNow()); err != nil {
+	if err := st.IssueInvite("vsk", organisation.RoleMember, "alice", organisation.InviteDigest("m"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("m"), "bob", orgNow()); err != nil {
+	if _, _, err := st.AcceptInvite(organisation.InviteDigest("m"), "bob", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RemoveOrgMember("vsk", "bob"); err != nil {
@@ -190,11 +192,11 @@ func TestRemovingAMemberKeepsTheLastAdmin(t *testing.T) {
 	if _, member := st.OrgRoleOf("vsk", "bob"); member {
 		t.Fatal("bob is still a member after removal")
 	}
-	if err := st.RemoveOrgMember("vsk", "alice"); !errors.Is(err, ErrOrgLastAdmin) {
-		t.Fatalf("remove the last admin = %v, want ErrOrgLastAdmin", err)
+	if err := st.RemoveOrgMember("vsk", "alice"); !errors.Is(err, organisation.ErrLastAdmin) {
+		t.Fatalf("remove the last admin = %v, want organisation.ErrLastAdmin", err)
 	}
-	if err := st.RemoveOrgMember("vsk", "carol"); !errors.Is(err, ErrOrgNotMember) {
-		t.Fatalf("remove a stranger = %v, want ErrOrgNotMember", err)
+	if err := st.RemoveOrgMember("vsk", "carol"); !errors.Is(err, organisation.ErrNotMember) {
+		t.Fatalf("remove a stranger = %v, want organisation.ErrNotMember", err)
 	}
 }
 
@@ -206,19 +208,19 @@ func TestMovingAConnectionKeepsItsSharesAndGivesTheOrgTheRights(t *testing.T) {
 	if err := st.AttachConnection("chatnet:vsk", "chatnet", "alice", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.IssueInvite("vsk", OrgRoleMember, "alice", InviteDigest("m"), orgNow().Add(time.Hour), orgNow()); err != nil {
+	if err := st.IssueInvite("vsk", organisation.RoleMember, "alice", organisation.InviteDigest("m"), orgNow().Add(time.Hour), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(InviteDigest("m"), "bob", orgNow()); err != nil {
+	if _, _, err := st.AcceptInvite(organisation.InviteDigest("m"), "bob", orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.MoveConnectionToOrg("chatnet:vsk", "vsk"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.MoveConnectionToOrg("chatnet:vsk", "vsk"); !errors.Is(err, ErrConnectionAlreadyInOrg) {
-		t.Fatalf("second move = %v, want ErrConnectionAlreadyInOrg", err)
+	if err := st.MoveConnectionToOrg("chatnet:vsk", "vsk"); !errors.Is(err, organisation.ErrAlreadyOwns) {
+		t.Fatalf("second move = %v, want organisation.ErrAlreadyOwns", err)
 	}
-	if owner := st.ConnectionOwner("chatnet:vsk"); owner != OrgOwner("vsk") {
+	if owner := st.ConnectionOwner("chatnet:vsk"); owner != organisation.Owner("vsk") {
 		t.Fatalf("owner = %q, want the org", owner)
 	}
 	if !st.RightOn("chatnet:vsk", "bob").Holds || !st.RightOn("chatnet:vsk", "alice").Manages || st.RightOn("chatnet:vsk", "bob").Manages {

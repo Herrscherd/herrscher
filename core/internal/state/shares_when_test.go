@@ -6,11 +6,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func TestPutShareWhenEvaluatesTheRightUnderTheStateLock(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
@@ -31,7 +32,7 @@ func TestPutShareWhenEvaluatesTheRightUnderTheStateLock(t *testing.T) {
 
 func TestPutShareWhenRefusedWritesNothing(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
@@ -49,7 +50,7 @@ func TestPutShareWhenRefusedWritesNothing(t *testing.T) {
 
 func TestPutShareWhenPassesTheRightOfTheActor(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {

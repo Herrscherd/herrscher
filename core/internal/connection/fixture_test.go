@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -47,7 +48,7 @@ func newFixture(t *testing.T) *fixture {
 		partDir:  t.TempDir(),
 	}
 	for _, person := range []string{state.LocalPersonID, alice, bob} {
-		if err := fx.store.AddPerson(state.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
+		if err := fx.store.AddPerson(organisation.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
 			t.Fatal(err)
 		}
 	}

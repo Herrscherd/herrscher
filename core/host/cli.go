@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
@@ -135,7 +136,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	routesLeaf, err := routesNode(options.announced)
+	routesLeaf, err := devicescmd.Routes(options.deviceRoutes)
 	if err != nil {
 		return err
 	}
@@ -300,7 +301,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountApproveFamily(reg, sessions.messages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, access, hook); err != nil {
 		return err
 	}
-	if err := mountDeviceFamily(reg, sessions.messages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
+	if err := mountDevices(reg, sessions.messages, options, hostState); err != nil {
 		return err
 	}
 	if err := mountProjects(reg, projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}}); err != nil {

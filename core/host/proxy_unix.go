@@ -10,6 +10,8 @@ import (
 	"net"
 	"os"
 
+	"github.com/Herrscherd/herrscher/core/internal/openconn"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -75,7 +77,7 @@ func proxySocketPath(layout RuntimeLayout, instanceID string, channel ProxyChann
 }
 
 func relayProxy(ctx context.Context, conn net.Conn, stdin io.Reader, stdout io.Writer) error {
-	stop := closeOnDone(ctx, conn)
+	stop := openconn.CloseOnDone(ctx, conn)
 	defer stop()
 	go relayRequests(conn, stdin)
 	_, err := io.Copy(stdout, conn)

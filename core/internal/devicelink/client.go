@@ -1,4 +1,4 @@
-package host
+package devicelink
 
 import (
 	"context"
@@ -11,6 +11,8 @@ import (
 	"net"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/openconn"
+
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
@@ -18,58 +20,58 @@ import (
 
 const devicePairRetry = 2 * time.Second
 
-// DeviceCredentials is what a paired device keeps: its client certificate with the key that the certificate names, and
+// Credentials is what a paired device keeps: its client certificate with the key that the certificate names, and
 // the authority that signed the certificate and that the daemon's listener presents.
-type DeviceCredentials struct {
+type Credentials struct {
 	Certificate tls.Certificate
 	Authority   *x509.CertPool
 }
 
-// PairDevice pairs the device with the daemon at addr whose authority carries pin, and returns its credentials.
-func PairDevice(ctx context.Context, addr string, code devices.PairingCode, pin devices.AuthorityPin, key *ecdsa.PrivateKey) (DeviceCredentials, error) {
+// Pair pairs the device with the daemon at addr whose authority carries pin, and returns its credentials.
+func Pair(ctx context.Context, addr string, code devices.PairingCode, pin devices.AuthorityPin, key *ecdsa.PrivateKey) (Credentials, error) {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
-		return DeviceCredentials{}, err
+		return Credentials{}, err
 	}
 	csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "herrscher device"}}, key)
 	if err != nil {
-		return DeviceCredentials{}, err
+		return Credentials{}, err
 	}
 	hello := deviceHello{Code: code.String(), CSR: csr}
 	for {
 		reply, err := exchangePairing(ctx, addr, host, pin, hello)
 		if err != nil {
-			return DeviceCredentials{}, err
+			return Credentials{}, err
 		}
 		switch reply.Status {
-		case deviceStatusIssued:
+		case statusIssued:
 			return credentialsFrom(reply, pin, key, time.Now())
-		case deviceStatusPending:
+		case statusPending:
 		default:
-			return DeviceCredentials{}, reasonError(reply.Reason)
+			return Credentials{}, reasonError(reply.Reason)
 		}
 		if err := sleepFor(ctx, devicePairRetry); err != nil {
-			return DeviceCredentials{}, err
+			return Credentials{}, err
 		}
 	}
 }
 
-// DialDevice connects to the daemon listening at addr with the device's credentials and opens channel, which is
-// DeviceChannelCommand or DeviceChannelEvents. The returned connection speaks the same protocol as the daemon's unix
+// Dial connects to the daemon listening at addr with the device's credentials and opens channel, which is
+// ChannelCommand or ChannelEvents. The returned connection speaks the same protocol as the daemon's unix
 // sockets: a command is one JSON line and its answer one JSON line, and an events channel streams JSON lines.
-func DialDevice(ctx context.Context, addr string, credentials DeviceCredentials, channel string) (net.Conn, error) {
+func Dial(ctx context.Context, addr string, credentials Credentials, channel string) (net.Conn, error) {
 	raw, err := (&tls.Dialer{Config: deviceClientTLS(credentials)}).DialContext(ctx, "tcp", addr)
 	if err != nil {
 		return nil, err
 	}
-	stopClose := closeOnDone(ctx, raw)
-	reader, reply, err := sendDeviceHello(raw, deviceHello{Channel: channel})
+	stopClose := openconn.CloseOnDone(ctx, raw)
+	reader, reply, err := sendHello(raw, deviceHello{Channel: channel})
 	stopClose()
 	if err != nil {
 		obs.CloseRead(raw)
 		return nil, err
 	}
-	if reply.Status != deviceStatusOpen {
+	if reply.Status != statusOpen {
 		obs.CloseRead(raw)
 		return nil, reasonError(reply.Reason)
 	}
@@ -82,78 +84,78 @@ func exchangePairing(ctx context.Context, addr, host string, pin devices.Authori
 		return deviceReply{}, err
 	}
 	defer obs.CloseRead(raw)
-	stopClose := closeOnDone(ctx, raw)
+	stopClose := openconn.CloseOnDone(ctx, raw)
 	defer stopClose()
-	_, reply, err := sendDeviceHello(raw, hello)
+	_, reply, err := sendHello(raw, hello)
 	return reply, err
 }
 
-func deviceClientTLS(credentials DeviceCredentials) *tls.Config {
+func deviceClientTLS(credentials Credentials) *tls.Config {
 	config := tlspolicy.Herrscher()
 	config.Certificates = []tls.Certificate{credentials.Certificate}
 	config.RootCAs = credentials.Authority
 	return config
 }
 
-// RenewDevice asks the daemon at addr, which carries pin, for a new client certificate over the device's current one, for
+// Renew asks the daemon at addr, which carries pin, for a new client certificate over the device's current one, for
 // the key given. The daemon refuses the renewal unless the current certificate is in its renewal window.
-func RenewDevice(ctx context.Context, addr string, pin devices.AuthorityPin, credentials DeviceCredentials, key *ecdsa.PrivateKey) (DeviceCredentials, error) {
+func Renew(ctx context.Context, addr string, pin devices.AuthorityPin, credentials Credentials, key *ecdsa.PrivateKey) (Credentials, error) {
 	csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "herrscher device"}}, key)
 	if err != nil {
-		return DeviceCredentials{}, err
+		return Credentials{}, err
 	}
 	return renewWith(ctx, addr, pin, credentials, key, csr)
 }
 
-func renewWith(ctx context.Context, addr string, pin devices.AuthorityPin, credentials DeviceCredentials, key *ecdsa.PrivateKey, csr []byte) (DeviceCredentials, error) {
+func renewWith(ctx context.Context, addr string, pin devices.AuthorityPin, credentials Credentials, key *ecdsa.PrivateKey, csr []byte) (Credentials, error) {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
-		return DeviceCredentials{}, err
+		return Credentials{}, err
 	}
 	raw, err := (&tls.Dialer{Config: renewalTLSConfig(pin, host, credentials.Certificate)}).DialContext(ctx, "tcp", addr)
 	if err != nil {
-		return DeviceCredentials{}, err
+		return Credentials{}, err
 	}
 	defer obs.CloseRead(raw)
-	stopClose := closeOnDone(ctx, raw)
+	stopClose := openconn.CloseOnDone(ctx, raw)
 	defer stopClose()
-	_, reply, err := sendDeviceHello(raw, deviceHello{Channel: DeviceChannelRenew, CSR: csr})
+	_, reply, err := sendHello(raw, deviceHello{Channel: ChannelRenew, CSR: csr})
 	if err != nil {
-		return DeviceCredentials{}, err
+		return Credentials{}, err
 	}
-	if reply.Status != deviceStatusIssued {
-		return DeviceCredentials{}, reasonError(reply.Reason)
+	if reply.Status != statusIssued {
+		return Credentials{}, reasonError(reply.Reason)
 	}
 	return credentialsFrom(reply, pin, key, time.Now())
 }
 
 // RenewalDue reports whether the device's certificate is in its renewal window at now, so that the device should renew it.
-func (c DeviceCredentials) RenewalDue(now time.Time) bool {
+func (c Credentials) RenewalDue(now time.Time) bool {
 	return c.Certificate.Leaf != nil && devices.RenewalDue(c.Certificate.Leaf.NotAfter, now)
 }
 
-func credentialsFrom(reply deviceReply, pin devices.AuthorityPin, key *ecdsa.PrivateKey, now time.Time) (DeviceCredentials, error) {
+func credentialsFrom(reply deviceReply, pin devices.AuthorityPin, key *ecdsa.PrivateKey, now time.Time) (Credentials, error) {
 	leaf, err := x509.ParseCertificate(reply.Certificate)
 	if err != nil {
-		return DeviceCredentials{}, errors.Join(devices.ErrReplyMalformed, err)
+		return Credentials{}, errors.Join(devices.ErrReplyMalformed, err)
 	}
 	authority, err := x509.ParseCertificate(reply.Authority)
 	if err != nil {
-		return DeviceCredentials{}, errors.Join(devices.ErrReplyMalformed, err)
+		return Credentials{}, errors.Join(devices.ErrReplyMalformed, err)
 	}
 	if !pin.Matches(authority) {
-		return DeviceCredentials{}, devices.ErrAuthorityPinMismatch
+		return Credentials{}, devices.ErrAuthorityPinMismatch
 	}
 	publicKey, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
 	if err != nil {
-		return DeviceCredentials{}, err
+		return Credentials{}, err
 	}
 	if err := devices.VerifyIssued(authority, leaf, publicKey, now); err != nil {
-		return DeviceCredentials{}, err
+		return Credentials{}, err
 	}
 	roots := x509.NewCertPool()
 	roots.AddCert(authority)
-	return DeviceCredentials{
+	return Credentials{
 		Certificate: tls.Certificate{Certificate: [][]byte{leaf.Raw}, PrivateKey: key, Leaf: leaf},
 		Authority:   roots,
 	}, nil

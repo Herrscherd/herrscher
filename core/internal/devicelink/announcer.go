@@ -1,4 +1,4 @@
-package host
+package devicelink
 
 import (
 	"context"
@@ -11,10 +11,8 @@ import (
 	"github.com/hashicorp/mdns"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/discovery"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -28,16 +26,17 @@ const (
 )
 
 var (
-	errAnnounceDisabled  = localized.NewSentinel(clitext.HostFaultAnnounceDisabled, "the local network announcement is switched off by deviceAnnounce")
-	errAnnounceNoDirect  = localized.NewSentinel(clitext.HostFaultAnnounceNoDirect, "no direct device listener runs to announce")
-	errAnnounceNoAddress = localized.NewSentinel(clitext.HostFaultAnnounceNoAddress, "no address of the direct device listener can be announced")
-	errAnnounceStart     = localized.NewSentinel(clitext.HostFaultAnnounceStart, "the local network announcement could not start")
-	errAnnounceStopped   = localized.NewSentinel(clitext.HostFaultAnnounceStopped, "the daemon is stopping and announces nothing more")
+	// ErrAnnounceDisabled reports that the configuration switches the local network announcement off.
+	ErrAnnounceDisabled = localized.NewSentinel(clitext.HostFaultAnnounceDisabled, "the local network announcement is switched off by deviceAnnounce")
+	// ErrAnnounceNoDirect reports that no direct device listener runs, so there is nothing to announce.
+	ErrAnnounceNoDirect = localized.NewSentinel(clitext.HostFaultAnnounceNoDirect, "no direct device listener runs to announce")
+	// ErrAnnounceNoAddress reports that the direct device listener has no address the local network can reach.
+	ErrAnnounceNoAddress = localized.NewSentinel(clitext.HostFaultAnnounceNoAddress, "no address of the direct device listener can be announced")
+	// ErrAnnounceStart reports that the announcement failed to start for the open pairing window.
+	ErrAnnounceStart = localized.NewSentinel(clitext.HostFaultAnnounceStart, "the local network announcement could not start")
+	// ErrAnnounceStopped reports that the daemon is stopping.
+	ErrAnnounceStopped = localized.NewSentinel(clitext.HostFaultAnnounceStopped, "the daemon is stopping and announces nothing more")
 )
-
-type pairingAnnouncer interface {
-	Reconcile(now time.Time) error
-}
 
 type announceResponder interface {
 	Shutdown() error
@@ -47,9 +46,10 @@ type announceStarter func(zone *mdns.MDNSService) (announceResponder, error)
 
 type announceZone func() (*mdns.MDNSService, error)
 
-type dnssdAnnouncer struct {
+// Announcer tells the local network about the daemon while a pairing window is open.
+type Announcer struct {
 	mu      sync.Mutex
-	store   *state.State
+	store   Store
 	enabled bool
 	zone    announceZone
 	start   announceStarter
@@ -58,16 +58,17 @@ type dnssdAnnouncer struct {
 	closed  bool
 }
 
-func newDNSSDAnnouncer(store *state.State, enabled bool, zone announceZone, start announceStarter) *dnssdAnnouncer {
-	return &dnssdAnnouncer{store: store, enabled: enabled, zone: zone, start: start}
+func newAnnouncer(store Store, enabled bool, zone announceZone, start announceStarter) *Announcer {
+	return &Announcer{store: store, enabled: enabled, zone: zone, start: start}
 }
 
-func (a *dnssdAnnouncer) Reconcile(now time.Time) error {
+// Reconcile starts or stops the announcement so that it follows the pairing window at now.
+func (a *Announcer) Reconcile(now time.Time) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.closed {
 		a.stopLocked()
-		return errAnnounceStopped
+		return ErrAnnounceStopped
 	}
 	windowEnd, open := a.windowAt(now)
 	if !open {
@@ -76,25 +77,21 @@ func (a *dnssdAnnouncer) Reconcile(now time.Time) error {
 	}
 	if !a.enabled {
 		a.stopLocked()
-		return errAnnounceDisabled
+		return ErrAnnounceDisabled
 	}
 	if a.zone == nil {
-		return errAnnounceNoDirect
+		return ErrAnnounceNoDirect
 	}
 	if a.server != nil {
 		return nil
 	}
 	if a.failed.Equal(windowEnd) {
-		return errAnnounceStart
+		return ErrAnnounceStart
 	}
 	return a.openLocked(windowEnd)
 }
 
-func newAnnouncer(store *state.State, cfg config.Config, listeners []*deviceListener, start announceStarter) *dnssdAnnouncer {
-	return newDNSSDAnnouncer(store, cfg.DeviceAnnounceEnabled(), directAnnouncement(directListenerOf(listeners)), start)
-}
-
-func (a *dnssdAnnouncer) openLocked(windowEnd time.Time) error {
+func (a *Announcer) openLocked(windowEnd time.Time) error {
 	zone, err := a.zone()
 	if err == nil {
 		a.server, err = a.start(zone)
@@ -102,13 +99,13 @@ func (a *dnssdAnnouncer) openLocked(windowEnd time.Time) error {
 	if err != nil {
 		a.failed = windowEnd
 		slog.Warn("device announcement on the local network did not start", "err", err)
-		return fmt.Errorf("%w: %w", errAnnounceStart, err)
+		return fmt.Errorf("%w: %w", ErrAnnounceStart, err)
 	}
 	slog.Info("device announcement on the local network started")
 	return nil
 }
 
-func (a *dnssdAnnouncer) windowAt(now time.Time) (time.Time, bool) {
+func (a *Announcer) windowAt(now time.Time) (time.Time, bool) {
 	var windowEnd time.Time
 	var open bool
 	a.store.ViewDevices(func(registry *devices.Registry) {
@@ -124,7 +121,7 @@ func pairingWindowEnd(registry *devices.Registry, now time.Time) (time.Time, boo
 	return registry.Pairing.ExpiresAt, true
 }
 
-func (a *dnssdAnnouncer) stopLocked() {
+func (a *Announcer) stopLocked() {
 	if a.server == nil {
 		return
 	}
@@ -135,7 +132,8 @@ func (a *dnssdAnnouncer) stopLocked() {
 	slog.Info("device announcement on the local network stopped")
 }
 
-func (a *dnssdAnnouncer) run(ctx context.Context) <-chan struct{} {
+// Run follows the pairing window until ctx ends. The channel closes once nothing is announced any more.
+func (a *Announcer) Run(ctx context.Context) <-chan struct{} {
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -156,27 +154,24 @@ func (a *dnssdAnnouncer) run(ctx context.Context) <-chan struct{} {
 	return stopped
 }
 
-func (a *dnssdAnnouncer) close() {
+func (a *Announcer) close() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.closed = true
 	a.stopLocked()
 }
 
-func directAnnouncement(listener *deviceListener) announceZone {
-	if listener == nil {
-		return nil
-	}
+func directAnnouncement(socket net.Listener, authority *devices.Authority) announceZone {
 	return func() (*mdns.MDNSService, error) {
-		addr, ok := listener.listener.Addr().(*net.TCPAddr)
+		addr, ok := socket.Addr().(*net.TCPAddr)
 		if !ok {
-			return nil, errAnnounceNoAddress
+			return nil, ErrAnnounceNoAddress
 		}
 		ips, err := announcedAddresses(addr.IP)
 		if err != nil {
 			return nil, err
 		}
-		return discovery.Announcement(announcedFingerprint(listener.authority), addr.Port, ips)
+		return discovery.Announcement(announcedFingerprint(authority), addr.Port, ips)
 	}
 }
 
@@ -190,7 +185,7 @@ func announcedAddresses(bound net.IP) ([]net.IP, error) {
 	}
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", errAnnounceNoAddress, err)
+		return nil, fmt.Errorf("%w: %w", ErrAnnounceNoAddress, err)
 	}
 	return announceableAddresses(addrs)
 }
@@ -204,7 +199,7 @@ func announceableAddresses(addrs []net.Addr) ([]net.IP, error) {
 		}
 	}
 	if len(ips) == 0 {
-		return nil, errAnnounceNoAddress
+		return nil, ErrAnnounceNoAddress
 	}
 	return ips, nil
 }
@@ -229,13 +224,4 @@ func startMulticastAnnouncement(zone *mdns.MDNSService) (announceResponder, erro
 		return nil, err
 	}
 	return server, nil
-}
-
-func directListenerOf(listeners []*deviceListener) *deviceListener {
-	for _, listener := range listeners {
-		if listener.route == routeDirect {
-			return listener
-		}
-	}
-	return nil
 }

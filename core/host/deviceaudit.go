@@ -6,6 +6,9 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
@@ -18,26 +21,13 @@ type commandExporter interface {
 	ExportCommand(context.Context, otelexport.Command)
 }
 
-type deviceIdentity struct {
-	id        devices.DeviceID
-	principal authz.Principal
-	route     string
-}
-
 type deviceCall struct {
-	who     deviceIdentity
+	who     devicelink.Identity
 	name    string
 	role    authz.Holder
 	verb    string
 	subverb string
 	started time.Time
-}
-
-func deviceRoute(node *devices.TailnetNode) string {
-	if node != nil {
-		return pairingRouteTailnet
-	}
-	return pairingRouteLocal
 }
 
 func (h *hub) instant() time.Time {
@@ -47,12 +37,12 @@ func (h *hub) instant() time.Time {
 	return h.now()
 }
 
-func (h *hub) beginDeviceCall(who deviceIdentity, args []string) (deviceCall, error) {
+func (h *hub) beginDeviceCall(who devicelink.Identity, args []string) (deviceCall, error) {
 	path := h.resolvedPath(args)
-	role, err := heldBy(who.principal, h.st)
+	role, err := heldBy(who.Principal, h.st)
 	call := deviceCall{
 		who:     who,
-		name:    h.deviceName(who.id),
+		name:    h.deviceName(who.Device),
 		role:    role,
 		verb:    unknownVerb,
 		started: h.instant(),
@@ -99,10 +89,10 @@ func (h *hub) recordDeviceCall(ctx context.Context, call deviceCall, outcome ote
 	role := call.role.String()
 	slog.Info(
 		"device command",
-		"device", call.who.id.String(),
+		"device", call.who.Device.String(),
 		"name", call.name,
 		"role", role,
-		"route", call.who.route,
+		"route", call.who.Route,
 		"verb", call.verb,
 		"subverb", call.subverb,
 		"outcome", string(outcome),
@@ -113,10 +103,10 @@ func (h *hub) recordDeviceCall(ctx context.Context, call deviceCall, outcome ote
 		return
 	}
 	h.deviceSpans.ExportCommand(ctx, otelexport.Command{
-		Device:  call.who.id.String(),
+		Device:  call.who.Device.String(),
 		Name:    call.name,
 		Role:    role,
-		Route:   call.who.route,
+		Route:   call.who.Route,
 		Verb:    call.verb,
 		Subverb: call.subverb,
 		Outcome: outcome,
@@ -146,5 +136,5 @@ func commandOutcomeOf(err error) otelexport.CommandOutcome {
 func isRoleRefusal(err error) bool {
 	_, denied := errors.AsType[*accessDeniedError](err)
 	_, notAddressed := errors.AsType[*approvalPersonError](err)
-	return denied || notAddressed || errors.Is(err, errDeviceNeedsRoles) || errors.Is(err, accesscmd.ErrNeedsLocal) || errors.Is(err, errScopedAnswerRole)
+	return denied || notAddressed || errors.Is(err, devicescmd.ErrNeedsRoles) || errors.Is(err, accesscmd.ErrNeedsLocal) || errors.Is(err, errScopedAnswerRole)
 }

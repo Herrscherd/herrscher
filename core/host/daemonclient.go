@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/openconn"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -224,7 +226,7 @@ func subscribeAt(ctx context.Context, messages *clitext.Messages, layout runtime
 		return nil, messages.CausedFailure(i18n.English, errDaemonEventsUnreachable, clitext.DaemonEventsSocket, map[string]any{clitext.ParamVaultPath: path})
 	}
 	out := make(chan DaemonEvent, daemonEventBuffer)
-	stopClose := closeOnDone(ctx, conn)
+	stopClose := openconn.CloseOnDone(ctx, conn)
 	go func() {
 		defer close(out)
 		defer stopClose()

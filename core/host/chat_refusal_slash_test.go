@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -141,7 +142,7 @@ func TestRoleRefusalsOfAChatIdentityWithoutRoleNameNoRole(t *testing.T) {
 func TestDeviceRefusalKeepsTheFullTextOutsideChats(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := withDeviceFamily(t, chatHub(t, st))
-	args := []string{nsDevice, "list"}
+	args := []string{devicescmd.FamilyName, "list"}
 	ctx := authz.WithPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
 	_, full := h.authorize(ctx, args)
 	if full == nil {

@@ -1,4 +1,6 @@
-package host
+// Package devicelink carries the connections between the daemon and its paired devices: the listeners, the wire they
+// speak, the announcement on the local network and the device side.
+package devicelink
 
 import (
 	"bufio"
@@ -11,15 +13,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
-// DeviceChannelCommand and DeviceChannelEvents name the two channels a paired device may open on the daemon's listener.
+// ChannelCommand, ChannelEvents and ChannelRenew name what a paired device may open on the daemon's listener.
 const (
-	DeviceChannelCommand = "command"
-	DeviceChannelEvents  = "events"
-	DeviceChannelRenew   = "renew"
+	ChannelCommand = "command"
+	ChannelEvents  = "events"
+	ChannelRenew   = "renew"
 
-	deviceStatusOpen    = "open"
-	deviceStatusPending = "pending"
-	deviceStatusIssued  = "issued"
+	statusOpen    = "open"
+	statusPending = "pending"
+	statusIssued  = "issued"
 
 	reasonMalformed  = "malformed"
 	reasonForbidden  = "forbidden"
@@ -31,8 +33,8 @@ const (
 	reasonOutsideTailnet  = "outside_tailnet"
 	reasonTailnetMismatch = "tailnet_mismatch"
 
-	deviceHelloBytes  = 8192
-	deviceWireTimeout = 10 * time.Second
+	helloBytes  = 8192
+	wireTimeout = 10 * time.Second
 )
 
 type deviceHello struct {
@@ -42,11 +44,11 @@ type deviceHello struct {
 }
 
 type deviceReply struct {
-	Status      string        `json:"status,omitempty"`
-	Reason      string        `json:"reason,omitempty"`
-	Certificate []byte        `json:"certificate,omitempty"`
-	Authority   []byte        `json:"authority,omitempty"`
-	Routes      []servedRoute `json:"routes,omitempty"`
+	Status      string  `json:"status,omitempty"`
+	Reason      string  `json:"reason,omitempty"`
+	Certificate []byte  `json:"certificate,omitempty"`
+	Authority   []byte  `json:"authority,omitempty"`
+	Routes      []Route `json:"routes,omitempty"`
 }
 
 type reasonRule struct {
@@ -109,7 +111,7 @@ func (c bufferedConn) Read(p []byte) (int, error) {
 	return c.reader.Read(p)
 }
 
-func readDeviceHello(reader *bufio.Reader) (deviceHello, error) {
+func readHello(reader *bufio.Reader) (deviceHello, error) {
 	var hello deviceHello
 	line, err := reader.ReadSlice('\n')
 	if err != nil {
@@ -121,14 +123,14 @@ func readDeviceHello(reader *bufio.Reader) (deviceHello, error) {
 	return hello, nil
 }
 
-func writeDeviceReply(conn net.Conn, reply deviceReply) {
+func writeReply(conn net.Conn, reply deviceReply) {
 	payload, err := json.Marshal(reply)
 	obs.LogCleanup(err)
-	obs.LogCleanup(conn.SetWriteDeadline(time.Now().Add(deviceWireTimeout)))
+	obs.LogCleanup(conn.SetWriteDeadline(time.Now().Add(wireTimeout)))
 	obs.LogWriteFailure(conn.Write(append(payload, '\n')))
 }
 
-func readDeviceReply(reader *bufio.Reader) (deviceReply, error) {
+func readReply(reader *bufio.Reader) (deviceReply, error) {
 	var reply deviceReply
 	line, err := reader.ReadBytes('\n')
 	if err != nil && len(line) == 0 {
@@ -140,7 +142,7 @@ func readDeviceReply(reader *bufio.Reader) (deviceReply, error) {
 	return reply, nil
 }
 
-func sendDeviceHello(conn net.Conn, hello deviceHello) (*bufio.Reader, deviceReply, error) {
+func sendHello(conn net.Conn, hello deviceHello) (*bufio.Reader, deviceReply, error) {
 	payload, err := json.Marshal(hello)
 	if err != nil {
 		return nil, deviceReply{}, err
@@ -148,7 +150,7 @@ func sendDeviceHello(conn net.Conn, hello deviceHello) (*bufio.Reader, deviceRep
 	if _, err = conn.Write(append(payload, '\n')); err != nil {
 		return nil, deviceReply{}, err
 	}
-	reader := bufio.NewReaderSize(conn, deviceHelloBytes)
-	reply, err := readDeviceReply(reader)
+	reader := bufio.NewReaderSize(conn, helloBytes)
+	reply, err := readReply(reader)
 	return reader, reply, err
 }

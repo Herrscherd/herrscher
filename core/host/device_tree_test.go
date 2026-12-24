@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -22,15 +22,15 @@ type deviceLeafCall struct {
 
 func deviceOperatorLeaves() []deviceLeafCall {
 	return []deviceLeafCall{
-		{path: []string{nsDevice, "pair"}, args: []string{nsDevice, "pair"}, writes: true},
-		{path: []string{nsDevice, verbDeny}, args: []string{nsDevice, verbDeny, "ABCDE-FGHJK"}, writes: true},
-		{path: []string{nsDevice, "list"}, args: []string{nsDevice, "list"}},
-		{path: []string{nsDevice, "revoke"}, args: []string{nsDevice, "revoke", "0123"}, writes: true},
+		{path: []string{devicescmd.FamilyName, "pair"}, args: []string{devicescmd.FamilyName, "pair"}, writes: true},
+		{path: []string{devicescmd.FamilyName, "deny"}, args: []string{devicescmd.FamilyName, "deny", "ABCDE-FGHJK"}, writes: true},
+		{path: []string{devicescmd.FamilyName, "list"}, args: []string{devicescmd.FamilyName, "list"}},
+		{path: []string{devicescmd.FamilyName, "revoke"}, args: []string{devicescmd.FamilyName, "revoke", "0123"}, writes: true},
 	}
 }
 
 func deviceApproveLeaf() deviceLeafCall {
-	return deviceLeafCall{path: []string{nsDevice, "approve"}, args: []string{nsDevice, "approve", "ABCDE-FGHJK"}, writes: true}
+	return deviceLeafCall{path: []string{devicescmd.FamilyName, "approve"}, args: []string{devicescmd.FamilyName, "approve", "ABCDE-FGHJK"}, writes: true}
 }
 
 func deviceLeaves() []deviceLeafCall {
@@ -39,9 +39,7 @@ func deviceLeaves() []deviceLeafCall {
 
 func withDeviceFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	if err := mountDeviceFamily(h.reg, clitext.NewMessages(), fixedLanguage(i18n.English), h.st, time.Now, listeningDevices, nil); err != nil {
-		t.Fatalf("mountDeviceFamily: %v", err)
-	}
+	mountTestDevices(t, h.reg, h.st, time.Now, listeningDevices)
 	return h
 }
 
@@ -115,8 +113,8 @@ func TestUntilARoleTableExistsOnlyTheLocalOperatorRunsADeviceLeaf(t *testing.T) 
 			ctx = contracts.WithPrincipal(ctx, caller.principal)
 		}
 		for _, leaf := range deviceLeaves() {
-			if _, err := h.authorize(ctx, leaf.args); !errors.Is(err, errDeviceNeedsRoles) {
-				t.Fatalf("%s running %v without a role table: err = %v, want errDeviceNeedsRoles", caller.name, leaf.path, err)
+			if _, err := h.authorize(ctx, leaf.args); !errors.Is(err, devicescmd.ErrNeedsRoles) {
+				t.Fatalf("%s running %v without a role table: err = %v, want devicescmd.ErrNeedsRoles", caller.name, leaf.path, err)
 			}
 			if _, err := h.authorize(WithLocalOperator(context.Background()), leaf.args); err != nil {
 				t.Fatalf("the local operator was refused %v without a role table: %v", leaf.path, err)

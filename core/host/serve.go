@@ -18,6 +18,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -80,8 +82,8 @@ type Options struct {
 	Warnings        io.Writer
 	DefaultLanguage i18n.Language
 	live            *operatorLanguage
-	announced       servedRoutes
-	announcer       pairingAnnouncer
+	deviceRoutes    devicelink.Routes
+	announcer       devicescmd.Announcer
 	sshVersion      *runner.SSHVersion
 	health          *healthSource
 	usage           *usage.Reporter

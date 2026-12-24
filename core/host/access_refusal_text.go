@@ -8,10 +8,10 @@ import (
 	"slices"
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -19,7 +19,7 @@ import (
 var errAccessRefusalTextUnavailable = localized.NewSentinel(clitext.HostFaultAccessRefusalTextUnavailable, "access refusal text is empty or absent")
 
 func needsRoleRefusals() []error {
-	return []error{errScopedAnswerRole, errDeviceNeedsRoles, errPersonNeedsOperator, errConnectionNeedsOperator}
+	return []error{errScopedAnswerRole, errDeviceNeedsRoles, errPersonNeedsOperator, connectioncmd.ErrNeedsOperator}
 }
 
 func ownerOrLocalRefusals() []error {
@@ -89,7 +89,7 @@ func (h *hub) chatRefusal(ctx context.Context, session string, key clitext.Key, 
 		return cli.Phrase(unavailable.Error(), cause)
 	}
 	slog.Info("chat access refused", "session", session, "principal", principal, "err", cause)
-	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: cause}
+	return &cli.AccessRefusedError{Reason: reason, Cause: cause}
 }
 
 func accessRefusalKey(err error) clitext.Key {

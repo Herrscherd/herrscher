@@ -521,15 +521,6 @@ func (h *hub) targetSessionOf(args []string) string {
 	return namedSession(index, path, input)
 }
 
-type refusedAccessError struct {
-	notice error
-	cause  error
-}
-
-func (e refusedAccessError) Error() string { return e.notice.Error() }
-
-func (e refusedAccessError) Unwrap() []error { return []error{e.notice, e.cause} }
-
 func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error) {
 	principal := h.identified(authz.PrincipalFrom(ctx))
 	if principal.ID == "" {

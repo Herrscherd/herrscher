@@ -122,7 +122,7 @@ func TestOrgLeaveLeafRemovesTheMemberAndEndsHerLeases(t *testing.T) {
 	proxy := relay.running()
 	reg := orgLeafRegistry(t, store, relay, nil)
 	orgLeafMemberJoins(t, reg)
-	grantAs(t, proxy, "s-ana", reviewAna)
+	grantAna(t, proxy)
 	orgLeafRun(t, reg, reviewAna, verbOrgLeave, orgTestInput([]string{orgTestName}, nil))
 	if _, ok := store.OrgRoleOf(orgTestName, reviewAna); ok {
 		t.Fatal("the member is still in the organisation after leaving")
@@ -141,7 +141,7 @@ func TestOrgRemoveLeafRemovesTheMemberAndEndsHerLeases(t *testing.T) {
 	proxy := relay.running()
 	reg := orgLeafRegistry(t, store, relay, nil)
 	orgLeafMemberJoins(t, reg)
-	grantAs(t, proxy, "s-ana", reviewAna)
+	grantAna(t, proxy)
 	orgLeafRun(t, reg, authz.LocalPrincipal, verbOrgRemove, orgTestInput([]string{orgTestName, reviewAna}, nil))
 	if _, ok := store.OrgRoleOf(orgTestName, reviewAna); ok {
 		t.Fatal("the removed member is still in the organisation")

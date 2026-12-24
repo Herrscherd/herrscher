@@ -48,20 +48,20 @@ func (h *relayHub) renewSession(session string) {
 	}
 }
 
-func (h *relayHub) revokeConnection(connection string) {
+func (h *relayHub) RevokeConnection(connection string) {
 	if proxy := h.running(); proxy != nil {
 		proxy.RevokeConnection(connection)
 	}
 }
 
-func (h *relayHub) revokePerson(connection, person string) int {
+func (h *relayHub) RevokePerson(connection, person string) int {
 	if proxy := h.running(); proxy != nil {
 		return proxy.RevokePerson(connection, person)
 	}
 	return 0
 }
 
-func (h *relayHub) revoke(connection, session string) int {
+func (h *relayHub) Revoke(connection, session string) int {
 	proxy := h.running()
 	if proxy == nil {
 		return 0

@@ -85,7 +85,7 @@ func inviteToOrg(ctx context.Context, messages *clitext.Messages, lang i18n.Lang
 	return reply.Text(clitext.HostOrgInvited, clitext.Params{
 		clitext.ParamName:    name,
 		clitext.ParamRole:    string(role),
-		clitext.ParamExpires: expires.Format(connTimeLayout),
+		clitext.ParamExpires: expires.Format(clitext.MinuteLayout),
 		clitext.ParamToken:   token,
 	}) + "\n" + reply.Text(clitext.ProjectInviteWarning, nil), nil
 }
@@ -176,7 +176,7 @@ func orgMemberOperand(input contracts.Input) (string, error) {
 
 func revokeOrgLeases(relay *relayHub, store *state.State, org, person string) {
 	for connID := range orgConnectionIDs(store, org) {
-		relay.revokePerson(connID, person)
+		relay.RevokePerson(connID, person)
 	}
 }
 
@@ -195,12 +195,8 @@ func requireMove(ctx context.Context, store *state.State, connID string) error {
 	return nil
 }
 
-func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
-	connID, err := connectionOperands(input)
-	if err != nil {
-		return "", err
-	}
-	org, err := orgTargetOf(messages, input.Get(orgToParam))
+func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, connID, target string) (string, error) {
+	org, err := orgTargetOf(messages, target)
 	if err != nil {
 		return "", err
 	}
@@ -220,7 +216,7 @@ func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.L
 		}
 		return "", connection.Explain(messages, err, connID)
 	}
-	relay.revokeConnection(connID)
+	relay.RevokeConnection(connID)
 	return messages.For(lang).Text(clitext.HostConnectionMoved, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: state.OrgOwner(org)}), nil
 }
 

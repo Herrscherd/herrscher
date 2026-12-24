@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -240,11 +239,10 @@ func TestAnAccessAnswerIsNotAHubPick(t *testing.T) {
 
 func TestConnectionRequestRefusesAnUnknownConnection(t *testing.T) {
 	store := connectionTestState(t)
-	catalog := connectionTestCatalog(t, "")
+	catalog := connectionTestCatalog(t)
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
-	input := contracts.Input{Rest: []string{"testbackend:ghost"}}
-	_, err := requestConnection(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, store, catalog.over(store), sessions, input)
+	_, err := requestConnection(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, store, catalog.over(store), sessions, "testbackend:ghost", "")
 	if !errors.Is(err, connection.ErrUnknown) {
 		t.Fatalf("err = %v, want connection.ErrUnknown", err)
 	}
@@ -254,8 +252,7 @@ func TestConnectionRequestRefusesAnUnknownConnection(t *testing.T) {
 }
 
 func TestConnectionRequestRefusesAnUnofferedLevel(t *testing.T) {
-	input := contracts.Input{Args: map[string]string{connAccessParam: "root"}}
-	_, err := requestLevelOf(clitext.NewMessages(), input)
+	_, err := requestLevelOf(clitext.NewMessages(), "root")
 	if !errors.Is(err, errConnectionRequestLevel) {
 		t.Fatalf("err = %v, want errConnectionRequestLevel", err)
 	}

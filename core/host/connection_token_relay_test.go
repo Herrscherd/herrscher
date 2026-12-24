@@ -10,9 +10,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -79,9 +77,7 @@ func relaySessionAs(t *testing.T, fx tokenFixture, proxy *keyproxy.Proxy, person
 func TestConnectionTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 	registerTokenKind(t, "https://api.tokkind.example")
 	fx := isolateTokenTest(t)
-	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
-		t.Fatal(err)
-	}
+	fx.declareWithToken(t, relayConnection)
 	proxy := relayTestProxy(t, nil)
 	if _, _, err := relaySessionAs(t, fx, proxy, "ana"); !errors.Is(err, errConnectionNotShared) {
 		t.Fatalf("err = %v, want errConnectionNotShared", err)
@@ -97,9 +93,7 @@ func TestConnectionTokenReachesTheUpstreamThroughTheProxyAndNeverTheSession(t *t
 	t.Cleanup(server.Close)
 	registerTokenKind(t, server.URL)
 	fx := isolateTokenTest(t)
-	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
-		t.Fatal(err)
-	}
+	fx.declareWithToken(t, relayConnection)
 	journal := newJournalSpy()
 	proxy := relayTestProxy(t, journal)
 	env, release := relaySession(t, fx, proxy)
@@ -132,19 +126,14 @@ func TestConnectionTokenRouteEndsWhenTheConnectionIsRemoved(t *testing.T) {
 	t.Cleanup(server.Close)
 	registerTokenKind(t, server.URL)
 	fx := isolateTokenTest(t)
-	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
-		t.Fatal(err)
-	}
+	fx.declareWithToken(t, relayConnection)
 	proxy := relayTestProxy(t, nil)
 	relay := &relayHub{}
 	relay.attach(proxy, nil)
 	env, release := relaySession(t, fx, proxy)
 	defer release()
 
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := addConnectionFamilyForTest(reg, clitext.NewMessages(), fixedLanguage(i18n.English), fx.store, fx.catalog, relay); err != nil {
-		t.Fatal(err)
-	}
+	reg := connectionTestRegistry(t, fx.store, fx.catalog, relay, nil)
 	if _, err := reg.Dispatch(WithLocalOperator(t.Context()), []string{"connection", "remove", relayConnection}); err != nil {
 		t.Fatalf("connection remove: %v", err)
 	}
@@ -160,9 +149,7 @@ func TestConnectionTokenRouteEndsWhenTheConnectionIsRemoved(t *testing.T) {
 func TestConnectionTokenWithoutADeclaredUpstreamStaysInTheSession(t *testing.T) {
 	registerTokenKind(t, "")
 	fx := isolateTokenTest(t)
-	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
-		t.Fatal(err)
-	}
+	fx.declareWithToken(t, relayConnection)
 	env, release := relaySession(t, fx, relayTestProxy(t, nil))
 	defer release()
 
@@ -177,9 +164,7 @@ func TestConnectionTokenWithoutADeclaredUpstreamStaysInTheSession(t *testing.T) 
 func TestRawConnectionTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 	registerTokenKind(t, "")
 	fx := isolateTokenTest(t)
-	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
-		t.Fatal(err)
-	}
+	fx.declareWithToken(t, relayConnection)
 	env, _, err := relaySessionAs(t, fx, relayTestProxy(t, nil), "ana")
 	if !errors.Is(err, errConnectionNotShared) {
 		t.Fatalf("err = %v, want errConnectionNotShared", err)
@@ -203,9 +188,7 @@ func shareRelayConnection(t *testing.T, fx tokenFixture, level contracts.Level) 
 func TestRawConnectionTokenIsRefusedBelowTheAdminLevel(t *testing.T) {
 	registerTokenKind(t, "")
 	fx := isolateTokenTest(t)
-	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
-		t.Fatal(err)
-	}
+	fx.declareWithToken(t, relayConnection)
 	req := shareRelayConnection(t, fx, contracts.LevelRead)
 	env, _, err := sessionEnv(t.Context(), clitext.NewMessages(), req, relayTokenKind, modelRoute{})
 	if !errors.Is(err, errConnectionRawTokenLevel) {
@@ -221,9 +204,7 @@ func TestRawConnectionTokenIsRefusedBelowTheAdminLevel(t *testing.T) {
 func TestRawConnectionTokenReachesAnAdminShare(t *testing.T) {
 	registerTokenKind(t, "")
 	fx := isolateTokenTest(t)
-	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
-		t.Fatal(err)
-	}
+	fx.declareWithToken(t, relayConnection)
 	req := shareRelayConnection(t, fx, contracts.LevelAdmin)
 	env, release, err := sessionEnv(WithLocalOperator(t.Context()), clitext.NewMessages(), req, relayTokenKind, modelRoute{})
 	if err != nil {
@@ -238,9 +219,7 @@ func TestRawConnectionTokenReachesAnAdminShare(t *testing.T) {
 func TestTokenProbeIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 	registerTokenKind(t, "")
 	fx := isolateTokenTest(t)
-	if _, err := addWithToken(t, fx, relayConnection, tokenSentinel+"\n"); err != nil {
-		t.Fatal(err)
-	}
+	fx.declareWithToken(t, relayConnection)
 	probed := false
 	plugin := contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: relayTokenKind},

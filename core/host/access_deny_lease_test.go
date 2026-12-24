@@ -18,7 +18,7 @@ func TestADenyEndsTheLeasesThePersonAlreadyHolds(t *testing.T) {
 	sessions := accessTestSessions(&clock)
 	proxy := relayTestProxy(t, nil)
 	sessions.relay.attach(proxy, nil)
-	grantAs(t, proxy, "s-ana", "ana")
+	grantAna(t, proxy)
 	req := accessTestRequest(store, sessions)
 	if _, err := accessLease(context.Background(), req, accessLevel); !errors.Is(err, errAccessAsked) {
 		t.Fatalf("lease err = %v, want errAccessAsked", err)

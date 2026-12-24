@@ -29,21 +29,16 @@ const (
 	SessionWatchParamSinceTurn = paramSinceTurn
 )
 
-const sessionWatchVerb = "watch"
-
 // ParseSessionFollow analyses the arguments of session watch and attach against the declaration of the watch command, without any daemon state.
 func ParseSessionFollow(messages *clitext.Messages, args []string) (contracts.Input, error) {
-	name, err := contracts.ParseName(sessionWatchVerb)
+	name, err := contracts.ParseName(verbWatch)
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	leaf := sessionWatchLeaf(name, parseOnlyRun)
-	input, err := parseFamilyLeaf(messages, nsSession, sessionWatchVerb, leaf, args)
-	if _, named := input.Lookup(paramName); named || len(input.Rest) == 0 {
-		return input, err
+	input, err := parseFamilyLeaf(messages, nsSession, verbWatch, sessionWatchLeaf(name, parseOnlyRun), args)
+	if len(input.Rest) > 0 && input.Rest[0] == input.Get(paramName) {
+		input.Rest = input.Rest[1:]
 	}
-	input, err = parseFamilyLeaf(messages, nsSession, sessionWatchVerb, leaf, slices.Concat(args, cli.FlagArg(paramName, input.Rest[0])))
-	input.Rest = input.Rest[1:]
 	return input, err
 }
 

@@ -18,7 +18,8 @@ func TestARefusedMountLeavesTheTreeUnchanged(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), sessionListFamily()); err != nil {
 		t.Fatal(err)
 	}
-	clash := contracts.Family(mustName("session"), contracts.RoleOperator,
+	clash := contracts.Family(
+		mustName("session"), contracts.RoleOperator,
 		contracts.Leaf(mustName("kill"), contracts.EffectWrite, noopHandler),
 		contracts.Leaf(mustName("list"), contracts.EffectRead, noopHandler).Access(contracts.ResourceConnection),
 	)

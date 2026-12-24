@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -61,9 +60,9 @@ func newAddOutcome(host state.Host) addOutcome {
 	}
 }
 
-func (o *addOutcome) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+func (o *addOutcome) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	if !o.Registered {
-		return presentedKey(cliMessages, lang, o.Host, o.key), nil
+		return presentedKey(messages, lang, o.Host, o.key), nil
 	}
 	return fmt.Sprintf("registered %s (%s, %s/%s, herrscher %s)", o.Host, o.SSH, o.GOOS, o.GOARCH, o.Version), nil
 }
@@ -76,65 +75,75 @@ func (o *addOutcome) stoppedResult() contracts.Result {
 	return cli.Rendered(o, o.Text)
 }
 
-func (o *addOutcome) stop(err error, cliMessages *clitext.Messages, lang i18n.Language) error {
-	o.Refuse(err, cliMessages, lang)
+func (o *addOutcome) stop(err error, messages *clitext.Messages, lang i18n.Language) error {
+	o.Refuse(err, messages, lang)
 	return cli.Stopped(err, o.stoppedResult())
 }
 
-const cleanupParam = "Cleanup"
-
-func interruptedAdd(messages *hostMessages, cliMessages *clitext.Messages, outcome *addOutcome, err error) error {
+func interruptedAdd(outcome *addOutcome, err error) error {
 	step, _ := outcome.Current()
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		return wrapHostAt(messages, cliMessages, step, err, msgAddDeadline, map[string]any{limitParam: hostAddLimit.String()})
+		return stoppedHostAdd(step, err, clitext.AddDeadline, map[string]any{clitext.ParamLimit: hostAddLimit.String()})
 	case errors.Is(err, context.Canceled):
-		return wrapHostAt(messages, cliMessages, step, err, msgAddCancelled, nil)
+		return stoppedHostAdd(step, err, clitext.AddCancelled, nil)
 	}
 	return err
 }
 
-type phrasedHostError struct {
-	*hostWrapError
+type hostStepError struct {
+	cause  error
+	key    clitext.Key
+	params clitext.Params
+	detail func(messages *clitext.Messages, lang i18n.Language) string
 }
 
-func (e phrasedHostError) Notice() contracts.Notice {
-	return contracts.NoticeOf(e.Unwrap())
+func (e *hostStepError) Error() string {
+	return e.Phrase(clitext.NewMessages(), i18n.English)
 }
 
-func (phrasedHostError) Phrased() {}
-
-func wrapHostAt(messages *hostMessages, cliMessages *clitext.Messages, step cli.Step, cause error, key messageKey, params localized.Params) error {
-	detail := func(lang i18n.Language) string {
-		return stoppedAtStep(cliMessages, step, lang)
-	}
-	return phrasedHostError{&hostWrapError{failure: localized.WrapDetailed(messages, i18n.English, cause, catalogKey(key), params, detail)}}
+func (e *hostStepError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(e.key, e.params) + e.detail(messages, lang)
 }
 
-func stoppedAtStep(cliMessages *clitext.Messages, step cli.Step, lang i18n.Language) string {
-	label, err := step.Label(cliMessages, lang)
+func (e *hostStepError) Unwrap() error { return e.cause }
+
+func (e *hostStepError) Notice() contracts.Notice {
+	return contracts.NoticeOf(e.cause)
+}
+
+func (*hostStepError) Phrased() {}
+
+func stoppedHostAdd(step cli.Step, cause error, key clitext.Key, params clitext.Params) error {
+	return &hostStepError{cause: cause, key: key, params: params, detail: func(messages *clitext.Messages, lang i18n.Language) string {
+		return stoppedAtStep(messages, step, lang)
+	}}
+}
+
+func stoppedAtStep(messages *clitext.Messages, step cli.Step, lang i18n.Language) string {
+	label, err := step.Label(messages, lang)
 	if err != nil {
 		return ""
 	}
-	stopped, err := cliMessages.Text(lang, clitext.StepStopped, clitext.Params{clitext.ParamStep: label})
+	stopped, err := messages.Text(lang, clitext.StepStopped, clitext.Params{clitext.ParamStep: label})
 	if err != nil {
 		return ""
 	}
 	return " (" + stopped + ")"
 }
 
-func addHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, hostState *state.State, input contracts.Input) (addOutcome, error) {
+func addHost(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, hostState *state.State, input contracts.Input) (addOutcome, error) {
 	host := state.Host{
 		Name:      hostNameOf(input),
 		SSH:       strings.TrimSpace(input.Get(paramSSH)),
 		Workspace: strings.TrimSpace(input.Get(paramWorkspace)),
 	}
 	outcome := newAddOutcome(host)
-	err := runAddSteps(ctx, messages, cliMessages, lang, warn, layout, hostState, input, &host, &outcome)
+	err := runAddSteps(ctx, messages, lang, warn, layout, sshVersion, hostState, input, &host, &outcome)
 	return outcome, err
 }
 
-func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, hostState *state.State, input contracts.Input, host *state.Host, outcome *addOutcome) error {
+func runAddSteps(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, hostState *state.State, input contracts.Input, host *state.Host, outcome *addOutcome) error {
 	if err := checkNewHost(hostState, *host); err != nil {
 		return err
 	}
@@ -146,7 +155,7 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 	}
 	outcome.SSH = host.SSH
 	outcome.Pass(addStepValidate)
-	key, err := runner.ScanHostKey(ctx, host.SSH, messages.sshVersion)
+	key, err := runner.ScanHostKey(ctx, host.SSH, sshVersion)
 	if err != nil {
 		return reachFailure(ctx, err)
 	}
@@ -171,13 +180,13 @@ func runAddSteps(ctx context.Context, messages *hostMessages, cliMessages *clite
 	}
 	outcome.Pass(addStepKnownHosts)
 	host.HostKey, host.KnownHosts = key.Fingerprint, pin.Path()
-	provisioned, err := provisionAdded(ctx, messages, cliMessages, lang, warn, layout, *host, hostState.SourceDir())
+	provisioned, err := provisionAdded(ctx, messages, lang, warn, layout, sshVersion, *host, hostState.SourceDir())
 	if err != nil {
-		return abandonPin(messages, pin, err)
+		return abandonPin(pin, err)
 	}
 	outcome.Pass(addStepProvision)
 	provisioned.KnownHosts = final
-	if err := registerAdded(messages, hostState, provisioned, pin); err != nil {
+	if err := registerAdded(hostState, provisioned, pin); err != nil {
 		return err
 	}
 	outcome.Pass(addStepRegister)
@@ -195,13 +204,13 @@ func reachFailure(ctx context.Context, err error) error {
 	return unreachableRefusalError{cause: err}
 }
 
-func registerAdded(messages *hostMessages, hostState *state.State, host state.Host, pin *atomicfile.Staged) error {
+func registerAdded(hostState *state.State, host state.Host, pin *atomicfile.Staged) error {
 	if err := hostState.AddHost(host); err != nil {
-		return abandonPin(messages, pin, registerRefusal(host.Name, err))
+		return abandonPin(pin, registerRefusal(host.Name, err))
 	}
 	if err := pin.Commit(); err != nil {
 		_, removeErr := hostState.RemoveHost(host.Name)
-		return withCleanup(messages, hostStepFailure(contracts.CodeHostRegisterFailed, host.Name, err), removeErr)
+		return withCleanup(hostStepFailure(contracts.CodeHostRegisterFailed, host.Name, err), removeErr)
 	}
 	return nil
 }
@@ -213,24 +222,25 @@ func registerRefusal(name string, err error) error {
 	return hostStepFailure(contracts.CodeHostRegisterFailed, name, err)
 }
 
-func abandonPin(messages *hostMessages, pin *atomicfile.Staged, cause error) error {
-	return withCleanup(messages, cause, pin.Abort())
+func abandonPin(pin *atomicfile.Staged, cause error) error {
+	return withCleanup(cause, pin.Abort())
 }
 
-func withCleanup(messages *hostMessages, cause, cleanupErr error) error {
+func withCleanup(cause, cleanupErr error) error {
 	if cleanupErr == nil {
 		return cause
 	}
-	failure := localized.Wrap(messages, i18n.English, cause, catalogKey(msgAddCleanup), localized.Params{cleanupParam: cleanupErr.Error(), detailParam: cause})
-	return phrasedHostError{&hostWrapError{failure: failure}}
+	return &hostStepError{cause: cause, key: clitext.AddCleanup, params: clitext.Params{clitext.ParamCleanup: cleanupErr.Error()}, detail: func(messages *clitext.Messages, lang i18n.Language) string {
+		return messages.CauseDetail(i18n.Resolve(lang), cause)
+	}}
 }
 
-func provisionAdded(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, host state.Host, src string) (state.Host, error) {
-	run, err := runnerFor(messages, lang, warn, layout, host)
+func provisionAdded(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host state.Host, src string) (state.Host, error) {
+	run, err := runnerFor(messages, lang, warn, layout, sshVersion, host)
 	if err != nil {
 		return host, hostStepFailure(contracts.CodeHostProvisionFailed, host.Name, err)
 	}
-	provisioned, err := provisionHost(ctx, messages, cliMessages, lang, run, host, src)
+	provisioned, err := provisionHost(ctx, messages, lang, run, host, src)
 	if err != nil {
 		return host, hostStepFailure(contracts.CodeHostProvisionFailed, host.Name, err)
 	}
@@ -278,14 +288,14 @@ func (l hostListing) MarshalJSON() ([]byte, error) {
 	return json.Marshal(l.hosts)
 }
 
-func (l hostListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+func (l hostListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	var body strings.Builder
-	fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostLocalRow, nil)))
+	fmt.Fprintln(&body, textOrError(messages.Text(lang, clitext.HostLocalRow, nil)))
 	for idx := range l.hosts {
 		host := &l.hosts[idx]
-		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostListRow, clitext.Params{clitext.ParamName: host.Name, clitext.ParamSSH: host.SSH, clitext.ParamWorkspace: host.Workspace, clitext.ParamVersion: orAbsent(cliMessages, lang, host.Version), clitext.ParamGOOS: host.GOOS, clitext.ParamGOARCH: host.GOARCH})))
-		fmt.Fprintf(&body, "%s\n", hostKeyLine(cliMessages, lang, *host, l.sessions[idx]))
-		fmt.Fprintf(&body, "  %s\n", resourcesText(cliMessages, lang, host.Cores, host.MemoryBytes))
+		fmt.Fprintln(&body, textOrError(messages.Text(lang, clitext.HostListRow, clitext.Params{clitext.ParamName: host.Name, clitext.ParamSSH: host.SSH, clitext.ParamWorkspace: host.Workspace, clitext.ParamVersion: orAbsent(messages, lang, host.Version), clitext.ParamGOOS: host.GOOS, clitext.ParamGOARCH: host.GOARCH})))
+		fmt.Fprintf(&body, "%s\n", hostKeyLine(messages, lang, *host, l.sessions[idx]))
+		fmt.Fprintf(&body, "  %s\n", resourcesText(messages, lang, host.Cores, host.MemoryBytes))
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
 }
@@ -317,14 +327,14 @@ func withinRound(ctx context.Context, round time.Duration, step func(context.Con
 	step(ctx)
 }
 
-func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, input contracts.Input) (hostReport, error) {
+func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, store *state.State, input contracts.Input) (hostReport, error) {
 	name := targetHostName(store, input)
 	generation := store.HostGeneration(name)
 	host, ok := store.FindHost(name)
 	if !ok {
 		return hostReport{}, unknownHost(store, name, "check")
 	}
-	run, err := plan.open(messages, lang, warn, layout, host)
+	run, err := plan.open(messages, lang, warn, layout, sshVersion, host)
 	if err != nil {
 		return hostReport{}, err
 	}
@@ -335,7 +345,7 @@ func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMess
 	measuredAt := time.Now()
 	var rep hostReport
 	withinRound(ctx, plan.rounds.reach, func(roundCtx context.Context) {
-		rep = checkHost(roundCtx, run, host, version, checkNotes{messages: cliMessages, lang: lang()})
+		rep = checkHost(roundCtx, run, host, version, checkNotes{messages: messages, lang: lang()})
 	})
 	var answering hostRunner
 	if rep.Reachable {
@@ -343,7 +353,7 @@ func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMess
 	}
 	var probe hostProbe
 	withinRound(ctx, plan.rounds.probe, func(roundCtx context.Context) {
-		probe = probeHost(roundCtx, messages, cliMessages, lang(), host, answering, rep.Reachable, store.SessionsOn(name))
+		probe = probeHost(roundCtx, messages, lang(), sshVersion, host, answering, rep.Reachable, store.SessionsOn(name))
 	})
 	probe.measuredAt = measuredAt
 	rep.Notes = append(rep.Notes, probe.notes...)
@@ -357,37 +367,37 @@ func checkRegisteredHost(ctx context.Context, plan checkPlan, messages *hostMess
 	return rep, nil
 }
 
-func (rep *hostReport) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
-	return formatHostReport(cliMessages, lang, *rep), nil
+func (rep *hostReport) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
+	return formatHostReport(messages, lang, *rep), nil
 }
 
-func formatHostReport(cliMessages *clitext.Messages, lang i18n.Language, rep hostReport) string {
+func formatHostReport(messages *clitext.Messages, lang i18n.Language, rep hostReport) string {
 	var body strings.Builder
 	fmt.Fprintf(&body, "%s (%s)\n", rep.Host, rep.SSH)
-	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportSSH, yesNo(cliMessages, lang, rep.Reachable)))
-	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportHerrscher, rep.herrscherText(cliMessages, lang)))
-	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportWorkspace, stateText(cliMessages, lang, rep.Workspace)))
-	fmt.Fprintln(&body, hostReportLine(cliMessages, lang, clitext.HostReportGit, stateText(cliMessages, lang, rep.Git)))
-	fmt.Fprint(&body, hostReportLine(cliMessages, lang, clitext.HostReportResources, resourcesText(cliMessages, lang, rep.Cores, rep.MemoryBytes)))
+	fmt.Fprintln(&body, hostReportLine(messages, lang, clitext.HostReportSSH, yesNo(messages, lang, rep.Reachable)))
+	fmt.Fprintln(&body, hostReportLine(messages, lang, clitext.HostReportHerrscher, rep.herrscherText(messages, lang)))
+	fmt.Fprintln(&body, hostReportLine(messages, lang, clitext.HostReportWorkspace, stateText(messages, lang, rep.Workspace)))
+	fmt.Fprintln(&body, hostReportLine(messages, lang, clitext.HostReportGit, stateText(messages, lang, rep.Git)))
+	fmt.Fprint(&body, hostReportLine(messages, lang, clitext.HostReportResources, resourcesText(messages, lang, rep.Cores, rep.MemoryBytes)))
 	for _, n := range rep.Notes {
 		fmt.Fprintf(&body, "\n  %s", n)
 	}
 	return body.String()
 }
 
-type runnerOpener func(messages *hostMessages, lang languageSource, warn io.Writer, layout RuntimeLayout, host state.Host) (hostRunner, error)
+type runnerOpener func(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host state.Host) (hostRunner, error)
 
-func provisionRegisteredHost(ctx context.Context, open runnerOpener, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, store *state.State, in contracts.Input) (string, error) {
+func provisionRegisteredHost(ctx context.Context, open runnerOpener, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, store *state.State, in contracts.Input) (string, error) {
 	name := targetHostName(store, in)
 	host, ok := store.FindHost(name)
 	if !ok {
 		return "", unknownHost(store, name, "provision")
 	}
-	run, err := open(messages, lang, warn, layout, host)
+	run, err := open(messages, lang, warn, layout, sshVersion, host)
 	if err != nil {
 		return "", err
 	}
-	provisioned, err := provisionHost(ctx, messages, cliMessages, lang, run, host, store.SourceDir())
+	provisioned, err := provisionHost(ctx, messages, lang, run, host, store.SourceDir())
 	if err != nil {
 		return "", err
 	}
@@ -501,6 +511,6 @@ func presentedWord(messages *clitext.Messages, lang i18n.Language, key clitext.K
 	return textOrError(messages.Text(lang, key, nil))
 }
 
-func hostReportLine(cliMessages *clitext.Messages, lang i18n.Language, key clitext.Key, value string) string {
-	return textOrError(cliMessages.Text(lang, key, clitext.Params{clitext.ParamValue: value}))
+func hostReportLine(messages *clitext.Messages, lang i18n.Language, key clitext.Key, value string) string {
+	return textOrError(messages.Text(lang, key, clitext.Params{clitext.ParamValue: value}))
 }

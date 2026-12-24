@@ -95,14 +95,14 @@ func withStillRunningLine(line func() string) sinkOption {
 	return func(s *warningSink) { s.stillRunning = line }
 }
 
-func newWarningSink(messages *hostMessages, out io.Writer, lostLine func(lost int) string, logger *slog.Logger, opts ...sinkOption) *warningSink {
+func newWarningSink(messages *clitext.Messages, out io.Writer, lostLine func(lost int) string, logger *slog.Logger, opts ...sinkOption) *warningSink {
 	created := &warningSink{
 		out:          warningWriter(out),
 		lostLine:     lostLine,
 		commands:     make(chan func(), warningCommandLimit),
 		finished:     make(chan struct{}),
 		budget:       warningWriteBudget,
-		stillRunning: func() string { return messages.text(i18n.English, msgWarnWriteStillRunning, nil) },
+		stillRunning: func() string { return messages.For(i18n.English).Text(clitext.WarnWriteStillRunning, nil) },
 		log:          boundedLog{logger: logger},
 	}
 	for _, opt := range opts {

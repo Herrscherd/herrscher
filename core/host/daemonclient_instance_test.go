@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -37,7 +38,7 @@ func TestAForwardedVerbReportsAnUnreadableStateAsHandled(t *testing.T) {
 	if err := os.WriteFile(p, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, handled, err := ForwardToDaemon(t.Context(), NewMessages(), isolatedRuntimeDir(t), p, "fallback", []string{"some-verb"})
+	_, handled, err := ForwardToDaemon(t.Context(), clitext.NewMessages(), isolatedRuntimeDir(t), p, "fallback", []string{"some-verb"})
 	if !handled || err == nil {
 		t.Fatalf("ForwardToDaemon = handled %v, %v, want the unreadable state reported as handled with its error", handled, err)
 	}
@@ -60,11 +61,11 @@ func TestAClientWithoutAnInstanceIDDialsNoSocket(t *testing.T) {
 			obs.LogCleanup(conn.Close())
 		}
 	}()
-	_, handled, err := ForwardToDaemon(t.Context(), NewMessages(), layout, filepath.Join(t.TempDir(), "absent.json"), "", []string{"session", "list"})
+	_, handled, err := ForwardToDaemon(t.Context(), clitext.NewMessages(), layout, filepath.Join(t.TempDir(), "absent.json"), "", []string{"session", "list"})
 	if handled || err != nil {
 		t.Fatalf("ForwardToDaemon = handled %v, %v, want no daemon reached", handled, err)
 	}
-	if _, err := DaemonDispatch(t.Context(), NewMessages(), layout, "", []string{"session", "list"}); !IsDaemonNotRunning(err) {
+	if _, err := DaemonDispatch(t.Context(), clitext.NewMessages(), layout, "", []string{"session", "list"}); !IsDaemonNotRunning(err) {
 		t.Fatalf("DaemonDispatch = %v, want no daemon running", err)
 	}
 	select {

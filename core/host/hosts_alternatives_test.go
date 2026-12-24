@@ -29,7 +29,7 @@ func placerAtVersion(t *testing.T, version string, hosts ...state.Host) (hostPla
 			t.Fatal(err)
 		}
 	}
-	p := newHostPlacer(newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, st, testRuntime(t), "inst", nil, func() string { return version }, agent.Workspaces{})
+	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, testRuntime(t), runner.NewSSHVersion(), "inst", nil, func() string { return version }, agent.Workspaces{})
 	p.binaryVerifier = acceptBinary
 	return p, st
 }
@@ -241,7 +241,7 @@ func TestOffersBuildWithoutContactingAnyHost(t *testing.T) {
 
 func TestAlternativesRenderInFrenchAndEnglish(t *testing.T) {
 	err := &AlternativesError{
-		messages: newHostMessages(),
+		messages: clitext.NewMessages(),
 		cause:    withDetail(errHostFull, `host "full" holds its 1 sessions`),
 		session:  "demo",
 		project:  "app",
@@ -251,7 +251,7 @@ func TestAlternativesRenderInFrenchAndEnglish(t *testing.T) {
 	if !strings.Contains(english, "session create --name demo --host spare --project app` (2 free places)") {
 		t.Fatalf("english render lost an offer: %q", english)
 	}
-	french := err.render(newHostMessages(), i18n.French)
+	french := err.Phrase(clitext.NewMessages(), i18n.French)
 	if !strings.Contains(french, "session create --name demo --host local --project app` (sans plafond)") {
 		t.Fatalf("french render lost an offer: %q", french)
 	}
@@ -261,7 +261,7 @@ func TestAlternativesRenderInFrenchAndEnglish(t *testing.T) {
 }
 
 func TestEmptyOffersSaySo(t *testing.T) {
-	err := &AlternativesError{messages: newHostMessages(), cause: errHostFull}
+	err := &AlternativesError{messages: clitext.NewMessages(), cause: errHostFull}
 	if !strings.Contains(err.Error(), "No other host is offered") {
 		t.Fatalf("no offer must say so, got %q", err.Error())
 	}

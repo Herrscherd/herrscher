@@ -33,7 +33,7 @@ func TestEveryExportedStateSentinelHasItsTranslation(t *testing.T) {
 
 func TestEveryStateFaultRendersInFrench(t *testing.T) {
 	for _, fault := range stateFaults() {
-		out := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, fault.sentinel)
+		out := LocalizeError(clitext.NewMessages(), i18n.French, fault.sentinel)
 		if _, localized := errors.AsType[localizedHostError](out); !localized || out.Error() == fault.sentinel.Error() {
 			t.Errorf("%v reaches the operator without its French text: %q", fault.sentinel, out.Error())
 		}

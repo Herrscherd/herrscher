@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -25,7 +26,7 @@ func TestProxyReturnsWhenTheDaemonClosesWhileStdinBlocks(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- RunProxy(ctx, layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
+		done <- RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
 	}()
 	select {
 	case err := <-done:

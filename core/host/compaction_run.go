@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -189,7 +191,7 @@ func (c bridgeCompactor) Compact(ctx context.Context, req contracts.CompactReque
 func (d *sessionDriver) decodeCompactResult(frame contracts.Event) (contracts.CompactResult, error) {
 	res, err := compactwire.DecodeResult(frame)
 	if errors.Is(err, compactwire.ErrNoticeMalformed) {
-		warnTo(d.messages, d.warnings, d.textLanguage()(), msgWarnSessionCompactionNotice, map[string]any{nameParam: d.name, detailParam: err})
+		warnToCaused(d.messages, d.warnings, d.textLanguage()(), err, clitext.WarnSessionCompactionNotice, map[string]any{clitext.ParamName: d.name})
 		return res, nil
 	}
 	return res, err

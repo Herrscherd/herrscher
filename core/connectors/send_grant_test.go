@@ -10,7 +10,8 @@ import (
 
 func TestASendNeedsTheSendGrantAndNeverAWriteGrant(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	_, service := fakeService(t,
+	_, service := fakeService(
+		t,
 		Instance{Name: "writer", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessWrite}},
 		Instance{Name: "sender", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessSend}},
 	)
@@ -28,7 +29,8 @@ func TestASendNeedsTheSendGrantAndNeverAWriteGrant(t *testing.T) {
 
 func TestASessionNeverRunsAnAdminOperationEvenWithSendGrant(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	_, service := fakeService(t,
+	_, service := fakeService(
+		t,
 		Instance{Name: "sender", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessSend}},
 	)
 	request := Request{Operation: "purge", Target: "sender", Paths: map[string]string{"path": "Dossier"}}
@@ -39,7 +41,8 @@ func TestASessionNeverRunsAnAdminOperationEvenWithSendGrant(t *testing.T) {
 
 func TestASessionNeverGivesAParameterKeptForTheOperatorInACall(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	fake, service := fakeService(t,
+	fake, service := fakeService(
+		t,
 		Instance{Name: "sender", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessSend}},
 	)
 	for _, author := range []string{"someone-else", ""} {
@@ -58,7 +61,8 @@ func TestASessionNeverGivesAParameterKeptForTheOperatorInACall(t *testing.T) {
 
 func TestAWriteGrantNeverRunsAnAdminOperation(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	_, service := fakeService(t,
+	_, service := fakeService(
+		t,
 		Instance{Name: "writer", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessWrite}},
 	)
 	request := Request{Operation: "purge", Target: "writer", Paths: map[string]string{"path": "Dossier"}}
@@ -72,7 +76,8 @@ func TestAWriteGrantNeverRunsAnAdminOperation(t *testing.T) {
 
 func TestAnEffectOutsideTheTableIsRefusedWithItsOwnReason(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	_, service := fakeService(t,
+	_, service := fakeService(
+		t,
 		Instance{Name: "writer", Kind: connectorstest.KindLinked, Agents: map[string]Access{"karamon": AccessWrite}},
 	)
 	if _, err := service.admitCaller(caller, "writer", contracts.Effect(99)); !errors.Is(err, ErrUnknownEffect) {

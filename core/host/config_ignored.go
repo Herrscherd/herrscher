@@ -3,6 +3,8 @@ package host
 import (
 	"io"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -10,35 +12,32 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
-const fallbackParam = "Fallback"
-
-func fallbackKey(fallback config.Fallback) (messageKey, bool) {
+func fallbackKey(fallback config.Fallback) (clitext.Key, bool) {
 	switch fallback {
 	case config.FallbackUnset:
-		return msgConfigFallbackUnset, true
+		return clitext.WarnConfigFallbackUnset, true
 	case config.FallbackOff:
-		return msgConfigFallbackOff, true
+		return clitext.WarnConfigFallbackOff, true
 	case config.FallbackAsk:
-		return msgConfigFallbackAsk, true
+		return clitext.WarnConfigFallbackAsk, true
 	}
 	return "", false
 }
 
-func fallbackText(messages *hostMessages, lang i18n.Language, fallback config.Fallback) string {
+func fallbackText(messages *clitext.Messages, lang i18n.Language, fallback config.Fallback) string {
 	key, named := fallbackKey(fallback)
 	if !named {
 		return fallback.String()
 	}
-	return messages.text(lang, key, nil)
+	return messages.For(lang).Text(key, nil)
 }
 
-func warnIgnored(messages *hostMessages, warnings io.Writer, lang languageSource, key messageKey, ignored []config.IgnoredValue) {
+func warnIgnored(messages *clitext.Messages, warnings io.Writer, lang languageSource, key clitext.Key, ignored []config.IgnoredValue) {
 	for _, value := range ignored {
-		warnLive(messages, warnings, lang, key, map[string]any{
-			nameParam:     value.Key,
-			valueParam:    value.Shown(),
-			detailParam:   value.Reason,
-			fallbackParam: fallbackText(messages, lang(), value.Fallback),
+		warnLiveCaused(messages, warnings, lang, value.Reason, key, map[string]any{
+			clitext.ParamName:     value.Key,
+			clitext.ParamValue:    value.Shown(),
+			clitext.ParamFallback: fallbackText(messages, lang(), value.Fallback),
 		})
 	}
 }

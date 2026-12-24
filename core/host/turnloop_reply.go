@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -169,10 +171,10 @@ func (d *sessionDriver) gatewayReply(event contracts.Event, files outbox.Frame, 
 func (d *sessionDriver) unsentNotices(files outbox.Frame, canSend bool) []string {
 	var notices []string
 	if len(files.Refused) > 0 {
-		notices = append(notices, d.hostText(msgOutboundRefused, map[string]any{namesParam: d.noticeNames(files.Refused)}))
+		notices = append(notices, d.hostText(clitext.OutboundRefused, map[string]any{clitext.ParamNames: d.noticeNames(files.Refused)}))
 	}
 	if !canSend && len(files.Files) > 0 {
-		notices = append(notices, d.hostText(msgOutboundUnsent, map[string]any{namesParam: d.noticeNames(fileNames(files.Files))}))
+		notices = append(notices, d.hostText(clitext.OutboundUnsent, map[string]any{clitext.ParamNames: d.noticeNames(fileNames(files.Files))}))
 	}
 	return notices
 }
@@ -191,7 +193,7 @@ func (d *sessionDriver) withElsewhereNotice(event contracts.Event, files outbox.
 	if len(names) == 0 {
 		return event
 	}
-	notice := d.hostText(msgOutboundElsewhere, map[string]any{namesParam: d.noticeNames(names)})
+	notice := d.hostText(clitext.OutboundElsewhere, map[string]any{clitext.ParamNames: d.noticeNames(names)})
 	event.Text = strings.TrimSpace(event.Text + "\n\n" + notice)
 	return event
 }

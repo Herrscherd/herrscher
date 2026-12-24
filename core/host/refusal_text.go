@@ -8,7 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-func authzRefusalText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
+func authzRefusalText(messages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
 	denied, found := errors.AsType[*accessDeniedError](err)
 	if !found || denied.Reason != "" {
 		return "", false
@@ -17,7 +17,7 @@ func authzRefusalText(cliMessages *clitext.Messages, lang i18n.Language, err err
 	if !known {
 		return "", false
 	}
-	return cliMessages.Line(lang, key, params), true
+	return messages.Line(lang, key, params), true
 }
 
 func refusalMessage(refusal authz.Refusal) (clitext.Key, clitext.Params, bool) {

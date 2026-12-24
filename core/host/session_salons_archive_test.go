@@ -157,7 +157,7 @@ func TestUnfollowThenFollowSendsNothingToTheOldSalon(t *testing.T) {
 
 func TestSalonArchiveFailureIsSaidInTheReply(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	table.cliMessages = clitext.NewMessages()
+	table.messages = clitext.NewMessages()
 	if _, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
 		t.Fatal(err)
 	}

@@ -30,12 +30,12 @@ func shellFixture(t *testing.T, mode string) (*state.State, *approvalTable, *ses
 			t.Fatalf("SetSessionApprovals: %v", err)
 		}
 	}
-	return st, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), dir
+	return st, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), dir
 }
 
 func TestSessionShellRunsInTheSessionDirAndReturnsOutput(t *testing.T) {
 	st, approvals, sessions, dir := shellFixture(t, "bypass")
-	out, err := runSessionShell(context.Background(), newHostMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "pwd; echo bonjour")
+	out, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "pwd; echo bonjour")
 	if err != nil {
 		t.Fatalf("runSessionShell: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestSessionShellRunsInTheSessionDirAndReturnsOutput(t *testing.T) {
 
 func TestSessionShellReportsExitCode(t *testing.T) {
 	st, approvals, sessions, _ := shellFixture(t, "bypass")
-	out, err := runSessionShell(context.Background(), newHostMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "echo oops; exit 3")
+	out, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "echo oops; exit 3")
 	if err != nil {
 		t.Fatalf("runSessionShell: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestSessionShellGoesThroughTheApprovalPolicy(t *testing.T) {
 	st, approvals, sessions, dir := shellFixture(t, "strict")
 	unanswered, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
-	_, err := runSessionShell(unanswered, newHostMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "touch "+filepath.Join(dir, "x"))
+	_, err := runSessionShell(unanswered, clitext.NewMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "touch "+filepath.Join(dir, "x"))
 	if !errors.Is(err, errShellRefused) {
 		t.Fatalf("a strict session must refuse an unapproved command, got %v", err)
 	}
@@ -67,10 +67,10 @@ func TestSessionShellGoesThroughTheApprovalPolicy(t *testing.T) {
 
 func TestSessionShellRefusesEmptyAndUnknown(t *testing.T) {
 	st, approvals, sessions, _ := shellFixture(t, "bypass")
-	if _, err := runSessionShell(context.Background(), newHostMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "   "); err == nil {
+	if _, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "   "); err == nil {
 		t.Fatal("an empty command must be refused")
 	}
-	if _, err := runSessionShell(context.Background(), newHostMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "nope", "ls"); err == nil {
+	if _, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "nope", "ls"); err == nil {
 		t.Fatal("an unknown session must be refused")
 	}
 }
@@ -81,7 +81,7 @@ func TestSessionShellRefusesARemoteSessionBeforeAnyApproval(t *testing.T) {
 		t.Fatalf("AddSession: %v", err)
 	}
 	marker := filepath.Join(dir, "touched")
-	_, err := runSessionShell(t.Context(), newHostMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "distante", "touch "+marker)
+	_, err := runSessionShell(t.Context(), clitext.NewMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "distante", "touch "+marker)
 	if !errors.Is(err, errRemoteShellSession) {
 		t.Fatalf("a remote session must be refused, got %v", err)
 	}
@@ -93,7 +93,7 @@ func TestSessionShellRefusesARemoteSessionBeforeAnyApproval(t *testing.T) {
 func TestSessionShellReturnsWhenABackgroundChildHoldsOutput(t *testing.T) {
 	st, approvals, sessions, _ := shellFixture(t, "bypass")
 	started := time.Now()
-	out, err := runSessionShell(t.Context(), newHostMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "sleep 6 & echo lance")
+	out, err := runSessionShell(t.Context(), clitext.NewMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "sleep 6 & echo lance")
 	if err != nil {
 		t.Fatalf("runSessionShell: %v", err)
 	}
@@ -135,14 +135,14 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 		t.Fatal(err)
 	}
 	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	h := authzHubWithApprovals(t, st, approvals)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := runSessionShell(ctx, newHostMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "touch "+filepath.Join(dir, "x"))
+		_, runErr := runSessionShell(ctx, clitext.NewMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", "touch "+filepath.Join(dir, "x"))
 		done <- runErr
 	}()
 	pending := onlyPending(t, approvals)

@@ -32,11 +32,11 @@ func newRelayFixtureOver(t *testing.T, st *state.State) *relayFixture {
 	t.Helper()
 	fx := &relayFixture{}
 	h := mentionHub(t, st, &fx.sent)
-	fx.table = newSessionTable(newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
+	fx.table = newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	fx.table.routes = h.routeMention
-	fx.lead = newSessionDriver(newHostMessages(), clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
+	fx.lead = newSessionDriver(clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
 	fx.lead.emitTap = func(event contracts.Event) { fx.events = append(fx.events, event) }
-	fx.worker = newSessionDriver(newHostMessages(), clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
+	fx.worker = newSessionDriver(clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
 	fx.lead.sessions = fx.table
 	fx.worker.sessions = fx.table
 	fx.table.register("lead", fx.lead)
@@ -172,7 +172,7 @@ func TestAQueuedMessageWithAFileMovesToTheChildNamedAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := fx.lead.queue.snapshot()[0].id
-	family := queueFamily{store: st, sessions: fx.table, cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
+	family := queueFamily{store: st, sessions: fx.table, messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
 	input := contracts.Input{Args: map[string]string{paramName: "lead", paramQueueID: id, paramQueueText: "@reviewer"}}
 	if _, err := family.editRun(contracts.WithPrincipal(context.Background(), "chat:1"), input); err != nil {
 		t.Fatal(err)

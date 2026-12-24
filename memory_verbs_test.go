@@ -57,7 +57,7 @@ func useVerbMemory(t *testing.T) {
 
 func mkReg(t *testing.T) *cli.Registry {
 	t.Helper()
-	reg, err := host.NewRegistry(context.Background(), clitext.NewMessages(), host.NewMessages(), nil, host.Options{Runtime: testRuntime(t), Instance: host.IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
+	reg, err := host.NewRegistry(context.Background(), clitext.NewMessages(), nil, host.Options{Runtime: testRuntime(t), Instance: host.IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
 	if err != nil {
 		t.Fatal(err)
 	}

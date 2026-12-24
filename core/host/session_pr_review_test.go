@@ -446,7 +446,7 @@ func TestARestartFailsTheReviewsLeftRunning(t *testing.T) {
 	runningReviewOn(t, st, verdictRecordedHead)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	err := RunHub(ctx, clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: st.Path(), Runtime: isolatedRuntimeDir(t), Warnings: io.Discard})
+	err := RunHub(ctx, clitext.NewMessages(), nil, nil, Options{StatePath: st.Path(), Runtime: isolatedRuntimeDir(t), Warnings: io.Discard})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("RunHub returned %v, want the cancellation of its run context", err)
 	}

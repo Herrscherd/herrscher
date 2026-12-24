@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -17,7 +18,7 @@ func TestSubagentSwitchRefusesTaskAndAgent(t *testing.T) {
 	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: false, Subscriptions: true}); err != nil {
 		t.Fatalf("SetExecutionDefaults: %v", err)
 	}
-	pol, _ := sessionPolicy(newHostMessages(), testLanguage(), io.Discard, st, nil, "never-created")
+	pol, _ := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, st, nil, "never-created")
 	for _, tool := range []string{"Task", "Agent"} {
 		decision, matched := pol.Decide(approval.Request{Tool: tool})
 		if !matched || decision != approval.Deny {

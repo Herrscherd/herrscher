@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -147,7 +149,7 @@ func TestDelegationRefusalCauseReachesTheWarningsLog(t *testing.T) {
 
 func TestPartialFanOutWithAnOrphanKeepsTheLaunchedCount(t *testing.T) {
 	orphan := &orphanedSessionError{
-		messages: newHostMessages(),
+		messages: clitext.NewMessages(),
 		Session:  "lead-scripter",
 		seed:     errors.New("seed " + statusLeakPath),
 		rollback: errors.New("close " + statusLeakPath + " " + statusLeakSecret),
@@ -184,7 +186,7 @@ func TestOrphanReportStatusKeepsTheCloseCommand(t *testing.T) {
 	}
 	for _, language := range languages {
 		t.Run(language.name, func(t *testing.T) {
-			cause := &orphanReportError{messages: newHostMessages(), Session: "lead-scripter"}
+			cause := &orphanReportError{messages: clitext.NewMessages(), Session: "lead-scripter"}
 			h := newCoordinationHarness(t, &erroringCoord{err: cause}, nil, fixedLanguageSource(language.lang))
 			if _, err := h.reg.Run(h.ctx(t), []string{nsSession, verbDone}, contracts.Input{Args: map[string]string{paramSummary: "fini"}}); err == nil {
 				t.Fatal("done succeeded, want a refusal")
@@ -206,18 +208,18 @@ func TestCohortStatusesAgreeInNumber(t *testing.T) {
 	tests := []struct {
 		name   string
 		lang   i18n.Language
-		key    messageKey
+		key    clitext.Key
 		params map[string]any
 		want   string
 	}{
-		{name: "one partial, french", lang: i18n.French, key: msgCoordinationFanoutPartial, params: map[string]any{countParam: 1}, want: "lancement incomplet : 1 lancé"},
-		{name: "two partial, french", lang: i18n.French, key: msgCoordinationFanoutPartial, params: map[string]any{countParam: 2}, want: "lancement incomplet : 2 lancés"},
-		{name: "one worker, english", lang: i18n.English, key: msgCoordinationLaunched, params: map[string]any{countParam: 1, "Workers": "w"}, want: "cohort launched: 1 worker (w)"},
-		{name: "two workers, french", lang: i18n.French, key: msgCoordinationLaunched, params: map[string]any{countParam: 2, "Workers": "v, w"}, want: "cohorte lancée : 2 workers (v, w)"},
+		{name: "one partial, french", lang: i18n.French, key: clitext.CoordinationFanoutPartial, params: map[string]any{clitext.ParamCount: 1}, want: "lancement incomplet : 1 lancé"},
+		{name: "two partial, french", lang: i18n.French, key: clitext.CoordinationFanoutPartial, params: map[string]any{clitext.ParamCount: 2}, want: "lancement incomplet : 2 lancés"},
+		{name: "one worker, english", lang: i18n.English, key: clitext.CoordinationLaunched, params: map[string]any{clitext.ParamCount: 1, "Workers": "w"}, want: "cohort launched: 1 worker (w)"},
+		{name: "two workers, french", lang: i18n.French, key: clitext.CoordinationLaunched, params: map[string]any{clitext.ParamCount: 2, "Workers": "v, w"}, want: "cohorte lancée : 2 workers (v, w)"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := newHostMessages().text(tc.lang, tc.key, tc.params); got != tc.want {
+			if got := clitext.NewMessages().For(tc.lang).Text(tc.key, tc.params); got != tc.want {
 				t.Fatalf("text = %q, want %q", got, tc.want)
 			}
 		})

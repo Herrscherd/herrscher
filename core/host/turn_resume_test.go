@@ -53,7 +53,7 @@ func parkingDriverOn(st *state.State, name string, gate budgetGate) (*sessionDri
 	a := &fanRecorder{}
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 	d.gate = gate
 	d.parkStore = st
 	return d, toBridge, fromBridge
@@ -67,7 +67,7 @@ func seedItem(task, turnID string) queued {
 	return queued{ev: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}}
 }
 
-func expectDrop(t *testing.T, d *sessionDriver, key messageKey) {
+func expectDrop(t *testing.T, d *sessionDriver, key clitext.Key) {
 	t.Helper()
 	drops := d.drops.take()
 	if len(drops) == 0 {
@@ -190,7 +190,7 @@ func TestInterruptDiscardsTheParkedTurnWithANotice(t *testing.T) {
 	if d.hasParked() {
 		t.Fatal("parked turn kept after an interrupt")
 	}
-	expectDrop(t, d, msgTurnParkInterrupted)
+	expectDrop(t, d, clitext.TurnParkInterrupted)
 }
 
 func TestResumedTurnSupersededOnlyByAnInterrupt(t *testing.T) {
@@ -264,7 +264,7 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	st.Sessions = []state.Session{{Name: "s1", Archived: true}}
-	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.store = st
 	d, _, _ := newParkingDriver(t, &switchGate{})
 	d.name = "s1"
@@ -284,7 +284,7 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 }
 
 func TestTableResumesEveryParkedTurnAfterADayCapChange(t *testing.T) {
-	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	first, _, _ := newNamedParkingDriver(t, "a", &switchGate{})
 	second, _, _ := newNamedParkingDriver(t, "b", &switchGate{})
 	table.register("a", first)
@@ -381,7 +381,7 @@ func TestInterruptedResumeIsDroppedBeforeItRuns(t *testing.T) {
 		t.Fatal("superseded resume reached the bridge")
 	default:
 	}
-	expectDrop(t, d, msgTurnParkInterrupted)
+	expectDrop(t, d, clitext.TurnParkInterrupted)
 }
 
 func TestRelaunchedTurnReplyIsNotDeliveredToAWaitingSeed(t *testing.T) {

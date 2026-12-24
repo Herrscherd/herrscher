@@ -19,7 +19,7 @@ func newMarkHub(t *testing.T, partDir string, sess state.Session) (*hub, *state.
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, partDir: partDir, live: make(map[string]liveSession)}), st
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, partDir: partDir, live: make(map[string]liveSession)}), st
 }
 
 func TestAnnounceInterruptedTurnAppendsNoticeAndClearsMark(t *testing.T) {
@@ -66,7 +66,7 @@ func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
-	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(io.Discard))
+	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(io.Discard))
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }
 
@@ -103,7 +103,7 @@ func stateFailingAfter(t *testing.T, sess state.Session) *state.State {
 
 func hubWarningInto(t *testing.T, st *state.State, partDir string, warnings *lockedBuffer) *hub {
 	t.Helper()
-	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(warnings))
+	h := newHub(st, nil, nil, partDir, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(warnings))
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }
 	return h
@@ -248,7 +248,7 @@ func TestTurnEndWarnsWithTheReviewKeyWhenTheReviewCannotFail(t *testing.T) {
 	reviewer, _ := st.FindSession(reviewerSession)
 	h.markTurnFinishedOf(reviewer, "turn-1", "")
 	awaitSinkQuiet(t, h.sink)
-	want, err := h.messages.Text(h.sessionLanguageSource(reviewerSession)(), catalogKey(msgWarnSessionReviewFailed), map[string]any{nameParam: reviewerSession})
+	want, err := h.messages.Text(h.sessionLanguageSource(reviewerSession)(), clitext.WarnSessionReviewFailed, map[string]any{clitext.ParamName: reviewerSession})
 	if err != nil {
 		t.Fatal(err)
 	}

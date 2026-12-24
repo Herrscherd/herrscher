@@ -21,11 +21,10 @@ func TestOneShotSeedRefusesAnArchivedSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	runtime := oneShotSeedRuntime{
-		desk:        seedDesk(t),
-		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
-		cliMessages: clitext.NewMessages(),
-		timeout:     time.Millisecond,
+		desk:     seedDesk(t),
+		persists: newPersistWrites(),
+		messages: clitext.NewMessages(),
+		timeout:  time.Millisecond,
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
 			t.Error("a seed on an archived session reached the backend")
 			return nil, errSeedArchivedSession

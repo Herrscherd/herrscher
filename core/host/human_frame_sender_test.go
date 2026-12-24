@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -77,7 +78,7 @@ func TestParentSpawnedWorkersAreSeededAsDelegatedSenders(t *testing.T) {
 				profiles: map[string]agent.Agent{"scripter": scripter},
 				roster:   []agent.Agent{scripter},
 			}
-			c := newCoordinator(newHostMessages(), &fakeCreator{}, agents, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
+			c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, agents, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
 
 			if err := tc.spawn(context.Background(), c); err != nil {
 				t.Fatalf("%s: %v", tc.name, err)
@@ -100,7 +101,7 @@ func TestHandoffIsSeededWithoutDelegatedSender(t *testing.T) {
 	var senders []handoffSender
 	seed := func(_, _ string, sender handoffSender) bool { senders = append(senders, sender); return true }
 	sessions := fakeSessions{list: []state.Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha", Vendor: backendfixture.Kind}}}
-	c := newCoordinator(newHostMessages(), cr, fakeAgents{known: map[string]bool{"scripter": true}}, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
+	c := newCoordinator(clitext.NewMessages(), cr, fakeAgents{known: map[string]bool{"scripter": true}}, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
 
 	if _, err := c.Handoff(context.Background(), contracts.HandoffRequest{FromSession: "alpha", ToAgent: "scripter", Task: "finir"}); err != nil {
 		t.Fatalf("handoff: %v", err)

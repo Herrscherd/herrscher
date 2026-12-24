@@ -44,11 +44,11 @@ func approvalWaitCeiling() time.Duration {
 	return state.MaxApprovalWait
 }
 
-func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) approveRunner {
+func approveDefaultsRun(messages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		operator := lang()
 		if authz.PrincipalFrom(ctx).Session != "" {
-			return contracts.Result{}, localizedHostError{text: cliMessages.Line(operator, clitext.HostFaultExecutionSession, nil)}
+			return contracts.Result{}, localizedHostError{text: messages.Line(operator, clitext.HostFaultExecutionSession, nil)}
 		}
 		if !wantsExecutionChange(input) {
 			return contracts.DataResult(executionDefaultsView{defaults: store.ExecutionDefaults()}), nil
@@ -56,7 +56,7 @@ func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, stor
 		var previous state.ExecutionDefaults
 		next, err := store.ChangeExecutionDefaults(func(current state.ExecutionDefaults) (state.ExecutionDefaults, error) {
 			previous = current
-			return executionChange(cliMessages, operator, current, input)
+			return executionChange(messages, operator, current, input)
 		})
 		if err != nil {
 			return contracts.Result{}, err
@@ -83,33 +83,33 @@ func setsSmartMode(input contracts.Input) bool {
 	return ok && mode == approval.ModeSmart
 }
 
-func executionChange(cliMessages *clitext.Messages, lang i18n.Language, current state.ExecutionDefaults, input contracts.Input) (state.ExecutionDefaults, error) {
+func executionChange(messages *clitext.Messages, lang i18n.Language, current state.ExecutionDefaults, input contracts.Input) (state.ExecutionDefaults, error) {
 	next := current
-	if err := applyWait(&next, cliMessages, lang, input.Get("wait")); err != nil {
+	if err := applyWait(&next, messages, lang, input.Get("wait")); err != nil {
 		return state.ExecutionDefaults{}, err
 	}
-	if err := applyMode(&next, cliMessages, lang, input.Get("mode")); err != nil {
+	if err := applyMode(&next, messages, lang, input.Get("mode")); err != nil {
 		return state.ExecutionDefaults{}, err
 	}
-	if err := applyCap(&next.SessionCost, cliMessages, lang, input.Get("session-cost"), state.MaxSessionCost, clitext.HostFaultExecutionCost); err != nil {
+	if err := applyCap(&next.SessionCost, messages, lang, input.Get("session-cost"), state.MaxSessionCost, clitext.HostFaultExecutionCost); err != nil {
 		return state.ExecutionDefaults{}, err
 	}
-	if err := applyCap(&next.DayCost, cliMessages, lang, input.Get("day-cost"), state.MaxDayCost, clitext.HostFaultExecutionDay); err != nil {
+	if err := applyCap(&next.DayCost, messages, lang, input.Get("day-cost"), state.MaxDayCost, clitext.HostFaultExecutionDay); err != nil {
 		return state.ExecutionDefaults{}, err
 	}
-	if err := applySwitch(&next.Subagents, cliMessages, lang, "subagents", input.Get("subagents")); err != nil {
+	if err := applySwitch(&next.Subagents, messages, lang, "subagents", input.Get("subagents")); err != nil {
 		return state.ExecutionDefaults{}, err
 	}
-	if err := applySwitch(&next.Subscriptions, cliMessages, lang, "subscriptions", input.Get("subscriptions")); err != nil {
+	if err := applySwitch(&next.Subscriptions, messages, lang, "subscriptions", input.Get("subscriptions")); err != nil {
 		return state.ExecutionDefaults{}, err
 	}
-	if err := applyLearnedSkills(&next, cliMessages, lang, input.Get("learned-skills")); err != nil {
+	if err := applyLearnedSkills(&next, messages, lang, input.Get("learned-skills")); err != nil {
 		return state.ExecutionDefaults{}, err
 	}
 	return next, nil
 }
 
-func applyLearnedSkills(next *state.ExecutionDefaults, cliMessages *clitext.Messages, lang i18n.Language, raw string) error {
+func applyLearnedSkills(next *state.ExecutionDefaults, messages *clitext.Messages, lang i18n.Language, raw string) error {
 	switch raw {
 	case "":
 		return nil
@@ -120,7 +120,7 @@ func applyLearnedSkills(next *state.ExecutionDefaults, cliMessages *clitext.Mess
 		next.LearnedSkills = raw
 		return nil
 	}
-	return executionFault(cliMessages, lang, clitext.HostFaultExecutionLearned, clitext.Params{clitext.ParamValue: raw}, &invalidExecutionError{Field: "learned-skills", Value: raw})
+	return executionFault(messages, lang, clitext.HostFaultExecutionLearned, clitext.Params{clitext.ParamValue: raw}, &invalidExecutionError{Field: "learned-skills", Value: raw})
 }
 
 type learnedSkillsStatus struct {
@@ -156,13 +156,13 @@ func learnedSkillsWord(value string) string {
 	return value
 }
 
-func applyWait(next *state.ExecutionDefaults, cliMessages *clitext.Messages, lang i18n.Language, raw string) error {
+func applyWait(next *state.ExecutionDefaults, messages *clitext.Messages, lang i18n.Language, raw string) error {
 	if raw == "" {
 		return nil
 	}
 	wait, err := parseApprovalWait(raw)
 	if err != nil {
-		return executionFault(cliMessages, lang, clitext.HostFaultExecutionWait, clitext.Params{
+		return executionFault(messages, lang, clitext.HostFaultExecutionWait, clitext.Params{
 			clitext.ParamValue: raw,
 			clitext.ParamMin:   state.MinApprovalWait.String(),
 			clitext.ParamMax:   approvalWaitCeiling().String(),
@@ -172,25 +172,25 @@ func applyWait(next *state.ExecutionDefaults, cliMessages *clitext.Messages, lan
 	return nil
 }
 
-func applyMode(next *state.ExecutionDefaults, cliMessages *clitext.Messages, lang i18n.Language, raw string) error {
+func applyMode(next *state.ExecutionDefaults, messages *clitext.Messages, lang i18n.Language, raw string) error {
 	if raw == "" {
 		return nil
 	}
 	mode, ok := approval.ParseMode(raw)
 	if !ok {
-		return unknownApproveModeError(cliMessages, lang, raw)
+		return unknownApproveModeError(messages, lang, raw)
 	}
 	next.Mode = mode.String()
 	return nil
 }
 
-func applyCap(target *float64, cliMessages *clitext.Messages, lang i18n.Language, raw string, ceiling float64, key clitext.Key) error {
+func applyCap(target *float64, messages *clitext.Messages, lang i18n.Language, raw string, ceiling float64, key clitext.Key) error {
 	if raw == "" {
 		return nil
 	}
 	cost, err := parseCap(raw, ceiling)
 	if err != nil {
-		return executionFault(cliMessages, lang, key, clitext.Params{
+		return executionFault(messages, lang, key, clitext.Params{
 			clitext.ParamValue: raw,
 			clitext.ParamMax:   formatCost(ceiling),
 		}, err)
@@ -199,13 +199,13 @@ func applyCap(target *float64, cliMessages *clitext.Messages, lang i18n.Language
 	return nil
 }
 
-func applySwitch(target *bool, cliMessages *clitext.Messages, lang i18n.Language, field, raw string) error {
+func applySwitch(target *bool, messages *clitext.Messages, lang i18n.Language, field, raw string) error {
 	if raw == "" {
 		return nil
 	}
 	enabled, err := parseSwitch(field, raw)
 	if err != nil {
-		return executionFault(cliMessages, lang, clitext.HostFaultExecutionSwitch, clitext.Params{clitext.ParamValue: raw}, err)
+		return executionFault(messages, lang, clitext.HostFaultExecutionSwitch, clitext.Params{clitext.ParamValue: raw}, err)
 	}
 	*target = enabled
 	return nil
@@ -239,8 +239,8 @@ func parseSwitch(field, raw string) (bool, error) {
 	return false, &invalidExecutionError{Field: field, Value: raw}
 }
 
-func executionFault(cliMessages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, cause error) error {
-	return localizedHostError{text: cliMessages.Line(lang, key, params), cause: cause}
+func executionFault(messages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, cause error) error {
+	return localizedHostError{text: messages.Line(lang, key, params), cause: cause}
 }
 
 type executionDefaultsView struct {
@@ -274,10 +274,10 @@ func (v executionDefaultsView) MarshalJSON() ([]byte, error) {
 	})
 }
 
-func (v executionDefaultsView) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+func (v executionDefaultsView) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	defaults := v.defaults
 	status := learnedSkillsStatusOf(defaults.LearnedSkills)
-	reply := cliMessages.For(lang).Text(clitext.HostExecutionDefaults, clitext.Params{
+	reply := messages.For(lang).Text(clitext.HostExecutionDefaults, clitext.Params{
 		clitext.ParamWait:          defaults.ApprovalWait.String(),
 		clitext.ParamMode:          v.mode(),
 		clitext.ParamCost:          formatCost(defaults.SessionCost),
@@ -287,13 +287,13 @@ func (v executionDefaultsView) RenderText(cliMessages *clitext.Messages, lang i1
 		clitext.ParamLearnedSkills: status.daemon,
 	})
 	if status.envValue != "" {
-		reply += "\n" + cliMessages.For(lang).Text(clitext.HostExecutionLearnedEnv, clitext.Params{
+		reply += "\n" + messages.For(lang).Text(clitext.HostExecutionLearnedEnv, clitext.Params{
 			clitext.ParamEnv:   status.envName,
 			clitext.ParamValue: status.envValue,
 		})
 	}
 	if v.smartWithoutBackend {
-		reply += "\n" + cliMessages.For(lang).Text(clitext.HostExecutionSmartNoBackend, nil)
+		reply += "\n" + messages.For(lang).Text(clitext.HostExecutionSmartNoBackend, nil)
 	}
 	return reply, nil
 }

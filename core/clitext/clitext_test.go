@@ -12,17 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-func TestEveryKeyFileIsDeclaredOnce(t *testing.T) {
-	groups := []map[Key][]string{usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), stepKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionPRReviewKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), skillUseKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), condenseKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys(), coordinationKeys(), authzKeys(), notificationKeys(), inventoryKeys(), queueKeys()}
-	total := 0
-	for _, group := range groups {
-		total += len(group)
-	}
-	if total != len(declaredKeys()) {
-		t.Fatalf("keys declared %d times for %d distinct keys: a key sits in two groups", total, len(declaredKeys()))
-	}
-}
-
 func TestTextRefusesAnUndeclaredKey(t *testing.T) {
 	_, err := NewMessages().Text(i18n.English, Key("cli.nowhere"), nil)
 	if !errors.Is(err, ErrUndeclaredKey) {

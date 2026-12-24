@@ -55,7 +55,7 @@ func TestLeavingDropsTheOnceGrantsOfTheOrganisationConnections(t *testing.T) {
 	if err := store.PutAccessGrant(grant, clock); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := leaveOrg(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil)); err != nil {
+	if _, err := leaveOrg(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil)); err != nil {
 		t.Fatalf("leave: %v", err)
 	}
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
@@ -70,7 +70,7 @@ func TestMovingAConnectionEndsItsLeases(t *testing.T) {
 	proxy := relay.running()
 	grantAs(t, proxy, "s-ana", reviewAna)
 	input := orgTestInput([]string{shareTestConnection}, map[string]string{orgToParam: state.OrgOwner(orgTestName)})
-	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), newHostMessages(), clitext.NewMessages(), i18n.English, store, relay, input); err != nil {
+	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, relay, input); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	if left := proxy.RevokeConnection(shareTestConnection); left != 0 {
@@ -91,7 +91,7 @@ func TestAnExMemberCannotRequestAnOrganisationConnection(t *testing.T) {
 	sessions := accessTestSessions(&clock)
 	catalog := connectionTestCatalog(t, "")
 	input := contracts.Input{Rest: []string{shareTestConnection}}
-	_, err := requestConnection(principalCtx(t, reviewAna), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, sessions, input)
+	_, err := requestConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, catalog, sessions, input)
 	if !errors.Is(err, state.ErrConnectionNotMember) {
 		t.Fatalf("request err = %v, want state.ErrConnectionNotMember", err)
 	}

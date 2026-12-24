@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
@@ -73,7 +74,7 @@ func TestProxyCommandCarriesOneRequestAndItsAnswer(t *testing.T) {
 	var answer strings.Builder
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
-	if err := RunProxy(ctx, layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(request), &answer); err != nil {
+	if err := RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(request), &answer); err != nil {
 		t.Fatal(err)
 	}
 	if answer.String() != `{"ok":"listed"}`+"\n" {
@@ -92,7 +93,7 @@ func TestProxyEventsStreamUntilTheDaemonCloses(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- RunProxy(ctx, layout, "", proxyTestInstance, ProxyEvents, stdin, stdoutWriter)
+		done <- RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyEvents, stdin, stdoutWriter)
 	}()
 	if _, err := io.WriteString(stdinWriter, `{"session":"a"}`+"\n"); err != nil {
 		t.Fatal(err)
@@ -139,7 +140,7 @@ func TestProxyReportsADaemonThatIsNotRunning(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
 	for _, channel := range []ProxyChannel{ProxyCommand, ProxyEvents} {
-		err := RunProxy(ctx, layout, "", proxyTestInstance, channel, strings.NewReader(""), io.Discard)
+		err := RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, channel, strings.NewReader(""), io.Discard)
 		if !errors.Is(err, errProxyDaemonAbsent) {
 			t.Fatalf("%s: RunProxy error = %v, want errProxyDaemonAbsent", channel, err)
 		}
@@ -151,7 +152,7 @@ func TestProxyReturnsCleanlyWhenTheDaemonHangsUp(t *testing.T) {
 	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), func(net.Conn) {})
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
-	if err := RunProxy(ctx, layout, "", proxyTestInstance, ProxyEvents, strings.NewReader(""), io.Discard); err != nil {
+	if err := RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyEvents, strings.NewReader(""), io.Discard); err != nil {
 		t.Fatalf("RunProxy error = %v, want nil when the daemon closes", err)
 	}
 }
@@ -167,7 +168,7 @@ func TestProxyStopsWhenItsContextEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- RunProxy(ctx, layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
+		done <- RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
 	}()
 	cancel()
 	select {
@@ -199,7 +200,7 @@ func TestProxyRelaysTheWholeRequestWhenStdinEndsFirst(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- RunProxy(ctx, layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
+		done <- RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
 	}()
 	first, second := request[:len(request)/2], request[len(request)/2:]
 	if _, err := io.WriteString(stdinWriter, first); err != nil {
@@ -226,7 +227,7 @@ func TestProxyReportsAnUnsafeRuntimeDirAsItsOwnError(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
-	err := RunProxy(ctx, layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(""), io.Discard)
+	err := RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(""), io.Discard)
 	if _, ok := errors.AsType[*runtimedir.UnsafeError](err); !ok {
 		t.Fatalf("RunProxy error = %v, want the unsafe runtime directory", err)
 	}

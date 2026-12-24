@@ -63,6 +63,9 @@ func TestSetReplyRefusesUnknownRuleWithoutEchoingIt(t *testing.T) {
 	if !errors.Is(err, contracts.ErrUnknownReplyRule) {
 		t.Fatalf("err = %v; want unknown reply rule", err)
 	}
+	if !strings.Contains(err.Error(), contracts.ReplyOnMention.String()) {
+		t.Fatalf("the refusal does not list the known rules: %q", err)
+	}
 	if strings.Contains(err.Error(), "shouting") {
 		t.Fatalf("the refused rule was echoed: %q", err)
 	}

@@ -43,7 +43,7 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), choiceSession, nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), choiceSession, nil, toBridge, fromBridge, io.Discard)
 	d.keepsAccess = sessionKeepsAccess(st, choiceSession)
 	var tapped []contracts.Event
 	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }

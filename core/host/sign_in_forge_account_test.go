@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 )
@@ -79,7 +80,7 @@ func TestAConnectionOnAnotherHostIsNotAccountOfTheHostAsked(t *testing.T) {
 
 func forgefixSignInAt(t *testing.T, dir string) SignInConnections {
 	t.Helper()
-	sign, err := NewSignInConnections(filepath.Join(dir, "state.json"), deviceSignInConnector(t))
+	sign, err := NewSignInConnections(clitext.NewMessages(), filepath.Join(dir, "state.json"), deviceSignInConnector(t))
 	if err != nil {
 		t.Fatal(err)
 	}

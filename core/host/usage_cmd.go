@@ -53,7 +53,7 @@ func (h *hub) usageLedger() usageLedger {
 type usageLedger struct {
 	partDir  string
 	current  *state.State
-	messages *hostMessages
+	messages *clitext.Messages
 	warnings io.Writer
 	log      *slog.Logger
 }
@@ -63,7 +63,7 @@ func (l usageLedger) record(ctx context.Context, persists *persistWrites, lang l
 	defer end()
 	ledger := usage.Ledger{Dir: usageDir(l.partDir), Now: time.Now, Log: l.log}
 	if err := ledger.Append(context.WithoutCancel(ctx), stampUsage(records, l.current, sess, func(connID string) bool { return holdsStoredToken(ctx, connID) })); err != nil {
-		warnLive(l.messages, l.warnings, lang, msgWarnSessionUsage, map[string]any{nameParam: sess.Name, detailParam: err})
+		warnLiveCaused(l.messages, l.warnings, lang, err, clitext.WarnSessionUsage, map[string]any{clitext.ParamName: sess.Name})
 	}
 }
 
@@ -124,7 +124,7 @@ func defaultModelVendor(defaultCmd string, models *ModelDiscovery) func() string
 	}
 }
 
-func newUsageSource(messages *hostMessages, partDir string, log *slog.Logger) *usageSource {
+func newUsageSource(messages *clitext.Messages, partDir string, log *slog.Logger) *usageSource {
 	store, err := accountStore(messages, BackendRequest{})
 	if err != nil {
 		slog.Warn("usage: account store unavailable", "err", err)

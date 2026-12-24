@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher-contracts/echotest"
 )
@@ -65,12 +67,12 @@ func TestApprovalSocketFailureNamesTheCausesWithoutAnExchange(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		err  error
-		want messageKey
+		want clitext.Key
 	}{
-		{"foreign peer", approvalsock.ErrForeignPeer, msgHookApprovalForeignPeer},
-		{"unreadable answer", approvalsock.ErrUnreadableAnswer, msgHookApprovalAnswerUnreadable},
-		{"oversized request", approvalsock.ErrRequestTooLarge, msgHookApprovalRequestTooLarge},
-		{"unclassified", errors.New("dial approval socket"), msgHookApprovalSocketFailed},
+		{"foreign peer", approvalsock.ErrForeignPeer, clitext.HookApprovalForeignPeer},
+		{"unreadable answer", approvalsock.ErrUnreadableAnswer, clitext.HookApprovalAnswerUnreadable},
+		{"oversized request", approvalsock.ErrRequestTooLarge, clitext.HookApprovalRequestTooLarge},
+		{"unclassified", errors.New("dial approval socket"), clitext.HookApprovalSocketFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := approvalSocketFailureKey(fmt.Errorf("ask: %w", tc.err)); got != tc.want {

@@ -21,6 +21,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -158,10 +159,10 @@ func startMTLSRemote(t *testing.T) mtlsRemote {
 
 func (r mtlsRemote) build(t *testing.T, creds credentials.TransportCredentials) (contracts.Backend, error) {
 	t.Helper()
-	resolver := NewResolver(NewMessages(), categorySet(contracts.CategoryBackend), r.natsURL)
+	resolver := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryBackend), r.natsURL)
 	resolver.SetAnnounceKey(r.key)
 	resolver.setCredentials(creds)
-	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
+	backend, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
 		Vendor:       "fakeremote",
 		Cmd:          "fakeremote",
 		Session:      "s1",

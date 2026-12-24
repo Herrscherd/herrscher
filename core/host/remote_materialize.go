@@ -12,23 +12,26 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
-func stageAgentTar(ctx context.Context, messages *hostMessages, workspaces agent.Workspaces, sessionAgent agent.Agent, remoteWorktree, remoteBin string) (io.Reader, error) {
+func stageAgentTar(ctx context.Context, messages *clitext.Messages, workspaces agent.Workspaces, sessionAgent agent.Agent, remoteWorktree, remoteBin string) (io.Reader, error) {
 	providers, err := workspaces.Stage(ctx, sessionAgent, remoteWorktree, remoteBin)
 	if err != nil {
-		return nil, wrapHost(messages, err, msgRemoteStageAgent, map[string]any{nameParam: sessionAgent.Name})
+		return nil, messages.CausedFailure(i18n.English, err, clitext.RemoteStageAgent, map[string]any{clitext.ParamName: sessionAgent.Name})
 	}
 	var buf bytes.Buffer
 	tarWriter := tar.NewWriter(&buf)
 	if err := writeProviderMembers(tarWriter, providers); err != nil {
-		return nil, wrapHost(messages, err, msgRemotePackAgent, map[string]any{nameParam: sessionAgent.Name})
+		return nil, messages.CausedFailure(i18n.English, err, clitext.RemotePackAgent, map[string]any{clitext.ParamName: sessionAgent.Name})
 	}
 	if err := tarWriter.Close(); err != nil {
-		return nil, wrapHost(messages, err, msgRemotePackAgent, map[string]any{nameParam: sessionAgent.Name})
+		return nil, messages.CausedFailure(i18n.English, err, clitext.RemotePackAgent, map[string]any{clitext.ParamName: sessionAgent.Name})
 	}
 	return &buf, nil
 }
@@ -46,14 +49,12 @@ func writeProviderMembers(tarWriter *tar.Writer, providers map[string][]byte) er
 	return nil
 }
 
-const memberParam = "Member"
-
 type stagedArchive struct {
 	settings map[string][]byte
 	files    []byte
 }
 
-func readArchive(messages *hostMessages, src io.Reader, dst string) (stagedArchive, error) {
+func readArchive(messages *clitext.Messages, src io.Reader, dst string) (stagedArchive, error) {
 	staged := stagedArchive{settings: make(map[string][]byte)}
 	var rest bytes.Buffer
 	writer := tar.NewWriter(&rest)
@@ -64,17 +65,17 @@ func readArchive(messages *hostMessages, src io.Reader, dst string) (stagedArchi
 			break
 		}
 		if err != nil {
-			return staged, wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
+			return staged, messages.CausedFailure(i18n.English, err, clitext.RemoteExtractArchive, map[string]any{clitext.ParamVaultPath: dst})
 		}
 		if hdr.Typeflag != tar.TypeReg {
 			continue
 		}
 		if err := staged.add(writer, tarReader, hdr); err != nil {
-			return staged, wrapHost(messages, err, msgRemoteExtractMember, map[string]any{memberParam: hdr.Name})
+			return staged, messages.CausedFailure(i18n.English, err, clitext.RemoteExtractMember, map[string]any{clitext.ParamMember: hdr.Name})
 		}
 	}
 	if err := writer.Close(); err != nil {
-		return staged, wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
+		return staged, messages.CausedFailure(i18n.English, err, clitext.RemoteExtractArchive, map[string]any{clitext.ParamVaultPath: dst})
 	}
 	staged.files = rest.Bytes()
 	return staged, nil
@@ -96,13 +97,13 @@ func (s *stagedArchive) add(writer *tar.Writer, reader *tar.Reader, hdr *tar.Hea
 	return err
 }
 
-func extractTar(messages *hostMessages, src io.Reader, dst string) error {
+func extractTar(messages *clitext.Messages, src io.Reader, dst string) error {
 	if err := os.MkdirAll(dst, privateDirMode); err != nil {
-		return wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
+		return messages.CausedFailure(i18n.English, err, clitext.RemoteExtractArchive, map[string]any{clitext.ParamVaultPath: dst})
 	}
 	root, err := os.OpenRoot(dst)
 	if err != nil {
-		return wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
+		return messages.CausedFailure(i18n.English, err, clitext.RemoteExtractArchive, map[string]any{clitext.ParamVaultPath: dst})
 	}
 	defer obs.CloseRead(root)
 	tarReader := tar.NewReader(src)
@@ -112,18 +113,18 @@ func extractTar(messages *hostMessages, src io.Reader, dst string) error {
 			return nil
 		}
 		if err != nil {
-			return wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
+			return messages.CausedFailure(i18n.English, err, clitext.RemoteExtractArchive, map[string]any{clitext.ParamVaultPath: dst})
 		}
 		if hdr.Typeflag != tar.TypeReg {
 			continue
 		}
 		if err := extractRegularMember(messages, tarReader, hdr, root); err != nil {
-			return wrapHost(messages, err, msgRemoteExtractMember, map[string]any{memberParam: hdr.Name})
+			return messages.CausedFailure(i18n.English, err, clitext.RemoteExtractMember, map[string]any{clitext.ParamMember: hdr.Name})
 		}
 	}
 }
 
-func extractRegularMember(messages *hostMessages, reader *tar.Reader, hdr *tar.Header, root *os.Root) error {
+func extractRegularMember(messages *clitext.Messages, reader *tar.Reader, hdr *tar.Header, root *os.Root) error {
 	name := filepath.FromSlash(hdr.Name)
 	if err := localname.Check(name); err != nil {
 		return &unsafeTarMemberError{messages: messages, Member: hdr.Name, Root: root.Name(), cause: err}

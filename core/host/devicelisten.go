@@ -13,6 +13,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
@@ -156,10 +159,10 @@ func (l *renewalLimiter) forgetFull(now time.Time) {
 	}
 }
 
-func openDeviceListener(ctx context.Context, messages *hostMessages, address string, store *state.State, clock func() time.Time) (*deviceListener, error) {
+func openDeviceListener(ctx context.Context, messages *clitext.Messages, address string, store *state.State, clock func() time.Time) (*deviceListener, error) {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
-		return nil, wrapHost(messages, err, msgServeDeviceListen, nil)
+		return nil, messages.CausedFailure(i18n.English, err, clitext.ServeDeviceListen, nil)
 	}
 	server, err := loadDeviceServer(ctx, messages, store, clock, []string{host})
 	if err != nil {
@@ -168,18 +171,18 @@ func openDeviceListener(ctx context.Context, messages *hostMessages, address str
 	return listenLocal(ctx, messages, server, address)
 }
 
-func loadDeviceServer(ctx context.Context, messages *hostMessages, store *state.State, clock func() time.Time, hosts []string) (deviceServer, error) {
+func loadDeviceServer(ctx context.Context, messages *clitext.Messages, store *state.State, clock func() time.Time, hosts []string) (deviceServer, error) {
 	authority, certificate, err := (&devices.AuthorityGate{}).LoadListener(ctx, store.PrivateDir(), clock(), rand.Reader, enrolledDevices(store), hosts)
 	if err != nil {
-		return deviceServer{}, wrapHost(messages, err, msgServeDeviceListen, nil)
+		return deviceServer{}, messages.CausedFailure(i18n.English, err, clitext.ServeDeviceListen, nil)
 	}
 	return deviceServer{authority: authority, certificate: certificate, store: store, clock: clock, renewals: newRenewalLimiter()}, nil
 }
 
-func listenLocal(ctx context.Context, messages *hostMessages, server deviceServer, address string) (*deviceListener, error) {
+func listenLocal(ctx context.Context, messages *clitext.Messages, server deviceServer, address string) (*deviceListener, error) {
 	tcp, err := (&net.ListenConfig{}).Listen(ctx, "tcp", address)
 	if err != nil {
-		return nil, wrapHost(messages, err, msgServeDeviceListen, nil)
+		return nil, messages.CausedFailure(i18n.English, err, clitext.ServeDeviceListen, nil)
 	}
 	return server.listen(tcp, nil), nil
 }
@@ -204,7 +207,7 @@ func (s deviceServer) listen(listener net.Listener, tailnet *tailnetRoute) *devi
 	}
 }
 
-func deviceListenConfigured(messages *hostMessages) func() (bool, error) {
+func deviceListenConfigured(messages *clitext.Messages) func() (bool, error) {
 	return func() (bool, error) {
 		cfg, err := loadHubConfig(messages, "")
 		if err != nil {
@@ -219,12 +222,12 @@ type deviceRoutes struct {
 	tailnet *tailnetAddresses
 }
 
-func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config.Config, client tailscale.Client, lookupTimeout time.Duration) (deviceRoutes, error) {
+func resolveDeviceRoutes(ctx context.Context, messages *clitext.Messages, cfg config.Config, client tailscale.Client, lookupTimeout time.Duration) (deviceRoutes, error) {
 	var routes deviceRoutes
 	if cfg.DeviceListen != "" {
 		host, _, err := net.SplitHostPort(cfg.DeviceListen)
 		if err != nil {
-			return deviceRoutes{}, wrapHost(messages, err, msgServeDeviceListen, nil)
+			return deviceRoutes{}, messages.CausedFailure(i18n.English, err, clitext.ServeDeviceListen, nil)
 		}
 		routes.hosts = append(routes.hosts, host)
 	}
@@ -236,7 +239,7 @@ func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config
 			err = &tailscale.TimeoutError{After: lookupTimeout, Err: err}
 		}
 		if err != nil {
-			return deviceRoutes{}, wrapHost(messages, err, msgServeDeviceTailscale, nil)
+			return deviceRoutes{}, messages.CausedFailure(i18n.English, err, clitext.ServeDeviceTailscale, nil)
 		}
 		routes.tailnet = &found
 		routes.hosts = append(routes.hosts, found.hosts()...)
@@ -244,7 +247,7 @@ func resolveDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config
 	return routes, nil
 }
 
-func listenOnDeviceRoutes(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, routes deviceRoutes, client tailscale.Client) ([]*deviceListener, error) {
+func listenOnDeviceRoutes(ctx context.Context, messages *clitext.Messages, cfg config.Config, store *state.State, routes deviceRoutes, client tailscale.Client) ([]*deviceListener, error) {
 	if len(routes.hosts) == 0 {
 		return nil, nil
 	}

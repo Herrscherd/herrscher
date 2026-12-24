@@ -32,7 +32,7 @@ func lockConfiguredRules(t *testing.T, rules ...string) {
 func TestApproveRulesJSONExposesOriginAndDate(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRuleFrom("allow Bash(ls*)", state.OriginAgreement); err != nil {
 		t.Fatalf("AddApprovalRuleFrom: %v", err)
@@ -62,7 +62,7 @@ func TestApproveRulesJSONExposesOriginAndDate(t *testing.T) {
 func TestLockedRuleCannotBeRemoved(t *testing.T) {
 	lockConfiguredRules(t, lockedRuleLine)
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRuleFrom(lockedRuleLine, state.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRuleFrom: %v", err)
@@ -80,7 +80,7 @@ func TestLockedRuleCannotBeRemoved(t *testing.T) {
 func TestLockedRuleListedAsLockedAndEnforced(t *testing.T) {
 	lockConfiguredRules(t, lockedRuleLine)
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	out, err := dispatchText(context.Background(), reg, []string{"approve", "rules", "--json"})
 	if err != nil {
@@ -93,7 +93,7 @@ func TestLockedRuleListedAsLockedAndEnforced(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	pol, _ := sessionPolicy(newHostMessages(), testLanguage(), io.Discard, st, nil, "never-created")
+	pol, _ := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, st, nil, "never-created")
 	if len(pol) != 1 || pol[0].String() != lockedRuleLine {
 		t.Fatalf("policy = %v, want the locked rule enforced", pol)
 	}

@@ -10,19 +10,19 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func connectionLogRendered(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
+func connectionLogRendered(ctx context.Context, messages *clitext.Messages, lang i18n.Language, relay *relayHub, store *state.State, input contracts.Input) (string, error) {
 	res, err := connectionLogText(ctx, messages, relay, store, input)
-	return cli.Render(cliMessages, res, err, input.JSON, lang)
+	return cli.Render(messages, res, err, input.JSON, lang)
 }
 
-func listConnectionsRendered(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, store *state.State, catalog connectionCatalog, asJSON bool) (string, error) {
+func listConnectionsRendered(ctx context.Context, messages *clitext.Messages, store *state.State, catalog connectionCatalog, asJSON bool) (string, error) {
 	res, err := listConnections(ctx, messages, store, catalog, asJSON)
-	return cli.Render(cliMessages, res, err, asJSON, i18n.English)
+	return cli.Render(messages, res, err, asJSON, i18n.English)
 }
 
-func listSharesRendered(ctx context.Context, cliMessages *clitext.Messages, store *state.State, input contracts.Input) (string, error) {
+func listSharesRendered(ctx context.Context, messages *clitext.Messages, store *state.State, input contracts.Input) (string, error) {
 	res, err := listShares(ctx, store, input)
-	return cli.Render(cliMessages, res, err, input.JSON, i18n.English)
+	return cli.Render(messages, res, err, input.JSON, i18n.English)
 }
 
 func dispatchText(ctx context.Context, reg resultDispatcher, argv []string) (string, error) {

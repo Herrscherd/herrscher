@@ -33,30 +33,30 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 	return sessionLanguage(sess, i18n.Resolve(operator))
 }
 
-func addSessionVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
+func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
 	seen := newSeenTable(time.Now())
-	branches := worktree.NewWorktreer(cliMessages, instID)
+	branches := worktree.NewWorktreer(messages, instID)
 	var failures []error
 	name := sessionLeafNames(&failures)
 	lot := []contracts.Command{
 		seedLeaf(name, sessions, store, layout, instID, seedCoord, models, localUsageLedger(partDir, store, sessions.messages, warnings, log)),
 		sessionSendLeaf(name, sessions),
-		sessionPickLeaf(name, cliMessages, lang, store, approvals, sessions),
+		sessionPickLeaf(name, messages, lang, store, approvals, sessions),
 		sessionSeenLeaf(name, seen),
 		sessionFollowLeaf(name, store, sessions, lang),
 		sessionUnfollowLeaf(name, store, sessions, lang),
 	}
-	lot = append(lot, sessionCoordinationLeaves(name, sessions.messages, cliMessages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})...)
+	lot = append(lot, sessionCoordinationLeaves(name, sessions.messages, store, lang, sessions.notices, warnings, seedCoord, &ctxMutex{})...)
 	if err := errors.Join(failures...); err != nil {
 		return nil, err
 	}
-	if err := mountQueueFamily(reg, queueFamily{store: store, sessions: sessions, cliMessages: cliMessages, lang: lang}); err != nil {
+	if err := mountQueueFamily(reg, queueFamily{store: store, sessions: sessions, messages: messages, lang: lang}); err != nil {
 		return nil, err
 	}
 	reads, err := sessionReadCommands(sessionReadSource{
 		store: store, partDir: partDir, sessions: sessions, models: models, folds: folds, branches: branches,
-		overview:    overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen},
-		cliMessages: cliMessages, lang: lang,
+		overview: overviewSource{st: store, branches: branches, partDir: partDir, sessions: sessions, approvals: approvals, folds: folds, seen: seen},
+		messages: messages, lang: lang,
 	})
 	if err != nil {
 		return nil, err
@@ -76,7 +76,7 @@ func sessionSeenLeaf(name func(string) contracts.Name, seen *seenTable) contract
 		Param(paramName, clitext.CmdParamSessionName, true)
 }
 
-func localUsageLedger(partDir string, store *state.State, messages *hostMessages, warnings io.Writer, log *slog.Logger) usageLedger {
+func localUsageLedger(partDir string, store *state.State, messages *clitext.Messages, warnings io.Writer, log *slog.Logger) usageLedger {
 	return usageLedger{partDir: partDir, current: store, messages: messages, warnings: warnings, log: log}
 }
 
@@ -84,7 +84,7 @@ func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *s
 	return contracts.Leaf(name(verbSeed), contracts.EffectSend, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
 		defer cancel()
-		outcome, err := runSeedVerb(cmdCtx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger)
+		outcome, err := runSeedVerb(cmdCtx, sessions.messages, sessions.oneShotPersists, input, store, layout, instID, seedCoord.coord, models, ledger)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -109,7 +109,7 @@ func (o seedOutcome) RenderText(_ *clitext.Messages, _ i18n.Language) (string, e
 	return o.text, nil
 }
 
-func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *ModelDiscovery, ledger usageLedger) (seedOutcome, error) {
+func runSeedVerb(ctx context.Context, messages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *ModelDiscovery, ledger usageLedger) (seedOutcome, error) {
 	rawTurnID, supplied := input.Lookup("turn-id")
 	turnID, err := resolveTurnID(rawTurnID, supplied)
 	if err != nil {
@@ -119,7 +119,7 @@ func runSeedVerb(ctx context.Context, messages *hostMessages, cliMessages *clite
 	if err != nil {
 		return seedOutcome{}, err
 	}
-	runtime := oneShotSeedRuntimeFrom(ctx, messages, cliMessages, newOneShot)
+	runtime := oneShotSeedRuntimeFrom(ctx, messages, newOneShot)
 	runtime.timeout = timeout
 	if runtime.localRun {
 		runtime.models = models
@@ -222,27 +222,27 @@ func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) [
 	return lines
 }
 
-func sessionPickLeaf(names func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) contracts.LeafNode {
+func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(names(verbPick), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		name, value := input.Get(paramName), input.Get("value")
 		if strings.HasPrefix(value, accessPickPrefix) {
 			if err := answerAccessPick(ctx, store, sessions, value); err != nil {
 				return contracts.Result{}, err
 			}
-			return contracts.DataResult(cliMessages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
+			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		if approvalPickMalformed(value) {
-			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalPickMalformed, msgApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
+			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalPickMalformed, clitext.ApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
 		}
 		if approvalPickNotOwned(approvals, name, value) {
-			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalNotOwned, msgApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
+			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalNotOwned, clitext.ApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
 		}
 		handled, err := answerApprovalPick(approvals, name, value)
 		if err != nil {
 			return contracts.Result{}, err
 		}
 		if handled || sessions.pick(name, value) {
-			return contracts.DataResult(cliMessages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
+			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		return contracts.Result{}, &choiceRefusedError{Name: name}
 	}).Answers(true).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
@@ -250,12 +250,12 @@ func sessionPickLeaf(names func(string) contracts.Name, cliMessages *clitext.Mes
 		ValueParam("value", clitext.CmdParamSessionPickValue, true)
 }
 
-func sessionInterruptVerb(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, sessions *sessionTable) contracts.LeafNode {
+func sessionInterruptVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name("interrupt"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		if !sessions.Interrupt(input.Get(paramName)) {
 			return contracts.Result{}, &noTurnInFlightError{Session: input.Get(paramName)}
 		}
-		return contracts.DataResult(cliMessages.For(lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
+		return contracts.DataResult(messages.For(lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
 	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
@@ -266,13 +266,13 @@ const (
 
 const verbCompact = "compact"
 
-func sessionCompactVerb(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.LeafNode {
+func sessionCompactVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name(verbCompact), contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-		return cli.Data(compactSession(ctx, cliMessages, lang(), store, sessions, in))
+		return cli.Data(compactSession(ctx, messages, lang(), store, sessions, in))
 	}).Bound(historyCallTimeout+compactionCallTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param("instruction", clitext.CmdParamSessionCompactInstruction, false).Param("origin", clitext.CmdParamSessionSendOrigin, false)
 }
 
-func compactSession(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
+func compactSession(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
 	name := input.Get(paramName)
 	if _, ok := store.FindSession(name); !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
@@ -293,7 +293,7 @@ func compactSession(ctx context.Context, cliMessages *clitext.Messages, lang i18
 		return "", queueFullCompaction(name)
 	}
 	if merged {
-		return mergedCompactNotice(cliMessages, lang, name, input.Get("instruction")), nil
+		return mergedCompactNotice(messages, lang, name, input.Get("instruction")), nil
 	}
 	return "", nil
 }
@@ -313,15 +313,15 @@ func sizeSessionContext(ctx context.Context, store *state.State, sessions *sessi
 	return encodeContextSizes(sizes)
 }
 
-func mergedCompactNotice(cliMessages *clitext.Messages, lang i18n.Language, name, instruction string) string {
+func mergedCompactNotice(messages *clitext.Messages, lang i18n.Language, name, instruction string) string {
 	var key clitext.Key = clitext.SessionCompactMergedKept
 	if instruction != "" {
 		key = clitext.SessionCompactMergedReplaced
 	}
-	return cliMessages.For(lang).Text(key, clitext.Params{clitext.ParamName: name})
+	return messages.For(lang).Text(key, clitext.Params{clitext.ParamName: name})
 }
 
-func sessionSetCompactLeaf(name func(string) contracts.Name, messages *hostMessages, store *state.State) contracts.LeafNode {
+func sessionSetCompactLeaf(name func(string) contracts.Name, messages *clitext.Messages, store *state.State) contracts.LeafNode {
 	return contracts.Leaf(name("set-compact"), contracts.EffectAdmin, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		target := input.Get(paramName)
 		ok, err := applyCompactPercent(messages, store, target, input.Get("percent"))
@@ -337,13 +337,13 @@ func sessionSetCompactLeaf(name func(string) contracts.Name, messages *hostMessa
 		Param("percent", clitext.CmdParamSessionSetCompactPercent, false)
 }
 
-func applyCompactPercent(messages *hostMessages, store *state.State, name, raw string) (bool, error) {
+func applyCompactPercent(messages *clitext.Messages, store *state.State, name, raw string) (bool, error) {
 	if raw == "" {
 		return store.SetCompactPercent(name, nil)
 	}
 	percent, err := strconv.Atoi(raw)
 	if err != nil {
-		return false, wrapHost(messages, err, msgSessionPercent, map[string]any{"Raw": raw})
+		return false, messages.CausedFailure(i18n.English, err, clitext.SessionPercent, map[string]any{"Raw": raw})
 	}
 	if err := contracts.ValidateAutoCompactPercent(percent); err != nil {
 		return false, err
@@ -351,18 +351,18 @@ func applyCompactPercent(messages *hostMessages, store *state.State, name, raw s
 	return store.SetCompactPercent(name, &percent)
 }
 
-func sessionLangLeaf(name func(string) contracts.Name, cliMessages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
+func sessionLangLeaf(name func(string) contracts.Name, messages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
 	return contracts.Leaf(name("lang"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(setSessionLang(cliMessages, store, operator(), input.Get(paramName), input.Get(paramLang)))
+		return cli.Data(setSessionLang(messages, store, operator(), input.Get(paramName), input.Get(paramLang)))
 	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramLang, clitext.CmdParamSessionLangLang, true)
 }
 
-func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {
+func setSessionLang(messages *clitext.Messages, store *state.State, operator i18n.Language, name, raw string) (string, error) {
 	choice, reset, err := parseSessionLangChoice(strings.TrimSpace(raw))
 	if err != nil {
-		return "", &cliKeyError{messages: cliMessages, key: clitext.HostErrUnsupportedLang, params: clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: clitext.Choices(language.Settings())}, cause: err}
+		return "", messages.Failure(i18n.English, err, clitext.HostErrUnsupportedLang, clitext.Params{clitext.ParamLang: raw, clitext.ParamChoices: clitext.Choices(language.Settings())})
 	}
 	stored := ""
 	if !reset {
@@ -376,9 +376,9 @@ func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator 
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
 	if reset {
-		return cliMessages.For(operator).Text(clitext.HostSessionLangReset, clitext.Params{clitext.ParamName: name, clitext.ParamLang: i18n.Resolve(operator).String()}), nil
+		return messages.For(operator).Text(clitext.HostSessionLangReset, clitext.Params{clitext.ParamName: name, clitext.ParamLang: i18n.Resolve(operator).String()}), nil
 	}
-	return cliMessages.For(choice).Text(clitext.HostSessionLangSet, clitext.Params{clitext.ParamName: name, clitext.ParamLang: choice.String()}), nil
+	return messages.For(choice).Text(clitext.HostSessionLangSet, clitext.Params{clitext.ParamName: name, clitext.ParamLang: choice.String()}), nil
 }
 
 func parseSessionLangChoice(raw string) (i18n.Language, bool, error) {

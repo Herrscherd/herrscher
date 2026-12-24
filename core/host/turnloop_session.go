@@ -6,6 +6,8 @@ import (
 	"io"
 	"log/slog"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -40,7 +42,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	}
 	toBridge := make(chan contracts.Event)
 	fromBridge := make(chan contracts.Event)
-	driver := newSessionDriver(sessions.messages, sessions.cliMessages, name, gws, toBridge, fromBridge, warnings)
+	driver := newSessionDriver(sessions.messages, name, gws, toBridge, fromBridge, warnings)
 	driver.renewLease = sessions.renewLease
 	driver.sessions = sessions
 	driver.persists = sessions.persists
@@ -133,12 +135,12 @@ func serveConn(ctx context.Context, conn *control.Conn, toBridge <-chan contract
 
 type bridgeApprovals struct {
 	asker    contracts.ApprovalAsker
-	messages *hostMessages
+	messages *clitext.Messages
 	lang     languageSource
 }
 
-func (a bridgeApprovals) refusal(requestID string, key messageKey, params map[string]any) contracts.ApprovalAnswer {
-	return contracts.ApprovalAnswer{ID: requestID, Decision: contracts.DecisionDeny, Reason: a.messages.text(a.lang(), key, params)}
+func (a bridgeApprovals) refusal(requestID string, cause error, key clitext.Key) contracts.ApprovalAnswer {
+	return contracts.ApprovalAnswer{ID: requestID, Decision: contracts.DecisionDeny, Reason: a.messages.CausedText(a.lang(), cause, key, nil)}
 }
 
 func relayFromBridge(ctx context.Context, conn *control.Conn, approvals bridgeApprovals, fromBridge chan<- contracts.Event, event contracts.Event) error {
@@ -162,7 +164,7 @@ func answerBridgeApproval(ctx context.Context, conn *control.Conn, approvals bri
 			ID string `json:"ID"`
 		}
 		if json.Unmarshal([]byte(value), &envelope) == nil && envelope.ID != "" {
-			writeBridgeAnswer(conn, approvals.refusal(envelope.ID, msgApprovalRequestUnreadable, map[string]any{detailParam: err}))
+			writeBridgeAnswer(conn, approvals.refusal(envelope.ID, err, clitext.ApprovalRequestUnreadable))
 		}
 		return
 	}
@@ -172,7 +174,7 @@ func answerBridgeApproval(ctx context.Context, conn *control.Conn, approvals bri
 		return
 	}
 	if approvals.asker == nil {
-		writeBridgeAnswer(conn, approvals.refusal(req.ID, msgApprovalNoDesk, nil))
+		writeBridgeAnswer(conn, approvals.refusal(req.ID, nil, clitext.ApprovalNoDesk))
 		return
 	}
 	writeBridgeAnswer(conn, approvals.asker(ctx, req))

@@ -126,8 +126,8 @@ func (e *stateUnreadableError) Error() string {
 func (e *stateUnreadableError) Unwrap() error { return e.cause }
 
 // StateUnreadableText renders in lang why StoredInstanceID could not read the state.
-func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err error) string {
-	if text, ok := storedInstanceText(cliMessages, lang, err); ok {
+func StateUnreadableText(messages *clitext.Messages, lang i18n.Language, err error) string {
+	if text, ok := storedInstanceText(messages, lang, err); ok {
 		return text
 	}
 	unreadable, ok := errors.AsType[*stateUnreadableError](err)
@@ -138,7 +138,7 @@ func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err 
 	if pathErr, isPath := errors.AsType[*fs.PathError](detail); isPath {
 		detail = pathErr.Err
 	}
-	return cliMessages.Line(lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path}) + cliMessages.CauseDetail(i18n.Resolve(lang), detail)
+	return messages.Line(lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path}) + messages.CauseDetail(i18n.Resolve(lang), detail)
 }
 
 // DaemonDispatch runs one operator command inside the running daemon and returns
@@ -146,9 +146,9 @@ func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err 
 // operator CLI's own path, which falls back to running the command locally: a
 // client that meant to speak to the daemon must hear that it could not, rather
 // than silently acting on a second copy of the state.
-func DaemonDispatch(ctx context.Context, messages *Messages, layout RuntimeLayout, instanceID string, argv []string) (string, error) {
+func DaemonDispatch(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, instanceID string, argv []string) (string, error) {
 	socket := servedSocket(layout, instanceID, CommandSocketPathIn)
-	out, handled, err := dispatchLiveCommand(ctx, messages.owner, layout, socket, argv)
+	out, handled, err := dispatchLiveCommand(ctx, messages, layout, socket, argv)
 	if !handled {
 		return "", &daemonNotRunningError{Socket: socket}
 	}
@@ -161,7 +161,7 @@ func IsDaemonNotRunning(err error) bool {
 	return ok
 }
 
-func dispatchToOperatorDaemon(ctx context.Context, messages *hostMessages, layout RuntimeLayout, path string, argv []string) (string, bool, error) {
+func dispatchToOperatorDaemon(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, path string, argv []string) (string, bool, error) {
 	out, handled, err := dispatchLiveCommand(ctx, messages, layout, path, argv)
 	if errors.Is(err, errCommandSocketAbsent) {
 		return "", false, nil
@@ -181,33 +181,33 @@ func dispatchToOperatorDaemon(ctx context.Context, messages *hostMessages, layou
 // that lives only inside a daemon must not claim to exist when none is running.
 // A state that cannot be read is reported as handled with its error, so the
 // refusal reaches the operator instead of reading as an unknown verb.
-func ForwardToDaemon(ctx context.Context, messages *Messages, layout RuntimeLayout, statePath, optID string, argv []string) (string, bool, error) {
+func ForwardToDaemon(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, statePath, optID string, argv []string) (string, bool, error) {
 	instanceID, err := ServedInstanceID(statePath, optID)
 	if err != nil {
 		return "", true, err
 	}
-	return dispatchToOperatorDaemon(ctx, messages.owner, layout, commandSocketTarget(layout, instanceID), argv)
+	return dispatchToOperatorDaemon(ctx, messages, layout, commandSocketTarget(layout, instanceID), argv)
 }
 
 // SubscribeDaemonEvents streams the daemon's events; the channel closes when ctx ends or the daemon stops.
-func SubscribeDaemonEvents(ctx context.Context, messages *Messages, layout RuntimeLayout, instanceID string) (<-chan DaemonEvent, error) {
+func SubscribeDaemonEvents(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, instanceID string) (<-chan DaemonEvent, error) {
 	return SubscribeSessionEvents(ctx, messages, layout, instanceID, EventCursor{})
 }
 
 // SubscribeSessionEvents is SubscribeDaemonEvents with a replay cursor: the daemon first replays the events of cursor.Session that the cursor missed, ending with a caught_up event, then streams the live events of every session, each stamped with its session.
-func SubscribeSessionEvents(ctx context.Context, messages *Messages, layout RuntimeLayout, instanceID string, cursor EventCursor) (<-chan DaemonEvent, error) {
+func SubscribeSessionEvents(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, instanceID string, cursor EventCursor) (<-chan DaemonEvent, error) {
 	line, err := json.Marshal(cursor)
 	if err != nil {
 		return nil, err
 	}
-	return subscribeAt(ctx, messages.owner, layout, servedSocket(layout, instanceID, EventsSocketPathIn), append(line, '\n'))
+	return subscribeAt(ctx, messages, layout, servedSocket(layout, instanceID, EventsSocketPathIn), append(line, '\n'))
 }
 
 var errDaemonEventsUnreachable = localized.NewSentinel(clitext.HostFaultDaemonEventsUnreachable, "the daemon does not answer on its events socket")
 
 var errDaemonInstanceUnrecorded = localized.NewSentinel(clitext.HostFaultDaemonInstanceUnrecorded, "the daemon serving this state has recorded no instance id yet, so its sockets cannot be named: it is still starting, try again in a moment")
 
-func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string, cursor []byte) (<-chan DaemonEvent, error) {
+func subscribeAt(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string, cursor []byte) (<-chan DaemonEvent, error) {
 	if path == "" {
 		return nil, errDaemonInstanceUnrecorded
 	}
@@ -217,11 +217,11 @@ func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "unix", path)
 	if err != nil {
-		return nil, wrapHost(messages, errDaemonEventsUnreachable, msgDaemonEventsSocket, map[string]any{pathParam: path})
+		return nil, messages.CausedFailure(i18n.English, errDaemonEventsUnreachable, clitext.DaemonEventsSocket, map[string]any{clitext.ParamVaultPath: path})
 	}
 	if err := sendCursor(conn, cursor); err != nil {
 		obs.LogCleanup(conn.Close())
-		return nil, wrapHost(messages, errDaemonEventsUnreachable, msgDaemonEventsSocket, map[string]any{pathParam: path})
+		return nil, messages.CausedFailure(i18n.English, errDaemonEventsUnreachable, clitext.DaemonEventsSocket, map[string]any{clitext.ParamVaultPath: path})
 	}
 	out := make(chan DaemonEvent, daemonEventBuffer)
 	stopClose := closeOnDone(ctx, conn)
@@ -270,13 +270,13 @@ func sendCursor(conn net.Conn, cursor []byte) error {
 	return conn.SetWriteDeadline(time.Time{})
 }
 
-func parseAttachmentPaths(messages *hostMessages, raw string) ([]contracts.Attachment, error) {
+func parseAttachmentPaths(messages *clitext.Messages, raw string) ([]contracts.Attachment, error) {
 	if raw == "" {
 		return nil, nil
 	}
 	var paths []string
 	if err := json.Unmarshal([]byte(raw), &paths); err != nil {
-		return nil, wrapHost(messages, err, msgDaemonAttachments, nil)
+		return nil, messages.CausedFailure(i18n.English, err, clitext.DaemonAttachments, nil)
 	}
 	out := make([]contracts.Attachment, 0, len(paths))
 	for _, path := range paths {

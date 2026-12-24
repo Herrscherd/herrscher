@@ -42,7 +42,7 @@ func TestAStewardReadsTheMountedRoutesAndASessionOnlyWhenTheOperatorAllowsIt(t *
 			t.Fatalf("a session reading the routes without a desk: err = %v, want a session-alone refusal", err)
 		}
 		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-		h.desk = hubDesk(st, approvalTab, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+		h.desk = hubDesk(st, approvalTab, newSessionTable(clitext.NewMessages(), nil, nil))
 		results := make(chan error, 1)
 		go func() {
 			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), routes)

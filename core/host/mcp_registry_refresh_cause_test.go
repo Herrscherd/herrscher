@@ -23,7 +23,7 @@ func (rollbackRefresher) ChangeMCPUse(context.Context, func() error) error {
 
 func TestChangeUseSaysWhenThePreviousSetCouldNotBePutBack(t *testing.T) {
 	registry := func(lang i18n.Language) mcpRegistry {
-		return mcpRegistry{cliMessages: clitext.NewMessages(), lang: func() i18n.Language { return lang }, refresher: rollbackRefresher{}}
+		return mcpRegistry{messages: clitext.NewMessages(), lang: func() i18n.Language { return lang }, refresher: rollbackRefresher{}}
 	}
 	fr := registry(i18n.French).changeUse(t.Context(), "alpha", true, func(bool) error { return nil }).Error()
 	for _, want := range []string{"n'a pas pu être réinstallé", ".banyan/settings.json", "La réinstallation a aussi échoué", "unexpected EOF", "désactive puis réactive"} {

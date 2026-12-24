@@ -9,13 +9,13 @@ import (
 	"github.com/Herrscherd/herrscher/manage"
 )
 
-func manageTerminalRuns(messages *clitext.Messages, hostMessages *host.Messages) host.TerminalRuns {
+func manageTerminalRuns(messages *clitext.Messages) host.TerminalRuns {
 	return host.TerminalRuns{
 		host.TerminalKey("setup", "run"): exitRun(func(ctx context.Context, input contracts.Input) int {
-			return manage.SetupRun(ctx, messages, hostMessages, input)
+			return manage.SetupRun(ctx, messages, input)
 		}),
 		host.TerminalKey("setup", "check"): func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			res, code := manage.SetupCheck(ctx, messages, hostMessages, input)
+			res, code := manage.SetupCheck(ctx, messages, input)
 			return res, exitCodeError(code)
 		},
 		host.TerminalKey("setup", "screen"): exitRun(func(ctx context.Context, input contracts.Input) int {

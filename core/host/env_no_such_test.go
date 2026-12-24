@@ -17,7 +17,7 @@ func TestEnvMissingKeyKeepsItsFrenchTextThroughRender(t *testing.T) {
 	_, envFile := useEnvState(t)
 	_, err := runEnvVerb(t, envFile, "get", map[string]string{paramKey: "HERRSCHER_FOO"})
 	messages := clitext.NewMessages()
-	localized := localizeHostError(newHostMessages(), messages, i18n.French, err)
+	localized := LocalizeError(clitext.NewMessages(), i18n.French, err)
 	_, rendered := cli.Render(messages, contracts.Result{}, localized, false, i18n.French)
 	text, textErr := messages.Text(i18n.French, "cli.host.fault.env_no_such_key", nil)
 	if textErr != nil {
@@ -95,7 +95,7 @@ func TestEnvNoSuchSecretKeepsItsOwnExplanationInEachLanguage(t *testing.T) {
 			t.Fatalf("env %s of a secret the vault does not hold = %v, want no notice that names a variable", verb, err)
 		}
 		for lang, want := range map[i18n.Language]string{i18n.French: envSecretCatalogText(t, messages, i18n.French), i18n.English: envSecretCatalogText(t, messages, i18n.English)} {
-			if got := localizeHostError(newHostMessages(), messages, lang, err).Error(); got != want {
+			if got := LocalizeError(clitext.NewMessages(), lang, err).Error(); got != want {
 				t.Fatalf("env %s in %v = %q, want %q", verb, lang, got, want)
 			}
 		}

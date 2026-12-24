@@ -13,57 +13,57 @@ const hookBlockingExit = 2
 
 const condenseVerb = "condense"
 
-func runCondense(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
-	if code := host.RunCondense(ctx, messages, hostMessages, os.Stdout, os.Stderr, args); code != 0 {
+func runCondense(ctx context.Context, messages *clitext.Messages, args []string) error {
+	if code := host.RunCondense(ctx, messages, os.Stdout, os.Stderr, args); code != 0 {
 		return exitStatusError{code: code}
 	}
 	return nil
 }
 
-func runApprove(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runApprove(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	if len(args) > 0 && args[0] == "hook" {
-		if err := host.RunApprovalHook(ctx, layout, hostMessages, os.Stdin, os.Stdout, os.Stderr, host.ParseHookOptions(args[1:])); err != nil {
+		if err := host.RunApprovalHook(ctx, layout, messages, os.Stdin, os.Stdout, os.Stderr, host.ParseHookOptions(args[1:])); err != nil {
 			return exitStatusError{code: hookBlockingExit}
 		}
 		return nil
 	}
-	return runRegistryVerb(ctx, layout, messages, hostMessages, "approve", args)
+	return runRegistryVerb(ctx, layout, messages, "approve", args)
 }
 
-func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
 	if len(args) == 0 || args[0] != host.VaultVerbExport {
-		return runForwarded(ctx, layout, messages, hostMessages, "vault", args)
+		return runForwarded(ctx, layout, messages, "vault", args)
 	}
 	input, err := host.ParseVaultExport(messages, args[1:])
 	if err != nil {
 		return cli.Localize(messages, err, lang)
 	}
 	if _, given := input.Lookup(host.VaultParamOut); !given {
-		return runForwarded(ctx, layout, messages, hostMessages, "vault", args)
+		return runForwarded(ctx, layout, messages, "vault", args)
 	}
 	forward := func(ctx context.Context, argv []string) (string, bool, error) {
-		return forwardUnknownVerb(ctx, layout, hostMessages, argv)
+		return forwardUnknownVerb(ctx, layout, messages, argv)
 	}
 	reply, handled, err := host.ExportVaultFile(ctx, messages, lang, forward, input)
 	if !handled {
-		return runForwarded(ctx, layout, messages, hostMessages, "vault", args)
+		return runForwarded(ctx, layout, messages, "vault", args)
 	}
 	if err != nil {
-		return hostMessages.Localize(messages, lang, err)
+		return host.LocalizeError(messages, lang, err)
 	}
 	return writeCLIText(os.Stdout, reply)
 }
 
-func runSession(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runSession(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	if len(args) > 0 && args[0] == watchVerb {
-		return runSessionWatch(ctx, layout, messages, hostMessages, watchVerb, args[1:])
+		return runSessionWatch(ctx, layout, messages, watchVerb, args[1:])
 	}
-	return runRegistryVerb(ctx, layout, messages, hostMessages, verbSession, args)
+	return runRegistryVerb(ctx, layout, messages, verbSession, args)
 }
 
-func runMCPWeight(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runMCPWeight(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	ctx, cancel := context.WithTimeout(ctx, host.MCPWeightDeadline)
 	defer cancel()
-	return runRegistryVerb(ctx, layout, messages, hostMessages, "mcp", args)
+	return runRegistryVerb(ctx, layout, messages, "mcp", args)
 }

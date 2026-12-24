@@ -528,7 +528,7 @@ func compactorPlugin(name string) (contracts.Plugin, bool) {
 	return contracts.Plugin{}, false
 }
 
-func newHealthInputs(messages *hostMessages, layout runtimedir.Layout, instanceID string, keys *keyproxy.Proxy, gws []Deps, policy compactionPolicy, partDir string, forges []connectors.ForgeConnection, log *slog.Logger) healthInputs {
+func newHealthInputs(messages *clitext.Messages, layout runtimedir.Layout, instanceID string, keys *keyproxy.Proxy, gws []Deps, policy compactionPolicy, partDir string, forges []connectors.ForgeConnection, log *slog.Logger) healthInputs {
 	store, err := accountStore(messages, BackendRequest{})
 	if err != nil {
 		slog.Warn("health: account store unavailable", "err", err)

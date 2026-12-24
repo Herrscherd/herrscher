@@ -4,6 +4,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -36,7 +39,7 @@ func connectorConnectionID(family, instance string) string {
 	return family + ":" + instance
 }
 
-func (c connectionCatalog) vendorEntries(messages *hostMessages) ([]connectionEntry, error) {
+func (c connectionCatalog) vendorEntries(messages *clitext.Messages) ([]connectionEntry, error) {
 	store, err := accountStore(messages, BackendRequest{AccountRoot: c.accounts})
 	if err != nil {
 		return nil, err
@@ -69,12 +72,12 @@ func declaredConnectionKinds() []string {
 	return declaration.Kinds(func(decl *contracts.BackendDeclaration) bool { return decl.Gateway.BaseURLEnv != "" })
 }
 
-func (c connectionCatalog) connectorEntries(messages *hostMessages) ([]connectionEntry, error) {
+func (c connectionCatalog) connectorEntries(messages *clitext.Messages) ([]connectionEntry, error) {
 	var entries []connectionEntry
 	for _, family := range c.families {
 		instances, err := connectors.Open(c.partDir, family).Load()
 		if err != nil {
-			return nil, wrapHost(messages, err, msgConnectionConnectorsUnreadable, map[string]any{"Family": family})
+			return nil, messages.CausedFailure(i18n.English, err, clitext.ConnectionConnectorsUnreadable, map[string]any{"Family": family})
 		}
 		for _, instance := range instances {
 			entries = append(entries, connectionEntry{ID: connectorConnectionID(family, instance.Name), Type: family, Source: connectionSourceConnector})
@@ -83,7 +86,7 @@ func (c connectionCatalog) connectorEntries(messages *hostMessages) ([]connectio
 	return entries, nil
 }
 
-func (c connectionCatalog) entries(messages *hostMessages) ([]connectionEntry, error) {
+func (c connectionCatalog) entries(messages *clitext.Messages) ([]connectionEntry, error) {
 	vendors, err := c.vendorEntries(messages)
 	if err != nil {
 		return nil, err
@@ -103,7 +106,7 @@ func (c connectionCatalog) keys() (*config.KeysConfig, error) {
 	return cfg.Keys, nil
 }
 
-func (c connectionCatalog) liveness(messages *hostMessages) func() (map[string]bool, error) {
+func (c connectionCatalog) liveness(messages *clitext.Messages) func() (map[string]bool, error) {
 	return func() (map[string]bool, error) {
 		entries, err := c.entries(messages)
 		if err != nil {
@@ -113,7 +116,7 @@ func (c connectionCatalog) liveness(messages *hostMessages) func() (map[string]b
 	}
 }
 
-func connectionsOf(messages *hostMessages, catalog connectionCatalog, store *state.State) ([]connectionEntry, error) {
+func connectionsOf(messages *clitext.Messages, catalog connectionCatalog, store *state.State) ([]connectionEntry, error) {
 	entries, err := catalog.entries(messages)
 	if err != nil {
 		return nil, err

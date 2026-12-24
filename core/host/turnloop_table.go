@@ -23,18 +23,18 @@ var (
 )
 
 type sessionTable struct {
-	mu            sync.Mutex
-	rebindMu      sync.Mutex
-	access        *accessTable
-	liveness      func() (map[string]bool, error)
-	transcriptTs  func(name string) string
-	onRegister    func(name string)
-	m             map[string]*sessionDriver
-	watchers      map[string]*sessionDriver
-	claimed       map[string]bool
-	starting      map[string]bool
-	messages      *hostMessages
-	cliMessages   *clitext.Messages
+	mu           sync.Mutex
+	rebindMu     sync.Mutex
+	access       *accessTable
+	liveness     func() (map[string]bool, error)
+	transcriptTs func(name string) string
+	onRegister   func(name string)
+	m            map[string]*sessionDriver
+	watchers     map[string]*sessionDriver
+	claimed      map[string]bool
+	starting     map[string]bool
+	messages     *clitext.Messages
+
 	checkpoints   checkpoint.Store
 	prSightings   *prSightings
 	persists      *persistWrites
@@ -83,9 +83,9 @@ func (t *sessionTable) percentOfSession(name string) int {
 	return t.compaction.percent
 }
 
-func newSessionTable(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), access: newAccessTable(), messages: messages, cliMessages: cliMessages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}, signIns: newSignInWaits()}
-	table.reviews = newReviewLoop(cliMessages, lang, store, table.Seed)
+func newSessionTable(messages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
+	table := &sessionTable{m: make(map[string]*sessionDriver), access: newAccessTable(), messages: messages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}, signIns: newSignInWaits()}
+	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
 	table.prSightings = newPRSightings(prwatch.SystemClock())
 	table.relief = newDayRelief()
 	return table
@@ -307,7 +307,7 @@ func (t *sessionTable) postponeResume(session string) {
 	if driver == nil {
 		return
 	}
-	driver.tapEvent(driver.stamp(contracts.Event{T: eventwire.EventStatus, Text: driver.hostText(msgResumePostponed, map[string]any{nameParam: session})}))
+	driver.tapEvent(driver.stamp(contracts.Event{T: eventwire.EventStatus, Text: driver.hostText(clitext.ResumePostponed, map[string]any{clitext.ParamName: session})}))
 }
 
 func (t *sessionTable) attemptSeeder() func(name, task string) bool {

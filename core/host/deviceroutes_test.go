@@ -110,7 +110,7 @@ func TestARouteThatDidNotStartIsNotAnnounced(t *testing.T) {
 	fixture := newDeviceFixture(t)
 	absent := tailscale.Client{Socket: testSocketPath(t, "absent.sock")}
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: freeLocalPort(t.Context(), t)}}
-	listeners, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, absent)
+	listeners, err := listenForDevices(t.Context(), clitext.NewMessages(), cfg, fixture.st, absent)
 	if err == nil {
 		t.Fatalf("a tailnet route without tailscaled must not start, got listeners %v", listeners)
 	}
@@ -131,7 +131,7 @@ func TestATailnetRouteThatCannotBindIsNotAnnounced(t *testing.T) {
 	}
 	t.Cleanup(func() { obs.LogCleanup(busy.Close()) })
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: port}}
-	listeners, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, newFakeTailscaled().client(t))
+	listeners, err := listenForDevices(t.Context(), clitext.NewMessages(), cfg, fixture.st, newFakeTailscaled().client(t))
 	if err == nil {
 		t.Fatalf("a tailnet route on a busy port must not start, got listeners %v", listeners)
 	}

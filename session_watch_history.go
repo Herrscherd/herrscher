@@ -106,9 +106,9 @@ func lastSettled(turns []sessionturns.Turn, count int) []sessionturns.Turn {
 	return settled
 }
 
-func historyReplay(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, opts watchOptions, selector turnSelector) func() (replayPlan, error) {
+func historyReplay(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, lang i18n.Language, opts watchOptions, selector turnSelector) func() (replayPlan, error) {
 	return func() (replayPlan, error) {
-		turns, err := fetchTurns(ctx, layout, messages, hostMessages, opts.name)
+		turns, err := fetchTurns(ctx, layout, messages, opts.name)
 		if err != nil {
 			return replayPlan{}, err
 		}
@@ -123,12 +123,12 @@ func historyReplay(ctx context.Context, layout host.RuntimeLayout, messages *cli
 	}
 }
 
-func fetchTurns(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, name string) ([]sessionturns.Turn, error) {
-	cfg, langs, err := loadOperator(messages, hostMessages)
+func fetchTurns(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, name string) ([]sessionturns.Turn, error) {
+	cfg, langs, err := loadOperator(messages)
 	if err != nil {
 		return nil, err
 	}
-	reg, err := newOperatorRegistry(ctx, layout, messages, hostMessages, cfg, langs.Client, false)
+	reg, err := newOperatorRegistry(ctx, layout, messages, cfg, langs.Client, false)
 	if err != nil {
 		return nil, err
 	}

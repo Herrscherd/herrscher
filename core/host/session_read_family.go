@@ -15,15 +15,15 @@ import (
 )
 
 type sessionReadSource struct {
-	store       *state.State
-	partDir     string
-	sessions    *sessionTable
-	models      *ModelDiscovery
-	folds       *transcripts.Cache
-	branches    worktree.BranchReader
-	overview    overviewSource
-	cliMessages *clitext.Messages
-	lang        languageSource
+	store    *state.State
+	partDir  string
+	sessions *sessionTable
+	models   *ModelDiscovery
+	folds    *transcripts.Cache
+	branches worktree.BranchReader
+	overview overviewSource
+	messages *clitext.Messages
+	lang     languageSource
 }
 
 func sessionReadCommands(src sessionReadSource) ([]contracts.Command, error) {
@@ -78,7 +78,7 @@ func sessionContextLeaf(name contracts.Name, src sessionReadSource) contracts.Le
 
 func sessionAccountsLeaf(name contracts.Name, src sessionReadSource) contracts.LeafNode {
 	return contracts.Leaf(name, contracts.EffectRead, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(listSessionAccounts(src.sessions.messages, src.cliMessages, src.lang(), src.store, input.Get(paramName)))
+		return cli.Data(listSessionAccounts(src.sessions.messages, src.lang(), src.store, input.Get(paramName)))
 	}).Role(contracts.RoleOperator).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true)
 }

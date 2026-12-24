@@ -17,12 +17,11 @@ func TestSeedTurnIsExportedAsASpan(t *testing.T) {
 	}
 	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	runtime := oneShotSeedRuntime{
-		desk:        seedDesk(t),
-		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
-		cliMessages: clitext.NewMessages(),
-		backend:     backend,
-		sessions:    &sessionTable{telemetry: exporter},
+		desk:     seedDesk(t),
+		persists: newPersistWrites(),
+		messages: clitext.NewMessages(),
+		backend:  backend,
+		sessions: &sessionTable{telemetry: exporter},
 	}
 	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), nil, runtime); err != nil {
 		t.Fatalf("runOneShotSeedWithIDRuntime: %v", err)

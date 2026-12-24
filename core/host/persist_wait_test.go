@@ -1,5 +1,7 @@
 package host
 
+import "github.com/Herrscherd/herrscher/core/clitext"
+
 func persistOverrunText(h *hub) string {
-	return newHostMessages().text(h.textLanguage()(), msgWarnPersistOverrun, map[string]any{graceParam: persistWriteGrace.String()})
+	return clitext.NewMessages().For(h.textLanguage()()).Text(clitext.WarnPersistOverrun, map[string]any{clitext.ParamGrace: persistWriteGrace.String()})
 }

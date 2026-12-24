@@ -57,6 +57,8 @@ var (
 	errSealExpectedPositive        = localized.NewSentinel(clitext.HostFaultSealExpectedPositive, "seal refused: expected must be > 0")
 )
 
+const nilErrorText = "<nil>"
+
 // NotFoundError reports that no entity of Kind is registered under Name.
 type NotFoundError struct {
 	Kind string
@@ -103,8 +105,8 @@ func namedNotice(code contracts.Code, name string) contracts.Notice {
 }
 
 type hostRefusalError struct {
-	messages *hostMessages
-	key      messageKey
+	messages *clitext.Messages
+	key      clitext.Key
 	params   map[string]any
 	notice   contracts.Notice
 	cause    error
@@ -114,7 +116,7 @@ func (e *hostRefusalError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
 func (e *hostRefusalError) Unwrap() error {
@@ -128,16 +130,16 @@ func (e *hostRefusalError) Notice() contracts.Notice {
 	return e.notice
 }
 
-func (e *hostRefusalError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, e.key, e.params)
+func (e *hostRefusalError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(e.key, e.params)
 }
 
-func nameRefusal(messages *hostMessages, cause error, key messageKey, code contracts.Code, name string) error {
-	return &hostRefusalError{messages: messages, key: key, params: map[string]any{nameParam: name}, notice: namedNotice(code, name), cause: cause}
+func nameRefusal(messages *clitext.Messages, cause error, key clitext.Key, code contracts.Code, name string) error {
+	return &hostRefusalError{messages: messages, key: key, params: map[string]any{clitext.ParamName: name}, notice: namedNotice(code, name), cause: cause}
 }
 
-func requestNotWaitingRefusal(messages *hostMessages, id string) error {
-	return &hostRefusalError{messages: messages, key: msgApprovalRequestNotWaiting, params: map[string]any{"Request": id}, notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}}
+func requestNotWaitingRefusal(messages *clitext.Messages, id string) error {
+	return &hostRefusalError{messages: messages, key: clitext.ApprovalRequestNotWaiting, params: map[string]any{"Request": id}, notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}}
 }
 
 type choiceRefusedError struct {
@@ -156,8 +158,8 @@ func (e *choiceRefusedError) Notice() contracts.Notice {
 	return namedNotice(contracts.CodeChoiceRefused, e.Name)
 }
 
-func (e *choiceRefusedError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgSessionChoiceRefused, map[string]any{nameParam: e.Name})
+func (e *choiceRefusedError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.SessionChoiceRefused, map[string]any{clitext.ParamName: e.Name})
 }
 
 type noSuchRuleError struct {
@@ -241,13 +243,13 @@ func (e *unknownModelError) Error() string {
 	return text + "; not signed in: " + joinLogins(e.Logins)
 }
 
-func (e *unknownModelError) render(messages *hostMessages, lang i18n.Language) string {
-	params := map[string]any{modelParam: e.Model, "Policy": e.Policy}
+func (e *unknownModelError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	params := map[string]any{clitext.ParamModel: e.Model, "Policy": e.Policy}
 	if len(e.Logins) == 0 {
-		return messages.text(lang, msgModelUnknown, params)
+		return messages.For(lang).Text(clitext.ModelUnknown, params)
 	}
 	params["Logins"] = joinLogins(e.Logins)
-	return messages.text(lang, msgModelUnknownSignedOut, params)
+	return messages.For(lang).Text(clitext.ModelUnknownSignedOut, params)
 }
 
 type noTurnInFlightError struct {
@@ -297,12 +299,12 @@ func (e *pluginRefusedError) Unwrap() error {
 	return e.Reason
 }
 
-func (e *pluginRefusedError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgPluginRefused, map[string]any{nameParam: e.Kind, reasonParam: e.Reason.Error()})
+func (e *pluginRefusedError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.PluginRefused, map[string]any{clitext.ParamName: e.Kind, clitext.ParamReason: e.Reason.Error()})
 }
 
 type pluginKindReservedError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Kind     string
 }
 
@@ -310,15 +312,15 @@ func (e *pluginKindReservedError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *pluginKindReservedError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgPluginKindReserved, map[string]any{nameParam: e.Kind})
+func (e *pluginKindReservedError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.PluginKindReserved, map[string]any{clitext.ParamName: e.Kind})
 }
 
 type pluginKindClaimedError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Kind     string
 }
 
@@ -326,15 +328,15 @@ func (e *pluginKindClaimedError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *pluginKindClaimedError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgPluginKindClaimedByConnector, map[string]any{nameParam: e.Kind})
+func (e *pluginKindClaimedError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.PluginKindClaimedByConnector, map[string]any{clitext.ParamName: e.Kind})
 }
 
 type pluginMemoryFamilyError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Path     string
 	Families string
 }
@@ -343,11 +345,11 @@ func (e *pluginMemoryFamilyError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *pluginMemoryFamilyError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgPluginMemoryFamilyClosed, map[string]any{pathParam: e.Path, familiesParam: e.Families})
+func (e *pluginMemoryFamilyError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.PluginMemoryFamilyClosed, map[string]any{clitext.ParamVaultPath: e.Path, clitext.ParamFamilies: e.Families})
 }
 
 type daemonNotRunningError struct {
@@ -386,8 +388,8 @@ func (e *modelBackendMismatchError) Error() string {
 	return fmt.Sprintf("model %q belongs to backend %q, but backend %q was requested; pick a model offered by %q or switch the vendor", e.Model, e.Owner, e.Requested, e.Requested)
 }
 
-func (e *modelBackendMismatchError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgModelBackendMismatch, map[string]any{modelParam: e.Model, "Owner": e.Owner, "Requested": e.Requested})
+func (e *modelBackendMismatchError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.ModelBackendMismatch, map[string]any{clitext.ParamModel: e.Model, "Owner": e.Owner, "Requested": e.Requested})
 }
 
 type unsupportedEffortError struct {
@@ -403,11 +405,11 @@ func (e *unsupportedEffortError) Error() string {
 	return fmt.Sprintf("effort %q is not offered by model %q (offered: %s)", e.Effort, e.Model, clitext.Choices(e.Offered).Text(i18n.English))
 }
 
-func (e *unsupportedEffortError) render(messages *hostMessages, lang i18n.Language) string {
+func (e *unsupportedEffortError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	if len(e.Offered) == 0 {
-		return messages.text(lang, msgModelEffortNone, map[string]any{modelParam: e.Model})
+		return messages.For(lang).Text(clitext.ModelEffortNone, map[string]any{clitext.ParamModel: e.Model})
 	}
-	return messages.text(lang, msgModelEffortUnsupported, map[string]any{modelParam: e.Model, "Effort": e.Effort, "Offered": clitext.Choices(e.Offered).Text(lang)})
+	return messages.For(lang).Text(clitext.ModelEffortUnsupported, map[string]any{clitext.ParamModel: e.Model, "Effort": e.Effort, "Offered": clitext.Choices(e.Offered).Text(lang)})
 }
 
 type effortNeedsModelError struct {
@@ -418,8 +420,8 @@ func (e *effortNeedsModelError) Error() string {
 	return fmt.Sprintf("effort %q needs a model, pass --model or set a default model", e.Effort)
 }
 
-func (e *effortNeedsModelError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgModelEffortNeedsModel, map[string]any{"Effort": e.Effort})
+func (e *effortNeedsModelError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.ModelEffortNeedsModel, map[string]any{"Effort": e.Effort})
 }
 
 type effortAlreadySetError struct{}
@@ -428,8 +430,8 @@ func (e *effortAlreadySetError) Error() string {
 	return "the command already sets --effort, drop one of the two"
 }
 
-func (e *effortAlreadySetError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgModelEffortSet, nil)
+func (e *effortAlreadySetError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.ModelEffortSet, nil)
 }
 
 type unknownWorkerRoleError struct {
@@ -441,8 +443,8 @@ func (e *unknownWorkerRoleError) Error() string {
 	return fmt.Sprintf("role %q is not configured for agent %q", e.Role, e.Agent)
 }
 
-func (e *unknownWorkerRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgDelegateUnknownRole, map[string]any{agentParam: e.Agent, roleParam: e.Role})
+func (e *unknownWorkerRoleError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.DelegateUnknownRole, map[string]any{clitext.ParamAgent: e.Agent, clitext.ParamRole: e.Role})
 }
 
 type emptySlashRoleError struct {
@@ -453,8 +455,8 @@ func (e *emptySlashRoleError) Error() string {
 	return fmt.Sprintf("agent %q is named with a slash but no role follows it: name the role after the slash, or remove the slash", e.Agent)
 }
 
-func (e *emptySlashRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgDelegateEmptySlashRole, map[string]any{agentParam: e.Agent})
+func (e *emptySlashRoleError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.DelegateEmptySlashRole, map[string]any{clitext.ParamAgent: e.Agent})
 }
 
 type noAgentNameError struct{}
@@ -463,8 +465,8 @@ func (e *noAgentNameError) Error() string {
 	return "no agent is named before the slash: name the agent, then its role after the slash"
 }
 
-func (e *noAgentNameError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgDelegateNoAgentName, nil)
+func (e *noAgentNameError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.DelegateNoAgentName, nil)
 }
 
 type noVendorRoleError struct {
@@ -477,8 +479,8 @@ func (e *noVendorRoleError) Error() string {
 	return fmt.Sprintf("as %s/%s (model %s): no backend resolves, so the model cannot be checked", e.Agent, e.Role, e.Model)
 }
 
-func (e *noVendorRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgDelegateNoVendor, map[string]any{agentParam: e.Agent, roleParam: e.Role, modelParam: e.Model})
+func (e *noVendorRoleError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.DelegateNoVendor, map[string]any{clitext.ParamAgent: e.Agent, clitext.ParamRole: e.Role, clitext.ParamModel: e.Model})
 }
 
 type roleModelMismatchError struct {
@@ -492,8 +494,8 @@ func (e *roleModelMismatchError) Error() string {
 	return fmt.Sprintf("model %q is not the one mapped to role %q of agent %q, which is %q", e.Requested, e.Role, e.Agent, e.Mapped)
 }
 
-func (e *roleModelMismatchError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgDelegateModelMismatch, map[string]any{agentParam: e.Agent, roleParam: e.Role, "Requested": e.Requested, "Mapped": e.Mapped})
+func (e *roleModelMismatchError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.DelegateModelMismatch, map[string]any{clitext.ParamAgent: e.Agent, clitext.ParamRole: e.Role, "Requested": e.Requested, "Mapped": e.Mapped})
 }
 
 type noRoleAgentError struct {
@@ -504,8 +506,8 @@ func (e *noRoleAgentError) Error() string {
 	return fmt.Sprintf("no agent declares role %q and matches the task", e.Role)
 }
 
-func (e *noRoleAgentError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgRouteNoRoleAgent, map[string]any{roleParam: e.Role})
+func (e *noRoleAgentError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.RouteNoRoleAgent, map[string]any{clitext.ParamRole: e.Role})
 }
 
 type roleConflictError struct {
@@ -518,8 +520,8 @@ func (e *roleConflictError) Error() string {
 	return fmt.Sprintf("agent %q is named with role %q and with role %q, name only one role", e.Agent, e.Slash, e.Role)
 }
 
-func (e *roleConflictError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgDelegateRoleConflict, map[string]any{agentParam: e.Agent, roleParam: e.Role, "Slash": e.Slash})
+func (e *roleConflictError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.DelegateRoleConflict, map[string]any{clitext.ParamAgent: e.Agent, clitext.ParamRole: e.Role, "Slash": e.Slash})
 }
 
 type modelWithoutRoleError struct {
@@ -531,55 +533,55 @@ func (e *modelWithoutRoleError) Error() string {
 	return fmt.Sprintf("model %q needs a worker role of agent %q, name one as %s/<role>", e.Model, e.Agent, e.Agent)
 }
 
-func (e *modelWithoutRoleError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgDelegateModelWithoutRole, map[string]any{agentParam: e.Agent, modelParam: e.Model})
+func (e *modelWithoutRoleError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.DelegateModelWithoutRole, map[string]any{clitext.ParamAgent: e.Agent, clitext.ParamModel: e.Model})
 }
 
 type workerModelsError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Agent    string
 	Cause    error
 }
 
 func (e *workerModelsError) Error() string {
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *workerModelsError) render(messages *hostMessages, lang i18n.Language) string {
+func (e *workerModelsError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	var refused *agent.WorkerModelsError
 	if errors.As(e.Cause, &refused) {
 		if refused.Err != nil {
-			return messages.text(lang, unreadableKey(refused.Err), map[string]any{nameParam: e.Agent})
+			return messages.For(lang).Text(unreadableKey(refused.Err), map[string]any{clitext.ParamName: e.Agent})
 		}
 		if key, known := workerModelKey(refused.Reason); known {
-			return messages.text(lang, key, map[string]any{nameParam: e.Agent, lineParam: refused.Line})
+			return messages.For(lang).Text(key, map[string]any{clitext.ParamName: e.Agent, clitext.ParamLine: refused.Line})
 		}
 	}
-	return messages.text(lang, msgWorkerModelsUnreadableOther, map[string]any{nameParam: e.Agent})
+	return messages.For(lang).Text(clitext.WorkerModelsUnreadableOther, map[string]any{clitext.ParamName: e.Agent})
 }
 
-func unreadableKey(err error) messageKey {
+func unreadableKey(err error) clitext.Key {
 	switch {
 	case errors.Is(err, fs.ErrPermission):
-		return msgWorkerModelsUnreadablePermission
+		return clitext.WorkerModelsUnreadablePermission
 	case errors.Is(err, agent.ErrWorkerModelsIsDirectory):
-		return msgWorkerModelsUnreadableDirectory
+		return clitext.WorkerModelsUnreadableDirectory
 	case errors.Is(err, agent.ErrWorkerModelsDanglingLink):
-		return msgWorkerModelsUnreadableDanglingLink
+		return clitext.WorkerModelsUnreadableDanglingLink
 	}
-	return msgWorkerModelsUnreadableOther
+	return clitext.WorkerModelsUnreadableOther
 }
 
-func workerModelKey(reason agent.WorkerModelsReason) (messageKey, bool) {
+func workerModelKey(reason agent.WorkerModelsReason) (clitext.Key, bool) {
 	switch reason {
 	case agent.WorkerModelsMissingSeparator:
-		return msgWorkerModelsMissingSeparator, true
+		return clitext.WorkerModelsMissingSeparator, true
 	case agent.WorkerModelsInvalidRole:
-		return msgWorkerModelsInvalidRole, true
+		return clitext.WorkerModelsInvalidRole, true
 	case agent.WorkerModelsInvalidModel:
-		return msgWorkerModelsInvalidModel, true
+		return clitext.WorkerModelsInvalidModel, true
 	case agent.WorkerModelsDuplicateRole:
-		return msgWorkerModelsDuplicateRole, true
+		return clitext.WorkerModelsDuplicateRole, true
 	}
 	return "", false
 }
@@ -755,7 +757,7 @@ func (e *freeNameExhaustedError) Error() string {
 var errSeedTimedOut = localized.NewSentinel(clitext.HostFaultSeedTimedOut, "the session seeding timed out")
 
 type seedTimedOutError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Session  string
 }
 
@@ -763,11 +765,11 @@ func (e *seedTimedOutError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *seedTimedOutError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgCoordinationSeedTimedOut, map[string]any{nameParam: e.Session})
+func (e *seedTimedOutError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.CoordinationSeedTimedOut, map[string]any{clitext.ParamName: e.Session})
 }
 
 func (e *seedTimedOutError) Unwrap() error {
@@ -775,7 +777,7 @@ func (e *seedTimedOutError) Unwrap() error {
 }
 
 type orphanedSessionError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Session  string
 	seed     error
 	rollback error
@@ -785,7 +787,7 @@ func (e *orphanedSessionError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
 func (e *orphanedSessionError) Unwrap() []error {
@@ -795,12 +797,12 @@ func (e *orphanedSessionError) Unwrap() []error {
 	return []error{e.seed, e.rollback}
 }
 
-func (e *orphanedSessionError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgCoordinationOrphaned, map[string]any{nameParam: e.Session, detailParam: e.rollback})
+func (e *orphanedSessionError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.CausedText(lang, e.rollback, clitext.CoordinationOrphaned, map[string]any{clitext.ParamName: e.Session})
 }
 
 type orphanReportError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Session  string
 }
 
@@ -808,11 +810,11 @@ func (e *orphanReportError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *orphanReportError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgCoordinationOrphanReportRefused, map[string]any{nameParam: e.Session})
+func (e *orphanReportError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.CoordinationOrphanReportRefused, map[string]any{clitext.ParamName: e.Session})
 }
 
 type noParentError struct {

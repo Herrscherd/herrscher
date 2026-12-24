@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -20,10 +21,10 @@ func remoteFollowFixture(t *testing.T) (*state.State, *sessionTable) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Host: "build1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	table := newSessionTable(newHostMessages(), nil, nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}, kindedDep("chat")}
 	table.salons = &fakeSalons{}
-	table.register("alpha", newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil))
+	table.register("alpha", newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil))
 	return st, table
 }
 

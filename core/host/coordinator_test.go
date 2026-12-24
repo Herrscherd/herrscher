@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -114,7 +115,7 @@ func newTestCoordinatorFull(cr *fakeCreator, known []string, clean bool, session
 		km[k] = true
 	}
 	seed := func(sess, task string, _ handoffSender) bool { *seeded = append(*seeded, sess+"|"+task); return true }
-	return newCoordinator(newHostMessages(), cr, fakeAgents{known: km}, &fakeWTC{clean: clean, branches: branches}, fakeSessions{list: sessions}, closer, seed)
+	return newCoordinator(clitext.NewMessages(), cr, fakeAgents{known: km}, &fakeWTC{clean: clean, branches: branches}, fakeSessions{list: sessions}, closer, seed)
 }
 
 func TestHandoffCreatesBOnABranchAndSeeds(t *testing.T) {
@@ -216,7 +217,7 @@ func TestHandoffRollsBackOnSeedTimeout(t *testing.T) {
 	closer := &fakeCloser{}
 	km := map[string]bool{"scripter": true}
 	seedFunc := func(_, _ string, _ handoffSender) bool { return false }
-	c := newCoordinator(newHostMessages(), cr, fakeAgents{known: km}, &fakeWTC{clean: true}, fakeSessions{list: []state.Session{
+	c := newCoordinator(clitext.NewMessages(), cr, fakeAgents{known: km}, &fakeWTC{clean: true}, fakeSessions{list: []state.Session{
 		{Name: "alpha", Project: "game", Worktree: "/wt/alpha"},
 	}}, closer, seedFunc)
 
@@ -240,7 +241,7 @@ func TestHandoffRollsBackOnSeedTimeout(t *testing.T) {
 func TestSeedWithRetryHonoursCtxCancel(t *testing.T) {
 	var attempts int
 	seedFunc := func(_, _ string, _ handoffSender) bool { attempts++; return false }
-	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{}, &fakeWTC{}, fakeSessions{}, &fakeCloser{}, seedFunc)
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, fakeAgents{}, &fakeWTC{}, fakeSessions{}, &fakeCloser{}, seedFunc)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -287,7 +288,7 @@ func TestDelegateInheritsCedarTargetFromLeadWithoutAgentOverride(t *testing.T) {
 	var seeded []string
 	parentCmd := "cedar --model gum-5.6-terra --effort medium"
 	c := newCoordinator(
-		newHostMessages(),
+		clitext.NewMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{"scripter": {Name: "scripter"}}},
 		&fakeWTC{clean: true},
@@ -315,7 +316,7 @@ func TestDelegateInheritsCedarTargetFromLeadWithoutAgentOverride(t *testing.T) {
 func TestDelegatePreservesExplicitAgentTargetOverride(t *testing.T) {
 	cr := &fakeCreator{}
 	c := newCoordinator(
-		newHostMessages(),
+		clitext.NewMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{"scripter": {
 			Name: "scripter", Backend: "banyan", Cmd: "banyan --model spruce",
@@ -342,7 +343,7 @@ func TestDelegatePreservesExplicitAgentTargetOverride(t *testing.T) {
 func TestDelegateKeepsBanyanDefaultsWhenNoParentTarget(t *testing.T) {
 	cr := &fakeCreator{}
 	c := newCoordinator(
-		newHostMessages(),
+		clitext.NewMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{"scripter": {Name: "scripter"}}},
 		&fakeWTC{clean: true},
@@ -642,7 +643,7 @@ func TestCoordinationViewConcurrentWithReport(t *testing.T) {
 func TestRoutePicksAndDelegates(t *testing.T) {
 	seeded := make(map[string]string)
 	c := newCoordinator(
-		newHostMessages(),
+		clitext.NewMessages(),
 		&fakeCreator{},
 		fakeAgents{roster: []agent.Agent{
 			{Name: "netter", Tags: []string{"network"}},
@@ -673,7 +674,7 @@ func TestRoutePicksAndDelegates(t *testing.T) {
 }
 
 func TestRouteEmptyTaskRefused(t *testing.T) {
-	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{}, &fakeWTC{clean: true},
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, fakeAgents{}, &fakeWTC{clean: true},
 		fakeSessions{list: []state.Session{{Name: "lead", Worktree: "/wt/lead"}}},
 		&fakeCloser{}, func(string, string, handoffSender) bool { return true })
 	if _, _, err := c.Route(context.Background(), contracts.RouteRequest{FromSession: "lead", Task: "  "}); err == nil {
@@ -682,7 +683,7 @@ func TestRouteEmptyTaskRefused(t *testing.T) {
 }
 
 func TestRouteLeadNotFound(t *testing.T) {
-	c := newCoordinator(newHostMessages(), &fakeCreator{},
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{},
 		fakeAgents{roster: []agent.Agent{{Name: "netter", Tags: []string{"network"}}}},
 		&fakeWTC{clean: true}, fakeSessions{}, &fakeCloser{},
 		func(string, string, handoffSender) bool { return true })
@@ -692,7 +693,7 @@ func TestRouteLeadNotFound(t *testing.T) {
 }
 
 func TestRouteNoMatchRefused(t *testing.T) {
-	c := newCoordinator(newHostMessages(), &fakeCreator{},
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{},
 		fakeAgents{roster: []agent.Agent{{Name: "scripter", Tags: []string{"lua"}}}},
 		&fakeWTC{clean: true, branches: make(map[string]bool)},
 		fakeSessions{list: []state.Session{{Name: "lead", Worktree: "/wt/lead"}}},
@@ -704,7 +705,7 @@ func TestRouteNoMatchRefused(t *testing.T) {
 
 func TestRouteDirtyLeadSpawnsNone(t *testing.T) {
 	seeded := make(map[string]string)
-	c := newCoordinator(newHostMessages(), &fakeCreator{},
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{},
 		fakeAgents{roster: []agent.Agent{{Name: "netter", Tags: []string{"network"}}}},
 		&fakeWTC{clean: false},
 		fakeSessions{list: []state.Session{{Name: "lead", Worktree: "/wt/lead"}}},
@@ -1140,7 +1141,7 @@ func TestFanOutPartialSealsToSpawned(t *testing.T) {
 	var seeded []string
 	km := map[string]bool{"scripter": true}
 	seed := func(sess, task string, _ handoffSender) bool { seeded = append(seeded, sess+"|"+task); return true }
-	c := newCoordinator(newHostMessages(), cr, fakeAgents{known: km}, &fakeWTC{clean: true},
+	c := newCoordinator(clitext.NewMessages(), cr, fakeAgents{known: km}, &fakeWTC{clean: true},
 		fakeSessions{list: []state.Session{{Name: "lead", Worktree: "/wt/lead"}}}, &fakeCloser{}, seed)
 
 	spawned, err := c.FanOut(context.Background(), contracts.FanOutRequest{
@@ -1187,7 +1188,7 @@ func fakeWTCOf(t *testing.T, wt any) *fakeWTC {
 
 func newRoleCoordinator(cr sessionCreator, target agent.Agent, lead state.Session, seeded *[]string) *coordinator {
 	return newCoordinator(
-		newHostMessages(),
+		clitext.NewMessages(),
 		cr,
 		fakeAgents{profiles: map[string]agent.Agent{target.Name: target}},
 		&fakeWTC{clean: true},
@@ -1294,10 +1295,10 @@ func TestDelegateUnknownRoleRefusedBeforeCreating(t *testing.T) {
 		if cr.spec.Name != "" || len(seeded) != 0 {
 			t.Fatalf("refused role must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
 		}
-		if !strings.Contains(err.Error(), `role "research" is not configured for agent "scripter"`) {
+		if !strings.Contains(err.Error(), "role research is not configured for agent scripter") {
 			t.Fatalf("English error does not name the role: %v", err)
 		}
-		if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "le rôle research n'est pas configuré pour l'agent scripter") {
+		if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "le rôle research n'est pas configuré pour l'agent scripter") {
 			t.Fatalf("French error does not name the role: %q", got)
 		}
 	}
@@ -1317,28 +1318,28 @@ func TestDelegateRoleSpawnFailureNamesRoleAndModelInBothLanguages(t *testing.T) 
 	if err == nil {
 		t.Fatal("a failed create must fail the delegation")
 	}
-	if got := errorTextIn(newHostMessages(), i18n.English, err); !strings.Contains(got, "delegate as scripter/research (model gum-mini)") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "delegate as scripter/research (model gum-mini)") {
 		t.Fatalf("English error does not name the role and model: %q", got)
 	}
-	if got := errorTextIn(newHostMessages(), i18n.French, err); !strings.Contains(got, "délégation en scripter/research (modèle gum-mini)") {
+	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "délégation en scripter/research (modèle gum-mini)") {
 		t.Fatalf("French error does not name the role and model: %q", got)
 	}
 }
 
 func TestModelErrorsRenderInFrench(t *testing.T) {
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	mismatch := &modelBackendMismatchError{Model: "gum-mini", Owner: "cedar", Requested: "banyan"}
-	if got := errorTextIn(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gum-mini » appartient au backend « cedar »") {
+	if got := errorText(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gum-mini » appartient au backend « cedar »") {
 		t.Fatalf("French mismatch error = %q", got)
 	}
-	if got := errorTextIn(messages, i18n.English, mismatch); got != mismatch.Error() {
+	if got := errorText(messages, i18n.English, mismatch); got != mismatch.Error() {
 		t.Fatalf("English mismatch error = %q, want %q", got, mismatch.Error())
 	}
 	unknown := &unknownModelError{Model: "nope", Policy: "gateway-only"}
-	if got := errorTextIn(messages, i18n.French, unknown); !strings.Contains(got, "modèle inconnu « nope »") {
+	if got := errorText(messages, i18n.French, unknown); !strings.Contains(got, "modèle inconnu « nope »") {
 		t.Fatalf("French unknown model error = %q", got)
 	}
-	if got := errorTextIn(messages, i18n.English, unknown); got != unknown.Error() {
+	if got := errorText(messages, i18n.English, unknown); got != unknown.Error() {
 		t.Fatalf("English unknown model error = %q, want %q", got, unknown.Error())
 	}
 }
@@ -1420,7 +1421,7 @@ func TestReportRollsBackItsCountWhenDeliveryFails(t *testing.T) {
 		seeded = append(seeded, sess+"|"+task)
 		return true
 	}
-	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
 		&fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
 
 	cancelled, cancel := context.WithCancel(context.Background())
@@ -1457,7 +1458,7 @@ func TestReportFailedRepeatKeepsEarlierDelivery(t *testing.T) {
 		delivered = append(delivered, task)
 		return true
 	}
-	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
 		&fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
 
 	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w1", Summary: "ok"}); err != nil {
@@ -1513,7 +1514,7 @@ func reportWhileFirstDeliveryBlocked(t *testing.T, first, second, then string) [
 		mu.Unlock()
 		return true
 	}
-	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
 		&fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
 
 	var wg sync.WaitGroup
@@ -1576,7 +1577,7 @@ func TestReportCancelledWhileTheDeliveryGateIsHeldLeavesNoMark(t *testing.T) {
 		<-release
 		return true
 	}
-	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, fakeAgents{known: make(map[string]bool)},
 		&fakeWTC{clean: true}, fakeSessions{list: sessions}, &fakeCloser{}, seed)
 
 	firstDone := make(chan error, 1)

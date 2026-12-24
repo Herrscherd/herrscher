@@ -116,7 +116,7 @@ func TestAnOperationNamedAsAHostVerbIsRefused(t *testing.T) {
 			return contracts.OperationOutput{}, nil
 		}),
 	)
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, clash)
+	verbs := newConnectorVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, clash)
 	node, err := verbs.node()
 	if err == nil {
 		err = cli.NewRegistry(clitext.NewMessages()).Mount(contracts.Native(), node)

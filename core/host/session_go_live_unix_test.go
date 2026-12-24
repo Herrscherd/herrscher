@@ -17,7 +17,7 @@ import (
 func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "golive-" + newTurnID()
-	if err := ensureRuntimeDir(newHostMessages(), layout, SessionCommandSocketPathIn(layout, "", name)); err != nil {
+	if err := ensureRuntimeDir(clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, "", name)); err != nil {
 		t.Fatal(err)
 	}
 	answeringListener(t, SessionCommandSocketPathIn(layout, "", name))
@@ -29,7 +29,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		nil,
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
-		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		newSessionTable(clitext.NewMessages(), nil, nil),
 		pluginWritesAllow,
 	)
 	h.runtime = layout

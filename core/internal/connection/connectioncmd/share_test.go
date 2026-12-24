@@ -73,13 +73,13 @@ func TestShareRefusesWhatItCannotRecord(t *testing.T) {
 
 func TestShareNeedsTheManageRight(t *testing.T) {
 	d := newDesk(t, work)
-	d.lend(work, ana, contracts.LevelSend, connection.ShareOriginCommand)
+	d.lendToAna(work, contracts.LevelSend, connection.ShareOriginCommand)
 	_, err := d.run(asPerson(t, ana), verbShare, words(work, bob))
 	requireAccessRefused(t, err, connection.ErrRight)
 	if _, found := d.store.ShareOf(work, bob); found {
 		t.Fatal("a share was recorded without the manage right")
 	}
-	d.lend(work, ana, contracts.LevelAdmin, connection.ShareOriginCommand)
+	d.lendToAna(work, contracts.LevelAdmin, connection.ShareOriginCommand)
 	d.mustRun(asPerson(t, ana), verbShare, words(work, bob))
 }
 
@@ -96,7 +96,7 @@ func TestARefusalSpeaksTheLanguageOfTheCaller(t *testing.T) {
 
 func TestChangingTheLevelOfAShareEndsTheLeasesItGave(t *testing.T) {
 	d := newDesk(t, work)
-	d.lend(work, ana, contracts.LevelSend, connection.ShareOriginCommand)
+	d.lendToAna(work, contracts.LevelSend, connection.ShareOriginCommand)
 	d.leases.running = []lease{{connection: work, session: "s-ana", person: ana}, {connection: work, session: "s-local", person: state.LocalPersonID}}
 	d.mustRun(asOperator(t), verbShare, withAccess(words(work, ana), contracts.LevelSend.String()))
 	if len(d.leases.running) != 2 {
@@ -110,7 +110,7 @@ func TestChangingTheLevelOfAShareEndsTheLeasesItGave(t *testing.T) {
 
 func TestUnshareRemovesTheShareAndEndsItsLeases(t *testing.T) {
 	d := newDesk(t, work)
-	d.lend(work, ana, contracts.LevelRead, connection.ShareOriginCommand)
+	d.lendToAna(work, contracts.LevelRead, connection.ShareOriginCommand)
 	d.leases.running = []lease{{connection: work, session: "s-ana", person: ana}, {connection: work, session: "s-local", person: state.LocalPersonID}}
 	_, err := d.run(asPerson(t, bob), verbUnshare, words(work, ana))
 	requireAccessRefused(t, err, connection.ErrRight)
@@ -125,8 +125,8 @@ func TestUnshareRemovesTheShareAndEndsItsLeases(t *testing.T) {
 
 func TestTheSharedListShowsWhatTheCallerManagesWithItsOrigin(t *testing.T) {
 	d := newDesk(t, work, mainConn)
-	d.lend(work, ana, contracts.LevelRead, connection.ShareOriginCommand)
-	d.lend(mainConn, ana, contracts.LevelRead, connection.ShareOriginAlways)
+	d.lendToAna(work, contracts.LevelRead, connection.ShareOriginCommand)
+	d.lendToAna(mainConn, contracts.LevelRead, connection.ShareOriginAlways)
 	if text := d.mustRun(asPerson(t, ana), verbList, args(paramShared, flagOn)); strings.Contains(text, work) {
 		t.Fatalf("list = %q, leaks a share the caller does not manage", text)
 	}
@@ -176,7 +176,7 @@ func TestRevokeNeedsTheManageRightOnTheConnection(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			d := newDesk(t, work)
 			if tt.level != 0 {
-				d.lend(work, ana, tt.level, connection.ShareOriginCommand)
+				d.lendToAna(work, tt.level, connection.ShareOriginCommand)
 			}
 			d.leases.running = []lease{{connection: work, session: "s1"}}
 			_, err := d.run(tt.caller(t), verbRevoke, args(paramRef, work))

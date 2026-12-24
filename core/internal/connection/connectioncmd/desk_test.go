@@ -58,7 +58,10 @@ type callers struct {
 }
 
 func (c callers) Caller(ctx context.Context) (connection.Caller, error) {
-	caller, _ := ctx.Value(callerKey{}).(connection.Caller)
+	caller, known := ctx.Value(callerKey{}).(connection.Caller)
+	if !known {
+		return connection.Caller{}, nil
+	}
 	return caller, nil
 }
 
@@ -167,9 +170,9 @@ func (d *desk) declare(connID, owner string) {
 	}
 }
 
-func (d *desk) profile(name string) {
+func (d *desk) maxProfile() {
 	d.t.Helper()
-	profile, err := contracts.ParseProfileName(name)
+	profile, err := contracts.ParseProfileName("max-1")
 	if err != nil {
 		d.t.Fatal(err)
 	}
@@ -186,9 +189,9 @@ func (d *desk) connector(name, token string) {
 	}
 }
 
-func (d *desk) lend(connID, person string, level contracts.Level, origin string) {
+func (d *desk) lendToAna(connID string, level contracts.Level, origin string) {
 	d.t.Helper()
-	share := connection.Share{Connection: connID, Kind: connection.ShareToPerson, Target: person, Level: level, Origin: origin, GrantedBy: state.LocalPersonID}
+	share := connection.Share{Connection: connID, Kind: connection.ShareToPerson, Target: ana, Level: level, Origin: origin, GrantedBy: state.LocalPersonID}
 	if err := d.store.PutShare(share, d.directory().FoundIDs); err != nil {
 		d.t.Fatal(err)
 	}

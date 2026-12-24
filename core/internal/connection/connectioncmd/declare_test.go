@@ -20,7 +20,7 @@ import (
 
 func TestListShowsTheAccountsTheStoreHolds(t *testing.T) {
 	d := newDesk(t)
-	d.profile("max-1")
+	d.maxProfile()
 	text := d.mustRun(asOperator(t), verbList, args())
 	if !strings.Contains(text, stored) || !strings.Contains(text, connection.SourceAccount) {
 		t.Fatalf("list = %q, want the %s account row", text, stored)
@@ -79,7 +79,7 @@ func TestListCarriesNoSecretAndExactlyItsFields(t *testing.T) {
 
 func TestDefaultMarksTheConnectionUntilItsAccountVanishes(t *testing.T) {
 	d := newDesk(t)
-	d.profile("max-1")
+	d.maxProfile()
 	d.mustRun(asOperator(t), verbDefault, args(paramRef, stored))
 	if !d.listed()[stored].Default {
 		t.Fatalf("rows = %+v, want %s marked default", d.listed(), stored)
@@ -127,7 +127,7 @@ func TestAConnectionMustBeNamed(t *testing.T) {
 
 func TestRemoveRefusesAStoredConnectionAndNamesThePath(t *testing.T) {
 	d := newDesk(t)
-	d.profile("max-1")
+	d.maxProfile()
 	_, err := d.run(asOperator(t), verbRemove, args(paramRef, stored))
 	if !errors.Is(err, connection.ErrManaged) || !strings.Contains(err.Error(), "account remove") {
 		t.Fatalf("remove gave %v, want the managed refusal naming account remove", err)
@@ -185,7 +185,7 @@ func TestAddDeclaresTheConnection(t *testing.T) {
 
 func TestAddRefusesAnIdentifierAlreadyListed(t *testing.T) {
 	d := newDesk(t)
-	d.profile("max-1")
+	d.maxProfile()
 	d.connector("perso", "herrscher-connector-token")
 	for _, ref := range []string{stored, forgeFamily + ":perso"} {
 		if _, err := d.run(asOperator(t), verbAdd, args(paramRef, ref)); !errors.Is(err, connection.ErrExists) {

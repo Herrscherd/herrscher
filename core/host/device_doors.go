@@ -1,0 +1,62 @@
+package host
+
+import (
+	"context"
+	"net"
+	"time"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+)
+
+type deviceChannels struct {
+	hub *hub
+}
+
+func (c deviceChannels) ServeCommands(ctx context.Context, conn net.Conn, device devicelink.Identity) {
+	handleCommandConn(ctx, conn, c.hub.deviceCommands(device), defaultCommandReadTimeout)
+}
+
+func (c deviceChannels) MayWatchEvents(principal authz.Principal) bool {
+	return c.hub.mayWatchEvents(c.hub.identified(principal))
+}
+
+func (c deviceChannels) AttachEvents(conn net.Conn, lost func()) (func(), <-chan struct{}) {
+	return c.hub.eventSocket.attach(conn, lost)
+}
+
+func deviceSettings(cfg config.Config) devicelink.Settings {
+	return devicelink.Settings{Listen: cfg.DeviceListen, TailnetPort: cfg.DeviceTailscale.Port, Announce: cfg.DeviceAnnounceEnabled()}
+}
+
+func deviceListenConfigured(messages *clitext.Messages) func() (bool, error) {
+	return func() (bool, error) {
+		cfg, err := loadHubConfig(messages, "")
+		if err != nil {
+			return false, err
+		}
+		return deviceSettings(cfg).Configured(), nil
+	}
+}
+
+func mountDevices(reg *cli.Registry, messages *clitext.Messages, options Options, store *state.State) error {
+	family, err := devicescmd.Family(devicescmd.Needs{
+		Messages:    messages,
+		Lang:        options.live.Get,
+		Desk:        devices.NewDesk(store, time.Now),
+		Assignments: func() (map[string]authz.Holder, error) { return assignmentsOf(store) },
+		Listening:   deviceListenConfigured(messages),
+		Announcer:   options.announcer,
+	})
+	if err != nil {
+		return err
+	}
+	return reg.MountNative(family)
+}

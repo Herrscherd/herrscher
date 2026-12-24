@@ -1,8 +1,7 @@
-package host
+package devicescmd
 
 import (
 	"bytes"
-	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -26,31 +25,41 @@ import (
 
 var pairingCodePattern = regexp.MustCompile(`[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}`)
 
+func listeningDevices() (bool, error) { return true, nil }
+
 func deviceRegistry(t *testing.T) (*cli.Registry, *state.State) {
 	t.Helper()
-	return deviceRegistryListening(t, listeningDevices)
+	return deviceRegistryWith(t, Needs{})
 }
 
-func deviceRegistryListening(t *testing.T, listening func() (bool, error)) (*cli.Registry, *state.State) {
-	t.Helper()
-	return deviceRegistryIn(t, i18n.English, listening)
-}
-
-func deviceRegistryIn(t *testing.T, lang i18n.Language, listening func() (bool, error)) (*cli.Registry, *state.State) {
+func deviceRegistryWith(t *testing.T, needs Needs) (*cli.Registry, *state.State) {
 	t.Helper()
 	st, err := state.LoadState(t.TempDir() + "/state.json")
 	if err != nil {
 		t.Fatal(err)
 	}
+	needs.Messages = clitext.NewMessages()
+	needs.Desk = devices.NewDesk(st, time.Now)
+	needs.Assignments = func() (map[string]authz.Holder, error) { return authz.ParseAssignments(st.RoleNames()) }
+	if needs.Lang == nil {
+		needs.Lang = func() i18n.Language { return i18n.English }
+	}
+	if needs.Listening == nil {
+		needs.Listening = listeningDevices
+	}
+	family, err := Family(needs)
+	if err != nil {
+		t.Fatal(err)
+	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountDeviceFamily(reg, clitext.NewMessages(), fixedLanguage(lang), st, time.Now, listening, nil); err != nil {
+	if err := reg.MountNative(family); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st
 }
 
 func TestDevicePairWarnsWhenNoDeviceListenerIsConfigured(t *testing.T) {
-	reg, _ := deviceRegistryListening(t, func() (bool, error) { return false, nil })
+	reg, _ := deviceRegistryWith(t, Needs{Listening: func() (bool, error) { return false, nil }})
 	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "viewer")
 	if err != nil {
 		t.Fatalf("device pair: %v", err)
@@ -64,7 +73,7 @@ func TestDevicePairWarnsWhenNoDeviceListenerIsConfigured(t *testing.T) {
 }
 
 func TestDevicePairDoesNotWarnWhenADeviceListenerIsConfigured(t *testing.T) {
-	reg, _ := deviceRegistryListening(t, func() (bool, error) { return true, nil })
+	reg, _ := deviceRegistryWith(t, Needs{Listening: func() (bool, error) { return true, nil }})
 	out, err := dispatchDevice(t, reg, "device", "pair", "--role", "viewer")
 	if err != nil {
 		t.Fatalf("device pair: %v", err)
@@ -76,7 +85,8 @@ func TestDevicePairDoesNotWarnWhenADeviceListenerIsConfigured(t *testing.T) {
 
 func dispatchDevice(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	t.Helper()
-	return dispatchText(context.Background(), reg, args)
+	res, err := reg.Dispatch(t.Context(), args)
+	return cli.Render(clitext.NewMessages(), res, err, reg.WantsJSON(args), i18n.English)
 }
 
 func pairCode(t *testing.T, reg *cli.Registry, args ...string) string {
@@ -171,7 +181,7 @@ func TestPairRefusesARoleThatIsNotGrantableWithItsReason(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			reg, _ := deviceRegistryIn(t, tc.lang, listeningDevices)
+			reg, _ := deviceRegistryWith(t, Needs{Lang: func() i18n.Language { return tc.lang }})
 			_, err := dispatchDevice(t, reg, "device", "pair", "--role", "archduke")
 			if !errors.Is(err, authz.ErrUnknownRole) {
 				t.Fatalf("pair --role archduke = %v, want errors.Is ErrUnknownRole", err)
@@ -343,10 +353,10 @@ func TestDenyClosesTheWindowAndNothingIsGranted(t *testing.T) {
 
 func TestRevokeAndApproveNameWhatTheyNeed(t *testing.T) {
 	reg, _ := deviceRegistry(t)
-	if _, err := dispatchDevice(t, reg, "device", "revoke"); !errors.Is(err, errDeviceIDMissing) {
-		t.Fatalf("revoke with no id = %v, want errDeviceIDMissing", err)
+	if _, err := dispatchDevice(t, reg, "device", "revoke"); !errors.Is(err, errIDMissing) {
+		t.Fatalf("revoke with no id = %v, want errIDMissing", err)
 	}
-	if _, err := dispatchDevice(t, reg, "device", "approve"); !errors.Is(err, errDeviceCodeMissing) {
-		t.Fatalf("approve with no code = %v, want errDeviceCodeMissing", err)
+	if _, err := dispatchDevice(t, reg, "device", "approve"); !errors.Is(err, errCodeMissing) {
+		t.Fatalf("approve with no code = %v, want errCodeMissing", err)
 	}
 }

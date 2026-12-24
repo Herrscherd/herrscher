@@ -1,4 +1,4 @@
-package host
+package devicelink
 
 import (
 	"crypto/tls"

@@ -1,4 +1,4 @@
-package host
+package devicelink
 
 import (
 	"context"
@@ -20,7 +20,7 @@ import (
 
 const (
 	tailnetWhoisTimeout    = 3 * time.Second
-	tailnetStartupTimeout  = 5 * time.Second
+	tailnetLookupTimeout   = 5 * time.Second
 	tailnetRecheckInterval = 30 * time.Second
 )
 
@@ -64,20 +64,20 @@ func (a tailnetAddresses) hosts() []string {
 	return hosts
 }
 
-func listenTailnet(ctx context.Context, messages *clitext.Messages, server deviceServer, addresses tailnetAddresses, port int, client tailscale.Client) (*deviceListener, error) {
-	listeners := make([]net.Listener, 0, len(addresses.IPs))
+func bindTailnet(ctx context.Context, messages *clitext.Messages, addresses tailnetAddresses, port int) (net.Listener, error) {
+	sockets := make([]net.Listener, 0, len(addresses.IPs))
 	for _, ip := range addresses.IPs {
-		listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(ip.String(), strconv.Itoa(port)))
+		socket, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(ip.String(), strconv.Itoa(port)))
 		if err != nil {
-			closeListeners(listeners)
+			closeListeners(sockets)
 			return nil, messages.CausedFailure(i18n.English, err, clitext.ServeDeviceTailscale, nil)
 		}
-		listeners = append(listeners, listener)
+		sockets = append(sockets, socket)
 	}
-	return server.listen(newMergedListener(listeners), &tailnetRoute{client: client}), nil
+	return newMergedListener(sockets), nil
 }
 
-func (d *deviceListener) admitTailnet(ctx context.Context, raw net.Conn) (*devices.TailnetNode, bool) {
+func (d *listener) admitTailnet(ctx context.Context, raw net.Conn) (*devices.TailnetNode, bool) {
 	if d.tailnet == nil {
 		return nil, true
 	}

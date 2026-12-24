@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 
@@ -14,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/health"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
@@ -36,8 +38,17 @@ func TestTheDaemonStartsBesideIgnoredValuesAndWarnsOnceForEach(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start settings beside ignored values: %v", err)
 	}
-	if settings.contextDelta || len(settings.routes.hosts) != 0 {
-		t.Fatalf("context delta %v, device routes %v, want both off", settings.contextDelta, settings.routes.hosts)
+	doors, err := devicelink.Open(t.Context(), clitext.NewMessages(), settings.devicePlan, nil, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.contextDelta {
+		t.Fatal("an ignored contextDelta must leave it off")
+	}
+	for _, route := range doors.Routes().Routes {
+		if route.Kind != devicelink.RouteSSH {
+			t.Fatalf("an ignored deviceListen opened the %s route", route.Kind)
+		}
 	}
 	out := warnings.String()
 	for _, want := range []string{

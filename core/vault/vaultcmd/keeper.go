@@ -18,7 +18,7 @@ type Keeper struct {
 	Language func() i18n.Language
 }
 
-// Edit runs run on the vault and saves what it changed. It creates a missing vault when create is set, and returns the reply of run.
+// Edit hands the open vault to run, saves what run changed, and returns its reply. A missing vault is created when create is set.
 func (k Keeper) Edit(ctx context.Context, create bool, run func(*vault.Editor) (string, error)) (string, error) {
 	var reply string
 	err := vault.Edit(ctx, vault.DefaultDir(), create, func(opened *vault.Editor) error {

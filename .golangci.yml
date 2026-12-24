@@ -220,7 +220,7 @@ linters:
       - path: ^core/host/operator_posts\.go$
         linters: [gosec]
         text: "^G703:"
-      - path: ^core/host/vault_export_file\.go$
+      - path: ^core/vault/vaultcmd/export_file\.go$
         linters: [gosec]
         text: "^G703:"
       - path: ^core/internal/rtk/(rtk|condense|rules)\.go$

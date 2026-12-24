@@ -317,6 +317,22 @@ func (w *Worktreer) Remove(ctx context.Context, repo, name string, force bool) e
 	return nil
 }
 
+// RemoveMissing drops the registration of a worktree whose folder is gone, which never forces: git refuses that.
+func (w *Worktreer) RemoveMissing(ctx context.Context, repo, path string) error {
+	registered, err := w.registeredWorktree(ctx, repo, path)
+	if err != nil {
+		return err
+	}
+	if !registered {
+		return nil
+	}
+	out, err := gitenv.Command(ctx, subWorktreeArgs(repo, removeWorktreeArgs(path, false))...).CombinedOutput()
+	if err != nil {
+		return NewFailure(w.messages, clitext.WorktreeRemoveFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
+	}
+	return nil
+}
+
 func (w *Worktreer) recoverEmptyOrphan(ctx context.Context, repo, name string) (bool, error) {
 	path, ok := w.validSessionChild(repo, name)
 	if !ok {

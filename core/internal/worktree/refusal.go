@@ -20,10 +20,13 @@ const (
 	RefusedStaleBase       Refusal = "the default branch of the repository is stale"
 	RefusedPartialReview   Refusal = "the review does not hold every branch"
 	RefusedUnconfirmedPlan Refusal = "the review changed since it was read"
+	RefusedWorktreePath    Refusal = "not a worktree that the worktree list gives"
+	RefusedOccupied        Refusal = "the worktree is held by a session"
+	RefusedBrokenWorktree  Refusal = "the folder is not a worktree git reads, only force removes it"
 )
 
-// RefusedError is a [Refusal] and what it is about: a project, a repository or a branch, or the fingerprint to confirm
-// for [RefusedUnconfirmedPlan].
+// RefusedError is a [Refusal] and what it is about: a project, a repository, a branch or a path, the session holding a
+// worktree, or the fingerprint to confirm for [RefusedUnconfirmedPlan].
 type RefusedError struct {
 	Refusal Refusal
 	Subject string

@@ -55,6 +55,12 @@ func phraseOf(refusal worktree.Refusal) (clitext.Key, string) {
 		return clitext.WorktreePruneTruncated, ""
 	case worktree.RefusedUnconfirmedPlan:
 		return clitext.WorktreePruneUnconfirmed, clitext.ParamValue
+	case worktree.RefusedWorktreePath:
+		return clitext.WorktreeDeletePathRefused, clitext.ParamPath
+	case worktree.RefusedOccupied:
+		return clitext.WorktreeDeleteOccupied, clitext.ParamName
+	case worktree.RefusedBrokenWorktree:
+		return clitext.WorktreeDeleteBroken, clitext.ParamPath
 	}
 	return "", ""
 }

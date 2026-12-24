@@ -6511,6 +6511,36 @@
     "other": "la branche {{.Name}} a bougé pendant la vérification, elle est donc conservée"
   },
   {
+    "id": "cli.help.cmd.worktree.delete",
+    "description": "Aide de la commande worktree delete",
+    "other": "retirer le worktree d'un chemin listé par worktree list, en gardant sa branche ; refusé quand une session le tient, et quand il a des modifications non validées sauf avec force"
+  },
+  {
+    "id": "cli.help.param.worktree.delete.path",
+    "description": "Aide du paramètre --path de la commande worktree delete",
+    "other": "chemin du worktree, tel que le donne worktree list"
+  },
+  {
+    "id": "cli.help.param.worktree.delete.force",
+    "description": "Aide du paramètre --force de la commande worktree delete",
+    "other": "supprimer aussi les modifications non validées, et un dossier que git ne lit pas comme worktree"
+  },
+  {
+    "id": "cli.worktree.delete.path_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.path_refused)",
+    "other": "refus de supprimer {{.Path}} : worktree list ne donne pas ce chemin, rien n'a été supprimé"
+  },
+  {
+    "id": "cli.worktree.delete.occupied",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.occupied)",
+    "other": "refus de supprimer le worktree de la session {{.Name}} : la session le tient, fermez-la par sa propre commande"
+  },
+  {
+    "id": "cli.worktree.delete.broken",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.broken)",
+    "other": "refus de supprimer {{.Path}} : git ne le lit pas comme worktree, rien n'a été supprimé ; force le supprime"
+  },
+  {
     "id": "cli.help.cmd.session.pr.show",
     "description": "Aide de la commande session pr show",
     "other": "affiche la PR enregistrée par le daemon pour la session, sans interroger la forge"

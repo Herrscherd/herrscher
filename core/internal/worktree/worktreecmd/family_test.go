@@ -176,6 +176,18 @@ func TestAttachThenDeleteBranchAnswerWhatTheyDid(t *testing.T) {
 	requireAnswer(t, answer(t, registry, "delete-branch --project=work --branch=merged"), `{"branch":"merged","deleted":true}`)
 }
 
+func TestDeleteAnswersThePathItRemovedAndKeepsTheBranch(t *testing.T) {
+	workspace := newSingleRepository(t)
+	gitenvtest.Git(t, workspace.repo(), "branch", "feat")
+	registry := registryOver(t, workspace)
+	path := answer(t, registry, "attach --project=work --branch=feat")["path"].(string)
+
+	requireAnswer(t, answer(t, registry, "delete --path="+path), `{"deleted":true,"path":"`+path+`"}`)
+	if !strings.Contains(gitenvtest.Git(t, workspace.repo(), "for-each-ref", "refs/heads/feat"), "feat") {
+		t.Fatal("delete removed the branch of the worktree")
+	}
+}
+
 func TestPruneMergedDeletesOnlyOnceTheFingerprintIsConfirmed(t *testing.T) {
 	workspace := newSingleRepository(t)
 	gitenvtest.Git(t, workspace.repo(), "branch", "merged")
@@ -200,6 +212,7 @@ func TestACommandExplainsItsRefusal(t *testing.T) {
 		"attach --project=work --branch=ghost":        "branch ghost is not a local branch",
 		"delete-branch --project=work --branch=ghost": "branch ghost is not a local branch",
 		"prune-merged --project=work --confirm=0000":  "fingerprint",
+		"delete --path=ghost":                         "ghost",
 	} {
 		if out, err := run(t, registry, line); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("worktree %s answered %q, %v, want a refusal saying %s", line, out, err, want)

@@ -6526,6 +6526,36 @@
     "other": "branch {{.Name}} moved while it was checked, so it is kept"
   },
   {
+    "id": "cli.help.cmd.worktree.delete",
+    "description": "Help of the command worktree delete",
+    "other": "remove the worktree of a path listed by worktree list, keeping its branch; refused when a session holds it, and when it has uncommitted changes unless force is set"
+  },
+  {
+    "id": "cli.help.param.worktree.delete.path",
+    "description": "Help of the --path param of the command worktree delete",
+    "other": "path of the worktree, exactly as worktree list gives it"
+  },
+  {
+    "id": "cli.help.param.worktree.delete.force",
+    "description": "Help of the --force param of the command worktree delete",
+    "other": "also remove uncommitted changes, and a folder git does not read as a worktree"
+  },
+  {
+    "id": "cli.worktree.delete.path_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.path_refused)",
+    "other": "refusing to delete {{.Path}}: worktree list does not give this path, nothing was removed"
+  },
+  {
+    "id": "cli.worktree.delete.occupied",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.occupied)",
+    "other": "refusing to delete the worktree of session {{.Name}}: the session holds it, close it with its own command"
+  },
+  {
+    "id": "cli.worktree.delete.broken",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.broken)",
+    "other": "refusing to delete {{.Path}}: git does not read it as a worktree, nothing was removed; force removes it"
+  },
+  {
     "id": "cli.help.cmd.session.pr.show",
     "description": "Help of the command session pr show",
     "other": "show the pull request the daemon recorded for the session, without asking the forge"

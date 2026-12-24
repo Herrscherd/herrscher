@@ -83,7 +83,7 @@ func (c *Catalog) Inventory(ctx context.Context, scope Scope) []mcp.Server {
 
 func inventoryOf(ctx context.Context, keeper *Keeper, record mcp.Record) mcp.Server {
 	if record.OAuth == nil {
-		if server, err := Resolve(ctx, record, keeper); err == nil {
+		if server, err := resolveRecord(ctx, record, keeper, false); err == nil {
 			return server
 		}
 	}
@@ -134,7 +134,7 @@ func (c *Catalog) usableServer(ctx context.Context, record mcp.Record, values ma
 	server, err := resolve(ctx, record, c.keeper, env, heldOf(values, record), false)
 	switch {
 	case NeedsSignIn(err):
-		return serverOutcome{err: MarkSignInNeeded(c.store, record.Name)}
+		return serverOutcome{err: markSignInNeeded(c.store, record.Name)}
 	case ProviderUnavailable(err):
 		return serverOutcome{err: markUnavailable(c.store, record.Name)}
 	case err != nil:

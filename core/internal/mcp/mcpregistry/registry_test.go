@@ -10,12 +10,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
-func TestForgetServerRefusesANameTheRegistryDoesNotAccept(t *testing.T) {
+func TestRemoveRefusesANameNoServerCanHave(t *testing.T) {
 	keyring.MockInit()
 	dir := t.TempDir()
-	removed, err := ForgetServer(t.Context(), dir, "a.b")
-	if _, ok := errors.AsType[*mcp.InvalidNameError](err); !ok || removed != 0 {
-		t.Fatalf("ForgetServer(a.b) = %d, %v, want InvalidMCPNameError and nothing removed", removed, err)
+	err := New(Needs{Keeper: NewKeeper(dir)}).Remove(t.Context(), "a.b")
+	if _, ok := errors.AsType[*mcp.InvalidNameError](err); !ok {
+		t.Fatalf("Remove(a.b) = %v, want InvalidNameError", err)
 	}
 	entries, readErr := os.ReadDir(dir)
 	if readErr != nil || len(entries) != 0 {

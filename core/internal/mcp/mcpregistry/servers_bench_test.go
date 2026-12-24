@@ -42,7 +42,7 @@ func BenchmarkServersOAuthProbes(b *testing.B) {
 		if err := (oauthflow.VaultStore{Dir: dir}).Save(b.Context(), OAuthSlot(name), fresh); err != nil {
 			b.Fatal(err)
 		}
-		if err := Store(b.Context(), dir, name, map[string]string{"A": name + "-a", "B": name + "-b"}); err != nil {
+		if err := storeEnvironment(b.Context(), dir, name, map[string]string{"A": name + "-a", "B": name + "-b"}); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -66,7 +66,7 @@ func BenchmarkVaultOpenCost(b *testing.B) {
 	keyring.MockInitWithError(errors.New("no secret service in this benchmark"))
 	dir := b.TempDir()
 	tokens := oauthflow.VaultStore{Dir: dir}
-	if err := Store(b.Context(), dir, "s0", map[string]string{"A": "a", "B": "b"}); err != nil {
+	if err := storeEnvironment(b.Context(), dir, "s0", map[string]string{"A": "a", "B": "b"}); err != nil {
 		b.Fatal(err)
 	}
 	for i := range benchServers {

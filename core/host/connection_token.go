@@ -237,20 +237,19 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	if entry.Status != usage.LimitsReady || !windowSpent(entry.Limits) {
 		return nil
 	}
-	return nameRefusal(messages, errTokenExhausted, clitext.AccountTokenExhausted, contracts.CodeAccountTokenExhausted, req.Connection)
+	return clitext.RefuseNamed(messages, errTokenExhausted, clitext.AccountTokenExhausted, contracts.CodeAccountTokenExhausted, req.Connection)
 }
 
 func accountTokenRefusal(messages *clitext.Messages, connection, command string) error {
-	return &hostRefusalError{
-		messages: messages,
-		key:      clitext.AccountTokenRefused,
-		params:   map[string]any{clitext.ParamName: connection, clitext.ParamCommand: command},
-		notice: contracts.Notice{Code: contracts.CodeAccountTokenRefused, Args: []contracts.Arg{
+	return clitext.Refuse(messages, clitext.Refusal{
+		Key:    clitext.AccountTokenRefused,
+		Params: clitext.Params{clitext.ParamName: connection, clitext.ParamCommand: command},
+		Notice: contracts.Notice{Code: contracts.CodeAccountTokenRefused, Args: []contracts.Arg{
 			contracts.Text(clitext.ParamName, connection),
 			contracts.Text(clitext.ParamCommand, command),
 		}},
-		cause: errTokenRefused,
-	}
+		Cause: errTokenRefused,
+	})
 }
 
 func tokenFingerprint(token string) string {

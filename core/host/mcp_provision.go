@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
@@ -61,4 +64,16 @@ func provisionFailure(err error) error {
 		return err
 	}
 	return &missingEnvError{cause: err, missing: agent.MissingMCPEnvError{Server: missing.Server, Key: missing.Key}}
+}
+
+func localizedMCPProfileError(messages *clitext.Messages, lang i18n.Language, agentName string, err error) error {
+	key, params, ok := manager.MaterializeProblem(err, agentName)
+	if !ok {
+		return err
+	}
+	text, textErr := messages.Text(i18n.Resolve(lang), key, params)
+	if textErr != nil {
+		return err
+	}
+	return localizedHostError{text: text, cause: err}
 }

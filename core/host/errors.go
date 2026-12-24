@@ -73,11 +73,11 @@ func (e *NotFoundError) Error() string {
 func (e *NotFoundError) Notice() contracts.Notice {
 	switch e.Kind {
 	case kindSession, liveSessionKind:
-		return namedNotice(contracts.CodeSessionNotFound, e.Name)
+		return clitext.NamedNotice(contracts.CodeSessionNotFound, e.Name)
 	case kindAgent:
-		return namedNotice(contracts.CodeAgentNotFound, e.Name)
+		return clitext.NamedNotice(contracts.CodeAgentNotFound, e.Name)
 	case kindSchedule:
-		return namedNotice(contracts.CodeScheduleNotFound, e.Name)
+		return clitext.NamedNotice(contracts.CodeScheduleNotFound, e.Name)
 	}
 	return contracts.Notice{Code: contracts.CodeEntityNotFound, Args: []contracts.Arg{contracts.Text("Kind", e.Kind), contracts.Text("Name", e.Name)}}
 }
@@ -95,51 +95,13 @@ func (e *UnknownError) Error() string {
 // Notice returns the notice that renders UnknownError in the caller's language.
 func (e *UnknownError) Notice() contracts.Notice {
 	if e.Kind == kindAgent {
-		return namedNotice(contracts.CodeUnknownAgent, e.Name)
+		return clitext.NamedNotice(contracts.CodeUnknownAgent, e.Name)
 	}
 	return contracts.Notice{Code: contracts.CodeEntityUnknown, Args: []contracts.Arg{contracts.Text("Kind", e.Kind), contracts.Text("Name", e.Name)}}
 }
 
-func namedNotice(code contracts.Code, name string) contracts.Notice {
-	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Text("Name", name)}}
-}
-
-type hostRefusalError struct {
-	messages *clitext.Messages
-	key      clitext.Key
-	params   map[string]any
-	notice   contracts.Notice
-	cause    error
-}
-
-func (e *hostRefusalError) Error() string {
-	if e == nil {
-		return nilErrorText
-	}
-	return e.Phrase(e.messages, i18n.English)
-}
-
-func (e *hostRefusalError) Unwrap() error {
-	if e == nil {
-		return nil
-	}
-	return e.cause
-}
-
-func (e *hostRefusalError) Notice() contracts.Notice {
-	return e.notice
-}
-
-func (e *hostRefusalError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	return messages.For(lang).Text(e.key, e.params)
-}
-
-func nameRefusal(messages *clitext.Messages, cause error, key clitext.Key, code contracts.Code, name string) error {
-	return &hostRefusalError{messages: messages, key: key, params: map[string]any{clitext.ParamName: name}, notice: namedNotice(code, name), cause: cause}
-}
-
 func requestNotWaitingRefusal(messages *clitext.Messages, id string) error {
-	return &hostRefusalError{messages: messages, key: clitext.ApprovalRequestNotWaiting, params: map[string]any{"Request": id}, notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}}
+	return clitext.Refuse(messages, clitext.Refusal{Key: clitext.ApprovalRequestNotWaiting, Params: clitext.Params{"Request": id}, Notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}})
 }
 
 type choiceRefusedError struct {
@@ -155,7 +117,7 @@ func (e *choiceRefusedError) Unwrap() error {
 }
 
 func (e *choiceRefusedError) Notice() contracts.Notice {
-	return namedNotice(contracts.CodeChoiceRefused, e.Name)
+	return clitext.NamedNotice(contracts.CodeChoiceRefused, e.Name)
 }
 
 func (e *choiceRefusedError) Phrase(messages *clitext.Messages, lang i18n.Language) string {

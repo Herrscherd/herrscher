@@ -75,7 +75,7 @@ func TestAnUnreachableRemoteServerWithoutOAuthKeepsItsFailedState(t *testing.T) 
 
 func TestResolveOfAnUnconnectedRemoteServerWithoutOAuthReturnsIt(t *testing.T) {
 	record := remoteWithoutOAuth(mcp.StatusPending)
-	server, err := Resolve(t.Context(), record, NewKeeper(t.TempDir()))
+	server, err := resolveRecord(t.Context(), record, NewKeeper(t.TempDir()), false)
 	if err != nil {
 		t.Fatalf("Resolve = %v, want the server so that mcp connect can probe it", err)
 	}

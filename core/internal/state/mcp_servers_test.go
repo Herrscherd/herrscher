@@ -54,24 +54,6 @@ func TestRemoveAndUpdateMCPServerReportUnknownNames(t *testing.T) {
 	}
 }
 
-func TestSetMCPDisabledTurnsAServerOffAndBackOn(t *testing.T) {
-	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := s.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "a", Status: mcp.StatusFailed, Cause: "exited", Journal: "boom"}}); err != nil {
-		t.Fatal(err)
-	}
-	off, err := s.SetMCPDisabled("docs", true)
-	if err != nil || off.Status != mcp.StatusDisabled || off.Cause != "" || off.Journal != "" {
-		t.Fatalf("disable = %+v, %v; want disabled with the failure cleared", off, err)
-	}
-	on, err := s.SetMCPDisabled("docs", false)
-	if err != nil || on.Status != mcp.StatusPending {
-		t.Fatalf("enable = %+v, %v; want pending", on, err)
-	}
-	if _, err := s.SetMCPDisabled("ghost", true); !errors.Is(err, mcp.ErrUnknownServer) {
-		t.Fatalf("disable of an unknown server = %v, want ErrUnknownMCPServer", err)
-	}
-}
-
 func stateWithFailingSave(t *testing.T) (*State, *bool) {
 	t.Helper()
 	saving := true

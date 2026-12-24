@@ -45,9 +45,6 @@ func TestMain(m *testing.M) {
 		os.Exit(runSSHStandIn())
 	}
 	backendfixture.Declare(&contracts.Default)
-	if os.Getenv(hostFakeMCPEnv) != "" {
-		os.Exit(gitenvtest.RunMain(m))
-	}
 	cleanup, err := vaultstate.Isolate()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

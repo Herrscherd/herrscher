@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 )
 
 const approvalPickPrefix = "herrscher-approval:"
@@ -102,7 +103,7 @@ func answerApprovalPick(messages *clitext.Messages, approvals *approvaldesk.Desk
 		return false, nil
 	}
 	if !approvals.Settle(approvalID, answer) {
-		return false, requestNotWaitingRefusal(messages, approvalID)
+		return false, approvecmd.NotWaiting(messages, approvalID)
 	}
 	return true, nil
 }

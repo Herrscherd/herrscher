@@ -18,9 +18,9 @@ func TestBashSecretNeverReachesTheStreamOrApproveList(t *testing.T) {
 	}
 	approvals := testApprovals(t)
 	askAndWait(t, approvals, "s1", req)
-	pending := pendingRows(approvals, newSessionTable(clitext.NewMessages(), nil, nil))
+	pending := listedApprovals(WithLocalOperator(t.Context()), t, pendingList(t, approvals, newSessionTable(clitext.NewMessages(), nil, nil)))
 	if len(pending) != 1 {
-		t.Fatalf("pendingApprovals = %d entries, want 1", len(pending))
+		t.Fatalf("approve list = %d entries, want 1", len(pending))
 	}
 	if strings.Contains(pending[0].Subject, "hunter2") || !strings.Contains(pending[0].Subject, "Bearer …") {
 		t.Fatalf("approve list subject = %q, want the bearer value masked", pending[0].Subject)

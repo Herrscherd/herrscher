@@ -11,8 +11,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -132,40 +130,17 @@ func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
 	for _, session := range []string{"alpha", "beta"} {
 		askAndWait(t, approvals, session, approval.Request{Tool: "shell"})
 	}
-	list := approveListRun(st, approvals, &sessionTable{}, newAccessRig(t, st).access, cli.NewRegistry(clitext.NewMessages()).Index())
+	list := approveOver(t, st, approvals, &sessionTable{}, newAccessRig(t, st).access)
 
-	if seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleMember)), t, list); len(seen) != 1 || seen[0] != "alpha" {
+	if seen := listedSessions(anaAs(authz.Human(authz.RoleMember)), t, list); len(seen) != 1 || seen[0] != "alpha" {
 		t.Fatalf("approve list seen by a member of ana = %v, want only alpha, the approval of his own session", seen)
 	}
-	if seen := listedApprovalSessions(anaAs(authz.Human(authz.RoleOperator)), t, list); len(seen) != 2 {
+	if seen := listedSessions(anaAs(authz.Human(authz.RoleOperator)), t, list); len(seen) != 2 {
 		t.Fatalf("approve list seen by an operator of ana = %v, want alpha and beta, both unbound to a person", seen)
 	}
-	if owner := listedApprovalSessions(anaAs(authz.Human(authz.RoleOwner)), t, list); len(owner) != 2 {
+	if owner := listedSessions(anaAs(authz.Human(authz.RoleOwner)), t, list); len(owner) != 2 {
 		t.Fatalf("approve list seen by the owner = %v, want alpha and beta", owner)
 	}
-}
-
-func listedApprovalSessions(ctx context.Context, t *testing.T, list func(context.Context, contracts.Input) (contracts.Result, error)) []string {
-	t.Helper()
-	res, err := list(ctx, contracts.Input{JSON: true})
-	if err != nil {
-		t.Fatalf("approve list: %v", err)
-	}
-	raw, err := renderResult(res, true)
-	if err != nil {
-		t.Fatalf("approve list render: %v", err)
-	}
-	var pending []struct {
-		Session string `json:"session"`
-	}
-	if err := json.Unmarshal([]byte(raw), &pending); err != nil {
-		t.Fatalf("approve list %q does not decode: %v", raw, err)
-	}
-	sessions := make([]string, 0, len(pending))
-	for _, entry := range pending {
-		sessions = append(sessions, entry.Session)
-	}
-	return sessions
 }
 
 func TestPRInboxListsOpenRecordedPullRequestsAwaitingTheUserFirst(t *testing.T) {

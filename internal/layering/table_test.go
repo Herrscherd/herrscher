@@ -115,7 +115,7 @@ func table() []shelf {
 			"platformtext",
 		}},
 		{placement{layer: domain, context: "access"}, []string{"core/internal/access", "core/internal/approval", "core/internal/approval/approvaldesk"}},
-		{placement{layer: commands, context: "access"}, []string{"core/internal/access/accesscmd"}},
+		{placement{layer: commands, context: "access"}, []string{"core/internal/access/accesscmd", "core/internal/approval/approvecmd"}},
 		{placement{layer: domain, context: "agent"}, []string{"core/internal/agent", "core/skills"}},
 		{placement{layer: domain, context: "connection"}, []string{"core/accounts", "core/connectors", "core/internal/connection", "core/internal/connlog", "core/keyproxy"}},
 		{placement{layer: commands, context: "connection"}, []string{"core/connectors/connectorcmd", "core/internal/connection/connectioncmd"}},

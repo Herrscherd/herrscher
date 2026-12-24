@@ -11,7 +11,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -20,8 +19,6 @@ import (
 var ErrStateLockBusy = localized.NewSentinel(clitext.HostFaultStateLockBusy, "the state lock is held by another process (a daemon starting, or another herrscher command) and no daemon answered on the command socket: retry in a moment")
 
 var (
-	errRequestNameMissing          = localized.NewSentinel(clitext.HostFaultRequestNameMissing, "name a request (see `approve list`)")
-	errApproveRuleUsesRules        = localized.NewSentinel(clitext.HostFaultApproveRuleUsesRules, "approve rule writes or removes a rule: name one, or list the rules with `approve rules`")
 	errMemoryLocateUnsupported     = localized.NewSentinel(clitext.HostFaultMemoryLocateUnsupported, "memory backend does not support locate")
 	errMemoryForgetUnsupported     = localized.NewSentinel(clitext.HostFaultMemoryForgetUnsupported, "memory backend does not support forget")
 	errMemoryRecallsNotCleared     = localized.NewSentinel(clitext.HostFaultMemoryRecallsNotCleared, "the memory is forgotten but its recall count could not be cleared: see the log")
@@ -97,10 +94,6 @@ func (e *UnknownError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeEntityUnknown, Args: []contracts.Arg{contracts.Text("Kind", e.Kind), contracts.Text("Name", e.Name)}}
 }
 
-func requestNotWaitingRefusal(messages *clitext.Messages, id string) error {
-	return clitext.Refuse(messages, clitext.Refusal{Key: clitext.ApprovalRequestNotWaiting, Params: clitext.Params{"Request": id}, Notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}})
-}
-
 type choiceRefusedError struct {
 	Name string
 }
@@ -119,20 +112,6 @@ func (e *choiceRefusedError) Notice() contracts.Notice {
 
 func (e *choiceRefusedError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	return messages.For(lang).Text(clitext.SessionChoiceRefused, map[string]any{clitext.ParamName: e.Name})
-}
-
-type approveModeSyntaxError struct{}
-
-func (approveModeSyntaxError) Error() string {
-	return "usage: approve mode <session> <" + clitext.Pipes(approval.ModeNames()) + ">"
-}
-
-type unknownModeError struct {
-	Mode string
-}
-
-func (e *unknownModeError) Error() string {
-	return fmt.Sprintf("unknown mode %q: %s", e.Mode, clitext.Choices(approval.ModeNames()).Text(i18n.English))
 }
 
 var (

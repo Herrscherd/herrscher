@@ -5,13 +5,9 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/localized"
 )
-
-var errApproveAskUnauthenticated = localized.NewSentinel(clitext.HostFaultApproveAskUnauthenticated, "approve ask refused: the caller does not hold this session's approval token")
 
 // TokenVar is the environment variable a session's approval hook reads its token from.
 const TokenVar = control.ApprovalKeyVar

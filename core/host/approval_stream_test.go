@@ -202,7 +202,7 @@ func TestApprovalListHidesSecretValues(t *testing.T) {
 	out := askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
-	listed, err := renderApprovalListing(i18n.English, pendingRows(approvals, sessions), true)
+	listed, err := dispatchText(WithLocalOperator(t.Context()), pendingList(t, approvals, sessions), []string{"approve", "list", "--json"})
 	if err != nil {
 		t.Fatal(err)
 	}

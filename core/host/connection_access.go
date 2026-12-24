@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -183,17 +184,17 @@ func (h *hub) accessAnswerTarget(path []string, input contracts.Input) (string, 
 		questionID, _, ok := parseAccessPick(input.Get("value"))
 		return questionID, ok
 	case declaresParam(facts, "always"):
-		questionID, _, err := allowOperands(input)
+		questionID, _, err := approvecmd.AllowOperands(input)
 		return questionID, err == nil
 	}
 	return cli.FirstOperand(input.Get("id"), input.Rest), true
 }
 
-func accessPending(ctx context.Context, store *state.State, access *connection.Access, now time.Time) []PendingApproval {
+func accessPending(ctx context.Context, store *state.State, access *connection.Access, now time.Time) []approvecmd.Pending {
 	questions := access.Pending(ctx, func(session string) bool { return listedForCaller(ctx, store, session) })
-	entries := make([]PendingApproval, 0, len(questions))
+	entries := make([]approvecmd.Pending, 0, len(questions))
 	for _, question := range questions {
-		entries = append(entries, PendingApproval{ID: question.ID, Session: question.Session, Tool: accessTool, Subject: accessSubject(question), Deadline: approvalDeadline(question.Expires), Age: now.Sub(question.Asked)})
+		entries = append(entries, approvecmd.Pending{ID: question.ID, Session: question.Session, Tool: accessTool, Subject: accessSubject(question), Deadline: question.Expires, Age: now.Sub(question.Asked)})
 	}
 	return entries
 }

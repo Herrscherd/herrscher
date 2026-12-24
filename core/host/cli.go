@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -69,7 +70,7 @@ func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, 
 	if err != nil {
 		return nil, err
 	}
-	return hosted, mountRoleFamily(reg, roleFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, reg: reg, writes: options.pluginWrites})
+	return hosted, accesscmd.Mount(reg, roleNeeds(reg, sessions.messages, options, hostState))
 }
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {

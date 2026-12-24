@@ -13044,6 +13044,11 @@
     "other": "{{.Principal}} is a session: it is `agent`, and the one role it can be granted is `steward`"
   },
   {
+    "id": "cli.authz.role.not_held",
+    "description": "Refusal to take its role from someone who holds none",
+    "other": "{{.Principal}} holds no role"
+  },
+  {
     "id": "cli.host.device.role_ungrantable",
     "description": "Refusal of a device pairing that names a role a device cannot be given, followed by the cause",
     "other": "a device can only be given a role herrscher grants"

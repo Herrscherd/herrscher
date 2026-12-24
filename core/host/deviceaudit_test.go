@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -338,7 +339,7 @@ func TestTheOutcomeOfAFailedCommandNamesItsKind(t *testing.T) {
 	}{
 		{name: "accepted", err: nil, want: otelexport.CommandAccepted},
 		{name: "no roles", err: errDeviceNeedsRoles, want: otelexport.CommandRefusedByRole},
-		{name: "role table", err: errRoleNeedsLocal, want: otelexport.CommandRefusedByRole},
+		{name: "role table", err: accesscmd.ErrNeedsLocal, want: otelexport.CommandRefusedByRole},
 		{name: "scoped answer", err: errScopedAnswerRole, want: otelexport.CommandRefusedByRole},
 		{name: "access denied", err: &accessDeniedError{Reason: "no"}, want: otelexport.CommandRefusedByRole},
 		{name: "human answer", err: human, want: otelexport.CommandRefusedHuman},

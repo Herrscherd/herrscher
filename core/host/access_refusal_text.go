@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 	"github.com/Herrscherd/herrscher/core/language"
@@ -23,7 +24,7 @@ func needsRoleRefusals() []error {
 }
 
 func ownerOrLocalRefusals() []error {
-	return []error{errHumanAnswerRole, errRoleNeedsLocal}
+	return []error{errHumanAnswerRole, accesscmd.ErrNeedsLocal}
 }
 
 type unknownRoleRefusalError struct {

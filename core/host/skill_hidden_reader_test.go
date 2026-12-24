@@ -22,7 +22,7 @@ func createHostLibrarySkill(t *testing.T, libraryDir, name string) {
 	}
 	content := fstest.MapFS{"SKILL.md": {Data: []byte("---\nname: " + name + "\ndescription: " + name + " skill\n---\nbody\n")}}
 	spec := skilllibrary.Spec{Name: name, Owner: owner, Source: skilllibrary.SourceCreated}
-	if _, err := skilllibrary.Open(libraryDir, nil).Create(t.Context(), spec, by, content, ""); err != nil {
+	if _, _, err := skilllibrary.Open(libraryDir, nil).Create(t.Context(), spec, by, content, "", nil); err != nil {
 		t.Fatal(err)
 	}
 }

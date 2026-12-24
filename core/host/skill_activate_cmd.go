@@ -2,8 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
-	"path/filepath"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -21,14 +19,7 @@ const (
 	skillParamDefault = "default"
 	skillParamWhen    = "when"
 	skillParamOff     = "off"
-	skillLibraryDir   = "skill-library"
 )
-
-const skillResource = contracts.Resource(skillFamily)
-
-func skillLibraryRoot(statePath string) string {
-	return filepath.Join(filepath.Dir(statePath), skillLibraryDir)
-}
 
 // SkillsHiddenReader returns the reader of the library skills the session named session must not load in dir, resolving its agent and parent from the state on every turn.
 func SkillsHiddenReader(statePath, dir, session string) bridge.HiddenReader {
@@ -50,7 +41,6 @@ type skillActivator struct {
 	cliMessages *clitext.Messages
 	lang        languageSource
 	store       *state.State
-	libraryRoot string
 }
 
 func skillActivateLeaf(cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.LeafNode, error) {
@@ -58,7 +48,7 @@ func skillActivateLeaf(cliMessages *clitext.Messages, lang languageSource, store
 	if err != nil {
 		return contracts.LeafNode{}, err
 	}
-	activator := skillActivator{cliMessages: cliMessages, lang: lang, store: store, libraryRoot: skillLibraryRoot(store.Path())}
+	activator := skillActivator{cliMessages: cliMessages, lang: lang, store: store}
 	return contracts.Leaf(name, contracts.EffectAdmin, activator.run).
 		Role(contracts.RoleOwner).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(skillResource).HumanDecides(cli.AlwaysHuman).
 		ValueParam(paramName, clitext.CmdParamSkillName, false).
@@ -77,18 +67,18 @@ type skillActivationReport struct {
 	NoLongerInherits bool   `json:"no_longer_inherits"`
 }
 
-func (a skillActivator) run(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	report, err := a.activate(input)
+func (a skillActivator) run(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	report, err := a.activate(ctx, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	return cli.Rendered(report, report.text), nil
 }
 
-func (a skillActivator) activate(input contracts.Input) (skillActivationReport, error) {
+func (a skillActivator) activate(ctx context.Context, input contracts.Input) (skillActivationReport, error) {
 	name := strings.TrimSpace(cli.FirstOperand(input.Get(paramName), input.Rest))
 	if name == "" {
-		return skillActivationReport{}, a.fail(nil, clitext.SkillErrNoName, nil)
+		return skillActivationReport{}, a.fail(nil, clitext.HostFaultSkillNameMissing, nil)
 	}
 	agentName := strings.TrimSpace(input.Get(paramAgent))
 	if (agentName != "") == input.Bool(skillParamDefault) {
@@ -105,7 +95,7 @@ func (a skillActivator) activate(input contracts.Input) (skillActivationReport, 
 		}
 	}
 	if !off || !a.inSet(agentName, name) {
-		if err := a.checkLibrary(name); err != nil {
+		if err := a.checkVisible(ctx, name); err != nil {
 			return skillActivationReport{}, err
 		}
 	}
@@ -132,18 +122,13 @@ func (a skillActivator) inSet(agentName, name string) bool {
 	return a.store.SkillDefaultUseHas(name)
 }
 
-func (a skillActivator) checkLibrary(name string) error {
-	_, err := skilllibrary.Open(a.libraryRoot, nil).Get(name)
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, skilllibrary.ErrInvalidName):
-		return a.fail(err, clitext.SkillErrName, clitext.Params{clitext.ParamName: name})
-	case errors.Is(err, skilllibrary.ErrUnknownSkill):
-		return a.fail(err, clitext.SkillErrUnknown, clitext.Params{clitext.ParamName: name})
-	default:
-		return a.fail(err, clitext.SkillErrLibrary, clitext.Params{clitext.ParamName: name})
+func (a skillActivator) checkVisible(ctx context.Context, name string) error {
+	actor := skillActorOf(ctx, a.store)
+	skill, err := skillLibraryOf(a.store).Get(name)
+	if err == nil {
+		err = skillVisibleTo(a.store, actor, skill.Owner())
 	}
+	return skillLibraryError(a.cliMessages, actor.IsLocal(), name, 0, err)
 }
 
 func (r skillActivationReport) text(messages *clitext.Messages, lang i18n.Language) (string, error) {

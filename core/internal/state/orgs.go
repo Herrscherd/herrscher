@@ -36,6 +36,8 @@ var (
 	ErrOrgLastAdmin = errors.New("the last admin cannot leave while other members remain")
 	// ErrOrgOwnsConnections reports a departure of the last member of an organisation that still owns connections.
 	ErrOrgOwnsConnections = errors.New("the organisation still owns connections, so its last member cannot leave")
+	// ErrOrgOwnsSkills reports a departure of the last member of an organisation that may still hold skills of the library.
+	ErrOrgOwnsSkills = errors.New("the organisation still holds skills, so its last member cannot leave")
 	// ErrConnectionAlreadyInOrg reports a move of a connection the organisation already owns.
 	ErrConnectionAlreadyInOrg = errors.New("the connection already belongs to this organisation")
 	// ErrInviteUnknown reports an invitation that is not held, or was already used.
@@ -217,8 +219,7 @@ func (s *State) AcceptInvite(digest, person string, now time.Time) (Org, OrgRole
 }
 
 // LeaveOrg removes a person from an organisation. The last admin may leave only when they are alone in it.
-// The last member may leave only when the organisation owns no connection, and then the organisation is dropped with its invitations.
-func (s *State) LeaveOrg(org, person string) error {
+func (s *State) LeaveOrg(org, person string, holdsSkills bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	orgIdx := s.orgIndexLocked(org)
@@ -232,7 +233,7 @@ func (s *State) LeaveOrg(org, person string) error {
 	if role == OrgRoleAdmin && s.otherAdminsLocked(orgIdx, person) == 0 && len(s.Orgs[orgIdx].Members) > 1 {
 		return fmt.Errorf("%w: %q", ErrOrgLastAdmin, org)
 	}
-	return s.dropMemberLocked(orgIdx, person)
+	return s.dropMemberLocked(orgIdx, person, holdsSkills)
 }
 
 // RemoveOrgMember removes another member of an organisation on an admin's order. The last admin is never removed.
@@ -250,12 +251,17 @@ func (s *State) RemoveOrgMember(org, person string) error {
 	if role == OrgRoleAdmin && s.otherAdminsLocked(orgIdx, person) == 0 {
 		return fmt.Errorf("%w: %q", ErrOrgLastAdmin, org)
 	}
-	return s.dropMemberLocked(orgIdx, person)
+	return s.dropMemberLocked(orgIdx, person, false)
 }
 
-func (s *State) dropMemberLocked(orgIdx int, person string) error {
-	if len(s.Orgs[orgIdx].Members) == 1 && s.ownsConnectionLocked(s.Orgs[orgIdx].Name) {
-		return fmt.Errorf("%w: %q", ErrOrgOwnsConnections, s.Orgs[orgIdx].Name)
+func (s *State) dropMemberLocked(orgIdx int, person string, holdsSkills bool) error {
+	if len(s.Orgs[orgIdx].Members) == 1 {
+		if s.ownsConnectionLocked(s.Orgs[orgIdx].Name) {
+			return fmt.Errorf("%w: %q", ErrOrgOwnsConnections, s.Orgs[orgIdx].Name)
+		}
+		if holdsSkills {
+			return fmt.Errorf("%w: %q", ErrOrgOwnsSkills, s.Orgs[orgIdx].Name)
+		}
 	}
 	previousInvites, previousOrgs, previousGrants := slices.Clone(s.OrgInvites), cloneOrgs(s.Orgs), slices.Clone(s.AccessGrants)
 	org := s.Orgs[orgIdx].Name

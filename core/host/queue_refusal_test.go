@@ -42,7 +42,7 @@ func TestAMessageRefusedBecauseTheMemberLeftIsAbandoned(t *testing.T) {
 	d.keepsAccess = sessionKeepsAccess(st, choiceSession)
 	tap := &socketTap{}
 	d.emitTap = tap.record
-	if err := st.LeaveOrg(departureOrgName, choiceAlice); err != nil {
+	if err := st.LeaveOrg(departureOrgName, choiceAlice, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, started := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "refusé"}}); started {

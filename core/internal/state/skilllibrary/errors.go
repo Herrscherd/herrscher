@@ -10,6 +10,7 @@ var (
 	ErrUnknownSkill   = errors.New("no such skill in the library")
 	ErrSkillExists    = errors.New("the library already holds a skill with this name")
 	ErrUnknownVersion = errors.New("no such version of this skill")
+	ErrDenied         = errors.New("the caller may not change this skill")
 	ErrReadOnly       = errors.New("a skill delivered by a plugin is read-only")
 	ErrSameContent    = errors.New("the content equals the current version, so no version was made")
 	ErrNoAuthor       = errors.New("a version needs the person who wrote it")

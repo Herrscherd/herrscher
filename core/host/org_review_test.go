@@ -163,7 +163,7 @@ func TestAnExMembersExplicitShareOfAnOrganisationConnectionDoesNotResolve(t *tes
 	if _, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: reviewAna, Shares: newShareLedger(store)}); err != nil {
 		t.Fatalf("member lease: %v", err)
 	}
-	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
+	if err := store.LeaveOrg(orgTestName, reviewAna, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := connection.Choose(store, reviewAna, "testbackend", live); got != "" {

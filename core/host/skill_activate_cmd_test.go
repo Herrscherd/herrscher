@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -20,7 +21,7 @@ func skillActivateRegistry(t *testing.T, st *state.State) *cli.Registry {
 	if err != nil {
 		t.Fatal(err)
 	}
-	node, err := skillFamilyNode(messages, lang, leaf)
+	node, err := skillFamilyNode(messages, lang, st, leaf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +34,7 @@ func skillActivateRegistry(t *testing.T, st *state.State) *cli.Registry {
 
 func runSkillActivate(t *testing.T, reg *cli.Registry, argv ...string) (string, error) {
 	t.Helper()
-	return dispatchText(t.Context(), reg, append([]string{"skill", "activate"}, argv...))
+	return dispatchText(principalCtx(t, authz.LocalPrincipal), reg, append([]string{"skill", "activate"}, argv...))
 }
 
 func TestSkillActivateOffRemovesASkillTheLibraryNoLongerHolds(t *testing.T) {
@@ -56,7 +57,7 @@ func TestSkillActivateOffNamesAnUnknownSkillThatIsNotInTheSet(t *testing.T) {
 	reg := skillActivateRegistry(t, st)
 
 	_, err := runSkillActivate(t, reg, "ghost", "--default", "--off")
-	if err == nil || !strings.Contains(err.Error(), "no skill ghost in the library") {
+	if err == nil || !strings.Contains(err.Error(), "no skill named ghost in the library") {
 		t.Fatalf("off on an unknown skill = %v, want the unknown-skill refusal", err)
 	}
 }
@@ -66,7 +67,7 @@ func TestSkillActivateNamesAnInvalidSkillNameApart(t *testing.T) {
 	reg := skillActivateRegistry(t, st)
 
 	_, err := runSkillActivate(t, reg, "a/b", "--default")
-	if err == nil || !strings.Contains(err.Error(), "is not a valid skill name") {
+	if err == nil || !strings.Contains(err.Error(), "must be one visible directory name") {
 		t.Fatalf("activate of a malformed name = %v, want the invalid-name refusal", err)
 	}
 }
@@ -85,7 +86,7 @@ func TestSkillActivateReportsTheCleanedConditionItRecords(t *testing.T) {
 		t.Fatalf("text = %q, want the recorded condition docs/b.md and not the typed one", text)
 	}
 
-	res, err := reg.Dispatch(t.Context(), []string{"skill", "activate", "web", "--default", "--when", typed, "--json"})
+	res, err := reg.Dispatch(principalCtx(t, authz.LocalPrincipal), []string{"skill", "activate", "web", "--default", "--when", typed, "--json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +113,7 @@ func skillActivateAgentState(t *testing.T) *state.State {
 
 func skillActivateJSON(t *testing.T, reg *cli.Registry, argv ...string) string {
 	t.Helper()
-	res, err := reg.Dispatch(t.Context(), append([]string{"skill", "activate"}, append(argv, "--json")...))
+	res, err := reg.Dispatch(principalCtx(t, authz.LocalPrincipal), append([]string{"skill", "activate"}, append(argv, "--json")...))
 	if err != nil {
 		t.Fatal(err)
 	}

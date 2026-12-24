@@ -2036,7 +2036,7 @@
   {
     "id": "cli.help.param.skill.list.limit",
     "description": "Help of the --limit param of the command skill list",
-    "other": "max rows (default 50)"
+    "other": "max learned skills shown (default 50); library rows are never cut"
   },
   {
     "id": "cli.help.param.memory.search.text",
@@ -4266,7 +4266,6 @@
     "description": "Error of a host command given to an agent: a handoff on another machine",
     "other": "an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator"
   },
-
   {
     "id": "cli.host.fault.handoff_no_source",
     "description": "Host command error shown to the operator (handoff no source)",
@@ -12714,6 +12713,11 @@
     "other": "the organisation still owns connections, so its last member cannot leave"
   },
   {
+    "id": "cli.state.err.org_owns_skills",
+    "description": "Message of the state failure ErrOrgOwnsSkills, rendered at the operator boundary",
+    "other": "the organisation still holds skills, so its last member cannot leave"
+  },
+  {
     "id": "cli.state.err.org_role",
     "description": "Message of the state failure ErrOrgRole, rendered at the operator boundary",
     "other": "the person's role in the organisation is too low for this action"
@@ -15204,9 +15208,249 @@
     "other": "skill {{.Name}} is inactive for sessions without agent"
   },
   {
-    "id": "cli.skill.error.no_name",
-    "description": "Refusal of skill activate without a skill name",
-    "other": "name the skill to activate"
+    "id": "cli.help.cmd.skill.show",
+    "description": "Help of the command skill show",
+    "other": "show a skill of the library: its header, description, other files and body"
+  },
+  {
+    "id": "cli.help.cmd.skill.versions",
+    "description": "Help of the command skill versions",
+    "other": "list the versions of a skill of the library, newest first"
+  },
+  {
+    "id": "cli.help.cmd.skill.create",
+    "description": "Help of the command skill create",
+    "other": "create a skill in the library from a body or from a local folder"
+  },
+  {
+    "id": "cli.help.cmd.skill.edit",
+    "description": "Help of the command skill edit",
+    "other": "write a new version of a skill of the library"
+  },
+  {
+    "id": "cli.help.cmd.skill.revert",
+    "description": "Help of the command skill revert",
+    "other": "write a new version that copies an older version of a skill of the library"
+  },
+  {
+    "id": "cli.help.cmd.skill.share",
+    "description": "Help of the command skill share",
+    "other": "move a skill of the library to another owner"
+  },
+  {
+    "id": "cli.help.param.skill.owner",
+    "description": "cli.help.param.skill.owner",
+    "other": "the owner of the skill: me (default), project:<name> or org:<name>"
+  },
+  {
+    "id": "cli.help.param.skill.note",
+    "description": "cli.help.param.skill.note",
+    "other": "a note for the new version"
+  },
+  {
+    "id": "cli.help.param.skill.body",
+    "description": "cli.help.param.skill.body",
+    "other": "the text of SKILL.md, instead of --from"
+  },
+  {
+    "id": "cli.help.param.skill.from",
+    "description": "cli.help.param.skill.from",
+    "other": "a folder of the daemon's disk holding the skill: local operator only"
+  },
+  {
+    "id": "cli.help.param.skill.expect",
+    "description": "cli.help.param.skill.expect",
+    "other": "the version the edit replaces: refused when the skill has moved on"
+  },
+  {
+    "id": "cli.help.param.skill.to",
+    "description": "cli.help.param.skill.to",
+    "other": "the version to bring back"
+  },
+  {
+    "id": "cli.host.skill_lib.created",
+    "description": "cli.host.skill_lib.created",
+    "other": "skill {{.Name}} created at version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.edited",
+    "description": "cli.host.skill_lib.edited",
+    "other": "skill {{.Name}} now at version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.reverted",
+    "description": "cli.host.skill_lib.reverted",
+    "other": "skill {{.Name}} now at version {{.Version}}, the content of version {{.From}}"
+  },
+  {
+    "id": "cli.host.skill_lib.shared",
+    "description": "cli.host.skill_lib.shared",
+    "other": "skill {{.Name}} now belongs to {{.Owner}}"
+  },
+  {
+    "id": "cli.host.skill_lib.header",
+    "description": "cli.host.skill_lib.header",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}} · {{.Author}} · {{.When}}"
+  },
+  {
+    "id": "cli.host.skill_lib.description",
+    "description": "cli.host.skill_lib.description",
+    "other": "description: {{.Description}}"
+  },
+  {
+    "id": "cli.host.skill_lib.files",
+    "description": "cli.host.skill_lib.files",
+    "other": "other files: {{.Files}}"
+  },
+  {
+    "id": "cli.host.skill_lib.version_row",
+    "description": "cli.host.skill_lib.version_row",
+    "other": "version {{.Version}} · {{.When}} · {{.Author}} · {{.Note}}"
+  },
+  {
+    "id": "cli.host.skill_lib.copy_of",
+    "description": "cli.host.skill_lib.copy_of",
+    "other": "copy of version {{.From}}"
+  },
+  {
+    "id": "cli.host.skill_lib.finding",
+    "description": "cli.host.skill_lib.finding",
+    "other": "{{.Kind}} in {{.File}}, line {{.Line}}"
+  },
+  {
+    "id": "cli.host.skill_lib.list_row",
+    "description": "cli.host.skill_lib.list_row",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.unreadable",
+    "description": "cli.host.skill_lib.unreadable",
+    "other": "skill {{.Name}}: its record is unreadable, so it is not listed"
+  },
+  {
+    "id": "cli.host.skill_lib.content_unreadable",
+    "description": "cli.host.skill_lib.content_unreadable",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}} · content unreadable"
+  },
+  {
+    "id": "cli.host.skill_lib.no_versions",
+    "description": "cli.host.skill_lib.no_versions",
+    "other": "no version yet"
+  },
+  {
+    "id": "cli.host.fault.skill_unknown",
+    "description": "cli.host.fault.skill_unknown",
+    "other": "no skill named {{.Name}} in the library"
+  },
+  {
+    "id": "cli.host.fault.skill_exists",
+    "description": "cli.host.fault.skill_exists",
+    "other": "the library already holds a skill named {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_denied",
+    "description": "cli.host.fault.skill_denied",
+    "other": "you may not change skill {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_corrupt",
+    "description": "Message of a skill whose record or version is damaged, shown to the local operator with the skill name",
+    "other": "skill {{.Name}} is damaged in the library and cannot be read; its record or a version must be restored before it can be used"
+  },
+  {
+    "id": "cli.host.fault.skill_read_only",
+    "description": "cli.host.fault.skill_read_only",
+    "other": "skill {{.Name}} comes from a plugin and is read-only"
+  },
+  {
+    "id": "cli.host.fault.skill_unchanged",
+    "description": "cli.host.fault.skill_unchanged",
+    "other": "skill {{.Name}} already has this content, so no version was made"
+  },
+  {
+    "id": "cli.host.fault.skill_moved",
+    "description": "cli.host.fault.skill_moved",
+    "other": "skill {{.Name}} is at version {{.Current}}, not {{.Expected}}"
+  },
+  {
+    "id": "cli.host.fault.skill_version_unknown",
+    "description": "cli.host.fault.skill_version_unknown",
+    "other": "skill {{.Name}} has no version {{.Version}}"
+  },
+  {
+    "id": "cli.host.fault.skill_refused",
+    "description": "cli.host.fault.skill_refused",
+    "other": "skill {{.Name}} was refused by its checks"
+  },
+  {
+    "id": "cli.host.fault.skill_content_choice",
+    "description": "cli.host.fault.skill_content_choice",
+    "other": "give the content with --body or --from, exactly one of them"
+  },
+  {
+    "id": "cli.host.fault.skill_from_local",
+    "description": "cli.host.fault.skill_from_local",
+    "other": "--from reads the daemon's disk: only the local operator may use it"
+  },
+  {
+    "id": "cli.host.fault.skill_from_read",
+    "description": "cli.host.fault.skill_from_read",
+    "other": "cannot read the folder {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_name_missing",
+    "description": "cli.host.fault.skill_name_missing",
+    "other": "name the skill"
+  },
+  {
+    "id": "cli.host.fault.skill_name_invalid",
+    "description": "cli.host.fault.skill_name_invalid",
+    "other": "the skill name must be one visible directory name"
+  },
+  {
+    "id": "cli.host.fault.skill_owner_invalid",
+    "description": "cli.host.fault.skill_owner_invalid",
+    "other": "the owner must be me, project:<name> or org:<name>"
+  },
+  {
+    "id": "cli.host.fault.skill_owner_unknown",
+    "description": "cli.host.fault.skill_owner_unknown",
+    "other": "no project or organisation named {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_number",
+    "description": "cli.host.fault.skill_number",
+    "other": "{{.Name}} is not a version number"
+  },
+  {
+    "id": "cli.host.fault.skill_to_missing",
+    "description": "cli.host.fault.skill_to_missing",
+    "other": "--to names the version to bring back"
+  },
+  {
+    "id": "cli.host.fault.skill_no_person",
+    "description": "cli.host.fault.skill_no_person",
+    "other": "no person is linked to this caller"
+  },
+  {
+    "id": "cli.host.fault.skill_limit",
+    "description": "cli.host.fault.skill_limit",
+    "other": "the skill content is too large"
+  },
+  {
+    "id": "cli.org.owns_skills",
+    "description": "cli.org.owns_skills",
+    "other": "herrscher: {{.Name}} still holds skills, so its last member cannot leave: share them elsewhere with `herrscher skill share` (for example `--owner me`) before leaving"
+  },
+  {
+    "id": "cli.org.skill_unreadable",
+    "description": "cli.org.skill_unreadable",
+    "other": "herrscher: {{.Name}} may still hold the unreadable skills {{.Skills}}, so its last member cannot leave until the daemon's owner repairs or removes them from the library"
+  },
+  {
+    "id": "cli.org.skill_unreadable_hidden",
+    "description": "cli.org.skill_unreadable_hidden",
+    "other": "herrscher: {{.Name}} may still hold a skill whose record is unreadable, so its last member cannot leave until the daemon's owner repairs or removes it"
   },
   {
     "id": "cli.skill.error.scope",
@@ -15222,20 +15466,5 @@
     "id": "cli.skill.error.condition",
     "description": "Refusal of a --when value that is not a relative path",
     "other": "{{.When}} is not a relative path inside the session directory, with optional glob wildcards"
-  },
-  {
-    "id": "cli.skill.error.unknown",
-    "description": "Refusal of skill activate naming a skill absent from the library",
-    "other": "no skill {{.Name}} in the library"
-  },
-  {
-    "id": "cli.skill.error.library",
-    "description": "Refusal of skill activate when the library cannot give the skill",
-    "other": "the library cannot give skill {{.Name}}"
-  },
-  {
-    "id": "cli.skill.error.name",
-    "description": "Refusal of skill activate when the skill name is not a valid library name",
-    "other": "{{.Name}} is not a valid skill name"
   }
 ]

@@ -14,7 +14,7 @@ func libraryWithSkills(t *testing.T, names ...string) (*Library, string) {
 	t.Helper()
 	lib, dir := openTemp(t)
 	for _, name := range names {
-		if _, err := lib.Create(context.Background(), personSpec(t, name), mustAuthor(t), body("v1"), ""); err != nil {
+		if _, _, err := lib.Create(context.Background(), personSpec(t, name), mustAuthor(t), bodyNamed(name, "v1"), "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}

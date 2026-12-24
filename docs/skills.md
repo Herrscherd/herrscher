@@ -270,7 +270,10 @@ sets live in the state, next to the MCP sets:
 from that set instead of adding it. `--when <path>` makes the activation conditional (see below)
 and cannot be combined with `--off`. `--off` on a skill that is already in the set removes it without
 reading the library, so it works even when the skill has since been deleted or cannot be read.
-An unknown name that is not in the set is refused, and a malformed name gets its own refusal.
+`skill activate` can only add a skill the caller sees in the library, the same skills `skill show`
+returns. Any other name, whether it is unknown, private to another person, held by an organisation
+the caller does not belong to or unreadable, gets the same reply as a skill that does not exist, for
+the local operator too. A malformed name gets its own refusal.
 When `--off` leaves the set of an agent empty, the reply says that the agent now has its own empty
 set and no longer inherits from its parent session. The empty set stays declared: the command does
 not remove it, so the agent keeps ignoring its parent until a skill is added to it again.
@@ -280,8 +283,9 @@ The set in force for a session follows these rules:
 
 - an agent that declares a set uses that set;
 - an agent that declares no set inherits the active set of its parent session, as MCP servers do;
-- a session without an agent follows its parent session when it has one, as an agent without a set
-  does, and uses the default set only when it has no parent;
+- a session without an agent follows its parent session when the state holds that session, as an
+  agent without a set does; a session with no parent, or with a parent the state does not know,
+  uses the default set;
 - when none of these gives a set, no library skill is active in the session.
 
 The sets apply to the backends that the host serves through its own engine: every backend
@@ -347,6 +351,46 @@ Advisory, never blocking:
   finding reads `possible-secret` with its file and line. A keyed value that looks like a
   secret in a binary file gets the same finding.
 - Every `http://` or `https://` link in a text file, with its file, line and host.
+
+## Verbs of the library: rights, visibility and `--from`
+
+The library is reached through the `skill` family: `skill show`, `skill versions`,
+`skill create`, `skill edit`, `skill revert` and `skill share`. `skill list` also shows the
+library rows the caller may see, beside the skills agents wrote for themselves.
+
+Owners are a person, a project or an organisation. `--owner` takes `me` (the caller, the
+default on create), `project:<name>` or `org:<name>`. A skill owned by a person is visible to
+that person only; a project skill is visible to the project's readers, an organisation skill
+to its members. A project with no members is open to any linked person, for reading and for
+writing. A session acts for the person it belongs to and sees what that person sees; a session
+with no person sees no library skill.
+
+In `skill list`, a library row carries its scope: `user` for a person, `project` for a project
+and `org` for an organisation. `--limit` caps only the skills agents wrote for themselves: the
+library rows are always listed in full.
+
+Rights, checked under the library lock on the record as it is at the moment of the write:
+
+- Read (`show`, `versions`, `list`): the owner, any project reader, any organisation member.
+- Write (`create`, `edit`, `revert`): the owner, any project member with the write role, any
+  organisation admin.
+- Share (`share`): the write right on the current owner and on the target owner. A share
+  into an organisation needs an admin there; a share out of it needs the same admin right.
+- A plugin skill is read-only for everyone. A session never writes into the library.
+- A skill the caller may not see is reported as unknown, with the same text as a skill that
+  does not exist, so a name leaks nothing. The same holds for a `project:<name>` owner the caller
+  cannot see, and for a skill whose record cannot be read: a linked caller gets the unknown
+  answer, while the local operator gets the cause.
+- A write refused for rights says so and changes nothing: no version, no scratch directory,
+  no change to the record.
+
+The body of a skill is passed to `--body` or read from a local folder with `--from`. A value
+that starts with `---` (any `SKILL.md` does) must be given in the inline form
+`--body=<value>`, because a separate argument starting with `--` is read as a flag. `--from`
+reads the daemon's disk, so only the local principal may use it: a linked person sending
+`--from` is refused. The folder is opened as a root, and a symbolic link that leaves it is
+refused rather than copied. `--expect <n>` on `edit` refuses the write when the current
+version is not `n`. Without `--expect`, `edit` and `revert` both read the current version just before their write and are refused if another write lands in between, so a concurrent write is never overwritten silently. `revert` takes no `--expect`. `share` reads no version: it only checks the rights and the owner, at the moment of the write.
 
 ## Related
 

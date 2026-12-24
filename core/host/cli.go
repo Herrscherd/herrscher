@@ -104,7 +104,11 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	skillNode, err := skillFamilyNode(sessions.messages, options.live.Get)
+	skillVerbs, err := skillLibraryCommands(sessions.messages, options.live.Get, hostState)
+	if err != nil {
+		return err
+	}
+	skillNode, err := skillFamilyNode(sessions.messages, options.live.Get, hostState, skillVerbs...)
 	if err != nil {
 		return err
 	}

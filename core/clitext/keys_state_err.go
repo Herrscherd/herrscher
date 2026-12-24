@@ -16,6 +16,7 @@ const (
 	StateFaultOrgLastAdmin           = "cli.state.err.org_last_admin"
 	StateFaultOrgNotMember           = "cli.state.err.org_not_member"
 	StateFaultOrgOwnsConnections     = "cli.state.err.org_owns_connections"
+	StateFaultOrgOwnsSkills          = "cli.state.err.org_owns_skills"
 	StateFaultOrgRole                = "cli.state.err.org_role"
 	StateFaultOrgUnknown             = "cli.state.err.org_unknown"
 	StateFaultSessionHasProject      = "cli.state.err.session_has_project"
@@ -63,6 +64,7 @@ func stateErrKeys() map[Key][]string {
 		StateFaultOrgLastAdmin:           nil,
 		StateFaultOrgNotMember:           nil,
 		StateFaultOrgOwnsConnections:     nil,
+		StateFaultOrgOwnsSkills:          nil,
 		StateFaultOrgRole:                nil,
 		StateFaultOrgUnknown:             nil,
 		StateFaultSessionHasProject:      nil,

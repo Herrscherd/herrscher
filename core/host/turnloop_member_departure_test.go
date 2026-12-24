@@ -57,7 +57,7 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "premier", TurnID: newTurnID()}}); !started {
 		t.Fatal("the first turn was refused while the person was still a member")
 	}
-	if err := st.LeaveOrg(departureOrgName, choiceAlice); err != nil {
+	if err := st.LeaveOrg(departureOrgName, choiceAlice, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "second", TurnID: newTurnID()}}); started {

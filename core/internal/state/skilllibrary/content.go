@@ -26,8 +26,9 @@ const (
 )
 
 type inspection struct {
-	files  []string
-	digest string
+	files   []string
+	digest  string
+	notices []skills.Finding
 }
 
 func versionPath(name string, number int) string {
@@ -44,7 +45,7 @@ func writeVersion(ctx context.Context, root *os.Root, name string, number int, s
 	if mkErr := root.Mkdir(staged, dirMode); mkErr != nil {
 		return inspection{}, mkErr
 	}
-	ins, err := copyVersionFiles(root, staged, src)
+	ins, err := copyVersionFiles(root, staged, name, src)
 	if err != nil {
 		return inspection{}, err
 	}
@@ -60,13 +61,25 @@ func writeVersion(ctx context.Context, root *os.Root, name string, number int, s
 	return ins, nil
 }
 
-func copyVersionFiles(root *os.Root, staged string, src fs.FS) (inspection, error) {
+func copyVersionFiles(root *os.Root, staged, name string, src fs.FS) (inspection, error) {
 	dst, err := root.OpenRoot(staged)
 	if err != nil {
 		return inspection{}, err
 	}
 	ins, err := copyFiles(dst, src)
+	if err == nil {
+		ins, err = checkVersion(dst, name, ins)
+	}
 	return ins, errors.Join(err, dst.Close())
+}
+
+func checkVersion(dst *os.Root, name string, ins inspection) (inspection, error) {
+	report := skills.Check(dst.FS(), name)
+	if err := report.Err(); err != nil {
+		return inspection{}, err
+	}
+	ins.notices = report.Findings()
+	return ins, nil
 }
 
 func copyFiles(dst *os.Root, src fs.FS) (inspection, error) {

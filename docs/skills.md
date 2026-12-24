@@ -297,6 +297,46 @@ Advisory, never blocking:
   secret in a binary file gets the same finding.
 - Every `http://` or `https://` link in a text file, with its file, line and host.
 
+## Verbs of the library: rights, visibility and `--from`
+
+The library is reached through the `skill` family: `skill show`, `skill versions`,
+`skill create`, `skill edit`, `skill revert` and `skill share`. `skill list` also shows the
+library rows the caller may see, beside the skills agents wrote for themselves.
+
+Owners are a person, a project or an organisation. `--owner` takes `me` (the caller, the
+default on create), `project:<name>` or `org:<name>`. A skill owned by a person is visible to
+that person only; a project skill is visible to the project's readers, an organisation skill
+to its members. A project with no members is open to any linked person, for reading and for
+writing. A session acts for the person it belongs to and sees what that person sees; a session
+with no person sees no library skill.
+
+In `skill list`, a library row carries its scope: `user` for a person, `project` for a project
+and `org` for an organisation. `--limit` caps only the skills agents wrote for themselves: the
+library rows are always listed in full.
+
+Rights, checked under the library lock on the record as it is at the moment of the write:
+
+- Read (`show`, `versions`, `list`): the owner, any project reader, any organisation member.
+- Write (`create`, `edit`, `revert`): the owner, any project member with the write role, any
+  organisation admin.
+- Share (`share`): the write right on the current owner and on the target owner. A share
+  into an organisation needs an admin there; a share out of it needs the same admin right.
+- A plugin skill is read-only for everyone. A session never writes into the library.
+- A skill the caller may not see is reported as unknown, with the same text as a skill that
+  does not exist, so a name leaks nothing. The same holds for a `project:<name>` owner the caller
+  cannot see, and for a skill whose record cannot be read: a linked caller gets the unknown
+  answer, while the local operator gets the cause.
+- A write refused for rights says so and changes nothing: no version, no scratch directory,
+  no change to the record.
+
+The body of a skill is passed to `--body` or read from a local folder with `--from`. A value
+that starts with `---` (any `SKILL.md` does) must be given in the inline form
+`--body=<value>`, because a separate argument starting with `--` is read as a flag. `--from`
+reads the daemon's disk, so only the local principal may use it: a linked person sending
+`--from` is refused. The folder is opened as a root, and a symbolic link that leaves it is
+refused rather than copied. `--expect <n>` on `edit` refuses the write when the current
+version is not `n`. Without `--expect`, `edit` and `revert` both read the current version just before their write and are refused if another write lands in between, so a concurrent write is never overwritten silently. `revert` takes no `--expect`. `share` reads no version: it only checks the rights and the owner, at the moment of the write.
+
 ## Related
 
 - Backend (Claude): the backend that opts out via `SkillNative`.

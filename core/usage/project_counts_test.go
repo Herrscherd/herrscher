@@ -42,6 +42,7 @@ func TestCountProjectsSkipsArchivedAndProjectlessSessions(t *testing.T) {
 	got := CountProjects([]Attachment{
 		{Vendor: "cedar", Project: "alpha", Archived: true},
 		{Vendor: "cedar"},
+		{Vendor: "cedar", ProjectID: "p-1"},
 	}, nil)
 	if len(got) != 0 {
 		t.Fatalf("CountProjects = %+v, want no account", got)

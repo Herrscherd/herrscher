@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
@@ -25,7 +26,7 @@ func TestProjectVerbHintsReachTheCallerInFrench(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, repoErr := h.resolveRepo("", "alpha")
-	invalid, ok := errors.AsType[*InvalidValueError](repoErr)
+	invalid, ok := errors.AsType[*cli.InvalidValueError](repoErr)
 	if !ok || invalid.Hint != wantRepo {
 		t.Fatalf("repo hint = %v, want the French hint %q", repoErr, wantRepo)
 	}
@@ -35,7 +36,7 @@ func TestProjectVerbHintsReachTheCallerInFrench(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, nameErr := h.projectCreateRun(context.Background(), contracts.Input{Args: map[string]string{nameParam: "bad/name"}})
-	invalid, ok = errors.AsType[*InvalidValueError](nameErr)
+	invalid, ok = errors.AsType[*cli.InvalidValueError](nameErr)
 	if !ok || invalid.Hint != wantName {
 		t.Fatalf("name hint = %v, want the French hint %q", nameErr, wantName)
 	}
@@ -74,7 +75,7 @@ func TestProjectRepoAddMessagesAreWrittenInFrench(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, nameErr := h.projectRepoAddRun(localCtx(), args("project", "shop", "repo", "bad/name"))
-	invalid, ok := errors.AsType[*InvalidValueError](nameErr)
+	invalid, ok := errors.AsType[*cli.InvalidValueError](nameErr)
 	if !ok || invalid.Hint != wantHint {
 		t.Fatalf("repo name hint = %v, want the French hint %q", nameErr, wantHint)
 	}

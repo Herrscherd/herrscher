@@ -66,7 +66,7 @@ func TestRecordedWorkspacesRefusesARepositoryTheProjectDoesNotHold(t *testing.T)
 			t.Errorf("CheckRepository(%+v) = %v", allowed, err)
 		}
 	}
-	if err := workspaces.CheckRepository("work", "other"); !errors.Is(err, manager.ErrRepoNotInProject) {
+	if err := workspaces.CheckRepository("work", "other"); !errors.Is(err, projects.ErrRepoNotInProject) {
 		t.Fatalf("err = %v, want the repository refused as outside the project", err)
 	}
 }

@@ -3,6 +3,8 @@ package projects
 
 import (
 	"fmt"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"time"
 
@@ -21,6 +23,21 @@ type Project struct {
 	Connections []string   `json:"connections,omitempty"`
 	Elements    []Element  `json:"elements,omitempty"`
 	Journal     []Change   `json:"journal,omitempty"`
+}
+
+var nameForm = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
+
+// ValidName reports whether name can name a project, or a repository directory of the workspace.
+func ValidName(name string) bool {
+	return nameForm.MatchString(name)
+}
+
+// RepoDirectory returns the directory of a repository under the workspace root, or the root itself when either is empty.
+func RepoDirectory(root, repo string) string {
+	if root == "" || repo == "" {
+		return root
+	}
+	return filepath.Join(root, repo)
 }
 
 // Governed reports whether the project has members, whose roles then say who may do what.
@@ -72,7 +89,7 @@ func (p *Project) record(now time.Time, actor authz.Actor, action, subject strin
 // AddRepo adds a repository to the project.
 func (p *Project) AddRepo(repo string) error {
 	if slices.Contains(p.Repos, repo) {
-		return fmt.Errorf("%w: %q in %q", ErrRepoListed, repo, p.Name)
+		return &RepoListedError{Repo: repo, Project: p.Name}
 	}
 	p.Repos = append(p.Repos, repo)
 	return nil
@@ -80,18 +97,17 @@ func (p *Project) AddRepo(repo string) error {
 
 // RemoveRepo drops a repository from the project.
 func (p *Project) RemoveRepo(repo string) error {
-	position := slices.Index(p.Repos, repo)
-	if position < 0 {
-		return fmt.Errorf("%w: %q from %q", ErrRepoNotListed, repo, p.Name)
+	if err := p.RequireRepo(repo); err != nil {
+		return err
 	}
-	p.Repos = slices.Delete(p.Repos, position, position+1)
+	p.Repos = slices.DeleteFunc(p.Repos, func(listed string) bool { return listed == repo })
 	return nil
 }
 
-// RequireRepo reports ErrRepoNotInProject unless the project holds the repository.
+// RequireRepo reports a RepoNotInProjectError unless the project holds the repository.
 func (p *Project) RequireRepo(repo string) error {
 	if !slices.Contains(p.Repos, repo) {
-		return fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, repo, p.Name)
+		return &RepoNotInProjectError{Repo: repo, Project: p.Name}
 	}
 	return nil
 }

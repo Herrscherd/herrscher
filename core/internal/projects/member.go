@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
@@ -41,6 +42,19 @@ func (r Role) Require() error {
 		return fmt.Errorf("%w: %q", ErrUnknownRole, r)
 	}
 	return nil
+}
+
+// LabelKey returns the catalog key of the word a person reads for the role.
+func (r Role) LabelKey() clitext.Key {
+	switch r {
+	case RoleAdmin:
+		return clitext.ProjectRoleLabelAdmin
+	case RoleWrite:
+		return clitext.ProjectRoleLabelWrite
+	case RoleRead:
+		return clitext.ProjectRoleLabelRead
+	}
+	return ""
 }
 
 const (

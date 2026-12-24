@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -90,7 +91,7 @@ func setFloatCap(input contracts.Input, key string, dst **float64) error {
 	}
 	parsed, err := strconv.ParseFloat(raw, 64)
 	if err != nil {
-		return &InvalidValueError{Field: key, Value: raw}
+		return &cli.InvalidValueError{Field: key, Value: raw}
 	}
 	*dst = fptr(parsed)
 	return nil
@@ -103,7 +104,7 @@ func setCountCap(input contracts.Input, key string, dst **uint64) error {
 	}
 	count, err := strconv.Atoi(raw)
 	if err != nil || count < 0 {
-		return &InvalidValueError{Field: key, Value: raw}
+		return &cli.InvalidValueError{Field: key, Value: raw}
 	}
 	*dst = uptr(nonNegativeCount(count))
 	return nil

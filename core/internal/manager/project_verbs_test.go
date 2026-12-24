@@ -55,9 +55,9 @@ func TestSessionCreateResolvesRepo(t *testing.T) {
 	tests := []resolveRepoCase{
 		{name: "one repo", project: "shop", repos: []string{"api"}, wantRepo: "api"},
 		{name: "several repos, one chosen", project: "shop", repo: "web", repos: []string{"api", "web"}, wantRepo: "web"},
-		{name: "several repos, none chosen", project: "shop", repos: []string{"api", "web"}, wantErr: ErrRepoAmbiguous},
+		{name: "several repos, none chosen", project: "shop", repos: []string{"api", "web"}, wantErr: projects.ErrRepoAmbiguous},
 		{name: "repo outside the project", project: "shop", repo: "ghost", repos: []string{"api"}, wantErr: ErrRepoNotInProject},
-		{name: "known project without repository refused", project: "empty", repos: []string{}, wantErr: ErrProjectNoRepo},
+		{name: "known project without repository refused", project: "empty", repos: []string{}, wantErr: projects.ErrNoRepo},
 		{name: "repo without project refused", repo: "api", wantInvalid: true},
 		{name: "unknown project registers a mono-repo", project: "fresh", wantRepo: "fresh"},
 	}
@@ -81,8 +81,8 @@ func checkResolveRepo(t *testing.T, tt resolveRepoCase) {
 	_, err := h.sessionCreateRun(localCtx(), input)
 	switch {
 	case tt.wantInvalid:
-		if _, invalid := errors.AsType[*InvalidValueError](err); !invalid {
-			t.Fatalf("err = %v, want InvalidValueError", err)
+		if _, invalid := errors.AsType[*cli.InvalidValueError](err); !invalid {
+			t.Fatalf("err = %v, want cli.InvalidValueError", err)
 		}
 		assertNoSession(t, st)
 	case tt.wantErr != nil:
@@ -111,8 +111,8 @@ func TestSessionCreateRefusesAProjectWithoutRepositoryWithItsRemedy(t *testing.T
 	h, wt, st := projectFixture(t, "/ws")
 	addProjectFixture(t, st, "bare")
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "bare"))
-	if !errors.Is(err, ErrProjectNoRepo) {
-		t.Fatalf("err = %v, want ErrProjectNoRepo", err)
+	if !errors.Is(err, projects.ErrNoRepo) {
+		t.Fatalf("err = %v, want projects.ErrNoRepo", err)
 	}
 	if !strings.Contains(err.Error(), "project repo-add") {
 		t.Fatalf("err = %v, want the project repo-add remedy", err)
@@ -214,13 +214,13 @@ func TestSessionSetProjectRefusesRepoOutsideTarget(t *testing.T) {
 		t.Fatalf("a refused move must change nothing, got project=%q repo=%q", sess.Project, sess.RepoName())
 	}
 	_, err = h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "ghost"))
-	var notFound *ProjectNotFoundError
+	var notFound *projects.NotFoundError
 	if !errors.As(err, &notFound) {
-		t.Fatalf("unknown target project: err = %v, want ProjectNotFoundError", err)
+		t.Fatalf("unknown target project: err = %v, want projects.NotFoundError", err)
 	}
 	_, err = h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "bare"))
-	if !errors.Is(err, ErrProjectNoRepo) {
-		t.Fatalf("target without repository: err = %v, want ErrProjectNoRepo", err)
+	if !errors.Is(err, projects.ErrNoRepo) {
+		t.Fatalf("target without repository: err = %v, want projects.ErrNoRepo", err)
 	}
 }
 
@@ -279,17 +279,17 @@ func assertProjectCreateAndRepoAdd(ctx context.Context, t *testing.T, h *Handler
 	if _, err := h.projectCreateRun(ctx, args("name", "shop")); err != nil {
 		t.Fatal(err)
 	}
-	var exists *ProjectExistsError
+	var exists *projects.ExistsError
 	if _, err := h.projectCreateRun(ctx, args("name", "shop")); !errors.As(err, &exists) {
-		t.Fatalf("second create: err = %v, want ProjectExistsError", err)
+		t.Fatalf("second create: err = %v, want projects.ExistsError", err)
 	}
 	if _, err := h.projectCreateRun(ctx, args("name", "bad/name")); err == nil {
 		t.Fatal("an invalid project name must be refused")
 	}
 
-	var missing *RepoNotFoundError
+	var missing *projects.RepoNotFoundError
 	if _, err := h.projectRepoAddRun(ctx, args("project", "shop", "repo", "missing")); !errors.As(err, &missing) {
-		t.Fatalf("repo add of a missing directory: err = %v, want RepoNotFoundError", err)
+		t.Fatalf("repo add of a missing directory: err = %v, want projects.RepoNotFoundError", err)
 	}
 	if _, err := h.projectRepoAddRun(ctx, args("project", "shop", "repo", "api")); err != nil {
 		t.Fatal(err)
@@ -315,7 +315,7 @@ func assertProjectReads(ctx context.Context, t *testing.T, h *Handler) {
 
 func assertUnknownProjectVerbs(ctx context.Context, t *testing.T, h *Handler) {
 	t.Helper()
-	var notFound *ProjectNotFoundError
+	var notFound *projects.NotFoundError
 	for name, run := range map[string]func() (contracts.Result, error){
 		"show": func() (contracts.Result, error) { return h.projectShowRun(ctx, args("name", "ghost")) },
 		"repo-add": func() (contracts.Result, error) {
@@ -326,7 +326,7 @@ func assertUnknownProjectVerbs(ctx context.Context, t *testing.T, h *Handler) {
 		},
 	} {
 		if _, err := run(); !errors.As(err, &notFound) || notFound.Name != "ghost" {
-			t.Fatalf("%s of an unknown project: err = %v, want ProjectNotFoundError naming ghost", name, err)
+			t.Fatalf("%s of an unknown project: err = %v, want projects.NotFoundError naming ghost", name, err)
 		}
 	}
 }

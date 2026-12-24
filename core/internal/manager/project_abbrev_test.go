@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
@@ -62,8 +63,8 @@ func TestProjectAbbrevRefusesMalformedValues(t *testing.T) {
 	}
 	for _, bad := range []string{"", "NBX1", "TOOLONG", "N B", "N-", "É", "1"} {
 		_, err := h.projectAbbrevSetRun(ctx, args("project", "neublox", "abbrev", bad))
-		if _, refused := errors.AsType[*InvalidValueError](err); !refused {
-			t.Fatalf("abbrev %q: got %v, want an InvalidValueError", bad, err)
+		if _, refused := errors.AsType[*cli.InvalidValueError](err); !refused {
+			t.Fatalf("abbrev %q: got %v, want an cli.InvalidValueError", bad, err)
 		}
 	}
 }

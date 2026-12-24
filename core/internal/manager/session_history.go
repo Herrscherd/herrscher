@@ -29,7 +29,7 @@ func (h *Handler) sessionHistoryRun(ctx context.Context, input contracts.Input) 
 	if since, given := input.Lookup(sinceParam); given {
 		after, found := sessionturns.After(turns, since)
 		if !found {
-			return contracts.Result{}, &InvalidValueError{Field: sinceParam, Value: since}
+			return contracts.Result{}, &cli.InvalidValueError{Field: sinceParam, Value: since}
 		}
 		turns = after
 	}

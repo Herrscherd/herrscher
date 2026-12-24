@@ -28,7 +28,7 @@ func (h *Handler) agentCreateRun(_ context.Context, input contracts.Input) (cont
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
-		return contracts.Result{}, &InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64)"}
+		return contracts.Result{}, &cli.InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64)"}
 	}
 	soul, _ := input.Lookup("soul")
 	if mcp, _ := input.Lookup("mcp"); strings.TrimSpace(mcp) != "" {

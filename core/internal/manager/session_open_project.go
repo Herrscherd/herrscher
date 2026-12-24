@@ -68,15 +68,15 @@ func (h *Handler) parseOpenProject(ctx context.Context, input contracts.Input) (
 		return openProjectRequest{}, h.failure(clitext.SessionHasProject, params, ErrSessionHasProject)
 	}
 	project, _ := input.Lookup(projectParam)
-	if !ValidProject(project) {
-		return openProjectRequest{}, &InvalidValueError{Field: projectParam, Value: project, Hint: h.text(clitext.ProjectHintName, nil)}
+	if !projects.ValidName(project) {
+		return openProjectRequest{}, &cli.InvalidValueError{Field: projectParam, Value: project, Hint: h.text(clitext.ProjectHintName, nil)}
 	}
 	actor, actorErr := h.actorOfCaller(ctx)
 	if actorErr != nil {
 		return openProjectRequest{}, h.projectFault(project, actorErr)
 	}
 	if h.st.RequireProjectRole(project, actor, projects.RoleWrite) != nil {
-		return openProjectRequest{}, &ProjectNotFoundError{Name: project}
+		return openProjectRequest{}, &projects.NotFoundError{Name: project}
 	}
 	repoArg, _ := input.Lookup(repoParam)
 	repo, resolveErr := h.resolveRepo(project, repoArg)
@@ -98,7 +98,7 @@ func (h *Handler) placeOpenedProject(ctx context.Context, req openProjectRequest
 	if err != nil {
 		return err
 	}
-	repoPath := RepoFor(wtRoot, req.repo)
+	repoPath := projects.RepoDirectory(wtRoot, req.repo)
 	if h.hs != nil {
 		if projectErr := h.hs.EnsureProject(ctx, req.sess.Host, req.project, repoPath); projectErr != nil {
 			return projectErr
@@ -143,9 +143,9 @@ func (h *Handler) attachSession(name, project, repo string, space workspace, act
 	case belongs:
 		return state.Session{}, h.failure(clitext.SessionHasProject, clitext.Params{clitext.ParamName: hasProject.Session, clitext.ParamProject: hasProject.Project}, ErrSessionHasProject)
 	case errors.Is(err, projects.ErrRepoNotInProject):
-		return state.Session{}, &RepoNotInProjectError{Repo: repo, Project: project}
+		return state.Session{}, &projects.RepoNotInProjectError{Repo: repo, Project: project}
 	case errors.Is(err, projects.ErrUnknown):
-		return state.Session{}, &ProjectNotFoundError{Name: project}
+		return state.Session{}, &projects.NotFoundError{Name: project}
 	case errors.Is(err, projects.ErrRole), errors.Is(err, projects.ErrNotMember):
 		return state.Session{}, h.projectFault(project, err)
 	}

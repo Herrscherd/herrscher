@@ -127,7 +127,7 @@ func TestAPrivateProjectIsHiddenFromItsReadOnlyMembers(t *testing.T) {
 		t.Fatalf("the admin lists %v, the project must appear", names)
 	}
 	_, err := h.projectShowRun(asPrincipal("chat:2"), args("name", "shop"))
-	if _, isNotFound := errors.AsType[*ProjectNotFoundError](err); !isNotFound {
+	if _, isNotFound := errors.AsType[*projects.NotFoundError](err); !isNotFound {
 		t.Fatalf("lea shows the private project: got %v", err)
 	}
 }

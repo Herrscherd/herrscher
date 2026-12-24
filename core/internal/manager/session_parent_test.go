@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -20,9 +21,9 @@ func TestCheckParentCycleRefusesAParentThatWouldLoop(t *testing.T) {
 		{"alpha", "beta"},
 		{"fresh", "dangling"},
 	} {
-		var invalid *InvalidValueError
+		var invalid *cli.InvalidValueError
 		if err := checkParentCycle(tc.name, tc.parent, all); !errors.As(err, &invalid) {
-			t.Fatalf("parent %q for %q: err = %v, want an InvalidValueError", tc.parent, tc.name, err)
+			t.Fatalf("parent %q for %q: err = %v, want an cli.InvalidValueError", tc.parent, tc.name, err)
 		}
 	}
 }
@@ -51,9 +52,9 @@ func TestSessionCreateRefusesAParentThatWouldLoop(t *testing.T) {
 	}
 	st.Sessions = []state.Session{{Name: "dangling", Parent: "fresh"}}
 	_, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "parent", "dangling"))
-	var invalid *InvalidValueError
+	var invalid *cli.InvalidValueError
 	if !errors.As(err, &invalid) || invalid.Field != "parent" {
-		t.Fatalf("err = %v, want an InvalidValueError on parent", err)
+		t.Fatalf("err = %v, want an cli.InvalidValueError on parent", err)
 	}
 	if _, exists := st.FindSession("fresh"); exists {
 		t.Fatal("a refused parent must not leave the session created")

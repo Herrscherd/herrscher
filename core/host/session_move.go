@@ -602,7 +602,7 @@ func (p hostPlacer) moveEndAt(hostName string, side moveSide) (moveEnd, error) {
 	if err != nil {
 		return nil, err
 	}
-	repo := manager.RepoFor(host.Workspace, side.project)
+	repo := projects.RepoDirectory(host.Workspace, side.project)
 	end := sessionmove.RemoteWorktree{
 		Run:      transport,
 		Bin:      host.Bin,
@@ -625,7 +625,7 @@ func (p hostPlacer) moveEndAt(hostName string, side moveSide) (moveEnd, error) {
 }
 
 func (p hostPlacer) localMoveEnd(side moveSide) sessionmove.LocalWorktree {
-	repo := manager.RepoFor(p.st.WorkspaceRoot(), side.project)
+	repo := projects.RepoDirectory(p.st.WorkspaceRoot(), side.project)
 	end := sessionmove.LocalWorktree{
 		Dir:     side.dir,
 		Home:    side.home,
@@ -646,13 +646,13 @@ func (p hostPlacer) localMoveEnd(side moveSide) sessionmove.LocalWorktree {
 
 func (p hostPlacer) sessionDirOn(hostName, project, name string) (string, error) {
 	if hostName == "" {
-		return p.local.Path(manager.RepoFor(p.st.WorkspaceRoot(), project), name), nil
+		return p.local.Path(projects.RepoDirectory(p.st.WorkspaceRoot(), project), name), nil
 	}
 	host, remote, err := p.resolve(hostName)
 	if err != nil {
 		return "", err
 	}
-	return remote.Path(manager.RepoFor(host.Workspace, project), name), nil
+	return remote.Path(projects.RepoDirectory(host.Workspace, project), name), nil
 }
 
 func createAt(ctx context.Context, want string, create func(context.Context) (string, error)) error {

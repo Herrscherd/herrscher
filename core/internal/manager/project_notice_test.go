@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func TestProjectErrorsReachTheCLILocalizedWithTheirNoticeCode(t *testing.T) {
@@ -15,12 +16,12 @@ func TestProjectErrorsReachTheCLILocalizedWithTheirNoticeCode(t *testing.T) {
 		err  error
 		code contracts.Code
 	}{
-		{&ProjectNotFoundError{Name: "shop"}, contracts.CodeProjectNotFound},
-		{&ProjectExistsError{Name: "shop"}, contracts.CodeProjectExists},
-		{&ProjectNoRepoError{Name: "shop"}, contracts.CodeProjectNoRepo},
-		{&RepoNotInProjectError{Repo: "web", Project: "shop"}, contracts.CodeRepoNotInProject},
-		{&RepoAmbiguousError{Project: "shop", Repos: []string{"api", "web"}}, contracts.CodeRepoAmbiguous},
-		{&RepoNotFoundError{Name: "ghost"}, contracts.CodeRepoNotFound},
+		{&projects.NotFoundError{Name: "shop"}, contracts.CodeProjectNotFound},
+		{&projects.ExistsError{Name: "shop"}, contracts.CodeProjectExists},
+		{&projects.NoRepoError{Name: "shop"}, contracts.CodeProjectNoRepo},
+		{&projects.RepoNotInProjectError{Repo: "web", Project: "shop"}, contracts.CodeRepoNotInProject},
+		{&projects.RepoAmbiguousError{Project: "shop", Repos: []string{"api", "web"}}, contracts.CodeRepoAmbiguous},
+		{&projects.RepoNotFoundError{Name: "ghost"}, contracts.CodeRepoNotFound},
 	}
 	for _, tc := range cases {
 		noticed, ok := errors.AsType[contracts.NoticeError](tc.err)

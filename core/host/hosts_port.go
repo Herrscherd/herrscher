@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -319,7 +320,7 @@ func (p hostPlacer) remoteWorktreeOn(hostName, project, dir, backend string) (se
 	if err != nil {
 		return sessionmove.RemoteWorktree{}, err
 	}
-	return sessionmove.RemoteWorktree{Run: transport, Bin: host.Bin, Repo: manager.RepoFor(host.Workspace, project), Instance: p.local.InstanceID(), Dir: dir, Backend: backend}, nil
+	return sessionmove.RemoteWorktree{Run: transport, Bin: host.Bin, Repo: projects.RepoDirectory(host.Workspace, project), Instance: p.local.InstanceID(), Dir: dir, Backend: backend}, nil
 }
 
 func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo string) error {

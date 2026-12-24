@@ -61,7 +61,7 @@ func TestAnUnlinkedCallerCannotMoveASessionOfAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
 	err := checkWriterAs(t, st, authz.Principal{ID: "chat:9"}, "lead")
 	if !errors.Is(err, authz.ErrCallerUnlinked) {
-		t.Fatalf("an unlinked caller moves a session: err = %v, want state.ErrCallerUnlinked", err)
+		t.Fatalf("an unlinked caller moves a session: err = %v, want authz.ErrCallerUnlinked", err)
 	}
 }
 
@@ -72,7 +72,7 @@ func TestASessionWithoutAPersonIsNotAWriterOfAGovernedProject(t *testing.T) {
 	}
 	err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan")
 	if !errors.Is(err, authz.ErrCallerUnlinked) {
-		t.Fatalf("a session without a person moves: err = %v, want state.ErrCallerUnlinked", err)
+		t.Fatalf("a session without a person moves: err = %v, want authz.ErrCallerUnlinked", err)
 	}
 }
 
@@ -96,6 +96,6 @@ func TestASessionWithoutAPersonIsUnlinkedEvenForTheLocalAdminOfAGovernedProject(
 	}
 	err := checkWriterAs(t, st, authz.SessionPrincipal("orphan"), "orphan")
 	if !errors.Is(err, authz.ErrCallerUnlinked) {
-		t.Fatalf("a session without a person acts for the local admin: err = %v, want state.ErrCallerUnlinked", err)
+		t.Fatalf("a session without a person acts for the local admin: err = %v, want authz.ErrCallerUnlinked", err)
 	}
 }

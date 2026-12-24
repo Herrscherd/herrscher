@@ -93,6 +93,6 @@ func TestAnUnlinkedDeviceCannotRecordInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
 	err := recordAs(t, st, authz.Principal{ID: "device:x"})
 	if !errors.Is(err, authz.ErrCallerUnlinked) {
-		t.Fatalf("an unlinked device records: err = %v, want state.ErrCallerUnlinked", err)
+		t.Fatalf("an unlinked device records: err = %v, want authz.ErrCallerUnlinked", err)
 	}
 }

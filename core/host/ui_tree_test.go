@@ -69,7 +69,7 @@ func TestMountedLeafRouteIsReadFromItsNode(t *testing.T) {
 		{[]string{"ui", "apps", "list"}, false},
 		{[]string{"ui", "apps", "delete"}, true},
 	} {
-		route := mountedRouteOf(reg, mountedLeaf(t, reg, tc.path))
+		route := mountedRoute(t, reg, tc.path)
 		if route.daemon != contracts.DaemonNone || route.stateLocked || route.writes != tc.writes {
 			t.Fatalf("%v routed as %+v, want daemon none, unlocked, writes %v", tc.path, route, tc.writes)
 		}
@@ -146,17 +146,14 @@ func TestTheErrorLocalizerTranslatesAMountedUILeafError(t *testing.T) {
 	}
 }
 
-func TestTheStartupCheckAcceptsTheUIKeysAndRefusesAListedMountedPath(t *testing.T) {
+func TestTheStartupCheckAcceptsTheUIKeys(t *testing.T) {
 	reg, _, _ := mountedUIRegistry(t)
 	texts, err := clitext.LoadHostTexts()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Index().Check(authz.LegacyPaths(), texts); err != nil {
+	if err := reg.Index().Check(texts); err != nil {
 		t.Fatalf("the startup check refused the mounted ui family: %v", err)
-	}
-	if err := reg.Index().Check([][]string{{"ui", "apps"}}, texts); err == nil {
-		t.Fatal("a path both listed and mounted passed the startup check")
 	}
 }
 

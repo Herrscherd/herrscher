@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -65,14 +64,14 @@ func TestWiredManagerRefusesAnUnknownAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
-	create := mustCommand(t, handlerSessionCmds(t, hdl), "session", "create")
+	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	if _, runErr := create.Run(WithLocalOperator(t.Context()), sessionCreateInput("ghost-session", "ghost")); !errors.Is(runErr, accounts.ErrNotFound) {
 		t.Fatalf("session create with an unknown account: err %v, want accounts.ErrNotFound", runErr)
 	}
 	registerBackendKinds(t, backendfixture.Kind, "otherkind")
 	t.Setenv("HERRSCHER_BACKEND", "")
 	bare := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
-	bareCreate := mustCommand(t, handlerSessionCmds(t, bare), "session", "create")
+	bareCreate := mountedLeaf(t, handlerSessionRegistry(t, bare), []string{nsSession, "create"})
 	noVendor := contracts.Input{Args: map[string]string{"name": "ghost-novendor", "account": "ghost"}}
 	if _, runErr := bareCreate.Run(WithLocalOperator(t.Context()), noVendor); !errors.Is(runErr, manager.ErrAccountVendor) {
 		t.Fatalf("session create with an account and no resolvable vendor: err %v, want manager.ErrAccountVendor", runErr)
@@ -107,17 +106,6 @@ func sessionCreateInput(name, account string) contracts.Input {
 	return contracts.Input{Args: map[string]string{"name": name, "vendor": backendfixture.Kind, "account": account}}
 }
 
-func mustCommand(t *testing.T, cmds []contracts.Cmd, path ...string) contracts.Cmd {
-	t.Helper()
-	for index := range cmds {
-		if slices.Equal(cmds[index].Path, path) {
-			return cmds[index]
-		}
-	}
-	t.Fatalf("command %v is not registered", path)
-	return contracts.Cmd{}
-}
-
 func TestWiredManagerRefusesAccountWithRemoteBackend(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.SetHome(state.HomeRef{ID: "home", Type: "forum"}); err != nil {
@@ -127,7 +115,7 @@ func TestWiredManagerRefusesAccountWithRemoteBackend(t *testing.T) {
 	remote[contracts.CategoryBackend] = true
 	options := Options{DefaultCmd: backendfixture.Kind, RemoteCategories: remote}
 	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
-	create := mustCommand(t, handlerSessionCmds(t, hdl), "session", "create")
+	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	if _, runErr := create.Run(WithLocalOperator(t.Context()), sessionCreateInput("remote-session", "perso")); !errors.Is(runErr, manager.ErrAccountRemote) {
 		t.Fatalf("session create with an account and a remote backend: err %v, want manager.ErrAccountRemote before any placement", runErr)
 	}
@@ -150,7 +138,7 @@ func TestWiredManagerResolvesTheVendorFromTheBackendEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
-	create := mustCommand(t, handlerSessionCmds(t, hdl), "session", "create")
+	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	noVendor := contracts.Input{Args: map[string]string{"name": "pro-session", "account": "pro"}}
 	if _, runErr := create.Run(WithLocalOperator(t.Context()), noVendor); !errors.Is(runErr, errStopAfterGuard) {
 		t.Fatalf("session create with account pro and vendor from HERRSCHER_BACKEND=%s: err %v, want the placement to be reached", backendfixture.Kind, runErr)
@@ -181,7 +169,7 @@ func TestWiredManagerChecksTheAccountOfAnAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agents, nil)
-	create := mustCommand(t, handlerSessionCmds(t, hdl), "session", "create")
+	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	agentInput := contracts.Input{Args: map[string]string{"name": "bot-session", "agent": "bot", "vendor": backendfixture.Kind}}
 
 	setAgentAccount("ghost")
@@ -207,7 +195,7 @@ func TestWiredManagerValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
-	create := mustCommand(t, handlerSessionCmds(t, hdl), "session", "create")
+	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	input := contracts.Input{Args: map[string]string{"name": "mp-session", "vendor": backendfixture.Kind, "account": "ghost", "memory-project": "a/b"}}
 	_, runErr := create.Run(WithLocalOperator(t.Context()), input)
 	var invalid *manager.InvalidValueError
@@ -238,7 +226,7 @@ func TestWiredManagerRefusesAnAgentOnAnUnregisteredHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: backendfixture.Kind}, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agents, nil)
-	create := mustCommand(t, handlerSessionCmds(t, hdl), "session", "create")
+	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	_, runErr := create.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"name": "far-session", "agent": "far", "vendor": backendfixture.Kind}})
 	if runErr == nil {
 		t.Fatal("session create for an agent on a host that is not registered must be refused")

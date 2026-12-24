@@ -18,7 +18,7 @@ func TestReconcileStopsTheBridgeOfARemovedSession(t *testing.T) {
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, noPluginWrites)
+	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, pluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 
@@ -48,7 +48,7 @@ func TestReconcileStopsTheBridgeOfAnArchivedSession(t *testing.T) {
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, noPluginWrites)
+	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, pluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 

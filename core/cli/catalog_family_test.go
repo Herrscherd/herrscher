@@ -64,7 +64,7 @@ func TestAConnectorFamilyTakesItsKeysFromItsOwnCatalog(t *testing.T) {
 		t.Fatalf("Specs = %+v, want the connector's own text for its parameter", specs)
 	}
 	texts := clitext.HostTexts{i18n.English: nil, i18n.French: nil}
-	if err := reg.Index().Check(nil, texts); err != nil {
+	if err := reg.Index().Check(texts); err != nil {
 		t.Fatalf("Check with the connector's own catalog: %v", err)
 	}
 }
@@ -72,7 +72,7 @@ func TestAConnectorFamilyTakesItsKeysFromItsOwnCatalog(t *testing.T) {
 func TestAConnectorFamilyWithAMissingKeyIsRefusedAtCheck(t *testing.T) {
 	reg := fakeRegistry(t, `[{"id": "fake.op.run", "description": "Aide", "other": "lance"}]`)
 	texts := clitext.HostTexts{i18n.English: nil, i18n.French: nil}
-	if err := reg.Index().Check(nil, texts); err == nil {
+	if err := reg.Index().Check(texts); err == nil {
 		t.Fatal("Check passed with a parameter key missing in French")
 	}
 }

@@ -21,7 +21,7 @@ func setVerbs() [][]string {
 	}
 }
 
-func mountedSetLeaf(t *testing.T, hdl *manager.Handler, leaf string) contracts.Cmd {
+func mountedSetLeaf(t *testing.T, hdl *manager.Handler, leaf string) mountedCommand {
 	t.Helper()
 	node, err := hdl.SetFamily()
 	if err != nil {
@@ -48,7 +48,7 @@ func TestOnlyAnOperatorConfiguresTheDaemonThroughTheMountedSetLeaves(t *testing.
 				t.Fatalf("%s running %v: refusal = %v, want needs-role", principal, args[:2], kind)
 			}
 		}
-		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
 		}
 	}

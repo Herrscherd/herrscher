@@ -57,10 +57,10 @@ func (s *State) FindProject(name string) (Project, bool) {
 }
 
 // ProjectNameByID returns the name of the project whose stable identifier is id.
-func (s *State) ProjectNameByID(id string) (string, bool) {
+func (s *State) ProjectNameByID(projectID string) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	idx, ok := s.projectIndexByIDLocked(id)
+	idx, ok := s.projectIndexByIDLocked(projectID)
 	if !ok {
 		return "", false
 	}

@@ -1,5 +1,6 @@
 package clitext
 
+// Help keys of the skill verbs' parameters.
 const (
 	CmdParamSkillOwner      = "cli.help.param.skill.owner"
 	CmdParamSkillNote       = "cli.help.param.skill.note"

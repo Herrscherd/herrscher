@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -14,7 +13,7 @@ func TestSessionCreateUsesGatewayChannelRef(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +246,7 @@ func TestSessionCreateTerminalHome(t *testing.T) {
 	term := &fakeChannelAdmin{channelKind: "terminal", idPrefix: "terminal/"}
 	h.SetTerminalAdmin(term)
 
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "alpha", "terminal-only", "true", "shared", "true")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "alpha", "terminal-only", "true", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -358,7 +357,7 @@ func TestSessionCreateSendFailureDoesNotFail(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	reply, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo")))
+	reply, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo")))
 	if err != nil {
 		t.Fatalf("create must still succeed when Send fails: %v", err)
 	}

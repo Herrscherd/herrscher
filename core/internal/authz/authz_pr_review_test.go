@@ -9,7 +9,7 @@ import (
 func TestASessionNeverApprovesRequestsChangesOrMerges(t *testing.T) {
 	session := SessionPrincipal("revue")
 	for _, path := range [][]string{{"session", "pr", "approve"}, {"session", "pr", "request-changes"}, {"session", "pr", "merge"}} {
-		rule := Rule{Mounted: true, Role: contracts.RoleOperator, Level: contracts.LevelSend, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks}
+		rule := Rule{Role: contracts.RoleOperator, Level: contracts.LevelSend, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks}
 		if path[2] == "merge" {
 			rule.Level = contracts.LevelAdmin
 		}

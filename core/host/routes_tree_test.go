@@ -22,7 +22,7 @@ func TestAViewerRunsTheMountedRoutesAndWritesNothing(t *testing.T) {
 	if _, err := h.authorize(viewer, []string{routesName}); err != nil {
 		t.Fatalf("a viewer was refused routes through the hub: %v", err)
 	}
-	if route := mountedRouteOf(reg, mountedLeaf(t, reg, []string{routesName})); route.writes {
+	if route := mountedRoute(t, reg, []string{routesName}); route.writes {
 		t.Fatalf("routes routed as a write: %+v", route)
 	}
 }

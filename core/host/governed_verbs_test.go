@@ -72,6 +72,8 @@ func governedReads() []string {
 		"setup check",
 		"setup screen",
 		"skill list",
+		"skill show",
+		"skill versions",
 		"ui apps get",
 		"ui apps list",
 		"ui catalog",
@@ -189,6 +191,10 @@ func governedLevels() map[string]contracts.Level {
 	m["set lang"] = contracts.LevelAdmin
 	m["set source"] = contracts.LevelAdmin
 	m["settings set"] = contracts.LevelAdmin
+	m["skill create"] = contracts.LevelWrite
+	m["skill edit"] = contracts.LevelWrite
+	m["skill revert"] = contracts.LevelWrite
+	m["skill share"] = contracts.LevelWrite
 	m["ui apps delete"] = contracts.LevelWrite
 	m["ui apps set"] = contracts.LevelWrite
 	m["ui prefs reset"] = contracts.LevelWrite
@@ -206,65 +212,57 @@ func governedLevels() map[string]contracts.Level {
 func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 	reg := realRegistry(t)
 	reads, levels := governedReads(), governedLevels()
+	terminal := refusedTerminalRuns(t)
 	seen := make(map[string]bool)
-	for _, cmd := range reg.Commands() {
-		if len(cmd.Path) == 0 || cmd.Path[0] == "session" {
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		leaf := &leaves[index]
+		if leaf.Path[0] == "session" {
 			continue
 		}
-		verb := strings.Join(cmd.Path, " ")
+		verb := strings.Join(leaf.Path, " ")
 		seen[verb] = true
-		checkGovernedVerb(t, verb, cmd, isOutsideDaemon(reg, cmd.Path), reads, levels)
+		checkGovernedVerb(t, verb, *leaf, leaf.Self || terminal[verb] != nil, reads, levels)
 	}
 	checkGovernedTableMounted(t, seen, reads, levels)
 }
 
-func isOutsideDaemon(reg *cli.Registry, path []string) bool {
-	facts, mounted := reg.Index().Mounted(path)
-	if !mounted {
-		return false
-	}
-	terminal := facts.Role == contracts.RoleOperator && facts.Sessions == contracts.SessionNever && facts.Stewards == contracts.SessionNever && facts.Resource == ""
-	return facts.Self || terminal
-}
-
-func checkGovernedVerb(t *testing.T, verb string, cmd contracts.Cmd, self bool, reads []string, levels map[string]contracts.Level) {
+func checkGovernedVerb(t *testing.T, verb string, declared contracts.Facts, outsideDaemon bool, reads []string, levels map[string]contracts.Level) {
 	t.Helper()
+	want, leveled := levels[verb]
 	switch {
 	case slices.Contains(reads, verb):
-		checkGovernedRead(t, verb, cmd)
-	case self:
-		checkGovernedSelf(t, verb, cmd)
+		checkGovernedRead(t, verb, declared)
+	case leveled:
+		checkGovernedWrite(t, verb, declared, want)
+	case outsideDaemon:
+		checkGovernedUnresourced(t, verb, declared)
 	default:
-		want, known := levels[verb]
-		if !known {
-			t.Errorf("%q: not classified in the governed table, declare Reads() or its Access level", verb)
-			return
-		}
-		checkGovernedWrite(t, verb, cmd, want)
+		t.Errorf("%q: not classified in the governed table, declare Reads() or its Access level", verb)
 	}
 }
 
-func checkGovernedRead(t *testing.T, verb string, cmd contracts.Cmd) {
+func checkGovernedRead(t *testing.T, verb string, declared contracts.Facts) {
 	t.Helper()
-	if !cmd.ReadOnly {
+	if declared.Effect != contracts.EffectRead {
 		t.Errorf("%q: a read must declare Reads()", verb)
 	}
 }
 
-func checkGovernedSelf(t *testing.T, verb string, cmd contracts.Cmd) {
+func checkGovernedUnresourced(t *testing.T, verb string, declared contracts.Facts) {
 	t.Helper()
-	if cmd.ReadOnly || cmd.Access != (contracts.Access{}) {
-		t.Errorf("%q: an own-membership verb declares no level, got read-only=%v access=%+v", verb, cmd.ReadOnly, cmd.Access)
+	if declared.Effect == contracts.EffectRead || declared.Resource != "" {
+		t.Errorf("%q: an own-membership or terminal verb declares no level, got effect=%v resource=%q", verb, declared.Effect, declared.Resource)
 	}
 }
 
-func checkGovernedWrite(t *testing.T, verb string, cmd contracts.Cmd, want contracts.Level) {
+func checkGovernedWrite(t *testing.T, verb string, declared contracts.Facts, want contracts.Level) {
 	t.Helper()
-	if cmd.ReadOnly {
+	if declared.Effect == contracts.EffectRead {
 		t.Errorf("%q: a write must not declare Reads()", verb)
 	}
-	if cmd.Access.Resource == "" || cmd.Access.Level != want {
-		t.Errorf("%q: access = %+v, want level %q", verb, cmd.Access, want)
+	if access := accessOf(declared); access == nil || access.Level != want {
+		t.Errorf("%q: access = %+v, want level %q", verb, access, want)
 	}
 }
 

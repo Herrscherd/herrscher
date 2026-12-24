@@ -7,7 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
-var errSkillDenied = errors.New("the caller may not change this skill")
+var errSkillDenied = errors.New(string(msgSkillLibDenied))
 
 func skillVisibleTo(store *state.State, actor state.Actor, owner skilllibrary.Owner) error {
 	if !actor.Linked() {

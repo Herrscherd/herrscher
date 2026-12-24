@@ -261,7 +261,7 @@ node	worktree list	read_only=true	access=-	reach=all=true own=true other=true	pa
 node	worktree prune-merged	read_only=false	access=dossier/administrer	reach=all=true own=true other=true	params=project*,repo,confirm
 decide	account add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	account default	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
-decide	account list	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	account list	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	account remove	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	agent create	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	agent delete	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
@@ -294,7 +294,7 @@ decide	approve rule	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	o
 decide	approve rules	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	attach	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	commands	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
-decide	condense	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	condense	writes=true	anonymous=refuse:no-principal	none=ok	owner=refuse:no-role	operator=refuse:no-role	member=refuse:no-role	viewer=refuse:no-role	owner-other-person=refuse:no-role	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	config get	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	config set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
 decide	config unset	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=refuse:session-alone+escalable	steward-other=refuse:session-alone	steward-unnamed=refuse:session-alone+escalable
@@ -331,7 +331,7 @@ decide	host provision	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok
 decide	host rm	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	host set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	host trust	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
-decide	install	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	install	writes=true	anonymous=refuse:no-principal	none=ok	owner=refuse:no-role	operator=refuse:no-role	member=refuse:no-role	viewer=refuse:no-role	owner-other-person=refuse:no-role	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	mcp add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=refuse:needs-role	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	mcp connect	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	mcp disable	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=refuse:needs-role	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -353,8 +353,8 @@ decide	models list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member
 decide	models refresh	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	org create	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	org invite	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
-decide	org join	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
-decide	org leave	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	org join	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	org leave	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	org members	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	org remove	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	org usage	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -374,7 +374,7 @@ decide	project element	writes=true	anonymous=refuse:no-principal	none=ok	owner=o
 decide	project host-add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project invite	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project invite-revoke	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
-decide	project join	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	project join	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project remove	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	project repo-add	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -506,7 +506,7 @@ decide	ui contributions	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	m
 decide	ui prefs get	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	ui prefs reset	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	ui prefs set	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=ok	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
-decide	update	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
+decide	update	writes=true	anonymous=refuse:no-principal	none=ok	owner=refuse:no-role	operator=refuse:no-role	member=refuse:no-role	viewer=refuse:no-role	owner-other-person=refuse:no-role	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	usage	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=ok	agent-other=refuse:other-session	agent-unnamed=ok	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	vault export	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=refuse:needs-role	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	vault list	writes=false	anonymous=ok	none=ok	owner=ok	operator=refuse:needs-role	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
@@ -518,7 +518,7 @@ decide	worktree attach	writes=true	anonymous=refuse:no-principal	none=ok	owner=o
 decide	worktree branches	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	worktree delete-branch	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:needs-role	viewer=refuse:needs-role	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
 decide	worktree list	writes=false	anonymous=ok	none=ok	owner=ok	operator=ok	member=ok	viewer=ok	owner-other-person=refuse:other-person	agent-own=refuse:session-alone+escalable	agent-other=refuse:session-alone	agent-unnamed=refuse:session-alone+escalable	steward-own=ok	steward-other=refuse:other-session	steward-unnamed=ok
-decide	worktree prune-merged	writes=false	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:no-level	viewer=refuse:no-level	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
+decide	worktree prune-merged	writes=true	anonymous=refuse:no-principal	none=ok	owner=ok	operator=ok	member=refuse:no-level	viewer=refuse:no-level	owner-other-person=refuse:other-person	agent-own=refuse:never-for-session	agent-other=refuse:never-for-session	agent-unnamed=refuse:never-for-session	steward-own=refuse:never-for-session	steward-other=refuse:never-for-session	steward-unnamed=refuse:never-for-session
 decide	watch	declared-owner-unlinked=true
 human	account add	bare=false	with-default=false
 human	account default	bare=false	with-default=false
@@ -783,302 +783,270 @@ human	worktree prune-merged	bare=false	with-default=false
 describe	none	no role: herrscher decides nothing, and the gateway's own rules stand alone
 describe	owner	runs everything
 describe	operator	runs everything | never runs device approve, mcp add, mcp disable, mcp enable, mcp import, mcp remove, mcp restart, mcp rule, role grant, role list, role revoke, role show, settings set, vault export, vault list, vault rm, vault rotate and vault set
-describe	member	runs agent list, agent show, approve ask, approve granted, approve list, approve rules, commands, config get, connect status, connection default, connection move, connection request, connection share, connection unshare, env get, env request, forge issues, forge pulls, health, host list, memory list, memory locate, memory record, memory restore, memory search, memory unlink, models list, org create, org invite, org join, org leave, org members, org remove, org usage, plugin list, project abbrev-clear, project abbrev-set, project add, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project role, project show, project visibility, queue drop, queue edit, queue list, routes, schedule list, session backstage, session changes, session checkpoints, session commits, session context, session delegate, session done, session fanout, session get-mode, session handoff, session history, session info, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr file, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr show, session pr status, session pr verdict, session relay, session route, session scrollback, session seal, session seed, session send, session watch, session who, settings describe, settings get, setup check, setup screen, skill create, skill edit, skill list, skill revert, skill share, skill show, skill versions, ui apps delete, ui apps get, ui apps list, ui apps set, ui catalog, ui contributions, ui prefs get, ui prefs reset, ui prefs set, usage, whoami, worktree branches and worktree list, and the reads of every connector | never runs account add, account default, account list, account remove, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection list, connection log, connection remove, connection revoke, device approve, device deny, device list, device pair, device revoke, env set, env unset, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project create, project repo-add, project repo-remove, proxy command, proxy events, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session close, session commit, session compact, session create, session end, session follow, session fork, session git, session interrupt, session lang, session move, session open-project, session overview, session pick, session pr approve, session pr merge, session pr request-changes, session pr review, session push, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings set, setup run, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete-branch and worktree prune-merged
-describe	viewer	runs agent list, agent show, approve granted, approve list, approve rules, commands, config get, connect status, env get, forge issues, forge pulls, health, host list, memory list, memory locate, memory search, models list, org join, org leave, org members, org usage, plugin list, project join, project list, project show, queue list, routes, schedule list, session backstage, session checkpoints, session context, session get-mode, session history, session info, session issue list, session issue show, session list, session log, session pr checks, session pr comments, session pr commits, session pr inbox, session pr reviewers, session pr show, session pr status, session scrollback, session watch, session who, settings describe, setup check, setup screen, skill list, skill show, skill versions, ui apps get, ui apps list, ui catalog, ui contributions, ui prefs get, usage, whoami, worktree branches and worktree list, and the reads of every connector | never runs account add, account default, account list, account remove, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve ask, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env request, env set, env unset, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, memory record, memory restore, memory unlink, models refresh, org create, org invite, org remove, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project remove, project repo-add, project repo-remove, project role, project visibility, proxy command, proxy events, queue drop, queue edit, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session changes, session close, session commit, session commits, session compact, session create, session delegate, session done, session end, session fanout, session follow, session fork, session git, session handoff, session interrupt, session issue comment, session issue open, session lang, session merge, session move, session open-project, session overview, session pick, session pr approve, session pr comment-line, session pr file, session pr merge, session pr open, session pr ready, session pr reply, session pr request-changes, session pr resolve, session pr review, session pr verdict, session push, session relay, session rename, session resume, session revert, session rewind, session route, session seal, session seed, session seen, session send, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, setup run, skill create, skill edit, skill revert, skill share, ui apps delete, ui apps set, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete-branch and worktree prune-merged
-describe	agent	runs agent list, agent show, approve ask, approve granted, approve list, approve rules, commands, config get, connect status, connection request, env get, env request, health, host list, memory list, memory locate, memory record, memory restore, memory search, memory unlink, models list, plugin list, project list, schedule list, session archive, session backstage, session checkpoints, session close, session context, session delegate, session done, session fanout, session handoff, session history, session info, session interrupt, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session open-project, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr status, session pr verdict, session relay, session route, session scrollback, session seal, session seed, session send, session set-title, session watch, session who, settings describe, setup check, setup screen, skill list, skill show, skill versions, ui catalog, ui contributions, usage and whoami, and the verbs plugins contribute, and the reads of every connector | never runs account add, account default, account list, account remove, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, forge issues, forge pulls, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project remove, project repo-add, project repo-remove, project role, project show, project visibility, proxy command, proxy events, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, routes, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session changes, session commit, session commits, session compact, session create, session end, session follow, session fork, session get-mode, session git, session lang, session move, session overview, session pick, session pr approve, session pr file, session pr merge, session pr request-changes, session pr review, session pr show, session push, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, setup run, skill create, skill edit, skill revert, skill share, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree branches, worktree delete-branch, worktree list and worktree prune-merged
+describe	member	runs agent list, agent show, approve ask, approve granted, approve list, approve rules, commands, config get, connect status, connection default, connection move, connection request, connection share, connection unshare, env get, env request, forge issues, forge pulls, health, host list, memory list, memory locate, memory record, memory search, memory unlink, models list, org create, org invite, org join, org leave, org members, org remove, org usage, plugin list, project abbrev-clear, project abbrev-set, project add, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project role, project show, project visibility, queue drop, queue edit, queue list, routes, schedule list, session backstage, session changes, session checkpoints, session commits, session context, session delegate, session done, session fanout, session get-mode, session handoff, session history, session info, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr file, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr show, session pr status, session pr verdict, session relay, session route, session scrollback, session seal, session seed, session send, session watch, session who, settings describe, settings get, setup check, setup screen, skill create, skill edit, skill list, skill revert, skill share, skill show, skill versions, ui apps delete, ui apps get, ui apps list, ui apps set, ui catalog, ui contributions, ui prefs get, ui prefs reset, ui prefs set, usage, whoami, worktree branches and worktree list | never runs account add, account default, account list, account remove, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection list, connection log, connection remove, connection revoke, device approve, device deny, device list, device pair, device revoke, env set, env unset, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project create, project repo-add, project repo-remove, proxy command, proxy events, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session close, session commit, session compact, session create, session end, session follow, session fork, session git, session interrupt, session lang, session move, session open-project, session overview, session pick, session pr approve, session pr merge, session pr request-changes, session pr review, session push, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings set, setup run, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete-branch and worktree prune-merged
+describe	viewer	runs agent list, agent show, approve granted, approve list, approve rules, commands, config get, connect status, env get, forge issues, forge pulls, health, host list, memory list, memory locate, memory search, models list, org join, org leave, org members, org usage, plugin list, project join, project list, project show, queue list, routes, schedule list, session backstage, session checkpoints, session context, session get-mode, session history, session info, session issue list, session issue show, session list, session log, session pr checks, session pr comments, session pr commits, session pr inbox, session pr reviewers, session pr show, session pr status, session scrollback, session watch, session who, settings describe, setup check, setup screen, skill list, skill show, skill versions, ui apps get, ui apps list, ui catalog, ui contributions, ui prefs get, usage, whoami, worktree branches and worktree list | never runs account add, account default, account list, account remove, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve ask, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env request, env set, env unset, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, memory record, memory unlink, models refresh, org create, org invite, org remove, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project remove, project repo-add, project repo-remove, project role, project visibility, proxy command, proxy events, queue drop, queue edit, role grant, role list, role map add, role map list, role map remove, role revoke, role show, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session archive, session changes, session close, session commit, session commits, session compact, session create, session delegate, session done, session end, session fanout, session follow, session fork, session git, session handoff, session interrupt, session issue comment, session issue open, session lang, session merge, session move, session open-project, session overview, session pick, session pr approve, session pr comment-line, session pr file, session pr merge, session pr open, session pr ready, session pr reply, session pr request-changes, session pr resolve, session pr review, session pr verdict, session push, session relay, session rename, session resume, session revert, session rewind, session route, session seal, session seed, session seen, session send, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session set-title, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, setup run, skill create, skill edit, skill revert, skill share, ui apps delete, ui apps set, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree delete-branch and worktree prune-merged
+describe	agent	runs agent list, agent show, approve ask, approve granted, approve list, approve rules, commands, config get, connect status, connection request, env get, env request, health, host list, memory list, memory locate, memory record, memory search, memory unlink, models list, plugin list, project list, schedule list, session archive, session backstage, session checkpoints, session close, session context, session delegate, session done, session fanout, session handoff, session history, session info, session interrupt, session issue comment, session issue list, session issue open, session issue show, session list, session log, session merge, session open-project, session pr checks, session pr comment-line, session pr comments, session pr commits, session pr inbox, session pr open, session pr ready, session pr reply, session pr resolve, session pr reviewers, session pr status, session pr verdict, session relay, session route, session scrollback, session seal, session seed, session send, session set-title, session watch, session who, settings describe, setup check, setup screen, skill list, skill show, skill versions, ui catalog, ui contributions, usage and whoami | never runs account add, account default, account list, account remove, agent create, agent delete, agent rename, agent set-account, agent set-avatar, agent set-budget, agent set-color, agent set-default, agent set-description, agent set-fallback, agent set-host, agent set-language, agent set-memory-budget, agent set-model, agent set-reply, agent set-soul, agent set-tags, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, attach, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, forge issues, forge pulls, host add, host check, host discover, host provision, host rm, host set, host trust, mcp add, mcp connect, mcp disable, mcp enable, mcp header, mcp import, mcp list, mcp remove, mcp restart, mcp rule, mcp weight, memory forget, models refresh, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, plugin add, plugin pin, plugin rm, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project remove, project repo-add, project repo-remove, project role, project show, project visibility, proxy command, proxy events, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, routes, schedule add, schedule pause, schedule resume, schedule rm, schedule run, service restart, service update, session accounts, session adopt-salon, session changes, session commit, session commits, session compact, session create, session end, session follow, session fork, session get-mode, session git, session lang, session move, session overview, session pick, session pr approve, session pr file, session pr merge, session pr request-changes, session pr review, session pr show, session push, session rename, session resume, session revert, session rewind, session seen, session set-account, session set-budget, session set-compact, session set-mode, session set-project, session shell, session switch, session undo, session unfollow, set home, set lang, set source, settings get, settings set, setup run, skill create, skill edit, skill revert, skill share, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set, worktree attach, worktree branches, worktree delete-branch, worktree list and worktree prune-merged
 describe	steward	runs everything | never runs account add, account default, account list, account remove, approve allow, approve defaults, approve deny, approve mode, approve quiet, approve rule, config set, config unset, connect login, connect logout, connection add, connection default, connection list, connection log, connection move, connection remove, connection request, connection revoke, connection share, connection unshare, device approve, device deny, device list, device pair, device revoke, env set, env unset, mcp add, mcp disable, mcp enable, mcp header, mcp import, mcp remove, mcp restart, mcp rule, org create, org invite, org join, org leave, org members, org remove, org usage, person add, person link, person list, plugin pin, plugin unpin, project abbrev-clear, project abbrev-set, project add, project create, project element, project host-add, project invite, project invite-revoke, project join, project list, project remove, project repo-add, project repo-remove, project role, project show, project visibility, proxy command, proxy events, queue drop, queue edit, queue list, role grant, role list, role map add, role map list, role map remove, role revoke, role show, session create, session pr approve, session pr merge, session pr request-changes, session pr review, settings get, settings set, setup run, ui apps delete, ui apps get, ui apps list, ui apps set, ui prefs get, ui prefs reset, ui prefs set, vault export, vault list, vault rm, vault rotate, vault set and worktree prune-merged
-daemon	account add	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	account default	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	account list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	account remove	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent create	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent delete	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent rename	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-account	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-avatar	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-budget	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-color	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-default	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-description	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-fallback	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-host	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-language	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-memory-budget	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-model	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-reply	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-soul	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent set-tags	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	agent show	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	approve allow	daemon=if-running	state_locked=false	owned=approve	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	approve ask	daemon=required	state_locked=false	owned=approve	session_arg=session	local_refusal_owned=daemon-required	local_refusal_unowned=daemon-required	memory_open=false
-daemon	approve defaults	daemon=if-running	state_locked=false	owned=approve	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	approve deny	daemon=if-running	state_locked=false	owned=approve	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	approve granted	daemon=if-running	state_locked=false	owned=approve	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	approve list	daemon=if-running	state_locked=false	owned=approve	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	approve mode	daemon=if-running	state_locked=false	owned=approve	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	approve quiet	daemon=if-running	state_locked=false	owned=approve	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	approve rule	daemon=if-running	state_locked=false	owned=approve	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	approve rules	daemon=if-running	state_locked=false	owned=approve	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	attach	daemon=none	state_locked=false	owned=-	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	commands	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	condense	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	config get	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	config set	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	config unset	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connect login	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connect logout	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connect status	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connection add	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connection default	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connection list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connection log	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connection move	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connection remove	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connection request	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connection revoke	daemon=none	state_locked=false	owned=-	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connection share	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	connection unshare	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	device approve	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	device deny	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	device list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	device pair	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	device revoke	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	env get	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	env request	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	env set	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	env unset	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	forge issues	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	forge pulls	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	health	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	host add	daemon=if-running	state_locked=false	owned=host	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	host check	daemon=if-running	state_locked=false	owned=host	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	host discover	daemon=if-running	state_locked=false	owned=host	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	host list	daemon=if-running	state_locked=false	owned=host	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	host provision	daemon=if-running	state_locked=false	owned=host	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	host rm	daemon=if-running	state_locked=false	owned=host	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	host set	daemon=if-running	state_locked=false	owned=host	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	host trust	daemon=if-running	state_locked=false	owned=host	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	install	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp add	daemon=if-running	state_locked=false	owned=mcp	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp connect	daemon=if-running	state_locked=false	owned=mcp	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp disable	daemon=if-running	state_locked=false	owned=mcp	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp enable	daemon=if-running	state_locked=false	owned=mcp	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp header	daemon=if-running	state_locked=false	owned=mcp	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp import	daemon=if-running	state_locked=false	owned=mcp	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp list	daemon=if-running	state_locked=false	owned=mcp	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp remove	daemon=if-running	state_locked=false	owned=mcp	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp restart	daemon=if-running	state_locked=false	owned=mcp	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp rule	daemon=if-running	state_locked=false	owned=mcp	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	mcp weight	daemon=required	state_locked=false	owned=mcp	session_arg=-	local_refusal_owned=daemon-required	local_refusal_unowned=daemon-required	memory_open=false
-daemon	memory forget	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	memory list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	memory locate	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	memory record	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	memory search	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	memory unlink	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	models list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	models refresh	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	org create	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	org invite	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	org join	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	org leave	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	org members	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	org remove	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	org usage	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	person add	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	person link	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	person list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	plugin add	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	plugin list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	plugin pin	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	plugin rm	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	plugin unpin	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project abbrev-clear	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project abbrev-set	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project add	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project create	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project element	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project host-add	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project invite	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project invite-revoke	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project join	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project list	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project remove	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project repo-add	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project repo-remove	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project role	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project show	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	project visibility	daemon=if-running	state_locked=false	owned=project	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	proxy command	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	proxy events	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	queue drop	daemon=none	state_locked=false	owned=-	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	queue edit	daemon=none	state_locked=false	owned=-	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	queue list	daemon=none	state_locked=false	owned=-	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	role grant	daemon=if-running	state_locked=false	owned=role	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	role list	daemon=if-running	state_locked=false	owned=role	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	role map add	daemon=if-running	state_locked=false	owned=role	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	role map list	daemon=if-running	state_locked=false	owned=role	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	role map remove	daemon=if-running	state_locked=false	owned=role	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	role revoke	daemon=if-running	state_locked=false	owned=role	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	role show	daemon=if-running	state_locked=false	owned=role	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	routes	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	schedule add	daemon=none	state_locked=false	owned=-	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	schedule list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	schedule pause	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	schedule resume	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	schedule rm	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	schedule run	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	service restart	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	service update	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session accounts	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session adopt-salon	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session archive	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session backstage	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session changes	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session checkpoints	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session close	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session commit	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session commits	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session compact	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session context	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session create	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session delegate	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session done	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session end	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session fanout	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session follow	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session fork	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session get-mode	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session git	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session handoff	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session history	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session info	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session interrupt	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session issue comment	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session issue list	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session issue open	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session issue show	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session lang	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session list	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session log	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session merge	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session move	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session open-project	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session overview	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pick	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr approve	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr checks	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr comment-line	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr comments	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr commits	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr file	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr inbox	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr merge	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr open	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr ready	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr reply	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr request-changes	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr resolve	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr review	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr reviewers	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr show	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr status	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session pr verdict	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session push	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session relay	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session rename	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session resume	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session revert	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session rewind	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session route	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session scrollback	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session seal	daemon=if-running	state_locked=false	owned=session	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session seed	daemon=none	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session seen	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session send	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session set-account	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session set-budget	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session set-compact	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session set-mode	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session set-project	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session set-title	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session shell	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session switch	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session undo	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session unfollow	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session watch	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	session who	daemon=if-running	state_locked=false	owned=session	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	set home	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	set lang	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	set source	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	settings describe	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	settings get	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	settings set	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	setup check	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	setup run	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	setup screen	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	skill create	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	skill edit	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	skill list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	skill revert	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	skill share	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	skill show	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	skill versions	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
-daemon	ui apps delete	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	ui apps get	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	ui apps list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	ui apps set	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	ui catalog	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	ui contributions	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	ui prefs get	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	ui prefs reset	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	ui prefs set	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	update	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	usage	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	vault export	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	vault list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	vault rm	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	vault rotate	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	vault set	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	whoami	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	worktree attach	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	worktree branches	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	worktree delete-branch	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	worktree list	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-daemon	worktree prune-merged	daemon=none	state_locked=false	owned=-	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
-route	update	manage
-route	install	manage
-route	bridge	start
-route	serve	start
-route	plugin-host	start
-route	worktree	verb
-route	attach	verb
-route	session	verb
-route	agent	verb
-route	host	verb
-route	approve	verb
-route	condense	verb
-route	role	verb
-route	memory	verb
-route	models	verb
-route	service	verb
-route	health	verb
-route	usage	verb
-route	vault	verb
-route	whoami	verb
-route	mcp	verb
-route	worktree create	worktree-facade
-route	worktree pre-existing	worktree-facade
-route	worktree remove	worktree-facade
-route	worktree move	worktree-facade
-route	worktree materialize	worktree-facade
-route	fixture-one	terminal
-route	fixture-two	terminal
-route	worktree list	verb
-route	fixture-two list	terminal
-route	unknown-verb	forwarded
-route		forwarded
+daemon	account add	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	account default	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	account list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	account remove	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent create	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent delete	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent rename	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-account	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-avatar	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-budget	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-color	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-default	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-description	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-fallback	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-host	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-language	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-memory-budget	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-model	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-reply	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-soul	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent set-tags	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	agent show	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve allow	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve ask	daemon=required	state_locked=false	session_arg=session	local_refusal_owned=daemon-required	local_refusal_unowned=daemon-required	memory_open=false
+daemon	approve defaults	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve deny	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve granted	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve list	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve mode	daemon=if-running	state_locked=false	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve quiet	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve rule	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	approve rules	daemon=if-running	state_locked=false	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	attach	daemon=none	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	commands	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	condense	daemon=unknown	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	config get	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	config set	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	config unset	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connect login	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connect logout	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connect status	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection add	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection default	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection log	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection move	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection remove	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection request	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection revoke	daemon=none	state_locked=false	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection share	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	connection unshare	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	device approve	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	device deny	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	device list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	device pair	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	device revoke	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	env get	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	env request	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	env set	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	env unset	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	forge issues	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	forge pulls	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	health	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host add	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host check	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host discover	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host list	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host provision	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host rm	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host set	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	host trust	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	install	daemon=unknown	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp add	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp connect	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp disable	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp enable	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp header	daemon=if-running	state_locked=false	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp import	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp list	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp remove	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp restart	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp rule	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	mcp weight	daemon=required	state_locked=false	session_arg=-	local_refusal_owned=daemon-required	local_refusal_unowned=daemon-required	memory_open=false
+daemon	memory forget	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	memory list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	memory locate	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	memory record	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	memory search	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	memory unlink	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	models list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	models refresh	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org create	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org invite	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org join	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org leave	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org members	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org remove	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	org usage	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	person add	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	person link	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	person list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	plugin add	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	plugin list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	plugin pin	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	plugin rm	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	plugin unpin	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project abbrev-clear	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project abbrev-set	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project add	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project create	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project element	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project host-add	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project invite	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project invite-revoke	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project join	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project list	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project remove	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project repo-add	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project repo-remove	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project role	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project show	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	project visibility	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	proxy command	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	proxy events	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	queue drop	daemon=none	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	queue edit	daemon=none	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	queue list	daemon=none	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role grant	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role list	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role map add	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role map list	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role map remove	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role revoke	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	role show	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	routes	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule add	daemon=none	state_locked=false	session_arg=session	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule pause	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule resume	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule rm	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	schedule run	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	service restart	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	service update	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session accounts	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session adopt-salon	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session archive	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session backstage	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session changes	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session checkpoints	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session close	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session commit	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session commits	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session compact	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session context	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session create	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session delegate	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session done	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session end	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session fanout	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session follow	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session fork	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session get-mode	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session git	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session handoff	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session history	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session info	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session interrupt	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session issue comment	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session issue list	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session issue open	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session issue show	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session lang	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session list	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session log	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session merge	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session move	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session open-project	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session overview	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pick	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr approve	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr checks	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr comment-line	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr comments	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr commits	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr file	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr inbox	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr merge	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr open	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr ready	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr reply	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr request-changes	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr resolve	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr review	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr reviewers	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr show	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr status	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session pr verdict	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session push	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session relay	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session rename	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session resume	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session revert	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session rewind	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session route	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session scrollback	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session seal	daemon=if-running	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session seed	daemon=none	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session seen	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session send	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-account	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-budget	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-compact	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-mode	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-project	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session set-title	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session shell	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session switch	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session undo	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session unfollow	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session watch	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	session who	daemon=if-running	state_locked=false	session_arg=name	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	set home	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	set lang	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	set source	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	settings describe	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	settings get	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	settings set	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	setup check	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	setup run	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	setup screen	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	skill create	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	skill edit	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	skill list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	skill revert	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	skill share	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	skill show	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	skill versions	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=true
+daemon	ui apps delete	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui apps get	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui apps list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui apps set	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui catalog	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui contributions	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui prefs get	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui prefs reset	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	ui prefs set	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	update	daemon=unknown	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	usage	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	vault export	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	vault list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	vault rm	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	vault rotate	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	vault set	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	whoami	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	worktree attach	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	worktree branches	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	worktree delete-branch	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	worktree list	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
+daemon	worktree prune-merged	daemon=none	state_locked=false	session_arg=-	local_refusal_owned=-	local_refusal_unowned=-	memory_open=false
 dispatch	account add	ran=true	restarter=true	err=-
 usage	account add	ran=false	en=account add: unknown flag --golden-unknown-flag	fr=account add : option inconnue --golden-unknown-flag
 dispatch	account default	ran=true	restarter=true	err=-
@@ -4036,8 +4004,6 @@ refusal	reasoned	access.refusal.generic	en	herrscher: this identity has no acces
 refusal	reasoned	access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
 refusal	cli.host.fault.identity_unlinked	access.refusal.identity_unlinked	en	herrscher: this chat account is not linked to any herrscher person: ask the operator to link it	err=-
 refusal	cli.host.fault.identity_unlinked	access.refusal.identity_unlinked	fr	herrscher : ce compte de chat n'est lié à aucune personne herrscher : demandez à l'opérateur de le lier	err=-
-refusal	cli.host.fault.verb_undeclared	access.refusal.generic	en	herrscher: this identity has no access to this session: ask the operator	err=-
-refusal	cli.host.fault.verb_undeclared	access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
 refusal	cli.host.fault.scoped_answer_role	access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
 refusal	cli.host.fault.scoped_answer_role	access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
 refusal	cli.host.fault.device_needs_roles	access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-

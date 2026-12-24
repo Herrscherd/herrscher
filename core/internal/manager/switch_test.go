@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -117,7 +115,7 @@ func TestSessionSwitchWarnsWhenTheNewBackendCannotGate(t *testing.T) {
 		}
 		return "", "agent exposes no permission hook"
 	})
-	out, err := cli.Plain(h.sessionSwitchRun(context.Background(), args(
+	out, err := plain(h.sessionSwitchRun(context.Background(), args(
 		"name", "gamma", "vendor", "cypress", "cmd", "agent", "handoff", "none",
 	)))
 	if err != nil {
@@ -134,7 +132,7 @@ func TestSessionSwitchIsQuietWhenTheNewBackendGates(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.SetGateResolver(func(string) (string, string) { return "tool", "" })
-	out, err := cli.Plain(h.sessionSwitchRun(context.Background(), args(
+	out, err := plain(h.sessionSwitchRun(context.Background(), args(
 		"name", "delta", "vendor", "banyan", "cmd", "banyan", "handoff", "none",
 	)))
 	if err != nil {

@@ -14,7 +14,7 @@ import (
 
 var errDenied = errors.New("denied by the test permit")
 
-func denyAll(skill Skill) error {
+func denyAll(_ Skill) error {
 	return errDenied
 }
 

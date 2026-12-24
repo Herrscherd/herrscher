@@ -16,6 +16,7 @@ const (
 	ServiceParamEnvFile    = "env-file"
 	ServiceParamCmd        = "cmd"
 	ServiceParamSource     = "source"
+	ServiceParamNoPull     = manager.ServiceParamNoPull
 	serviceCmdInstall      = "install"
 	serviceCmdUninstall    = "uninstall"
 	serviceCmdStatus       = "status"

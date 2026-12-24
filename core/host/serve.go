@@ -244,9 +244,9 @@ func newHubSupervisor(ctx context.Context, self string, layout RuntimeLayout, ss
 	return sup
 }
 
-func hubBridgeEnv(specs []contracts.Spec, kinds map[string]bool, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
+func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb, selfToolsBytes int, selfToolsExposure string, contextDelta, stablePrefix bool) []string {
 	bridgeEnv := append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...)
-	if pair := CapabilityEnvPair(specs, verbOf, func(family string) bool { return kinds[family] }); pair != "" {
+	if pair := CapabilityEnvPair(specs, verbOf); pair != "" {
 		bridgeEnv = append(bridgeEnv, pair)
 	}
 	if selfToolsBytes > 0 {

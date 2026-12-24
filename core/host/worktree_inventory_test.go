@@ -29,7 +29,7 @@ func runAttach(t *testing.T, reg *cli.Registry, args ...string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	return cli.Plain(res, nil)
+	return plain(res, nil)
 }
 
 func runPrune(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
@@ -38,7 +38,7 @@ func runPrune(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return cli.Plain(res, nil)
+	return plain(res, nil)
 }
 
 func hasLocalBranch(t *testing.T, repo, name string) bool {

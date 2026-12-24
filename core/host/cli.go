@@ -18,7 +18,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
@@ -37,7 +36,6 @@ type hostDeps struct {
 	seedCoord  *coordinatorSlot
 	schedSlot  *schedulerSlot
 	notices    *noticeSlot
-	asks       askPluginWrites
 	connectors *connectorHost
 	moves      *moveRuns
 	uiRejected func() []uiRejection
@@ -57,18 +55,12 @@ func applyUserBudget(agents *agent.Store) {
 	}
 }
 
-func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, extra []ContributedFamily) (*connectorHost, askPluginWrites, error) {
+func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
 	hosted, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	asks := pluginWritesAsked(options, extra, reg)
-	return hosted, asks, mountRoleFamily(reg, roleFamily{cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, reg: reg, asks: asks})
-}
-
-func pluginWritesAsked(options Options, extra []ContributedFamily, reg *cli.Registry) askPluginWrites {
-	kinds := contributedKinds(extra)
-	return asksPluginWrites(options.pluginWrites, func(family string) bool { return kinds[family] }, reg.ReadOnly)
+	return hosted, mountRoleFamily(reg, roleFamily{cliMessages: sessions.cliMessages, lang: options.live.Get, store: hostState, reg: reg, writes: options.pluginWrites})
 }
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
@@ -187,10 +179,6 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
-	err := mountManagerCommands(reg, hdl)
-	if err != nil {
-		return hostDeps{}, err
-	}
 	lot, err := addSessionVerbs(reg, sessions.cliMessages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings))
 	if err != nil {
 		return hostDeps{}, err
@@ -237,7 +225,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	hosted, asks, err := addHostedVerbs(reg, sessions, options, hostState, partDir, notices, extra)
+	hosted, err = addHostedVerbs(reg, sessions, options, hostState, partDir, notices)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -260,7 +248,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted})
 	localizeCommandErrors(sessions.messages, sessions.cliMessages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, asks: asks, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, seedCoord *coordinatorSlot, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
@@ -344,16 +332,6 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	addListHelp(reg)
 	addProjectHelp(reg)
 	return reg
-}
-
-func mountManagerCommands(reg *cli.Registry, hdl *manager.Handler) error {
-	managerCmds, err := hdl.Commands()
-	if err != nil {
-		return err
-	}
-	var verbs cli.Declared
-	verbs.Extend(managerCmds)
-	return verbs.AddTo(reg)
 }
 
 func newManagerHandler(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery) *manager.Handler {
@@ -550,7 +528,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	if err != nil {
 		return nil, err
 	}
-	if err := reg.Index().Check(authz.LegacyPaths(), texts); err != nil {
+	if err := reg.Index().Check(texts); err != nil {
 		return nil, err
 	}
 	if err := checkRoleRefusals(reg); err != nil {
@@ -572,9 +550,8 @@ func loadOperatorState(options Options) (*state.State, error) {
 }
 
 func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
-	index := reg.Index()
-	reg.Intercept([]string{nsSession}, func(cmd contracts.Cmd, next cli.Runner) cli.Runner {
-		if !commandRouteOf(index, cmd.Path, cmd.ReadOnly).writes {
+	reg.Intercept([]string{nsSession}, func(facts contracts.Facts, next cli.Runner) cli.Runner {
+		if facts.Effect == contracts.EffectRead {
 			return next
 		}
 		return func(context.Context, contracts.Input) (contracts.Result, error) {
@@ -644,7 +621,12 @@ func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Op
 }
 
 func pluginFamilies(reg *cli.Registry) []string {
-	return slices.Sorted(maps.Keys(reg.Families()))
+	families := make(map[string]bool)
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		families[leaves[index].Path[0]] = true
+	}
+	return slices.Sorted(maps.Keys(families))
 }
 
 func admitPluginVerbs(err error, options Options, sessions *sessionTable) error {
@@ -665,12 +647,11 @@ func warnPluginRefusal(out io.Writer, messages *hostMessages, cliMessages *clite
 }
 
 func isPluginRefusal(err error) bool {
-	_, isOverlap := errors.AsType[*pluginPathOverlapError](err)
 	_, isReserved := errors.AsType[*pluginKindReservedError](err)
 	_, isClaimed := errors.AsType[*pluginKindClaimedError](err)
 	_, isMemoryFamily := errors.AsType[*pluginMemoryFamilyError](err)
 	_, isRefused := errors.AsType[*pluginRefusedError](err)
-	return isOverlap || isReserved || isClaimed || isMemoryFamily || isRefused
+	return isReserved || isClaimed || isMemoryFamily || isRefused
 }
 
 func splitPluginRefusals(err error) ([]error, error) {

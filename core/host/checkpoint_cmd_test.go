@@ -424,7 +424,7 @@ func addSessionRepoVerbs(reg *cli.Registry, cliMessages *clitext.Messages, lang 
 
 func TestHubDispatchForkReceivesTheForker(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
-	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg})
 	var failures []error
 	hadForker := false
 	fork := contracts.Leaf(sessionLeafNames(&failures)(verbFork), contracts.EffectWrite, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {

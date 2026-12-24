@@ -24,7 +24,7 @@ func TestEveryConnectorOperationCommandCarriesTheAccessItDeclares(t *testing.T) 
 		if !want.Valid() {
 			t.Fatalf("operation %q declares access %+v, want a resource and a level", spec.Name, want)
 		}
-		declared := reg.AccessOf([]string{connector.Family(), spec.Name})
+		declared := mountedAccess(reg, connector.Family(), spec.Name)
 		if declared == nil || *declared != want {
 			t.Errorf("operation %q command access = %+v, want %+v from its declaration", spec.Name, declared, want)
 		}
@@ -50,7 +50,7 @@ func TestEveryDeclaredOperationAdmitsAtTheLevelOfItsEffect(t *testing.T) {
 		if got := spec.Access().Level; got != want {
 			t.Errorf("operation %q declares level %v for effect %v, want %v", spec.Name, got, spec.Effect, want)
 		}
-		declared := reg.AccessOf([]string{connector.Family(), spec.Name})
+		declared := mountedAccess(reg, connector.Family(), spec.Name)
 		if declared == nil || declared.Level != want {
 			t.Errorf("operation %q admits at level %v, want %v for effect %v", spec.Name, declared, want, spec.Effect)
 		}

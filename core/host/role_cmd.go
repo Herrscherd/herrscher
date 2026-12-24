@@ -35,7 +35,7 @@ type roleFamily struct {
 	lang        languageSource
 	store       *state.State
 	reg         *cli.Registry
-	asks        askPluginWrites
+	writes      pluginWrites
 }
 
 func mountRoleFamily(reg *cli.Registry, family roleFamily) error {
@@ -83,7 +83,7 @@ func (f roleFamily) revokeRun(_ context.Context, in contracts.Input) (contracts.
 }
 
 func (f roleFamily) showRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(showRole(f.cliMessages, f.lang(), f.store, f.reg.Index(), f.asks, in))
+	return cli.Data(showRole(f.cliMessages, f.lang(), f.store, f.reg.Index(), f.writes, in))
 }
 
 type roleAssignmentTable map[string]state.RoleAssignment
@@ -174,7 +174,7 @@ func revokeRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	return replyText(cliMessages, lang).Text(clitext.HostRoleRevoked, clitext.Params{clitext.ParamPrincipal: principal}), nil
 }
 
-func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, index cli.CommandIndex, asks askPluginWrites, in contracts.Input) (string, error) {
+func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, index cli.CommandIndex, writes pluginWrites, in contracts.Input) (string, error) {
 	principal := strings.TrimSpace(firstOf(in.Get(paramPrincipal), in.Rest))
 	if principal == "" {
 		return "", errPrincipalMissing
@@ -183,7 +183,7 @@ func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.St
 	if err != nil {
 		return "", err
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: holder.String()}) + "\n" + describeScope(cliMessages, lang, authz.Describe(holder, pluginVerbs(index, asks))), nil
+	return replyText(cliMessages, lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: holder.String()}) + "\n" + describeScope(cliMessages, lang, authz.Describe(holder, pluginVerbs(index, writes))), nil
 }
 
 func describeScope(cliMessages *clitext.Messages, lang i18n.Language, scope authz.Scope) string {
@@ -192,16 +192,10 @@ func describeScope(cliMessages *clitext.Messages, lang i18n.Language, scope auth
 		return translator.Text(clitext.HostRoleUndefined, nil)
 	}
 	var out strings.Builder
-	if scope.AllowAll {
+	if scope.ByExceptions {
 		out.WriteString(translator.Text(clitext.HostRoleRunsAll, nil))
 	} else {
 		out.WriteString(translator.Text(clitext.HostRoleRuns, clitext.Params{clitext.ParamVerbs: clitext.Enumeration(scope.Allow)}))
-	}
-	if scope.Plugins {
-		out.WriteString(translator.Text(clitext.HostRolePlugins, nil))
-	}
-	if scope.ConnectorReads {
-		out.WriteString(translator.Text(clitext.HostRoleConnectorReads, nil))
 	}
 	if len(scope.Deny) > 0 {
 		out.WriteString("\n" + translator.Text(clitext.HostRoleNever, clitext.Params{clitext.ParamVerbs: clitext.Enumeration(scope.Deny)}))
@@ -264,10 +258,10 @@ func sortedPrincipals(assignments map[string]state.RoleAssignment) []string {
 	return out
 }
 
-func pluginVerbs(index cli.CommandIndex, asks askPluginWrites) []authz.Verb {
+func pluginVerbs(index cli.CommandIndex, writes pluginWrites) []authz.Verb {
 	verbs := index.Verbs()
 	for i := range verbs {
-		verbs[i] = withPluginWrites(verbs[i], asks)
+		verbs[i] = withPluginWrites(verbs[i], writes)
 	}
 	return verbs
 }

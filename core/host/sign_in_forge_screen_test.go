@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -37,9 +36,8 @@ func TestTheLoginCommandTheScreenShowsIsACommandOfTheConnectorTree(t *testing.T)
 	if err := reg.Mount(contracts.Native(), node); err != nil {
 		t.Fatal(err)
 	}
-	cmds := reg.Commands()
 	login := sign.LoginCommand()
-	if !slices.ContainsFunc(cmds, func(cmd contracts.Cmd) bool { return slices.Equal(cmd.Path, login) }) {
+	if _, mounted := reg.Index().Mounted(login); !mounted {
 		t.Fatalf("the login command %v is not a command of the connector tree", login)
 	}
 }

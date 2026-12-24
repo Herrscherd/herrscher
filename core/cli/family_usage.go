@@ -11,12 +11,10 @@ import (
 // FamilyLeaves returns the mounted leaves of a family, in the order the tree declares them.
 func (x CommandIndex) FamilyLeaves(family string) []contracts.Facts {
 	var leaves []contracts.Facts
-	for _, spec := range x.reg.tree.Specs() {
-		if len(spec.Path) < 2 || spec.Path[0] != family {
-			continue
-		}
-		if facts, ok := x.Mounted(spec.Path); ok {
-			leaves = append(leaves, facts)
+	mounted := x.Leaves()
+	for index := range mounted {
+		if len(mounted[index].Path) > 1 && mounted[index].Path[0] == family {
+			leaves = append(leaves, mounted[index])
 		}
 	}
 	return leaves
@@ -42,7 +40,7 @@ func (r *Registry) FamilyUsage(lang i18n.Language, family string) (string, bool,
 		return "", true, err
 	}
 	for index := range leaves {
-		help, err := r.helpText(translator, leaves[index].Path, leaves[index].Help)
+		help, err := r.commandHelpText(translator, leaves[index].Path, leaves[index].Help)
 		if err != nil {
 			return "", true, err
 		}

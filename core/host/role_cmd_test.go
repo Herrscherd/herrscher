@@ -21,7 +21,7 @@ func roleRegistry(t *testing.T) (*cli.Registry, *state.State) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountRoleFamily(reg, roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: st, reg: reg, asks: noPluginWrites}); err != nil {
+	if err := mountRoleFamily(reg, roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: st, reg: reg}); err != nil {
 		t.Fatal(err)
 	}
 	return reg, st
@@ -187,7 +187,7 @@ func TestGrantConfirmationNamesThePrincipalAndTheRoleInEachLanguage(t *testing.T
 			t.Fatal(err)
 		}
 		reg := cli.NewRegistry(clitext.NewMessages())
-		if err = mountRoleFamily(reg, roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(tc.lang), store: st, reg: reg, asks: noPluginWrites}); err != nil {
+		if err = mountRoleFamily(reg, roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(tc.lang), store: st, reg: reg}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err = reg.Dispatch(context.Background(), []string{"role", "grant", "--principal", "chat:1", "--role", "owner"}); err != nil {

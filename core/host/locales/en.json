@@ -718,11 +718,6 @@
     "other": "plugin kind {{.Name}} is the family of a connector, so its commands are set aside and the connector stays hosted"
   },
   {
-    "id": "plugin.path_overlap",
-    "description": "A plugin verb whose path extends, or is extended by, a registered verb is refused at registration, Path carries the plugin verb and Existing the registered one",
-    "other": "plugin verb {{.Path}} overlaps the registered verb {{.Existing}}, so it is refused"
-  },
-  {
     "id": "plugin.memory_family_closed",
     "description": "A plugin memory verb outside the families open to plugins is set aside at registration, Path carries the plugin verb and Families the open families",
     "other": "plugin memory verb {{.Path}} is set aside: the memory channel only admits the families {{.Families}}"
@@ -1822,7 +1817,7 @@
   {
     "id": "skill_lib.refused",
     "description": "skill_lib.refused",
-    "other": "skill {{.Name}} was refused by its checks: {{.Detail}}"
+    "other": "skill {{.Name}} was refused by its checks"
   },
   {
     "id": "skill_lib.content_choice",
@@ -1877,6 +1872,6 @@
   {
     "id": "skill_lib.limit",
     "description": "skill_lib.limit",
-    "other": "the skill content is too large: {{.Detail}}"
+    "other": "the skill content is too large"
   }
 ]

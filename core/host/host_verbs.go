@@ -224,7 +224,7 @@ func selfExecs() []selfExec {
 }
 
 func daemonTerminalRuns() TerminalRuns {
-	runs := RefusedTerminals()
+	runs := make(TerminalRuns)
 	for _, verb := range selfExecs() {
 		runs[TerminalKey(verb.path...)] = verb.run
 	}

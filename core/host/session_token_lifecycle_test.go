@@ -45,9 +45,9 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 	reg := cli.NewRegistry(clitext.NewMessages())
 	command := contracts.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, remove(st)
-	}).Help(clitext.CmdHelpHealthDeep)
+	}).Help(clitext.CmdParamHealthDeep)
 	mountTestFamily(t, reg, "session", command)
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, noPluginWrites)
+	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, pluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }
 	h.stopBridge = func(string) error { return nil }

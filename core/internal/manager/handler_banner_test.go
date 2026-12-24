@@ -7,7 +7,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -201,7 +200,7 @@ func assertCreateBanner(t *testing.T, tc createBannerCase) {
 	if tc.shared {
 		in.Args["shared"] = "true"
 	}
-	reply, err := cli.Plain(h.sessionCreateRun(localCtx(), in))
+	reply, err := plain(h.sessionCreateRun(localCtx(), in))
 	if err != nil {
 		t.Fatalf("create failed: %v", err)
 	}

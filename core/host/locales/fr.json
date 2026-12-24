@@ -718,11 +718,6 @@
     "other": "le genre de plugin {{.Name}} est la famille d'un connecteur : ses commandes sont écartées et le connecteur reste hébergé"
   },
   {
-    "id": "plugin.path_overlap",
-    "description": "A plugin verb whose path extends, or is extended by, a registered verb is refused at registration, Path carries the plugin verb and Existing the registered one",
-    "other": "le verbe du plugin « {{.Path}} » chevauche le verbe déjà enregistré « {{.Existing}} » : il est refusé. Vérifiez ce plugin."
-  },
-  {
     "id": "plugin.memory_family_closed",
     "description": "Un verbe mémoire de plugin hors des familles ouvertes aux plugins est écarté à l'enregistrement, Path porte le verbe du plugin et Families les familles ouvertes",
     "other": "le verbe mémoire du plugin « {{.Path}} » est écarté : le canal mémoire n'admet que les familles {{.Families}}"
@@ -1822,7 +1817,7 @@
   {
     "id": "skill_lib.refused",
     "description": "skill_lib.refused",
-    "other": "la skill {{.Name}} a été refusée par ses contrôles : {{.Detail}}"
+    "other": "la skill {{.Name}} a été refusée par ses contrôles"
   },
   {
     "id": "skill_lib.content_choice",
@@ -1877,6 +1872,6 @@
   {
     "id": "skill_lib.limit",
     "description": "skill_lib.limit",
-    "other": "le contenu de la skill est trop grand : {{.Detail}}"
+    "other": "le contenu de la skill est trop grand"
   }
 ]

@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -393,7 +392,7 @@ func TestModelDiscoveryForLeavesTheEnvironmentAlone(t *testing.T) {
 	}
 }
 
-func modelsVerb(t *testing.T, verb string) contracts.Cmd {
+func modelsVerb(t *testing.T, verb string) mountedCommand {
 	t.Helper()
 	node, err := modelsFamilyNode(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English))
 	if err != nil {
@@ -414,7 +413,7 @@ func TestModelsListFollowsTheStateFlag(t *testing.T) {
 	if err := saveDiscoveryCache(newHostMessages(), discoveryCacheIn(dir), cache); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(modelsVerb(t, "list").Run(context.Background(), contracts.Input{Args: map[string]string{"state": filepath.Join(dir, "state.json")}}))
+	out, err := plain(modelsVerb(t, "list").Run(context.Background(), contracts.Input{Args: map[string]string{"state": filepath.Join(dir, "state.json")}}))
 	if err != nil {
 		t.Fatalf("models list --state: %v", err)
 	}

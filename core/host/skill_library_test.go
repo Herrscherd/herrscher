@@ -51,7 +51,7 @@ func skillTestHub(t *testing.T, st *state.State) *hub {
 	if err := mountNative(reg, node); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func skillTestRun(t *testing.T, h *hub, principal string, args ...string) (string, error) {
@@ -64,7 +64,10 @@ func skillTestRun(t *testing.T, h *hub, principal string, args ...string) (strin
 	if err != nil {
 		return "", err
 	}
-	text, _ := result.Data().(string)
+	text, ok := result.Data().(string)
+	if !ok {
+		t.Fatalf("the skill result is %T, not text", result.Data())
+	}
 	return text, nil
 }
 
@@ -93,7 +96,10 @@ func skillTestTree(t *testing.T, st *state.State) []string {
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(root, path)
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
 		entries = append(entries, rel+" "+info.Mode().String())
 		if !entry.IsDir() {
 			body, err := os.ReadFile(path)
@@ -201,7 +207,7 @@ func TestARevertBringsBackAnOlderVersionAsANewOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer content.Close()
+	defer func() { logCleanup(content.Close()) }()
 	body, err := fs.ReadFile(content.FS(), skillMarkdownFile)
 	if err != nil || !strings.HasSuffix(string(body), "one") {
 		t.Fatalf("version 3 body = %q (%v), want the content of version 1", body, err)
@@ -393,7 +399,7 @@ func TestFromRoundTripsTheBytesOfTheFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer content.Close()
+	defer func() { logCleanup(content.Close()) }()
 	got, err := fs.ReadFile(content.FS(), "scripts/run.sh")
 	if err != nil || !bytes.Equal(got, script) {
 		t.Fatalf("round trip script = %q (%v), want %q", got, err, script)
@@ -453,7 +459,7 @@ func TestTheSkillListShowsLibraryRowsOnlyToTheirViewers(t *testing.T) {
 func skillTestListHas(t *testing.T, st *state.State, principal, name string) bool {
 	t.Helper()
 	ctx := principalCtx(t, principal)
-	memory := &fakeMemory{nodes: map[string]contracts.Node{}}
+	memory := &fakeMemory{nodes: make(map[string]contracts.Node)}
 	result, err := skillListingResult(ctx, clitext.NewMessages(), i18n.English, memory, contracts.Input{}, st)
 	if err != nil {
 		t.Fatal(err)

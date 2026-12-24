@@ -20,7 +20,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
@@ -31,20 +30,20 @@ type chatVerbs struct {
 
 func newPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs) {
 	t.Helper()
-	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy, map[string]bool{"chat": true})
+	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy)
 	verbs := &chatVerbs{}
 	post := contracts.Leaf(mustName(t, "post"), contracts.EffectSend, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("posted"), nil
-	}).Access(contracts.ResourceConnection).Param("text", "chat.text", false).Help(clitext.CmdHelpHealthDeep)
+	}).Access(contracts.ResourceConnection).Param("text", "chat.text", false).Help(clitext.CmdParamHealthDeep)
 	read := contracts.Leaf(mustName(t, "read"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.reads.Add(1)
 		return contracts.DataResult("read"), nil
-	}).Access(contracts.ResourceConnection).Help(clitext.CmdHelpHealthDeep)
+	}).Access(contracts.ResourceConnection).Help(clitext.CmdParamHealthDeep)
 	wipe := contracts.Leaf(mustName(t, "wipe"), contracts.EffectAdmin, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)
 		return contracts.DataResult("wiped"), nil
-	}).Access(contracts.ResourceConnection).Help(clitext.CmdHelpHealthDeep)
+	}).Access(contracts.ResourceConnection).Help(clitext.CmdParamHealthDeep)
 	chat := contracts.Family(mustName(t, "chat"), contracts.RoleOperator, contracts.Group(mustName(t, "channel"), post, read, wipe))
 	if err := rig.hub.reg.Mount(contracts.PluginRoot(), chat); err != nil {
 		t.Fatal(err)
@@ -88,58 +87,6 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 	}
 }
 
-func TestAnUndeclaredPluginVerbIsRefusedToEveryRoleButTheOwner(t *testing.T) {
-	rig, verbs := newPluginWritesRig(t, pluginWritesAllow)
-	comment, commentErr := contracts.New("chat", "channel", "pin").Do(func(context.Context, contracts.Input) (contracts.Result, error) {
-		verbs.posts.Add(1)
-		return contracts.DataResult("commented"), nil
-	})
-	if commentErr != nil {
-		t.Fatal(commentErr)
-	}
-	if err := registerVerbs(rig.hub.reg, comment); err != nil {
-		t.Fatal(err)
-	}
-	if err := rig.store.AddPerson(state.Person{ID: "alex", Identities: []string{"chat:1"}}); err != nil {
-		t.Fatal(err)
-	}
-	for _, role := range []string{"member", "viewer", "operator"} {
-		t.Run(role, func(t *testing.T) {
-			err := authorizeUndeclaredPin(t, rig, "chat:1", role)
-			if err == nil || !strings.Contains(err.Error(), undeclaredPinReason) {
-				t.Fatalf("undeclared verb error = %v, want the reason it is refused", err)
-			}
-		})
-	}
-	t.Run("owner", func(t *testing.T) {
-		if err := authorizeUndeclaredPin(t, rig, "chat:1", "owner"); err != nil {
-			t.Fatalf("owner was refused the undeclared verb: %v", err)
-		}
-	})
-	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
-		t.Fatal(err)
-	}
-	err := <-rig.dispatchAsync(t, []string{"chat", "channel", "pin", "--text", "hi"})
-	if err == nil || !strings.Contains(err.Error(), undeclaredPinReason) {
-		t.Fatalf("a steward session ran the undeclared verb: err = %v", err)
-	}
-	if verbs.posts.Load() != 0 {
-		t.Fatalf("posts = %d, want the undeclared verb never run", verbs.posts.Load())
-	}
-}
-
-const undeclaredPinReason = "this verb declares no resource or level, so only the owner runs it: a plugin verb"
-
-func authorizeUndeclaredPin(t *testing.T, rig connRig, principal, role string) error {
-	t.Helper()
-	if _, err := rig.store.SetRole(principal, role, ""); err != nil {
-		t.Fatal(err)
-	}
-	ctx := contracts.WithPrincipal(context.Background(), principal)
-	_, err := rig.hub.authorize(ctx, []string{"chat", "channel", "pin", "--text", "hi"})
-	return err
-}
-
 func newMountedPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs) {
 	t.Helper()
 	return newDeclaredPluginWritesRig(t, policy, func(post contracts.LeafNode) contracts.LeafNode { return post })
@@ -147,7 +94,7 @@ func newMountedPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *cha
 
 func newDeclaredPluginWritesRig(t *testing.T, policy pluginWrites, declare func(contracts.LeafNode) contracts.LeafNode) (connRig, *chatVerbs) {
 	t.Helper()
-	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy, map[string]bool{"chat": true})
+	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy)
 	verbs := &chatVerbs{}
 	post := declare(contracts.Leaf(mustName(t, "post"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 		verbs.posts.Add(1)

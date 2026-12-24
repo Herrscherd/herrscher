@@ -26,7 +26,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountTestFamily(t, reg, "session", sessionListLeaf(t))
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
+	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow)
 	h.runtime = layout
 	h.teardownGrace = time.Hour
 	settling := make(chan struct{})

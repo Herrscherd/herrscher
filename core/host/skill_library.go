@@ -50,7 +50,7 @@ func skillActorOf(ctx context.Context, store *state.State) state.Actor {
 	return actor
 }
 
-func skillWriterOf(messages *hostMessages, ctx context.Context, store *state.State) (state.Actor, error) {
+func skillWriterOf(ctx context.Context, messages *hostMessages, store *state.State) (state.Actor, error) {
 	actor, err := actorOfPrincipal(store, principalOf(ctx))
 	if err != nil {
 		return state.Actor{}, wrapHost(messages, err, msgSkillLibNoPerson, nil)
@@ -130,9 +130,9 @@ func skillLibraryError(messages *hostMessages, name string, version int, err err
 	case errors.Is(err, skilllibrary.ErrInvalidOwner):
 		return wrapHost(messages, err, msgSkillLibOwnerInvalid, nil)
 	case errors.As(err, &limit):
-		return wrapHost(messages, err, msgSkillLibLimit, map[string]any{detailParam: err.Error()})
+		return wrapHost(messages, err, msgSkillLibLimit, nil)
 	case errors.Is(err, skills.ErrRefused), errors.Is(err, skilllibrary.ErrSymlink), errors.Is(err, skilllibrary.ErrNotRegular), errors.Is(err, skilllibrary.ErrNoSkillFile):
-		return wrapHost(messages, err, msgSkillLibRefused, map[string]any{nameParam: name, detailParam: err.Error()})
+		return wrapHost(messages, err, msgSkillLibRefused, map[string]any{nameParam: name})
 	}
 	return err
 }
@@ -154,7 +154,10 @@ func skillNameOf(messages *hostMessages, in contracts.Input) (string, error) {
 }
 
 func skillSourceLabel(source skilllibrary.Source) string {
-	word, _ := source.MarshalText()
+	word, err := source.MarshalText()
+	if err != nil {
+		return ""
+	}
 	return string(word)
 }
 
@@ -167,22 +170,27 @@ func skillOwnerLabel(store *state.State, owner skilllibrary.Owner) string {
 		return "project:" + owner.ID()
 	case skilllibrary.OwnerOrg:
 		return skillOwnerOrgWord + owner.ID()
+	case skilllibrary.OwnerPerson:
+		return "person:" + owner.ID()
 	}
-	return "person:" + owner.ID()
+	return ""
 }
 
 func corruptSkillNames(err error) []string {
-	switch joined := err.(type) {
-	case nil:
+	if err == nil {
 		return nil
-	case interface{ Unwrap() []error }:
+	}
+	var joined interface{ Unwrap() []error }
+	if errors.As(err, &joined) {
 		var names []string
 		for _, child := range joined.Unwrap() {
 			names = append(names, corruptSkillNames(child)...)
 		}
 		return names
-	case *skilllibrary.CorruptError:
-		return []string{joined.Skill}
+	}
+	var corrupt *skilllibrary.CorruptError
+	if errors.As(err, &corrupt) {
+		return []string{corrupt.Skill}
 	}
 	return nil
 }
@@ -236,7 +244,8 @@ func skillsTextWithLibrary(cliMessages *clitext.Messages, lang i18n.Language, hi
 			lines = append(lines, text)
 		}
 	}
-	for _, row := range library.rows {
+	for index := range library.rows {
+		row := &library.rows[index]
 		lines = append(lines, replyText(cliMessages, lang).Text(clitext.HostSkillLibListRow, clitext.Params{clitext.ParamName: row.Name, clitext.ParamOwner: row.Owner, clitext.ParamSource: row.Source, clitext.ParamVersion: row.Version}))
 	}
 	for _, name := range library.unreadable {

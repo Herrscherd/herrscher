@@ -27,7 +27,7 @@ func Open(dir string, now func() time.Time) *Library {
 	return &Library{dir: dir, now: now}
 }
 
-// List returns the skills that can be read, sorted by name, and joins a CorruptError for each record that cannot be read. It returns nothing when the library directory does not exist yet.
+// List returns the readable skills sorted by name, and joins a CorruptError for each unreadable record.
 func (l *Library) List() ([]Skill, error) {
 	var found []Skill
 	var recordErrs []error
@@ -82,7 +82,7 @@ func (l *Library) Get(name string) (Skill, error) {
 	return rec.skill(), nil
 }
 
-// Permit decides whether a write may go on, given the skill as the record holds it under the library lock. A nil Permit allows every write.
+// Permit decides whether a write may go on, given the skill as the record holds it under the library lock.
 type Permit func(current Skill) error
 
 func (p Permit) allow(current Skill) error {
@@ -98,7 +98,7 @@ type outcome struct {
 	notices []skills.Finding
 }
 
-// Create adds a skill whose first version is content, written by author, and fails with ErrSkillExists when the name is taken. It returns the advisory findings of the content.
+// Create adds a skill whose first version is content, and fails with ErrSkillExists when the name is taken.
 func (l *Library) Create(ctx context.Context, spec Spec, author Author, content fs.FS, note string) (Skill, []skills.Finding, error) {
 	if err := spec.check(); err != nil {
 		return Skill{}, nil, err
@@ -141,7 +141,7 @@ func (l *Library) createChange(ctx context.Context, spec Spec, author Author, co
 	}
 }
 
-// AddVersion appends content as the next version of the skill. It refuses a skill that is not at version expected, returns ErrSameContent when content equals the current version, and asks permit before it writes. It returns the advisory findings of the content.
+// AddVersion appends content as the next version of the skill, and refuses a skill that is not at version expected.
 func (l *Library) AddVersion(ctx context.Context, name string, expected int, author Author, content fs.FS, note string, permit Permit) (Version, []skills.Finding, error) {
 	if err := checkName(name); err != nil {
 		return Version{}, nil, err
@@ -162,8 +162,8 @@ func (l *Library) addChange(ctx context.Context, name string, expected int, auth
 		if err != nil {
 			return err
 		}
-		if err := permit.allow(rec.skill()); err != nil {
-			return err
+		if refusal := permit.allow(rec.skill()); refusal != nil {
+			return refusal
 		}
 		if rec.Source == SourcePlugin {
 			return fmt.Errorf("%s: %w", name, ErrReadOnly)
@@ -189,7 +189,7 @@ func (l *Library) addChange(ctx context.Context, name string, expected int, auth
 	}
 }
 
-// Revert makes a new current version whose content is version number version, and records that number as its origin. It follows the same refusals as AddVersion, and refuses a stored version whose content no longer matches the digest its record holds.
+// Revert makes a new current version holding the content of version number version.
 func (l *Library) Revert(ctx context.Context, name string, version, expected int, author Author, note string, permit Permit) (Version, []skills.Finding, error) {
 	if err := checkName(name); err != nil {
 		return Version{}, nil, err
@@ -210,8 +210,8 @@ func (l *Library) revertChange(ctx context.Context, name string, version, expect
 		if err != nil {
 			return err
 		}
-		if err := permit.allow(rec.skill()); err != nil {
-			return err
+		if refusal := permit.allow(rec.skill()); refusal != nil {
+			return refusal
 		}
 		origin, err := revertOrigin(rec, name, version, expected)
 		if err != nil {
@@ -229,7 +229,7 @@ func (l *Library) revertChange(ctx context.Context, name string, version, expect
 	}
 }
 
-// ChangeOwner gives the skill to owner without making a version. It asks permit before it writes, and refuses a skill of source plugin.
+// ChangeOwner gives the skill to owner without making a version.
 func (l *Library) ChangeOwner(ctx context.Context, name string, owner Owner, permit Permit) (Skill, error) {
 	if err := checkName(name); err != nil {
 		return Skill{}, err
@@ -250,8 +250,8 @@ func (l *Library) ownerChange(name string, owner Owner, permit Permit, out *outc
 		if err != nil {
 			return err
 		}
-		if err := permit.allow(rec.skill()); err != nil {
-			return err
+		if refusal := permit.allow(rec.skill()); refusal != nil {
+			return refusal
 		}
 		if rec.Source == SourcePlugin {
 			return fmt.Errorf("%s: %w", name, ErrReadOnly)

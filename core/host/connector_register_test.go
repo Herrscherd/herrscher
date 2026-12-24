@@ -27,7 +27,7 @@ func TestARegisteredConnectorFamilyTakesItsKeysFromItsCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Index().Check(nil, texts); err != nil {
+	if err := reg.Index().Check(texts); err != nil {
 		t.Errorf("Check refuses a registered connector family whose keys live in its catalog: %v", err)
 	}
 }

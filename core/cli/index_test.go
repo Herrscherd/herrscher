@@ -81,44 +81,9 @@ func TestIndexKeepsTheNamedSessionWhenARequiredParamIsMissing(t *testing.T) {
 	}
 }
 
-func TestCheckRefusesAPathBothMountedAndListed(t *testing.T) {
-	reg := mountedSessionList(t)
-	err := reg.Index().Check([][]string{{"session", "list"}}, loadHostTexts(t))
-	if !errors.Is(err, errDuplicateCommand) {
-		t.Fatalf("Check = %v, want errDuplicateCommand", err)
-	}
-}
-
-func TestCheckAllowsAPluginPathListedForAuthz(t *testing.T) {
-	reg := NewRegistry(clitext.NewMessages())
-	memory, err := contracts.ParseName("memory")
-	if err != nil {
-		t.Fatal(err)
-	}
-	restore, err := contracts.ParseName("restore")
-	if err != nil {
-		t.Fatal(err)
-	}
-	family := contracts.Family(memory, contracts.RoleOperator, contracts.Leaf(restore, contracts.EffectWrite, noopHandler).Help(clitext.CmdHelpHealthDeep).Access(contracts.ResourceFolder))
-	if err := reg.tree.Insert(contracts.PluginRoot(), family); err != nil {
-		t.Fatalf("insert: %v", err)
-	}
-	if err := reg.Index().Check([][]string{{"memory", "restore"}}, loadHostTexts(t)); err != nil {
-		t.Fatalf("Check refused a plugin path listed for authz: %v", err)
-	}
-}
-
-func TestCheckRefusesAPathUnderAListedFamily(t *testing.T) {
-	reg := mountedSessionList(t)
-	err := reg.Index().Check([][]string{{"session"}}, loadHostTexts(t))
-	if !errors.Is(err, errDuplicateCommand) {
-		t.Fatalf("Check = %v, want errDuplicateCommand for a listed family", err)
-	}
-}
-
 func TestCheckAcceptsDisjointPaths(t *testing.T) {
 	reg := mountedSessionList(t)
-	if err := reg.Index().Check([][]string{{"session", "send"}}, loadHostTexts(t)); err != nil {
+	if err := reg.Index().Check(loadHostTexts(t)); err != nil {
 		t.Fatalf("Check = %v, want nil", err)
 	}
 }
@@ -241,7 +206,7 @@ func mountedLeafWithKeys(t *testing.T, family, name, param string) *Registry {
 
 func TestCheckAcceptsAMountedLeafWhoseKeysHaveTheirText(t *testing.T) {
 	reg := mountedLeafWithKeys(t, "mcp", "list", clitext.CmdParamMCPName)
-	if err := reg.Index().Check(nil, loadHostTexts(t)); err != nil {
+	if err := reg.Index().Check(loadHostTexts(t)); err != nil {
 		t.Fatalf("Check = %v, want nil", err)
 	}
 }
@@ -250,21 +215,21 @@ func TestCheckRefusesAMountedLeafWhoseKeyHasNoTextInALanguage(t *testing.T) {
 	reg := mountedLeafWithKeys(t, "mcp", "list", clitext.CmdParamMCPName)
 	texts := loadHostTexts(t)
 	delete(texts[i18n.French], string(clitext.CommandHelpKey([]string{"mcp", "list"})))
-	if err := reg.Index().Check(nil, texts); !errors.Is(err, errUntextKey) {
+	if err := reg.Index().Check(texts); !errors.Is(err, errUntextKey) {
 		t.Fatalf("Check = %v, want errUntextKey for a derived key without its French text", err)
 	}
 }
 
 func TestCheckRefusesAMountedLeafWhosePathHasNoText(t *testing.T) {
 	reg := mountedLeafWithKeys(t, "probe", "read", clitext.CmdParamMCPName)
-	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, errUntextKey) {
+	if err := reg.Index().Check(loadHostTexts(t)); !errors.Is(err, errUntextKey) {
 		t.Fatalf("Check = %v, want errUntextKey for the key derived from probe read", err)
 	}
 }
 
 func TestCheckRefusesAMountedParamWhoseKeyIsNotDeclared(t *testing.T) {
 	reg := mountedLeafWithKeys(t, "mcp", "list", "cli.help.param.probe.name")
-	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
+	if err := reg.Index().Check(loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
 	}
 }
@@ -283,7 +248,7 @@ func TestCheckRefusesAMountedLeafWhoseRefusalKeyIsNotDeclared(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), contracts.Family(mcp, contracts.RoleOperator, leaf)); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Index().Check(nil, loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
+	if err := reg.Index().Check(loadHostTexts(t)); !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("Check = %v, want ErrUndeclaredKey", err)
 	}
 }
@@ -311,8 +276,8 @@ func TestVerbsReadAccessAndContributedOfAMountedLeaf(t *testing.T) {
 	if leaf == nil {
 		t.Fatal("Verbs lacks the mounted leaf probe write")
 	}
-	if leaf.Access == nil || leaf.Access.Resource != contracts.ResourceConnection || leaf.Access.Level != contracts.EffectWrite.Level() {
-		t.Fatalf("Verb.Access = %+v, want the connection resource at the write level of the mounted leaf", leaf.Access)
+	if leaf.Rule.Level != contracts.EffectWrite.Level() || leaf.Rule.Role != contracts.RoleOperator {
+		t.Fatalf("Verb.Rule = %+v, want the operator role at the write level of the mounted leaf", leaf.Rule)
 	}
 	if !leaf.Contributed {
 		t.Fatal("Verb.Contributed = false for a leaf under the plugin root, want true")

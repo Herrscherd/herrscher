@@ -18,7 +18,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -282,11 +281,10 @@ func TestUIPrefsRefusalNeverCarriesTheProfile(t *testing.T) {
 }
 
 func TestUIPrefsFlagsAreDeclaredOnTheirVerbs(t *testing.T) {
-	cmds := uiTestMounted(t, cli.NewRegistry(clitext.NewMessages()), t.TempDir(), nil)
 	params := make(map[string][]string)
-	for _, cmd := range cmds {
-		for _, param := range cmd.Params {
-			params[strings.Join(cmd.Path, " ")] = append(params[strings.Join(cmd.Path, " ")], param.Name)
+	for path, leaf := range uiTestVerbs(t, t.TempDir(), nil) {
+		for _, param := range leaf.Params {
+			params[path] = append(params[path], param.Name)
 		}
 	}
 	if !slices.Contains(params["ui prefs get"], uiRevisionParam) {

@@ -49,12 +49,8 @@ func (s Service) Free(ctx context.Context, name contracts.ConnectorName) error {
 	if err := s.catalog.Ensure(); err != nil {
 		return err
 	}
-	_, findErr := s.catalog.Find(name.String())
-	if findErr == nil {
-		return &ExistsError{Family: s.catalog.family}
-	}
-	if _, missing := errors.AsType[*NotFoundError](findErr); !missing {
-		return findErr
+	if err := s.unlisted(name); err != nil {
+		return err
 	}
 	held, err := s.connector.Holds(ctx, s.catalog.dir, name)
 	if err != nil {
@@ -62,6 +58,17 @@ func (s Service) Free(ctx context.Context, name contracts.ConnectorName) error {
 	}
 	if held {
 		return &ExistsError{Family: s.catalog.family, Kept: true}
+	}
+	return nil
+}
+
+func (s Service) unlisted(name contracts.ConnectorName) error {
+	_, err := s.catalog.Find(name.String())
+	if err == nil {
+		return &ExistsError{Family: s.catalog.family}
+	}
+	if _, missing := errors.AsType[*NotFoundError](err); !missing {
+		return err
 	}
 	return nil
 }

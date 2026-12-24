@@ -103,7 +103,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	box := connectorNameOf(t, "box")
 
 	written := false
-	err = ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), box, func(ConnectorTerminalWrite) error {
+	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), box, func(connectors.Commit) error {
 		written = true
 		return nil
 	})
@@ -125,7 +125,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	}
 
 	other := connectorNameOf(t, "other")
-	err = ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), other, func(ConnectorTerminalWrite) error { return nil })
+	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), other, func(connectors.Commit) error { return nil })
 	if err != nil {
 		t.Fatalf("a terminal add over a free identifier gave %v, want nil", err)
 	}
@@ -137,7 +137,7 @@ func TestTheTerminalWriteHoldsTheConnectionLockAcrossRecheckAndWrite(t *testing.
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")
-	err := ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), connectorNameOf(t, "box"), func(commit ConnectorTerminalWrite) error {
+	err := ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), connectorNameOf(t, "box"), func(commit connectors.Commit) error {
 		return commit(func() error {
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
@@ -174,7 +174,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	answered := make(chan struct{})
 	terminal := make(chan error, 1)
 	go func() {
-		terminal <- ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, connector, box, func(commit ConnectorTerminalWrite) error {
+		terminal <- ConnectorTerminal(clitext.NewMessages(), statePath, connector).Add(t.Context(), box, func(commit connectors.Commit) error {
 			close(prompting)
 			<-answered
 			return commit(func() error {
@@ -222,7 +222,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 	overlapped := make(chan bool, 1)
 	terminal := make(chan error, 1)
 	go func() {
-		terminal <- ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, connector, box, func(commit ConnectorTerminalWrite) error {
+		terminal <- ConnectorTerminal(clitext.NewMessages(), statePath, connector).Add(t.Context(), box, func(commit connectors.Commit) error {
 			return commit(func() error {
 				close(entered)
 				select {

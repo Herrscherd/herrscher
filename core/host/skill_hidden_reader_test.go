@@ -42,7 +42,7 @@ func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testi
 			t.Fatal(err)
 		}
 	}
-	if err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, true); err != nil {
+	if _, err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, true); err != nil {
 		t.Fatal(err)
 	}
 	sessionDir := t.TempDir()
@@ -73,7 +73,7 @@ func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testi
 		t.Fatalf("session without agent hidden = %v, want both hidden with no default set", hidden)
 	}
 
-	if err = st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, false); err != nil {
+	if _, err = st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, false); err != nil {
 		t.Fatal(err)
 	}
 	hidden, err = lead()

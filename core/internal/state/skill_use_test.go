@@ -8,7 +8,7 @@ import (
 )
 
 func seedSkillUse(s *State) error {
-	if err := s.SetSkillAgentUse("builder", SkillActivation{Name: "pdf-fill"}, true); err != nil {
+	if _, err := s.SetSkillAgentUse("builder", SkillActivation{Name: "pdf-fill"}, true); err != nil {
 		return err
 	}
 	return s.SetSkillDefaultUse(SkillActivation{Name: "web"}, true)
@@ -66,10 +66,10 @@ func TestSetSkillAgentUseReplacesTheConditionOfTheSameSkill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSkillAgentUse("builder", when, true); err != nil {
+	if _, err := s.SetSkillAgentUse("builder", when, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSkillAgentUse("builder", SkillActivation{Name: "pdf-fill"}, true); err != nil {
+	if _, err := s.SetSkillAgentUse("builder", SkillActivation{Name: "pdf-fill"}, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.SkillActivationsFor("builder", ""); !slices.Equal(got, []SkillActivation{{Name: "pdf-fill"}}) {
@@ -84,7 +84,7 @@ func TestSkillActivationsSurviveAReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = s.SetSkillAgentUse("builder", activation, true); err != nil {
+	if _, err = s.SetSkillAgentUse("builder", activation, true); err != nil {
 		t.Fatal(err)
 	}
 	reloaded, err := ReadState(path)
@@ -126,14 +126,16 @@ func TestSkillUseMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 			name: "SetSkillAgentUse",
 			seed: seedSkillUse,
 			mutate: func(s *State) error {
-				return s.SetSkillAgentUse("builder", SkillActivation{Name: "web"}, true)
+				_, err := s.SetSkillAgentUse("builder", SkillActivation{Name: "web"}, true)
+				return err
 			},
 		},
 		{
 			name: "SetSkillAgentUseRemove",
 			seed: seedSkillUse,
 			mutate: func(s *State) error {
-				return s.SetSkillAgentUse("builder", SkillActivation{Name: "pdf-fill"}, false)
+				_, err := s.SetSkillAgentUse("builder", SkillActivation{Name: "pdf-fill"}, false)
+				return err
 			},
 		},
 		{
@@ -144,4 +146,50 @@ func TestSkillUseMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 			},
 		},
 	})
+}
+
+func TestSkillAgentSetEmptiedByRemovalStaysEmptyAndDoesNotInherit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := NewState(path)
+	if err := seedSkillUse(s); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SetSkillAgentUse("reviewer", SkillActivation{Name: "web"}, true); err != nil {
+		t.Fatal(err)
+	}
+	addSessionForUse(t, s, Session{Name: "lead", Agent: "reviewer"})
+
+	emptied, err := s.SetSkillAgentUse("builder", SkillActivation{Name: "pdf-fill"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !emptied {
+		t.Fatal("removing the last skill of the builder set reported it as not emptied")
+	}
+	if got := s.SkillActivationsFor("builder", "lead"); len(got) != 0 {
+		t.Fatalf("builder with an emptied set activations = %v, want none, not the parent's", got)
+	}
+	reloaded, err := ReadState(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reloaded.SkillActivationsFor("builder", "lead"); len(got) != 0 {
+		t.Fatalf("reloaded builder activations = %v, want none, not the parent's", got)
+	}
+}
+
+func TestSetSkillAgentUseReportsAnEmptiedSetOnlyWhenNoSkillRemains(t *testing.T) {
+	s := NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := seedSkillUse(s); err != nil {
+		t.Fatal(err)
+	}
+	if emptied, err := s.SetSkillAgentUse("builder", SkillActivation{Name: "web"}, true); err != nil || emptied {
+		t.Fatalf("adding a skill = %v, %v; want not emptied", emptied, err)
+	}
+	if emptied, err := s.SetSkillAgentUse("builder", SkillActivation{Name: "pdf-fill"}, false); err != nil || emptied {
+		t.Fatalf("removing one of two skills = %v, %v; want the set still holding web, not emptied", emptied, err)
+	}
+	if emptied, err := s.SetSkillAgentUse("builder", SkillActivation{Name: "web"}, false); err != nil || !emptied {
+		t.Fatalf("removing the last skill = %v, %v; want emptied", emptied, err)
+	}
 }

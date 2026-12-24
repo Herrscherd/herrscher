@@ -69,11 +69,12 @@ func skillActivateLeaf(cliMessages *clitext.Messages, lang languageSource, store
 }
 
 type skillActivationReport struct {
-	Name      string `json:"name"`
-	Agent     string `json:"agent,omitempty"`
-	Default   bool   `json:"default"`
-	Condition string `json:"condition,omitempty"`
-	Active    bool   `json:"active"`
+	Name             string `json:"name"`
+	Agent            string `json:"agent,omitempty"`
+	Default          bool   `json:"default"`
+	Condition        string `json:"condition,omitempty"`
+	Active           bool   `json:"active"`
+	NoLongerInherits bool   `json:"no_longer_inherits"`
 }
 
 func (a skillActivator) run(_ context.Context, input contracts.Input) (contracts.Result, error) {
@@ -112,15 +113,16 @@ func (a skillActivator) activate(input contracts.Input) (skillActivationReport, 
 	if err != nil {
 		return skillActivationReport{}, a.fail(err, clitext.SkillErrCondition, clitext.Params{clitext.ParamWhen: when})
 	}
+	var emptied bool
 	if agentName != "" {
-		err = a.store.SetSkillAgentUse(agentName, activation, !off)
+		emptied, err = a.store.SetSkillAgentUse(agentName, activation, !off)
 	} else {
 		err = a.store.SetSkillDefaultUse(activation, !off)
 	}
 	if err != nil {
 		return skillActivationReport{}, err
 	}
-	return skillActivationReport{Name: activation.Name, Agent: agentName, Default: agentName == "", Condition: activation.Condition, Active: !off}, nil
+	return skillActivationReport{Name: activation.Name, Agent: agentName, Default: agentName == "", Condition: activation.Condition, Active: !off, NoLongerInherits: emptied}, nil
 }
 
 func (a skillActivator) inSet(agentName, name string) bool {
@@ -145,7 +147,7 @@ func (a skillActivator) checkLibrary(name string) error {
 }
 
 func (r skillActivationReport) text(messages *clitext.Messages, lang i18n.Language) (string, error) {
-	return messages.For(lang).Render(skillReplyKey(r.Agent != "", r.Condition != "", !r.Active), r.params())
+	return messages.For(lang).Render(r.key(), r.params())
 }
 
 func (r skillActivationReport) params() clitext.Params {
@@ -159,17 +161,20 @@ func (r skillActivationReport) params() clitext.Params {
 	return params
 }
 
-func skillReplyKey(scoped, conditioned, off bool) clitext.Key {
+func (r skillActivationReport) key() clitext.Key {
+	scoped := r.Agent != ""
 	switch {
-	case scoped && off:
+	case scoped && !r.Active && r.NoLongerInherits:
+		return clitext.SkillOffAgentEmpty
+	case scoped && !r.Active:
 		return clitext.SkillOffAgent
-	case scoped && conditioned:
+	case scoped && r.Condition != "":
 		return clitext.SkillOnAgentWhen
 	case scoped:
 		return clitext.SkillOnAgent
-	case off:
+	case !r.Active:
 		return clitext.SkillOffDefault
-	case conditioned:
+	case r.Condition != "":
 		return clitext.SkillOnDefaultWhen
 	default:
 		return clitext.SkillOnDefault

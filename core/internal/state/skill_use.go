@@ -53,18 +53,22 @@ func (s *State) skillUse() useSets[SkillActivation] {
 	return useSets[SkillActivation]{keyOf: skillKeyOf, agents: &s.SkillAgentUse, defaults: &s.SkillDefaultUse}
 }
 
-// SetSkillAgentUse adds activation to the set of agent agentName, replacing an earlier activation of the same skill, or removes the skill from that set.
-func (s *State) SetSkillAgentUse(agentName string, activation SkillActivation, use bool) error {
+// SetSkillAgentUse adds activation to the set of agent agentName, replacing an earlier activation of the same skill, or removes the skill from that set, and reports whether that set is then empty, so that the agent no longer inherits its parent's set.
+func (s *State) SetSkillAgentUse(agentName string, activation SkillActivation, use bool) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	activation, err := NewSkillActivation(activation.Name, activation.Condition)
 	if err != nil {
-		return err
+		return false, err
 	}
 	uses := s.skillUse()
 	previous := uses.capture()
 	uses.setAgent(agentName, activation, use)
-	return s.commitUseLocked(func() { uses.restore(previous) })
+	if err := s.commitUseLocked(func() { uses.restore(previous) }); err != nil {
+		return false, err
+	}
+	entries, declared := s.SkillAgentUse[agentName]
+	return declared && len(entries) == 0, nil
 }
 
 // SetSkillDefaultUse adds activation to the default set, which every session without an agent uses, replacing an earlier activation of the same skill, or removes the skill from it.

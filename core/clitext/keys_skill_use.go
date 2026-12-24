@@ -10,6 +10,7 @@ const (
 	SkillOnAgent         = "cli.skill.on.agent"
 	SkillOnAgentWhen     = "cli.skill.on.agent_when"
 	SkillOffAgent        = "cli.skill.off.agent"
+	SkillOffAgentEmpty   = "cli.skill.off.agent_empty"
 	SkillOnDefault       = "cli.skill.on.default"
 	SkillOnDefaultWhen   = "cli.skill.on.default_when"
 	SkillOffDefault      = "cli.skill.off.default"
@@ -33,6 +34,7 @@ func skillUseKeys() map[Key][]string {
 		SkillOnAgent:         {ParamName, ParamAgent},
 		SkillOnAgentWhen:     {ParamName, ParamAgent, ParamWhen},
 		SkillOffAgent:        {ParamName, ParamAgent},
+		SkillOffAgentEmpty:   {ParamName, ParamAgent},
 		SkillOnDefault:       {ParamName},
 		SkillOnDefaultWhen:   {ParamName, ParamWhen},
 		SkillOffDefault:      {ParamName},

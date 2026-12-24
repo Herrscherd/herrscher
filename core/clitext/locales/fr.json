@@ -15179,6 +15179,11 @@
     "other": "la compétence {{.Name}} est inactive pour l'agent {{.Agent}}"
   },
   {
+    "id": "cli.skill.off.agent_empty",
+    "description": "Reply of skill activate --agent --off when the agent's own set is left empty",
+    "other": "la compétence {{.Name}} est inactive pour l'agent {{.Agent}} ; cet agent a maintenant son propre ensemble, vide, et n'hérite plus de sa session parente"
+  },
+  {
     "id": "cli.skill.on.default",
     "description": "Reply of skill activate --default",
     "other": "la compétence {{.Name}} est active pour les sessions sans agent"

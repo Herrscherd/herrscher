@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -94,5 +95,97 @@ func TestSkillActivateReportsTheCleanedConditionItRecords(t *testing.T) {
 	}
 	if !strings.Contains(encoded, `"condition":"docs/b.md"`) || !strings.Contains(encoded, `"active":true`) {
 		t.Fatalf("json = %s, want the recorded condition and active true", encoded)
+	}
+}
+
+func skillActivateAgentState(t *testing.T) *state.State {
+	t.Helper()
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+	if _, err := agent.NewStore(DefaultAgentsRoot()).Create(agent.CreateSpec{Name: "writer"}); err != nil {
+		t.Fatal(err)
+	}
+	st := state.NewState(DefaultStatePath())
+	createHostLibrarySkill(t, skillLibraryRoot(st.Path()), "web")
+	createHostLibrarySkill(t, skillLibraryRoot(st.Path()), "pdf-fill")
+	return st
+}
+
+func skillActivateJSON(t *testing.T, reg *cli.Registry, argv ...string) string {
+	t.Helper()
+	res, err := reg.Dispatch(t.Context(), append([]string{"skill", "activate"}, append(argv, "--json")...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := cli.Render(clitext.NewMessages(), res, nil, true, i18n.English)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return encoded
+}
+
+func TestSkillActivateOffOnAnAgentWithoutSetSaysItNoLongerInherits(t *testing.T) {
+	st := skillActivateAgentState(t)
+	reg := skillActivateRegistry(t, st)
+
+	text, err := runSkillActivate(t, reg, "web", "--agent", "writer", "--off")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(text, "no longer inherits from its parent session") {
+		t.Fatalf("text = %q, want the notice that the agent now has its own empty set", text)
+	}
+	if encoded := skillActivateJSON(t, reg, "web", "--agent", "writer", "--off"); !strings.Contains(encoded, `"no_longer_inherits":true`) {
+		t.Fatalf("json = %s, want no_longer_inherits true", encoded)
+	}
+}
+
+func TestSkillActivateOffOfTheLastSkillSaysItNoLongerInherits(t *testing.T) {
+	st := skillActivateAgentState(t)
+	reg := skillActivateRegistry(t, st)
+	if _, err := runSkillActivate(t, reg, "web", "--agent", "writer"); err != nil {
+		t.Fatal(err)
+	}
+
+	text, err := runSkillActivate(t, reg, "web", "--agent", "writer", "--off")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(text, "no longer inherits from its parent session") {
+		t.Fatalf("text = %q, want the notice after the last skill is removed", text)
+	}
+}
+
+func TestSkillActivateOffKeepsSilenceWhileTheSetHoldsOtherSkills(t *testing.T) {
+	st := skillActivateAgentState(t)
+	reg := skillActivateRegistry(t, st)
+	if _, err := runSkillActivate(t, reg, "web", "--agent", "writer"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runSkillActivate(t, reg, "pdf-fill", "--agent", "writer"); err != nil {
+		t.Fatal(err)
+	}
+
+	text, err := runSkillActivate(t, reg, "web", "--agent", "writer", "--off")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text, "no longer inherits") || !strings.Contains(text, "skill web is inactive for agent writer") {
+		t.Fatalf("text = %q, want the plain inactive reply with no inheritance notice", text)
+	}
+	if encoded := skillActivateJSON(t, reg, "web", "--agent", "writer", "--off"); !strings.Contains(encoded, `"no_longer_inherits":false`) {
+		t.Fatalf("json = %s, want no_longer_inherits false", encoded)
+	}
+}
+
+func TestSkillActivateAgentWhenReplyNamesTheCondition(t *testing.T) {
+	st := skillActivateAgentState(t)
+	reg := skillActivateRegistry(t, st)
+
+	text, err := runSkillActivate(t, reg, "web", "--agent", "writer", "--when", "docs/b.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(text, "skill web is active for agent writer when docs/b.md exists") {
+		t.Fatalf("text = %q, want the conditioned agent reply", text)
 	}
 }

@@ -263,21 +263,25 @@ A skill of the library loads in a session only when the set of that session acti
 sets live in the state, next to the MCP sets:
 
 - one set per agent, changed with `skill activate <name> --agent <agent>`;
-- one default set, used by every session without an agent, changed with
-  `skill activate <name> --default`.
+- one default set, used by every session without an agent and without a parent session, changed
+  with `skill activate <name> --default`.
 
 `skill activate` takes exactly one scope, `--agent` or `--default`. `--off` removes the skill
 from that set instead of adding it. `--when <path>` makes the activation conditional (see below)
 and cannot be combined with `--off`. `--off` on a skill that is already in the set removes it without
 reading the library, so it works even when the skill has since been deleted or cannot be read.
 An unknown name that is not in the set is refused, and a malformed name gets its own refusal.
+When `--off` leaves the set of an agent empty, the reply says that the agent now has its own empty
+set and no longer inherits from its parent session. The empty set stays declared: the command does
+not remove it, so the agent keeps ignoring its parent until a skill is added to it again.
 Only the owner of the installation can run it, and it never runs inside a session.
 
 The set in force for a session follows these rules:
 
 - an agent that declares a set uses that set;
 - an agent that declares no set inherits the active set of its parent session, as MCP servers do;
-- a session without an agent uses the default set;
+- a session without an agent follows its parent session when it has one, as an agent without a set
+  does, and uses the default set only when it has no parent;
 - when none of these gives a set, no library skill is active in the session.
 
 The sets apply to the backends that the host serves through its own engine: every backend

@@ -323,6 +323,11 @@ func dispatchAndPrint(ctx context.Context, messages *clitext.Messages, reg verbD
 		dispatchErr = nil
 	}
 	out, err := cli.Render(messages, res, dispatchErr, reg.WantsJSON(argv), lang)
+	if partial := cli.PartialOutputOf(err); partial != "" {
+		if werr := writeCLIText(os.Stdout, partial); werr != nil {
+			return werr
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -384,16 +389,17 @@ func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher v
 	argv := append([]string{verbSession, "seed", argName, name}, cli.FlagArg("task", prompt)...)
 	argv = append(argv, "--timeout", promptTimeout.String())
 	res, err := dispatcher.Dispatch(ctx, argv)
+	wantsJSON := dispatcher.WantsJSON(argv)
 	if err != nil {
-		if partial := cli.PartialOutputOf(err); partial != "" {
+		_, failure := cli.Render(messages, res, err, wantsJSON, lang)
+		if partial := cli.PartialOutputOf(failure); partial != "" {
 			if werr := writeCLIText(stdout, partial); werr != nil {
 				return werr
 			}
 		}
-		localized := cli.Localize(messages, err, lang)
-		return renderCaused(messages, lang, localized, clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: name})
+		return renderCaused(messages, lang, failure, clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: name})
 	}
-	reply, err := cli.Render(messages, res, nil, dispatcher.WantsJSON(argv), lang)
+	reply, err := cli.Render(messages, res, nil, wantsJSON, lang)
 	if err != nil {
 		return err
 	}

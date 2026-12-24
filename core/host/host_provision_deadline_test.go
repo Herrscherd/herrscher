@@ -63,11 +63,14 @@ func TestAddVerbPastItsBoundNamesItsLimit(t *testing.T) {
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("add past its bound answered %v, want the deadline", err)
 	}
-	wrapped, ok := errors.AsType[*hostWrapError](err)
-	if !ok || string(wrapped.Key()) != string(msgProvisionDeadline) {
-		t.Fatalf("add past its bound answered %v, want the deadline message", err)
+	wrapped, ok := errors.AsType[phrasedHostError](err)
+	if !ok || string(wrapped.Key()) != string(msgAddDeadline) {
+		t.Fatalf("add past its bound answered %v, want the add deadline message", err)
 	}
 	if !strings.Contains(err.Error(), hostAddLimit.String()) {
 		t.Fatalf("deadline message %q does not name the bound %v", err.Error(), hostAddLimit)
+	}
+	if !strings.Contains(err.Error(), "reaching the host over ssh") {
+		t.Fatalf("deadline message %q does not name the step it stopped at", err.Error())
 	}
 }

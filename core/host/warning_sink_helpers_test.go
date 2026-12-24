@@ -85,6 +85,17 @@ func queuedWarnings(s *warningSink) int {
 	return ask(s, func() int { return len(s.queue) })
 }
 
+func stallOnBlockedLine(t *testing.T, sink *warningSink, writer *gatedWarnings) {
+	t.Helper()
+	confirm := sink.Enqueue([]byte("blocked\n"))
+	awaitGatedWrite(t, writer)
+	spent := make(chan struct{})
+	close(spent)
+	if err := confirm(spent); !errors.Is(err, errWarningLate) {
+		t.Fatalf("write returned %v, want errWarningLate", err)
+	}
+}
+
 func fillQueueBehindBlockedWrite(t *testing.T, sink *warningSink) {
 	t.Helper()
 	for i := range warningQueueLimit {

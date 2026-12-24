@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -322,7 +323,7 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	if seen.Fingerprint == confirmed.Fingerprint {
 		t.Fatal("the restarted host must present a new key for the test to mean anything")
 	}
-	host := state.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned}
+	host := fleet.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned}
 	run, err := runnerFor(clitext.NewMessages(), testLanguage(), io.Discard, noMultiplexingLayout(), runner.NewSSHVersion(), host)
 	if err != nil {
 		t.Fatal(err)
@@ -357,7 +358,7 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := state.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: bin, HostKey: server.fingerprintOnDisk(t), KnownHosts: pinned, BinSHA256: digest}
+	host := fleet.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: bin, HostKey: server.fingerprintOnDisk(t), KnownHosts: pinned, BinSHA256: digest}
 	p := productionPlacerWithLayout(t, host, layout)
 	slot, err := p.Ready(t.Context(), "build1")
 	if err != nil {

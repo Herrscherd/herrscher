@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
@@ -41,7 +42,7 @@ type moveWorld struct {
 	t        *testing.T
 	st       *state.State
 	placer   hostPlacer
-	host     state.Host
+	host     fleet.Host
 	local    string
 	restarts []string
 }
@@ -218,7 +219,7 @@ func TestE2EMovingASessionToTheHostAndBackKeepsItsWork(t *testing.T) {
 		t.Fatal("the conversation transcript must be on the host")
 	}
 
-	if _, err := w.move(state.LocalHost, identityWrap); err != nil {
+	if _, err := w.move(fleet.Local, identityWrap); err != nil {
 		t.Fatalf("move back: %v", err)
 	}
 	back, _ := w.st.FindSession(moveSessionName)

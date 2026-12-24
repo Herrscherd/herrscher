@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -33,13 +34,13 @@ func (blockingRunner) Describe() string { return "blocking" }
 
 func TestProvisionVerbStopsAtItsLimit(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@b1", HostKey: "key", KnownHosts: "known"}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: "build1", SSH: "me@b1", HostKey: "key", KnownHosts: "known"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetSource(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	open := func(*clitext.Messages, languageSource, io.Writer, RuntimeLayout, *runner.SSHVersion, state.Host) (hostRunner, error) {
+	open := func(*clitext.Messages, languageSource, io.Writer, RuntimeLayout, *runner.SSHVersion, fleet.Host) (hostRunner, error) {
 		return blockingRunner{}, nil
 	}
 	family := hostFamily{messages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}

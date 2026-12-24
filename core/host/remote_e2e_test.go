@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -128,7 +129,7 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 	removeE2EWorktree(ctx, t, wt, provisioned, repo, path)
 }
 
-func e2eHost(ctx context.Context, t *testing.T, target, workspace string) state.Host {
+func e2eHost(ctx context.Context, t *testing.T, target, workspace string) fleet.Host {
 	t.Helper()
 	key, err := runner.ScanHostKey(ctx, target, nil)
 	if err != nil {
@@ -138,10 +139,10 @@ func e2eHost(ctx context.Context, t *testing.T, target, workspace string) state.
 	if err := runner.PinHostKey(pinned, key); err != nil {
 		t.Fatal(err)
 	}
-	return state.Host{AllProjects: true, Name: "e2e", SSH: target, Workspace: workspace, HostKey: key.Fingerprint, KnownHosts: pinned}
+	return fleet.Host{AllProjects: true, Name: "e2e", SSH: target, Workspace: workspace, HostKey: key.Fingerprint, KnownHosts: pinned}
 }
 
-func provisionE2EHost(ctx context.Context, t *testing.T, st *state.State, target, src string) state.Host {
+func provisionE2EHost(ctx context.Context, t *testing.T, st *state.State, target, src string) fleet.Host {
 	t.Helper()
 	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
 	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
@@ -207,7 +208,7 @@ func createE2EWorktree(ctx context.Context, t *testing.T, wt manager.Worktrees, 
 	return path
 }
 
-func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *state.State, provisioned state.Host, path string) {
+func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *state.State, provisioned fleet.Host, path string) {
 	t.Helper()
 	a, err := agent.NewStore(t.TempDir()).Create(agent.CreateSpec{Name: "e2e", Soul: "# E2E\n"})
 	if err != nil {
@@ -238,7 +239,7 @@ func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *
 	}
 }
 
-func removeE2EWorktree(ctx context.Context, t *testing.T, wt manager.Worktrees, provisioned state.Host, repo, path string) {
+func removeE2EWorktree(ctx context.Context, t *testing.T, wt manager.Worktrees, provisioned fleet.Host, repo, path string) {
 	t.Helper()
 	if err := wt.RemoveAt(ctx, repo, path, true); err != nil {
 		t.Fatalf("remote worktree remove: %v", err)
@@ -531,7 +532,7 @@ func mustGit(t *testing.T, dir string, argv ...string) {
 	}
 }
 
-func runnerForTest(t *testing.T, h state.Host) hostRunner {
+func runnerForTest(t *testing.T, h fleet.Host) hostRunner {
 	t.Helper()
 	run, err := runnerFor(clitext.NewMessages(), testLanguage(), io.Discard, noMultiplexingLayout(), runner.NewSSHVersion(), h)
 	if err != nil {
@@ -584,7 +585,7 @@ func TestE2EEphemeralRunnerLeavesNoSocketBehind(t *testing.T) {
 	removeRemoteFileOnExit(t, target, other)
 	removeRemoteFileOnExit(t, target, orphan)
 
-	sup := e2eSupervisor(ctx, t, layout, instID, state.Host{Name: e2eHostName, SSH: target, Bin: bin, BinSHA256: digest})
+	sup := e2eSupervisor(ctx, t, layout, instID, fleet.Host{Name: e2eHostName, SSH: target, Bin: bin, BinSHA256: digest})
 	sup.Start(e2eSession(work, "true"))
 	t.Cleanup(func() { obs.LogCleanup(sup.Stop(e2eSessionName)) })
 	awaitRemote(t, "the run to end", func() bool { return remotePathPresent(ctx, t, bare, marker) })

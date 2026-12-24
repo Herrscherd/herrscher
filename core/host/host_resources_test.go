@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -33,7 +34,7 @@ func (resourcesRunner) Describe() string { return "fake" }
 
 func TestProbeRecordsTheCPUAndRAMOfAReachableHost(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
+	if err := st.AddHost(fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
 		t.Fatal(err)
 	}
 	host, _ := st.FindHost("build1")
@@ -49,7 +50,7 @@ func TestProbeRecordsTheCPUAndRAMOfAReachableHost(t *testing.T) {
 
 func TestHostListShowsTheCPUAndRAMOfAHost(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Cores: 4, MemoryBytes: 8 << 30}); err != nil {
+	if err := st.AddHost(fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Cores: 4, MemoryBytes: 8 << 30}); err != nil {
 		t.Fatal(err)
 	}
 	listed, err := snapshotHostListing(st).RenderText(clitext.NewMessages(), testLanguage()())
@@ -63,7 +64,7 @@ func TestHostListShowsTheCPUAndRAMOfAHost(t *testing.T) {
 
 func TestHostListSaysWhenTheCPUAndRAMWereNeverMeasured(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
+	if err := st.AddHost(fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
 		t.Fatal(err)
 	}
 	listed, err := snapshotHostListing(st).RenderText(clitext.NewMessages(), testLanguage()())
@@ -77,7 +78,7 @@ func TestHostListSaysWhenTheCPUAndRAMWereNeverMeasured(t *testing.T) {
 
 func TestHostListJSONCarriesTheCPUAndRAMOfAHost(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Cores: 4, MemoryBytes: 8 << 30}); err != nil {
+	if err := st.AddHost(fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Cores: 4, MemoryBytes: 8 << 30}); err != nil {
 		t.Fatal(err)
 	}
 	listedJSON, err := json.Marshal(snapshotHostListing(st))
@@ -109,7 +110,7 @@ func (unreadableResourcesRunner) Command(ctx context.Context, _ string, argv ...
 }
 
 func TestProbeWarnsWhenTheCPUAndRAMCannotBeRead(t *testing.T) {
-	host := state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}
+	host := fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}
 	probe := probeHost(t.Context(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, unreadableResourcesRunner{}, true, 0)
 	notes := strings.Join(probe.notes, "\n")
 	if !strings.Contains(notes, "the CPU and RAM could not be read") {
@@ -140,13 +141,13 @@ func (r outputRunner) Command(ctx context.Context, _ string, argv ...string) *ex
 func newBuild1(t *testing.T) *state.State {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
+	if err := st.AddHost(fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1"}); err != nil {
 		t.Fatal(err)
 	}
 	return st
 }
 
-func probeBuild1(t *testing.T, st *state.State, run hostRunner, reachable bool) state.Host {
+func probeBuild1(t *testing.T, st *state.State, run hostRunner, reachable bool) fleet.Host {
 	t.Helper()
 	host, _ := st.FindHost("build1")
 	probe := probeHost(t.Context(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, run, reachable, 0)

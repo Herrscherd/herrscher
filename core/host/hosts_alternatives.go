@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -37,7 +38,7 @@ func (p hostPlacer) offersFor(origin, project string) []PlacementOffer {
 	if project != "" && !isPlainHostName(project) {
 		return nil
 	}
-	offers := []PlacementOffer{{Name: state.LocalHost, Unlimited: true}}
+	offers := []PlacementOffer{{Name: fleet.Local, Unlimited: true}}
 	want := p.wantedVersion()
 	hosts := p.st.SnapshotHosts()
 	for i := range hosts {
@@ -56,7 +57,7 @@ func (p hostPlacer) wantedVersion() string {
 	return p.sourceVersion()
 }
 
-func (p hostPlacer) offerOf(host state.Host, origin, project, want string) (PlacementOffer, bool) {
+func (p hostPlacer) offerOf(host fleet.Host, origin, project, want string) (PlacementOffer, bool) {
 	if host.Name == origin || !isPlainHostName(host.Name) || host.Bin == "" || host.SSH == "" || host.KeyChanged != "" {
 		return PlacementOffer{}, false
 	}

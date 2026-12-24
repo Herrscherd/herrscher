@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
@@ -30,7 +31,7 @@ func TestASessionHostMustBeAHostOfItsProject(t *testing.T) {
 	must(t, st.AddProject(projects.Project{Name: "shop", Repos: []string{"api"}, Hosts: []string{"build1"}}))
 	shop, _ := st.FindProject("shop")
 	must(t, st.AddSessionInSlot(Session{Name: "alpha", Project: "shop", ProjectID: shop.ID, Repo: "api"}, nil))
-	if _, err := st.SessionProjectHost("alpha", LocalHost); !errors.Is(err, projects.ErrHostUnknown) {
+	if _, err := st.SessionProjectHost("alpha", fleet.Local); !errors.Is(err, projects.ErrHostUnknown) {
 		t.Fatalf("the local host must not be accepted by a project that lives on build1, got %v", err)
 	}
 	if host, err := st.SessionProjectHost("alpha", "build1"); err != nil || host != "build1" {

@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -129,7 +130,7 @@ func (h *Handler) requestedHost(input contracts.Input, agentName string) string 
 }
 
 func normalizeHost(hostName string) string {
-	if hostName == state.LocalHost {
+	if hostName == fleet.Local {
 		return ""
 	}
 	return hostName

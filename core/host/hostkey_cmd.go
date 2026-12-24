@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -62,8 +63,8 @@ func trustHost(ctx context.Context, messages *clitext.Messages, lang languageSou
 	return messages.Text(lang(), clitext.HostKeyTrusted, clitext.Params{clitext.ParamHost: name, clitext.ParamFingerprint: key.Fingerprint})
 }
 
-func pinKey(fingerprint, knownHosts string) func(*state.Host) error {
-	return func(host *state.Host) error {
+func pinKey(fingerprint, knownHosts string) func(*fleet.Host) error {
+	return func(host *fleet.Host) error {
 		host.HostKey, host.KnownHosts, host.KeyChanged = fingerprint, knownHosts, ""
 		return nil
 	}
@@ -80,7 +81,7 @@ func checkGivenKey(given string, key runner.HostKey) error {
 }
 
 func hostLookupError(store *state.State, name, verb string, err error) error {
-	if errors.Is(err, state.ErrUnknownHost) {
+	if errors.Is(err, fleet.ErrUnknown) {
 		return unknownHost(store, name, verb)
 	}
 	return err
@@ -94,7 +95,7 @@ func setHost(messages *clitext.Messages, lang languageSource, store *state.State
 	if !settingsRequested(input) {
 		return "", errSetNothing
 	}
-	if _, err := store.UpdateHost(name, func(host *state.Host) error { return applySettings(host, input) }); err != nil {
+	if _, err := store.UpdateHost(name, func(host *fleet.Host) error { return applySettings(host, input) }); err != nil {
 		return "", hostLookupError(store, name, "set", err)
 	}
 	return messages.Text(lang(), clitext.HostSetDone, clitext.Params{clitext.ParamHost: name})
@@ -117,7 +118,7 @@ func settingsRequested(input contracts.Input) bool {
 	return input.Bool(paramAllowAll)
 }
 
-func applySettings(host *state.Host, input contracts.Input) error {
+func applySettings(host *fleet.Host, input contracts.Input) error {
 	projects, hasProjects := input.Lookup(paramAllowProject)
 	allProjects := input.Bool(paramAllowAll)
 	if hasProjects && allProjects {
@@ -141,7 +142,7 @@ func applySettings(host *state.Host, input contracts.Input) error {
 		host.MaxSessions = limit
 	}
 	if raw, ok := input.Lookup(paramWhenFull); ok {
-		policy, err := state.ParseFullPolicy(strings.TrimSpace(raw))
+		policy, err := fleet.ParseFullPolicy(strings.TrimSpace(raw))
 		if err != nil {
 			return fieldRefusalError{field: paramWhenFull, value: raw, cause: err}
 		}
@@ -150,7 +151,7 @@ func applySettings(host *state.Host, input contracts.Input) error {
 	return applyEphemeral(host, input)
 }
 
-func applyEphemeral(host *state.Host, input contracts.Input) error {
+func applyEphemeral(host *fleet.Host, input contracts.Input) error {
 	if raw, ok := input.Lookup(paramEphemeral); ok {
 		flag, err := parseEphemeralFlag(raw)
 		if err != nil {
@@ -188,7 +189,7 @@ func parseEphemeralFlag(raw string) (bool, error) {
 	return false, fieldRefusalError{field: paramEphemeral, value: raw, cause: errEphemeralInvalid}
 }
 
-func applyHourlyPrice(host *state.Host, input contracts.Input) error {
+func applyHourlyPrice(host *fleet.Host, input contracts.Input) error {
 	amount, hasAmount := input.Lookup(paramHourlyPrice)
 	currency, hasCurrency := input.Lookup(paramCurrency)
 	amount, currency = strings.TrimSpace(amount), strings.TrimSpace(currency)
@@ -212,12 +213,12 @@ func applyHourlyPrice(host *state.Host, input contracts.Input) error {
 	return nil
 }
 
-func setHourlyPrice(host *state.Host, amount, currency string) error {
-	price, err := state.NewPrice(amount, currency)
+func setHourlyPrice(host *fleet.Host, amount, currency string) error {
+	price, err := fleet.NewPrice(amount, currency)
 	if err != nil {
 		field := paramHourlyPrice
 		value := amount
-		if errors.Is(err, state.ErrPriceCurrency) {
+		if errors.Is(err, fleet.ErrPriceCurrency) {
 			field, value = paramCurrency, currency
 		}
 		return fieldRefusalError{field: field, value: value, cause: err}
@@ -259,7 +260,7 @@ func projectsDeclared(input contracts.Input) bool {
 	return hasProjects || input.Bool(paramAllowAll)
 }
 
-func hostKeyStateKey(host state.Host) clitext.Key {
+func hostKeyStateKey(host fleet.Host) clitext.Key {
 	switch {
 	case host.KeyChanged != "":
 		return clitext.HostKeyStateBlocked
@@ -268,7 +269,7 @@ func hostKeyStateKey(host state.Host) clitext.Key {
 	}
 }
 
-func hostKeyLine(messages *clitext.Messages, lang i18n.Language, host state.Host, running int) string {
+func hostKeyLine(messages *clitext.Messages, lang i18n.Language, host fleet.Host, running int) string {
 	keyState, err := messages.Text(lang, hostKeyStateKey(host), nil)
 	if err != nil {
 		return err.Error()
@@ -288,7 +289,7 @@ func hostKeyLine(messages *clitext.Messages, lang i18n.Language, host state.Host
 	return text
 }
 
-func sessionsText(messages *clitext.Messages, lang i18n.Language, host state.Host, running int) (string, error) {
+func sessionsText(messages *clitext.Messages, lang i18n.Language, host fleet.Host, running int) (string, error) {
 	maxText := strconv.Itoa(host.MaxSessions)
 	if host.MaxSessions == 0 {
 		text, err := messages.Text(lang, clitext.HostSessionsUnlimited, nil)
@@ -308,7 +309,7 @@ func resourcesText(messages *clitext.Messages, lang i18n.Language, cores int, me
 	return textOrError(messages.Text(lang, clitext.HostResourcesLine, params))
 }
 
-func loadText(messages *clitext.Messages, lang i18n.Language, host state.Host) (string, error) {
+func loadText(messages *clitext.Messages, lang i18n.Language, host fleet.Host) (string, error) {
 	if host.Load == nil {
 		return messages.Text(lang, clitext.HostLoadUnknown, nil)
 	}

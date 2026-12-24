@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -40,7 +41,7 @@ func (r *replaceOnLoadRunner) swapHost() {
 	if !r.recreate {
 		return
 	}
-	if err := r.store.AddHost(state.Host{Name: r.name}); err != nil {
+	if err := r.store.AddHost(fleet.Host{Name: r.name}); err != nil {
 		r.t.Error(err)
 	}
 }
@@ -73,11 +74,11 @@ func runChangedHostCheck(t *testing.T, lang i18n.Language, recreate bool) {
 	t.Helper()
 	const name = "build1"
 	st := state.NewState(t.TempDir() + "/s.json")
-	if err := st.AddHost(state.Host{Name: name}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: name}); err != nil {
 		t.Fatal(err)
 	}
 	probe := &replaceOnLoadRunner{t: t, store: st, name: name, recreate: recreate}
-	open := func(*clitext.Messages, languageSource, io.Writer, RuntimeLayout, *runner.SSHVersion, state.Host) (hostRunner, error) {
+	open := func(*clitext.Messages, languageSource, io.Writer, RuntimeLayout, *runner.SSHVersion, fleet.Host) (hostRunner, error) {
 		return probe, nil
 	}
 	plan := checkPlan{open: open, rounds: checkRounds{version: checkTestRound, reach: checkTestRound, probe: checkTestRound}}
@@ -93,15 +94,15 @@ func runChangedHostCheck(t *testing.T, lang i18n.Language, recreate bool) {
 		}
 		return
 	}
-	if got, want := hostJSON(t, host), hostJSON(t, state.Host{Name: name}); got != want {
+	if got, want := hostJSON(t, host), hostJSON(t, fleet.Host{Name: name}); got != want {
 		t.Fatalf("probe wrote onto the host that replaced the probed one:\n got %s\nwant %s", got, want)
 	}
 }
 
 func requireReplacedAnswer(t *testing.T, lang i18n.Language, err error) {
 	t.Helper()
-	if !errors.Is(err, state.ErrHostReplaced) {
-		t.Fatalf("check of a host changed during its probe answered %v, want state.ErrHostReplaced", err)
+	if !errors.Is(err, fleet.ErrReplaced) {
+		t.Fatalf("check of a host changed during its probe answered %v, want fleet.ErrReplaced", err)
 	}
 	localized := LocalizeError(clitext.NewMessages(), lang, err).Error()
 	if want := renderedNote(t, lang, clitext.HostFaultHostReplaced, nil); !strings.Contains(localized, want) {
@@ -109,7 +110,7 @@ func requireReplacedAnswer(t *testing.T, lang i18n.Language, err error) {
 	}
 }
 
-func hostJSON(t *testing.T, host state.Host) string {
+func hostJSON(t *testing.T, host fleet.Host) string {
 	t.Helper()
 	data, err := json.Marshal(host)
 	if err != nil {

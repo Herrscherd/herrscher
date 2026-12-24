@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -107,17 +108,17 @@ func newHostPlacer(messages *clitext.Messages, lang languageSource, warn io.Writ
 	}
 }
 
-func (p hostPlacer) resolve(name string) (state.Host, *worktree.Remote, error) {
+func (p hostPlacer) resolve(name string) (fleet.Host, *worktree.Remote, error) {
 	host, ok := p.st.FindHost(name)
 	if !ok {
-		return state.Host{}, nil, unknownHost(p.st, name, "")
+		return fleet.Host{}, nil, unknownHost(p.st, name, "")
 	}
 	if host.Bin == "" {
-		return state.Host{}, nil, &hostNotProvisionedError{Name: name}
+		return fleet.Host{}, nil, &hostNotProvisionedError{Name: name}
 	}
 	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
 	if err != nil {
-		return state.Host{}, nil, err
+		return fleet.Host{}, nil, err
 	}
 	return host, p.newRemote(transport, host.Bin), nil
 }
@@ -127,7 +128,7 @@ func (p hostPlacer) Ready(ctx context.Context, name string) (*state.HostSlot, er
 		return state.NoHostSlot(), nil
 	}
 	host, _ := p.st.FindHost(name)
-	if host.WhenFull != state.FullWait {
+	if host.WhenFull != fleet.FullWait {
 		return p.admit(ctx, name)
 	}
 	return p.awaitRoom(ctx, name)
@@ -167,7 +168,7 @@ func withLastAttempt(cause, last error) error {
 }
 
 func retryableAdmission(err error) bool {
-	return errors.Is(err, errHostFull) || errors.Is(err, errHostUnreachable)
+	return errors.Is(err, fleet.ErrFull) || errors.Is(err, errHostUnreachable)
 }
 
 func (p hostPlacer) admitWithin(ctx context.Context, name string) (*state.HostSlot, error) {
@@ -201,13 +202,13 @@ func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, er
 		}
 	}
 	slot, err := p.st.ReserveHostSlot(name, host.MaxSessions)
-	if errors.Is(err, state.ErrHostFull) {
-		return nil, withDetail(errHostFull, fmt.Sprintf("host %q holds its %d sessions", name, host.MaxSessions))
+	if errors.Is(err, fleet.ErrFull) {
+		return nil, withDetail(fleet.ErrFull, fmt.Sprintf("host %q holds its %d sessions", name, host.MaxSessions))
 	}
 	return slot, err
 }
 
-func (p hostPlacer) verifyBinary(ctx context.Context, host state.Host, transport runner.SSH) error {
+func (p hostPlacer) verifyBinary(ctx context.Context, host fleet.Host, transport runner.SSH) error {
 	err := p.binaryVerifier(ctx, transport, host.Bin, host.BinSHA256)
 	if err == nil || !runner.IsTransportFailure(err) {
 		return err
@@ -375,7 +376,7 @@ func originOf(ctx context.Context, dir string) (string, error) {
 	return url, nil
 }
 
-func checkProject(host state.Host, project string) error {
+func checkProject(host fleet.Host, project string) error {
 	if host.AllProjects {
 		return nil
 	}

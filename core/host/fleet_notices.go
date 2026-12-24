@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -60,7 +61,7 @@ func (n *sessionNotices) fleet(notice contracts.Notice) {
 	n.emit("", contracts.Event{T: eventwire.EventNotice, Notice: &notice})
 }
 
-type hostReach func(ctx context.Context, host state.Host) bool
+type hostReach func(ctx context.Context, host fleet.Host) bool
 
 type hostMemory struct {
 	generation uint64
@@ -97,7 +98,7 @@ func (w *hostWatch) round(ctx context.Context) {
 	}
 }
 
-func (w *hostWatch) forgetAbsent(hosts []state.Host) {
+func (w *hostWatch) forgetAbsent(hosts []fleet.Host) {
 	listed := make(map[string]struct{}, len(hosts))
 	for index := range hosts {
 		listed[hosts[index].Name] = struct{}{}
@@ -111,7 +112,7 @@ func (w *hostWatch) forgetAbsent(hosts []state.Host) {
 	}
 }
 
-func (w *hostWatch) transition(name string, generation uint64, current *state.Host, reachable bool, measuredAt time.Time) bool {
+func (w *hostWatch) transition(name string, generation uint64, current *fleet.Host, reachable bool, measuredAt time.Time) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	memory := w.hosts[name]
@@ -123,7 +124,7 @@ func (w *hostWatch) transition(name string, generation uint64, current *state.Ho
 	return !reachable && seenUp
 }
 
-func (w *hostWatch) check(ctx context.Context, host *state.Host, generation uint64) {
+func (w *hostWatch) check(ctx context.Context, host *fleet.Host, generation uint64) {
 	started := time.Now()
 	probeCtx, cancel := context.WithTimeout(ctx, hostWatchReachLimit)
 	defer cancel()
@@ -132,12 +133,12 @@ func (w *hostWatch) check(ctx context.Context, host *state.Host, generation uint
 		return
 	}
 	var announce bool
-	_, err := w.store.UpdateHostAt(host.Name, generation, func(current *state.Host) error {
+	_, err := w.store.UpdateHostAt(host.Name, generation, func(current *fleet.Host) error {
 		announce = w.transition(host.Name, generation, current, reachable, started)
 		current.Reachable, current.ReachableAt = &reachable, &started
 		return nil
 	})
-	if errors.Is(err, state.ErrHostReplaced) || errors.Is(err, state.ErrUnknownHost) {
+	if errors.Is(err, fleet.ErrReplaced) || errors.Is(err, fleet.ErrUnknown) {
 		return
 	}
 	if err != nil {
@@ -152,12 +153,12 @@ func hostOfflineNotice(name string) contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", name)}}
 }
 
-func storeSaysUpSince(host *state.Host, since time.Time) bool {
+func storeSaysUpSince(host *fleet.Host, since time.Time) bool {
 	return host.Reachable != nil && *host.Reachable && host.ReachableAt != nil && host.ReachableAt.After(since)
 }
 
 func hostReachability(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion) hostReach {
-	return func(ctx context.Context, host state.Host) bool {
+	return func(ctx context.Context, host fleet.Host) bool {
 		run, err := runnerFor(messages, lang, warn, layout, sshVersion, host)
 		if err != nil {
 			return false

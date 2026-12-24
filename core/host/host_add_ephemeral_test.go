@@ -7,11 +7,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 )
 
 func TestApplySettingsDeclaresAnEphemeralHostWithItsPrice(t *testing.T) {
-	var host state.Host
+	var host fleet.Host
 	in := contracts.Input{Args: map[string]string{paramEphemeral: "true", paramHourlyPrice: "0.0104", paramCurrency: "EUR", paramStartAt: "2026-12-22T09:00:00Z"}}
 	if err := applySettings(&host, in); err != nil {
 		t.Fatal(err)
@@ -26,7 +26,7 @@ func TestApplySettingsDeclaresAnEphemeralHostWithItsPrice(t *testing.T) {
 }
 
 func TestApplySettingsRefusesAPriceOnAFixedHost(t *testing.T) {
-	var host state.Host
+	var host fleet.Host
 	err := applySettings(&host, contracts.Input{Args: map[string]string{paramHourlyPrice: "1.5", paramCurrency: "EUR"}})
 	if !errors.Is(err, errEphemeralNeeded) {
 		t.Fatalf("a price on a host that is not ephemeral must be refused, got %v", err)
@@ -34,7 +34,7 @@ func TestApplySettingsRefusesAPriceOnAFixedHost(t *testing.T) {
 }
 
 func TestApplySettingsRefusesAStartTimeOnAFixedHost(t *testing.T) {
-	var host state.Host
+	var host fleet.Host
 	err := applySettings(&host, contracts.Input{Args: map[string]string{paramStartAt: "2026-12-22T09:00:00Z"}})
 	if !errors.Is(err, errEphemeralNeeded) {
 		t.Fatalf("a start time on a host that is not ephemeral must be refused, got %v", err)
@@ -49,7 +49,7 @@ func TestApplySettingsRefusesAnInvalidPriceOrCurrency(t *testing.T) {
 		"currency alone":     {paramEphemeral: "true", paramCurrency: "EUR"},
 	}
 	for name, args := range cases {
-		var host state.Host
+		var host fleet.Host
 		if err := applySettings(&host, contracts.Input{Args: args}); err == nil {
 			t.Fatalf("%s must be refused", name)
 		}
@@ -62,7 +62,7 @@ func TestApplySettingsRefusesABadEphemeralFlagAndStartTime(t *testing.T) {
 		"time not RFC3339": {paramEphemeral: "true", paramStartAt: "22/12/2026 09h"},
 	}
 	for name, args := range cases {
-		var host state.Host
+		var host fleet.Host
 		if err := applySettings(&host, contracts.Input{Args: args}); err == nil {
 			t.Fatalf("%s must be refused", name)
 		}
@@ -70,7 +70,7 @@ func TestApplySettingsRefusesABadEphemeralFlagAndStartTime(t *testing.T) {
 }
 
 func TestApplySettingsEmptyAmountClearsThePrice(t *testing.T) {
-	host := state.Host{Ephemeral: true, HourlyPrice: &state.Price{Amount: "2", Currency: "EUR"}}
+	host := fleet.Host{Ephemeral: true, HourlyPrice: &fleet.Price{Amount: "2", Currency: "EUR"}}
 	if err := applySettings(&host, contracts.Input{Args: map[string]string{paramHourlyPrice: ""}}); err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestApplySettingsEmptyAmountClearsThePrice(t *testing.T) {
 }
 
 func TestApplySettingsCurrencyAloneKeepsTheAmount(t *testing.T) {
-	host := state.Host{Ephemeral: true, HourlyPrice: &state.Price{Amount: "2", Currency: "EUR"}}
+	host := fleet.Host{Ephemeral: true, HourlyPrice: &fleet.Price{Amount: "2", Currency: "EUR"}}
 	if err := applySettings(&host, contracts.Input{Args: map[string]string{paramCurrency: "USD"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestApplySettingsCurrencyAloneKeepsTheAmount(t *testing.T) {
 }
 
 func TestApplySettingsRefusesACurrencyWithoutAPrice(t *testing.T) {
-	host := state.Host{Ephemeral: true}
+	host := fleet.Host{Ephemeral: true}
 	err := applySettings(&host, contracts.Input{Args: map[string]string{paramCurrency: "EUR"}})
 	if !errors.Is(err, errCurrencyWithoutPrice) {
 		t.Fatalf("a currency on a host with no price must be refused, got %v", err)
@@ -98,7 +98,7 @@ func TestApplySettingsRefusesACurrencyWithoutAPrice(t *testing.T) {
 }
 
 func TestFieldRefusalNamesTheFieldInItsNotice(t *testing.T) {
-	err := applySettings(&state.Host{}, contracts.Input{Args: map[string]string{paramMaxSessions: "many"}})
+	err := applySettings(&fleet.Host{}, contracts.Input{Args: map[string]string{paramMaxSessions: "many"}})
 	var refusal interface{ Notice() contracts.Notice }
 	if !errors.As(err, &refusal) {
 		t.Fatalf("a refused field must carry a notice, got %v", err)
@@ -110,7 +110,7 @@ func TestFieldRefusalNamesTheFieldInItsNotice(t *testing.T) {
 }
 
 func TestAddOutcomeListsEachStepInOrder(t *testing.T) {
-	outcome := newAddOutcome(state.Host{Name: "build1", SSH: "me@build1"})
+	outcome := newAddOutcome(fleet.Host{Name: "build1", SSH: "me@build1"})
 	outcome.Pass(addStepValidate)
 	outcome.Pass(addStepReach)
 	outcome.Pass(addStepKey)
@@ -142,7 +142,7 @@ func TestAddOutcomeListsEachStepInOrder(t *testing.T) {
 
 func TestApplySettingsEmptyStartAtClearsIt(t *testing.T) {
 	startAt := time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)
-	host := state.Host{Ephemeral: true, StartAt: &startAt}
+	host := fleet.Host{Ephemeral: true, StartAt: &startAt}
 	if err := applySettings(&host, contracts.Input{Args: map[string]string{paramStartAt: ""}}); err != nil {
 		t.Fatal(err)
 	}

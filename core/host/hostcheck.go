@@ -9,9 +9,9 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func warnCatalog(out io.Writer, messages *clitext.Messages, lang languageSource, key clitext.Key, params clitext.Params) {
@@ -47,7 +47,7 @@ type hostReadings struct {
 	resourcesErr error
 }
 
-func probeHost(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sshVersion *runner.SSHVersion, host state.Host, run hostRunner, reachable bool, running int) hostProbe {
+func probeHost(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sshVersion *runner.SSHVersion, host fleet.Host, run hostRunner, reachable bool, running int) hostProbe {
 	probe := hostProbe{pinned: host.HostKey, reachable: reachable}
 	readings := readHost(ctx, sshVersion, host, run)
 	probe.checkHostKey(messages, lang, host, readings)
@@ -58,7 +58,7 @@ func probeHost(ctx context.Context, messages *clitext.Messages, lang i18n.Langua
 	return probe
 }
 
-func readHost(ctx context.Context, sshVersion *runner.SSHVersion, host state.Host, run hostRunner) hostReadings {
+func readHost(ctx context.Context, sshVersion *runner.SSHVersion, host fleet.Host, run hostRunner) hostReadings {
 	var readings hostReadings
 	together(
 		func() {
@@ -85,7 +85,7 @@ func readHost(ctx context.Context, sshVersion *runner.SSHVersion, host state.Hos
 	return readings
 }
 
-func (probe *hostProbe) checkHostKey(messages *clitext.Messages, lang i18n.Language, host state.Host, readings hostReadings) {
+func (probe *hostProbe) checkHostKey(messages *clitext.Messages, lang i18n.Language, host fleet.Host, readings hostReadings) {
 	if host.SSH == "" {
 		return
 	}
@@ -100,7 +100,7 @@ func (probe *hostProbe) checkHostKey(messages *clitext.Messages, lang i18n.Langu
 	}
 }
 
-func (probe *hostProbe) record(messages *clitext.Messages, lang i18n.Language, host state.Host, readings hostReadings) {
+func (probe *hostProbe) record(messages *clitext.Messages, lang i18n.Language, host fleet.Host, readings hostReadings) {
 	if host.Bin != "" {
 		probe.notes = append(probe.notes, binaryNotes(messages, lang, host, readings.digestOut, readings.digestErr)...)
 	}
@@ -116,7 +116,7 @@ func (probe *hostProbe) record(messages *clitext.Messages, lang i18n.Language, h
 	}
 }
 
-func (probe *hostProbe) addSessionNotes(messages *clitext.Messages, lang i18n.Language, host state.Host, running int) {
+func (probe *hostProbe) addSessionNotes(messages *clitext.Messages, lang i18n.Language, host fleet.Host, running int) {
 	view := host
 	view.Load = probe.load
 	if sessions, err := sessionsText(messages, lang, view, running); err == nil {
@@ -127,7 +127,7 @@ func (probe *hostProbe) addSessionNotes(messages *clitext.Messages, lang i18n.La
 	}
 }
 
-func (probe *hostProbe) apply(host *state.Host) error {
+func (probe *hostProbe) apply(host *fleet.Host) error {
 	if probe.scanned != "" && host.HostKey == probe.pinned && probe.scanned != host.HostKey {
 		host.KeyChanged = probe.scanned
 	}
@@ -151,7 +151,7 @@ func memoryUsedOf(res runner.Resources) *uint64 {
 	return &used
 }
 
-func binaryNotes(messages *clitext.Messages, lang i18n.Language, host state.Host, digestOut string, digestErr error) []string {
+func binaryNotes(messages *clitext.Messages, lang i18n.Language, host fleet.Host, digestOut string, digestErr error) []string {
 	if digestErr != nil {
 		return nil
 	}

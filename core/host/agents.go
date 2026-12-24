@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/agent/agentcmd"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -41,7 +42,7 @@ func mountAgents(ctx context.Context, reg *cli.Registry, host agentHost) error {
 }
 
 func (h agentHost) knowsHost(name string) bool {
-	if name == state.LocalHost {
+	if name == fleet.Local {
 		return true
 	}
 	_, known := h.store.FindHost(name)

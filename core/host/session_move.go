@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
@@ -211,7 +212,7 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	if destination == "" {
 		return "", errMoveNoHost
 	}
-	if destination == state.LocalHost {
+	if destination == fleet.Local {
 		destination = ""
 	}
 	sess, ok := d.store.FindSession(name)
@@ -274,7 +275,7 @@ func (d moveDeps) checkDestination(destination string, sess state.Session) error
 
 func destinationHostName(destination string) string {
 	if destination == "" {
-		return state.LocalHost
+		return fleet.Local
 	}
 	return destination
 }
@@ -365,7 +366,7 @@ func (d moveDeps) deferredReply(name, destination string) string {
 
 func hostLabel(destination string) string {
 	if destination == "" {
-		return state.LocalHost
+		return fleet.Local
 	}
 	return destination
 }

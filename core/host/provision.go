@@ -17,10 +17,10 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
 )
 
@@ -35,7 +35,7 @@ type hostRunner interface {
 	Describe() string
 }
 
-func runnerFor(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host state.Host) (hostRunner, error) {
+func runnerFor(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host fleet.Host) (hostRunner, error) {
 	if host.SSH == "" {
 		return runner.Local{}, nil
 	}
@@ -46,7 +46,7 @@ func runnerFor(messages *clitext.Messages, lang languageSource, warn io.Writer, 
 	return ssh, nil
 }
 
-func sshRunner(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host state.Host) (runner.SSH, error) {
+func sshRunner(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host fleet.Host) (runner.SSH, error) {
 	if err := runner.CheckTarget(host.SSH); err != nil {
 		return runner.SSH{}, err
 	}
@@ -139,7 +139,7 @@ type remoteTarget struct {
 	goos, goarch, home string
 }
 
-func probeRemoteTarget(ctx context.Context, run hostRunner, host state.Host) (remoteTarget, error) {
+func probeRemoteTarget(ctx context.Context, run hostRunner, host fleet.Host) (remoteTarget, error) {
 	unameOut, err := capture(ctx, run, "uname", "-sm")
 	if err != nil {
 		return remoteTarget{}, err
@@ -179,7 +179,7 @@ func copyStaged(ctx context.Context, run hostRunner, staged, incoming string) er
 	return nil
 }
 
-func installStaged(ctx context.Context, run hostRunner, host state.Host, staged, digest, binDir, bin string) error {
+func installStaged(ctx context.Context, run hostRunner, host fleet.Host, staged, digest, binDir, bin string) error {
 	sweepStaleIncoming(ctx, run, binDir)
 	incoming := binDir + "/" + incomingPrefix + "-" + rand.Text()
 	if err := moveIncoming(ctx, run, host, staged, digest, incoming, bin); err != nil {
@@ -188,7 +188,7 @@ func installStaged(ctx context.Context, run hostRunner, host state.Host, staged,
 	return nil
 }
 
-func moveIncoming(ctx context.Context, run hostRunner, host state.Host, staged, digest, incoming, bin string) error {
+func moveIncoming(ctx context.Context, run hostRunner, host fleet.Host, staged, digest, incoming, bin string) error {
 	if err := copyStaged(ctx, run, staged, incoming); err != nil {
 		return err
 	}
@@ -216,7 +216,7 @@ func sweepStaleIncoming(ctx context.Context, run hostRunner, binDir string) {
 	obs.LogCleanup(err)
 }
 
-func provisionHost(ctx context.Context, messages *clitext.Messages, lang languageSource, run hostRunner, host state.Host, src string) (state.Host, error) {
+func provisionHost(ctx context.Context, messages *clitext.Messages, lang languageSource, run hostRunner, host fleet.Host, src string) (fleet.Host, error) {
 	if src == "" {
 		return host, &noSourceCheckoutError{Host: host.Name}
 	}
@@ -324,7 +324,7 @@ func (n checkNotes) caused(key clitext.Key, cause error) string {
 	return n.text(key, nil) + n.messages.CauseDetail(n.lang, cause)
 }
 
-func checkHost(ctx context.Context, run hostRunner, host state.Host, wantVersion string, notes checkNotes) hostReport {
+func checkHost(ctx context.Context, run hostRunner, host fleet.Host, wantVersion string, notes checkNotes) hostReport {
 	rep := hostReport{Host: host.Name, SSH: host.SSH}
 	if _, err := capture(ctx, run, valueTrue); err != nil {
 		rep.Notes = append(rep.Notes, notes.caused(clitext.HostFaultUnreachable, err))
@@ -370,7 +370,7 @@ func (step checkStep) flag() *bool {
 	return flagOf(step.ok)
 }
 
-func checkBinary(ctx context.Context, run hostRunner, host state.Host, wantVersion string, notes checkNotes) binaryCheck {
+func checkBinary(ctx context.Context, run hostRunner, host fleet.Host, wantVersion string, notes checkNotes) binaryCheck {
 	if host.Bin == "" {
 		return binaryCheck{notes: []string{notes.text(clitext.HostCheckNoProvision, clitext.Params{clitext.ParamHost: host.Name})}}
 	}
@@ -389,7 +389,7 @@ func checkBinary(ctx context.Context, run hostRunner, host state.Host, wantVersi
 	return check
 }
 
-func checkWorkspace(ctx context.Context, run hostRunner, host state.Host, notes checkNotes) checkStep {
+func checkWorkspace(ctx context.Context, run hostRunner, host fleet.Host, notes checkNotes) checkStep {
 	if host.Workspace == "" {
 		return checkStep{notes: []string{notes.text(clitext.HostCheckNoWorkspace, nil)}}
 	}

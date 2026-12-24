@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -66,7 +67,7 @@ func TestHostListNamesLocalEvenWithNoRecords(t *testing.T) {
 
 func TestHostCheckOnAnUnknownHostNamesWhatExists(t *testing.T) {
 	reg, st := hostRegistry(t)
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}); err != nil {
+	if err := st.AddHost(fleet.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := runHostVerb(t, reg, "check", map[string]string{"name": "ghost"})
@@ -77,7 +78,7 @@ func TestHostCheckOnAnUnknownHostNamesWhatExists(t *testing.T) {
 
 func TestHostRmRefusesAHostThatCarriesSessions(t *testing.T) {
 	reg, st := hostRegistry(t)
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work"}); err != nil {
+	if err := st.AddHost(fleet.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Host: "build1"}, nil); err != nil {
@@ -97,7 +98,7 @@ func TestHostRmRefusesAHostThatCarriesSessions(t *testing.T) {
 
 func TestHostRmDropsAFreeHost(t *testing.T) {
 	reg, st := hostRegistry(t)
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}); err != nil {
+	if err := st.AddHost(fleet.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runHostVerb(t, reg, "rm", map[string]string{"name": "build1"}); err != nil {
@@ -110,7 +111,7 @@ func TestHostRmDropsAFreeHost(t *testing.T) {
 
 func TestHostRmWithNoNameTargetsTheOnlyHostAndIgnoresLocalSessions(t *testing.T) {
 	reg, st := hostRegistry(t)
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}); err != nil {
+	if err := st.AddHost(fleet.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "here", ChannelID: "c1"}, nil); err != nil {
@@ -126,7 +127,7 @@ func TestHostRmWithNoNameTargetsTheOnlyHostAndIgnoresLocalSessions(t *testing.T)
 
 func TestHostRmIgnoresLocalSessions(t *testing.T) {
 	reg, st := hostRegistry(t)
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}); err != nil {
+	if err := st.AddHost(fleet.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "here", ChannelID: "c1"}, nil); err != nil {
@@ -139,7 +140,7 @@ func TestHostRmIgnoresLocalSessions(t *testing.T) {
 
 func TestHostAddRefusesADuplicateNameBeforeAnyRemoteCall(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: "me@first", Workspace: "/srv/work"}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: "build1", SSH: "me@first", Workspace: "/srv/work"}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -154,7 +155,7 @@ func TestHostAddRefusesADuplicateNameBeforeAnyRemoteCall(t *testing.T) {
 
 func TestCheckNewHostRefusesAnSSHTargetStartingWithADash(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	err := checkNewHost(st, state.Host{Name: "build1", SSH: "-oProxyCommand=x", Workspace: "/srv/work"})
+	err := checkNewHost(st, fleet.Host{Name: "build1", SSH: "-oProxyCommand=x", Workspace: "/srv/work"})
 	var refusal fieldRefusalError
 	if !errors.As(err, &refusal) || !errors.Is(err, errSSHTargetDash) {
 		t.Fatalf("a dash target must be refused as a field value, got %v", err)

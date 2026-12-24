@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 )
 
 const installDigest = "aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44"
@@ -140,7 +140,7 @@ func TestInstallStagedKeepsGoingWhenTheSweepFails(t *testing.T) {
 }
 
 func installStagedBinary(ctx context.Context, run *installFake) error {
-	return installStaged(ctx, run, state.Host{Name: "build1"}, stagedBinaryPath, installDigest, installBinDir, installBin)
+	return installStaged(ctx, run, fleet.Host{Name: "build1"}, stagedBinaryPath, installDigest, installBinDir, installBin)
 }
 
 func onlyCopyDestination(t *testing.T, run *installFake) string {

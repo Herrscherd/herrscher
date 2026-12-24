@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -200,7 +201,7 @@ func (h *offlineHarness) finishOverlap(step offlineStep, started time.Time) {
 	h.recordManualCheck(*step.overlap, started)
 }
 
-func (h *offlineHarness) reach(context.Context, state.Host) bool {
+func (h *offlineHarness) reach(context.Context, fleet.Host) bool {
 	h.runProbeChange()
 	return h.answer.Load()
 }
@@ -225,7 +226,7 @@ func (h *offlineHarness) runProbeChange() {
 		_, err = h.store.RemoveHost("alpha")
 		if err == nil {
 			now := time.Now()
-			err = h.store.AddHost(state.Host{Name: "alpha", Reachable: reading(true), ReachableAt: &now})
+			err = h.store.AddHost(fleet.Host{Name: "alpha", Reachable: reading(true), ReachableAt: &now})
 		}
 	}
 	if err != nil {
@@ -234,7 +235,7 @@ func (h *offlineHarness) runProbeChange() {
 }
 
 func (h *offlineHarness) addHost() {
-	if err := h.store.AddHost(state.Host{Name: "alpha"}); err != nil {
+	if err := h.store.AddHost(fleet.Host{Name: "alpha"}); err != nil {
 		h.t.Fatal(err)
 	}
 }
@@ -281,9 +282,9 @@ func requireSavesRefused(t *testing.T, dir string) {
 func TestHostWatchForgetsAHostOnceItIsRemoved(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	notices, _ := recordedNotices()
-	watch := newHostWatch(store, func(context.Context, state.Host) bool { return true }, notices)
+	watch := newHostWatch(store, func(context.Context, fleet.Host) bool { return true }, notices)
 	for _, name := range []string{"alpha", "beta"} {
-		if err := store.AddHost(state.Host{Name: name}); err != nil {
+		if err := store.AddHost(fleet.Host{Name: name}); err != nil {
 			t.Fatal(err)
 		}
 	}

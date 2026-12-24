@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -146,7 +147,7 @@ func (h *Handler) checkHostProject(hostName string, input contracts.Input) error
 
 func (h *Handler) checkProjectOn(hostName, project string) error {
 	if hostName == "" {
-		_, err := h.st.ProjectHostFor(project, state.LocalHost)
+		_, err := h.st.ProjectHostFor(project, fleet.Local)
 		return h.projectFault(project, err)
 	}
 	if h.hs == nil {

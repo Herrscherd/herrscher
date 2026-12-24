@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -33,7 +34,7 @@ const (
 	e2eFirstTurn       = "start"
 )
 
-func e2eSupervisor(ctx context.Context, t *testing.T, layout RuntimeLayout, instID string, host state.Host) *supervisor.Supervisor {
+func e2eSupervisor(ctx context.Context, t *testing.T, layout RuntimeLayout, instID string, host fleet.Host) *supervisor.Supervisor {
 	t.Helper()
 	t.Cleanup(func() { exitControlMaster(context.WithoutCancel(ctx), t, layout, host.SSH) })
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", layout, nil)
@@ -52,7 +53,7 @@ func e2eSession(dir, cmd string) state.Session {
 	return state.Session{Person: authz.LocalPersonID, Name: e2eSessionName, ChannelID: "e2e", Cmd: cmd, Host: e2eHostName, Dir: dir}
 }
 
-func provisionedE2EHost(ctx context.Context, t *testing.T, target string) state.Host {
+func provisionedE2EHost(ctx context.Context, t *testing.T, target string) fleet.Host {
 	t.Helper()
 	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
 	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))

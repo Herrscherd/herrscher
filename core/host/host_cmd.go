@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -45,7 +46,7 @@ type addOutcome struct {
 	key         runner.HostKey
 }
 
-func newAddOutcome(host state.Host) addOutcome {
+func newAddOutcome(host fleet.Host) addOutcome {
 	return addOutcome{
 		Host: host.Name,
 		SSH:  host.SSH,
@@ -133,7 +134,7 @@ func stoppedAtStep(messages *clitext.Messages, step cli.Step, lang i18n.Language
 }
 
 func addHost(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, hostState *state.State, input contracts.Input) (addOutcome, error) {
-	host := state.Host{
+	host := fleet.Host{
 		Name:      hostNameOf(input),
 		SSH:       strings.TrimSpace(input.Get(paramSSH)),
 		Workspace: strings.TrimSpace(input.Get(paramWorkspace)),
@@ -143,7 +144,7 @@ func addHost(ctx context.Context, messages *clitext.Messages, lang languageSourc
 	return outcome, err
 }
 
-func runAddSteps(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, hostState *state.State, input contracts.Input, host *state.Host, outcome *addOutcome) error {
+func runAddSteps(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, hostState *state.State, input contracts.Input, host *fleet.Host, outcome *addOutcome) error {
 	if err := checkNewHost(hostState, *host); err != nil {
 		return err
 	}
@@ -204,7 +205,7 @@ func reachFailure(ctx context.Context, err error) error {
 	return unreachableRefusalError{cause: err}
 }
 
-func registerAdded(hostState *state.State, host state.Host, pin *atomicfile.Staged) error {
+func registerAdded(hostState *state.State, host fleet.Host, pin *atomicfile.Staged) error {
 	if err := hostState.AddHost(host); err != nil {
 		return abandonPin(pin, registerRefusal(host.Name, err))
 	}
@@ -216,7 +217,7 @@ func registerAdded(hostState *state.State, host state.Host, pin *atomicfile.Stag
 }
 
 func registerRefusal(name string, err error) error {
-	if errors.Is(err, state.ErrHostExists) {
+	if errors.Is(err, fleet.ErrExists) {
 		return &hostExistsError{Name: name}
 	}
 	return hostStepFailure(contracts.CodeHostRegisterFailed, name, err)
@@ -235,7 +236,7 @@ func withCleanup(cause, cleanupErr error) error {
 	}}
 }
 
-func provisionAdded(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host state.Host, src string) (state.Host, error) {
+func provisionAdded(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host fleet.Host, src string) (fleet.Host, error) {
 	run, err := runnerFor(messages, lang, warn, layout, sshVersion, host)
 	if err != nil {
 		return host, hostStepFailure(contracts.CodeHostProvisionFailed, host.Name, err)
@@ -247,11 +248,11 @@ func provisionAdded(ctx context.Context, messages *clitext.Messages, lang langua
 	return provisioned, nil
 }
 
-func checkNewHost(hostState *state.State, host state.Host) error {
+func checkNewHost(hostState *state.State, host fleet.Host) error {
 	if host.Name == "" {
 		return errHostNameMissing
 	}
-	if host.Name == state.LocalHost {
+	if host.Name == fleet.Local {
 		return errLocalHostReserved
 	}
 	if host.SSH == "" {
@@ -270,7 +271,7 @@ func checkNewHost(hostState *state.State, host state.Host) error {
 }
 
 type hostListing struct {
-	hosts    []state.Host
+	hosts    []fleet.Host
 	sessions []int
 }
 
@@ -385,7 +386,7 @@ func formatHostReport(messages *clitext.Messages, lang i18n.Language, rep hostRe
 	return body.String()
 }
 
-type runnerOpener func(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host state.Host) (hostRunner, error)
+type runnerOpener func(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, host fleet.Host) (hostRunner, error)
 
 func provisionRegisteredHost(ctx context.Context, open runnerOpener, messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion, store *state.State, in contracts.Input) (string, error) {
 	name := targetHostName(store, in)
@@ -407,8 +408,8 @@ func provisionRegisteredHost(ctx context.Context, open runnerOpener, messages *c
 	return fmt.Sprintf("provisioned %s with herrscher %s (%s/%s)", provisioned.Name, provisioned.Version, provisioned.GOOS, provisioned.GOARCH), nil
 }
 
-func recordProvisioned(provisioned state.Host) func(*state.Host) error {
-	return func(host *state.Host) error {
+func recordProvisioned(provisioned fleet.Host) func(*fleet.Host) error {
+	return func(host *fleet.Host) error {
 		host.Bin, host.Version = provisioned.Bin, provisioned.Version
 		host.GOOS, host.GOARCH, host.BinSHA256 = provisioned.GOOS, provisioned.GOARCH, provisioned.BinSHA256
 		return nil

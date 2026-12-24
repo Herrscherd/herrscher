@@ -1,15 +1,17 @@
-package state
+package fleet
 
 import (
-	"errors"
 	"regexp"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 var (
 	// ErrPriceAmount names an hourly price that is not a plain decimal.
-	ErrPriceAmount = errors.New("hourly price must be a plain decimal such as 0.0104")
+	ErrPriceAmount = localized.NewSentinel(clitext.HostFaultPriceAmount, "hourly price must be a plain decimal such as 0.0104")
 	// ErrPriceCurrency names a currency that is not three uppercase letters.
-	ErrPriceCurrency = errors.New("currency must be three uppercase letters such as EUR")
+	ErrPriceCurrency = localized.NewSentinel(clitext.HostFaultPriceCurrency, "currency must be three uppercase letters such as EUR")
 )
 
 var (

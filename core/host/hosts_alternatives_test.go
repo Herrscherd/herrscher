@@ -13,16 +13,17 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func placerWithHosts(t *testing.T, hosts ...state.Host) (hostPlacer, *state.State) {
+func placerWithHosts(t *testing.T, hosts ...fleet.Host) (hostPlacer, *state.State) {
 	t.Helper()
 	return placerAtVersion(t, "", hosts...)
 }
 
-func placerAtVersion(t *testing.T, version string, hosts ...state.Host) (hostPlacer, *state.State) {
+func placerAtVersion(t *testing.T, version string, hosts ...fleet.Host) (hostPlacer, *state.State) {
 	t.Helper()
 	st := state.NewState(t.TempDir() + "/s.json")
 	for i := range hosts {
@@ -35,8 +36,8 @@ func placerAtVersion(t *testing.T, version string, hosts ...state.Host) (hostPla
 	return p, st
 }
 
-func provisioned(name string) state.Host {
-	return pinnedForTest(state.Host{AllProjects: true, Name: name, SSH: "me@" + name, Workspace: "/srv/work", Bin: "/srv/bin/herrscher"})
+func provisioned(name string) fleet.Host {
+	return pinnedForTest(fleet.Host{AllProjects: true, Name: name, SSH: "me@" + name, Workspace: "/srv/work", Bin: "/srv/bin/herrscher"})
 }
 
 func offeredNames(err error) []string {
@@ -61,8 +62,8 @@ func TestFullHostUnderRefuseProposesAnotherHost(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := p.ReadyForSession(t.Context(), "full", "demo", "")
-	if !errors.Is(err, errHostFull) {
-		t.Fatalf("a full host must still refuse with errHostFull, got %v", err)
+	if !errors.Is(err, fleet.ErrFull) {
+		t.Fatalf("a full host must still refuse with fleet.ErrFull, got %v", err)
 	}
 	if got, want := offeredNames(err), []string{"local", "spare"}; !slices.Equal(got, want) {
 		t.Fatalf("offers = %v, want %v", got, want)
@@ -79,7 +80,7 @@ func TestFullHostUnderRefuseProposesAnotherHost(t *testing.T) {
 func TestWaitLimitWithAnotherHostOffersIt(t *testing.T) {
 	full := provisioned("full")
 	full.MaxSessions = 1
-	full.WhenFull = state.FullWait
+	full.WhenFull = fleet.FullWait
 	p, st := placerWithHosts(t, full, provisioned("spare"))
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "full"}, nil); err != nil {
 		t.Fatal(err)
@@ -120,7 +121,7 @@ func TestOfferExclusions(t *testing.T) {
 	notAllowed.AllProjects, notAllowed.Projects = false, []string{"other"}
 	changed := provisioned("changed")
 	changed.KeyChanged = "SHA256:new"
-	unprovisioned := state.Host{AllProjects: true, Name: "bare", SSH: "me@bare", Workspace: "/srv/work"}
+	unprovisioned := fleet.Host{AllProjects: true, Name: "bare", SSH: "me@bare", Workspace: "/srv/work"}
 	full := provisioned("full")
 	full.MaxSessions = 1
 	allowed := provisioned("allowed")
@@ -140,7 +141,7 @@ func TestOfferExclusions(t *testing.T) {
 func TestOffersAreOrderedAndCappedAtThree(t *testing.T) {
 	origin := provisioned("origin")
 	origin.MaxSessions = 1
-	hosts := []state.Host{origin, provisioned("zeta"), provisioned("alpha")}
+	hosts := []fleet.Host{origin, provisioned("zeta"), provisioned("alpha")}
 	hosts[1].MaxSessions = 4
 	hosts[2].MaxSessions = 2
 	big := provisioned("big")
@@ -190,8 +191,8 @@ func TestOfferRefusalKeepsErrorsIs(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := refusedFor(t, p)
-	if !errors.Is(err, errHostFull) {
-		t.Fatalf("the proposal must not hide errHostFull, got %v", err)
+	if !errors.Is(err, fleet.ErrFull) {
+		t.Fatalf("the proposal must not hide fleet.ErrFull, got %v", err)
 	}
 }
 
@@ -210,7 +211,7 @@ func TestNoOfferWhenTheRefusalIsNotARoomRefusal(t *testing.T) {
 func TestCancelledContextDoesNotOffer(t *testing.T) {
 	origin := provisioned("origin")
 	origin.MaxSessions = 1
-	origin.WhenFull = state.FullWait
+	origin.WhenFull = fleet.FullWait
 	p, st := placerWithHosts(t, origin, provisioned("spare"))
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
 		t.Fatal(err)
@@ -243,7 +244,7 @@ func TestOffersBuildWithoutContactingAnyHost(t *testing.T) {
 func TestAlternativesRenderInFrenchAndEnglish(t *testing.T) {
 	err := &AlternativesError{
 		messages: clitext.NewMessages(),
-		cause:    withDetail(errHostFull, `host "full" holds its 1 sessions`),
+		cause:    withDetail(fleet.ErrFull, `host "full" holds its 1 sessions`),
 		session:  "demo",
 		project:  "app",
 		offers:   []PlacementOffer{{Name: "local", Unlimited: true}, {Name: "spare", Free: 2}},
@@ -262,11 +263,11 @@ func TestAlternativesRenderInFrenchAndEnglish(t *testing.T) {
 }
 
 func TestEmptyOffersSaySo(t *testing.T) {
-	err := &AlternativesError{messages: clitext.NewMessages(), cause: errHostFull}
+	err := &AlternativesError{messages: clitext.NewMessages(), cause: fleet.ErrFull}
 	if !strings.Contains(err.Error(), "No other host is offered") {
 		t.Fatalf("no offer must say so, got %q", err.Error())
 	}
-	if !errors.Is(err, errHostFull) {
+	if !errors.Is(err, fleet.ErrFull) {
 		t.Fatal("the empty proposal must keep the cause")
 	}
 }
@@ -292,12 +293,12 @@ func TestOffersAreTypedDataForGateways(t *testing.T) {
 	if alternatives.Session() != "demo" || alternatives.Project() != "app" {
 		t.Fatalf("session and project = %q, %q, want demo, app", alternatives.Session(), alternatives.Project())
 	}
-	want := []PlacementOffer{{Name: state.LocalHost, Unlimited: true}, {Name: "capped", Free: 2}}
+	want := []PlacementOffer{{Name: fleet.Local, Unlimited: true}, {Name: "capped", Free: 2}}
 	if got := alternatives.Offers(); !slices.Equal(got, want) {
 		t.Fatalf("offers = %+v, want %+v", got, want)
 	}
 	alternatives.Offers()[0].Name = "changed"
-	if alternatives.Offers()[0].Name != state.LocalHost {
+	if alternatives.Offers()[0].Name != fleet.Local {
 		t.Fatal("Offers must return a copy the caller cannot use to change the error")
 	}
 }
@@ -331,7 +332,7 @@ func TestRefusalWithNoOfferSaysSoThroughTheRealPath(t *testing.T) {
 	if names := offeredNames(err); len(names) != 0 {
 		t.Fatalf("a project name that cannot be shown safely must offer nothing, got %v", names)
 	}
-	if !errors.Is(err, errHostFull) || !strings.Contains(err.Error(), "No other host is offered") {
+	if !errors.Is(err, fleet.ErrFull) || !strings.Contains(err.Error(), "No other host is offered") {
 		t.Fatalf("the refusal must keep its cause and say no host is offered, got %v", err)
 	}
 }

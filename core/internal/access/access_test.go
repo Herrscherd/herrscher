@@ -58,6 +58,7 @@ func TestARefusedGrantLeavesTheBookAlone(t *testing.T) {
 		principal, role string
 		refusal         access.Refusal
 	}{
+		{"", "owner", access.RefusedNoPrincipal},
 		{"local", "owner", access.RefusedLocal},
 		{"chat:1", "", access.RefusedNoRole},
 		{"chat:1", "archduke", access.RefusedUnknownRole},

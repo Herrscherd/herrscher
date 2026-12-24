@@ -7,8 +7,10 @@ import "fmt"
 type Refusal int
 
 const (
+	// RefusedNoPrincipal says that nobody was named.
+	RefusedNoPrincipal Refusal = iota + 1
 	// RefusedLocal says that the principal is the local operator, who is always the owner.
-	RefusedLocal Refusal = iota + 1
+	RefusedLocal
 	// RefusedSessionRole says that a session cannot hold the role.
 	RefusedSessionRole
 	// RefusedNoRole says that no role was named.

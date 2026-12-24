@@ -85,6 +85,9 @@ func (r *Roles) holders() (map[string]authz.Holder, error) {
 }
 
 func grantable(principal, role string) error {
+	if principal == "" {
+		return refuse(RefusedNoPrincipal, principal)
+	}
 	if principal == authz.LocalPrincipal {
 		return refuse(RefusedLocal, principal)
 	}

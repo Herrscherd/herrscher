@@ -18,12 +18,14 @@ func explain(messages *clitext.Messages, lang i18n.Language, err error) error {
 	if key == "" {
 		return err
 	}
-	return messages.Failure(lang, err, key, params)
+	return messages.Failure(lang, err, key, clitext.Printable(params))
 }
 
 func phrase(refused *access.RefusedError) (clitext.Key, clitext.Params) {
 	choices := clitext.Choices(refused.Choices)
 	switch refused.Refusal {
+	case access.RefusedNoPrincipal:
+		return clitext.HostFaultPrincipalExample, nil
 	case access.RefusedLocal:
 		return clitext.HostFaultLocalPrincipalRole, nil
 	case access.RefusedSessionRole:

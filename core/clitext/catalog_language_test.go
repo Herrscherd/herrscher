@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 func TestEnglishCatalogDescribesItsMessagesInEnglish(t *testing.T) {
@@ -28,7 +29,7 @@ func TestEnglishCatalogDescribesItsMessagesInEnglish(t *testing.T) {
 	}
 	for _, entry := range entries {
 		if readsLikeFrench(entry.Description) {
-			t.Errorf("%s: description %q is not in English", entry.ID, entry.Description)
+			t.Errorf("%s: description %q reads like French, want English", entry.ID, entry.Description)
 		}
 	}
 }
@@ -38,10 +39,14 @@ func readsLikeFrench(text string) bool {
 		return true
 	}
 	frenchWords := map[string]bool{"le": true, "la": true, "les": true, "un": true, "une": true, "des": true, "du": true, "de": true, "est": true, "pas": true, "sans": true, "pour": true, "dans": true, "qui": true}
-	for word := range strings.FieldsSeq(strings.ToLower(text)) {
-		if frenchWords[strings.Trim(word, ".,;:")] {
+	for word := range strings.FieldsFuncSeq(strings.ToLower(text), isNotLetter) {
+		if frenchWords[word] {
 			return true
 		}
 	}
 	return false
+}
+
+func isNotLetter(char rune) bool {
+	return !unicode.IsLetter(char)
 }

@@ -2,7 +2,12 @@ package skilllibrary
 
 import (
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 func TestAddVersionAsksThePermitForTheOwnerItFindsAtWriteTime(t *testing.T) {
@@ -58,4 +63,51 @@ func TestCreateAsksThePermitForTheTargetOwnerAndWritesNothingWhenItRefuses(t *te
 	if _, err := lib.Get("demo"); !errors.Is(err, ErrUnknownSkill) {
 		t.Fatalf("a refused creation left a skill behind: %v", err)
 	}
+}
+
+func TestCreateEvaluatesThePermitWhileTheLibraryLockIsHeld(t *testing.T) {
+	lib, dir := openTemp(t)
+	other := Open(dir, testClock)
+	ctx := t.Context()
+	owner := mustOwner(t, OwnerPerson, "local")
+	read := make(chan bool, 1)
+	var lockFree bool
+	permit := func(Skill) error {
+		lockFree = lockIsFree(t, dir)
+		go func() {
+			var owned bool
+			err := other.HoldingsOf(ctx, owner, func(h Holdings) error {
+				owned = h.Owned()
+				return nil
+			})
+			read <- owned && err == nil
+		}()
+		return nil
+	}
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), mustAuthor(t), body("one"), "", permit); err != nil {
+		t.Fatal(err)
+	}
+	if lockFree {
+		t.Fatal("the permit ran while the library lock was free")
+	}
+	if !<-read {
+		t.Fatal("a holdings read from another instance did not see the skill created under the permit")
+	}
+}
+
+func lockIsFree(t *testing.T, dir string) bool {
+	t.Helper()
+	file, err := os.OpenFile(filepath.Join(dir, lockFile), os.O_RDWR, 0)
+	if errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	free, err := filelock.TryLock(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return free
 }

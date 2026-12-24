@@ -25,6 +25,7 @@ const (
 	HostFaultSkillUnknown         = "cli.host.fault.skill_unknown"
 	HostFaultSkillExists          = "cli.host.fault.skill_exists"
 	HostFaultSkillDenied          = "cli.host.fault.skill_denied"
+	HostFaultSkillCorrupt         = "cli.host.fault.skill_corrupt"
 	HostFaultSkillReadOnly        = "cli.host.fault.skill_read_only"
 	HostFaultSkillUnchanged       = "cli.host.fault.skill_unchanged"
 	HostFaultSkillMoved           = "cli.host.fault.skill_moved"
@@ -71,6 +72,7 @@ func skillLibraryKeys() map[Key][]string {
 		HostFaultSkillUnknown:         {ParamName},
 		HostFaultSkillExists:          {ParamName},
 		HostFaultSkillDenied:          {ParamName},
+		HostFaultSkillCorrupt:         {ParamName},
 		HostFaultSkillReadOnly:        {ParamName},
 		HostFaultSkillUnchanged:       {ParamName},
 		HostFaultSkillMoved:           {ParamName, ParamCurrent, ParamExpected},

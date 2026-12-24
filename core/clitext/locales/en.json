@@ -15273,6 +15273,11 @@
     "other": "you may not change skill {{.Name}}"
   },
   {
+    "id": "cli.host.fault.skill_corrupt",
+    "description": "Message of a skill whose record or version is damaged, shown to the local operator with the skill name",
+    "other": "skill {{.Name}} is damaged in the library and cannot be read; its record or a version must be restored before it can be used"
+  },
+  {
     "id": "cli.host.fault.skill_read_only",
     "description": "cli.host.fault.skill_read_only",
     "other": "skill {{.Name}} comes from a plugin and is read-only"

@@ -257,6 +257,8 @@ func skillLibraryError(messages *clitext.Messages, local bool, name string, vers
 		return messages.Failure(i18n.English, err, clitext.HostFaultSkillLimit, nil)
 	case errors.Is(err, skills.ErrRefused), errors.Is(err, skilllibrary.ErrSymlink), errors.Is(err, skilllibrary.ErrNotRegular), errors.Is(err, skilllibrary.ErrNoSkillFile):
 		return messages.Failure(i18n.English, err, clitext.HostFaultSkillRefused, clitext.Params{clitext.ParamName: name})
+	case errors.As(err, &corrupt):
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillCorrupt, clitext.Params{clitext.ParamName: name})
 	}
 	return err
 }

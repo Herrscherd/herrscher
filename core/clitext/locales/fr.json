@@ -15273,6 +15273,11 @@
     "other": "impossible de modifier la skill {{.Name}} avec ce droit"
   },
   {
+    "id": "cli.host.fault.skill_corrupt",
+    "description": "Message of a skill whose record or version is damaged, shown to the local operator with the skill name",
+    "other": "la skill {{.Name}} est abîmée dans la bibliothèque et ne peut pas être lue ; son enregistrement ou une de ses versions doit être restauré avant tout usage"
+  },
+  {
     "id": "cli.host.fault.skill_read_only",
     "description": "cli.host.fault.skill_read_only",
     "other": "la skill {{.Name}} vient d'un plugin et est en lecture seule"

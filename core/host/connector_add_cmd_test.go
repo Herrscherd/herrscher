@@ -534,7 +534,7 @@ func TestATypedSecretInstanceFromASessionPostsTheCommandAndCreatesNothing(t *tes
 		},
 		{
 			argv:    []string{"alpha", "add", "pd", "--kind", "typed", "--username", "alice@example.test"},
-			command: "herrscher alpha add pd --kind typed --username 'alice@example.test'",
+			command: "herrscher alpha add pd --kind typed --username alice@example.test",
 		},
 	}
 	for _, tc := range cases {

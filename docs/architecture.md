@@ -13,6 +13,29 @@ plugin module, or when an identifier, a string, a comment, a catalogue or test
 data names a plugin or a vendor. Its exemptions are whole identifiers, exact
 texts, files or folders, each with its reason, and one that no longer matches anything fails too.
 
+## Layers and domains
+
+Every production package has one place, declared in `internal/layering/table_test.go`:
+
+| Layer | Holds | May import |
+|---|---|---|
+| common | pieces with no domain of their own | common |
+| domain | one bounded context (`worktree`, `mcp`, `device`, ...) and its rules | common, its own context |
+| storage | the state store | common, domain, storage |
+| assembly | `core/host`, which builds the domains and wires them | everything except edge and tooling |
+| edge | the binary and `manage` | everything except tooling |
+| tooling | test support and checkers | everything |
+
+A domain must not import another domain or the store. It declares the port it needs
+in its own words, and the host gives it the implementation.
+
+`internal/layering` reads the imports of the production files and fails when a
+package breaks its row, has no place, or is placed but no longer exists. The
+dependencies that still break a rule are listed in `exemptions_test.go`, each with
+the change that removes it. An exemption that matches nothing fails too, so the
+list only shrinks. The test does not read `tools/`, `e2e/`, `testdata`, hidden
+directories and nested modules, and production code that imports one of them is refused.
+
 ## A plugin brings all of its own code
 
 This rule is mandatory for every change, in herrscher and in

@@ -1,4 +1,4 @@
-package agent
+package redact
 
 import (
 	"encoding/json"
@@ -7,43 +7,47 @@ import (
 	"testing"
 )
 
+type namedEntry struct {
+	Name string `json:"name"`
+}
+
 type failingReader struct{}
 
 func (failingReader) Read([]byte) (int, error) {
 	return 0, errors.New("the reader leaked TOKEN_SECRET")
 }
 
-func TestRedactJSONErrorKeepsTheSyntaxOffsetButNotTheQuotedByte(t *testing.T) {
-	var servers []MCPServer
+func TestJSONErrorKeepsTheSyntaxOffsetButNotTheQuotedByte(t *testing.T) {
+	var servers []namedEntry
 	err := json.Unmarshal([]byte(`[{"name":"s","env":{"TOKEN":"abc"}}Q]`), &servers)
-	assertPayloadRedacted(t, RedactJSONError(err), PayloadSyntax, "Q", "TOKEN", "abc")
+	assertPayloadRedacted(t, JSONError(err), PayloadSyntax, "Q", "TOKEN", "abc")
 }
 
-func TestRedactJSONErrorKeepsTheTypeOffsetButNotTheQuotedLiteral(t *testing.T) {
-	var servers []MCPServer
+func TestJSONErrorKeepsTheTypeOffsetButNotTheQuotedLiteral(t *testing.T) {
+	var servers []namedEntry
 	err := json.Unmarshal([]byte(`[{"name":98765432}]`), &servers)
-	assertPayloadRedacted(t, RedactJSONError(err), PayloadType, "98765432")
+	assertPayloadRedacted(t, JSONError(err), PayloadType, "98765432")
 }
 
-func TestRedactJSONErrorKeepsNoTextOfAFailedRead(t *testing.T) {
-	var servers []MCPServer
+func TestJSONErrorKeepsNoTextOfAFailedRead(t *testing.T) {
+	var servers []namedEntry
 	err := json.NewDecoder(failingReader{}).Decode(&servers)
-	assertPayloadRedacted(t, RedactJSONError(err), PayloadRead, "TOKEN_SECRET")
+	assertPayloadRedacted(t, JSONError(err), PayloadRead, "TOKEN_SECRET")
 }
 
-func TestRedactJSONErrorKeepsAnEmptyInputOutOfTheReadCategory(t *testing.T) {
-	var servers []MCPServer
+func TestJSONErrorKeepsAnEmptyInputOutOfTheReadCategory(t *testing.T) {
+	var servers []namedEntry
 	err := json.NewDecoder(strings.NewReader("")).Decode(&servers)
-	assertPayloadRedacted(t, RedactJSONError(err), PayloadOther)
+	assertPayloadRedacted(t, JSONError(err), PayloadOther)
 }
 
-func TestRedactJSONErrorLeavesNilAndAlreadyRedactedErrorsAlone(t *testing.T) {
-	if RedactJSONError(nil) != nil {
+func TestJSONErrorLeavesNilAndAlreadyRedactedErrorsAlone(t *testing.T) {
+	if JSONError(nil) != nil {
 		t.Fatal("a nil error became non-nil")
 	}
-	var servers []MCPServer
-	once := RedactJSONError(json.Unmarshal([]byte(`[1`), &servers))
-	twice := RedactJSONError(once)
+	var servers []namedEntry
+	once := JSONError(json.Unmarshal([]byte(`[1`), &servers))
+	twice := JSONError(once)
 	payload, ok := errors.AsType[*PayloadDecodeError](twice)
 	if !ok || payload.Category != PayloadSyntax {
 		t.Fatalf("redacting a redacted error changed its category: %v", twice)

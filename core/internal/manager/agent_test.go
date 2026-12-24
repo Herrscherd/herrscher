@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -130,7 +131,7 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "cedar"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddMCPServers([]state.MCPServer{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Args: []string{"serve", "--project", "{{WORKTREE}}"}, Status: state.MCPPending}}); err != nil {
+	if err := st.AddMCPServers([]mcp.Record{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Args: []string{"serve", "--project", "{{WORKTREE}}"}, Status: mcp.StatusPending}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetMCPAgentUse("roblox", "neublox", true); err != nil {

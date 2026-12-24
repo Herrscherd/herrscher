@@ -11,6 +11,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -28,7 +29,7 @@ func providerAnswering(t *testing.T, status int, body string) *httptest.Server {
 	return server
 }
 
-func oauthRecordAt(tokenURL string) state.MCPServer {
+func oauthRecordAt(tokenURL string) mcp.Record {
 	record := oauthRecord("nettle")
 	record.OAuth.TokenURL = tokenURL
 	return record
@@ -43,12 +44,12 @@ func TestAProviderOutageMarksOnlyTheOAuthServerUnavailable(t *testing.T) {
 		t.Fatalf("Save: %v", err)
 	}
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	local := state.MCPServer{Name: "local", Transport: "stdio", Command: "local-mcp", Status: state.MCPConnected}
-	if err := store.AddMCPServers([]state.MCPServer{oauthRecordAt(provider.URL + "/token"), local}); err != nil {
+	local := mcp.Record{Name: "local", Transport: "stdio", Command: "local-mcp", Status: mcp.StatusConnected}
+	if err := store.AddMCPServers([]mcp.Record{oauthRecordAt(provider.URL + "/token"), local}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	keeper := NewKeeperWithClient(dir, providerClient(provider))
-	servers, err := Servers(t.Context(), store, keeper, Scope{})
+	servers, err := NewCatalog(store, keeper).Servers(t.Context(), Scope{})
 	if err != nil {
 		t.Fatalf("Servers with one provider down = %v, want the other servers kept", err)
 	}
@@ -56,7 +57,7 @@ func TestAProviderOutageMarksOnlyTheOAuthServerUnavailable(t *testing.T) {
 		t.Fatalf("servers = %v, want only the local server", servers)
 	}
 	record, _ := store.FindMCPServer("nettle")
-	if record.Status != state.MCPFailed || record.Cause != CauseOAuthUnavailable {
+	if record.Status != mcp.StatusFailed || record.Cause != CauseOAuthUnavailable {
 		t.Fatalf("nettle = status %q cause %q, want failed with %q", record.Status, record.Cause, CauseOAuthUnavailable)
 	}
 }
@@ -101,7 +102,7 @@ func mcpProviderAccepting(t *testing.T, accepted string) (*httptest.Server, *ato
 	return server, calls
 }
 
-func oauthRecordServedBy(provider *httptest.Server) state.MCPServer {
+func oauthRecordServedBy(provider *httptest.Server) mcp.Record {
 	record := oauthRecordAt(provider.URL + "/token")
 	record.URL = provider.URL + "/mcp"
 	return record
@@ -207,10 +208,10 @@ func TestAServerWhoseRenewedTokenIsRefusedIsLeftOutAsSignInExpired(t *testing.T)
 		t.Fatalf("Save: %v", err)
 	}
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddMCPServers([]state.MCPServer{oauthRecordServedBy(provider)}); err != nil {
+	if err := store.AddMCPServers([]mcp.Record{oauthRecordServedBy(provider)}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
-	servers, err := Servers(t.Context(), store, NewKeeperWithClient(dir, providerClient(provider)), Scope{})
+	servers, err := NewCatalog(store, NewKeeperWithClient(dir, providerClient(provider))).Servers(t.Context(), Scope{})
 	if err != nil {
 		t.Fatalf("Servers = %v, want the refused server left out", err)
 	}

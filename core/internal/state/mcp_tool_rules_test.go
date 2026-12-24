@@ -4,21 +4,23 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 func TestSetMCPToolRuleStoresAndOverwritesTheRule(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	if err := s.AddMCPServers([]MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+	if err := s.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetMCPToolRule("docs", "write_file", MCPToolNever); err != nil {
+	if _, err := s.SetMCPToolRule("docs", "write_file", mcp.ToolNever); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetMCPToolRule("docs", "write_file", MCPToolAsk); err != nil {
+	if _, err := s.SetMCPToolRule("docs", "write_file", mcp.ToolAsk); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetMCPToolRule("docs", "read_file", MCPToolAuto); err != nil {
+	if _, err := s.SetMCPToolRule("docs", "read_file", mcp.ToolAuto); err != nil {
 		t.Fatal(err)
 	}
 	back, err := LoadState(path)
@@ -26,26 +28,26 @@ func TestSetMCPToolRuleStoresAndOverwritesTheRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ := back.FindMCPServer("docs")
-	if len(got.ToolRules) != 2 || got.ToolRules["write_file"] != MCPToolAsk || got.ToolRules["read_file"] != MCPToolAuto {
+	if len(got.ToolRules) != 2 || got.ToolRules["write_file"] != mcp.ToolAsk || got.ToolRules["read_file"] != mcp.ToolAuto {
 		t.Fatalf("tool rules = %v, want the last rule of each tool after a reload", got.ToolRules)
 	}
 }
 
 func TestSetMCPToolRuleRefusesBadInput(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := s.AddMCPServers([]MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+	if err := s.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 		t.Fatal(err)
 	}
 	cases := []struct {
 		name string
 		tool string
-		rule MCPToolRule
+		rule mcp.ToolRule
 		want error
 	}{
-		{"unknown server", "read_file", MCPToolAuto, ErrUnknownMCPServer},
-		{"empty tool", "", MCPToolAuto, ErrInvalidMCPTool},
-		{"tool with a slash", "a/b", MCPToolAuto, ErrInvalidMCPTool},
-		{"rule not in the list", "read_file", MCPToolRule("always"), ErrInvalidMCPToolRule},
+		{"unknown server", "read_file", mcp.ToolAuto, mcp.ErrUnknownServer},
+		{"empty tool", "", mcp.ToolAuto, mcp.ErrInvalidTool},
+		{"tool with a slash", "a/b", mcp.ToolAuto, mcp.ErrInvalidTool},
+		{"rule not in the list", "read_file", mcp.ToolRule("always"), mcp.ErrInvalidToolRule},
 	}
 	for _, tc := range cases {
 		server := "docs"
@@ -63,16 +65,16 @@ func TestSetMCPToolRuleRefusesBadInput(t *testing.T) {
 
 func TestRemovedServerTakesItsToolRulesAway(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := s.AddMCPServers([]MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+	if err := s.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetMCPToolRule("docs", "write_file", MCPToolNever); err != nil {
+	if _, err := s.SetMCPToolRule("docs", "write_file", mcp.ToolNever); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.RemoveMCPServer("docs"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddMCPServers([]MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+	if err := s.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := s.FindMCPServer("docs"); len(got.ToolRules) != 0 {

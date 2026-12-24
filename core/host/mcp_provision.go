@@ -1,0 +1,64 @@
+package host
+
+import (
+	"context"
+	"errors"
+
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+)
+
+func sessionMCPSource(catalog *mcpregistry.Catalog) manager.MCPSourceOf {
+	return func(ctx context.Context, scope manager.MCPScope) agent.MCPSource {
+		return func() ([]agent.MCPServer, error) {
+			servers, err := catalog.Servers(ctx, mcpregistry.Scope(scope))
+			if err != nil {
+				return nil, provisionFailure(err)
+			}
+			return provisionedServers(servers), nil
+		}
+	}
+}
+
+func provisionedServers(servers []mcp.Server) []agent.MCPServer {
+	provisioned := make([]agent.MCPServer, 0, len(servers))
+	for idx := range servers {
+		server := &servers[idx]
+		provisioned = append(provisioned, agent.MCPServer{
+			Name:     server.Name,
+			Type:     server.Type,
+			URL:      server.URL,
+			Command:  server.Command,
+			Args:     server.Args,
+			Env:      server.Env,
+			Headers:  server.Headers,
+			Disabled: server.Disabled,
+			Unused:   server.Unused,
+			OAuth:    server.OAuth,
+		})
+	}
+	return provisioned
+}
+
+type missingEnvFailure struct {
+	cause   error
+	missing agent.MissingMCPEnvError
+}
+
+func (e *missingEnvFailure) Error() string {
+	return e.cause.Error()
+}
+
+func (e *missingEnvFailure) Unwrap() []error {
+	return []error{e.cause, &e.missing}
+}
+
+func provisionFailure(err error) error {
+	missing, ok := errors.AsType[*mcp.MissingEnvError](err)
+	if !ok {
+		return err
+	}
+	return &missingEnvFailure{cause: err, missing: agent.MissingMCPEnvError{Server: missing.Server, Key: missing.Key}}
+}

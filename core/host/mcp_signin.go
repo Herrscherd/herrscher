@@ -10,7 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -63,7 +64,7 @@ func (w *signInWaits) signalConnected(owner string) {
 	}
 }
 
-func effectiveOwner(record state.MCPServer) string {
+func effectiveOwner(record mcp.Record) string {
 	if record.Owner == "" {
 		return state.LocalPersonID
 	}

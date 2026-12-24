@@ -1,0 +1,102 @@
+// Package mcp holds the words of the daemon's MCP servers: the record the registry keeps, the server a record resolves to and the
+// rules their names obey.
+package mcp
+
+import (
+	"errors"
+	"regexp"
+	"slices"
+)
+
+// ErrServerExists reports an add of an MCP server name that is already registered.
+var ErrServerExists = errors.New("the MCP server is already registered")
+
+// ErrUnknownServer reports a command on an MCP server that is not registered.
+var ErrUnknownServer = errors.New("no such MCP server")
+
+// ErrInvalidTool reports a tool name that cannot name a tool of an MCP server.
+var ErrInvalidTool = errors.New("invalid MCP tool name")
+
+// ErrInvalidToolRule reports a rule word that names no MCP tool rule.
+var ErrInvalidToolRule = errors.New("invalid MCP tool rule")
+
+// ToolRule is what herrscher does with one tool of an MCP server: run it without asking, ask first, or refuse it before it runs.
+type ToolRule string
+
+// The rules a tool of an MCP server can carry.
+const (
+	ToolAuto  ToolRule = "auto"
+	ToolAsk   ToolRule = "ask"
+	ToolNever ToolRule = "never"
+)
+
+var toolNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
+
+// ValidToolName reports whether name can name a tool of an MCP server in a rule.
+func ValidToolName(name string) bool {
+	return toolNamePattern.MatchString(name)
+}
+
+// ToolRules lists every rule a tool of an MCP server can carry, in the order they are declared.
+func ToolRules() []ToolRule {
+	return []ToolRule{ToolAuto, ToolAsk, ToolNever}
+}
+
+// ParseToolRule reads a rule word and reports false for a word that names no rule.
+func ParseToolRule(word string) (ToolRule, bool) {
+	rule := ToolRule(word)
+	return rule, slices.Contains(ToolRules(), rule)
+}
+
+// Status is the state of a registered MCP server as the daemon last saw it.
+type Status string
+
+// The states of a registered MCP server.
+const (
+	StatusPending   Status = "pending"
+	StatusConnected Status = "connected"
+	StatusFailed    Status = "failed"
+	StatusDisabled  Status = "disabled"
+)
+
+// Record is one entry of the daemon's MCP registry.
+type Record struct {
+	Name      string              `json:"name"`
+	Transport string              `json:"transport"`
+	Command   string              `json:"command,omitempty"`
+	Args      []string            `json:"args,omitempty"`
+	URL       string              `json:"url,omitempty"`
+	EnvKeys   []string            `json:"env_keys,omitempty"`
+	Origin    string              `json:"origin,omitempty"`
+	Status    Status              `json:"status"`
+	Cause     string              `json:"cause,omitempty"`
+	Journal   string              `json:"journal,omitempty"`
+	Weight    *Weight             `json:"weight,omitempty"`
+	ToolRules map[string]ToolRule `json:"tool_rules,omitempty"`
+	OAuth     *OAuth              `json:"oauth,omitempty"`
+	Owner     string              `json:"owner,omitempty"`
+}
+
+// OAuth is the sign in of an MCP server found by its protected resource metadata: the endpoints of its authorization server, the client registered for it and the resource the tokens are bound to. The tokens themselves live in the vault.
+type OAuth struct {
+	AuthURL  string   `json:"auth_url"`
+	TokenURL string   `json:"token_url"`
+	ClientID string   `json:"client_id"`
+	Resource string   `json:"resource"`
+	Scopes   []string `json:"scopes,omitempty"`
+}
+
+// Weight is the size of the tool definitions of an MCP server, as its last successful start measured them.
+type Weight struct {
+	Tools     int      `json:"tools"`
+	Bytes     int      `json:"bytes"`
+	Tokens    int      `json:"tokens"`
+	ToolNames []string `json:"tool_names,omitempty"`
+}
+
+// Listing is the registry with the sets that decide its use, read together.
+type Listing struct {
+	Servers  []Record
+	AgentUse map[string][]string
+	Defaults []string
+}

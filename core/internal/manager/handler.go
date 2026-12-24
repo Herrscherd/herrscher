@@ -11,12 +11,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/localized"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 // Handler holds the dependencies the session/service/agent commands act on.
@@ -38,8 +36,7 @@ type Handler struct {
 	botTokens          botTokens
 	knownHost          func(name string) bool
 	st                 *state.State
-	mcpKeeper          *mcpregistry.Keeper
-	mcpSource          func(ctx context.Context, st *state.State, keeper *mcpregistry.Keeper, scope mcpregistry.Scope) agent.MCPSource
+	mcpSource          MCPSourceOf
 	messages           *clitext.Messages
 	defaultCmd         string
 	defaultGateways    []string
@@ -518,9 +515,10 @@ type turnReader interface {
 // NewHandler builds a Handler. defaultCmd is the bridge command used when a
 // session is created without an explicit cmd. partDir is the directory under
 // which per-session participant journals live (participants/<name>.log). agents
-// owns the durable agent homes used to provision sessions.
-func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, up updater, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error)) *Handler {
-	handler := &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, up: up, agents: agents, st: st, mcpKeeper: mcpregistry.NewKeeper(vault.DefaultDir()), mcpSource: mcpregistry.Source, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
+// owns the durable agent homes used to provision sessions. mcpSource gives the
+// MCP servers of each session it provisions.
+func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, up updater, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error), mcpSource MCPSourceOf) *Handler {
+	handler := &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, up: up, agents: agents, st: st, mcpSource: mcpSource, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
 	handler.folds = transcripts.NewCache(handler.log)
 	handler.accountCheckBound = AccountCheckTimeout
 	return handler

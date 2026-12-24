@@ -7,9 +7,18 @@ import (
 	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
+
+// MCPScope names the session whose MCP servers are asked for: its agent, the parent whose set it inherits when the agent has none, and its own name for its cut.
+type MCPScope struct {
+	Agent   string
+	Parent  string
+	Session string
+}
+
+// MCPSourceOf gives the MCP servers of the session a scope names.
+type MCPSourceOf func(ctx context.Context, scope MCPScope) agent.MCPSource
 
 // MCPRefreshError reports a session whose provider files could not be written again after a change of the MCP sets.
 type MCPRefreshError struct {
@@ -57,7 +66,7 @@ func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	if sess.Worktree == "" {
 		return nil
 	}
-	scope := mcpregistry.Scope{Agent: sess.Agent, Parent: sess.Parent, Session: sess.Name}
+	scope := MCPScope{Agent: sess.Agent, Parent: sess.Parent, Session: sess.Name}
 	role := agent.DelegationRole(sess.Parent)
 	if sess.Agent == "" {
 		return h.refreshWithoutAgent(ctx, sess, scope, role)
@@ -72,7 +81,7 @@ func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	}
 	spec.Launched = kind
 	spec.Role = role
-	spec.MCPSource = h.mcpSource(ctx, h.st, h.mcpKeeper, scope).Once()
+	spec.MCPSource = h.mcpSource(ctx, scope).Once()
 	selection, err := spec.SelectMCP(role)
 	if err != nil {
 		return err
@@ -81,8 +90,8 @@ func (h *Handler) refreshMCPLocked(ctx context.Context, name string) error {
 	return h.materializeOn(h.withTrackedConsent(ctx, sess.Name), sess.Host, spec, sess.Worktree)
 }
 
-func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, scope mcpregistry.Scope, role string) error {
-	selection, err := agent.Agent{MCPSource: h.mcpSource(ctx, h.st, h.mcpKeeper, scope)}.SelectMCP(role)
+func (h *Handler) refreshWithoutAgent(ctx context.Context, sess state.Session, scope MCPScope, role string) error {
+	selection, err := agent.Agent{MCPSource: h.mcpSource(ctx, scope)}.SelectMCP(role)
 	if err != nil {
 		return err
 	}
@@ -179,9 +188,4 @@ func (h *Handler) refreshAll(ctx context.Context, sessions []string) error {
 		}
 	}
 	return errors.Join(errs...)
-}
-
-// MCPKeeper returns the vault of the daemon's MCP servers with the refresher of their OAuth tokens.
-func (h *Handler) MCPKeeper() *mcpregistry.Keeper {
-	return h.mcpKeeper
 }

@@ -9,7 +9,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -26,7 +27,7 @@ func TestMCPRuleSetsAndListsTheRule(t *testing.T) {
 	if _, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_file", paramMCPRule: "never"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.FindMCPServer("docs"); got.ToolRules["write_file"] != state.MCPToolNever {
+	if got, _ := store.FindMCPServer("docs"); got.ToolRules["write_file"] != mcp.ToolNever {
 		t.Fatalf("rule = %v, want never", got.ToolRules)
 	}
 	list, err := runMCP(t, cmds, verbMCPList, nil)
@@ -103,12 +104,12 @@ func TestMCPWeightListSumsTheSetsOfEachAgentAndTheDefault(t *testing.T) {
 	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "post", paramMCPCmd: "post-mcp"}); err != nil {
 		t.Fatal(err)
 	}
-	weights := map[string]*state.MCPWeight{
+	weights := map[string]*mcp.Weight{
 		"docs": {Tools: 3, Bytes: 100, Tokens: 25},
 		"post": {Tools: 2, Bytes: 40, Tokens: 10},
 	}
 	for name, weight := range weights {
-		if _, err := store.UpdateMCPServer(name, func(s *state.MCPServer) { s.Weight = weight }); err != nil {
+		if _, err := store.UpdateMCPServer(name, func(s *mcp.Record) { s.Weight = weight }); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -153,9 +154,9 @@ func TestMCPWeightListCountsTheUnmeasuredServers(t *testing.T) {
 func TestMCPWeightListLeavesOutTheDisabledServers(t *testing.T) {
 	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
 	addDocsServer(t, cmds)
-	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
-		s.Status = state.MCPDisabled
-		s.Weight = &state.MCPWeight{Tools: 3, Bytes: 100, Tokens: 25}
+	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
+		s.Status = mcp.StatusDisabled
+		s.Weight = &mcp.Weight{Tools: 3, Bytes: 100, Tokens: 25}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -177,8 +178,8 @@ func TestMCPWeightListLeavesOutTheDisabledServers(t *testing.T) {
 func TestMCPListShowsAnUnknownRuleWordAsItIs(t *testing.T) {
 	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
 	addDocsServer(t, cmds)
-	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
-		s.ToolRules = map[string]state.MCPToolRule{"write_file": "alwayz"}
+	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
+		s.ToolRules = map[string]mcp.ToolRule{"write_file": "alwayz"}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -197,8 +198,8 @@ func TestMCPListShowsAnUnknownRuleWordAsItIs(t *testing.T) {
 func TestMCPRuleWarnsWhenTheToolIsNotExposed(t *testing.T) {
 	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
 	addDocsServer(t, cmds)
-	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
-		s.Weight = &state.MCPWeight{Tools: 1, ToolNames: []string{"read_file"}}
+	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
+		s.Weight = &mcp.Weight{Tools: 1, ToolNames: []string{"read_file"}}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +210,7 @@ func TestMCPRuleWarnsWhenTheToolIsNotExposed(t *testing.T) {
 	if !strings.Contains(reply, "does not expose a tool named write_fiel") {
 		t.Fatalf("reply = %q, want the undeclared tool warned", reply)
 	}
-	if got, _ := store.FindMCPServer("docs"); got.ToolRules["write_fiel"] != state.MCPToolNever {
+	if got, _ := store.FindMCPServer("docs"); got.ToolRules["write_fiel"] != mcp.ToolNever {
 		t.Fatalf("rule = %v, a warned rule is still stored", got.ToolRules)
 	}
 	reply, err = runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "read_file", paramMCPRule: "ask"})
@@ -236,8 +237,8 @@ func TestMCPRuleWarnsWhenTheServerWasNeverMeasured(t *testing.T) {
 func TestMCPRuleDoesNotWarnUnverifiedOnceMeasured(t *testing.T) {
 	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
 	addDocsServer(t, cmds)
-	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
-		s.Weight = &state.MCPWeight{Tools: 1, ToolNames: []string{"write_file"}}
+	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
+		s.Weight = &mcp.Weight{Tools: 1, ToolNames: []string{"write_file"}}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -253,8 +254,8 @@ func TestMCPRuleDoesNotWarnUnverifiedOnceMeasured(t *testing.T) {
 func TestMCPListSaysRulesAreUncheckedUntilMeasured(t *testing.T) {
 	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
 	addDocsServer(t, cmds)
-	if _, err := store.UpdateMCPServer("docs", func(s *state.MCPServer) {
-		s.ToolRules = map[string]state.MCPToolRule{"write_file": state.MCPToolNever}
+	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
+		s.ToolRules = map[string]mcp.ToolRule{"write_file": mcp.ToolNever}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -265,8 +266,8 @@ func TestMCPListSaysRulesAreUncheckedUntilMeasured(t *testing.T) {
 	if !strings.Contains(list, "not checked against the tools yet") {
 		t.Fatalf("list = %q, want the unmeasured rules flagged", list)
 	}
-	if _, err = store.UpdateMCPServer("docs", func(s *state.MCPServer) {
-		s.Weight = &state.MCPWeight{Tools: 1, ToolNames: []string{"write_file"}}
+	if _, err = store.UpdateMCPServer("docs", func(s *mcp.Record) {
+		s.Weight = &mcp.Weight{Tools: 1, ToolNames: []string{"write_file"}}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -281,10 +282,10 @@ func TestMCPListSaysRulesAreUncheckedUntilMeasured(t *testing.T) {
 
 func TestMCPToolRuleDecidesBeforeAnyPrompt(t *testing.T) {
 	desk, _, _ := newTestDesk(t)
-	if err := desk.store.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+	if err := desk.store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 		t.Fatal(err)
 	}
-	for tool, rule := range map[string]state.MCPToolRule{"write_file": state.MCPToolNever, "read_file": state.MCPToolAuto} {
+	for tool, rule := range map[string]mcp.ToolRule{"write_file": mcp.ToolNever, "read_file": mcp.ToolAuto} {
 		if _, err := desk.store.SetMCPToolRule("docs", tool, rule); err != nil {
 			t.Fatal(err)
 		}
@@ -307,7 +308,7 @@ func TestMCPToolRuleDecidesBeforeAnyPrompt(t *testing.T) {
 }
 
 func TestMCPListShowsEachDetailLine(t *testing.T) {
-	setDocs := func(update func(*state.MCPServer)) func(*testing.T, *state.State) {
+	setDocs := func(update func(*mcp.Record)) func(*testing.T, *state.State) {
 		return func(t *testing.T, store *state.State) {
 			t.Helper()
 			if _, err := store.UpdateMCPServer("docs", update); err != nil {
@@ -322,18 +323,18 @@ func TestMCPListShowsEachDetailLine(t *testing.T) {
 	}{
 		{
 			name:  "environment variables",
-			setup: setDocs(func(s *state.MCPServer) { s.EnvKeys = []string{"API_TOKEN"} }),
+			setup: setDocs(func(s *mcp.Record) { s.EnvKeys = []string{"API_TOKEN"} }),
 			want:  "\n  environment variables: API_TOKEN",
 		},
 		{
 			name:  "journal",
-			setup: setDocs(func(s *state.MCPServer) { s.Journal = "booting" }),
+			setup: setDocs(func(s *mcp.Record) { s.Journal = "booting" }),
 			want:  "\n  journal: booting",
 		},
 		{
 			name: "failed cause",
-			setup: setDocs(func(s *state.MCPServer) {
-				s.Status = state.MCPFailed
+			setup: setDocs(func(s *mcp.Record) {
+				s.Status = mcp.StatusFailed
 				s.Cause = string(mcpweight.CauseTimeout)
 			}),
 			want: "\n  failed: ",

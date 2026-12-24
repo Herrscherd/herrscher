@@ -8,8 +8,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpauth"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -56,10 +57,10 @@ func (r mcpRegistry) connect(ctx context.Context, input contracts.Input) (string
 	if err != nil {
 		return "", r.connectFailure(err)
 	}
-	if _, err := r.store.UpdateMCPServer(name, func(server *state.MCPServer) {
-		server.OAuth = &state.MCPOAuth{AuthURL: meta.AuthURL, TokenURL: meta.TokenURL, ClientID: clientID, Resource: meta.Resource}
+	if _, err := r.store.UpdateMCPServer(name, func(server *mcp.Record) {
+		server.OAuth = &mcp.OAuth{AuthURL: meta.AuthURL, TokenURL: meta.TokenURL, ClientID: clientID, Resource: meta.Resource}
 		server.Owner = state.LocalPersonID
-		server.Status, server.Cause, server.Journal = state.MCPPending, "", ""
+		server.Status, server.Cause, server.Journal = mcp.StatusPending, "", ""
 	}); err != nil {
 		return "", err
 	}

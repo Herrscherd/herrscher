@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestServersServesNoServerWhoseFreshTokensNeedSignIn(t *testing.T) {
@@ -22,7 +22,7 @@ func TestServersServesNoServerWhoseFreshTokensNeedSignIn(t *testing.T) {
 		t.Fatalf("Servers served %d servers whose fresh tokens need a sign in, want 0", len(servers))
 	}
 	for _, server := range store.SnapshotMCPServers() {
-		if server.Status != state.MCPPending || server.Cause != CauseOAuthExpired {
+		if server.Status != mcp.StatusPending || server.Cause != CauseOAuthExpired {
 			t.Fatalf("server %s is %v (%v), want pending (%v)", server.Name, server.Status, server.Cause, CauseOAuthExpired)
 		}
 	}

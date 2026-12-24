@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 func TestMCPListingSnapshotReadsServersAndSetsTogether(t *testing.T) {
@@ -50,7 +52,7 @@ func churnDocsServer(t *testing.T, s *State, rounds int, done chan<- struct{}) {
 	t.Helper()
 	defer close(done)
 	for range rounds {
-		if err := s.AddMCPServers([]MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp", Status: MCPPending}}); err != nil {
+		if err := s.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp", Status: mcp.StatusPending}}); err != nil {
 			t.Error(err)
 			return
 		}
@@ -65,9 +67,9 @@ func churnDocsServer(t *testing.T, s *State, rounds int, done chan<- struct{}) {
 	}
 }
 
-func orphanDefault(listing MCPListing) (string, bool) {
+func orphanDefault(listing mcp.Listing) (string, bool) {
 	for _, name := range listing.Defaults {
-		if !slices.ContainsFunc(listing.Servers, func(server MCPServer) bool { return server.Name == name }) {
+		if !slices.ContainsFunc(listing.Servers, func(server mcp.Record) bool { return server.Name == name }) {
 			return name, false
 		}
 	}

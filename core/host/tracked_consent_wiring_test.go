@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -30,7 +31,7 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 		t.Fatal(err)
 	}
 	wt := trackedWorktree(t, backendfixture.WorkspaceFile, `{"mcpServers":{"committed":{"command":"x"}}}`)
-	if err = st.AddMCPServers([]state.MCPServer{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
+	if err = st.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	if err = st.SetMCPDefaultUse("docs", true); err != nil {

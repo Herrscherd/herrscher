@@ -8,8 +8,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
@@ -102,7 +102,7 @@ func OAuthSlot(server string) string {
 	return oauthSlotPrefix + server
 }
 
-func accessToken(ctx context.Context, keeper *Keeper, record state.MCPServer, force bool) (string, error) {
+func accessToken(ctx context.Context, keeper *Keeper, record mcp.Record, force bool) (string, error) {
 	endpoint := contracts.OAuthEndpoint{
 		AuthURL:  record.OAuth.AuthURL,
 		TokenURL: record.OAuth.TokenURL,
@@ -123,13 +123,13 @@ func ProviderUnavailable(err error) bool {
 }
 
 // AwaitsSignIn reports whether a turn must wait for the sign in of the server of record: an OAuth server marked to sign in again, the only sign in that mcp connect can repair.
-func AwaitsSignIn(record state.MCPServer) bool {
-	return record.OAuth != nil && record.Cause == CauseOAuthExpired && record.Status != state.MCPDisabled
+func AwaitsSignIn(record mcp.Record) bool {
+	return record.OAuth != nil && record.Cause == CauseOAuthExpired && record.Status != mcp.StatusDisabled
 }
 
 // LacksTokens reports whether an OAuth server that is meant to serve turns has no token stored, so that its first turn must wait for the sign in.
-func (k *Keeper) LacksTokens(ctx context.Context, record state.MCPServer) bool {
-	if k == nil || record.OAuth == nil || record.Status == state.MCPDisabled || record.Cause == CauseOAuthUnavailable || k.isHeldUnavailable(record.Name) {
+func (k *Keeper) LacksTokens(ctx context.Context, record mcp.Record) bool {
+	if k == nil || record.OAuth == nil || record.Status == mcp.StatusDisabled || record.Cause == CauseOAuthUnavailable || k.isHeldUnavailable(record.Name) {
 		return false
 	}
 	_, err := k.store.Load(ctx, OAuthSlot(record.Name))
@@ -137,23 +137,23 @@ func (k *Keeper) LacksTokens(ctx context.Context, record state.MCPServer) bool {
 }
 
 // MarkSignInNeeded records on the server of store that its sign in must be done again.
-func MarkSignInNeeded(store *state.State, name string) error {
-	_, err := store.UpdateMCPServer(name, func(server *state.MCPServer) {
-		server.Status, server.Cause, server.Journal = state.MCPPending, CauseOAuthExpired, ""
+func MarkSignInNeeded(store recordUpdater, name string) error {
+	_, err := store.UpdateMCPServer(name, func(server *mcp.Record) {
+		server.Status, server.Cause, server.Journal = mcp.StatusPending, CauseOAuthExpired, ""
 	})
 	return err
 }
 
-func markUnavailable(store *state.State, name string) error {
-	_, err := store.UpdateMCPServer(name, func(server *state.MCPServer) {
-		server.Status, server.Cause, server.Journal = state.MCPFailed, CauseOAuthUnavailable, ""
+func markUnavailable(store recordUpdater, name string) error {
+	_, err := store.UpdateMCPServer(name, func(server *mcp.Record) {
+		server.Status, server.Cause, server.Journal = mcp.StatusFailed, CauseOAuthUnavailable, ""
 	})
 	return err
 }
 
-func markAvailable(store *state.State, name string) error {
-	_, err := store.UpdateMCPServer(name, func(server *state.MCPServer) {
-		server.Status, server.Cause = state.MCPPending, ""
+func markAvailable(store recordUpdater, name string) error {
+	_, err := store.UpdateMCPServer(name, func(server *mcp.Record) {
+		server.Status, server.Cause = mcp.StatusPending, ""
 	})
 	return err
 }

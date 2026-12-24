@@ -9514,26 +9514,6 @@
     "other": "le connecteur ne déclare pas cette opération"
   },
   {
-    "id": "cli.host.connector.reason.local_symlink",
-    "description": "Raison du journal : le chemin local passe par un lien symbolique",
-    "other": "le chemin passe par un lien symbolique"
-  },
-  {
-    "id": "cli.host.connector.reason.local_short_name",
-    "description": "Raison du journal : un segment du chemin local a la forme d'un nom court Windows",
-    "other": "un segment contient ~ suivi d'un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
-  },
-  {
-    "id": "cli.host.connector.reason.local_path_protected",
-    "description": "Raison du journal : le chemin local est sous .git ou dans un fichier qu'herrscher écrit pour l'agent",
-    "other": "le chemin est sous .git ou désigne un fichier que herrscher écrit pour l'agent : un connecteur n'y écrit jamais et ne l'envoie jamais"
-  },
-  {
-    "id": "cli.host.connector.reason.local_path_outside",
-    "description": "Raison du journal : le chemin local sort du worktree de la session ou n'est pas absolu pour l'opérateur",
-    "other": "le chemin sort du worktree de la session, ou l'opérateur a donné un chemin qui n'est pas absolu"
-  },
-  {
     "id": "cli.host.connector.outcome.done",
     "description": "Résultat du journal d'une opération qui a tourné",
     "other": "fait"
@@ -9885,7 +9865,7 @@
   {
     "id": "cli.host.fault.connector_local_outside",
     "description": "Refusal of a connector",
-    "other": "une session nomme un fichier de son worktree, l'opérateur un chemin absolu"
+    "other": "le chemin sort du worktree de la session, ou l'opérateur a donné un chemin qui n'est pas absolu"
   },
   {
     "id": "cli.host.fault.connector_no_directory",
@@ -13421,16 +13401,6 @@
     "other": "routage refusé"
   },
   {
-    "id": "cli.coordination.seal_refused",
-    "description": "Le coordinateur refuse de sceller une cohorte ; la raison technique part dans le journal d'avertissements, pas dans le statut public",
-    "other": "scellement refusé"
-  },
-  {
-    "id": "cli.coordination.merge_refused",
-    "description": "Le coordinateur refuse de fusionner la branche d'un worker ; la raison technique part dans le journal d'avertissements, pas dans le statut public",
-    "other": "fusion refusée"
-  },
-  {
     "id": "cli.coordination.handoff_refused",
     "description": "Le coordinateur refuse une passation de tâche à un agent ; la raison technique part dans le journal d'avertissements, pas dans le statut public",
     "other": "passation refusée"
@@ -13634,11 +13604,6 @@
   {
     "id": "cli.coordination.orphaned",
     "description": "A coordination whose seeding timed out and whose rollback failed, so the session Name is still running; Detail carries the rollback cause",
-    "other": "la session \"{{.Name}}\" reste en marche : le semis a expiré et son retour en arrière a échoué. Fermez-la à la main avec herrscher session close {{.Name}}"
-  },
-  {
-    "id": "cli.coordination.orphan_notice",
-    "description": "The status of a coordination left a session running after a failed rollback; Name is that session, its technical causes are kept out of the public status",
     "other": "la session \"{{.Name}}\" reste en marche : le semis a expiré et son retour en arrière a échoué. Fermez-la à la main avec herrscher session close {{.Name}}"
   },
   {
@@ -14270,11 +14235,6 @@
     "id": "cli.resume.postponed",
     "description": "Statut d'une session dont la reprise après redémarrage n'a pas eu lieu dans ce passage, Name est la session",
     "other": "session {{.Name}} n'a pas repris après le redémarrage : elle reste en attente et reprend au prochain démarrage"
-  },
-  {
-    "id": "cli.coordination.report_refused",
-    "description": "A session report refused, shown as an event",
-    "other": "report refusé"
   },
   {
     "id": "cli.coordination.report_delivered",

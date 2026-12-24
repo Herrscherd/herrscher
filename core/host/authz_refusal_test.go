@@ -97,7 +97,7 @@ func TestAConnectorRefusalIsFrench(t *testing.T) {
 		"repository refused":      {connectors.ErrRepositoryRefused, "aucune connexion de ce connecteur ne vous donne ce dépôt à ce niveau d'accès"},
 		"repository malformed":    {connectors.ErrRepositoryMalformed, "le dépôt n'a pas la forme propriétaire/nom"},
 		"no worktree":             {connectors.ErrNoWorktree, "la session n'a pas de worktree où placer le fichier"},
-		"local path outside":      {connectors.ErrLocalPathOutside, "une session nomme un fichier de son worktree, l'opérateur un chemin absolu"},
+		"local path outside":      {connectors.ErrLocalPathOutside, "le chemin sort du worktree de la session, ou l'opérateur a donné un chemin qui n'est pas absolu"},
 		"no directory":            {connectors.ErrNoDirectory, "seul le daemon, qui connaît ses sessions, purge le journal des sessions disparues"},
 		"not regular file":        {connectors.ErrNotRegularFile, "la source n'est pas un fichier ordinaire"},
 		"path required":           {connectors.ErrPathRequired, "nommez un chemin dans l'instance"},

@@ -9529,26 +9529,6 @@
     "other": "the connector does not declare this operation"
   },
   {
-    "id": "cli.host.connector.reason.local_symlink",
-    "description": "Journal reason: the local path goes through a symbolic link",
-    "other": "the path goes through a symbolic link"
-  },
-  {
-    "id": "cli.host.connector.reason.local_short_name",
-    "description": "Journal reason: a local path segment has the shape of a Windows short name",
-    "other": "a segment holds ~ followed by a digit, the shape of a Windows short name, which could name a protected folder"
-  },
-  {
-    "id": "cli.host.connector.reason.local_path_protected",
-    "description": "Journal reason: the local path is under .git or a file herrscher writes for the agent",
-    "other": "the path is under .git or a file herrscher writes for the agent, which a connector never writes to or sends"
-  },
-  {
-    "id": "cli.host.connector.reason.local_path_outside",
-    "description": "Journal reason: the local path leaves the session worktree or is not absolute for the operator",
-    "other": "the path leaves the worktree of the session, or the operator gave a path that is not absolute"
-  },
-  {
     "id": "cli.host.connector.outcome.done",
     "description": "Journal outcome of an operation that ran",
     "other": "done"
@@ -9900,7 +9880,7 @@
   {
     "id": "cli.host.fault.connector_local_outside",
     "description": "Refusal of a connector",
-    "other": "a session names a file inside its worktree, the operator an absolute path"
+    "other": "the path leaves the worktree of the session, or the operator gave a path that is not absolute"
   },
   {
     "id": "cli.host.fault.connector_no_directory",
@@ -13421,16 +13401,6 @@
     "other": "route refused"
   },
   {
-    "id": "cli.coordination.seal_refused",
-    "description": "The coordinator refuses to seal a cohort; the technical reason goes to the warnings log, not to the public status",
-    "other": "seal refused"
-  },
-  {
-    "id": "cli.coordination.merge_refused",
-    "description": "The coordinator refuses to merge a worker's branch; the technical reason goes to the warnings log, not to the public status",
-    "other": "merge refused"
-  },
-  {
     "id": "cli.coordination.handoff_refused",
     "description": "The coordinator refuses to hand a task over to an agent; the technical reason goes to the warnings log, not to the public status",
     "other": "handoff refused"
@@ -13634,11 +13604,6 @@
   {
     "id": "cli.coordination.orphaned",
     "description": "A coordination whose seeding timed out and whose rollback failed, so the session Name is still running; Detail carries the rollback cause",
-    "other": "session \"{{.Name}}\" is still running: its seeding timed out and its rollback failed. Close it by hand with herrscher session close {{.Name}}"
-  },
-  {
-    "id": "cli.coordination.orphan_notice",
-    "description": "The status of a coordination left a session running after a failed rollback; Name is that session, its technical causes are kept out of the public status",
     "other": "session \"{{.Name}}\" is still running: its seeding timed out and its rollback failed. Close it by hand with herrscher session close {{.Name}}"
   },
   {
@@ -14270,11 +14235,6 @@
     "id": "cli.resume.postponed",
     "description": "Status of a session whose resume after a restart did not happen in this run, Name is the session",
     "other": "session {{.Name}} was not resumed after the restart: it stays pending and resumes at the next start"
-  },
-  {
-    "id": "cli.coordination.report_refused",
-    "description": "A session report refused, shown as an event",
-    "other": "report refused"
   },
   {
     "id": "cli.coordination.report_delivered",

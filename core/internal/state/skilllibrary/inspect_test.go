@@ -41,6 +41,7 @@ func TestInspectRefusesWhatCreateRefuses(t *testing.T) {
 	}{
 		"a link": {
 			setup: func(t *testing.T, dir string) {
+				t.Helper()
 				if err := os.Symlink("/etc/hostname", filepath.Join(dir, "leak")); err != nil {
 					t.Fatal(err)
 				}
@@ -49,6 +50,7 @@ func TestInspectRefusesWhatCreateRefuses(t *testing.T) {
 		},
 		"no SKILL.md": {
 			setup: func(t *testing.T, dir string) {
+				t.Helper()
 				if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("x"), 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -57,6 +59,7 @@ func TestInspectRefusesWhatCreateRefuses(t *testing.T) {
 		},
 		"a blocking finding": {
 			setup: func(t *testing.T, dir string) {
+				t.Helper()
 				writeSource(t, dir, "no frontmatter at all")
 			},
 			want: skills.ErrRefused,

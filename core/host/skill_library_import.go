@@ -54,15 +54,15 @@ func (v skillLibraryVerbs) importSkill(ctx context.Context, input contracts.Inpu
 	name := strings.TrimSpace(firstOperand(input))
 	from := strings.TrimSpace(input.Get(skillParamFrom))
 	if name == "" {
-		return v.importListing(ctx, actor, from)
+		return v.importListing(actor, from)
 	}
 	return v.importNamed(ctx, actor, name, from, input)
 }
 
-func (v skillLibraryVerbs) importListing(ctx context.Context, actor state.Actor, from string) (contracts.Result, error) {
+func (v skillLibraryVerbs) importListing(actor state.Actor, from string) (contracts.Result, error) {
 	rows := make([]importRowView, 0)
 	for _, candidate := range importCandidatesOf(importRoots(from, false)) {
-		rows = append(rows, v.importRowOf(ctx, actor, candidate))
+		rows = append(rows, v.importRowOf(actor, candidate))
 	}
 	lang := v.lang()
 	return cli.Rendered(cli.Rows(rows), func(*clitext.Messages, i18n.Language) (string, error) {
@@ -103,28 +103,31 @@ func (v skillLibraryVerbs) importStateText(lang i18n.Language, row importRowView
 	return v.textIn(lang, keys[row.State], nil)
 }
 
-func (v skillLibraryVerbs) importRowOf(ctx context.Context, actor state.Actor, candidate importCandidate) importRowView {
+func (v skillLibraryVerbs) importRowOf(actor state.Actor, candidate importCandidate) importRowView {
 	row := importRowView{Name: candidate.Name, Root: candidate.Root, Shipped: candidate.Shipped}
 	if candidate.Link {
 		row.State, row.Reason = skillImportUnreadable, skilllibrary.ErrSymlink.Error()
 		return row
 	}
-	root, err := os.OpenRoot(candidate.Dir)
+	inspection, err := inspectSkillDir(candidate.Name, candidate.Dir)
 	if err != nil {
 		row.State, row.Reason = skillImportUnreadable, err.Error()
 		return row
 	}
-	defer func() { _ = root.Close() }()
-	inspection, err := skilllibrary.Inspect(candidate.Name, root.FS())
-	if err != nil {
-		row.State, row.Reason = skillImportUnreadable, err.Error()
-		return row
-	}
-	row.State = v.importStateAgainstLibrary(ctx, actor, candidate.Name, inspection.Digest)
+	row.State = v.importStateAgainstLibrary(actor, candidate.Name, inspection.Digest)
 	return row
 }
 
-func (v skillLibraryVerbs) importStateAgainstLibrary(ctx context.Context, actor state.Actor, name, digest string) string {
+func inspectSkillDir(name, dir string) (skilllibrary.Inspection, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return skilllibrary.Inspection{}, err
+	}
+	inspection, err := skilllibrary.Inspect(name, root.FS())
+	return inspection, errors.Join(err, root.Close())
+}
+
+func (v skillLibraryVerbs) importStateAgainstLibrary(actor state.Actor, name, digest string) string {
 	skill, err := skillLibraryOf(v.store).Get(name)
 	if errors.Is(err, skilllibrary.ErrUnknownSkill) {
 		return skillImportAbsent
@@ -143,7 +146,7 @@ func (v skillLibraryVerbs) importStateAgainstLibrary(ctx context.Context, actor 
 	return skillImportDiverged
 }
 
-func (v skillLibraryVerbs) importNamed(ctx context.Context, actor state.Actor, name, from string, input contracts.Input) (contracts.Result, error) {
+func (v skillLibraryVerbs) importNamed(ctx context.Context, actor state.Actor, name, from string, input contracts.Input) (result contracts.Result, err error) {
 	candidate, err := v.importCandidateNamed(name, from)
 	if err != nil {
 		return contracts.Result{}, err
@@ -159,7 +162,7 @@ func (v skillLibraryVerbs) importNamed(ctx context.Context, actor state.Actor, n
 	if err != nil {
 		return contracts.Result{}, v.messages.Failure(i18n.English, err, clitext.HostFaultSkillFromRead, clitext.Params{clitext.ParamName: candidate.Dir})
 	}
-	defer func() { _ = root.Close() }()
+	defer func() { err = errors.Join(err, root.Close()) }()
 	author, err := skilllibrary.NewAuthor(actor.Person)
 	if err != nil {
 		return contracts.Result{}, v.failure(ctx, name, 0, err)

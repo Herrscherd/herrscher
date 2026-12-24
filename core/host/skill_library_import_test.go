@@ -21,7 +21,7 @@ func skillImportHome(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 }
 
-func skillImportWrite(t *testing.T, path string, body string, mode os.FileMode) {
+func skillImportWrite(t *testing.T, path, body string, mode os.FileMode) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func skillImportWrite(t *testing.T, path string, body string, mode os.FileMode) 
 func skillImportSnapshot(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := make(map[string]string)
-	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(path string, _ fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -42,14 +42,24 @@ func skillImportSnapshot(t *testing.T, dir string) map[string]string {
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(dir, path)
+		rel, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
 		var payload []byte
 		if info.Mode().IsRegular() {
-			payload, err = os.ReadFile(path)
+			if payload, err = os.ReadFile(path); err != nil {
+				return err
+			}
 		}
-		target, _ := os.Readlink(path)
+		var target string
+		if info.Mode()&fs.ModeSymlink != 0 {
+			if target, err = os.Readlink(path); err != nil {
+				return err
+			}
+		}
 		out[rel] = info.Mode().String() + "|" + string(payload) + "|" + target
-		return err
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -78,11 +88,15 @@ func TestImportCopiesTheBytesAndExecBitsAndLeavesTheSourceAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = content.Close() }()
+	t.Cleanup(func() {
+		if err := content.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	for rel, want := range map[string]string{"SKILL.md": skillTestBody("notes", "write things down"), "annex.md": "annex\n", "scripts/run.sh": "echo hi\n"} {
-		got, err := fs.ReadFile(content.FS(), rel)
-		if err != nil || string(got) != want {
-			t.Fatalf("%s in the library = %q, %v; want %q", rel, got, err, want)
+		got, readErr := fs.ReadFile(content.FS(), rel)
+		if readErr != nil || string(got) != want {
+			t.Fatalf("%s in the library = %q, %v; want %q", rel, got, readErr, want)
 		}
 	}
 	info, err := fs.Stat(content.FS(), "scripts/run.sh")

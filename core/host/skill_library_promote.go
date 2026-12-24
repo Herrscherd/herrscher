@@ -47,7 +47,7 @@ func (v skillLibraryVerbs) promoteFrom(ctx context.Context, mem contracts.Memory
 	if name == "" {
 		name = key[strings.LastIndex(key, "/")+1:]
 	}
-	if err := v.promotable(node, key, name); err != nil {
+	if err = v.promotable(node, key, name); err != nil {
 		return contracts.Result{}, err
 	}
 	body, ok := bridge.RenderSkill(name, node)

@@ -44,7 +44,11 @@ func TestPromoteCopiesALearnedSkillAsALearnedSourceAndLeavesTheMemory(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = content.Close() }()
+	t.Cleanup(func() {
+		if err := content.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	rendered, err := fs.ReadFile(content.FS(), skillMarkdownFile)
 	if err != nil {
 		t.Fatal(err)

@@ -223,11 +223,11 @@ func (f queueFamily) refusal(err error, messageID string) error {
 	lang := f.lang()
 	switch {
 	case errors.Is(err, errQueueGuaranteedDrop):
-		return localizedHostError{text: f.messages.Line(lang, clitext.HostFaultQueueGuaranteedDrop, nil), cause: err}
+		return cli.Phrase(f.messages.Line(lang, clitext.HostFaultQueueGuaranteedDrop, nil), err)
 	case errors.Is(err, errQueueKeptNotSaved):
-		return localizedHostError{text: f.messages.Line(lang, clitext.HostFaultQueueKeptNotSaved, nil), cause: err}
+		return cli.Phrase(f.messages.Line(lang, clitext.HostFaultQueueKeptNotSaved, nil), err)
 	case errors.Is(err, errQueueNotWaiting):
-		return localizedHostError{text: f.messages.Line(lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: messageID}), cause: err}
+		return cli.Phrase(f.messages.Line(lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: messageID}), err)
 	}
 	return err
 }

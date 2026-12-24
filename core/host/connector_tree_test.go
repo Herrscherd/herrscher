@@ -12,6 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -19,10 +21,10 @@ import (
 func TestAMountedConnectorLeafIsToolExactlyWhenItReadsOrProposes(t *testing.T) {
 	specs := mountedDeskSpecs(t)
 	want := map[string]bool{
-		verbList: true, verbLog: true, "events": true,
-		verbAdd: false, verbRemove: false, verbGrant: false, verbUsage: false, verbPrune: false,
-		verbProposals: false, verbKeep: false, verbIgnore: false,
-		"put": false, "invite": false, proposeVerbPrefix + "put": true,
+		verbList: true, "log": true, "events": true,
+		verbAdd: false, verbRemove: false, connectorcmd.VerbGrant: false, "usage": false, "prune": false,
+		"proposals": false, "keep": false, "ignore": false,
+		"put": false, "invite": false, "propose-put": true,
 	}
 	seen := make(map[string]bool)
 	for _, spec := range specs {
@@ -63,7 +65,7 @@ func TestConnectorLeavesAdmitTheirHoldersThroughTheHub(t *testing.T) {
 		{"a session lists", session, verbList, true},
 		{"a steward session lists", steward, verbList, true},
 		{"a viewer puts", viewer, "put", false},
-		{"a session grants", session, verbGrant, false},
+		{"a session grants", session, connectorcmd.VerbGrant, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -83,7 +85,7 @@ func TestConnectorLeavesAdmitTheirHoldersThroughTheHub(t *testing.T) {
 
 func TestAddIsBoundToItsSignInAndWithdrawal(t *testing.T) {
 	reg := mountedConnectorRegistry(t, deskOperations(&memoryRemote{}))
-	want := connectorSignInWait + operatorWithdrawWait
+	want := connectors.SignInWait + connectors.WithdrawWait
 	if bound := reg.DeclaredBound([]string{deskFamily, verbAdd}); bound != want {
 		t.Errorf("add is bound to %v, want %v", bound, want)
 	}
@@ -95,7 +97,7 @@ func TestOnlyAddSkipsTheDispatchReconcile(t *testing.T) {
 	if !ok || addFacts.Reconciled {
 		t.Errorf("add must skip the reconcile, as master's add did (mounted %v, reconciled %v)", ok, addFacts.Reconciled)
 	}
-	for _, verb := range []string{verbList, verbLog, verbGrant, verbRemove, verbPrune, verbUsage, "events", "put"} {
+	for _, verb := range []string{verbList, "log", connectorcmd.VerbGrant, verbRemove, "prune", "usage", "events", "put"} {
 		facts, ok := reg.Index().Mounted([]string{deskFamily, verb})
 		if !ok || !facts.Reconciled {
 			t.Errorf("%s must reconcile, as on master", verb)
@@ -116,10 +118,10 @@ func TestAnOperationNamedAsAHostVerbIsRefused(t *testing.T) {
 			return contracts.OperationOutput{}, nil
 		}),
 	)
-	verbs := newConnectorVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, clash)
-	node, err := verbs.node()
+	store := state.NewState(t.TempDir() + "/state.json")
+	family, err := newConnectorFamily(clitext.NewMessages(), testLanguage(), store, nil, connectorService(t.TempDir(), store, clash))
 	if err == nil {
-		err = cli.NewRegistry(clitext.NewMessages()).Mount(contracts.Native(), node)
+		err = cli.NewRegistry(clitext.NewMessages()).Mount(contracts.Native(), family.commands.Node())
 	}
 	if err == nil || !strings.Contains(err.Error(), verbList) {
 		t.Errorf("mounting a family whose operation is named %q = %v, want a refusal naming it", verbList, err)
@@ -159,7 +161,7 @@ func TestAMountedVerbWithoutFrenchTextIsRefused(t *testing.T) {
 
 func TestTheTitleOfAPutIsRequiredOnTheDirectAndTheProposedLeaf(t *testing.T) {
 	specs := mountedDeskSpecs(t)
-	for _, leaf := range []string{"put", proposeVerbPrefix + "put"} {
+	for _, leaf := range []string{"put", "propose-put"} {
 		found, required := deskTitleParam(specs, leaf)
 		if !found {
 			t.Errorf("%s has no title param", leaf)

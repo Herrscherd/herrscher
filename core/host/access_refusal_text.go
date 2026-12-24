@@ -86,7 +86,7 @@ func (h *hub) chatRefusal(ctx context.Context, session string, key clitext.Key, 
 	if renderErr != nil {
 		slog.Warn("chat access refusal not converted: no reason renders", "session", session, "principal", principal, "cause", cause, "err", renderErr)
 		unavailable := LocalizeError(h.messages, lang, errAccessRefusalTextUnavailable)
-		return localizedHostError{text: unavailable.Error(), cause: cause}
+		return cli.Phrase(unavailable.Error(), cause)
 	}
 	slog.Info("chat access refused", "session", session, "principal", principal, "err", cause)
 	return refusedAccessError{notice: contracts.AccessRefused(reason), cause: cause}

@@ -21,9 +21,7 @@ func issueTriggerForges(t *testing.T, agents map[string]connectors.Access) *conn
 	}
 	fake := connectorstest.New(t, testForgeKind)
 	fake.UseKeyedHost("forge.example.test")
-	return &connectorHost{families: map[string]*connectorVerbs{
-		testForgeKind: {service: connectors.NewService(catalog, fake.Connector())},
-	}}
+	return hostOfService(connectors.NewService(catalog, fake.Connector()))
 }
 
 func issueTriggerTarget(t *testing.T, agent string) issuetrigger.Target {

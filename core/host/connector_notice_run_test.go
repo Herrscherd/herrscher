@@ -10,8 +10,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
@@ -50,14 +48,9 @@ func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowl
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "bravo", Kind: connectorstest.KindKeyed}, map[string]string{"secret": "topsecret"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	verbs := &connectorVerbs{
-		reminders: connectors.NewReminders(),
-		family:    noticeRunFamily,
-		service:   connectors.NewService(catalog, fake.Connector()),
-		hosts:     clitext.NewMessages(),
-		lang:      func() i18n.Language { return i18n.English },
-	}
-	host := &connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: verbs}}
+	family := remindingFamily(nil, notices)
+	family.service = connectors.NewService(catalog, fake.Connector())
+	host := hostOfFamily(noticeRunFamily, family)
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {

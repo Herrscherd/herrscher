@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -29,7 +30,7 @@ func localizeStoredInstanceError(messages *clitext.Messages, lang i18n.Language,
 	if !ok {
 		return err
 	}
-	return localizedHostError{text: text, cause: err}
+	return cli.Phrase(text, err)
 }
 
 func approvalPersonText(messages *clitext.Messages, lang i18n.Language, err error) (string, bool) {

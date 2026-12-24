@@ -54,9 +54,7 @@ func TestAMemberCannotCloneARepositoryHeHoldsNoAccessTo(t *testing.T) {
 		t.Fatal("the covering gate is not a connectors.Service")
 	}
 	cloned := 0
-	cloner := forgeCloner{forges: &connectorHost{families: map[string]*connectorVerbs{
-		testForgeKind: {service: service, store: st},
-	}}, clone: func(context.Context, contracts.ForgeCredentials, string, string) (string, error) {
+	cloner := forgeCloner{forges: hostOfService(service), store: st, clone: func(context.Context, contracts.ForgeCredentials, string, string) (string, error) {
 		cloned++
 		return "", nil
 	}}

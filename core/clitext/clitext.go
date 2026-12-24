@@ -604,6 +604,14 @@ func (m *Messages) For(lang i18n.Language) *Translator {
 	return m.catalogue.For(i18n.Resolve(lang))
 }
 
+// External returns a function that renders in lang the texts a plugin names by their raw key.
+func (m *Messages) External(lang i18n.Language) func(key string, params map[string]any) string {
+	translator := m.For(lang)
+	return func(key string, params map[string]any) string {
+		return translator.Text(ExternalKey(key), params)
+	}
+}
+
 // Line renders key in lang as one terminal line whose text params are escaped, or returns the key itself when it cannot be rendered.
 func (m *Messages) Line(lang i18n.Language, key Key, params Params) string {
 	return m.For(lang).Text(key, Printable(params))

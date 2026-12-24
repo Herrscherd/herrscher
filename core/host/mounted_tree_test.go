@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 )
 
 func productionRegistry(t *testing.T) *cli.Registry {
@@ -78,7 +79,7 @@ func mountedRoute(t *testing.T, reg *cli.Registry, path []string) leafRoute {
 
 func TestADeclaredUnreconciledLeafSkipsTheReconciliationAndAnOrdinaryLeafDoesNot(t *testing.T) {
 	h := &hub{reg: productionRegistry(t)}
-	if h.reconciles([]string{nsMCP, verbWeight, "--agent", "scout"}) {
+	if h.reconciles([]string{mcpcmd.FamilyName, "weight", "--agent", "scout"}) {
 		t.Fatal("mcp weight reconciles, but it is declared unreconciled")
 	}
 	for _, args := range [][]string{

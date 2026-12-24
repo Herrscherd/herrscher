@@ -80,9 +80,6 @@ const (
 	HostFaultRequestNameMissing           = "cli.host.fault.request_name_missing"
 	HostFaultApproveRuleUsesRules         = "cli.host.fault.approve_rule_uses_rules"
 	HostFaultApproveAskUnauthenticated    = "cli.host.fault.approve_ask_unauthenticated"
-	HostFaultMcpHeaderUnauthenticated     = "cli.host.fault.mcp_header_unauthenticated"
-	HostFaultMcpHeaderNotYours            = "cli.host.fault.mcp_header_not_yours"
-	HostFaultMcpHeaderUnavailable         = "cli.host.fault.mcp_header_unavailable"
 	HostFaultMcpHeaderNoDaemon            = "cli.host.fault.mcp_header_no_daemon"
 	HostFaultSeedWithoutApprovalDesk      = "cli.host.fault.seed_without_approval_desk"
 	HostFaultUsageEmptyValue              = "cli.host.fault.usage_empty_value"
@@ -283,9 +280,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultApproveModeUnknown:           {ParamMode, ParamModes},
 		HostFaultApproveRuleUsesRules:         nil,
 		HostFaultApproveAskUnauthenticated:    nil,
-		HostFaultMcpHeaderUnauthenticated:     nil,
-		HostFaultMcpHeaderNotYours:            nil,
-		HostFaultMcpHeaderUnavailable:         nil,
 		HostFaultMcpHeaderNoDaemon:            nil,
 		HostFaultSeedWithoutApprovalDesk:      nil,
 		HostFaultUsageEmptyValue:              nil,

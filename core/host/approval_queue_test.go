@@ -10,14 +10,7 @@ import (
 func TestTwoAskRuledCallsWaitForTheOperatorTogether(t *testing.T) {
 	desk, approvalTab, _ := newTestDesk(t)
 	addSessionInMode(t, desk.store, "asking", approval.ModeAsk)
-	if err := desk.store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
-		t.Fatal(err)
-	}
-	for _, tool := range []string{"search", "write_file"} {
-		if _, err := desk.store.SetMCPToolRule("docs", tool, mcp.ToolAsk); err != nil {
-			t.Fatal(err)
-		}
-	}
+	declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"search": mcp.ToolAsk, "write_file": mcp.ToolAsk})
 	first := decideInBackground(desk, "asking", "mcp__docs__search")
 	second := decideInBackground(desk, "asking", "mcp__docs__write_file")
 	for _, pending := range awaitPendingLive(t, approvalTab, 2) {

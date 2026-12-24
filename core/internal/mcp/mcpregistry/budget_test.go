@@ -42,7 +42,7 @@ func TestALaunchWaitsAtMostItsBudgetForADeadProviderAndHoldsTheOutcome(t *testin
 	}
 	keeper := NewKeeperWithClient(dir, providerClient(provider))
 	started := time.Now()
-	_, err := Resolve(t.Context(), oauthRecordAt(provider.URL+"/token"), keeper)
+	_, err := resolveRecord(t.Context(), oauthRecordAt(provider.URL+"/token"), keeper, false)
 	if !ProviderUnavailable(err) {
 		t.Fatalf("first launch = %v, want ErrProviderUnavailable", err)
 	}
@@ -50,7 +50,7 @@ func TestALaunchWaitsAtMostItsBudgetForADeadProviderAndHoldsTheOutcome(t *testin
 		t.Fatalf("first launch took %v, want at most %v", elapsed, launchBudget)
 	}
 	again := time.Now()
-	_, err = Resolve(t.Context(), oauthRecordAt(provider.URL+"/token"), keeper)
+	_, err = resolveRecord(t.Context(), oauthRecordAt(provider.URL+"/token"), keeper, false)
 	if !ProviderUnavailable(err) {
 		t.Fatalf("second launch = %v, want ErrProviderUnavailable", err)
 	}
@@ -71,7 +71,7 @@ func TestAServerThatNeverAnswersItsProbeDoesNotHoldALaunchPastItsBudget(t *testi
 		t.Fatalf("Save: %v", err)
 	}
 	started := time.Now()
-	resolved, err := Resolve(t.Context(), oauthRecordServedBy(server), NewKeeperWithClient(dir, providerClient(server)))
+	resolved, err := resolveRecord(t.Context(), oauthRecordServedBy(server), NewKeeperWithClient(dir, providerClient(server)), false)
 	if err != nil {
 		t.Fatalf("Resolve with a silent server = %v, want the server launched with its token", err)
 	}

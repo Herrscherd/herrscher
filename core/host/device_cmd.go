@@ -92,17 +92,17 @@ func (v deviceFamily) node() (contracts.FamilyNode, error) {
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(nsDevice), contracts.RoleOperator,
-		contracts.Leaf(name("pair"), contracts.EffectAdmin, v.pairRun).HumanDecides(alwaysHuman).Access(deviceResource).
+		contracts.Leaf(name("pair"), contracts.EffectAdmin, v.pairRun).HumanDecides(cli.AlwaysHuman).Access(deviceResource).
 			ValueParam("name", clitext.CmdParamDevicePairName, false).
 			ValueParam("role", clitext.CmdParamDevicePairRole, false).
 			ValueParam("platform", clitext.CmdParamDevicePairPlatform, false),
-		contracts.Leaf(name("approve"), contracts.EffectAdmin, v.approveRun).HumanDecides(alwaysHuman).Role(contracts.RoleOwner).Access(deviceResource).
+		contracts.Leaf(name("approve"), contracts.EffectAdmin, v.approveRun).HumanDecides(cli.AlwaysHuman).Role(contracts.RoleOwner).Access(deviceResource).
 			ValueParam("code", clitext.CmdParamDeviceApproveCode, false).
 			ValueParam("fingerprint", clitext.CmdParamDeviceApproveFingerprint, false),
-		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, v.denyRun).HumanDecides(alwaysHuman).Access(deviceResource).
+		contracts.Leaf(name(verbDeny), contracts.EffectAdmin, v.denyRun).HumanDecides(cli.AlwaysHuman).Access(deviceResource).
 			ValueParam("code", clitext.CmdParamDeviceDenyCode, false),
 		contracts.Leaf(name("list"), contracts.EffectRead, v.listRun),
-		contracts.Leaf(name("revoke"), contracts.EffectAdmin, v.revokeRun).HumanDecides(alwaysHuman).Access(deviceResource).
+		contracts.Leaf(name("revoke"), contracts.EffectAdmin, v.revokeRun).HumanDecides(cli.AlwaysHuman).Access(deviceResource).
 			ValueParam("id", clitext.CmdParamDeviceRevokeID, false),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).RoleRefusal(string(errDeviceNeedsRoles.Key()))
 	if len(failures) > 0 {
@@ -423,7 +423,7 @@ func renderDeviceListing(messages *clitext.Messages, lang i18n.Language, listing
 }
 
 func (v deviceFamily) revoke(lang i18n.Language, input contracts.Input) (string, error) {
-	operand := strings.TrimSpace(firstOf(input.Get("id"), input.Rest))
+	operand := strings.TrimSpace(cli.FirstOperand(input.Get("id"), input.Rest))
 	if operand == "" {
 		return "", errDeviceIDMissing
 	}
@@ -443,7 +443,7 @@ func (v deviceFamily) revoke(lang i18n.Language, input contracts.Input) (string,
 }
 
 func codeOperand(input contracts.Input) (devices.PairingCode, error) {
-	operand := strings.TrimSpace(firstOf(input.Get("code"), input.Rest))
+	operand := strings.TrimSpace(cli.FirstOperand(input.Get("code"), input.Rest))
 	if operand == "" {
 		return devices.PairingCode{}, errDeviceCodeMissing
 	}

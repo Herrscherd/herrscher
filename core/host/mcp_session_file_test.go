@@ -1,10 +1,12 @@
 package host
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -28,8 +30,7 @@ func TestSessionNameMustBeASingleSegment(t *testing.T) {
 }
 
 func TestLeftoverTempFileIsRemovedAtTheNextProvisioning(t *testing.T) {
-	provider, _ := oauthProviderServing(t, "AT-owner")
-	fx := newHeaderFixture(t, provider, freshTokens())
+	fx := newHeaderFixture(t, oauthProviderServing(t, "AT-owner"))
 	sess, _ := fx.store.FindSession(headerOwnerSession)
 	dir := filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir, sess.Name)
 	if err := os.MkdirAll(dir, mcpSessionDirOK); err != nil {
@@ -104,8 +105,7 @@ func TestSessionMCPConfigIsWrittenOnlyForABackendThatDeclaresIt(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	backendfixture.DeclareWithoutSessionMCP(&contracts.Default, silent)
-	provider, _ := oauthProviderServing(t, "AT-owner")
-	fx := newHeaderFixture(t, provider, freshTokens())
+	fx := newHeaderFixture(t, oauthProviderServing(t, "AT-owner"))
 	sess, _ := fx.store.FindSession(headerOwnerSession)
 	sessionDir := filepath.Join(filepath.Dir(DefaultStatePath()), mcpSessionsDir, sess.Name)
 
@@ -145,5 +145,30 @@ func TestSeedKindOfASessionWithoutVendorIsTheBackendItsCommandLaunches(t *testin
 	}
 	if kind != backendfixture.Kind {
 		t.Fatalf("kind = %q, want %s, the backend its command launches", kind, backendfixture.Kind)
+	}
+}
+
+func TestSessionMCPConfigFileIsPrivateAndRemovedWhenTheSessionEnds(t *testing.T) {
+	fx := newHeaderFixture(t, oauthProviderServing(t, "AT-owner"))
+	sess, _ := fx.store.FindSession(headerOwnerSession)
+	ctx, endSession := context.WithCancel(t.Context())
+	config, err := sessionMCPConfigFile(ctx, fx.store, fx.keeper, sess, sess.Vendor)
+	if err != nil {
+		t.Fatalf("sessionMCPConfigFile: %v", err)
+	}
+	path := config.path
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("config file: %v", err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("config mode = %v, want 0600", info.Mode().Perm())
+	}
+	endSession()
+	if !holdsWithin(t, pollEvery(t, 10*time.Millisecond), 2*time.Second, func() bool {
+		_, err := os.Stat(path)
+		return errors.Is(err, os.ErrNotExist)
+	}) {
+		t.Fatalf("config file %s still there after the session ended", path)
 	}
 }

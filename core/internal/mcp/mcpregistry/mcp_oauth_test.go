@@ -35,7 +35,7 @@ func TestResolveSendsTheStoredTokenAsBearer(t *testing.T) {
 	if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot("nettle"), tokens); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	server, err := Resolve(t.Context(), oauthRecord("nettle"), NewKeeper(dir))
+	server, err := resolveRecord(t.Context(), oauthRecord("nettle"), NewKeeper(dir), false)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestForgetServerRemovesTheOAuthTokens(t *testing.T) {
 	if err := store.Save(t.Context(), OAuthSlot("nettle"), oauthflow.Tokens{AccessToken: "AT", Expiry: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	if _, err := ForgetServer(t.Context(), dir, "nettle"); err != nil {
+	if _, err := forgetServer(t.Context(), dir, "nettle"); err != nil {
 		t.Fatalf("ForgetServer: %v", err)
 	}
 	if _, err := store.Load(t.Context(), OAuthSlot("nettle")); !errors.Is(err, oauthflow.ErrNoTokens) {

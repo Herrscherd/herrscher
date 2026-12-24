@@ -9,38 +9,17 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
 // MaterializeProblem maps an error of a JSON payload, of the MCP profiles or of the materialized files to the operator message that names it, with the parameters it renders with.
 func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Params, bool) {
-	if key, params, ok := PayloadProblem(err); ok {
+	if key, params, ok := clitext.PayloadProblem(err); ok {
 		return key, params, true
 	}
 	if key, params, ok := profileProblem(err, agentName); ok {
 		return key, params, true
 	}
 	return fileProblem(err)
-}
-
-// PayloadProblem maps a JSON payload that failed to decode to the operator message of its category, with the byte offset it broke at.
-func PayloadProblem(err error) (clitext.Key, clitext.Params, bool) {
-	payloadErr, ok := errors.AsType[*redact.PayloadDecodeError](err)
-	if !ok {
-		return "", nil, false
-	}
-	switch payloadErr.Category {
-	case redact.PayloadSyntax:
-		return clitext.HostErrPayloadSyntax, clitext.Params{clitext.ParamOffset: payloadErr.Offset}, true
-	case redact.PayloadType:
-		return clitext.HostErrPayloadType, clitext.Params{clitext.ParamOffset: payloadErr.Offset}, true
-	case redact.PayloadRead:
-		return clitext.HostErrPayloadRead, nil, true
-	case redact.PayloadOther:
-		return clitext.HostErrPayloadOther, nil, true
-	default:
-		return "", nil, false
-	}
 }
 
 func profileProblem(err error, agentName string) (clitext.Key, clitext.Params, bool) {
@@ -100,18 +79,6 @@ func fileProblem(err error) (clitext.Key, clitext.Params, bool) {
 	return "", nil, false
 }
 
-// MCPProfileSummary renders the servers a profile keeps and leaves out for the role of the selection, through the translate function of the caller's language. It is empty when no profile applies.
-func MCPProfileSummary(selection agent.MCPSelection, translate func(clitext.Key, clitext.Params) string) string {
-	if !selection.Applied {
-		return ""
-	}
-	return translate(clitext.MCPProfile, clitext.Params{
-		clitext.ParamRole:    selection.Role,
-		clitext.ParamKept:    namesOrNone(translate, selection.Kept),
-		clitext.ParamDropped: namesOrNone(translate, selection.Dropped),
-	})
-}
-
 func (h *Handler) mcpDropNotice(lang i18n.Language, selection agent.MCPSelection) string {
 	if !selection.Applied || len(selection.Dropped) == 0 {
 		return ""
@@ -120,13 +87,6 @@ func (h *Handler) mcpDropNotice(lang i18n.Language, selection agent.MCPSelection
 		clitext.ParamRole:    selection.Role,
 		clitext.ParamDropped: clitext.Enumeration(selection.Dropped),
 	})
-}
-
-func namesOrNone(translate func(clitext.Key, clitext.Params) string, names []string) string {
-	if len(names) == 0 {
-		return translate(clitext.MCPProfileNone, nil)
-	}
-	return strings.Join(names, ", ")
 }
 
 func mcpProfileNotice(selection agent.MCPSelection) (contracts.Notice, bool) {

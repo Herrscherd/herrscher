@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strconv"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -199,7 +198,7 @@ func (h *hub) displaySubject(path []string, input contracts.Input, subject strin
 	if h.reg == nil || (!h.reg.Secretive(path) && !h.reg.Masks(path, input)) {
 		return subject
 	}
-	return verbSubject(h.reg.Redacted(path, input))
+	return cli.CommandLine(h.reg.Redacted(path, input))
 }
 
 func (h *hub) escalate(ctx context.Context, session string, path []string, subject, shown string) (admission, error) {
@@ -248,29 +247,14 @@ func ruleArgs(input contracts.Input) (string, string) {
 	return strings.TrimSpace(input.Get("rm")), cli.FirstOperand(input.Get("rule"), input.Rest)
 }
 
-func unprintable(char rune) bool {
-	return !strconv.IsPrint(char)
-}
-
 func (h *hub) callSubject(path []string, input contracts.Input, args []string) string {
 	if canonical, ok := h.connectors.subject(path, input); ok {
 		return canonical
 	}
 	if h.reg != nil && h.reg.Index().Rejects(args) {
-		return verbSubject(h.reg.Redacted(path, input))
+		return cli.CommandLine(h.reg.Redacted(path, input))
 	}
-	return verbSubject(args)
-}
-
-func verbSubject(args []string) string {
-	quoted := make([]string, 0, len(args))
-	for _, token := range args {
-		if token == "" || strings.ContainsAny(token, " \t\"'\\") || strings.ContainsFunc(token, unprintable) {
-			token = strconv.Quote(token)
-		}
-		quoted = append(quoted, token)
-	}
-	return strings.Join(quoted, " ")
+	return cli.CommandLine(args)
 }
 
 func sessionParamOf(index cli.CommandIndex, path []string) string {

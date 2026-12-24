@@ -8,8 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -40,7 +39,7 @@ func declaredPeersOf(settings contracts.PluginConfig) ([]contracts.ConnectorName
 	return names, nil
 }
 
-func peerAddVerbs(t *testing.T) (*connectorVerbs, context.Context) {
+func peerAddVerbs(t *testing.T) (*connectorFamily, context.Context) {
 	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
@@ -50,21 +49,21 @@ func peerAddVerbs(t *testing.T) (*connectorVerbs, context.Context) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "worker"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, peerDeclaringConnector())
-	return verbs, authz.WithPrincipal(t.Context(), authz.SessionPrincipal("worker"))
+	family := openConnectorFamily(t, testLanguage(), st, partDir, &noticeSlot{}, peerDeclaringConnector())
+	return family, authz.WithPrincipal(t.Context(), authz.SessionPrincipal("worker"))
 }
 
 func TestAddRefusesADeclaredPeerThatTheHostDoesNotHold(t *testing.T) {
-	verbs, ctx := peerAddVerbs(t)
-	_, err := verbs.add(ctx, contracts.Input{Args: map[string]string{paramName: "bravo", paramConnectorKind: "plain", peerSettingKey: "charlie"}})
+	family, ctx := peerAddVerbs(t)
+	_, err := family.run(ctx, verbAdd, contracts.Input{Args: map[string]string{paramName: "bravo", connectorcmd.ParamKind: "plain", peerSettingKey: "charlie"}})
 	if !errors.Is(err, contracts.ErrPeerAbsent) {
 		t.Fatalf("add with an absent declared peer: %v, want ErrPeerAbsent", err)
 	}
 }
 
 func TestAddWithoutDeclaredPeersIsNotRefusedForThem(t *testing.T) {
-	verbs, ctx := peerAddVerbs(t)
-	_, err := verbs.add(ctx, contracts.Input{Args: map[string]string{paramName: "bravo", paramConnectorKind: "plain"}})
+	family, ctx := peerAddVerbs(t)
+	_, err := family.run(ctx, verbAdd, contracts.Input{Args: map[string]string{paramName: "bravo", connectorcmd.ParamKind: "plain"}})
 	if errors.Is(err, contracts.ErrPeerAbsent) {
 		t.Fatalf("add without declared peers refused for an absent peer: %v", err)
 	}

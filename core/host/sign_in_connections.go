@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -148,7 +149,7 @@ func (s SignInConnections) Settings() []contracts.ConnectorSetting {
 
 // LoginCommand returns the command line that adds a connection of the family.
 func (s SignInConnections) LoginCommand() []string {
-	return []string{s.Family(), verbAdd}
+	return []string{s.Family(), connectorcmd.VerbAdd}
 }
 
 // ForgeAccount is the state of the account a sign in holds on one forge host.

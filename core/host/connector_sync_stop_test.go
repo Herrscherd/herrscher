@@ -7,7 +7,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -28,7 +27,7 @@ func TestAStopBoundsTheWaitForASyncThatIgnoresItsContext(t *testing.T) {
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "drive1", Kind: connectorstest.KindPlain}, nil, ""); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, []*contracts.Connector{fake.Connector()})
+	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), nil, &noticeSlot{}, connectorServices(partDir, nil, []*contracts.Connector{fake.Connector()}))
 	ctx, cancel := context.WithCancel(t.Context())
 	syncStopped := make(chan struct{})
 	go func() {

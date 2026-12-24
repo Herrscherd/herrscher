@@ -32,7 +32,7 @@ func TestPRVerbsRefusedWithoutACoveringConnection(t *testing.T) {
 			client := openPullForge(t)
 			reg := gatedRegistry(t, st, closedRepositoryGate{}, client)
 
-			if err := dispatchPR(t.Context(), t, reg, verb, "--name", "alpha"); err == nil {
+			if err := dispatchPR(WithLocalOperator(t.Context()), t, reg, verb, "--name", "alpha"); err == nil {
 				t.Fatalf("%s succeeded without a connection covering the repository, want a refusal for the operator too", verb)
 			}
 			if client.opened != 0 {
@@ -47,7 +47,7 @@ func TestPRVerbsRefuseAnotherRepository(t *testing.T) {
 	client := openPullForge(t)
 	reg := gatedRegistry(t, st, coveringGate(t, "acme/other"), client)
 
-	if err := dispatchPR(t.Context(), t, reg, "status", "--name", "alpha"); err == nil {
+	if err := dispatchPR(WithLocalOperator(t.Context()), t, reg, "status", "--name", "alpha"); err == nil {
 		t.Fatal("status succeeded on a repository no connection covers")
 	}
 	if client.opened != 0 {
@@ -62,7 +62,7 @@ func TestPRVerbsMatchTheRepositoryCaseInsensitively(t *testing.T) {
 	client := openPullForge(t)
 	reg := gatedRegistry(t, st, coveringGate(t, prFixtureRepository), client)
 
-	if err := dispatchPR(t.Context(), t, reg, "status", "--name", "alpha"); err != nil {
+	if err := dispatchPR(WithLocalOperator(t.Context()), t, reg, "status", "--name", "alpha"); err != nil {
 		t.Fatalf("status on ACME/Widget under a connection for acme/widget: %v", err)
 	}
 	if client.opened != 1 {
@@ -75,7 +75,7 @@ func TestPRVerbsRefuseAFolderThatEscapesItsRepository(t *testing.T) {
 	client := openPullForge(t)
 	reg := gatedRegistry(t, st, coveringGate(t, "acme/widget/../other"), client)
 
-	if err := dispatchPR(t.Context(), t, reg, "status", "--name", "alpha"); err == nil || strings.Contains(err.Error(), "other") {
+	if err := dispatchPR(WithLocalOperator(t.Context()), t, reg, "status", "--name", "alpha"); err == nil || strings.Contains(err.Error(), "other") {
 		t.Fatalf("status with an escaping folder = %v, want a refusal that does not echo the folder", err)
 	}
 	if client.opened != 0 {

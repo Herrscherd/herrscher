@@ -105,7 +105,7 @@ func (d *Desk) reviewable(ctx context.Context, name string) (int, contracts.Pull
 		return 0, contracts.PullRequest{}, err
 	}
 	head := live.HeadSHA.String()
-	if running := sess.PullRequest.Review; running != nil && running.State == forge.AgentReviewRunning && running.Commit == head {
+	if sess.PullRequest.Review.RunningOn(head) {
 		return 0, contracts.PullRequest{}, refuse(ErrReviewRunning, Facts{Number: number, Head: head})
 	}
 	return number, live, nil
@@ -154,7 +154,7 @@ func (d *Desk) RecordVerdict(reviewer, name string, given AgentVerdict) (int, fo
 	if review.State == forge.AgentReviewFailed {
 		return 0, 0, refuse(ErrReviewFailed, Facts{Number: number})
 	}
-	if review.State != forge.AgentReviewRunning {
+	if !review.Running() {
 		return 0, 0, refuse(ErrReviewDecided, Facts{Number: number})
 	}
 	verdict, summary, err := given.on(review.Commit)

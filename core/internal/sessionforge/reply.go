@@ -34,8 +34,14 @@ func (d *Desk) Reply(ctx context.Context, name, threadID, body string) (int, err
 	if err := d.replyExpected(ctx, subject, thread, body); err != nil {
 		return 0, err
 	}
-	d.needs.Reviews.Observe(ctx, subject.name, subject.forge, subject.ref)
+	d.observeReview(ctx, subject.name, subject.forge, subject.ref)
 	return subject.ref.Number(), nil
+}
+
+func (d *Desk) observeReview(ctx context.Context, name string, remote contracts.Forge, ref contracts.PullRequestRef) {
+	if d.needs.Reviews != nil {
+		d.needs.Reviews.Observe(ctx, name, remote, ref)
+	}
 }
 
 func (d *Desk) replyExpected(ctx context.Context, subject target, thread contracts.ThreadRef, body string) error {

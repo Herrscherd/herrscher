@@ -64,7 +64,8 @@ type Announcer interface {
 type Delegate func(ctx context.Context, request contracts.DelegateRequest, beforeSeed func(reviewer string) error) (string, error)
 
 // Needs is what a desk works with. Limit bounds one exchange with the forge, SpawnLimit the start
-// of a reviewer. Reviews may be nil: replies are then published without being expected.
+// of a reviewer. Reviews may be nil: replies are then published without being expected, and nobody
+// reads the review comments.
 type Needs struct {
 	Messages    *clitext.Messages
 	Language    func(session string) i18n.Language

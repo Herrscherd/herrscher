@@ -42,16 +42,11 @@ func compareWaiting(left, right Waiting) int {
 }
 
 func awaitsUser(record forge.PullRequestRecord, reviewers forge.PullRequestReviewers) bool {
-	if heldByReview(record) || record.Draft || record.Merge != contracts.MergeStateClean {
+	if record.Review.HoldsBack(record.HeadSHA) || record.Draft || record.Merge != contracts.MergeStateClean {
 		return false
 	}
 	if record.Checks != contracts.ChecksPassed && record.Checks != contracts.ChecksNone {
 		return false
 	}
 	return reviewers.CurrentFor(record.Revision) && !reviewers.ChangesRequested() && !reviewers.StaleApprovalOnly()
-}
-
-func heldByReview(record forge.PullRequestRecord) bool {
-	review := record.Review
-	return review != nil && review.Commit == record.HeadSHA && (review.State == forge.AgentReviewRunning || review.State == forge.AgentReviewChanges)
 }

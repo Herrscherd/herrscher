@@ -83,7 +83,7 @@ func viewOfReview(review *forge.AgentReview, head string) *reviewView {
 		State:   review.State.String(),
 		Summary: review.Summary,
 		At:      review.At,
-		Stale:   review.Commit != head,
+		Stale:   review.Stale(head),
 	}
 }
 
@@ -96,7 +96,7 @@ func (c commands) withReview(language i18n.Language, text string, review *forge.
 		return "", err
 	}
 	text += "\n" + line
-	if review.Commit == head {
+	if !review.Stale(head) {
 		return text, nil
 	}
 	stale, err := c.say(language, clitext.SessionPRReviewStale, clitext.Params{clitext.ParamHead: review.Commit, clitext.ParamLive: head})

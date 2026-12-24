@@ -417,7 +417,7 @@ func (w *Watcher) observeReviews(ctx context.Context, group *watchGroup, names [
 		w.watches.Add(1)
 		go func() {
 			defer w.watches.Done()
-			w.desk.needs.Reviews.Observe(ctx, name, group.forge, ref)
+			w.desk.observeReview(ctx, name, group.forge, ref)
 		}()
 	}
 }

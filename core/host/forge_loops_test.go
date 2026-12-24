@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -27,10 +28,15 @@ func acceptingSeed(tasks *[]string) func(session, task string) bool {
 func TestARedPullRequestNudgesItsSessionAndTellsTheFleet(t *testing.T) {
 	notices, got := recordedNotices()
 	client := &forgefake.Fake{CheckPages: [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}}
+	st := watchedState(t)
+	pull := forgefake.PullAt(t, "1", contracts.ChecksFailed)
+	if err := st.RefreshPullRequest(sessionforgetest.Session, forge.NewPullRequestRecord(forgefake.Number, pull)); err != nil {
+		t.Fatal(err)
+	}
 	var tasks []string
-	loop := newCILoop(clitext.NewMessages(), fixedLanguage(i18n.English), watchedState(t), notices, acceptingSeed(&tasks), func(string, contracts.Notice) bool { return true })
+	loop := newCILoop(clitext.NewMessages(), fixedLanguage(i18n.English), st, notices, acceptingSeed(&tasks), func(string, contracts.Notice) bool { return true })
 
-	loop.Observe(t.Context(), sessionforgetest.Session, client, forgefake.PullAt(t, "1", contracts.ChecksFailed))
+	loop.Observe(t.Context(), sessionforgetest.Session, client, pull)
 
 	if len(tasks) != 1 {
 		t.Fatalf("nudges = %d after a red read, want 1", len(tasks))

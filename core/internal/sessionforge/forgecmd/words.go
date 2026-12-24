@@ -79,21 +79,17 @@ func (c commands) unknownWord(language i18n.Language, value string) (string, err
 }
 
 func (c commands) reviewWord(language i18n.Language, review forge.AgentReviewState) (string, error) {
-	return c.say(language, reviewStateKey(review), nil)
-}
-
-func reviewStateKey(review forge.AgentReviewState) clitext.Key {
 	switch review {
 	case forge.AgentReviewApproved:
-		return clitext.SessionPRReviewStateApproved
+		return c.say(language, clitext.SessionPRReviewStateApproved, nil)
 	case forge.AgentReviewChanges:
-		return clitext.SessionPRReviewStateChanges
+		return c.say(language, clitext.SessionPRReviewStateChanges, nil)
 	case forge.AgentReviewFailed:
-		return clitext.SessionPRReviewStateFailed
+		return c.say(language, clitext.SessionPRReviewStateFailed, nil)
 	case forge.AgentReviewRunning:
-		return clitext.SessionPRReviewStateRunning
+		return c.say(language, clitext.SessionPRReviewStateRunning, nil)
 	}
-	return clitext.SessionPRReviewStateFailed
+	return c.unknownWord(language, review.String())
 }
 
 func (c commands) resetWord(language i18n.Language, reset time.Time) (string, error) {

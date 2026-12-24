@@ -132,10 +132,10 @@ func TestAPrivateProjectIsHiddenFromItsReadOnlyMembers(t *testing.T) {
 	}
 }
 
-func projectNames(projects []projects.Project) []string {
-	names := make([]string, 0, len(projects))
-	for idx := range projects {
-		names = append(names, projects[idx].Name)
+func projectNames(listed []projects.Project) []string {
+	names := make([]string, 0, len(listed))
+	for idx := range listed {
+		names = append(names, listed[idx].Name)
 	}
 	return names
 }

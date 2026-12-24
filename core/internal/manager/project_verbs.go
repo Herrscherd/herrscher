@@ -121,25 +121,25 @@ func (h *Handler) announceProject(session, project string) {
 }
 
 func (h *Handler) projectListRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-	projects := h.visibleProjects(ctx)
-	return cli.Rendered(cli.Rows(h.projectInfos(ctx, projects)), staticText(h.projectListText(ctx, projects))), nil
+	listed := h.visibleProjects(ctx)
+	return cli.Rendered(cli.Rows(h.projectInfos(ctx, listed)), staticText(h.projectListText(ctx, listed))), nil
 }
 
-func (h *Handler) projectInfos(ctx context.Context, projects []projects.Project) []contracts.ProjectInfo {
-	infos := make([]contracts.ProjectInfo, 0, len(projects))
-	for idx := range projects {
-		infos = append(infos, projectInfo(h.projectAsSeenBy(ctx, projects[idx])))
+func (h *Handler) projectInfos(ctx context.Context, listed []projects.Project) []contracts.ProjectInfo {
+	infos := make([]contracts.ProjectInfo, 0, len(listed))
+	for idx := range listed {
+		infos = append(infos, projectInfo(h.projectAsSeenBy(ctx, listed[idx])))
 	}
 	return infos
 }
 
-func (h *Handler) projectListText(ctx context.Context, projects []projects.Project) string {
-	if len(projects) == 0 {
+func (h *Handler) projectListText(ctx context.Context, listed []projects.Project) string {
+	if len(listed) == 0 {
 		return h.text(clitext.ProjectListEmpty, clitext.Params{})
 	}
-	rows := make([]string, 0, len(projects))
-	for idx := range projects {
-		rows = append(rows, projectRow(h, h.projectAsSeenBy(ctx, projects[idx])))
+	rows := make([]string, 0, len(listed))
+	for idx := range listed {
+		rows = append(rows, projectRow(h, h.projectAsSeenBy(ctx, listed[idx])))
 	}
 	return strings.Join(rows, "\n")
 }

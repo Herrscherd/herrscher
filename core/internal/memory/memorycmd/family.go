@@ -4,8 +4,6 @@ package memorycmd
 import (
 	"context"
 	"errors"
-	"log/slog"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -43,22 +41,15 @@ const (
 	searchLimit = 10
 )
 
-// Ledger keeps the recall counts at Path.
-type Ledger interface {
-	memory.Ledger
-	Path() string
-}
-
-// Needs is everything the memory commands are built from. Language is the language of the operator. Lend opens the memory for one command and closes it after. MayRead and MayWrite refuse a caller the memory of its session is closed to.
+// Needs is everything the memory commands are built from. Language is the language of the operator. Lend opens the memory for one command and closes it after. MayRead and MayWrite refuse a caller the memory of its session is closed to. LedgerPath is where the warning about unreadable recall counts sends the operator.
 type Needs struct {
-	Messages *clitext.Messages
-	Language func() i18n.Language
-	Lend     contracts.MemoryLender
-	MayRead  func(ctx context.Context) error
-	MayWrite func(ctx context.Context) error
-	Ledger   Ledger
-	Now      func() time.Time
-	Log      *slog.Logger
+	Messages   *clitext.Messages
+	Language   func() i18n.Language
+	Lend       contracts.MemoryLender
+	MayRead    func(ctx context.Context) error
+	MayWrite   func(ctx context.Context) error
+	Shelf      *memory.Shelf
+	LedgerPath string
 }
 
 type commands struct {

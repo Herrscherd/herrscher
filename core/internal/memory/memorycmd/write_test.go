@@ -64,14 +64,14 @@ func TestForgetDropsTheMemoryAndItsCount(t *testing.T) {
 		t.Fatalf("deleted = %q, recalls = %d, want facts/a gone with its count", held.deleted, tally.Recalls)
 	}
 	built.ledger.down = true
-	if _, err := built.run(t.Context(), "forget", "--key", "facts/a"); !errors.Is(err, memorycmd.ErrRecallsNotCleared) {
+	if _, err := built.run(t.Context(), "forget", "--key", "facts/a"); !errors.Is(err, memory.ErrRecallsNotCleared) {
 		t.Fatalf("forget with the ledger down = %v, want ErrRecallsNotCleared", err)
 	}
 }
 
 func TestABackendThatCannotIsNamed(t *testing.T) {
 	built := newRig(t, &plainMemory{})
-	for verb, want := range map[string]error{"locate": memorycmd.ErrLocateUnsupported, "forget": memorycmd.ErrForgetUnsupported} {
+	for verb, want := range map[string]error{"locate": memorycmd.ErrLocateUnsupported, "forget": memory.ErrForgetUnsupported} {
 		if _, err := built.run(t.Context(), verb, "--key", "facts/a"); !errors.Is(err, want) {
 			t.Fatalf("%s = %v, want %v", verb, err, want)
 		}

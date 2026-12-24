@@ -11064,6 +11064,11 @@
     "other": "aucune proposition de cet identifiant n'attend"
   },
   {
+    "id": "cli.host.fault.connector_log_limit",
+    "description": "Le journal d’un connecteur est demandé avec une limite qui n’est pas un entier positif",
+    "other": "--limit attend un nombre entier positif"
+  },
+  {
     "id": "cli.host.fault.connector_proposal_name",
     "description": "Erreur d'un verbe de connecteur montrée à l'opérateur",
     "other": "nommez une proposition (voir le verbe proposals de sa famille)"

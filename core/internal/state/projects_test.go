@@ -62,8 +62,8 @@ func TestAddAndRemoveProjectRepo(t *testing.T) {
 	}
 
 	must(t, s.RemoveProjectRepo("neublox", "api", authz.PersonActor("")))
-	if err := s.RemoveProjectRepo("neublox", "api", authz.PersonActor("")); !errors.Is(err, projects.ErrRepoNotListed) {
-		t.Fatalf("remove of an absent repo = %v, want ErrRepoNotListed", err)
+	if err := s.RemoveProjectRepo("neublox", "api", authz.PersonActor("")); !errors.Is(err, projects.ErrRepoNotInProject) {
+		t.Fatalf("remove of an absent repo = %v, want ErrRepoNotInProject", err)
 	}
 
 	back, err := LoadState(path)

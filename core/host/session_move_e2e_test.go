@@ -18,7 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -71,7 +71,7 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 
 func (w *moveWorld) startSession() string {
 	w.t.Helper()
-	path, err := w.placer.local.Create(w.t.Context(), manager.RepoFor(w.local, moveProject), moveSessionName, "")
+	path, err := w.placer.local.Create(w.t.Context(), projects.RepoDirectory(w.local, moveProject), moveSessionName, "")
 	if err != nil {
 		w.t.Fatalf("local worktree: %v", err)
 	}

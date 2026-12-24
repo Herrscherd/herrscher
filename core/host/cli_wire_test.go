@@ -198,7 +198,7 @@ func TestWiredManagerValidatesMemoryProjectBeforeTheAccount(t *testing.T) {
 	create := mountedLeaf(t, handlerSessionRegistry(t, hdl), []string{nsSession, "create"})
 	input := contracts.Input{Args: map[string]string{"name": "mp-session", "vendor": backendfixture.Kind, "account": "ghost", "memory-project": "a/b"}}
 	_, runErr := create.Run(WithLocalOperator(t.Context()), input)
-	var invalid *manager.InvalidValueError
+	var invalid *cli.InvalidValueError
 	if !errors.As(runErr, &invalid) || invalid.Field != "memory-project" {
 		t.Fatalf("err %v, want the memory-project validation before the account check", runErr)
 	}

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 )
 
 func TestParseGateways(t *testing.T) {
@@ -44,7 +46,7 @@ func TestParseGateways(t *testing.T) {
 func TestParseGatewaysRefusesAListForAChatlessHome(t *testing.T) {
 	for _, list := range []string{"terminal", "chat", " , "} {
 		_, err := ParseGateways(list, false, []string{"chat"})
-		var invalid *InvalidValueError
+		var invalid *cli.InvalidValueError
 		if !errors.As(err, &invalid) || invalid.Field != "gateways" {
 			t.Fatalf("ParseGateways(%q) error = %v, want an invalid gateways value", list, err)
 		}

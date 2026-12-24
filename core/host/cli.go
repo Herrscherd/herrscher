@@ -149,10 +149,6 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	projectNode, err := hdl.ProjectFamily()
-	if err != nil {
-		return err
-	}
 	setNode, err := hdl.SetFamily()
 	if err != nil {
 		return err
@@ -169,7 +165,7 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	return reg.MountNative(worktreeNode, projectNode, setNode, serviceNode, agentNode, forgeNode)
+	return reg.MountNative(worktreeNode, setNode, serviceNode, agentNode, forgeNode)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvaldesk.Desk, sessions *sessionTable) (hostDeps, error) {
@@ -308,6 +304,9 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountDeviceFamily(reg, sessions.messages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
 		return err
 	}
+	if err := mountProjects(reg, projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}}); err != nil {
+		return err
+	}
 	return mountOrganisations(reg, organisationHost{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: &sessions.relay, ledger: options.ledger})
 }
 
@@ -348,7 +347,6 @@ func setAsideConnectorFamilies(messages *clitext.Messages, families []Contribute
 func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg := cli.NewRegistry(messages)
 	addListHelp(reg)
-	addProjectHelp(reg)
 	return reg
 }
 

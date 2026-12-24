@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -126,7 +127,7 @@ func TestSessionLimitKeepsItsEnglishTextAndItsSentinel(t *testing.T) {
 }
 
 func TestInvalidValueWithoutHintUsesTheHintlessCode(t *testing.T) {
-	err := &InvalidValueError{Field: "terminal-only", Value: "maybe"}
+	err := &cli.InvalidValueError{Field: "terminal-only", Value: "maybe"}
 	if got := err.Notice().Code; got != contracts.CodeInvalidValue {
 		t.Fatalf("code = %s, want %s", got.Key(), contracts.CodeInvalidValue.Key())
 	}
@@ -136,7 +137,7 @@ func TestInvalidValueWithoutHintUsesTheHintlessCode(t *testing.T) {
 }
 
 func TestInvalidValueWithHintKeepsTheHint(t *testing.T) {
-	err := &InvalidValueError{Field: "terminal-only", Value: "maybe", Hint: "use true or false"}
+	err := &cli.InvalidValueError{Field: "terminal-only", Value: "maybe", Hint: "use true or false"}
 	if got := err.Notice().Code; got != contracts.CodeInvalidValueHint {
 		t.Fatalf("code = %s, want %s", got.Key(), contracts.CodeInvalidValueHint.Key())
 	}

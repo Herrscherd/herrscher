@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
@@ -99,8 +100,7 @@ func TestALocalSessionJoiningAProjectOnAnotherHostIsWrittenInFrench(t *testing.T
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	localized, ok := errors.AsType[failureError](err)
-	if !ok || localized.Text() != want {
+	if !errors.Is(err, projects.ErrHostUnknown) || cli.Localize(h.messages, err, i18n.French).Error() != want {
 		t.Fatalf("the refused host = %v, want the French text %q", err, want)
 	}
 }

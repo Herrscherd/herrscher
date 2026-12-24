@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -88,8 +89,8 @@ func TestSessionSetProjectAnnouncesNothingWhenTheProjectStaysTheSame(t *testing.
 func TestSessionSetProjectAnnouncesNothingWhenTheMoveIsRefused(t *testing.T) {
 	h, st, rec, _ := announcedProjectFixture(t)
 	_, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "other"))
-	if !errors.Is(err, ErrRepoNotInProject) {
-		t.Fatalf("err = %v, want ErrRepoNotInProject", err)
+	if !errors.Is(err, projects.ErrRepoNotInProject) {
+		t.Fatalf("err = %v, want projects.ErrRepoNotInProject", err)
 	}
 	if len(rec.projects) != 0 {
 		t.Fatalf("announced %v for a refused move, want nothing", rec.projects)

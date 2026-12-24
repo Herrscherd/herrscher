@@ -12,9 +12,7 @@ var (
 	ErrUnknown = errors.New("no such project")
 	// ErrRepoListed reports an add of a repository the project already holds.
 	ErrRepoListed = errors.New("the repository is already in the project")
-	// ErrRepoNotListed reports a removal of a repository the project does not hold.
-	ErrRepoNotListed = errors.New("the repository is not in the project")
-	// ErrRepoNotInProject reports a session move to a repository the target project does not hold.
+	// ErrRepoNotInProject reports a repository the project does not hold.
 	ErrRepoNotInProject = errors.New("the repository is not in the project")
 	// ErrUnknownRole reports a project role that is not one of Roles.
 	ErrUnknownRole = errors.New("unknown project role")
@@ -32,6 +30,8 @@ var (
 	ErrMemberListed = errors.New("the member is already in the project")
 	// ErrHostUnknown reports a session placed on a host the project does not live on.
 	ErrHostUnknown = errors.New("the host is not a host of the project")
+	// ErrHostUnregistered reports a host the daemon does not know, so no project can live on it.
+	ErrHostUnregistered = errors.New("the host is not registered")
 	// ErrHostListed reports an add of a host the project already lives on.
 	ErrHostListed = errors.New("the host is already a host of the project")
 	// ErrConnectionListed reports an attach of a connection the project already holds.

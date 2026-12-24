@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -66,7 +65,7 @@ func TestRecordedWorkspacesRefusesARepositoryTheProjectDoesNotHold(t *testing.T)
 			t.Errorf("CheckRepository(%+v) = %v", allowed, err)
 		}
 	}
-	if err := workspaces.CheckRepository("work", "other"); !errors.Is(err, manager.ErrRepoNotInProject) {
+	if err := workspaces.CheckRepository("work", "other"); !errors.Is(err, projects.ErrRepoNotInProject) {
 		t.Fatalf("err = %v, want the repository refused as outside the project", err)
 	}
 }

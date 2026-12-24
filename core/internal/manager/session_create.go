@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
@@ -137,14 +138,6 @@ func (h *Handler) actorOfCaller(ctx context.Context) (authz.Actor, error) {
 	return h.st.ActorOfPrincipal(contracts.PrincipalFrom(ctx))
 }
 
-func (h *Handler) viewerOf(ctx context.Context) string {
-	actor, err := h.actorOfCaller(ctx)
-	if err != nil {
-		return ""
-	}
-	return actor.Person
-}
-
 func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {
 	project, _ := input.Lookup("project")
 	return h.checkProjectOn(hostName, project)
@@ -172,7 +165,7 @@ func (h *Handler) parseCreateName(input contracts.Input) (string, error) {
 	}
 	name := slugify(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
-		return "", &InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
+		return "", &cli.InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
 	}
 	if _, exists := h.st.FindSession(name); exists {
 		return "", &SessionExistsError{Name: name}

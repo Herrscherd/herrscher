@@ -59,7 +59,7 @@ func DefaultElementVisibility(kind ElementKind) Visibility {
 	return VisibilityPrivate
 }
 
-// RequireElement reports ErrRepoNotInProject or ErrElementUnknown unless the project holds the element. reaches says whether a session or a schedule works on the project.
+// RequireElement reports a RepoNotInProjectError or ErrElementUnknown unless the project holds the element. reaches says whether a session or a schedule works on the project.
 func (p *Project) RequireElement(kind ElementKind, ref string, reaches func(kind ElementKind, ref string) bool) error {
 	switch kind {
 	case ElementRepo:

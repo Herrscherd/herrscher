@@ -3,6 +3,8 @@ package manager
 import (
 	"regexp"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 )
 
 const maxGateways = 16
@@ -15,7 +17,7 @@ func ParseGateways(list string, hasChatGateway bool, defaults []string) ([]strin
 		if strings.TrimSpace(list) == "" {
 			return nil, nil
 		}
-		return nil, &InvalidValueError{Field: "gateways", Value: list, Hint: "this home has no chat gateway, so a session in it takes none"}
+		return nil, &cli.InvalidValueError{Field: "gateways", Value: list, Hint: "this home has no chat gateway, so a session in it takes none"}
 	}
 	if strings.TrimSpace(list) == "" {
 		return append([]string(nil), defaults...), nil

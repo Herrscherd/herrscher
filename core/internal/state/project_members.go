@@ -164,7 +164,7 @@ func (s *State) AddProjectHost(project, host string, actor authz.Actor, now time
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.hostRecordedLocked(host) {
-		return fmt.Errorf("%w: %q", ErrUnknownHost, host)
+		return fmt.Errorf("%w: %q", projects.ErrHostUnregistered, host)
 	}
 	return s.changeProjectLocked(project, actor, func(target *projects.Project) error {
 		return target.AddHost(host, actor, now)

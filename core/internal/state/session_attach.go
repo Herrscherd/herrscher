@@ -3,7 +3,6 @@ package state
 import (
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
@@ -45,8 +44,8 @@ func (s *State) AttachSessionProject(name, project, repo, path, base string, act
 	if !ok {
 		return Session{}, fmt.Errorf("%w: %q", projects.ErrUnknown, project)
 	}
-	if !slices.Contains(s.Projects[pidx].Repos, repo) {
-		return Session{}, fmt.Errorf("%w: %q in %q", projects.ErrRepoNotInProject, repo, project)
+	if err := s.Projects[pidx].RequireRepo(repo); err != nil {
+		return Session{}, err
 	}
 	if err := s.requireRoleAtLocked(pidx, actor, projects.RoleWrite); err != nil {
 		return Session{}, err

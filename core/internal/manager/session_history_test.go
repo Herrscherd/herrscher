@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -75,9 +76,9 @@ func TestSessionHistoryRefusesAnUnknownSince(t *testing.T) {
 	seedTranscript(t, dir, historyFixture())
 	h := &Handler{messages: clitext.NewMessages(), partDir: dir}
 	_, err := h.sessionHistoryRun(context.Background(), contracts.Input{Args: map[string]string{"name": "alpha", "since": "turn_zz"}})
-	var invalid *InvalidValueError
+	var invalid *cli.InvalidValueError
 	if !errors.As(err, &invalid) || invalid.Value != "turn_zz" {
-		t.Fatalf("err = %v, want an InvalidValueError on turn_zz", err)
+		t.Fatalf("err = %v, want an cli.InvalidValueError on turn_zz", err)
 	}
 }
 

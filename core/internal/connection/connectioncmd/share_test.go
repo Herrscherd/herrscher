@@ -221,7 +221,7 @@ func TestMoveHandsItsOperandsOver(t *testing.T) {
 func TestRequestAsksForTheGivenLevel(t *testing.T) {
 	d := newDesk(t, work)
 	asked := clitext.NewMessages().For(i18n.English).Text(clitext.HostConnectionAccessAsked, clitext.Params{clitext.ParamPerson: ana, clitext.ParamConnection: work})
-	if got := d.mustRun(asPerson(t, ana), verbRequest, withAccess(words(work), "write")); got != asked {
+	if got := d.mustRun(asPerson(t, ana), verbRequest, withAccess(words(work), contracts.LevelWrite.String())); got != asked {
 		t.Fatalf("request = %q, want %q", got, asked)
 	}
 	if len(d.asked.levels) != 1 || d.asked.levels[0] != contracts.LevelWrite {

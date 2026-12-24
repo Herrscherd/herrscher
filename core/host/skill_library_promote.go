@@ -11,7 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
 
 const skillParamAs = "as"

@@ -11,7 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
 
 const skillPromoteStranger = "chat:stranger"

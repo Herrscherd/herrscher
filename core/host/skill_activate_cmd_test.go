@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -39,7 +40,7 @@ func runSkillActivate(t *testing.T, reg *cli.Registry, argv ...string) (string, 
 
 func TestSkillActivateOffRemovesASkillTheLibraryNoLongerHolds(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.SetSkillDefaultUse(state.SkillActivation{Name: "web"}, true); err != nil {
+	if err := st.SetSkillDefaultUse(skilllibrary.Activation{Name: "web"}, true); err != nil {
 		t.Fatal(err)
 	}
 	reg := skillActivateRegistry(t, st)

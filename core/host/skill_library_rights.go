@@ -4,8 +4,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
 func skillVisibleTo(store *state.State, actor authz.Actor, owner skilllibrary.Owner) error {

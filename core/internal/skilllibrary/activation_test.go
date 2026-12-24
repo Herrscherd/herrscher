@@ -2,12 +2,11 @@ package skilllibrary
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func libraryWithSkills(t *testing.T, names ...string) (*Library, string) {
@@ -34,7 +33,7 @@ func standingNamed(t *testing.T, standings []Standing, name string) Standing {
 
 func TestStandingsHideALibrarySkillNotActivated(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "pdf-fill", "web")
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "web"}}, t.TempDir())
+	standings, err := Standings(lib, []Activation{{Name: "web"}}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +50,7 @@ func TestStandingsHideALibrarySkillNotActivated(t *testing.T) {
 
 func TestHiddenMasksNothingThatNoSetCites(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "pdf-fill", "web")
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "web"}}, t.TempDir())
+	standings, err := Standings(lib, []Activation{{Name: "web"}}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +63,7 @@ func TestStandingsActivateASkillWhoseConditionMatches(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "pdf-fill")
 	session := t.TempDir()
 	writeFile(t, filepath.Join(session, "docs", "guide.md"))
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill", Condition: "docs/*.md"}}, session)
+	standings, err := Standings(lib, []Activation{{Name: "pdf-fill", Condition: "docs/*.md"}}, session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +77,7 @@ func TestStandingsActivateASkillWhoseConditionMatches(t *testing.T) {
 
 func TestStandingsHideASkillWhoseConditionIsAbsent(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "pdf-fill")
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill", Condition: "docs/*.md"}}, t.TempDir())
+	standings, err := Standings(lib, []Activation{{Name: "pdf-fill", Condition: "docs/*.md"}}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +91,7 @@ func TestStandingsNeverMatchAConditionOutsideTheSessionDirectory(t *testing.T) {
 	root := t.TempDir()
 	session := filepath.Join(root, "session")
 	writeFile(t, filepath.Join(root, "secret.md"))
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill", Condition: "../secret.md"}}, session)
+	standings, err := Standings(lib, []Activation{{Name: "pdf-fill", Condition: "../secret.md"}}, session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +105,7 @@ func TestStandingsKeepTheReadableSkillsWhenARecordIsCorrupt(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "web", "skill.json"), []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	standings, err := Standings(lib, []state.SkillActivation{{Name: "pdf-fill"}, {Name: "web"}}, t.TempDir())
+	standings, err := Standings(lib, []Activation{{Name: "pdf-fill"}, {Name: "web"}}, t.TempDir())
 	if err == nil {
 		t.Fatal("a corrupt record must be reported")
 	}
@@ -164,4 +163,28 @@ func sortedKeys(set map[string]bool) []string {
 	}
 	slices.Sort(keys)
 	return keys
+}
+
+func TestNewActivationRefusesAConditionOutsideTheSessionDirectory(t *testing.T) {
+	for _, when := range []string{"../docs", "/etc", ".", "docs/[", "a\x00b"} {
+		if _, err := NewActivation("pdf-fill", when); !errors.Is(err, ErrCondition) {
+			t.Fatalf("condition %q: err = %v, want ErrCondition", when, err)
+		}
+	}
+}
+
+func TestNewActivationKeepsACleanGlobCondition(t *testing.T) {
+	got, err := NewActivation(" pdf-fill ", " ./docs/*.md ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != (Activation{Name: "pdf-fill", Condition: "docs/*.md"}) {
+		t.Fatalf("activation = %+v, want the cleaned glob", got)
+	}
+}
+
+func TestNewActivationRefusesAnEmptyName(t *testing.T) {
+	if _, err := NewActivation("  ", ""); !errors.Is(err, ErrNoActivationName) {
+		t.Fatalf("err = %v, want ErrNoActivationName", err)
+	}
 }

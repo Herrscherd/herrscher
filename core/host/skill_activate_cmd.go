@@ -10,8 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
 const (
@@ -99,7 +99,7 @@ func (a skillActivator) activate(ctx context.Context, input contracts.Input) (sk
 			return skillActivationReport{}, err
 		}
 	}
-	activation, err := state.NewSkillActivation(name, when)
+	activation, err := skilllibrary.NewActivation(name, when)
 	if err != nil {
 		return skillActivationReport{}, a.fail(err, clitext.SkillErrCondition, clitext.Params{clitext.ParamWhen: when})
 	}

@@ -3,12 +3,45 @@ package skilllibrary
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"slices"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"strings"
 )
+
+// Errors of a skill activation, matched with errors.Is.
+var (
+	ErrNoActivationName = errors.New("a skill activation names the skill it activates")
+	ErrCondition        = errors.New("a skill condition is a relative path inside the session directory, with optional glob wildcards")
+)
+
+// Activation puts one skill of the library in a set. A non-empty Condition is a clean relative path, possibly with glob wildcards, that must match something in the session directory for the skill to be active there.
+type Activation struct {
+	Name      string `json:"name"`
+	Condition string `json:"condition,omitempty"`
+}
+
+// NewActivation returns the activation of the skill called name, its condition parsed once: an empty when means no condition, otherwise a relative slash path that stays inside the session directory.
+func NewActivation(name, when string) (Activation, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Activation{}, ErrNoActivationName
+	}
+	condition := strings.TrimSpace(when)
+	if condition == "" {
+		return Activation{Name: name}, nil
+	}
+	clean := path.Clean(condition)
+	if !fs.ValidPath(clean) || clean == "." || strings.ContainsRune(clean, 0) {
+		return Activation{}, fmt.Errorf("%q: %w", when, ErrCondition)
+	}
+	if _, err := path.Match(clean, ""); err != nil {
+		return Activation{}, fmt.Errorf("%q: %w", when, ErrCondition)
+	}
+	return Activation{Name: name, Condition: clean}, nil
+}
 
 // Reason says why a skill of the library is or is not active for one session.
 type Reason uint8
@@ -29,7 +62,7 @@ type Standing struct {
 }
 
 // Standings returns the standing of every skill of the library for a session whose skill directory is dir, sorted by name. A skill whose record cannot be read is listed as ReasonUnreadable and its error is joined into the returned error; the readable standings are returned with it, so a broken record never hides the others. A library that cannot be listed returns no standings at all, so the caller keeps the set it already has.
-func Standings(lib *Library, uses []state.SkillActivation, dir string) ([]Standing, error) {
+func Standings(lib *Library, uses []Activation, dir string) ([]Standing, error) {
 	listed, listErr := lib.scan()
 	if listErr != nil {
 		return nil, listErr
@@ -67,7 +100,7 @@ func Hidden(standings []Standing, cited map[string]bool) map[string]bool {
 	return hidden
 }
 
-func conditionsByName(uses []state.SkillActivation) map[string]string {
+func conditionsByName(uses []Activation) map[string]string {
 	byName := make(map[string]string, len(uses))
 	for _, use := range uses {
 		byName[use.Name] = use.Condition

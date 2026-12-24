@@ -15,7 +15,6 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -124,7 +123,7 @@ func TestCreateThenReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name() != "demo" || got.Owner().Visibility() != projects.VisibilityPrivate || got.Source() != SourceCreated {
+	if got.Name() != "demo" || got.Owner().Kind() != OwnerPerson || got.Source() != SourceCreated {
 		t.Fatalf("Get = %+v; want the created skill", got)
 	}
 	current := got.Current()
@@ -587,18 +586,7 @@ func TestContentNeedsSkillFile(t *testing.T) {
 	}
 }
 
-func TestOwnerVisibilityFollowsKind(t *testing.T) {
-	cases := map[OwnerKind]projects.Visibility{
-		OwnerPerson:  projects.VisibilityPrivate,
-		OwnerProject: projects.VisibilityProject,
-		OwnerOrg:     projects.VisibilityOrg,
-	}
-	for kind, want := range cases {
-		owner := mustOwner(t, kind, "id")
-		if got := owner.Visibility(); got != want {
-			t.Fatalf("owner kind %d has visibility %q; want %q", kind, got, want)
-		}
-	}
+func TestUnknownWordsAreRefused(t *testing.T) {
 	if _, err := NewOwner(0, "id"); !errors.Is(err, ErrInvalidOwner) {
 		t.Fatalf("NewOwner without a kind = %v; want ErrInvalidOwner", err)
 	}

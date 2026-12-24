@@ -9,8 +9,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
 func skillTestActivateLeaf(t *testing.T, st *state.State) contracts.Command {
@@ -72,7 +72,7 @@ func TestSkillActivateOffOfASkillThatBecameInvisibleStillSucceeds(t *testing.T) 
 	st := authzState(t, nil, map[string]string{skillTestAlice: "owner", skillTestBob: "member"})
 	h := skillTestHub(t, st, skillTestActivateLeaf(t, st))
 	skillTestMustRun(t, h, skillTestBob, "skill", "create", "secret", "--body="+skillTestBody("secret", "x"))
-	if err := st.SetSkillDefaultUse(state.SkillActivation{Name: "secret"}, true); err != nil {
+	if err := st.SetSkillDefaultUse(skilllibrary.Activation{Name: "secret"}, true); err != nil {
 		t.Fatal(err)
 	}
 

@@ -3,8 +3,6 @@ package skilllibrary
 import (
 	"encoding/json"
 	"strings"
-
-	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 // Author is the person who wrote a version; the zero value is refused wherever a version is written.
@@ -102,19 +100,6 @@ func (o Owner) Kind() OwnerKind {
 // ID returns the identifier of the owner within its kind.
 func (o Owner) ID() string {
 	return o.id
-}
-
-// Visibility returns who can see a skill of this owner.
-func (o Owner) Visibility() projects.Visibility {
-	switch o.kind {
-	case OwnerProject:
-		return projects.VisibilityProject
-	case OwnerOrg:
-		return projects.VisibilityOrg
-	case OwnerPerson:
-		return projects.VisibilityPrivate
-	}
-	return projects.VisibilityPrivate
 }
 
 type ownerJSON struct {

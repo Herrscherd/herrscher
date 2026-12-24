@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
 func newConnectionState(t *testing.T) *State {
@@ -66,7 +68,7 @@ func TestADefaultBelongsToItsOwner(t *testing.T) {
 
 func TestSetDefaultRefusesAConnectionNoStoreHolds(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.SetDefaultConnection("banyan:gone", "banyan", computed("banyan:max-1")); !errors.Is(err, ErrConnectionUnknown) {
+	if err := s.SetDefaultConnection("banyan:gone", "banyan", computed("banyan:max-1")); !errors.Is(err, connection.ErrUnknown) {
 		t.Fatalf("a default on an unknown connection must be refused, got %v", err)
 	}
 }
@@ -132,20 +134,20 @@ func TestTouchWritesAtMostOncePerMinute(t *testing.T) {
 
 func TestTouchRefusesAConnectionNoStoreHolds(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.TouchConnection("banyan:gone", "banyan", liveSet(), time.Now()); !errors.Is(err, ErrConnectionUnknown) {
+	if err := s.TouchConnection("banyan:gone", "banyan", liveSet(), time.Now()); !errors.Is(err, connection.ErrUnknown) {
 		t.Fatalf("a touch on an unknown connection must be refused, got %v", err)
 	}
 }
 
 func TestAddDeclaredRefusesAnIdentifierAlreadyListed(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed("banyan:max-1")); !errors.Is(err, ErrConnectionExists) {
+	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed("banyan:max-1")); !errors.Is(err, connection.ErrExists) {
 		t.Fatalf("add over a computed connection gave %v, want ErrConnectionExists", err)
 	}
 	if err := s.AddDeclaredConnection("banyan:work", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddDeclaredConnection("banyan:work", "banyan", LocalPersonID, false, computed("banyan:max-1")); !errors.Is(err, ErrConnectionExists) {
+	if err := s.AddDeclaredConnection("banyan:work", "banyan", LocalPersonID, false, computed("banyan:max-1")); !errors.Is(err, connection.ErrExists) {
 		t.Fatalf("add over a declared connection gave %v, want ErrConnectionExists", err)
 	}
 }
@@ -266,10 +268,10 @@ func TestRemoveDeclaredIsRefusedWhileASessionUsesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := s.RemoveDeclaredConnection("banyan:work")
-	if !errors.Is(err, ErrConnectionInUse) {
+	if !errors.Is(err, connection.ErrInUse) {
 		t.Fatalf("remove gave %v, want ErrConnectionInUse", err)
 	}
-	inUse, ok := errors.AsType[*ConnectionInUseError](err)
+	inUse, ok := errors.AsType[*connection.InUseError](err)
 	if !ok || inUse.Session != "alpha" {
 		t.Fatalf("remove gave %v, want the refusal naming session alpha", err)
 	}
@@ -296,7 +298,7 @@ func TestRemoveDeclaredRefusesAConnectionNotDeclared(t *testing.T) {
 	if err := s.SetDefaultConnection("banyan:max-1", "banyan", computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveDeclaredConnection("banyan:max-1"); !errors.Is(err, ErrConnectionUnknown) {
+	if err := s.RemoveDeclaredConnection("banyan:max-1"); !errors.Is(err, connection.ErrUnknown) {
 		t.Fatalf("remove of a computed connection gave %v, want ErrConnectionUnknown", err)
 	}
 }
@@ -307,7 +309,7 @@ func TestAttachRefusesAConnectionADeclaredOneHolds(t *testing.T) {
 	if err := s.AddDeclaredConnection("drive:box", "drive", "sam", true, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AttachConnection("drive:box", "drive", LocalPersonID, false); !errors.Is(err, ErrConnectionExists) {
+	if err := s.AttachConnection("drive:box", "drive", LocalPersonID, false); !errors.Is(err, connection.ErrExists) {
 		t.Fatalf("attach over a declared connection gave %v, want ErrConnectionExists", err)
 	}
 	mark := s.SnapshotConnectionMarks()[0]
@@ -329,7 +331,7 @@ func TestCheckNewConnectionRefusesWhatAttachWouldRefuse(t *testing.T) {
 	if err := s.AddDeclaredConnection("drive:box", "drive", "sam", false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CheckNewConnection("drive:box", LocalPersonID); !errors.Is(err, ErrConnectionExists) {
+	if err := s.CheckNewConnection("drive:box", LocalPersonID); !errors.Is(err, connection.ErrExists) {
 		t.Fatalf("check over a declared connection gave %v, want ErrConnectionExists", err)
 	}
 	if err := s.CheckNewConnection("drive:pd", "nobody"); !errors.Is(err, ErrUnknownPerson) {

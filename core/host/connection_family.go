@@ -7,6 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -15,13 +16,13 @@ const connectionResource = contracts.Resource(nsConnection)
 type connectionFamily struct {
 	messages *clitext.Messages
 
-	lang     languageSource
-	store    *state.State
-	catalog  connectionCatalog
-	relay    *relayHub
-	sessions *sessionTable
-	secrets  secretSource
-	tokens   connectionTokens
+	lang      languageSource
+	store     *state.State
+	directory *connection.Directory
+	relay     *relayHub
+	sessions  *sessionTable
+	secrets   secretSource
+	tokens    connection.Tokens
 }
 
 func mountConnectionFamily(reg *cli.Registry, family connectionFamily) error {
@@ -76,7 +77,7 @@ func (f connectionFamily) listRun(ctx context.Context, input contracts.Input) (c
 	if input.Bool(connSharedParam) {
 		return listShares(ctx, f.store, input)
 	}
-	return listConnections(ctx, f.messages, f.store, f.catalog, input.JSON)
+	return listConnections(ctx, f.messages, f.store, f.directory, input.JSON)
 }
 
 func (f connectionFamily) logRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -84,11 +85,11 @@ func (f connectionFamily) logRun(ctx context.Context, input contracts.Input) (co
 }
 
 func (f connectionFamily) addRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(addConnectionWithToken(ctx, f.messages, f.lang(), f.store, f.catalog, f.secrets, f.tokens, input))
+	return cli.Data(addConnectionWithToken(ctx, f.messages, f.lang(), f.store, f.directory, f.secrets, f.tokens, input))
 }
 
 func (f connectionFamily) removeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	if err := removeConnectionWithToken(ctx, f.messages, f.store, f.catalog, f.tokens, input); err != nil {
+	if err := removeConnectionWithToken(ctx, f.messages, f.store, f.directory, f.tokens, input); err != nil {
 		return contracts.Result{}, err
 	}
 	if connID, err := connectionIDOperand(input); err == nil {
@@ -102,7 +103,7 @@ func (f connectionFamily) revokeRun(ctx context.Context, input contracts.Input) 
 }
 
 func (f connectionFamily) defaultRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(defaultConnection(ctx, f.messages, f.lang(), f.store, f.catalog, input))
+	return cli.Data(defaultConnection(ctx, f.messages, f.lang(), f.store, f.directory, input))
 }
 
 func (f connectionFamily) moveRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -110,7 +111,7 @@ func (f connectionFamily) moveRun(ctx context.Context, input contracts.Input) (c
 }
 
 func (f connectionFamily) shareRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(shareConnection(ctx, f.messages, f.lang(), f.store, f.catalog, f.relay, input))
+	return cli.Data(shareConnection(ctx, f.messages, f.lang(), f.store, f.directory, f.relay, input))
 }
 
 func (f connectionFamily) unshareRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -118,5 +119,5 @@ func (f connectionFamily) unshareRun(ctx context.Context, input contracts.Input)
 }
 
 func (f connectionFamily) requestRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(requestConnection(ctx, f.messages, f.lang(), f.store, f.catalog, f.sessions, input))
+	return cli.Data(requestConnection(ctx, f.messages, f.lang(), f.store, f.directory, f.sessions, input))
 }

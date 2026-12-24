@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -217,7 +218,7 @@ func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.L
 		if errors.Is(err, state.ErrConnectionAlreadyInOrg) {
 			return "", messages.CausedFailure(i18n.English, err, clitext.OrgConnectionInOrg, map[string]any{"ID": connID, clitext.ParamName: org})
 		}
-		return "", connectionStoreError(messages, err, connID)
+		return "", connection.Explain(messages, err, connID)
 	}
 	relay.revokeConnection(connID)
 	return messages.For(lang).Text(clitext.HostConnectionMoved, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: state.OrgOwner(org)}), nil

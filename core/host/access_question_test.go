@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -65,7 +66,7 @@ func TestAnAccessLeaseIsRefusedAtOnceAndOpensTheQuestion(t *testing.T) {
 		t.Fatalf("lease took %v, it must not wait for the owner", elapsed)
 	}
 	question := accessTestPending(t, sessions)
-	if question.person != "ana" || question.connection != shareTestConnection || question.level != accessLevel || question.origin != state.ShareOriginAlways {
+	if question.person != "ana" || question.connection != shareTestConnection || question.level != accessLevel || question.origin != connection.ShareOriginAlways {
 		t.Fatalf("question = %+v, want ana on the connection at read, origin always", question)
 	}
 }
@@ -208,7 +209,7 @@ func TestAnAlwaysAnswerCreatesAReadShareWithItsOrigin(t *testing.T) {
 	if !found {
 		t.Fatal("no share after always")
 	}
-	if share.Level != accessLevel || share.Origin != state.ShareOriginAlways || share.GrantedBy != state.LocalPersonID {
+	if share.Level != accessLevel || share.Origin != connection.ShareOriginAlways || share.GrantedBy != state.LocalPersonID {
 		t.Fatalf("share = level %q origin %q granted by %q, want read, always, the owner", share.Level, share.Origin, share.GrantedBy)
 	}
 }
@@ -243,9 +244,9 @@ func TestConnectionRequestRefusesAnUnknownConnection(t *testing.T) {
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
 	input := contracts.Input{Rest: []string{"testbackend:ghost"}}
-	_, err := requestConnection(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, store, catalog, sessions, input)
-	if !errors.Is(err, state.ErrConnectionUnknown) {
-		t.Fatalf("err = %v, want state.ErrConnectionUnknown", err)
+	_, err := requestConnection(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, store, catalog.over(store), sessions, input)
+	if !errors.Is(err, connection.ErrUnknown) {
+		t.Fatalf("err = %v, want connection.ErrUnknown", err)
 	}
 	if n := len(sessions.access.pending()); n != 0 {
 		t.Fatalf("an unknown connection opened %d questions", n)

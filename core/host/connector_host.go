@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/health"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -334,8 +335,8 @@ func checkDeclaredConnection(messages *clitext.Messages, statePath string, conne
 	if err != nil {
 		return err
 	}
-	connID := connectorConnectionID(connector.Family(), name.String())
-	return connectionStoreError(messages, store.CheckNewConnection(connID, state.LocalPersonID), connID)
+	connID := connection.ID(connector.Family(), name.String())
+	return connection.Explain(messages, store.CheckNewConnection(connID, state.LocalPersonID), connID)
 }
 
 func (c *connectorHost) familyNames() []string {

@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -40,7 +41,7 @@ func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration
 		}
 		return ConnectorTerminalSignIn(t.Context(), service, instance, contracts.SignInRun{}, declaring)
 	})
-	if !errors.Is(err, state.ErrConnectionExists) {
+	if !errors.Is(err, connection.ErrExists) {
 		t.Fatalf("a terminal sign in refused by a declaration gave %v, want ErrConnectionExists", err)
 	}
 	if freeErr := service.Free(t.Context(), box); freeErr != nil {

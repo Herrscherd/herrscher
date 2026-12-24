@@ -16,11 +16,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
-	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const (
@@ -293,12 +293,12 @@ func optionalConnectionOperand(input contracts.Input) string {
 	return strings.TrimSpace(cli.FirstOperand(input.Get(connRefParam), input.Rest))
 }
 
-func listConnections(ctx context.Context, messages *clitext.Messages, store *state.State, catalog connectionCatalog, withHints bool) (contracts.Result, error) {
-	entries, err := connectionsOf(messages, catalog, store)
+func listConnections(ctx context.Context, messages *clitext.Messages, store *state.State, directory *connection.Directory, withHints bool) (contracts.Result, error) {
+	entries, err := directory.Entries()
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	rows := connectionRows(sortedConnections(entries), store.SnapshotConnectionMarks())
+	rows := connectionRows(entries, store.SnapshotConnectionMarks())
 	if withHints {
 		withKeyHints(ctx, store, rows)
 	}
@@ -326,8 +326,8 @@ func (rows connectionListing) RenderText(messages *clitext.Messages, lang i18n.L
 	return strings.TrimRight(body.String(), "\n"), nil
 }
 
-func connectionRows(entries []connectionEntry, marks []state.ConnectionMark) []connectionRow {
-	byID := make(map[string]state.ConnectionMark, len(marks))
+func connectionRows(entries []connection.Entry, marks []connection.Mark) []connectionRow {
+	byID := make(map[string]connection.Mark, len(marks))
 	for _, mark := range marks {
 		byID[mark.ID] = mark
 	}
@@ -353,21 +353,16 @@ func withKeyHints(ctx context.Context, store *state.State, rows []connectionRow)
 		slog.Warn("connection key hints skipped", "err", err)
 		return
 	}
-	tokens := defaultConnectionTokens()
-	if !tokens.present() {
-		return
-	}
-	opened, err := vault.Open(ctx, tokens.dir)
+	load, err := storedTokens().Open(ctx)
 	if err != nil {
 		slog.Warn("connection key hints skipped, the vault cannot be read", "err", err)
 		return
 	}
-	read := func(_ context.Context, name string) (string, error) { return opened.Value(name) }
 	for index := range rows {
-		if rows[index].Source != connectionSourceDeclared || !visible(rows[index].Owner) {
+		if rows[index].Source != connection.SourceDeclared || !visible(rows[index].Owner) {
 			continue
 		}
-		token, found, loadErr := loadConnectionToken(ctx, read, rows[index].ID)
+		token, found, loadErr := load(ctx, rows[index].ID)
 		if loadErr != nil {
 			slog.Warn("connection key hint skipped", "connection", rows[index].ID, "err", loadErr)
 			continue
@@ -421,21 +416,21 @@ func lastUsedText(messages *clitext.Messages, lang i18n.Language, lastUsed *time
 	return lastUsed.Format(connTimeLayout)
 }
 
-func addConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
-	connID, err := declareConnection(ctx, messages, store, catalog, input)
+func addConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, directory *connection.Directory, input contracts.Input) (string, error) {
+	connID, err := declareConnection(ctx, messages, store, directory, input)
 	if err != nil {
 		return "", err
 	}
 	return messages.For(lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
 }
 
-func declareConnection(ctx context.Context, messages *clitext.Messages, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+func declareConnection(ctx context.Context, messages *clitext.Messages, store *state.State, directory *connection.Directory, input contracts.Input) (string, error) {
 	ref, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
 	}
-	connType, name, _ := strings.Cut(ref, ":")
-	if !declarableType(connType, catalog.families) {
+	connType, name := connection.TypeOf(ref), connection.NameOf(ref)
+	if !directory.Declarable(connType) {
 		return "", messages.CausedFailure(i18n.English, errConnectionType, clitext.ConnectionTypeUnknown, map[string]any{clitext.ParamName: connType})
 	}
 	owner := strings.TrimSpace(input.Get(connOwnerParam))
@@ -455,14 +450,14 @@ func declareConnection(ctx context.Context, messages *clitext.Messages, store *s
 	if _, err = contracts.ParseProfileName(name); err != nil {
 		return "", messages.CausedFailure(i18n.English, err, clitext.ConnectionNameInvalid, map[string]any{clitext.ParamName: name})
 	}
-	connID := connType + ":" + name
+	connID := connection.ID(connType, name)
 	unlock, err := lockConnectionIDs(ctx, store.Path())
 	if err != nil {
 		return "", err
 	}
 	defer unlock()
-	if err = store.AddDeclaredConnection(connID, connType, owner, input.Bool(connDefaultParam), catalog.liveness(messages)); err != nil {
-		return "", connectionStoreError(messages, err, connID)
+	if err = store.AddDeclaredConnection(connID, connType, owner, input.Bool(connDefaultParam), directory.FoundIDs); err != nil {
+		return "", connection.Explain(messages, err, connID)
 	}
 	if input.Bool(connSubscriptionParam) {
 		if err = store.SetConnectionSubscription(connID, true); err != nil {
@@ -472,19 +467,18 @@ func declareConnection(ctx context.Context, messages *clitext.Messages, store *s
 	return connID, nil
 }
 
-func addConnectionWithToken(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens, input contracts.Input) (string, error) {
+func addConnectionWithToken(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, directory *connection.Directory, secrets secretSource, tokens connection.Tokens, input contracts.Input) (string, error) {
 	if input.Bool(connSubscriptionParam) && input.Bool(connTokenParam) {
 		return "", cli.Phrase(messages.Line(lang, clitext.HostFaultConnectionAuthConflict, nil), errConnectionAuthConflict)
 	}
 	if !input.Bool(connTokenParam) {
-		return addConnection(ctx, messages, lang, store, catalog, input)
+		return addConnection(ctx, messages, lang, store, directory, input)
 	}
-	connID, err := declareConnection(ctx, messages, store, catalog, input)
+	connID, err := declareConnection(ctx, messages, store, directory, input)
 	if err != nil {
 		return "", err
 	}
-	connType, _, _ := strings.Cut(connID, ":")
-	token, err := readConnectionToken(messages, lang, secrets, connType)
+	token, err := readConnectionToken(messages, lang, secrets, connection.TypeOf(connID))
 	if err != nil {
 		return "", rollbackConnection(ctx, store, connID, err)
 	}
@@ -494,16 +488,16 @@ func addConnectionWithToken(ctx context.Context, messages *clitext.Messages, lan
 	return messages.For(lang).Text(clitext.HostConnectionAdded, clitext.Params{clitext.ParamID: connID}), nil
 }
 
-func storeConnectionToken(ctx context.Context, messages *clitext.Messages, store *state.State, tokens connectionTokens, connID, token string) error {
+func storeConnectionToken(ctx context.Context, messages *clitext.Messages, store *state.State, tokens connection.Tokens, connID, token string) error {
 	unlock, err := lockConnectionIDs(ctx, store.Path())
 	if err != nil {
 		return err
 	}
 	defer unlock()
 	if !store.HasDeclaredConnection(connID) {
-		return connectionStoreError(messages, state.ErrConnectionUnknown, connID)
+		return connection.Explain(messages, connection.ErrUnknown, connID)
 	}
-	if err = tokens.store(ctx, connID, token); err != nil {
+	if err = tokens.Store(ctx, connID, token); err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ConnectionTokenStore, map[string]any{clitext.ParamName: connID})
 	}
 	return nil
@@ -536,26 +530,22 @@ func rollbackConnection(ctx context.Context, store *state.State, connID string, 
 	return errors.Join(cause, store.RemoveDeclaredConnection(connID))
 }
 
-func declarableType(connType string, families []string) bool {
-	return slices.Contains(declaredConnectionKinds(), connType) || slices.Contains(families, connType)
-}
-
-func removeConnection(messages *clitext.Messages, store *state.State, catalog connectionCatalog, input contracts.Input) error {
+func removeConnection(messages *clitext.Messages, store *state.State, directory *connection.Directory, input contracts.Input) error {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return err
 	}
-	entries, err := catalog.entries(messages)
+	entries, err := directory.Found()
 	if err != nil {
 		return err
 	}
-	if _, stored := findConnection(entries, connID); stored {
+	if _, stored := connection.Find(entries, connID); stored {
 		return errConnectionManaged
 	}
-	return connectionStoreError(messages, store.RemoveDeclaredConnection(connID), connID)
+	return connection.Explain(messages, store.RemoveDeclaredConnection(connID), connID)
 }
 
-func removeConnectionWithToken(ctx context.Context, messages *clitext.Messages, store *state.State, catalog connectionCatalog, tokens connectionTokens, input contracts.Input) error {
+func removeConnectionWithToken(ctx context.Context, messages *clitext.Messages, store *state.State, directory *connection.Directory, tokens connection.Tokens, input contracts.Input) error {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return err
@@ -568,18 +558,18 @@ func removeConnectionWithToken(ctx context.Context, messages *clitext.Messages, 
 		return err
 	}
 	defer unlock()
-	if removeErr := removeConnection(messages, store, catalog, input); removeErr != nil {
+	if removeErr := removeConnection(messages, store, directory, input); removeErr != nil {
 		return removeErr
 	}
-	if _, declared := connectionTokenOf(connID); declared {
-		if err = tokens.forget(ctx, connID); err != nil {
-			return messages.CausedFailure(i18n.English, err, clitext.ConnectionTokenForget, map[string]any{clitext.ParamName: connID, clitext.ParamEntry: tokenVaultName(tokenPrefixOf(connID), connID)})
+	if _, declared := connection.TokenOf(connID); declared {
+		if err = tokens.Forget(ctx, connID); err != nil {
+			return messages.CausedFailure(i18n.English, err, clitext.ConnectionTokenForget, map[string]any{clitext.ParamName: connID, clitext.ParamEntry: connection.VaultEntry(connID)})
 		}
 	}
 	return nil
 }
 
-func defaultConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, input contracts.Input) (string, error) {
+func defaultConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, directory *connection.Directory, input contracts.Input) (string, error) {
 	connID, err := connectionIDOperand(input)
 	if err != nil {
 		return "", err
@@ -587,16 +577,16 @@ func defaultConnection(ctx context.Context, messages *clitext.Messages, lang i18
 	if manageErr := requireManage(ctx, store, connID); manageErr != nil {
 		return "", manageErr
 	}
-	entries, err := connectionsOf(messages, catalog, store)
+	entries, err := directory.Entries()
 	if err != nil {
 		return "", err
 	}
-	entry, found := findConnection(entries, connID)
+	entry, found := connection.Find(entries, connID)
 	if !found {
-		return "", connectionStoreError(messages, state.ErrConnectionUnknown, connID)
+		return "", connection.Explain(messages, connection.ErrUnknown, connID)
 	}
-	if err := store.SetDefaultConnection(connID, entry.Type, catalog.liveness(messages)); err != nil {
-		return "", connectionStoreError(messages, err, connID)
+	if err := store.SetDefaultConnection(connID, entry.Type, directory.FoundIDs); err != nil {
+		return "", connection.Explain(messages, err, connID)
 	}
 	return messages.For(lang).Text(clitext.HostConnectionDefault, clitext.Params{clitext.ParamID: connID}), nil
 }
@@ -607,21 +597,4 @@ func connectionIDOperand(input contracts.Input) (string, error) {
 		return "", errConnectionRefMissing
 	}
 	return connID, nil
-}
-
-func connectionStoreError(messages *clitext.Messages, err error, connID string) error {
-	if err == nil {
-		return nil
-	}
-	params := map[string]any{clitext.ParamName: connID}
-	switch {
-	case errors.Is(err, state.ErrConnectionUnknown):
-		return messages.CausedFailure(i18n.English, err, clitext.ConnectionUnknown, params)
-	case errors.Is(err, state.ErrConnectionExists):
-		return messages.CausedFailure(i18n.English, err, clitext.ConnectionExists, params)
-	}
-	if inUse, ok := errors.AsType[*state.ConnectionInUseError](err); ok {
-		return messages.CausedFailure(i18n.English, err, clitext.ConnectionInUse, map[string]any{clitext.ParamName: connID, clitext.ParamSession: inUse.Session})
-	}
-	return err
 }

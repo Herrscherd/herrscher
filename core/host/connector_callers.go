@@ -3,6 +3,7 @@ package host
 import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -91,7 +92,7 @@ func (o connectorOwnership) CheckNew(caller connectors.Caller, instance string) 
 	if err != nil {
 		return err
 	}
-	return o.store.CheckNewConnection(connectorConnectionID(o.family, instance), person)
+	return o.store.CheckNewConnection(connection.ID(o.family, instance), person)
 }
 
 func (o connectorOwnership) Claim(caller connectors.Caller, instance string, byDefault bool) error {
@@ -99,5 +100,5 @@ func (o connectorOwnership) Claim(caller connectors.Caller, instance string, byD
 	if err != nil {
 		return err
 	}
-	return o.store.AttachConnection(connectorConnectionID(o.family, instance), o.family, person, byDefault)
+	return o.store.AttachConnection(connection.ID(o.family, instance), o.family, person, byDefault)
 }

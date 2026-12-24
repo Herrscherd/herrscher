@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
@@ -84,7 +83,7 @@ func TestConnectionRevokeLeafEndsTheLeasesOfTheSession(t *testing.T) {
 func TestConnectionDefaultLeafMakesTheConnectionTheDefault(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
-	if err := store.AddDeclaredConnection(connectionLeafMainTestConnection, "testbackend", state.LocalPersonID, true, live); err != nil {
+	if err := store.AddDeclaredConnection(connectionLeafMainTestConnection, "testbackend", authz.LocalPersonID, true, live); err != nil {
 		t.Fatal(err)
 	}
 	catalog := connectionTestCatalog(t)

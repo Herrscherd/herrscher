@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -148,7 +149,7 @@ func parseHandoffFlag(word string) (HandoffMode, error) {
 	}
 	mode, ok := ParseHandoffMode(word)
 	if !ok {
-		return "", &InvalidValueError{Field: "handoff", Value: word, Hint: "use " + clitext.Choices(HandoffModeNames()).Text(i18n.English)}
+		return "", &cli.InvalidValueError{Field: "handoff", Value: word, Hint: "use " + clitext.Choices(HandoffModeNames()).Text(i18n.English)}
 	}
 	return mode, nil
 }

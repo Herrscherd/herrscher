@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -17,7 +18,7 @@ import (
 
 const (
 	acme       = "acme"
-	admin      = state.LocalPersonID
+	admin      = authz.LocalPersonID
 	member     = "ana"
 	connection = "testbackend:max-1"
 )

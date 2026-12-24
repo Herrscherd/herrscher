@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,7 +17,7 @@ func TestAClosePersistFailureIsReportedAndNotRestarted(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gone", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "gone", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	makeStateDirUnwritable(t, st.Path())

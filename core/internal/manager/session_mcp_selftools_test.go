@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -42,7 +43,7 @@ func TestRefreshMCPFollowsTheSelfToolsSwitchTheHandlerWasGiven(t *testing.T) {
 			h, st := refreshHandler(t)
 			h.SetWorkspaces(agent.Workspaces{SelfToolsOff: tc.off})
 			wt := t.TempDir()
-			addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Agent: tc.agent, Vendor: "banyan", Worktree: wt})
+			addRefreshSession(t, st, state.Session{Person: authz.LocalPersonID, Name: "s1", Agent: tc.agent, Vendor: "banyan", Worktree: wt})
 			if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
 				t.Fatal(err)
 			}
@@ -65,7 +66,7 @@ func TestRefreshMCPPreparesASessionWithoutVendorForTheBackendItsCommandLaunches(
 			return vendor, nil
 		}
 		wt := t.TempDir()
-		addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Agent: agentName, Cmd: "banyan", Worktree: wt})
+		addRefreshSession(t, st, state.Session{Person: authz.LocalPersonID, Name: "s1", Agent: agentName, Cmd: "banyan", Worktree: wt})
 		if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
 			t.Fatalf("agent %q: RefreshMCP of a session without vendor = %v", agentName, err)
 		}

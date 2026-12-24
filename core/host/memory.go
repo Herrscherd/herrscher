@@ -41,6 +41,9 @@ func buildFirstMemory(ctx context.Context, messages *clitext.Messages) (contract
 }
 
 func openMemoryRecalls(statePath string, log *slog.Logger) *memory.Recalls {
-	ledger := recallfile.Beside(statePath)
-	return memory.New(memory.Needs{Ledger: ledger, Now: time.Now, Log: log.With("path", ledger.Path())})
+	return memory.New(recallNeeds(recallfile.Beside(statePath), log))
+}
+
+func recallNeeds(ledger recallfile.File, log *slog.Logger) memory.Needs {
+	return memory.Needs{Ledger: ledger, Now: time.Now, Log: log.With("path", ledger.Path())}
 }

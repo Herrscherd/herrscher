@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/backendfixture"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -158,7 +158,7 @@ func moveInput(name, host string) contracts.Input {
 }
 
 func banyanOnBox() state.Session {
-	return state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo", Repo: "demo"}
+	return state.Session{Person: authz.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind, ResumeToken: "tok", Worktree: "/wt/origin", Project: "demo", Repo: "demo"}
 }
 
 func TestMoveSucceedsAndRecordsTheDestination(t *testing.T) {
@@ -276,7 +276,7 @@ func TestMoveNeedsASessionAndAHost(t *testing.T) {
 }
 
 func TestMoveRefusesAScratchSessionBeforeTouchingAnyHost(t *testing.T) {
-	scratch := state.Session{Person: state.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind}
+	scratch := state.Session{Person: authz.LocalPersonID, Name: "alpha", Vendor: backendfixture.Kind}
 	if _, err := (hostPlacer{}).moveTargetFor(scratch, "spare"); !errors.Is(err, errMoveScratch) {
 		t.Fatalf("err = %v, want errMoveScratch", err)
 	}

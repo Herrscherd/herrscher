@@ -23,7 +23,7 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "session"}, nil); err != nil {
+	if err = store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "session"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")

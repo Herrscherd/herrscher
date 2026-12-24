@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -19,7 +20,7 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 	if err := st.SetDefaultConnection("testbackend:max-1", backendfixture.Kind, catalog.over(st).FoundIDs); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "revue", Vendor: backendfixture.Kind}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "revue", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")
@@ -49,11 +50,11 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
 	catalog := connectionTestCatalog(t)
 	st := connectionTestState(t)
-	addShareTestConnectionOwnedBy(t, st, "testbackend:work", state.LocalPersonID)
+	addShareTestConnectionOwnedBy(t, st, "testbackend:work", authz.LocalPersonID)
 	if err := st.SetDefaultConnection("testbackend:work", backendfixture.Kind, catalog.over(st).FoundIDs); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "revue", Vendor: backendfixture.Kind}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "revue", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("revue")

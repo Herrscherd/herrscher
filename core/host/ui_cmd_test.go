@@ -80,8 +80,8 @@ func TestTheLocalSocketKeepsTheProfileOfTheLocalPerson(t *testing.T) {
 	if _, err := profiles.set(WithLocalOperator(context.Background()), contracts.Input{Args: map[string]string{uiProfileParam: `[1]`}}); err != nil {
 		t.Fatalf("set = %v", err)
 	}
-	if got := uiPersonOf(profiles.store, authz.Principal{ID: authz.LocalPrincipal}); got != state.LocalPersonID {
-		t.Fatalf("the local socket is %q, want %q", got, state.LocalPersonID)
+	if got := uiPersonOf(profiles.store, authz.Principal{ID: authz.LocalPrincipal}); got != authz.LocalPersonID {
+		t.Fatalf("the local socket is %q, want %q", got, authz.LocalPersonID)
 	}
 	if got := uiProfileOf(WithLocalOperator(context.Background()), t, profiles); got != `[1]` {
 		t.Fatalf("the local socket reads %q, want its profile", got)

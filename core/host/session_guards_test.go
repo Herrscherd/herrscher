@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -86,8 +87,8 @@ func TestTheSelfToolsPreparerSkipsASessionWithoutAWorktree(t *testing.T) {
 		provisioned = append(provisioned, worktree)
 		return nil
 	}, discardLogger(), newSelfToolsDrift(presentAsS1()), func(string, string) {})
-	prepare(t.Context(), state.Session{Person: state.LocalPersonID, Name: "shared", Dir: "/repo"})
-	prepare(t.Context(), state.Session{Person: state.LocalPersonID, Name: "isolated", Worktree: "/wt/isolated"})
+	prepare(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "shared", Dir: "/repo"})
+	prepare(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "isolated", Worktree: "/wt/isolated"})
 	if len(provisioned) != 1 || provisioned[0] != "isolated" {
 		t.Fatalf("provisioned = %q, want the isolated session alone", provisioned)
 	}

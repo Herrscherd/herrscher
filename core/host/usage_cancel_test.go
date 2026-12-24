@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/filelock"
@@ -42,7 +43,7 @@ func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testin
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		ledger.record(cancelled, newPersistWrites(), lang, state.Session{Person: state.LocalPersonID, Name: "solo"}, []usage.Record{{Time: now, In: 3}})
+		ledger.record(cancelled, newPersistWrites(), lang, state.Session{Person: authz.LocalPersonID, Name: "solo"}, []usage.Record{{Time: now, In: 3}})
 	}()
 	select {
 	case <-done:

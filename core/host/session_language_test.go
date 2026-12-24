@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,7 +25,7 @@ func languageStore(t *testing.T, sessions ...state.Session) *state.State {
 }
 
 func TestBuilderRepliesFollowTheTargetSessionLanguage(t *testing.T) {
-	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"})
+	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "fr-s", Language: "fr"})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	reg := approveOver(t, st, testApprovals(t), sessions, accessOver(t, st, sessions))
 	got, err := dispatchText(t.Context(), reg, []string{"approve", "mode", "fr-s", "bypass"})
@@ -40,9 +41,9 @@ func TestBuilderRepliesFollowTheTargetSessionLanguage(t *testing.T) {
 func TestNamedSessionLanguageFallsBackToTheOperator(t *testing.T) {
 	st := languageStore(
 		t,
-		state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"},
-		state.Session{Person: state.LocalPersonID, Name: "en-s", Language: "en"},
-		state.Session{Person: state.LocalPersonID, Name: "bare-s"},
+		state.Session{Person: authz.LocalPersonID, Name: "fr-s", Language: "fr"},
+		state.Session{Person: authz.LocalPersonID, Name: "en-s", Language: "en"},
+		state.Session{Person: authz.LocalPersonID, Name: "bare-s"},
 	)
 	cases := []struct {
 		name     string
@@ -68,9 +69,9 @@ func TestNamedSessionLanguageFallsBackToTheOperator(t *testing.T) {
 func TestHandoffBriefDirectiveFollowsTheSessionLanguage(t *testing.T) {
 	st := languageStore(
 		t,
-		state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"},
-		state.Session{Person: state.LocalPersonID, Name: "en-s", Language: "en"},
-		state.Session{Person: state.LocalPersonID, Name: "bare-s"},
+		state.Session{Person: authz.LocalPersonID, Name: "fr-s", Language: "fr"},
+		state.Session{Person: authz.LocalPersonID, Name: "en-s", Language: "en"},
+		state.Session{Person: authz.LocalPersonID, Name: "bare-s"},
 	)
 	cases := []struct {
 		name     string

@@ -26,7 +26,7 @@ func ownedHub(t *testing.T) (*hub, *state.State) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Name: "revue", Person: state.LocalPersonID}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "revue", Person: authz.LocalPersonID}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := authzHub(t, st, []string{"session", "send"}, []string{"session", "pick"}, []string{"session", "watch"})
@@ -40,7 +40,7 @@ func TestTheOwnerAGatewayDeclaresActsAsTheLocalPersonWithoutALink(t *testing.T) 
 	if _, err := h.authorize(ctx, []string{"session", "send", "revue"}); err != nil {
 		t.Fatalf("the declared owner was refused: %v", err)
 	}
-	if person, linked := st.PersonOf("chat:7"); !linked || person != state.LocalPersonID {
+	if person, linked := st.PersonOf("chat:7"); !linked || person != authz.LocalPersonID {
 		t.Fatalf("chat:7 belongs to %q (linked %v), want the local person", person, linked)
 	}
 }
@@ -57,7 +57,7 @@ func TestTheDeclaredOwnerMayWatchEventsOnceIdentified(t *testing.T) {
 	if !h.mayWatchEvents(h.identified(principal)) {
 		t.Fatal("the declared owner, identified and unlinked, could not watch events")
 	}
-	if person, _ := st.PersonOf(declaredOwner); person != state.LocalPersonID {
+	if person, _ := st.PersonOf(declaredOwner); person != authz.LocalPersonID {
 		t.Fatalf("the identified owner is linked to %q, want the local person", person)
 	}
 }
@@ -133,7 +133,7 @@ func TestAnUnlinkedMemberAnswersTheAgentsQuestionButNotAnApproval(t *testing.T) 
 
 func TestALinkedViewerCannotAnswerTheAgentsQuestionButAMemberCan(t *testing.T) {
 	h, st := ownedHub(t)
-	if _, err := st.LinkIdentities(state.LocalPersonID, []string{"chat:8", "chat:9"}); err != nil {
+	if _, err := st.LinkIdentities(authz.LocalPersonID, []string{"chat:8", "chat:9"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.SetRole("chat:8", "viewer", ""); err != nil {
@@ -169,7 +169,7 @@ func TestALinkedMemberCannotAnswerAQuestionOnSomeoneElsesSession(t *testing.T) {
 
 func TestASessionCannotAnswerItsChildsQuestion(t *testing.T) {
 	h, st := ownedHub(t)
-	if err := st.AddSessionInSlot(state.Session{Name: "helper", Person: state.LocalPersonID, Parent: "revue"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Name: "helper", Person: authz.LocalPersonID, Parent: "revue"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"session", "pick", "--name=helper", "--value=yes"}); err == nil {

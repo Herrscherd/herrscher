@@ -7,10 +7,10 @@ import (
 	"sync"
 	"time"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/deadline"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -80,7 +80,7 @@ func pendingSignIns(ctx context.Context, store *state.State, keeper *mcpregistry
 	var pending []string
 	for _, name := range store.ActiveMCPNames(sess.Agent, sess.Parent, session) {
 		record, ok := store.FindMCPServer(name)
-		if ok && mcpregistry.SignInOwner(record, state.LocalPersonID) == sess.Person && (mcpregistry.AwaitsSignIn(record) || keeper.LacksTokens(ctx, record)) {
+		if ok && mcpregistry.SignInOwner(record, authz.LocalPersonID) == sess.Person && (mcpregistry.AwaitsSignIn(record) || keeper.LacksTokens(ctx, record)) {
 			pending = append(pending, name)
 		}
 	}

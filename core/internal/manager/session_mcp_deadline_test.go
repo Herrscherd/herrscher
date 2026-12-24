@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -40,8 +41,8 @@ func TestChangeMCPUseSharesOneOperationDeadlineAndRollsBackWithItsOwnBudget(t *t
 	h.mcpBudget = 50 * time.Millisecond
 	hosts := &stallingMCPHosts{fakeHosts: &fakeHosts{name: "far"}, stalls: 2}
 	h.SetHosts(hosts)
-	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
-	addRefreshSession(t, st, state.Session{Person: state.LocalPersonID, Name: "s2", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: authz.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
+	addRefreshSession(t, st, state.Session{Person: authz.LocalPersonID, Name: "s2", Host: "far", Worktree: t.TempDir()})
 	err := h.ChangeMCPUse(t.Context(), func() error { return st.SetMCPDefaultUse("alpha", true) })
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("ChangeMCPUse = %v, want the operation deadline reported", err)

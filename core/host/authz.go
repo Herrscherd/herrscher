@@ -314,7 +314,7 @@ func personOf(store *state.State, principal authz.Principal) string {
 	return actor.Person
 }
 
-func actorOfPrincipal(store *state.State, principal authz.Principal) (state.Actor, error) {
+func actorOfPrincipal(store *state.State, principal authz.Principal) (authz.Actor, error) {
 	if principal.Session != "" {
 		return store.ActorOfPrincipal(authz.SessionPrincipal(principal.Session).ID)
 	}
@@ -535,7 +535,7 @@ func (h *hub) guestMayTalkTo(name string) bool {
 }
 
 func personlessMayReach(person string) bool {
-	return person == "" || person == state.LocalPersonID
+	return person == "" || person == authz.LocalPersonID
 }
 
 func (h *hub) actsThroughMapping(principal authz.Principal) (bool, error) {

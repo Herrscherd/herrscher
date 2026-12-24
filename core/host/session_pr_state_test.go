@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
-
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 const prTestURL = "https://forge.example.test/acme/widget/pull/42"
@@ -54,7 +54,7 @@ func TestPRStatusRefreshesTheRecordedState(t *testing.T) {
 
 func TestSessionInfoCarriesAKnownPullRequest(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}); err != nil {
@@ -73,7 +73,7 @@ func TestSessionInfoCarriesAKnownPullRequest(t *testing.T) {
 
 func TestSessionInfoOmitsAPullRequestWhoseStateIsUnknown(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", PullRequest: prTestNumber}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", PullRequest: prTestNumber}, nil); err != nil {
 		t.Fatal(err)
 	}
 

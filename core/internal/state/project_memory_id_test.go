@@ -1,10 +1,14 @@
 package state
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/projects"
+)
 
 func TestPinningAMemoryProjectRecordsItsIdentifier(t *testing.T) {
 	st := newIdentityState(t)
-	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"api"}}))
+	must(t, st.AddProject(projects.Project{Name: "shop", Repos: []string{"api"}}))
 	must(t, st.AddSessionInSlot(Session{Name: "lead", Project: "shop", Repo: "api"}, nil))
 	must(t, st.SetProjectPinned("lead", "shop"))
 	shop, _ := st.FindProject("shop")

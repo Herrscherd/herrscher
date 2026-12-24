@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
@@ -156,8 +157,8 @@ func skillTestJoinOrg(t *testing.T, st *state.State) {
 	}
 }
 
-func skillTestLocal() state.Actor {
-	return state.Actor{Principal: authz.LocalPrincipal, Person: state.LocalPersonID}
+func skillTestLocal() authz.Actor {
+	return authz.Actor{Principal: authz.LocalPrincipal, Person: authz.LocalPersonID}
 }
 
 func TestASkillCreatedFromBodyIsShownToItsOwner(t *testing.T) {
@@ -260,11 +261,11 @@ func TestAnOrgMemberReadsAnOrgSkillAndOnlyAnAdminWritesIt(t *testing.T) {
 
 func TestAProjectReaderSeesButCannotWriteAndAWriterCan(t *testing.T) {
 	st := skillTestStore(t)
-	if err := st.AddProject(state.Project{Name: "atlas"}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "atlas"}); err != nil {
 		t.Fatal(err)
 	}
 	local := skillTestLocal()
-	for person, role := range map[string]state.ProjectRole{skillTestAliceOwner: state.ProjectRoleWrite, skillTestBobOwner: state.ProjectRoleRead, skillTestCarolOwner: state.ProjectRoleWrite} {
+	for person, role := range map[string]projects.Role{skillTestAliceOwner: projects.RoleWrite, skillTestBobOwner: projects.RoleRead, skillTestCarolOwner: projects.RoleWrite} {
 		if err := st.AddProjectMember("atlas", person, role, local, time.Now()); err != nil {
 			t.Fatal(err)
 		}
@@ -386,8 +387,8 @@ func TestAMemberRemovedFromTheOrgNoLongerSeesItsSkill(t *testing.T) {
 
 func TestAWriterLosesTheRightOnceTheSkillIsShared(t *testing.T) {
 	st := skillTestStore(t)
-	skillTestProject(t, st, "pool", map[string]state.ProjectRole{skillTestAliceOwner: state.ProjectRoleWrite, skillTestCarolOwner: state.ProjectRoleWrite})
-	skillTestProject(t, st, "atlas", map[string]state.ProjectRole{skillTestAliceOwner: state.ProjectRoleRead, skillTestCarolOwner: state.ProjectRoleWrite})
+	skillTestProject(t, st, "pool", map[string]projects.Role{skillTestAliceOwner: projects.RoleWrite, skillTestCarolOwner: projects.RoleWrite})
+	skillTestProject(t, st, "atlas", map[string]projects.Role{skillTestAliceOwner: projects.RoleRead, skillTestCarolOwner: projects.RoleWrite})
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--owner", "project:pool", "--body="+skillTestBody("notes", "one"))
 	skillTestMustRun(t, h, skillTestCarol, "skill", "share", "notes", "--owner", "project:atlas")

@@ -11,8 +11,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -144,7 +144,7 @@ func TestTransferFailureKeepsTheGatewaysAndArchivesTheNewSalon(t *testing.T) {
 		return os.WriteFile(name, data, perm)
 	}
 	st := state.NewStateWith(filepath.Join(dir, "state.json"), write)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	saved := contracts.Default

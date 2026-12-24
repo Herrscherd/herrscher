@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -12,7 +13,7 @@ import (
 func TestRetryKeepsTheRetirementOfItsFirstAttempt(t *testing.T) {
 	h := newTestHub(t)
 	name := "retry-keeps-" + newTurnID()
-	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
+	sess := state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
 	if err := h.st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}

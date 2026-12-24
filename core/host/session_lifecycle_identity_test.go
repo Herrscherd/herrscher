@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -94,13 +95,13 @@ func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "old-incarnation"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "old-incarnation"}); err != nil {
 		t.Fatal(err)
 	}
 	awaitRegisteredIncarnation(t, sessionTab, name, "old-incarnation")
 	h.goDead(name)
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "new-incarnation"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "new-incarnation"}); err != nil {
 		t.Fatal(err)
 	}
 	awaitRegisteredIncarnation(t, sessionTab, name, "new-incarnation")
@@ -144,7 +145,7 @@ func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {
 	t.Cleanup(func() { h.goDead(name) })
 
 	ctx, cancel := context.WithCancel(t.Context())
-	if err := h.goLive(ctx, state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
+	if err := h.goLive(ctx, state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
 		t.Fatal(err)
 	}
 	cancel()
@@ -198,7 +199,7 @@ func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
 		t.Fatal(err)
 	}
 	probe := probeRelease(h, name)
@@ -233,7 +234,7 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 	releaseTeardown := sync.OnceFunc(sessionTab.mu.Unlock)
 	t.Cleanup(releaseTeardown)
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "old-incarnation"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "old-incarnation"}); err != nil {
 		t.Fatal(err)
 	}
 	awaitRegisteredIncarnation(t, sessionTab, name, "old-incarnation")
@@ -260,7 +261,7 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 		t.Fatal("the command socket still answers once goDead has returned")
 	}
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "new-incarnation"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "new-incarnation"}); err != nil {
 		t.Fatalf("rebind while the old teardown is still held: %v", err)
 	}
 	releaseTeardown()
@@ -315,7 +316,7 @@ func TestReleasedCommandSocketIsUnreachableOnceGoDeadReturns(t *testing.T) {
 	h.teardownGrace = 0
 	for range 3000 {
 		name := "released-" + newTurnID()
-		if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
+		if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
 			t.Fatal(err)
 		}
 		h.goDead(name)

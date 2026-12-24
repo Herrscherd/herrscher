@@ -8,17 +8,18 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func interruptedTurnTranscript(t *testing.T) string {
 	t.Helper()
 	partDir := t.TempDir()
-	h, _ := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h, _ := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	if err := state.AppendTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), state.TranscriptEntry{Role: "user", Text: "hi"}); err != nil {
 		t.Fatal(err)
 	}
-	h.announceInterruptedTurn(state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	return partDir
 }
 
@@ -47,12 +48,12 @@ func TestInterruptedTurnScrollbackLineCarriesTheNotice(t *testing.T) {
 
 func TestAnnounceInterruptedTurnDoesNotDuplicateAnAnnouncedNotice(t *testing.T) {
 	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	if err := state.AppendTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), state.TranscriptEntry{Role: "notice", Kind: turnInterruptedKind, TurnID: "turn-1"}); err != nil {
 		t.Fatal(err)
 	}
 
-	h.announceInterruptedTurn(state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 
 	var notices int
 	lines := h.Scrollback("main")

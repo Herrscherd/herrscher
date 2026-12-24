@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -228,7 +229,7 @@ func TestHubSessionsSnapshot(t *testing.T) {
 	if got := h.Sessions(); len(got) != 0 {
 		t.Fatalf("empty hub should report no sessions, got %+v", got)
 	}
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text", Gateways: []string{"chat"}}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got := h.Sessions()
@@ -248,7 +249,7 @@ func TestReconcileStaysSilentOnceTheHubIsClosed(t *testing.T) {
 	var printed bytes.Buffer
 	h := newTestHub(t, withWarnings(&printed))
 	for _, name := range []string{"alpha", "beta"} {
-		if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: name}, nil); err != nil {
+		if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: name}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -262,7 +263,7 @@ func TestReconcileStaysSilentOnceTheHubIsClosed(t *testing.T) {
 
 func TestHubReconcileGoLiveGoDead(t *testing.T) {
 	h := newTestHub(t)
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.reconcile(t.Context())
@@ -495,10 +496,10 @@ func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 
 func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 	h := newTestHub(t)
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "fr", ChannelID: "c1", Language: "fr"}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "fr", ChannelID: "c1", Language: "fr"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "unset", ChannelID: "c2"}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "unset", ChannelID: "c2"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	byName := make(map[string]contracts.SessionInfo)

@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -23,7 +24,7 @@ func TestReconcileStopsTheBridgeOfARemovedSession(t *testing.T) {
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 
-	sess := state.Session{Person: state.LocalPersonID, Name: "orphan", ChannelID: "c1", Type: "text"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "orphan", ChannelID: "c1", Type: "text"}
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,7 @@ func TestReconcileStopsTheBridgeOfAnArchivedSession(t *testing.T) {
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 
-	sess := state.Session{Person: state.LocalPersonID, Name: "shelved", ChannelID: "c1", Type: "text"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "shelved", ChannelID: "c1", Type: "text"}
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}

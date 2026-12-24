@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -15,7 +16,7 @@ func TestSessionVerbsRenderInTheOperatorLanguage(t *testing.T) {
 	if out, err := plain(h.sessionListRun(context.Background(), args())); err != nil || out != "Aucune session active." {
 		t.Fatalf("empty list in French: out=%q err=%v", out, err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := plain(h.sessionListRun(context.Background(), args())); err != nil || !strings.HasPrefix(out, "Sessions actives :\n") {

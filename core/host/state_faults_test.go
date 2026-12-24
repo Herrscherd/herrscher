@@ -22,6 +22,8 @@ func faultSources() map[string]string {
 		"mcp":          "../internal/mcp/record.go",
 		"connection":   "../internal/connection/*.go",
 		"organisation": "../internal/organisation/errors.go",
+		"projects":     "../internal/projects/errors.go",
+		"authz":        "../internal/authz/actor.go",
 	}
 }
 

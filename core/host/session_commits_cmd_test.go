@@ -106,7 +106,7 @@ func TestSessionCommitsRefusesUnknownSession(t *testing.T) {
 func TestSessionCommitsRefusesRemoteSession(t *testing.T) {
 	dir := changesFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := commitsRegistry(t, st)
@@ -130,7 +130,7 @@ func TestSessionCommitsRefusesAMemberOnAnotherPersonsSession(t *testing.T) {
 
 func TestSessionCommitsRefusesASessionWithNoDirectory(t *testing.T) {
 	st := prState(t, changesFixtureRepo(t), "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "nodir", ChannelID: "chan-nodir"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "nodir", ChannelID: "chan-nodir"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := commitsRegistry(t, st)

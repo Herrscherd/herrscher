@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
@@ -243,7 +244,7 @@ func TestAConnectionOfNoOrgFallsBackToTheLocalPersonWhenTheOrgHasNoAdmin(t *test
 		t.Fatal(err)
 	}
 	st.Orgs[0].Members = nil
-	if approvers := st.ConnectionApprovers("chatnet:vsk"); len(approvers) != 1 || approvers[0] != LocalPersonID {
+	if approvers := st.ConnectionApprovers("chatnet:vsk"); len(approvers) != 1 || approvers[0] != authz.LocalPersonID {
 		t.Fatalf("approvers without an admin = %v, want the local person", approvers)
 	}
 }

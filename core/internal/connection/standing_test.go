@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestAPersonHoldsAConnectionAtTheirOwnLevel(t *testing.T) {
@@ -17,7 +17,7 @@ func TestAPersonHoldsAConnectionAtTheirOwnLevel(t *testing.T) {
 		want   contracts.Level
 		err    error
 	}{
-		{name: "its owner", person: state.LocalPersonID, want: contracts.LevelAdmin},
+		{name: "its owner", person: authz.LocalPersonID, want: contracts.LevelAdmin},
 		{name: "a person it is shared with", person: alice, lent: contracts.LevelRead, want: contracts.LevelRead},
 		{name: "a person it is not shared with", person: alice, err: connection.ErrNotShared},
 		{name: "a person nobody knows", person: "ghost", err: connection.ErrNotShared},

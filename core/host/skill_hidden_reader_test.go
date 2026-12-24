@@ -6,6 +6,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
@@ -34,9 +35,9 @@ func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testi
 	createHostLibrarySkill(t, libraryDir, "web")
 	st := state.NewState(statePath)
 	for _, sess := range []state.Session{
-		{Person: state.LocalPersonID, Name: "lead", ChannelID: "c1", Agent: "builder"},
-		{Person: state.LocalPersonID, Name: "child", ChannelID: "c2", Parent: "lead"},
-		{Person: state.LocalPersonID, Name: "free", ChannelID: "c3"},
+		{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c1", Agent: "builder"},
+		{Person: authz.LocalPersonID, Name: "child", ChannelID: "c2", Parent: "lead"},
+		{Person: authz.LocalPersonID, Name: "free", ChannelID: "c3"},
 	} {
 		if err := st.AddSessionInSlot(sess, nil); err != nil {
 			t.Fatal(err)
@@ -93,7 +94,7 @@ func TestSkillsHiddenReaderKeepsTheSkillsHiddenWhenTheLibraryBecomesUnreadable(t
 	libraryDir := skillLibraryRoot(statePath)
 	createHostLibrarySkill(t, libraryDir, "pdf-fill")
 	st := state.NewState(statePath)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.SetSkillAgentUse("other", state.SkillActivation{Name: "pdf-fill"}, true); err != nil {
@@ -130,7 +131,7 @@ func TestSkillsHiddenReaderHidesARecordItCannotReadAndKeepsTheOthers(t *testing.
 		t.Fatal(err)
 	}
 	st := state.NewState(statePath)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetSkillDefaultUse(state.SkillActivation{Name: "web"}, true); err != nil {

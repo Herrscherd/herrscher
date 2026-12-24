@@ -81,7 +81,7 @@ func (c commands) list(ctx context.Context, held contracts.Memory, input contrac
 	for index := range found.Memories {
 		rows[index] = listed(&found.Memories[index])
 	}
-	shown := listing{Memories: rows, Total: found.Total, Truncated: len(rows) < found.Total}
+	shown := listing{Memories: rows, Total: found.Total, Truncated: found.Truncated()}
 	if found.Uncounted {
 		shown.RecallsWarning = c.Messages.For(c.Language()).Text(clitext.HostFaultMemoryRecallsUnreadable, clitext.Params{clitext.ParamPath: c.LedgerPath})
 	}

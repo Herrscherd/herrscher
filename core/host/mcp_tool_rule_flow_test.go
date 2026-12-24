@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func addSessionInMode(t *testing.T, store *state.State, name string, mode approval.Mode) {
 	t.Helper()
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: name + "-channel", Approvals: mode.String()}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: name + "-channel", Approvals: mode.String()}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

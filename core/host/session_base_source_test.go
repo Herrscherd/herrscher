@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -13,7 +14,7 @@ import (
 func TestSessionChangesRecordedBaseIsUsed(t *testing.T) {
 	dir := changesFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Dir: dir, Base: "feat"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Dir: dir, Base: "feat"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -63,7 +64,7 @@ func TestSessionChangesOldSessionIsInferred(t *testing.T) {
 func TestSessionChangesRefusesRecordedBaseLikeFlag(t *testing.T) {
 	dir := changesFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "delta", ChannelID: "chan-delta", Dir: dir, Base: "--output=x"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "delta", ChannelID: "chan-delta", Dir: dir, Base: "--output=x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -76,7 +77,7 @@ func TestSessionChangesRefusesRecordedBaseLikeFlag(t *testing.T) {
 
 func TestSessionInfosExposeRecordedBase(t *testing.T) {
 	st := prState(t, t.TempDir(), "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Base: "develop"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Base: "develop"}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,7 +92,7 @@ func TestSessionInfosExposeRecordedBase(t *testing.T) {
 
 func TestSessionInfosCarryTheTitle(t *testing.T) {
 	st := prState(t, t.TempDir(), "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Title: "Inventaire du protocole"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "gamma", ChannelID: "chan-gamma", Title: "Inventaire du protocole"}, nil); err != nil {
 		t.Fatal(err)
 	}
 

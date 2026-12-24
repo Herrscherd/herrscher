@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -136,7 +137,7 @@ func seedWithStage(t *testing.T, stage contracts.Compactor, backend contracts.Ba
 			return backend, nil
 		},
 	}
-	sess := state.Session{Person: state.LocalPersonID, Name: "seed-cut", Vendor: backendfixture.Kind, ChannelID: "channel"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "seed-cut", Vendor: backendfixture.Kind, ChannelID: "channel"}
 	return runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", "turn-cut", nil, runtime)
 }
 

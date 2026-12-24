@@ -11,10 +11,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -46,7 +46,7 @@ func gitStateRegistry(t *testing.T, st *state.State) *cli.Registry {
 
 func alphaGitState(t *testing.T, sess state.Session) *state.State {
 	t.Helper()
-	sess.Person = state.LocalPersonID
+	sess.Person = authz.LocalPersonID
 	sess.Name = "alpha"
 	sess.ChannelID = "chan-alpha"
 	return prStateWith(t, sess)

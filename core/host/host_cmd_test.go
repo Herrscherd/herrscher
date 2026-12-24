@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -79,7 +80,7 @@ func TestHostRmRefusesAHostThatCarriesSessions(t *testing.T) {
 	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@b1", Workspace: "/srv/work"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Host: "build1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Host: "build1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := runHostVerb(t, reg, "rm", map[string]string{"name": "build1"})
@@ -112,7 +113,7 @@ func TestHostRmWithNoNameTargetsTheOnlyHostAndIgnoresLocalSessions(t *testing.T)
 	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "here", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "here", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runHostVerb(t, reg, "rm", nil); err != nil {
@@ -128,7 +129,7 @@ func TestHostRmIgnoresLocalSessions(t *testing.T) {
 	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@b1"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "here", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "here", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runHostVerb(t, reg, "rm", map[string]string{"name": "build1"}); err != nil {

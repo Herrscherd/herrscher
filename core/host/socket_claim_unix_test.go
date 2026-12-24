@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -259,7 +260,7 @@ func TestGoLiveAfterStopLiveOpensNothing(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t16", warnings: io.Discard, live: make(map[string]liveSession)})
 	h.stopLive()
-	err := h.goLive(context.Background(), state.Session{Person: state.LocalPersonID, Name: "alpha"})
+	err := h.goLive(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "alpha"})
 	if !errors.Is(err, errHubClosed) {
 		t.Fatalf("goLive after stopLive = %v, want errHubClosed", err)
 	}
@@ -278,7 +279,7 @@ func TestGoLiveAfterRemoveSocketsOpensNothing(t *testing.T) {
 	if err := h.closeAndRemoveSockets(); err != nil {
 		t.Fatalf("closeAndRemoveSockets: %v", err)
 	}
-	err := h.goLive(context.Background(), state.Session{Person: state.LocalPersonID, Name: "alpha"})
+	err := h.goLive(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "alpha"})
 	if !errors.Is(err, errHubClosed) {
 		t.Fatalf("goLive after closeAndRemoveSockets = %v, want errHubClosed", err)
 	}

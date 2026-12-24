@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
@@ -26,7 +27,7 @@ func (s *State) ownerLocked(connID string) string {
 	if idx := s.markIndexLocked(connID); idx >= 0 && s.ConnectionMarks[idx].Owner != "" {
 		return s.ConnectionMarks[idx].Owner
 	}
-	return LocalPersonID
+	return authz.LocalPersonID
 }
 
 // ShareOf returns the share a person holds on a connection, if one does. It does not check that the person still has access to the connection: use RightOn for that.

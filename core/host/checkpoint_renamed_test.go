@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -67,7 +68,7 @@ func (f *checkpointFixture) addSessionIn(name string) string {
 	f.t.Helper()
 	worktree := filepath.Join(f.t.TempDir(), name)
 	gitIn(f.t.Context(), f.t, f.repo, "worktree", "add", "-q", worktree, "-b", "work/"+name)
-	if err := f.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "chan-" + name, Worktree: worktree}, nil); err != nil {
+	if err := f.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "chan-" + name, Worktree: worktree}, nil); err != nil {
 		f.t.Fatal(err)
 	}
 	return worktree

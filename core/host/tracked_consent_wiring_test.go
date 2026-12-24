@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -36,7 +36,7 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 	if err = st.SetMCPDefaultUse("docs", true); err != nil {
 		t.Fatalf("SetMCPDefaultUse: %v", err)
 	}
-	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Worktree: wt, Vendor: "banyan"}, nil); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Worktree: wt, Vendor: "banyan"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	refreshed := make(chan error, 1)

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -341,7 +342,7 @@ func requireReadyWithoutNotice(t *testing.T, fixture signInFixture, why string) 
 }
 
 func TestAnUnconnectedRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
-	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
+	fixture := newSignInFixture(t, "", authz.LocalPersonID, signInTestWait)
 	setSignInServer(t, fixture, func(server *mcp.Record) {
 		server.OAuth, server.Cause, server.Status = nil, "", mcp.StatusPending
 	})
@@ -350,7 +351,7 @@ func TestAnUnconnectedRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
 }
 
 func TestAConnectedRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
-	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
+	fixture := newSignInFixture(t, "", authz.LocalPersonID, signInTestWait)
 	setSignInServer(t, fixture, func(server *mcp.Record) {
 		server.OAuth, server.Cause, server.Status = nil, "", mcp.StatusConnected
 	})
@@ -359,7 +360,7 @@ func TestAConnectedRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
 }
 
 func TestAnUnreachableRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
-	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
+	fixture := newSignInFixture(t, "", authz.LocalPersonID, signInTestWait)
 	setSignInServer(t, fixture, func(server *mcp.Record) {
 		server.OAuth, server.Cause, server.Status = nil, "unreachable", mcp.StatusFailed
 	})
@@ -368,7 +369,7 @@ func TestAnUnreachableRemoteServerWithoutOAuthDoesNotHoldTurns(t *testing.T) {
 }
 
 func TestAnUnavailableOAuthProviderDoesNotHoldTurns(t *testing.T) {
-	fixture := newSignInFixture(t, "", state.LocalPersonID, signInTestWait)
+	fixture := newSignInFixture(t, "", authz.LocalPersonID, signInTestWait)
 	setSignInServer(t, fixture, func(server *mcp.Record) {
 		server.Cause, server.Status = mcpregistry.CauseOAuthUnavailable, mcp.StatusFailed
 	})

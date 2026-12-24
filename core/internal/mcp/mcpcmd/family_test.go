@@ -11,10 +11,10 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -175,7 +175,7 @@ func (d *desk) mount(t *testing.T, given setup) *cli.Registry {
 		Agents:      oneAgent{selection: given.selection},
 		Sessions:    d.sessions,
 		Tracked:     agent.IsTrackedFile,
-		LocalPerson: state.LocalPersonID,
+		LocalPerson: authz.LocalPersonID,
 	})
 	messages := clitext.NewMessages()
 	node, err := mcpcmd.Family(mcpcmd.Needs{

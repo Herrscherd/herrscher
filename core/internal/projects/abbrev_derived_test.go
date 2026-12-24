@@ -1,6 +1,10 @@
-package state
+package projects_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/projects"
+)
 
 func TestDerivedAbbrevFollowsTheFirstLetterWithTheConsonantAfterAVowel(t *testing.T) {
 	for name, want := range map[string]string{
@@ -18,31 +22,31 @@ func TestDerivedAbbrevFollowsTheFirstLetterWithTheConsonantAfterAVowel(t *testin
 		"\u212Aarma":   "AR",
 		"VOGT":         "VG",
 	} {
-		got := DerivedAbbrev(name).String()
+		got := projects.DerivedAbbrev(name).String()
 		if got != want {
 			t.Fatalf("DerivedAbbrev(%q) = %q, want %q", name, got, want)
 		}
-		if _, err := ParseAbbrev(got); got != "" && err != nil {
+		if _, err := projects.ParseAbbrev(got); got != "" && err != nil {
 			t.Fatalf("DerivedAbbrev(%q) = %q, which ParseAbbrev refuses: %v", name, got, err)
 		}
 	}
 }
 
 func TestShownAbbrevKeepsTheOneTheProjectWasGiven(t *testing.T) {
-	given, err := ParseAbbrev("km")
+	given, err := projects.ParseAbbrev("km")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := (Project{Name: "karamon", Abbrev: given}).ShownAbbrev().String(); got != "KM" {
+	if got := (&projects.Project{Name: "karamon", Abbrev: given}).ShownAbbrev().String(); got != "KM" {
 		t.Fatalf("ShownAbbrev = %q, want the given KM", got)
 	}
-	if got := (Project{Name: "karamon"}).ShownAbbrev().String(); got != "KR" {
+	if got := (&projects.Project{Name: "karamon"}).ShownAbbrev().String(); got != "KR" {
 		t.Fatalf("ShownAbbrev = %q, want the derived KR", got)
 	}
 }
 
 func TestShownAbbrevIsEmptyForANameWithoutASCIILetters(t *testing.T) {
-	if got := (Project{Name: "42"}).ShownAbbrev().String(); got != "" {
+	if got := (&projects.Project{Name: "42"}).ShownAbbrev().String(); got != "" {
 		t.Fatalf("ShownAbbrev = %q, want none", got)
 	}
 }

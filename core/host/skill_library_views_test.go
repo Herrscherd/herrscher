@@ -9,13 +9,14 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
-func skillTestProject(t *testing.T, st *state.State, name string, members map[string]state.ProjectRole) {
+func skillTestProject(t *testing.T, st *state.State, name string, members map[string]projects.Role) {
 	t.Helper()
-	if err := st.AddProject(state.Project{Name: name}); err != nil {
+	if err := st.AddProject(projects.Project{Name: name}); err != nil {
 		t.Fatal(err)
 	}
 	for person, role := range members {
@@ -120,7 +121,7 @@ func TestRevertDecodesAsAWriteView(t *testing.T) {
 
 func TestShareDecodesAsAWriteView(t *testing.T) {
 	st := skillTestStore(t)
-	skillTestProject(t, st, "atlas", map[string]state.ProjectRole{skillTestAliceOwner: state.ProjectRoleWrite})
+	skillTestProject(t, st, "atlas", map[string]projects.Role{skillTestAliceOwner: projects.RoleWrite})
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
 	var shared skillWriteView
@@ -177,7 +178,7 @@ func TestASessionWithNoPersonSeesNoLibrarySkill(t *testing.T) {
 
 func TestAProjectTheCallerCannotSeeAnswersLikeAnUnknownOne(t *testing.T) {
 	st := skillTestStore(t)
-	skillTestProject(t, st, "atlas", map[string]state.ProjectRole{skillTestAliceOwner: state.ProjectRoleWrite})
+	skillTestProject(t, st, "atlas", map[string]projects.Role{skillTestAliceOwner: projects.RoleWrite})
 	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "plan", "--owner", "project:atlas", "--body="+skillTestBody("plan", "one"))

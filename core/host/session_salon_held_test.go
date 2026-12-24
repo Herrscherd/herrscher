@@ -5,12 +5,13 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestFollowOfASalonAnotherSessionHoldsArchivesNothing(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "beta"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "beta"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.FollowSessionGateway("beta", followProbeKind, followLevelAll, followProbeKind+"-salon-1", false); err != nil {

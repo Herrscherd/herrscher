@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -35,9 +36,9 @@ func descendantState(t *testing.T) (*state.State, string) {
 	st := newBackstageStore(t)
 	mustAddSessions(
 		t, st,
-		state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead"},
-		state.Session{Person: state.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"},
-		state.Session{Person: state.LocalPersonID, Name: "w1a", ChannelID: "c-w1a", Parent: "w1"},
+		state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead"},
+		state.Session{Person: authz.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"},
+		state.Session{Person: authz.LocalPersonID, Name: "w1a", ChannelID: "c-w1a", Parent: "w1"},
 	)
 	return st, t.TempDir()
 }
@@ -74,8 +75,8 @@ func TestBackstageStopsOnACycleOfParents(t *testing.T) {
 	st := newBackstageStore(t)
 	mustAddSessions(
 		t, st,
-		state.Session{Person: state.LocalPersonID, Name: "x", ChannelID: "c-x", Parent: "y"},
-		state.Session{Person: state.LocalPersonID, Name: "y", ChannelID: "c-y", Parent: "x"},
+		state.Session{Person: authz.LocalPersonID, Name: "x", ChannelID: "c-x", Parent: "y"},
+		state.Session{Person: authz.LocalPersonID, Name: "y", ChannelID: "c-y", Parent: "x"},
 	)
 	sessions := &sessionTable{readAdmission: openAllBackstage}
 	if _, err := backstageFor(context.Background(), st, t.TempDir(), sessions, "x", 10); err != nil {
@@ -88,9 +89,9 @@ func TestBackstageDoesNotReadALiveSessionThatReusesAClosedName(t *testing.T) {
 	partDir := t.TempDir()
 	mustAddSessions(
 		t, st,
-		state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1"}}},
-		state.Session{Person: state.LocalPersonID, Name: "autre", ChannelID: "c-autre"},
-		state.Session{Person: state.LocalPersonID, Name: "w2", ChannelID: "c-w2", Parent: "autre"},
+		state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1"}}},
+		state.Session{Person: authz.LocalPersonID, Name: "autre", ChannelID: "c-autre"},
+		state.Session{Person: authz.LocalPersonID, Name: "w2", ChannelID: "c-w2", Parent: "autre"},
 	)
 	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "ancien", From: "lead", Genre: state.GenreConsigne})
 	appendBackstage(t, st, partDir, "w2", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "nouveau", From: "autre", Genre: state.GenreConsigne})
@@ -123,7 +124,7 @@ func TestBackstageOrdersSubSecondStampsByParsedTime(t *testing.T) {
 func TestBackstageReportsUnreadableLinesOfTheScannedTail(t *testing.T) {
 	st := newBackstageStore(t)
 	partDir := t.TempDir()
-	mustAddSessions(t, st, state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead"})
+	mustAddSessions(t, st, state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead"})
 	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "un", From: "w1", Genre: state.GenreConsigne})
 	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:01:00Z", Role: "user", Text: "deux", From: "w1", Genre: state.GenreConsigne})
 	appendRawLine(t, state.TranscriptPath(partDir, "lead"), "pas du json")

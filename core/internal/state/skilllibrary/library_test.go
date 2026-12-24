@@ -15,7 +15,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -124,7 +124,7 @@ func TestCreateThenReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name() != "demo" || got.Owner().Visibility() != state.VisibilityPrivate || got.Source() != SourceCreated {
+	if got.Name() != "demo" || got.Owner().Visibility() != projects.VisibilityPrivate || got.Source() != SourceCreated {
 		t.Fatalf("Get = %+v; want the created skill", got)
 	}
 	current := got.Current()
@@ -588,10 +588,10 @@ func TestContentNeedsSkillFile(t *testing.T) {
 }
 
 func TestOwnerVisibilityFollowsKind(t *testing.T) {
-	cases := map[OwnerKind]state.Visibility{
-		OwnerPerson:  state.VisibilityPrivate,
-		OwnerProject: state.VisibilityProject,
-		OwnerOrg:     state.VisibilityOrg,
+	cases := map[OwnerKind]projects.Visibility{
+		OwnerPerson:  projects.VisibilityPrivate,
+		OwnerProject: projects.VisibilityProject,
+		OwnerOrg:     projects.VisibilityOrg,
 	}
 	for kind, want := range cases {
 		owner := mustOwner(t, kind, "id")

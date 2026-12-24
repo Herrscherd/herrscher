@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/budgettest"
 )
@@ -31,7 +32,7 @@ func writeUsageReplies(t *testing.T, path string, lines int) {
 func TestSessionUsageIsFlaggedIncompleteWhenItsBudgetEndsMidRead(t *testing.T) {
 	const lines = 1000
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", Worktree: filepath.Join(t.TempDir(), "lead")}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", Worktree: filepath.Join(t.TempDir(), "lead")}, nil); err != nil {
 		t.Fatal(err)
 	}
 	path := state.TranscriptPath(h.PartDir(), "lead")

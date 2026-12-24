@@ -17,6 +17,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -152,7 +153,7 @@ func (p sessionPRs) checkFileLine(ctx context.Context, language i18n.Language, r
 	if err != nil {
 		return p.fileFailure(language, raw, err)
 	}
-	defer func() { logCleanup(file.Close()) }()
+	defer func() { obs.LogCleanup(file.Close()) }()
 	info, err := file.Stat()
 	if err != nil {
 		return p.faultError(language, err, prFacts{})
@@ -183,7 +184,7 @@ func openWorktreeFile(absolute string, beforeOpen func()) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer func() { logCleanup(root.Close()) }()
+	defer func() { obs.LogCleanup(root.Close()) }()
 	if beforeOpen != nil {
 		beforeOpen()
 	}

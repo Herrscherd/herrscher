@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestMarshalSessionEventPreservesCompleteEventIdentity(t *testing.T) {
@@ -78,7 +79,7 @@ func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) 
 	es.subs[sub] = struct{}{}
 	t.Cleanup(func() {
 		es.closeAll()
-		logCleanup(client.Close())
+		obs.LogCleanup(client.Close())
 	})
 
 	for range subscriberBuffer {
@@ -94,7 +95,7 @@ func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) 
 	})
 
 	go es.serve(sub, es.journal.current(), func() {})
-	logCleanup(client.SetReadDeadline(time.Now().Add(time.Second)))
+	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(time.Second)))
 	line, err := bufio.NewReader(client).ReadBytes('\n')
 	if err != nil {
 		t.Fatalf("read prioritized event: %v", err)
@@ -117,7 +118,7 @@ func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 	es.subs[sub] = struct{}{}
 	t.Cleanup(func() {
 		es.closeAll()
-		logCleanup(client.Close())
+		obs.LogCleanup(client.Close())
 	})
 	for idx := range subscriberBuffer {
 		es.Publish("lead", contracts.Event{T: eventwire.EventChunk, Text: strconv.Itoa(idx)})
@@ -125,7 +126,7 @@ func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 	es.Publish("lead", contracts.Event{T: eventwire.EventReply, Done: true, Coordination: &contracts.CoordinationEvent{Kind: "delegated"}})
 	go es.serve(sub, es.journal.current(), func() {})
 	reader := bufio.NewReader(client)
-	logCleanup(client.SetReadDeadline(time.Now().Add(5 * time.Second)))
+	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(5 * time.Second)))
 	for idx := -1; idx < subscriberBuffer; idx++ {
 		line, err := reader.ReadBytes('\n')
 		if err != nil {
@@ -150,13 +151,13 @@ func TestEventSocketPreservesFIFOAndTurnIdentity(t *testing.T) {
 	es.add(server)
 	t.Cleanup(func() {
 		es.closeAll()
-		logCleanup(client.Close())
+		obs.LogCleanup(client.Close())
 	})
 
 	es.Publish("solo", contracts.Event{T: eventwire.EventStatus, Text: "one", TurnID: "turn-1"})
 	es.Publish("solo", contracts.Event{T: eventwire.EventReply, Text: "two", Done: true, TurnID: "turn-2"})
 
-	logCleanup(client.SetReadDeadline(time.Now().Add(time.Second)))
+	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(time.Second)))
 	reader := bufio.NewReader(client)
 	var got []struct {
 		T      string `json:"t"`

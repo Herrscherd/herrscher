@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -145,7 +146,7 @@ func terminalAddLeaf(connector *contracts.Connector) (contracts.LeafNode, error)
 	if err != nil {
 		return contracts.LeafNode{}, err
 	}
-	leaf := contracts.Leaf(name, contracts.EffectWrite, parseOnlyRun).Role(contracts.RoleOperator)
+	leaf := contracts.Leaf(name, contracts.EffectWrite, cli.ParseOnly).Role(contracts.RoleOperator)
 	return declareAddParams(leaf, connector, true), nil
 }
 
@@ -286,13 +287,13 @@ func (r addRequest) instance() connectors.Instance {
 func (r addRequest) operatorCommand(family string) string {
 	words := []string{"herrscher", family, verbAdd, r.name.String(), "--kind", r.kind.Name}
 	if len(r.folders) > 0 {
-		words = append(words, "--folders", shellQuote(strings.Join(r.folders, ",")))
+		words = append(words, "--folders", shellquote.Word(strings.Join(r.folders, ",")))
 	}
 	if r.access != connectors.AccessNone {
 		words = append(words, "--agents", r.access.String())
 	}
 	for _, setting := range r.settings {
-		words = append(words, "--"+setting.key, shellQuote(setting.value))
+		words = append(words, "--"+setting.key, shellquote.Word(setting.value))
 	}
 	if r.makeDefault {
 		words = append(words, "--"+connDefaultParam)

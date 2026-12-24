@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -417,7 +418,7 @@ func forgetHost(store *state.State, in contracts.Input) (string, error) {
 		return "", err
 	}
 	if host.KnownHosts != "" {
-		logCleanup(os.Remove(host.KnownHosts))
+		obs.LogCleanup(os.Remove(host.KnownHosts))
 	}
 	return "forgot " + name, nil
 }

@@ -157,7 +157,7 @@ func DefaultStatePath() string {
 		return filepath.Join(d, "state.json")
 	}
 	home, homeErr := os.UserHomeDir()
-	logCleanup(homeErr)
+	obs.LogCleanup(homeErr)
 	return filepath.Join(home, ".config", "herrscher", "state.json")
 }
 
@@ -217,7 +217,7 @@ func CloseKeyProxy(ctx context.Context, log *slog.Logger, keys *keyproxy.Proxy) 
 }
 
 func loadHubState(opts Options, log *slog.Logger) (*state.State, error) {
-	logCleanup(sweepStateStaging(opts.StatePath))
+	obs.LogCleanup(sweepStateStaging(opts.StatePath))
 	store, err := state.LoadState(opts.StatePath, state.Logger(log))
 	if err != nil {
 		return nil, err
@@ -282,7 +282,7 @@ func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID strin
 	}
 	commandsListener, err := openSocket(ctx, hubCore.messages, layout, CommandSocketPathIn(layout, instID))
 	if err != nil {
-		closeRead(eventsListener)
+		obs.CloseRead(eventsListener)
 		return nil, err
 	}
 	hubCore.eventPublisher = events.Publish
@@ -358,7 +358,7 @@ func startRemotePluginHost(ctx context.Context, self string, cat contracts.Categ
 		for ctx.Err() == nil {
 			cmd := pluginHostCommand(ctx, self, cat)
 			start := time.Now()
-			logCleanup(cmd.Run())
+			obs.LogCleanup(cmd.Run())
 			if ctx.Err() != nil {
 				return
 			}

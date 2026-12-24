@@ -83,7 +83,7 @@ func TestNeitherASessionNorAStewardRunsARoleLeafOrPutsItToTheOperator(t *testing
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, productionRegistry(t))
 	for _, session := range []string{"revue", "lead"} {
-		ctx := withSessionPrincipal(context.Background(), session)
+		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
 		for _, leaf := range roleLeaves() {
 			if kind, typed := hubRefusal(ctx, h, leaf.args); !typed || kind != authz.RefusalNeverForSession {
 				t.Fatalf("session %s running %v: refusal = %v, want never-for-session", session, leaf.path, kind)

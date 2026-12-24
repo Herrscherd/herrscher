@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
@@ -95,7 +96,7 @@ func (f *fakeTailscaled) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Unlock()
 	switch {
 	case r.URL.Path == tailscale.StatusPath:
-		logWriteFailure(io.WriteString(w, status))
+		obs.LogWriteFailure(io.WriteString(w, status))
 	case hang:
 		<-r.Context().Done()
 	case unknown:
@@ -103,7 +104,7 @@ func (f *fakeTailscaled) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case broken:
 		http.Error(w, "boom", http.StatusInternalServerError)
 	case r.URL.Path == "/localapi/v0/whois":
-		logWriteFailure(fmt.Fprintf(w, `{"Node":{"StableID":%q},"UserProfile":{"LoginName":"shan@example.test"}}`, stableID))
+		obs.LogWriteFailure(fmt.Fprintf(w, `{"Node":{"StableID":%q},"UserProfile":{"LoginName":"shan@example.test"}}`, stableID))
 	default:
 		http.NotFound(w, r)
 	}
@@ -117,8 +118,8 @@ func (f *fakeTailscaled) client(t *testing.T) tailscale.Client {
 		t.Fatal(err)
 	}
 	server := &http.Server{Handler: f, ReadHeaderTimeout: time.Second}
-	go func() { logCleanup(server.Serve(listener)) }()
-	t.Cleanup(func() { logCleanup(server.Close()) })
+	go func() { obs.LogCleanup(server.Serve(listener)) }()
+	t.Cleanup(func() { obs.LogCleanup(server.Close()) })
 	return tailscale.Client{Socket: socket}
 }
 
@@ -190,7 +191,7 @@ func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(listener)
+	defer obs.CloseRead(listener)
 	go holdConnectionsSilently(listener)
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
 	started := time.Now()
@@ -239,7 +240,7 @@ func holdConnectionsSilently(listener net.Listener) {
 	var held []net.Conn
 	defer func() {
 		for _, conn := range held {
-			closeRead(conn)
+			obs.CloseRead(conn)
 		}
 	}()
 	for {
@@ -269,7 +270,7 @@ func TestTheCertificateNamesTheTailnetAddresses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(raw)
+	defer obs.CloseRead(raw)
 	conn, isTLS := raw.(*tls.Conn)
 	if !isTLS {
 		t.Fatal("the tailnet route must speak TLS")
@@ -339,7 +340,7 @@ func TestAnUnknownPeerIsClosedBeforeAnyRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	if _, writeErr := conn.Write([]byte(`{"channel":"command"}` + "\n")); writeErr != nil {
 		t.Fatal(writeErr)
 	}
@@ -483,7 +484,7 @@ func TestAnOpenTailnetConnectionKeepsAnsweringWhileItsNodeStaysOnTheTailnet(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	waitForDevice(t, func() bool { return fake.whoisCalls() >= 3 })
 	requireNoSchedules(t, writeCommand(t, conn, "schedule", "list"))
 }
@@ -496,7 +497,7 @@ func TestAnOpenTailnetConnectionIsClosedWhenItsNodeLeavesTheTailnet(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	fake.setWhois(true, false, false)
 	requireServerClosed(t, conn)
 }
@@ -509,7 +510,7 @@ func TestAnOpenTailnetConnectionIsClosedWhenItsNodeIsReplaced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	fake.setStableID("nNodeB")
 	requireServerClosed(t, conn)
 }
@@ -522,14 +523,14 @@ func TestAWhoisFailureClosesAnOpenTailnetConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	fake.setWhois(false, true, false)
 	requireServerClosed(t, conn)
 }
 
 func requireNoSchedules(t *testing.T, resp cmdResponse) {
 	t.Helper()
-	want := replyText(clitext.NewMessages(), i18n.English).Text(clitext.HostScheduleNone, nil)
+	want := clitext.NewMessages().For(i18n.English).Text(clitext.HostScheduleNone, nil)
 	if resp.Err != nil || resp.Ok == nil || *resp.Ok != want {
 		t.Fatalf("got %+v, want the output %q of an empty schedule list", resp, want)
 	}
@@ -575,7 +576,7 @@ func freeLocalPort(ctx context.Context, t *testing.T) int {
 	if !isTCP {
 		t.Fatal("a TCP listener must have a TCP address")
 	}
-	logCleanup(listener.Close())
+	obs.LogCleanup(listener.Close())
 	return address.Port
 }
 

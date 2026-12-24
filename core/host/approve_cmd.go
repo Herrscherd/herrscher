@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -65,7 +66,7 @@ func approveRulesRun(store *state.State) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		session := firstOf(input.Get(paramSession), input.Rest)
 		if session == "" {
-			session = principalOf(ctx).Session
+			session = authz.PrincipalFrom(ctx).Session
 		}
 		if session == "" {
 			return listApprovalRules(store)
@@ -77,7 +78,7 @@ func approveRulesRun(store *state.State) approveRunner {
 func approveRuleRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		scope := strings.TrimSpace(input.Get(paramSession))
-		if caller := principalOf(ctx).Session; caller != "" {
+		if caller := authz.PrincipalFrom(ctx).Session; caller != "" {
 			if scope == "" {
 				scope = caller
 			}
@@ -113,7 +114,7 @@ func sessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, stor
 	if _, err := store.AddSessionApprovalRule(session, parsed.String()); err != nil {
 		return "", err
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleSessionAdded, clitext.Params{clitext.ParamRule: parsed.String(), clitext.ParamName: session}), nil
+	return cliMessages.For(lang).Text(clitext.HostApproveRuleSessionAdded, clitext.Params{clitext.ParamRule: parsed.String(), clitext.ParamName: session}), nil
 }
 
 func removeSessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, session, raw string) (string, error) {
@@ -128,7 +129,7 @@ func removeSessionApprovalRule(cliMessages *clitext.Messages, lang i18n.Language
 	if !removed {
 		return "", &noSuchRuleError{Rule: parsed.String()}
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleRemoved, clitext.Params{clitext.ParamRule: parsed.String()}), nil
+	return cliMessages.For(lang).Text(clitext.HostApproveRuleRemoved, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
 func listSessionRules(store *state.State, session string) (contracts.Result, error) {
@@ -166,11 +167,11 @@ func removeApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store
 	if !removed {
 		return "", &noSuchRuleError{Rule: parsed.String()}
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleRemoved, clitext.Params{clitext.ParamRule: parsed.String()}), nil
+	return cliMessages.For(lang).Text(clitext.HostApproveRuleRemoved, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
 func lockedRuleRefusal(cliMessages *clitext.Messages, lang i18n.Language, rule string) error {
-	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveRuleLocked, clitext.Params{clitext.ParamRule: rule}), cause: lockedRuleError{Rule: rule}}
+	return localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultApproveRuleLocked, clitext.Params{clitext.ParamRule: rule}), cause: lockedRuleError{Rule: rule}}
 }
 
 func isLockedRule(rule string) bool {
@@ -256,7 +257,7 @@ type ruleList []ruleView
 
 func (views ruleList) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(views) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostApproveRuleNone, nil), nil
+		return cliMessages.For(lang).Text(clitext.HostApproveRuleNone, nil), nil
 	}
 	texts := make([]string, 0, len(views))
 	for _, view := range views {
@@ -273,13 +274,13 @@ func addApprovalRule(cliMessages *clitext.Messages, lang i18n.Language, store *s
 	if err := store.AddApprovalRuleFrom(parsed.String(), state.OriginManual); err != nil {
 		return "", err
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostApproveRuleAdded, clitext.Params{clitext.ParamRule: parsed.String()}), nil
+	return cliMessages.For(lang).Text(clitext.HostApproveRuleAdded, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
 func approveAskRun(desk *approvalDesk) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		session := strings.TrimSpace(input.Get(paramSession))
-		if !desk.sessions.tokenMatches(session, callerTokenFrom(ctx)) {
+		if !desk.sessions.tokenMatches(session, authz.CallerToken(ctx)) {
 			return contracts.Result{}, nameRefusal(desk.messages, errApproveAskUnauthenticated, msgApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)
 		}
 		req := approval.Request{
@@ -321,7 +322,7 @@ func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator
 	if err := store.SetSessionApprovals(name, mode); err != nil {
 		return "", err
 	}
-	text := replyText(cliMessages, namedSessionLanguage(store, name, operator))
+	text := cliMessages.For(namedSessionLanguage(store, name, operator))
 	params := clitext.Params{clitext.ParamName: name, clitext.ParamMode: mode}
 	if parsed == approval.ModeSmart && !riskModelConfigured() {
 		return text.Text(clitext.HostApproveSmartNoBackend, params), nil
@@ -330,12 +331,12 @@ func setApprovalMode(cliMessages *clitext.Messages, store *state.State, operator
 }
 
 func approveModeUsageError(cliMessages *clitext.Messages, lang i18n.Language) error {
-	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveModeUsage, clitext.Params{clitext.ParamModes: clitext.Pipes(approval.ModeNames())}), cause: approveModeSyntaxError{}}
+	return localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultApproveModeUsage, clitext.Params{clitext.ParamModes: clitext.Pipes(approval.ModeNames())}), cause: approveModeSyntaxError{}}
 }
 
 func unknownApproveModeError(cliMessages *clitext.Messages, lang i18n.Language, mode string) error {
 	params := clitext.Params{clitext.ParamMode: mode, clitext.ParamModes: clitext.Choices(approval.ModeNames())}
-	return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultApproveModeUnknown, params), cause: &unknownModeError{Mode: mode}}
+	return localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultApproveModeUnknown, params), cause: &unknownModeError{Mode: mode}}
 }
 
 type modeOperands struct {

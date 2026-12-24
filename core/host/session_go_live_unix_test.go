@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -40,7 +41,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		t.Fatal("a session whose command socket is taken was reported live")
 	}
 	if conn, dialErr := control.Dial(control.SocketPath(layout, "", name)); dialErr == nil {
-		logCleanup(conn.Close())
+		obs.LogCleanup(conn.Close())
 		t.Fatal("the control socket stayed open after the session failed to start")
 	}
 }

@@ -20,7 +20,7 @@ func TestHubDispatchSeedAllowsCoordinatorReentry(t *testing.T) {
 		defer h.dispatchMu.Unlock()
 		return contracts.DataResult("seeded"), nil
 	}).Bound(seedLimit).Reconciled(false)
-	if err := mountNative(reg, contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, seed)); err != nil {
+	if err := reg.MountNative(contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, seed)); err != nil {
 		t.Fatal(err)
 	}
 	if len(failures) > 0 {
@@ -49,7 +49,7 @@ func mountSessionSeedProbe(t *testing.T, reg *cli.Registry, run func(context.Con
 	t.Helper()
 	var failures []error
 	seed := contracts.Leaf(sessionLeafNames(&failures)(verbSeed), contracts.EffectSend, run).Bound(seedLimit).Reconciled(false)
-	if err := mountNative(reg, contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, seed)); err != nil {
+	if err := reg.MountNative(contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, seed)); err != nil {
 		t.Fatal(err)
 	}
 	if len(failures) > 0 {

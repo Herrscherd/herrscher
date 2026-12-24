@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
+	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 )
 
 const (
@@ -57,9 +58,9 @@ func rtkRewriter(enabled bool) commandRewriter {
 }
 
 func condenseCommand(self string, plan rtk.Plan) string {
-	words := []string{shellQuote(self), condenseVerb, condenseFilter, shellQuote(plan.Filter), condenseSplit}
+	words := []string{shellquote.Word(self), condenseVerb, condenseFilter, shellquote.Word(plan.Filter), condenseSplit}
 	for _, arg := range plan.Argv {
-		words = append(words, shellQuote(arg))
+		words = append(words, shellquote.Word(arg))
 	}
 	return strings.Join(words, " ")
 }

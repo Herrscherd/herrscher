@@ -49,6 +49,28 @@ func TestTranslatorKeepsTheFirstFailure(t *testing.T) {
 	}
 }
 
+func TestForAnUnknownLanguageRendersInEnglish(t *testing.T) {
+	messages := NewMessages()
+	unknown := i18n.Language(99)
+	got, want := messages.For(unknown).Text(DetailCause, nil), messages.For(i18n.English).Text(DetailCause, nil)
+	if got != want {
+		t.Errorf("text = %q, want %q", got, want)
+	}
+}
+
+func TestLineEscapesItsTextParams(t *testing.T) {
+	line := NewMessages().Line(i18n.English, WorktreeInstanceInvalid, Params{ParamValue: "a\x1b[31mb"})
+	if strings.Contains(line, "\x1b") || !strings.Contains(line, "[31mb") {
+		t.Errorf("line = %q, want the escape character shown and not sent", line)
+	}
+}
+
+func TestLineOfAnUndeclaredKeyIsTheKey(t *testing.T) {
+	if got := NewMessages().Line(i18n.English, "no.such.key", nil); got != "no.such.key" {
+		t.Errorf("line = %q, want the key", got)
+	}
+}
+
 func TestRenderedMessagesInEachLanguage(t *testing.T) {
 	cases := []struct {
 		name   string

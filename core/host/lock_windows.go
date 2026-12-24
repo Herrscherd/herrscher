@@ -7,6 +7,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
@@ -18,11 +19,11 @@ func lockInstance(messages *hostMessages, _ runtimedir.Layout, instanceID string
 	}
 	handle, err := windows.CreateMutex(nil, false, mutexName)
 	if errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
-		logCleanup(windows.CloseHandle(handle))
+		obs.LogCleanup(windows.CloseHandle(handle))
 		return nil, wrapHost(messages, errInstanceLocked, msgDaemonInstanceLocked, map[string]any{pathParam: name})
 	}
 	if err != nil {
 		return nil, wrapHost(messages, err, msgLockState, nil)
 	}
-	return func() { logCleanup(windows.CloseHandle(handle)) }, nil
+	return func() { obs.LogCleanup(windows.CloseHandle(handle)) }, nil
 }

@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestRemoteSocketCleanupRemovesOnlyTheNamedSocket(t *testing.T) {
@@ -25,7 +27,7 @@ func TestRemoteSocketCleanupRemovesOnlyTheNamedSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 	plain := filepath.Join(root, "lock")
 	if err := os.WriteFile(plain, []byte("held"), 0o600); err != nil {
 		t.Fatal(err)

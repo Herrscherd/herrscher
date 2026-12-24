@@ -32,7 +32,7 @@ func TestASessionAndAStewardRunTheMountedModelsList(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
 	for _, session := range []string{"revue", "lead"} {
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), session), []string{modelsFamily, modelsListName}); err != nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{modelsFamily, modelsListName}); err != nil {
 			t.Fatalf("session %q was refused models list through the hub: %v", session, err)
 		}
 	}
@@ -63,10 +63,10 @@ func TestASessionRefreshesTheMountedModelsOnlyWhenTheOperatorAllowsIt(t *testing
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 		h := authzHubOver(t, st, reg)
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), refresh); err != nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), refresh); err != nil {
 			t.Fatalf("a steward was refused models refresh through the hub: %v", err)
 		}
-		_, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), refresh)
+		_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), refresh)
 		refusal, typed := errors.AsType[*accessDeniedError](err)
 		if !typed || refusal.Refusal.Kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session refreshing the models without a desk: err = %v, want a session-alone refusal", err)
@@ -75,7 +75,7 @@ func TestASessionRefreshesTheMountedModelsOnlyWhenTheOperatorAllowsIt(t *testing
 		h.desk = hubDesk(st, approvalTab, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
 		results := make(chan error, 1)
 		go func() {
-			_, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), refresh)
+			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), refresh)
 			results <- err
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID

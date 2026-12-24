@@ -20,6 +20,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
@@ -98,12 +100,12 @@ func sweepUIAppDirs(dir string) {
 		return
 	}
 	if err != nil {
-		logCleanup(err)
+		obs.LogCleanup(err)
 		return
 	}
 	for _, person := range people {
 		if person.IsDir() {
-			logCleanup(sweepDirStaging(filepath.Join(dir, person.Name()), uiAppFileSuffix))
+			obs.LogCleanup(sweepDirStaging(filepath.Join(dir, person.Name()), uiAppFileSuffix))
 		}
 	}
 }
@@ -342,7 +344,7 @@ func (a *uiApps) withRoot(ctx context.Context, create bool, use func(*os.Root) e
 }
 
 func (a *uiApps) dirOf(ctx context.Context) (string, error) {
-	person := uiPersonOf(a.store, principalOf(ctx))
+	person := uiPersonOf(a.store, authz.PrincipalFrom(ctx))
 	if person == "" {
 		return "", errUIAppNoPerson
 	}

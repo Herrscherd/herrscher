@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 	"github.com/Herrscherd/herrscher/core/language"
 )
@@ -42,12 +43,12 @@ func RunCondense(ctx context.Context, cliMessages *clitext.Messages, messages *M
 	lang := language.Client(slog.Default(), "")
 	filter, argv, ok := parseCondense(cliMessages, args)
 	if !ok {
-		logWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, msgCondenseUsage, nil)))
+		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, msgCondenseUsage, nil)))
 		return condenseExitUsage
 	}
 	session := strings.TrimSpace(os.Getenv(SessionVar))
 	if session == "" {
-		logWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, msgCondenseNoSession, map[string]any{variableParam: SessionVar})))
+		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, msgCondenseNoSession, map[string]any{variableParam: SessionVar})))
 		return condenseExitUsage
 	}
 	job := rtk.Job{
@@ -67,7 +68,7 @@ func RunCondense(ctx context.Context, cliMessages *clitext.Messages, messages *M
 	}
 	code, err := rtk.Run(ctx, job)
 	if err != nil {
-		logWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, msgCondenseFailed, map[string]any{detailParam: err})))
+		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.owner.text(lang, msgCondenseFailed, map[string]any{detailParam: err})))
 	}
 	return code
 }

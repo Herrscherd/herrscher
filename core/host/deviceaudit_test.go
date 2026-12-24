@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -359,7 +360,7 @@ func rawDeviceCommand(t *testing.T, creds DeviceCredentials, addr string, payloa
 	if err != nil {
 		t.Fatalf("DialDevice: %v", err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	return writeRawCommand(t, conn, payload)
 }
 
@@ -425,7 +426,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 	if _, err := conn.Write([]byte(`{"argv":["slow","wait"]}` + "\n")); err != nil {
 		t.Fatal(err)
 	}
-	closeRead(conn)
+	obs.CloseRead(conn)
 	waitForDevice(t, func() bool { return len(spans.all()) == 1 })
 	if got := <-outcome; !errors.Is(got, context.Canceled) {
 		t.Fatalf("the command ended with %v, want its context cancelled by the hang-up", got)

@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -113,7 +114,7 @@ func TestApproveDefaultsAcceptsTheCeilingAndRefusesOneSecondMore(t *testing.T) {
 
 func TestApproveDefaultsIsRefusedToASession(t *testing.T) {
 	reg, st := approveReg(t, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
-	ctx := withSessionPrincipal(context.Background(), "s1")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("s1"))
 	if _, err := reg.Dispatch(ctx, []string{"approve", "defaults", "--session-cost", "3"}); err == nil {
 		t.Fatal("a session must not change the daemon defaults")
 	}

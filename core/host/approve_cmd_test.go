@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -60,7 +61,7 @@ func TestApproveRuleAddsListsRemoves(t *testing.T) {
 		t.Fatalf("rm: %v", err)
 	}
 	out, dispatchErr := dispatchText(ctx, reg, []string{"approve", "rules"})
-	logCleanup(dispatchErr)
+	obs.LogCleanup(dispatchErr)
 	if strings.Contains(out, "git push") {
 		t.Fatalf("list %q must no longer show the rule", out)
 	}

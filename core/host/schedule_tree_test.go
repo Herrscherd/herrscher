@@ -78,12 +78,12 @@ func scheduleSessionsHub(t *testing.T) *hub {
 func TestASessionListsSchedulesAndPutsAChangeToTheOperatorWhileAStewardMakesIt(t *testing.T) {
 	h := scheduleSessionsHub(t)
 	for _, session := range []string{"revue", "lead"} {
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), session), scheduleList()); err != nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), scheduleList()); err != nil {
 			t.Fatalf("session %q was refused schedule list through the hub: %v", session, err)
 		}
 	}
 	for _, args := range scheduleWrites() {
-		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {
+		if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, args); !typed || kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)
 		}
 		request := authz.RequestOf(h.reg.Index().Verb(args[:2]))
@@ -93,7 +93,7 @@ func TestASessionListsSchedulesAndPutsAChangeToTheOperatorWhileAStewardMakesIt(t
 		}
 	}
 	for _, args := range append(scheduleWrites()[1:], scheduleAddFor("lead")) {
-		admitted, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), args)
+		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
@@ -105,11 +105,11 @@ func TestASessionListsSchedulesAndPutsAChangeToTheOperatorWhileAStewardMakesIt(t
 
 func TestOnlyTheSessionParameterOfScheduleAddNamesASession(t *testing.T) {
 	h := scheduleSessionsHub(t)
-	steward := withSessionPrincipal(context.Background(), "lead")
+	steward := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	if kind, typed := hubRefusal(steward, h, scheduleAddFor("revue")); !typed || kind != authz.RefusalOtherSession {
 		t.Fatalf("a steward scheduling a turn for another session: refusal = %v, want other-session", kind)
 	}
-	if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, scheduleAddFor("lead")); !typed || kind != authz.RefusalSessionAlone {
+	if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, scheduleAddFor("lead")); !typed || kind != authz.RefusalSessionAlone {
 		t.Fatalf("a session scheduling a turn for another session: refusal = %v, want session-alone", kind)
 	}
 	for _, args := range scheduleWrites()[1:] {

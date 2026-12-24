@@ -24,7 +24,7 @@ func TestAnOrgAdminWithTheMemberRoleMovesAndSharesItsConnections(t *testing.T) {
 	setMemberRoleTest(t, store, reviewAna)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	ctx := principalCtx(t, reviewAna)
-	if role, err := heldBy(principalOf(ctx), store); err != nil || role != authz.Human(authz.RoleMember) {
+	if role, err := heldBy(authz.PrincipalFrom(ctx), store); err != nil || role != authz.Human(authz.RoleMember) {
 		t.Fatalf("role = %q, want member", role)
 	}
 	if _, err := moveConnection(ctx, newHostMessages(), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {

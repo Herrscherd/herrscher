@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -233,7 +234,7 @@ func serveIssueWebhook(ctx context.Context, srv *http.Server, listener net.Liste
 func shutdownIssueWebhook(ctx context.Context, srv *http.Server, log *slog.Logger) {
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), webhookShutdownTimeout)
 	defer cancel()
-	logCleanupWith(log, srv.Shutdown(shutdownCtx))
+	obs.LogCleanupTo(log, srv.Shutdown(shutdownCtx))
 }
 
 func webhookFailure(ctx context.Context) error {

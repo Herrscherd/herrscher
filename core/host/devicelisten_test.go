@@ -25,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -213,7 +214,7 @@ func deviceCommand(t *testing.T, creds DeviceCredentials, addr string, argv ...s
 	if err != nil {
 		t.Fatalf("DialDevice: %v", err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	return writeCommand(t, conn, argv...)
 }
 
@@ -267,7 +268,7 @@ func TestADeviceReceivesItsCertificateThroughTheListenerAndRunsItsRoleOnly(t *te
 func TestAnUnpairedConnectionCanOnlyPair(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	conn := dialDaemon(t, rig.addr, rig.listener.authority.ClientPool())
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	payload, err := json.Marshal(deviceHello{Channel: DeviceChannelCommand})
 	if err != nil {
 		t.Fatal(err)
@@ -357,7 +358,7 @@ func TestARevokedDeviceIsCutOffWhileItsEventsAreOpen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DialDevice events: %v", err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	rig.revoke(rig.deviceID())
 	if err := conn.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
 		t.Fatal(err)
@@ -442,7 +443,7 @@ func TestTheListenerStopsAndClosesItsConnections(t *testing.T) {
 	}
 	released := serveDevices(ctx, listener, h)
 	conn := dialDaemon(t, listener.listener.Addr().String(), listener.authority.ClientPool())
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	cancel()
 	select {
 	case <-released:

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -64,7 +65,7 @@ func TestReconcileReapsInPlaceArchived(t *testing.T) {
 		t.Fatalf("session should be live before archiving")
 	}
 
-	logCleanup(st.SetArchived("s", true))
+	obs.LogCleanup(st.SetArchived("s", true))
 	h.reconcile(t.Context())
 	h.mu.Lock()
 	_, stillUp := h.live["s"]

@@ -75,7 +75,7 @@ func TestDispatchKeepsTheFullTextOfADeviceRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := chatHub(t, st, []string{"session", "send"})
-	ctx := withIdentityPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
+	ctx := authz.WithPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
 	args := []string{"session", "send", "--name=revue"}
 	_, full := h.authorize(ctx, args)
 	if full == nil {
@@ -156,7 +156,7 @@ func TestCreateFromADeviceOnANameHeldByAnotherPersonKeepsTheNotice(t *testing.T)
 	if _, err := h.st.SetRole("device:laptop", "owner", ""); err != nil {
 		t.Fatal(err)
 	}
-	_, err := h.Create(withIdentityPrincipal(context.Background(), authz.DevicePrincipal("laptop")), contracts.CreateSession{Name: "revue"})
+	_, err := h.Create(authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop")), contracts.CreateSession{Name: "revue"})
 	if errors.Is(err, contracts.ErrAccessRefused) {
 		t.Fatalf("a device's taken name was converted: %v", err)
 	}
@@ -190,7 +190,7 @@ func viewerDeviceHub(t *testing.T) (*hub, context.Context) {
 	if _, err := st.SetRole("device:laptop", "viewer", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withIdentityPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
+	ctx := authz.WithPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
 	return chatHub(t, st, []string{"session", "send"}), ctx
 }
 
@@ -212,7 +212,7 @@ func TestCreateFromADeviceKeepsTheFullTextOfARefusal(t *testing.T) {
 	if _, err := h.st.SetRole("device:laptop", "viewer", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withIdentityPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
+	ctx := authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
 	_, full := h.admitSpeaker(ctx, "create", "revue")
 	if full == nil {
 		t.Fatal("setup: the viewer device was admitted to create")
@@ -236,7 +236,7 @@ func TestAccessRefusedConvertsOnlyForAChatPrincipal(t *testing.T) {
 	}{
 		{name: "a chat identity", principal: func(ctx context.Context) context.Context { return ctx }, converted: true},
 		{name: "a device", principal: func(ctx context.Context) context.Context {
-			return withIdentityPrincipal(ctx, authz.DevicePrincipal("laptop"))
+			return authz.WithPrincipal(ctx, authz.DevicePrincipal("laptop"))
 		}},
 		{name: "the local command line", principal: WithLocalOperator},
 	}

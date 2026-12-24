@@ -39,7 +39,7 @@ func mountPersonFamily(reg *cli.Registry, family personFamily) error {
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func (f personFamily) node() (contracts.FamilyNode, error) {
@@ -79,7 +79,7 @@ func addPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 	if err := store.AddPerson(state.Person{ID: personID, Name: personID, Identities: nil}); err != nil {
 		return "", personStoreError(messages, err, personID)
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: personID}), nil
+	return cliMessages.For(lang).Text(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: personID}), nil
 }
 
 func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, messages *hostMessages, input contracts.Input) (string, error) {
@@ -105,7 +105,7 @@ func linkPerson(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 	if err != nil {
 		return "", personStoreError(messages, err, personID)
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: person.ID, clitext.ParamIdentities: strings.Join(identities, ", ")}), nil
+	return cliMessages.For(lang).Text(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: person.ID, clitext.ParamIdentities: strings.Join(identities, ", ")}), nil
 }
 
 type peopleListing []state.Person
@@ -113,7 +113,7 @@ type peopleListing []state.Person
 func (people peopleListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	var body strings.Builder
 	for _, person := range people {
-		row := replyText(cliMessages, lang).Text(clitext.HostPersonRow, clitext.Params{clitext.ParamID: person.ID, clitext.ParamName: person.Name, clitext.ParamIdentities: strings.Join(person.Identities, ", ")})
+		row := cliMessages.For(lang).Text(clitext.HostPersonRow, clitext.Params{clitext.ParamID: person.ID, clitext.ParamName: person.Name, clitext.ParamIdentities: strings.Join(person.Identities, ", ")})
 		body.WriteString(row + "\n")
 	}
 	return strings.TrimRight(body.String(), "\n"), nil

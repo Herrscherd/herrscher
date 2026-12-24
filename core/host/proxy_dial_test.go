@@ -18,6 +18,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
@@ -78,7 +79,7 @@ func runSSHStandIn() int {
 	}
 	if err := RunProxy(context.Background(), layout, "", proxyTestInstance, channel, os.Stdin, os.Stdout); err != nil {
 		_, writeErr := os.Stderr.WriteString(err.Error() + "\n")
-		logCleanup(writeErr)
+		obs.LogCleanup(writeErr)
 		return 1
 	}
 	return 0
@@ -110,7 +111,7 @@ func TestDialProxyCarriesACommandOverSSH(t *testing.T) {
 			return
 		}
 		_, writeErr := io.WriteString(conn, "echo "+strings.TrimSpace(string(line))+"\n")
-		logCleanup(writeErr)
+		obs.LogCleanup(writeErr)
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
@@ -145,9 +146,9 @@ func TestDialProxyStreamsEventsAndCloseIsCleanWhenTheDaemonEnds(t *testing.T) {
 			return
 		}
 		_, writeErr := io.WriteString(conn, `{"session":"a","seq":7}`+"\n")
-		logCleanup(writeErr)
+		obs.LogCleanup(writeErr)
 		_, drainErr := io.Copy(io.Discard, reader)
-		logCleanup(drainErr)
+		obs.LogCleanup(drainErr)
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
@@ -176,7 +177,7 @@ func TestDialProxyCloseKillsAChannelTheDaemonKeepsOpen(t *testing.T) {
 	release := make(chan struct{})
 	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), func(conn net.Conn) {
 		_, writeErr := io.WriteString(conn, `{"session":"a","seq":7}`+"\n")
-		logCleanup(writeErr)
+		obs.LogCleanup(writeErr)
 		<-release
 	})
 	t.Cleanup(func() { close(release) })
@@ -357,5 +358,5 @@ func TestDialProxyStderrCanBeReadWhileTheProcessRuns(t *testing.T) {
 	}) {
 		t.Fatalf("stderr never showed the daemon-absent reason, got %q", conn.Stderr())
 	}
-	logCleanup(conn.Close())
+	obs.LogCleanup(conn.Close())
 }

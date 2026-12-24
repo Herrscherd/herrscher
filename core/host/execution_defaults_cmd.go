@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -46,8 +47,8 @@ func approvalWaitCeiling() time.Duration {
 func approveDefaultsRun(cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		operator := lang()
-		if principalOf(ctx).Session != "" {
-			return contracts.Result{}, localizedHostError{text: renderText(cliMessages, operator, clitext.HostFaultExecutionSession, nil)}
+		if authz.PrincipalFrom(ctx).Session != "" {
+			return contracts.Result{}, localizedHostError{text: cliMessages.Line(operator, clitext.HostFaultExecutionSession, nil)}
 		}
 		if !wantsExecutionChange(input) {
 			return contracts.DataResult(executionDefaultsView{defaults: store.ExecutionDefaults()}), nil
@@ -239,7 +240,7 @@ func parseSwitch(field, raw string) (bool, error) {
 }
 
 func executionFault(cliMessages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, cause error) error {
-	return localizedHostError{text: renderText(cliMessages, lang, key, params), cause: cause}
+	return localizedHostError{text: cliMessages.Line(lang, key, params), cause: cause}
 }
 
 type executionDefaultsView struct {
@@ -276,7 +277,7 @@ func (v executionDefaultsView) MarshalJSON() ([]byte, error) {
 func (v executionDefaultsView) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	defaults := v.defaults
 	status := learnedSkillsStatusOf(defaults.LearnedSkills)
-	reply := replyText(cliMessages, lang).Text(clitext.HostExecutionDefaults, clitext.Params{
+	reply := cliMessages.For(lang).Text(clitext.HostExecutionDefaults, clitext.Params{
 		clitext.ParamWait:          defaults.ApprovalWait.String(),
 		clitext.ParamMode:          v.mode(),
 		clitext.ParamCost:          formatCost(defaults.SessionCost),
@@ -286,13 +287,13 @@ func (v executionDefaultsView) RenderText(cliMessages *clitext.Messages, lang i1
 		clitext.ParamLearnedSkills: status.daemon,
 	})
 	if status.envValue != "" {
-		reply += "\n" + replyText(cliMessages, lang).Text(clitext.HostExecutionLearnedEnv, clitext.Params{
+		reply += "\n" + cliMessages.For(lang).Text(clitext.HostExecutionLearnedEnv, clitext.Params{
 			clitext.ParamEnv:   status.envName,
 			clitext.ParamValue: status.envValue,
 		})
 	}
 	if v.smartWithoutBackend {
-		reply += "\n" + replyText(cliMessages, lang).Text(clitext.HostExecutionSmartNoBackend, nil)
+		reply += "\n" + cliMessages.For(lang).Text(clitext.HostExecutionSmartNoBackend, nil)
 	}
 	return reply, nil
 }

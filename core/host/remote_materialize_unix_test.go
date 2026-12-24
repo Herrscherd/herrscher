@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestWriteTarMemberNeverWritesThroughALinkToAFileOfTheRoot(t *testing.T) {
@@ -15,7 +17,7 @@ func TestWriteTarMemberNeverWritesThroughALinkToAFileOfTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(root)
+	defer obs.CloseRead(root)
 	if err = os.WriteFile(filepath.Join(root.Name(), "hook"), []byte("KEEP"), 0o600); err != nil {
 		t.Fatal(err)
 	}

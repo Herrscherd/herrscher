@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,7 +25,7 @@ func TestSessionPRReviewersAndCommitsRefuseACallerOutsideItsLineage(t *testing.T
 		t.Fatal(err)
 	}
 	h := authzHubOver(t, st, reg)
-	ctx := withSessionPrincipal(context.Background(), "lead")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	for _, verb := range []string{verbPRReviewers, verbPRCommits} {
 		for _, format := range [][]string{nil, {"--json"}} {
 			base := append([]string{"session", "pr", verb}, format...)

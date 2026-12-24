@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -87,7 +88,7 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the control socket does not listen again after goLive: %v", err)
 	}
-	logCleanup(conn.Close())
+	obs.LogCleanup(conn.Close())
 }
 
 func TestNormalStopReportsNothing(t *testing.T) {

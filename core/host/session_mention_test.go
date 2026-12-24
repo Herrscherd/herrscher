@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -162,7 +163,7 @@ func TestAnAmbiguousAtNameSendsNothingAndNamesBothChildren(t *testing.T) {
 func TestAnAgentMessageIsNeverRoutedByAnAtName(t *testing.T) {
 	var sent []recordedSend
 	h := mentionHub(t, mentionState(t), &sent)
-	ctx := withSessionPrincipal(context.Background(), "lead")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	if _, err := h.Dispatch(ctx, humanSend("@reviewer relis")); err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
@@ -296,7 +297,7 @@ func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDel
 		}
 		return
 	}
-	logCleanup(err)
+	obs.LogCleanup(err)
 	d.relayNotice(ctx, relayedEvent{index: delivery.index, gateway: delivery.gateway, event: delivery.fallback(), notice: &delivery.notice})
 }
 

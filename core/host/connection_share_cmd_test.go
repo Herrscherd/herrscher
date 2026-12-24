@@ -20,7 +20,7 @@ const shareTestOwnedByAna = "testbackend:ana"
 
 func principalCtx(t *testing.T, id string) context.Context {
 	t.Helper()
-	return context.WithValue(t.Context(), corePrincipalKey{}, authz.Principal{ID: id})
+	return authz.WithPrincipal(t.Context(), authz.Principal{ID: id})
 }
 
 func addShareTestConnectionOwnedBy(t *testing.T, store *state.State, connection, owner string) {

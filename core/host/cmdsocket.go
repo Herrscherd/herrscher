@@ -18,6 +18,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -51,13 +53,13 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	if err != nil {
 		return dialFailure(ctx, messages, err, path)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	stopClose := closeOnDone(ctx, conn)
 	defer stopClose()
 	if deadline, ok := ctx.Deadline(); ok {
-		logCleanup(conn.SetDeadline(deadline))
+		obs.LogCleanup(conn.SetDeadline(deadline))
 	}
-	payload, err := json.Marshal(cmdRequest{Argv: argv, Token: callerTokenFrom(ctx), Lang: clitext.ClientLanguage().String()})
+	payload, err := json.Marshal(cmdRequest{Argv: argv, Token: authz.CallerToken(ctx), Lang: clitext.ClientLanguage().String()})
 	if err != nil {
 		return "", true, err
 	}
@@ -112,7 +114,7 @@ func encodedNotice(err error) string {
 		return ""
 	}
 	encoded, encodeErr := compactwire.EncodeNotice(noticed.Notice())
-	logCleanup(encodeErr)
+	obs.LogCleanup(encodeErr)
 	return encoded
 }
 
@@ -161,7 +163,7 @@ func dialWithin(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
-	logCleanup(conn.Close())
+	obs.LogCleanup(conn.Close())
 	return nil
 }
 
@@ -177,7 +179,7 @@ func socketAnswers(ctx context.Context, messages *hostMessages, layout runtimedi
 	if err != nil {
 		return false
 	}
-	logCleanup(conn.Close())
+	obs.LogCleanup(conn.Close())
 	return true
 }
 
@@ -206,13 +208,13 @@ func (o *openConns) closeAll() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	for conn := range o.conns {
-		closeRead(conn)
+		obs.CloseRead(conn)
 	}
 }
 
 func releaseCommandSockets(acc, commands io.Closer, cancel context.CancelFunc, stopped <-chan struct{}) {
-	logCleanup(acc.Close())
-	logCleanup(commands.Close())
+	obs.LogCleanup(acc.Close())
+	obs.LogCleanup(commands.Close())
 	cancel()
 	<-stopped
 }
@@ -246,7 +248,7 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 	}()
 	go func() {
 		<-ctx.Done()
-		closeRead(listener)
+		obs.CloseRead(listener)
 		<-accepting
 		close(stoppedCh)
 		if !handlers.joinWithin(joinBudget) {
@@ -301,8 +303,8 @@ func (h *commandHandlers) joinWithin(budget time.Duration) bool {
 }
 
 func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, readTimeout time.Duration) {
-	defer closeRead(conn)
-	logCleanup(conn.SetReadDeadline(time.Now().Add(readTimeout)))
+	defer obs.CloseRead(conn)
+	obs.LogCleanup(conn.SetReadDeadline(time.Now().Add(readTimeout)))
 	reader := bufio.NewReader(conn)
 	line, err := reader.ReadBytes('\n')
 	resp := cmdResponse{Protocol: protocol.Version}
@@ -314,10 +316,10 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 		msg := "command socket: malformed request"
 		resp.Err = &msg
 		resp.Code = protocol.ErrorMalformedRequest
-		logCleanup(auditMalformedRequest(ctx, disp))
+		obs.LogCleanup(auditMalformedRequest(ctx, disp))
 	default:
 		callCtx, stopWatching := watchHangUp(ctx, conn, reader, disp)
-		out, derr := disp.Dispatch(clitext.WithCallerLanguage(withCallerToken(callCtx, req.Token), req.Lang), req.Argv)
+		out, derr := disp.Dispatch(clitext.WithCallerLanguage(authz.WithCallerToken(callCtx, req.Token), req.Lang), req.Argv)
 		stopWatching()
 		if derr != nil {
 			msg := derr.Error()
@@ -330,8 +332,8 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 		}
 	}
 	payload := encodeCommandResponse(resp)
-	logCleanup(conn.SetWriteDeadline(time.Now().Add(readTimeout)))
-	logWriteFailure(conn.Write(append(payload, '\n')))
+	obs.LogCleanup(conn.SetWriteDeadline(time.Now().Add(readTimeout)))
+	obs.LogWriteFailure(conn.Write(append(payload, '\n')))
 }
 
 func encodeCommandResponse(resp cmdResponse) []byte {
@@ -339,14 +341,14 @@ func encodeCommandResponse(resp cmdResponse) []byte {
 	if err == nil {
 		return payload
 	}
-	logCleanup(err)
+	obs.LogCleanup(err)
 	return encodeCommandFailure()
 }
 
 func encodeCommandFailure() []byte {
 	msg := "command socket: response could not be encoded"
 	payload, err := json.Marshal(cmdResponse{Protocol: protocol.Version, Err: &msg, Code: protocol.ErrorCommandFailed})
-	logCleanup(err)
+	obs.LogCleanup(err)
 	return payload
 }
 
@@ -367,7 +369,7 @@ func watchHangUp(ctx context.Context, conn net.Conn, reader *bufio.Reader, disp 
 		return ctx, func() {}
 	}
 	callCtx, cancel := context.WithCancel(ctx)
-	logCleanup(conn.SetReadDeadline(time.Time{}))
+	obs.LogCleanup(conn.SetReadDeadline(time.Time{}))
 	watched := make(chan struct{})
 	go func() {
 		defer close(watched)
@@ -379,7 +381,7 @@ func watchHangUp(ctx context.Context, conn net.Conn, reader *bufio.Reader, disp 
 		}
 	}()
 	return callCtx, func() {
-		logCleanup(conn.SetReadDeadline(time.Now()))
+		obs.LogCleanup(conn.SetReadDeadline(time.Now()))
 		<-watched
 		cancel()
 	}
@@ -389,7 +391,7 @@ func closeOnDone(ctx context.Context, conn net.Conn) func() {
 	closed := make(chan struct{})
 	stopAfter := context.AfterFunc(ctx, func() {
 		defer close(closed)
-		logCleanup(conn.Close())
+		obs.LogCleanup(conn.Close())
 	})
 	return func() {
 		if !stopAfter() {

@@ -431,7 +431,7 @@ func TestHubDispatchForkReceivesTheForker(t *testing.T) {
 		_, hadForker = forkerFrom(ctx)
 		return contracts.DataResult("forked"), nil
 	}).Bound(sessionSpawnLimit).Reconciled(false)
-	if err := mountNative(reg, contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, fork)); err != nil {
+	if err := reg.MountNative(contracts.Family(cli.TreeName(nsSession, &failures), contracts.RoleMember, fork)); err != nil {
 		t.Fatal(err)
 	}
 	if len(failures) > 0 {

@@ -13,6 +13,7 @@ import (
 	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
@@ -103,7 +104,7 @@ func extractTar(messages *hostMessages, src io.Reader, dst string) error {
 	if err != nil {
 		return wrapHost(messages, err, msgRemoteExtractArchive, map[string]any{pathParam: dst})
 	}
-	defer closeRead(root)
+	defer obs.CloseRead(root)
 	tarReader := tar.NewReader(src)
 	for {
 		hdr, err := tarReader.Next()

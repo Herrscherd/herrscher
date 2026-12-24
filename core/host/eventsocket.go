@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -78,7 +79,7 @@ func (s *eventSocket) attach(conn net.Conn, onHangUp func()) (func(), <-chan str
 	s.mu.Lock()
 	if s.closed {
 		s.mu.Unlock()
-		logCleanup(conn.Close())
+		obs.LogCleanup(conn.Close())
 		close(done)
 		return func() {}, done
 	}
@@ -95,7 +96,7 @@ func (s *eventSocket) attach(conn net.Conn, onHangUp func()) (func(), <-chan str
 func (s *eventSocket) serve(sub *subscriber, upTo uint64, onHangUp func()) {
 	defer func() {
 		s.remove(sub)
-		logCleanup(sub.conn.Close())
+		obs.LogCleanup(sub.conn.Close())
 	}()
 	outcome, ok := s.catchUp(sub, upTo)
 	if !ok {
@@ -158,7 +159,7 @@ func readCursor(conn net.Conn) (EventCursor, cursorOutcome) {
 		return cursor, cursorAbsent
 	}
 	line, err := bufio.NewReader(io.LimitReader(conn, cursorBytes)).ReadBytes('\n')
-	logCleanup(conn.SetReadDeadline(time.Time{}))
+	obs.LogCleanup(conn.SetReadDeadline(time.Time{}))
 	var timeout net.Error
 	if len(line) == 0 && errors.As(err, &timeout) && timeout.Timeout() {
 		return cursor, cursorSilent
@@ -199,12 +200,12 @@ func (s *eventSocket) watchInbound(sub *subscriber, upTo uint64, awaitLate bool,
 		s.awaitLateCursor(sub, upTo)
 	}
 	_, err := io.Copy(io.Discard, sub.conn)
-	logCleanup(err)
+	obs.LogCleanup(err)
 }
 
 func (s *eventSocket) awaitLateCursor(sub *subscriber, upTo uint64) {
 	line, err := bufio.NewReader(io.LimitReader(sub.conn, cursorBytes)).ReadBytes('\n')
-	logCleanup(err)
+	obs.LogCleanup(err)
 	if len(bytes.TrimSpace(line)) == 0 {
 		return
 	}
@@ -233,7 +234,7 @@ func (sub *subscriber) write(event wireEvent) bool {
 }
 
 func (sub *subscriber) send(line []byte) bool {
-	logCleanup(sub.conn.SetWriteDeadline(time.Now().Add(publishWriteTimeout)))
+	obs.LogCleanup(sub.conn.SetWriteDeadline(time.Now().Add(publishWriteTimeout)))
 	_, err := sub.conn.Write(line)
 	return err == nil
 }
@@ -339,7 +340,7 @@ func acceptEvents(ctx context.Context, listener net.Listener, socket *eventSocke
 	released := make(chan struct{})
 	go func() {
 		<-ctx.Done()
-		closeRead(listener)
+		obs.CloseRead(listener)
 		socket.closeAll()
 		close(released)
 	}()

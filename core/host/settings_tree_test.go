@@ -22,7 +22,7 @@ func mountSettingsFamily(t *testing.T, reg *cli.Registry, envFile string, plugin
 	if err != nil {
 		t.Fatalf("the settings family refused to build: %v", err)
 	}
-	if err := mountNative(reg, node); err != nil {
+	if err := reg.MountNative(node); err != nil {
 		t.Fatalf("the settings family refused to mount: %v", err)
 	}
 }
@@ -89,7 +89,7 @@ func TestNoSessionNorStewardReadsOrSetsAPluginSettingEvenByApproval(t *testing.T
 		name   string
 		holder authz.Holder
 	}{{"revue", authz.Agent()}, {"lead", authz.Steward()}} {
-		ctx := withSessionPrincipal(context.Background(), session.name)
+		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
 		if _, err := h.authorize(ctx, settingsDescribe()); err != nil {
 			t.Fatalf("session %q was refused settings describe through the hub: %v", session.name, err)
 		}
@@ -111,7 +111,7 @@ func TestASessionSettingAPluginSettingThroughTheHubWritesNothing(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountSettingsFamily(t, reg, envFile, settingsFixture())
 	h := authzHubOver(t, authzState(t, []state.Session{{Name: "revue"}}, nil), reg)
-	_, err := h.Dispatch(withSessionPrincipal(context.Background(), "revue"), settingsSet())
+	_, err := h.Dispatch(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), settingsSet())
 	refusal, typed := errors.AsType[*accessDeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalNeverForSession {
 		t.Fatalf("a session setting a plugin setting through the hub: err = %v, want a never-for-session refusal", err)

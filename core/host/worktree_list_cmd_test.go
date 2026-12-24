@@ -63,7 +63,7 @@ func worktreeRegistryLogging(t *testing.T, st *state.State, log *slog.Logger) *c
 		t.Fatal(err)
 	}
 	reg := newRegistry(clitext.NewMessages())
-	if err := mountNative(reg, node); err != nil {
+	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
 	return reg

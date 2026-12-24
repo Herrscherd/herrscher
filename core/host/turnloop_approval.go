@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func (d *sessionDriver) remember(req approval.Request) {
@@ -71,7 +72,7 @@ func (d *sessionDriver) announceApproval(ctx context.Context, gateway contracts.
 		return
 	}
 	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}
-	logCleanup(contracts.Degrade(gateway.Gateway).Menu(ctx, conv, "", prompt+hint, opts))
+	obs.LogCleanup(contracts.Degrade(gateway.Gateway).Menu(ctx, conv, "", prompt+hint, opts))
 }
 
 func (d *sessionDriver) approvalEvents(approvalID string, req approval.Request, deadline time.Time, subject string) []contracts.Event {

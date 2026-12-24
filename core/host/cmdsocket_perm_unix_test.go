@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestListenCommandSocketNeverPublishesARelaxedSocket(t *testing.T) {
@@ -21,7 +23,7 @@ func TestListenCommandSocketNeverPublishesARelaxedSocket(t *testing.T) {
 			if err != nil {
 				t.Fatalf("listenCommandSocket: %v", err)
 			}
-			defer func() { closeRead(l); logCleanup(os.Remove(path)) }()
+			defer func() { obs.CloseRead(l); obs.LogCleanup(os.Remove(path)) }()
 			assertNeverRelaxed(t, watched)
 			assertSocketMode(t, path, 0o600)
 			assertNoStagingDirectory(t, filepath.Dir(path))

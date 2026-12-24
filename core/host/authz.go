@@ -15,34 +15,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-type corePrincipalKey struct{}
-
-func withSessionPrincipal(ctx context.Context, session string) context.Context {
-	principal := authz.SessionPrincipal(session)
-	ctx = contracts.WithPrincipal(ctx, principal.ID)
-	return context.WithValue(ctx, corePrincipalKey{}, principal)
-}
-
 // WithLocalOperator carries the local operator principal into a command run in this process.
 func WithLocalOperator(ctx context.Context) context.Context {
-	ctx = contracts.WithPrincipal(ctx, authz.LocalPrincipal)
-	return context.WithValue(ctx, corePrincipalKey{}, authz.Principal{ID: authz.LocalPrincipal})
-}
-
-const unverifiedPrefix = "unverified:"
-
-func principalOf(ctx context.Context) authz.Principal {
-	if p, ok := ctx.Value(corePrincipalKey{}).(authz.Principal); ok {
-		return p
-	}
-	raw := contracts.PrincipalFrom(ctx)
-	if raw == "" {
-		return authz.Principal{}
-	}
-	if authz.Reserved(raw) {
-		return authz.Principal{ID: unverifiedPrefix + raw}
-	}
-	return authz.Principal{ID: raw, Groups: contracts.PrincipalGroupsFrom(ctx)}
+	return authz.WithPrincipal(ctx, authz.Principal{ID: authz.LocalPrincipal})
 }
 
 type asSession struct {
@@ -55,7 +30,7 @@ type asSession struct {
 func (asSession) cancelsOnHangUp() bool { return true }
 
 func (a asSession) Dispatch(ctx context.Context, args []string) (string, error) {
-	res, err := a.disp.Dispatch(withSessionPrincipal(ctx, a.session), args)
+	res, err := a.disp.Dispatch(authz.WithPrincipal(ctx, authz.SessionPrincipal(a.session)), args)
 	return cli.Render(a.messages, res, err, a.disp.WantsJSON(args), a.lang())
 }
 
@@ -85,7 +60,7 @@ const (
 )
 
 func (h *hub) authorize(ctx context.Context, args []string) (admission, error) {
-	principal := h.identified(principalOf(ctx))
+	principal := h.identified(authz.PrincipalFrom(ctx))
 	unlinked, err := h.unlinkedIdentity(principal)
 	if err != nil {
 		return admission{}, err
@@ -472,7 +447,7 @@ func callerHolder(ctx context.Context) authz.Holder {
 }
 
 func listedForCaller(ctx context.Context, store *state.State, session string) bool {
-	principal := principalOf(ctx)
+	principal := authz.PrincipalFrom(ctx)
 	if principal.Session != "" && !inSubtreeOf(store, principal.Session, session) {
 		return false
 	}
@@ -481,11 +456,6 @@ func listedForCaller(ctx context.Context, store *state.State, session string) bo
 		owner = store.PersonOfSession(session)
 	}
 	return authz.PersonVisibleInList(callerHolder(ctx), personOf(store, principal), owner)
-}
-
-func withIdentityPrincipal(ctx context.Context, principal authz.Principal) context.Context {
-	ctx = contracts.WithPrincipal(ctx, principal.ID)
-	return context.WithValue(ctx, corePrincipalKey{}, principal)
 }
 
 type asDevice struct {
@@ -501,7 +471,7 @@ func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
 	var res contracts.Result
 	call, err := a.hub.beginDeviceCall(a.who, args)
 	if err == nil {
-		res, err = a.hub.Dispatch(withIdentityPrincipal(ctx, a.who.principal), args)
+		res, err = a.hub.Dispatch(authz.WithPrincipal(ctx, a.who.principal), args)
 	}
 	a.hub.endDeviceCall(ctx, call, err)
 	return cli.Render(a.messages, res, err, a.hub.WantsJSON(args), a.lang())
@@ -550,10 +520,7 @@ func isAccessRefusal(err error) bool {
 }
 
 func isChatPrincipal(ctx context.Context) bool {
-	if _, bound := ctx.Value(corePrincipalKey{}).(authz.Principal); bound {
-		return false
-	}
-	return contracts.PrincipalFrom(ctx) != ""
+	return !authz.Verified(ctx) && contracts.PrincipalFrom(ctx) != ""
 }
 
 func (h *hub) refusedDispatch(ctx context.Context, args []string, err error) error {
@@ -580,7 +547,7 @@ func (e refusedAccessError) Error() string { return e.notice.Error() }
 func (e refusedAccessError) Unwrap() []error { return []error{e.notice, e.cause} }
 
 func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error) {
-	principal := h.identified(principalOf(ctx))
+	principal := h.identified(authz.PrincipalFrom(ctx))
 	if principal.ID == "" {
 		return false, nil
 	}
@@ -588,7 +555,7 @@ func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error)
 	if err != nil {
 		return false, err
 	}
-	if unlinked != "" && !strings.HasPrefix(principal.ID, unverifiedPrefix) {
+	if unlinked != "" && !principal.OnlyClaimed() {
 		return true, nil
 	}
 	_, err = h.authorize(ctx, []string{nsSession, verb, "--" + paramName, name})

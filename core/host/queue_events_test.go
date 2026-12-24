@@ -13,6 +13,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type socketTap struct {
@@ -36,7 +37,7 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 	es := newEventSocket()
 	defer es.closeAll()
 	server, client := net.Pipe()
-	defer closeRead(client)
+	defer obs.CloseRead(client)
 	es.add(server)
 	lines := readSocketLines(client, 5)
 

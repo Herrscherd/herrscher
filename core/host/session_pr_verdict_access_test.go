@@ -39,12 +39,12 @@ func TestTheReviewerGivesItsVerdictOnItsOwnSessionThroughTheAccessDecision(t *te
 	}
 	verdict := []string{"session", "pr", "verdict", "--name", reviewerSession, "--verdict", agentVerdictApprove, "--head", verdictRecordedHead, "--summary", "rien à signaler"}
 	for _, caller := range []string{"alpha", "other"} {
-		kind, refused := hubRefusal(withSessionPrincipal(t.Context(), caller), h, verdict)
+		kind, refused := hubRefusal(authz.WithPrincipal(t.Context(), authz.SessionPrincipal(caller)), h, verdict)
 		if !refused || kind != authz.RefusalAttachOther {
 			t.Fatalf("verdict by %s with --name=%s: refusal = %v (refused %v), want attach-other", caller, reviewerSession, kind, refused)
 		}
 	}
-	ctx := withSessionPrincipal(t.Context(), reviewerSession)
+	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal(reviewerSession))
 	if _, err := h.authorize(ctx, verdict); err != nil {
 		t.Fatalf("the reviewer's own verdict refused by the access decision: %v", err)
 	}

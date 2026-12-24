@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
@@ -125,7 +126,7 @@ func makeProxyHome(messages *hostMessages, profileDir string) error {
 	if err != nil {
 		return wrapHost(messages, err, msgAccountProfileOpen, nil)
 	}
-	defer closeRead(root)
+	defer obs.CloseRead(root)
 	if mkErr := root.Mkdir(proxyHomeDir, proxyDirMode); mkErr != nil && !errors.Is(mkErr, fs.ErrExist) {
 		return wrapHost(messages, mkErr, msgAccountProxyHomeCreate, nil)
 	}

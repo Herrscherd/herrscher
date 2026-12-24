@@ -23,7 +23,7 @@ func mountApproveFamily(reg *cli.Registry, messages *hostMessages, cliMessages *
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func approveFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, hook hookWriter, tree approval.Tree) (contracts.FamilyNode, error) {

@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -89,7 +90,7 @@ func TestSelectBackendVendorPrecedence(t *testing.T) {
 func setBackendEnv(t *testing.T, value string) {
 	t.Helper()
 	if value == "" {
-		logCleanup(os.Unsetenv("HERRSCHER_BACKEND"))
+		obs.LogCleanup(os.Unsetenv("HERRSCHER_BACKEND"))
 		return
 	}
 	t.Setenv("HERRSCHER_BACKEND", value)

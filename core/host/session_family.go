@@ -14,5 +14,5 @@ func mountSessionFamily(reg *cli.Registry, commands ...contracts.Command) error 
 	if len(failures) > 0 {
 		return errors.Join(failures...)
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }

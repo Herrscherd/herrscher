@@ -125,14 +125,14 @@ func TestASessionAndAStewardReadAgentsAndPutACreateToTheOperator(t *testing.T) {
 		holder authz.Holder
 	}{{"revue", authz.Agent()}, {"autre", authz.Agent()}, {"lead", authz.Steward()}}
 	for _, session := range sessions {
-		ctx := withSessionPrincipal(context.Background(), session.name)
+		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
 		if _, err := h.authorize(ctx, []string{nsAgent, "list"}); err != nil {
 			t.Fatalf("session %q was refused agent list through the hub: %v", session.name, err)
 		}
 	}
 	create := []string{nsAgent, "create", "--name", "a1"}
 	for _, session := range sessions {
-		ctx := withSessionPrincipal(context.Background(), session.name)
+		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
 		kind, typed := hubRefusal(ctx, h, create)
 		if session.holder == authz.Steward() {
 			if _, err := h.authorize(ctx, create); err != nil {

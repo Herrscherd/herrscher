@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type sessionIdentity struct {
@@ -29,7 +30,7 @@ func RunSession(ctx context.Context, sessions *sessionTable, name, channel strin
 }
 
 func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, channel string, gws []contracts.GatewaySet, acc *control.Acceptor, participants string, registry *metrics.Registry, sink sessionSink, emit func(contracts.Event), identity sessionIdentity, desk *approvalDesk, gate budgetGate, warnings io.Writer) {
-	defer closeRead(acc)
+	defer obs.CloseRead(acc)
 	approvals := bridgeApprovals{messages: sessions.messages, lang: identity.operator}
 	if desk != nil {
 		approvals.asker = desk.askerFor(bridgeConsumer, name)
@@ -100,7 +101,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 func serveConn(ctx context.Context, conn *control.Conn, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event, hangup chan<- struct{}, approvals bridgeApprovals) {
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	defer func() {
 		select {
 		case hangup <- struct{}{}:
@@ -109,7 +110,7 @@ func serveConn(ctx context.Context, conn *control.Conn, toBridge <-chan contract
 	}()
 
 	go func() {
-		logCleanup(conn.Scan(func(event contracts.Event) error {
+		obs.LogCleanup(conn.Scan(func(event contracts.Event) error {
 			return relayFromBridge(cctx, conn, approvals, fromBridge, event)
 		}))
 		cancel()

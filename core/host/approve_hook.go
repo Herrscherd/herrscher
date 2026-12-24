@@ -18,7 +18,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/language"
 )
@@ -79,7 +81,7 @@ func runPermissionHook(ctx context.Context, owner *Messages, stdin io.Reader, ou
 		return refuseHook(messages, out, errOut, lang, msgHookPayloadUnreadable, nil)
 	case payload.HookEventName != "" && payload.HookEventName != hookEvent:
 		note := hookText(messages, lang, msgHookOtherEvent, map[string]any{expectedParam: hookEvent, eventParam: payload.HookEventName})
-		logWriteFailure(fmt.Fprintln(errOut, note))
+		obs.LogWriteFailure(fmt.Fprintln(errOut, note))
 		return writeHookDecision(messages, out, errOut, lang, verbAllow, "", nil)
 	case payload.ToolName == "":
 		return refuseHook(messages, out, errOut, lang, msgHookNamesNoTool, nil)
@@ -104,7 +106,7 @@ func runPermissionHook(ctx context.Context, owner *Messages, stdin io.Reader, ou
 	argv = append(argv, cli.FlagArg("subject", approval.SubjectOf(payload.ToolName, payload.ToolInput))...)
 	bounded, cancel := context.WithTimeout(ctx, answerWait)
 	defer cancel()
-	answer, handled, err := ask(withCallerToken(bounded, token), argv)
+	answer, handled, err := ask(authz.WithCallerToken(bounded, token), argv)
 	switch {
 	case !handled:
 		return refuseHook(messages, out, errOut, lang, msgHookNoDaemon, map[string]any{socketParam: target()})
@@ -197,7 +199,7 @@ func refuseHook(messages *hostMessages, out, errOut io.Writer, lang i18n.Languag
 }
 
 func refuseHookWithText(messages *hostMessages, out, errOut io.Writer, lang i18n.Language, reason string) error {
-	logWriteFailure(fmt.Fprintln(errOut, reason))
+	obs.LogWriteFailure(fmt.Fprintln(errOut, reason))
 	return writeHookDecision(messages, out, errOut, lang, verbDeny, reason, nil)
 }
 
@@ -219,7 +221,7 @@ func writeHookDecision(messages *hostMessages, out, errOut io.Writer, lang i18n.
 		return err
 	}
 	if _, err := fmt.Fprintf(out, "%s\n", payload); err != nil {
-		logWriteFailure(fmt.Fprintln(errOut, hookText(messages, lang, msgHookDecisionUnwritable, map[string]any{decisionParam: decision})))
+		obs.LogWriteFailure(fmt.Fprintln(errOut, hookText(messages, lang, msgHookDecisionUnwritable, map[string]any{decisionParam: decision})))
 		return err
 	}
 	return nil

@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestResolverRemoteMemoryDials(t *testing.T) {
@@ -31,7 +32,7 @@ func TestResolverRemoteMemoryDials(t *testing.T) {
 	}
 	gs := grpc.NewServer()
 	serveSkeleton(t, gs, func(r *transport.PluginRouter) error { return transport.RegisterMemorySkeleton(r, recordingMem{}) })
-	go func() { logCleanup(gs.Serve(lis)) }()
+	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 
 	nc, err := nats.Connect(srv.ClientURL())
@@ -49,7 +50,7 @@ func TestResolverRemoteMemoryDials(t *testing.T) {
 	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
-			logCleanup(transport.Announce(nc, ann, key))
+			obs.LogCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
@@ -99,7 +100,7 @@ func TestResolverRemoteOrchestratorDials(t *testing.T) {
 	serveSkeleton(t, gs, func(r *transport.PluginRouter) error {
 		return transport.RegisterOrchestratorSkeleton(r, recordingOrch{})
 	})
-	go func() { logCleanup(gs.Serve(lis)) }()
+	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 
 	nc, err := nats.Connect(srv.ClientURL())
@@ -117,7 +118,7 @@ func TestResolverRemoteOrchestratorDials(t *testing.T) {
 	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
-			logCleanup(transport.Announce(nc, ann, key))
+			obs.LogCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
@@ -171,7 +172,7 @@ func TestResolverRemoteBackendStreamsTurn(t *testing.T) {
 	}
 	gs := grpc.NewServer()
 	transport.RegisterBackendSkeleton(gs, streamingBackend{})
-	go func() { logCleanup(gs.Serve(lis)) }()
+	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 
 	nc, err := nats.Connect(srv.ClientURL())
@@ -189,7 +190,7 @@ func TestResolverRemoteBackendStreamsTurn(t *testing.T) {
 	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
-			logCleanup(transport.Announce(nc, ann, key))
+			obs.LogCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return

@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -32,8 +33,8 @@ type notificationsJSON struct {
 func approveQuietRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		operator := lang()
-		if principalOf(ctx).Session != "" {
-			return contracts.Result{}, localizedHostError{text: renderText(cliMessages, operator, clitext.HostFaultQuietSession, nil)}
+		if authz.PrincipalFrom(ctx).Session != "" {
+			return contracts.Result{}, localizedHostError{text: cliMessages.Line(operator, clitext.HostFaultQuietSession, nil)}
 		}
 		if !wantsNotificationChange(input) {
 			return contracts.DataResult(notificationsView{settings: store.Notifications()}), nil
@@ -72,7 +73,7 @@ func applyQuiet(next *state.Notifications, cliMessages *clitext.Messages, lang i
 		return nil
 	}
 	if rawFrom == "" || rawTo == "" {
-		return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultQuietPair, nil)}
+		return localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultQuietPair, nil)}
 	}
 	start, err := parseQuietTime(cliMessages, lang, rawFrom)
 	if err != nil {
@@ -83,7 +84,7 @@ func applyQuiet(next *state.Notifications, cliMessages *clitext.Messages, lang i
 		return err
 	}
 	if start == end {
-		return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultQuietTime, clitext.Params{clitext.ParamValue: rawTo})}
+		return localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultQuietTime, clitext.Params{clitext.ParamValue: rawTo})}
 	}
 	next.Quiet = state.QuietHours{From: start, To: end, Set: true}
 	return nil
@@ -92,7 +93,7 @@ func applyQuiet(next *state.Notifications, cliMessages *clitext.Messages, lang i
 func parseQuietTime(cliMessages *clitext.Messages, lang i18n.Language, raw string) (state.ClockTime, error) {
 	clock, err := state.ParseClockTime(raw)
 	if err != nil {
-		return 0, localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultQuietTime, clitext.Params{clitext.ParamValue: raw}), cause: err}
+		return 0, localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultQuietTime, clitext.Params{clitext.ParamValue: raw}), cause: err}
 	}
 	return clock, nil
 }
@@ -103,10 +104,13 @@ func applyRemind(next *state.Notifications, cliMessages *clitext.Messages, lang 
 	}
 	remind, err := time.ParseDuration(raw)
 	if err != nil || !state.ValidApprovalRemind(remind) {
-		return localizedHostError{text: renderText(cliMessages, lang, clitext.HostFaultQuietRemind, clitext.Params{
-			clitext.ParamValue: raw,
-			clitext.ParamMax:   approvalWaitCeiling().String(),
-		}), cause: err}
+		return localizedHostError{
+			text: cliMessages.Line(lang, clitext.HostFaultQuietRemind, clitext.Params{
+				clitext.ParamValue: raw,
+				clitext.ParamMax:   approvalWaitCeiling().String(),
+			}),
+			cause: err,
+		}
 	}
 	next.Remind = remind
 	return nil
@@ -138,7 +142,7 @@ func (n notificationsView) RenderText(cliMessages *clitext.Messages, lang i18n.L
 	if settings.Quiet.Set {
 		start, end = settings.Quiet.From.String(), settings.Quiet.To.String()
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostNotifications, clitext.Params{
+	return cliMessages.For(lang).Text(clitext.HostNotifications, clitext.Params{
 		clitext.ParamFrom:   start,
 		clitext.ParamTo:     end,
 		clitext.ParamRemind: remind,

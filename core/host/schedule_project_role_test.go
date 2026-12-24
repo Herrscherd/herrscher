@@ -15,7 +15,7 @@ import (
 )
 
 func scheduleAs(st *state.State, principal authz.Principal) error {
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, principal)
+	ctx := authz.WithPrincipal(context.Background(), principal)
 	input := contracts.Input{Args: map[string]string{paramName: "nightly", paramSession: "lead", "task": "build", "every": "1h"}}
 	_, err := addSchedule(ctx, clitext.NewMessages(), i18n.English, st, nil, input, time.Now())
 	return err

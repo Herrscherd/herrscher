@@ -209,9 +209,9 @@ func TestNoTableNoGroupsStillAllowsEverything(t *testing.T) {
 func TestPrincipalOfCarriesTheGatewayGroups(t *testing.T) {
 	ctx := contracts.WithPrincipal(context.Background(), "chat:9")
 	ctx = contracts.WithPrincipalGroups(ctx, []string{chatnetGroup})
-	got := principalOf(ctx)
+	got := authz.PrincipalFrom(ctx)
 	if got.ID != "chat:9" || len(got.Groups) != 1 || got.Groups[0] != chatnetGroup {
-		t.Fatalf("principalOf = %+v, want chat:9 carrying %s", got, chatnetGroup)
+		t.Fatalf("PrincipalFrom = %+v, want chat:9 carrying %s", got, chatnetGroup)
 	}
 }
 
@@ -249,7 +249,7 @@ func TestExplicitRoleOutranksALowerMappedRole(t *testing.T) {
 func TestReservedIdentityLosesItsGroups(t *testing.T) {
 	ctx := contracts.WithPrincipal(context.Background(), authz.LocalPrincipal)
 	ctx = contracts.WithPrincipalGroups(ctx, []string{chatnetGroup})
-	if got := principalOf(ctx); len(got.Groups) != 0 {
+	if got := authz.PrincipalFrom(ctx); len(got.Groups) != 0 {
 		t.Fatalf("a claimed reserved identity kept its groups: %+v", got)
 	}
 }

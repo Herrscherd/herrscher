@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -60,7 +61,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 	es := newEventSocket()
 	defer es.closeAll()
 	server, client := net.Pipe()
-	defer closeRead(client)
+	defer obs.CloseRead(client)
 	es.add(server)
 
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
@@ -92,7 +93,7 @@ func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
 	es := newEventSocket()
 	defer es.closeAll()
 	server, client := net.Pipe()
-	defer closeRead(client)
+	defer obs.CloseRead(client)
 	es.add(server)
 
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
@@ -166,7 +167,7 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	es := newEventSocket()
 	defer es.closeAll()
 	server, client := net.Pipe()
-	defer closeRead(client)
+	defer obs.CloseRead(client)
 	es.add(server)
 
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
@@ -264,7 +265,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	es := newEventSocket()
 	defer es.closeAll()
 	server, client := net.Pipe()
-	defer closeRead(client)
+	defer obs.CloseRead(client)
 	es.add(server)
 
 	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
@@ -293,7 +294,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	es := newEventSocket()
 	defer es.closeAll()
 	server, client := net.Pipe()
-	defer closeRead(client)
+	defer obs.CloseRead(client)
 	es.add(server)
 
 	runtime := oneShotSeedRuntime{messages: newHostMessages(), warnings: io.Discard, publish: es.Publish}

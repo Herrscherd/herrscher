@@ -19,7 +19,7 @@ func TestAnUnreconciledCommandIsCutAtItsDeclaredBound(t *testing.T) {
 		return contracts.Result{}, ctx.Err()
 	}
 	leaf := contracts.Leaf(cli.TreeName("hang", &failures), contracts.EffectRead, hang).Bound(50 * time.Millisecond).Reconciled(false)
-	if err := mountNative(reg, contracts.Family(cli.TreeName("probe", &failures), contracts.RoleOperator, leaf)); err != nil {
+	if err := reg.MountNative(contracts.Family(cli.TreeName("probe", &failures), contracts.RoleOperator, leaf)); err != nil {
 		t.Fatal(err)
 	}
 	if len(failures) > 0 {

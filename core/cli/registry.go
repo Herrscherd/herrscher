@@ -162,10 +162,35 @@ func ParseNode(messages *clitext.Messages, node contracts.TreeNode, args []strin
 	return facts.Path, input, err
 }
 
+// ParseLeaf reads the args of verb against leaf alone, as if family held nothing else, and runs nothing.
+func ParseLeaf(messages *clitext.Messages, family, verb string, leaf contracts.LeafNode, args []string) (contracts.Input, error) {
+	name, err := contracts.ParseName(family)
+	if err != nil {
+		return contracts.Input{}, err
+	}
+	_, input, err := ParseNode(messages, contracts.Family(name, contracts.RoleViewer, leaf), slices.Concat([]string{family, verb}, args))
+	return input, err
+}
+
+// ParseOnly is the runner of a leaf that is declared to be parsed and is never run.
+func ParseOnly(context.Context, contracts.Input) (contracts.Result, error) {
+	return contracts.Result{}, nil
+}
+
 // Mount inserts a family or a leaf of the command tree under root. The registry is left unchanged when the tree refuses
 // the node.
 func (r *Registry) Mount(root contracts.Root, node contracts.TreeNode) error {
 	return r.MountAll(root, []contracts.TreeNode{node}, nil)
+}
+
+// MountNative adds each node to the tree as a command of herrscher itself, and stops at the first it cannot add.
+func (r *Registry) MountNative(nodes ...contracts.TreeNode) error {
+	for _, node := range nodes {
+		if err := r.Mount(contracts.Native(), node); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // MountAll mounts every node under root, all or none: the registry is left unchanged when the tree refuses one of them,

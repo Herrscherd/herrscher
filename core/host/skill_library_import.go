@@ -51,7 +51,7 @@ func (v skillLibraryVerbs) importSkill(ctx context.Context, input contracts.Inpu
 	if !actor.IsLocal() {
 		return contracts.Result{}, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillFromLocal, nil)
 	}
-	name := strings.TrimSpace(firstOperand(input))
+	name := cli.FirstOperand("", input.Rest)
 	from := strings.TrimSpace(input.Get(skillParamFrom))
 	if name == "" {
 		return v.importListing(actor, from)
@@ -61,8 +61,20 @@ func (v skillLibraryVerbs) importSkill(ctx context.Context, input contracts.Inpu
 
 func (v skillLibraryVerbs) importListing(actor state.Actor, from string) (contracts.Result, error) {
 	rows := make([]importRowView, 0)
-	for _, candidate := range importCandidatesOf(importRoots(from, false)) {
-		rows = append(rows, v.importRowOf(actor, candidate))
+	for _, root := range importRoots(from, false) {
+		candidates, err := importCandidatesIn(root)
+		if err != nil {
+			if from != "" && root == from {
+				return contracts.Result{}, v.fromRefusal(from, err)
+			}
+			if !errors.Is(err, fs.ErrNotExist) {
+				rows = append(rows, importRowView{Root: root, State: skillImportUnreadable, Reason: err.Error()})
+			}
+			continue
+		}
+		for _, candidate := range candidates {
+			rows = append(rows, v.importRowOf(actor, candidate))
+		}
 	}
 	lang := v.lang()
 	return cli.Rendered(cli.Rows(rows), func(*clitext.Messages, i18n.Language) (string, error) {
@@ -89,18 +101,19 @@ func (v skillLibraryVerbs) importListingText(lang i18n.Language, rows []importRo
 	return strings.Join(lines, "\n")
 }
 
+var skillImportStateKeys = map[string]clitext.Key{
+	skillImportAbsent:   clitext.HostSkillImportAbsent,
+	skillImportSame:     clitext.HostSkillImportSame,
+	skillImportOlder:    clitext.HostSkillImportOlder,
+	skillImportDiverged: clitext.HostSkillImportDiverged,
+	skillImportTaken:    clitext.HostSkillImportTaken,
+}
+
 func (v skillLibraryVerbs) importStateText(lang i18n.Language, row importRowView) string {
-	keys := map[string]clitext.Key{
-		skillImportAbsent:   clitext.HostSkillImportAbsent,
-		skillImportSame:     clitext.HostSkillImportSame,
-		skillImportOlder:    clitext.HostSkillImportOlder,
-		skillImportDiverged: clitext.HostSkillImportDiverged,
-		skillImportTaken:    clitext.HostSkillImportTaken,
-	}
 	if row.State == skillImportUnreadable {
 		return v.textIn(lang, clitext.HostSkillImportUnreadable, clitext.Params{clitext.ParamReason: row.Reason})
 	}
-	return v.textIn(lang, keys[row.State], nil)
+	return v.textIn(lang, skillImportStateKeys[row.State], nil)
 }
 
 func (v skillLibraryVerbs) importRowOf(actor state.Actor, candidate importCandidate) importRowView {
@@ -186,7 +199,16 @@ func (v skillLibraryVerbs) createImported(ctx context.Context, actor state.Actor
 	return v.written(v.lang(), clitext.HostSkillLibImported, clitext.Params{clitext.ParamName: name, clitext.ParamVersion: view.Version}, view), nil
 }
 
+func (v skillLibraryVerbs) fromRefusal(from string, cause error) error {
+	return v.messages.Failure(i18n.English, cause, clitext.HostFaultSkillFromRead, clitext.Params{clitext.ParamName: from})
+}
+
 func (v skillLibraryVerbs) importCandidateNamed(name, from string) (importCandidate, error) {
+	if from != "" {
+		if _, err := importCandidatesIn(from); err != nil {
+			return importCandidate{}, v.fromRefusal(from, err)
+		}
+	}
 	matches := importCandidatesOf(importRoots(from, from != ""))
 	matches = slices.DeleteFunc(matches, func(candidate importCandidate) bool { return candidate.Name != name })
 	switch len(matches) {
@@ -215,15 +237,18 @@ func importRoots(from string, fromOnly bool) []string {
 func importCandidatesOf(roots []string) []importCandidate {
 	var found []importCandidate
 	for _, root := range roots {
-		found = append(found, importCandidatesIn(root)...)
+		candidates, err := importCandidatesIn(root)
+		if err == nil {
+			found = append(found, candidates...)
+		}
 	}
 	return found
 }
 
-func importCandidatesIn(root string) []importCandidate {
+func importCandidatesIn(root string) ([]importCandidate, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	shipped := skills.ShippedNames(root)
 	var found []importCandidate
@@ -238,7 +263,7 @@ func importCandidatesIn(root string) []importCandidate {
 		}
 		found = append(found, importCandidate{Name: entry.Name(), Root: root, Dir: dir, Shipped: shipped[entry.Name()], Link: link})
 	}
-	return found
+	return found, nil
 }
 
 func hasSkillMarker(dir string) bool {

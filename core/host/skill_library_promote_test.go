@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"io/fs"
 	"maps"
 	"strings"
@@ -124,5 +125,21 @@ func TestPromoteIsRefusedToASessionAndToAPrincipalWithoutAPerson(t *testing.T) {
 	}
 	if _, err := skillLibraryOf(st).Get("common"); err == nil {
 		t.Fatal("a refused promote left a skill behind")
+	}
+}
+
+func TestPromoteAnUnreadableMemoryHidesItsCauseFromALinkedPerson(t *testing.T) {
+	st := skillTestStore(t)
+	h := skillTestHub(t, st)
+	mem := skillPromoteMemory(t)
+	mem.recallErr = errors.New("open /srv/herrscher/memory/ana.db: permission denied")
+
+	_, err := skillTestRun(t, h, skillTestAlice, "skill", "promote", "agents/ana/skills/deploy")
+	if err == nil || strings.Contains(err.Error(), "/srv") || strings.Contains(err.Error(), "permission denied") {
+		t.Fatalf("linked promote err = %v, want the neutral unknown-key reply without the cause", err)
+	}
+	_, err = skillTestRun(t, h, authz.LocalPrincipal, "skill", "promote", "agents/ana/skills/deploy")
+	if err == nil || !strings.Contains(err.Error(), "permission denied") {
+		t.Fatalf("local promote err = %v, want the cause for the local operator", err)
 	}
 }

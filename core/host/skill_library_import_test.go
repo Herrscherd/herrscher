@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 func skillImportHome(t *testing.T) {
@@ -287,5 +288,39 @@ func TestImportAsksForFromWhenTwoRootsHoldTheName(t *testing.T) {
 	skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "import", "dup", "--from="+second)
 	if _, err := skillLibraryOf(st).Get("dup"); err != nil {
 		t.Fatalf("import from the chosen folder: %v", err)
+	}
+}
+
+func TestImportRefusesAFromFolderThatIsMissingOrNotAFolder(t *testing.T) {
+	skillImportHome(t)
+	st := skillTestStore(t)
+	h := skillTestHub(t, st)
+	missing := filepath.Join(t.TempDir(), "absent")
+	file := filepath.Join(t.TempDir(), "plain")
+	skillImportWrite(t, file, "not a folder", 0o600)
+
+	for _, from := range []string{missing, file} {
+		if _, err := skillTestRun(t, h, authz.LocalPrincipal, "skill", "import", "--from="+from); err == nil || !strings.Contains(err.Error(), from) {
+			t.Fatalf("listing with --from=%s: err = %v, want a refusal naming the folder", from, err)
+		}
+		if _, err := skillTestRun(t, h, authz.LocalPrincipal, "skill", "import", "deploy", "--from="+from); err == nil || !strings.Contains(err.Error(), from) {
+			t.Fatalf("import with --from=%s: err = %v, want a refusal naming the folder", from, err)
+		}
+	}
+}
+
+func TestImportListingShowsAnUnreadableInstalledRootAndNothingForAMissingOne(t *testing.T) {
+	skillImportHome(t)
+	st := skillTestStore(t)
+	h := skillTestHub(t, st)
+	installed := skills.InstalledRoots()
+	if len(installed) == 0 {
+		t.Fatal("no installed root under the temporary home")
+	}
+	skillImportWrite(t, installed[0], "a file where the skills folder should be", 0o600)
+
+	text := skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "import")
+	if !strings.Contains(text, installed[0]) || !strings.Contains(text, "unreadable") {
+		t.Fatalf("listing = %q, want the unreadable installed root named", text)
 	}
 }

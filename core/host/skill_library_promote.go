@@ -2,13 +2,12 @@ package host
 
 import (
 	"context"
-	"errors"
-	"io/fs"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/bridge"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
@@ -17,7 +16,7 @@ import (
 const skillParamAs = "as"
 
 func (v skillLibraryVerbs) promote(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	key := strings.TrimSpace(firstOperand(input))
+	key := cli.FirstOperand("", input.Rest)
 	if key == "" {
 		return contracts.Result{}, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillKeyMissing, nil)
 	}
@@ -36,11 +35,8 @@ func (v skillLibraryVerbs) promote(ctx context.Context, input contracts.Input) (
 
 func (v skillLibraryVerbs) promoteFrom(ctx context.Context, mem contracts.Memory, actor state.Actor, owner skilllibrary.Owner, key string, input contracts.Input) (contracts.Result, error) {
 	subgraph, err := mem.Recall(ctx, key, 0)
-	if errors.Is(err, fs.ErrNotExist) {
-		return contracts.Result{}, v.messages.Failure(i18n.English, err, clitext.HostFaultSkillKeyUnknown, clitext.Params{clitext.ParamKey: key})
-	}
 	if err != nil {
-		return contracts.Result{}, err
+		return contracts.Result{}, v.unreadableKey(actor, key, err)
 	}
 	node := subgraph.Root
 	name := strings.TrimSpace(input.Get(skillParamAs))
@@ -65,6 +61,14 @@ func (v skillLibraryVerbs) promoteFrom(ctx context.Context, mem contracts.Memory
 	}
 	view := skillWriteView{Name: name, Owner: skillOwnerLabel(v.store, promoted.Owner()), Version: promoted.Current().Number, Findings: findingViews(notices)}
 	return v.written(v.lang(), clitext.HostSkillLibPromoted, clitext.Params{clitext.ParamName: name, clitext.ParamVersion: view.Version, clitext.ParamKey: key}, view), nil
+}
+
+func (v skillLibraryVerbs) unreadableKey(actor state.Actor, key string, cause error) error {
+	params := clitext.Params{clitext.ParamKey: key}
+	if !actor.IsLocal() {
+		return v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillKeyUnknown, params)
+	}
+	return v.messages.CausedFailure(i18n.English, cause, clitext.HostFaultSkillKeyUnknown, params)
 }
 
 func (v skillLibraryVerbs) promotable(node contracts.Node, key, name string) error {

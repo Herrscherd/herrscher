@@ -45,6 +45,9 @@ func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testi
 	if _, err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, true); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := st.SetSkillAgentUse("other", state.SkillActivation{Name: "pdf-fill"}, true); err != nil {
+		t.Fatal(err)
+	}
 	sessionDir := t.TempDir()
 
 	lead := SkillsHiddenReader(statePath, sessionDir, "lead")
@@ -80,8 +83,8 @@ func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !hidden["web"] {
-		t.Fatalf("after removal hidden = %v, want web hidden on the next turn", hidden)
+	if hidden["web"] {
+		t.Fatalf("after removal hidden = %v, want web back in the local copies: no set cites it", hidden)
 	}
 }
 
@@ -91,6 +94,9 @@ func TestSkillsHiddenReaderKeepsTheSkillsHiddenWhenTheLibraryBecomesUnreadable(t
 	createHostLibrarySkill(t, libraryDir, "pdf-fill")
 	st := state.NewState(statePath)
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetSkillAgentUse("other", state.SkillActivation{Name: "pdf-fill"}, true); err != nil {
 		t.Fatal(err)
 	}
 	reader := SkillsHiddenReader(statePath, t.TempDir(), "lead")
@@ -127,9 +133,33 @@ func TestSkillsHiddenReaderHidesARecordItCannotReadAndKeepsTheOthers(t *testing.
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.SetSkillDefaultUse(state.SkillActivation{Name: "web"}, true); err != nil {
+		t.Fatal(err)
+	}
 	hidden, err := SkillsHiddenReader(statePath, t.TempDir(), "lead")()
-	if err == nil || !hidden["web"] || !hidden["pdf-fill"] {
-		t.Fatalf("hidden = %v, err = %v; want web hidden with its error and pdf-fill hidden too", hidden, err)
+	if err == nil || !hidden["web"] || hidden["pdf-fill"] {
+		t.Fatalf("hidden = %v, err = %v; want the cited unreadable web hidden with its error, and the uncited pdf-fill kept", hidden, err)
+	}
+}
+
+func TestSkillsHiddenReaderMasksNothingWhenNoSetCitesTheUnreadableRecord(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	libraryDir := skillLibraryRoot(statePath)
+	createHostLibrarySkill(t, libraryDir, "web")
+	recordPath := filepath.Join(libraryDir, "web", "skill.json")
+	if err := os.Remove(recordPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(recordPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	st := state.NewState(statePath)
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	hidden, err := SkillsHiddenReader(statePath, t.TempDir(), "lead")()
+	if err == nil || len(hidden) != 0 {
+		t.Fatalf("hidden = %v, err = %v; want the error and nothing hidden", hidden, err)
 	}
 }
 

@@ -291,8 +291,10 @@ The set in force for a session follows these rules:
 
 The sets apply to the backends that the host serves through its own engine: every backend
 without a native loader, such as codex, cursor and antigravity. On those, a library skill that
-is not active for a session is hidden from it, even when a copy with the same name sits in one
-of the skill roots. A backend that loads skills natively (claude) reads its own skill
+is not active for a session is hidden from it when some set cites its name, even when a copy
+with the same name sits in one of the skill roots. A name that no set cites masks nothing: a
+learned or installed copy with that name keeps loading. Once the last set that cites a name drops
+it with `--off`, the local copy comes back. A backend that loads skills natively (claude) reads its own skill
 directories and receives nothing from the host, so the sets have no effect on it. A skill that
 does not come from the library is not affected by the sets.
 
@@ -399,46 +401,46 @@ version is not `n`. Without `--expect`, `edit` and `revert` both read the curren
 
 `skill import` brings a skill that already sits on this machine into the library, with the source
 `imported`. The local roots are the user's installed skill folders and the `skills.roots` of the
-config. `--from <dossier>` adds one more folder, whose sub-folders are candidates. `import` is
-local-operator only: a linked person is refused, as with `--from` on `create`. Neither verb is
-open to a session.
+config. `--from <folder>` adds one more folder, whose sub-folders are candidates. `import` is
+reserved to the owner of the installation: the operator role and linked people are refused, and
+so is a session. `promote` is open to linked people, as the memory verbs are, and is refused to a
+session.
 
 Without a name, `skill import` lists the candidates and writes nothing. Each row gives the name,
 the root and a state:
 
-- `absente de la bibliothèque`: no library skill has this name, so an import would create one.
-- `identique`: the folder matches the current version of the library skill.
-- `ancienne version`: the folder matches an older version of it.
-- `divergée`: the folder matches no version. It is never written over.
-- `nom déjà pris`: the library has a skill with this name that the caller cannot see, or whose
+- `absent from the library`: no library skill has this name, so an import would create one.
+- `identical to the current version`: the folder matches the current version of the library skill.
+- `identical to an older version`: the folder matches an older version of it.
+- `diverged from the library`: the folder matches no version. It is never written over.
+- `name already taken`: the library has a skill with this name that the caller cannot see, or whose
   record is damaged. Nothing about its owner, versions or content is disclosed.
-- `illisible`, with the reason: a symbolic link, a special file, an oversize folder, a missing
+- `unreadable`, with the reason: a symbolic link, a special file, an oversize folder, a missing
   `SKILL.md`, or content the checks refuse. The row stays listed and does not block the others.
 
-A skill delivered by a plugin is marked as such, found through the `.herrscher-shipped.json`
+A skill delivered by a plugin is marked `delivered by a plugin`, found through the `.herrscher-shipped.json`
 manifest of its root. A plugin skill is read-only, but importing it copies it: the library copy is
 then a skill of its own, owned by the person who imported it.
 
-With a name, `skill import <nom>` imports that folder through the same write as `create`, so the
+With a name, `skill import <name>` imports that folder through the same write as `create`, so the
 checks run and their findings are shown. A name found in several roots is refused as ambiguous,
 and `--from` chooses the folder. A name already taken is refused: an import never adds a version.
 The source folder is opened read-only and is never modified, moved or deleted, and the answer says
 so.
 
-`skill promote <clé>` copies a learned memory skill into the library, with the source `learned`.
+`skill promote <key>` copies a learned memory skill into the library, with the source `learned`.
 The memory key is read with the memory verbs' rule: a linked person may read it, and a key that
 cannot be read is reported as unknown. The skill is rendered as its `SKILL.md` by the same
 function as the projection of learned skills. The name is the last part of the key, or the value
-of `--as`. A skill is refused, with its reason, when it is not a skill, when it is archived or not
+of `--as`; `--as` is the only way to name the copy differently, since `create` takes its name as an
+argument. A skill is refused, with its reason, when it is not a skill, when it is archived or not
 active, when its body is empty, or when its name cannot be a folder. The memory is not modified.
 `--owner` and `--note` work as on `create`.
 
 Promoting does not remove the learned skill, and neither copy changes the other. A promoted copy
 is active in a session only once `skill activate` adds it to that session's set (see
 "Activating library skills"), so right after a promotion the learned skill is still the only one
-that loads. When both are active under the same name, the search path decides which one the
-session reads: the learned roots come before the user's installed skills, and the first root of a
-name wins.
+that loads.
 
 ## Related
 

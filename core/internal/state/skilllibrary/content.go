@@ -84,8 +84,8 @@ func Inspect(name string, src fs.FS) (Inspection, error) {
 	if err := checkName(name); err != nil {
 		return Inspection{}, err
 	}
-	if _, err := walkSource(src, func(file string, info fs.FileInfo, room int64) (int64, error) {
-		return measureFile(src, file, info, room)
+	if _, err := walkSource(src, func(file string, _ fs.FileInfo, room int64) (int64, error) {
+		return measureFile(src, file, room)
 	}); err != nil {
 		return Inspection{}, err
 	}
@@ -180,7 +180,7 @@ func copyOneFile(dst *os.Root, src fs.FS, name string, mode fs.FileMode, room in
 	return int64(len(payload)), writeNewFile(dst, name, payload, mode)
 }
 
-func measureFile(src fs.FS, name string, _ fs.FileInfo, room int64) (int64, error) {
+func measureFile(src fs.FS, name string, room int64) (int64, error) {
 	payload, err := payloadOf(src, name, room)
 	return int64(len(payload)), err
 }

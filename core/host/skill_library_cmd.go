@@ -58,7 +58,7 @@ func skillLibraryCommands(messages *clitext.Messages, lang languageSource, store
 			ValueParam(skillParamNote, clitext.CmdParamSkillNote, false),
 		contracts.Leaf(name(skillVerbShare), contracts.EffectWrite, verbs.share).Role(contracts.RoleMember).Access(skillResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
 			ValueParam(skillParamOwner, clitext.CmdParamSkillOwner, true),
-		contracts.Leaf(name(skillVerbImport), contracts.EffectWrite, verbs.importSkill).Role(contracts.RoleMember).Access(skillResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+		contracts.Leaf(name(skillVerbImport), contracts.EffectWrite, verbs.importSkill).Role(contracts.RoleOwner).Access(skillResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
 			ValueParam(skillParamOwner, clitext.CmdParamSkillOwner, false).
 			ValueParam(skillParamNote, clitext.CmdParamSkillNote, false).
 			ValueParam(skillParamFrom, clitext.CmdParamSkillFrom, false),

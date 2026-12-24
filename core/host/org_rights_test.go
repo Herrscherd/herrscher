@@ -6,17 +6,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestAnExMembersAdminShareGivesNoRightAnywhere(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
+	reviewJoin(t, store, reviewAna, organisation.RoleMember)
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +47,7 @@ func TestAnExMembersAdminShareGivesNoRightAnywhere(t *testing.T) {
 
 func TestLeavingDropsTheOnceGrantsOfTheOrganisationConnections(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
+	reviewJoin(t, store, reviewAna, organisation.RoleMember)
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
@@ -55,10 +56,8 @@ func TestLeavingDropsTheOnceGrantsOfTheOrganisationConnections(t *testing.T) {
 	if err := store.PutAccessGrant(grant, clock); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := leaveOrg(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{orgTestName}, nil)); err != nil {
-		t.Fatalf("leave: %v", err)
-	}
-	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
+	leaveOrgAs(t, store, &relayHub{}, reviewAna)
+	reviewJoin(t, store, reviewAna, organisation.RoleMember)
 	if _, spent, err := store.TakeOnceGrant(shareTestConnection, reviewAna, contracts.LevelRead, clock); err != nil || spent {
 		t.Fatalf("a once grant from before the departure was spent after rejoining: spent = %v, err = %v", spent, err)
 	}
@@ -69,7 +68,7 @@ func TestMovingAConnectionEndsItsLeases(t *testing.T) {
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
 	grantAna(t, proxy)
-	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, relay, shareTestConnection, state.OrgOwner(orgTestName)); err != nil {
+	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, relay, shareTestConnection, organisation.Owner(orgTestName)); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	if left := proxy.RevokeConnection(shareTestConnection); left != 0 {
@@ -79,7 +78,7 @@ func TestMovingAConnectionEndsItsLeases(t *testing.T) {
 
 func TestAnExMemberCannotRequestAnOrganisationConnection(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
+	reviewJoin(t, store, reviewAna, organisation.RoleMember)
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +105,7 @@ func TestAnAnswerToAnExMembersQuestionIsRefused(t *testing.T) {
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
+	reviewJoin(t, store, reviewAna, organisation.RoleMember)
 	if err := store.LeaveOrg(orgTestName, reviewAna, false); err != nil {
 		t.Fatal(err)
 	}

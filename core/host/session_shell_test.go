@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -112,7 +114,7 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 		t.Fatalf("LoadState: %v", err)
 	}
 	for _, person := range []string{"sam", "alex"} {
-		if err := st.AddPerson(state.Person{ID: person}); err != nil {
+		if err := st.AddPerson(organisation.Person{ID: person}); err != nil {
 			t.Fatal(err)
 		}
 	}

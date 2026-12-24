@@ -6,29 +6,16 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 // LocalPersonID is the person who runs this machine, created on the first start.
 const LocalPersonID = "local"
 
-var (
-	// ErrPersonExists reports an add of a person identifier that is already registered.
-	ErrPersonExists = errors.New("the person is already registered")
-	// ErrUnknownPerson reports a link to a person that is not registered.
-	ErrUnknownPerson = errors.New("no such person")
-	// ErrIdentityLinked reports an identity that another person already holds.
-	ErrIdentityLinked = errors.New("the identity is already linked to a person")
-	// ErrCallerUnlinked reports a caller that is linked to no person and holds no project right.
-	ErrCallerUnlinked = errors.New("the caller is linked to no person and holds no project right")
-)
-
-// Person is someone the daemon acts for: sessions, approvals and identities belong to a person.
-type Person struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name,omitempty"`
-	Identities []string `json:"identities,omitempty"`
-}
+// ErrCallerUnlinked reports a caller that is linked to no person and holds no project right.
+var ErrCallerUnlinked = errors.New("the caller is linked to no person and holds no project right")
 
 // UnknownRoleError reports a state file that gives a principal a role this build does not define.
 type UnknownRoleError struct {
@@ -43,29 +30,28 @@ func (e *UnknownRoleError) Error() string {
 }
 
 // SnapshotPeople returns a copy of the registered people.
-func (s *State) SnapshotPeople() []Person {
+func (s *State) SnapshotPeople() []organisation.Person {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return clonePeople(s.People)
 }
 
-func clonePeople(people []Person) []Person {
-	out := make([]Person, len(people))
+func clonePeople(people []organisation.Person) []organisation.Person {
+	out := make([]organisation.Person, len(people))
 	for idx := range people {
-		out[idx] = people[idx]
-		out[idx].Identities = slices.Clone(people[idx].Identities)
+		out[idx] = people[idx].Clone()
 	}
 	return out
 }
 
 // FindPerson returns the person with the given identifier.
-func (s *State) FindPerson(person string) (Person, bool) {
+func (s *State) FindPerson(person string) (organisation.Person, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if idx := s.personIndexLocked(person); idx >= 0 {
 		return s.People[idx], true
 	}
-	return Person{}, false
+	return organisation.Person{}, false
 }
 
 // PersonOf returns the person holding identity, if one does.
@@ -195,16 +181,14 @@ func (s *State) IsGuestSession(name string) bool {
 }
 
 // AddPerson registers a person whose identities no other person holds.
-func (s *State) AddPerson(person Person) error {
+func (s *State) AddPerson(person organisation.Person) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.personIndexLocked(person.ID) >= 0 {
-		return fmt.Errorf("%w: %q", ErrPersonExists, person.ID)
+		return &organisation.PersonError{Cause: organisation.ErrPersonExists, Person: person.ID}
 	}
-	for _, identity := range person.Identities {
-		if owner, linked := s.personOfLocked(identity); linked {
-			return fmt.Errorf("%w: %q belongs to %q", ErrIdentityLinked, identity, owner)
-		}
+	if err := s.checkUnlinkedLocked(person.ID, person.Identities); err != nil {
+		return err
 	}
 	previous := clonePeople(s.People)
 	s.People = append(s.People, person)
@@ -212,25 +196,28 @@ func (s *State) AddPerson(person Person) error {
 }
 
 // LinkIdentities adds identities to the person named id, skipping those it already holds.
-func (s *State) LinkIdentities(person string, identities []string) (Person, error) {
+func (s *State) LinkIdentities(person string, identities []string) (organisation.Person, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.checkUnlinkedLocked(person, identities); err != nil {
+		return organisation.Person{}, err
+	}
 	idx := s.personIndexLocked(person)
 	if idx < 0 {
-		return Person{}, fmt.Errorf("%w: %q", ErrUnknownPerson, person)
-	}
-	for _, identity := range identities {
-		if owner, linked := s.personOfLocked(identity); linked && owner != person {
-			return Person{}, fmt.Errorf("%w: %q belongs to %q", ErrIdentityLinked, identity, owner)
-		}
+		return organisation.Person{}, organisation.UnknownPerson(person)
 	}
 	previous := clonePeople(s.People)
+	s.People[idx] = s.People[idx].Linked(identities)
+	return s.People[idx], s.saveOrRevertLocked(func() { s.People = previous })
+}
+
+func (s *State) checkUnlinkedLocked(person string, identities []string) error {
 	for _, identity := range identities {
-		if !slices.Contains(s.People[idx].Identities, identity) {
-			s.People[idx].Identities = append(s.People[idx].Identities, identity)
+		if owner, linked := s.personOfLocked(identity); linked && owner != person {
+			return &organisation.PersonError{Cause: organisation.ErrIdentityLinked, Person: owner, Identity: identity}
 		}
 	}
-	return s.People[idx], s.saveOrRevertLocked(func() { s.People = previous })
+	return nil
 }
 
 func (s *State) personIndexLocked(person string) int {
@@ -269,8 +256,8 @@ func (s *State) personOfLocked(identity string) (string, bool) {
 	return "", false
 }
 
-func newPeople() []Person {
-	return []Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
+func newPeople() []organisation.Person {
+	return []organisation.Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
 }
 
 func (s *State) checkRolesLocked(path string) error {

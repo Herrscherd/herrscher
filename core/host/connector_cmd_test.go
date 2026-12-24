@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -79,7 +81,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	}
 	worktree := t.TempDir()
 	if person != state.LocalPersonID {
-		if err = st.AddPerson(state.Person{ID: person, Name: person}); err != nil {
+		if err = st.AddPerson(organisation.Person{ID: person, Name: person}); err != nil {
 			t.Fatalf("AddPerson: %v", err)
 		}
 	}
@@ -361,7 +363,7 @@ func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
 func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
 	device := authz.DevicePrefix + "phone"
-	if err := rig.store.AddPerson(state.Person{ID: "alice", Identities: []string{device}}); err != nil {
+	if err := rig.store.AddPerson(organisation.Person{ID: "alice", Identities: []string{device}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := rig.store.SetRole(device, "member", ""); err != nil {

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -128,7 +130,7 @@ func TestApproveListShowsAConnectionManagerTheAccessQuestionOfAnotherSession(t *
 func newOutsiderFixture(t *testing.T) listControlFixture {
 	t.Helper()
 	f := newListControlFixture(t, "")
-	if err := f.store.AddPerson(state.Person{ID: "cara", Name: "cara", Identities: []string{"cara"}}); err != nil {
+	if err := f.store.AddPerson(organisation.Person{ID: "cara", Name: "cara", Identities: []string{"cara"}}); err != nil {
 		t.Fatal(err)
 	}
 	return f

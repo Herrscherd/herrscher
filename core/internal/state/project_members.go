@@ -6,6 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
@@ -349,9 +351,9 @@ func (s *State) RemoveProjectMember(project, member string, actor Actor, now tim
 			return fmt.Errorf("%w: %q", ErrProjectLastOwner, project)
 		}
 		target.Members = slices.Delete(target.Members, idx, idx+1)
-		if org, isOrg := OrgOfOwner(member); isOrg {
+		if org, isOrg := organisation.OfOwner(member); isOrg {
 			target.Connections = slices.DeleteFunc(target.Connections, func(connID string) bool {
-				return s.ownerLocked(connID) == OrgOwner(org)
+				return s.ownerLocked(connID) == organisation.Owner(org)
 			})
 		}
 		recordProjectChange(target, now, actor.Label(), ProjectActionMemberRemoved, member, "")
@@ -445,7 +447,7 @@ func (s *State) changeProjectLocked(project string, actor Actor, change func(*Pr
 }
 
 func (s *State) checkMemberLocked(member string) error {
-	if org, isOrg := OrgOfOwner(member); isOrg {
+	if org, isOrg := organisation.OfOwner(member); isOrg {
 		if s.orgIndexLocked(org) < 0 {
 			return fmt.Errorf("%w: %q", ErrProjectMemberUnknown, member)
 		}
@@ -486,7 +488,7 @@ func (s *State) holdsThroughLocked(entry ProjectMember, person string) (ProjectR
 	if entry.Member == person {
 		return entry.Role, true
 	}
-	org, isOrg := OrgOfOwner(entry.Member)
+	org, isOrg := organisation.OfOwner(entry.Member)
 	if !isOrg {
 		return "", false
 	}

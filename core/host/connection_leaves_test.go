@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -101,8 +103,8 @@ func TestConnectionDefaultLeafMakesTheConnectionTheDefault(t *testing.T) {
 func TestConnectionMoveLeafMovesTheConnectionToTheOrganisation(t *testing.T) {
 	store := orgTestStore(t)
 	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relayHub{}, nil)
-	connectionLeafRun(t, reg, authz.LocalPrincipal, "move", orgTestInput([]string{shareTestConnection}, map[string]string{orgToParam: state.OrgOwner(orgTestName)}))
-	if org, isOrg := state.OrgOfOwner(store.ConnectionOwner(shareTestConnection)); !isOrg || org != orgTestName {
+	connectionLeafRun(t, reg, authz.LocalPrincipal, "move", orgTestInput([]string{shareTestConnection}, map[string]string{"to": organisation.Owner(orgTestName)}))
+	if org, isOrg := organisation.OfOwner(store.ConnectionOwner(shareTestConnection)); !isOrg || org != orgTestName {
 		t.Fatalf("owner of %s = %q, want organisation %s", shareTestConnection, store.ConnectionOwner(shareTestConnection), orgTestName)
 	}
 }

@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -147,10 +149,10 @@ func skillTestJoinOrg(t *testing.T, st *state.State) {
 	t.Helper()
 	person := skillTestBobOwner
 	token := "token-" + person
-	if err := st.IssueInvite(skillTestOrg, state.OrgRoleMember, skillTestAliceOwner, state.InviteDigest(token), time.Now().Add(time.Hour), time.Now()); err != nil {
+	if err := st.IssueInvite(skillTestOrg, organisation.RoleMember, skillTestAliceOwner, organisation.InviteDigest(token), time.Now().Add(time.Hour), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(state.InviteDigest(token), person, time.Now()); err != nil {
+	if _, _, err := st.AcceptInvite(organisation.InviteDigest(token), person, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }

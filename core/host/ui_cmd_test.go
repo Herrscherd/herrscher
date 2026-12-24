@@ -17,6 +17,8 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -34,7 +36,7 @@ func uiTestProfiles(t *testing.T) *uiProfiles {
 		t.Fatal(err)
 	}
 	for _, person := range []string{"alex", "sam"} {
-		if err := store.AddPerson(state.Person{ID: person, Identities: []string{"chat:" + person}}); err != nil {
+		if err := store.AddPerson(organisation.Person{ID: person, Identities: []string{"chat:" + person}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -249,7 +251,7 @@ func TestUIContributionsLeaveOutAnActionOnTheFamilyOfAConnectorTheDaemonRefused(
 
 func TestTheLocalSocketLinkedToAPersonKeepsThatPersonsProfile(t *testing.T) {
 	dir := t.TempDir()
-	seeded, err := json.Marshal(&state.State{People: []state.Person{{ID: "sam", Identities: []string{"chat:sam", authz.LocalPrincipal}}}})
+	seeded, err := json.Marshal(&state.State{People: []organisation.Person{{ID: "sam", Identities: []string{"chat:sam", authz.LocalPrincipal}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

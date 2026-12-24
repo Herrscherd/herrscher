@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -12,7 +14,7 @@ import (
 func TestAnUnlinkedHumanCannotChangeAnOpenProject(t *testing.T) {
 	h, _, st := projectFixture(t, t.TempDir())
 	addProjectFixture(t, st, "shop", "api")
-	if err := st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.projectAddRun(asPrincipal("chat:9"), args("project", "shop", "member", "sam", "role", "read"))
@@ -26,11 +28,11 @@ func TestAnUnlinkedHumanCannotChangeAnOpenProject(t *testing.T) {
 
 func TestAnUnlinkedHumanCannotJoinAProject(t *testing.T) {
 	h, st := governedShop(t)
-	if err := st.AddPerson(state.Person{ID: state.LocalPersonID, Identities: []string{state.LocalPersonID}}); err != nil && !errors.Is(err, state.ErrPersonExists) {
+	if err := st.AddPerson(organisation.Person{ID: state.LocalPersonID, Identities: []string{state.LocalPersonID}}); err != nil && !errors.Is(err, organisation.ErrPersonExists) {
 		t.Fatal(err)
 	}
 	const token = "invitation-token"
-	if err := st.IssueProjectInvite("shop", state.ProjectRoleRead, state.PersonActor("sam"), state.InviteDigest(token), time.Now().Add(time.Hour), time.Now()); err != nil {
+	if err := st.IssueProjectInvite("shop", state.ProjectRoleRead, state.PersonActor("sam"), organisation.InviteDigest(token), time.Now().Add(time.Hour), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.projectJoinRun(asPrincipal("chat:9"), contracts.Input{Rest: []string{token}})

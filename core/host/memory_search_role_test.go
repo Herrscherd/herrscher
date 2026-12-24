@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -17,7 +19,7 @@ import (
 func governedProjectWithStrayViewer(t *testing.T) *state.State {
 	t.Helper()
 	st := authzState(t, nil, map[string]string{"chat:2": "viewer", "chat:3": "viewer"})
-	if err := st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {

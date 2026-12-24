@@ -6,13 +6,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
 func newConnectionState(t *testing.T) *State {
 	t.Helper()
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := s.AddPerson(Person{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -48,7 +50,7 @@ func TestSetDefaultMarksOneConnectionPerType(t *testing.T) {
 
 func TestADefaultBelongsToItsOwner(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetDefaultConnection("banyan:max-1", "banyan", computed("banyan:max-1")); err != nil {
@@ -193,7 +195,7 @@ func TestLivenessIsReadUnderTheStateLock(t *testing.T) {
 
 func TestAttachMakesTheConnectionTheDefaultOfItsOwner(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AttachConnection("banyan:sam", "banyan", "sam", true); err != nil {
@@ -247,15 +249,15 @@ func TestAttachWithDefaultDropsTheDefaultItReplaces(t *testing.T) {
 
 func TestAttachRefusesAnOwnerNoPersonHolds(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AttachConnection("banyan:work", "banyan", "nobody", false); !errors.Is(err, ErrUnknownPerson) {
-		t.Fatalf("attach for an unknown owner gave %v, want ErrUnknownPerson", err)
+	if err := s.AttachConnection("banyan:work", "banyan", "nobody", false); !errors.Is(err, organisation.ErrPersonUnknown) {
+		t.Fatalf("attach for an unknown owner gave %v, want organisation.ErrPersonUnknown", err)
 	}
 }
 
 func TestAddDeclaredRefusesAnOwnerNoPersonHolds(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddDeclaredConnection("banyan:work", "banyan", "nobody", false, computed()); !errors.Is(err, ErrUnknownPerson) {
-		t.Fatalf("add for an unknown owner gave %v, want ErrUnknownPerson", err)
+	if err := s.AddDeclaredConnection("banyan:work", "banyan", "nobody", false, computed()); !errors.Is(err, organisation.ErrPersonUnknown) {
+		t.Fatalf("add for an unknown owner gave %v, want organisation.ErrPersonUnknown", err)
 	}
 }
 
@@ -320,7 +322,7 @@ func TestAttachRefusesAConnectionADeclaredOneHolds(t *testing.T) {
 
 func addSam(t *testing.T, s *State) {
 	t.Helper()
-	if err := s.AddPerson(Person{ID: "sam", Name: "sam", Identities: []string{"sam"}}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam", Name: "sam", Identities: []string{"sam"}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -334,8 +336,8 @@ func TestCheckNewConnectionRefusesWhatAttachWouldRefuse(t *testing.T) {
 	if err := s.CheckNewConnection("drive:box", LocalPersonID); !errors.Is(err, connection.ErrExists) {
 		t.Fatalf("check over a declared connection gave %v, want ErrConnectionExists", err)
 	}
-	if err := s.CheckNewConnection("drive:pd", "nobody"); !errors.Is(err, ErrUnknownPerson) {
-		t.Fatalf("check for an unknown owner gave %v, want ErrUnknownPerson", err)
+	if err := s.CheckNewConnection("drive:pd", "nobody"); !errors.Is(err, organisation.ErrPersonUnknown) {
+		t.Fatalf("check for an unknown owner gave %v, want organisation.ErrPersonUnknown", err)
 	}
 	if err := s.CheckNewConnection("drive:pd", LocalPersonID); err != nil {
 		t.Fatalf("check for a free identifier gave %v, want nil", err)

@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -179,7 +181,7 @@ func TestRawConnectionTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 
 func shareRelayConnection(t *testing.T, fx tokenFixture, level contracts.Level) BackendRequest {
 	t.Helper()
-	if err := fx.store.AddPerson(state.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
+	if err := fx.store.AddPerson(organisation.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
 		t.Fatal(err)
 	}
 	putShareTest(t, fx.store, relayConnection, level)

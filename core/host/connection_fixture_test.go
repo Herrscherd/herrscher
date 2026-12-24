@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -30,7 +32,7 @@ const (
 func connectionTestState(t *testing.T) *state.State {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddPerson(state.Person{ID: state.LocalPersonID, Name: state.LocalPersonID, Identities: []string{state.LocalPersonID}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: state.LocalPersonID, Name: state.LocalPersonID, Identities: []string{state.LocalPersonID}}); err != nil {
 		t.Fatal(err)
 	}
 	return st

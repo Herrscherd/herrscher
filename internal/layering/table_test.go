@@ -153,6 +153,8 @@ func table() []shelf {
 			"core/internal/transcripts",
 			"core/sessionturns",
 		}},
+		{placement{layer: domain, context: "organisation"}, []string{"core/internal/organisation"}},
+		{placement{layer: commands, context: "organisation"}, []string{"core/internal/organisation/organisationcmd"}},
 		{placement{layer: domain, context: "usage"}, []string{"core/usage"}},
 		{placement{layer: commands, context: "usage"}, []string{"core/usage/usagecmd"}},
 		{placement{layer: commands, context: "vault"}, []string{"core/vault/vaultcmd"}},

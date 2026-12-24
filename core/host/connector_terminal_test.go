@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -24,7 +26,7 @@ func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err = store.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")

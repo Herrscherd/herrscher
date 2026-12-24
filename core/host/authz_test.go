@@ -11,6 +11,8 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -135,7 +137,7 @@ func authzState(t *testing.T, sessions []state.Session, roles map[string]string)
 		if strings.HasPrefix(principal, authz.SessionPrefix) || strings.HasPrefix(principal, authz.DevicePrefix) {
 			continue
 		}
-		if err := st.AddPerson(state.Person{ID: "person-" + principal, Identities: []string{principal}}); err != nil {
+		if err := st.AddPerson(organisation.Person{ID: "person-" + principal, Identities: []string{principal}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -697,7 +699,7 @@ func TestAnUnnamedCloseAndArchiveAreRefusedOnTheProductionRegistry(t *testing.T)
 func roleLessInstallWithLinkedHuman(t *testing.T) *state.State {
 	t.Helper()
 	st := authzState(t, nil, nil)
-	if err := st.AddPerson(state.Person{ID: "person-chat:1", Identities: []string{"chat:1"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "person-chat:1", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	return st

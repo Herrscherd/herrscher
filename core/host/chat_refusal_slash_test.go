@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -25,7 +27,7 @@ func managerChatHub(t *testing.T, st *state.State) *hub {
 
 func unroledGateway(t *testing.T, st *state.State) {
 	t.Helper()
-	if err := st.AddPerson(state.Person{ID: "alex"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "alex"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LinkIdentities("alex", []string{linkedChatIdentity}); err != nil {

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -31,7 +33,7 @@ const linkedChatIdentity = "chat:1"
 
 func linkedGateway(t *testing.T, st *state.State, role string) {
 	t.Helper()
-	if err := st.AddPerson(state.Person{ID: "alex"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "alex"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LinkIdentities("alex", []string{linkedChatIdentity}); err != nil {

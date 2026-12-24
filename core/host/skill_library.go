@@ -12,6 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -102,20 +105,17 @@ func projectOwnerOf(messages *clitext.Messages, store *state.State, actor state.
 func leaveOrgHoldingSkills(ctx context.Context, messages *clitext.Messages, store *state.State, org, person string) error {
 	owner, err := skilllibrary.NewOwner(skilllibrary.OwnerOrg, org)
 	if err != nil {
-		return orgStoreError(messages, state.ErrOrgUnknown, org, person)
+		return organisation.Unknown(org)
 	}
 	var held skilllibrary.Holdings
 	err = skillLibraryOf(store).HoldingsOf(ctx, owner, func(found skilllibrary.Holdings) error {
 		held = found
 		return store.LeaveOrg(org, person, found.MayHold())
 	})
-	switch {
-	case errors.Is(err, state.ErrOrgOwnsSkills):
+	if errors.Is(err, organisation.ErrOwnsSkills) {
 		return orgSkillsError(messages, skillActorOf(ctx, store).IsLocal(), org, held, err)
-	case err != nil:
-		return orgStoreError(messages, err, org, person)
 	}
-	return nil
+	return err
 }
 
 func orgSkillsError(messages *clitext.Messages, local bool, org string, held skilllibrary.Holdings, cause error) error {
@@ -272,7 +272,7 @@ func parseSkillVersion(messages *clitext.Messages, raw string) (int, error) {
 }
 
 func skillNameOf(messages *clitext.Messages, in contracts.Input) (string, error) {
-	name := strings.TrimSpace(firstOperand(in))
+	name := cli.FirstOperand("", in.Rest)
 	if name == "" {
 		return "", messages.Failure(i18n.English, nil, clitext.HostFaultSkillNameMissing, nil)
 	}

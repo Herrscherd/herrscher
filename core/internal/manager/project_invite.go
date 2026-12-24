@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -23,7 +25,7 @@ func (h *Handler) projectInviteRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	token, err := state.NewInviteToken()
+	token, err := organisation.NewInviteToken()
 	if err != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
@@ -34,7 +36,7 @@ func (h *Handler) projectInviteRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, h.projectFault(project.Name, err)
 	}
 	err = h.persisted(func() error {
-		return h.st.IssueProjectInvite(project.Name, role, issuer, state.InviteDigest(token), expires, now)
+		return h.st.IssueProjectInvite(project.Name, role, issuer, organisation.InviteDigest(token), expires, now)
 	})
 	if err != nil {
 		return contracts.Result{}, h.projectFault(project.Name, err)
@@ -76,7 +78,7 @@ func (h *Handler) projectInviteRevokeRun(ctx context.Context, input contracts.In
 	var name string
 	err = h.persisted(func() error {
 		var revokeErr error
-		name, revokeErr = h.st.RevokeProjectInvite(state.InviteDigest(token), revoker)
+		name, revokeErr = h.st.RevokeProjectInvite(organisation.InviteDigest(token), revoker)
 		return revokeErr
 	})
 	if err != nil {
@@ -98,7 +100,7 @@ func (h *Handler) projectJoinRun(ctx context.Context, input contracts.Input) (co
 	}
 	err = h.persisted(func() error {
 		var joinErr error
-		name, role, joinErr = h.st.AcceptProjectInvite(state.InviteDigest(token), joiner, time.Now())
+		name, role, joinErr = h.st.AcceptProjectInvite(organisation.InviteDigest(token), joiner, time.Now())
 		return joinErr
 	})
 	if err != nil {

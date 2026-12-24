@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 // ProjectInvite is a single-use invitation to join a project with a role. Only the digest of the token is kept.
@@ -47,14 +49,14 @@ func (s *State) AcceptProjectInvite(digest string, joiner Actor, now time.Time) 
 	}
 	idx := slices.IndexFunc(s.ProjectInvites, func(invite ProjectInvite) bool { return invite.Digest == digest })
 	if idx < 0 {
-		return "", "", ErrInviteUnknown
+		return "", "", organisation.ErrInviteUnknown
 	}
 	invite := s.ProjectInvites[idx]
 	previousInvites, previousProjects := slices.Clone(s.ProjectInvites), s.cloneProjectsLocked()
 	revert := func() { s.ProjectInvites, s.Projects = previousInvites, previousProjects }
 	s.ProjectInvites = slices.Delete(slices.Clone(s.ProjectInvites), idx, idx+1)
 	if !now.Before(invite.ExpiresAt) {
-		return "", "", errors.Join(ErrInviteExpired, s.saveOrRevertLocked(revert))
+		return "", "", errors.Join(organisation.ErrInviteExpired, s.saveOrRevertLocked(revert))
 	}
 	pidx, found := s.projectIndexByIDLocked(invite.Project)
 	if !found {
@@ -79,7 +81,7 @@ func (s *State) RevokeProjectInvite(digest string, actor Actor) (string, error) 
 	defer s.mu.Unlock()
 	idx := slices.IndexFunc(s.ProjectInvites, func(invite ProjectInvite) bool { return invite.Digest == digest })
 	if idx < 0 {
-		return "", ErrInviteUnknown
+		return "", organisation.ErrInviteUnknown
 	}
 	pidx, found := s.projectIndexByIDLocked(s.ProjectInvites[idx].Project)
 	if !found {

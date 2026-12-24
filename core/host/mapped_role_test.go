@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -71,7 +73,7 @@ func TestLinkedPersonIgnoresTheMapping(t *testing.T) {
 	if _, err := st.SetRole("chat:1", "owner", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddPerson(state.Person{ID: "alice", Name: "Alice"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "alice", Name: "Alice"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LinkIdentities("alice", []string{"chat:9"}); err != nil {

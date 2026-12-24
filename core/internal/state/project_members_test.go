@@ -4,6 +4,8 @@ import (
 	"errors"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func newGovernedProjectState(t *testing.T) *State {
@@ -90,7 +92,7 @@ func TestAnOrgMemberInheritsTheOrgRole(t *testing.T) {
 	if err := st.CreateOrg("vsk", "carol"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleWrite, PersonActor("alice"), orgNow()); err != nil {
+	if err := st.AddProjectMember("herrscher", organisation.Owner("vsk"), ProjectRoleWrite, PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RequireProjectRole("herrscher", PersonActor("carol"), ProjectRoleWrite); err != nil {
@@ -183,7 +185,7 @@ func TestAnOrgLeavingTakesItsConnectionsOffTheProject(t *testing.T) {
 	if err := st.CreateOrg("vsk", "carol"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleWrite, PersonActor("alice"), orgNow()); err != nil {
+	if err := st.AddProjectMember("herrscher", organisation.Owner("vsk"), ProjectRoleWrite, PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	noComputed := func() (map[string]bool, error) { return make(map[string]bool), nil }
@@ -196,7 +198,7 @@ func TestAnOrgLeavingTakesItsConnectionsOffTheProject(t *testing.T) {
 	if err := st.AttachProjectConnection("herrscher", "banyan:vsk-bot", PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RemoveProjectMember("herrscher", OrgOwner("vsk"), PersonActor("alice"), orgNow()); err != nil {
+	if err := st.RemoveProjectMember("herrscher", organisation.Owner("vsk"), PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if got := len(st.Projects[0].Connections); got != 0 {
@@ -208,11 +210,11 @@ func TestAnOrgOwnerLeavingKeepsTheProjectRepositoriesAndOtherOwners(t *testing.T
 	st := newGovernedProjectState(t)
 	must(t, st.CreateOrg("vsk", "carol"))
 	must(t, st.AddProjectRepo("herrscher", "banyan", PersonActor("alice")))
-	must(t, st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleAdmin, PersonActor("alice"), orgNow()))
+	must(t, st.AddProjectMember("herrscher", organisation.Owner("vsk"), ProjectRoleAdmin, PersonActor("alice"), orgNow()))
 	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "banyan", VisibilityOrg, PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	must(t, st.RemoveProjectMember("herrscher", OrgOwner("vsk"), PersonActor("alice"), orgNow()))
+	must(t, st.RemoveProjectMember("herrscher", organisation.Owner("vsk"), PersonActor("alice"), orgNow()))
 
 	project, _ := st.FindProject("herrscher")
 	if !slices.Equal(project.Repos, []string{"herrscher", "banyan"}) {
@@ -232,7 +234,7 @@ func TestAnOrgOwnerLeavingKeepsTheProjectRepositoriesAndOtherOwners(t *testing.T
 func TestAnOrgLeavingKeepsTheProjectsMemoryAndSessions(t *testing.T) {
 	st := newGovernedProjectState(t)
 	must(t, st.CreateOrg("vsk", "carol"))
-	must(t, st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleAdmin, PersonActor("alice"), orgNow()))
+	must(t, st.AddProjectMember("herrscher", organisation.Owner("vsk"), ProjectRoleAdmin, PersonActor("alice"), orgNow()))
 	if _, err := st.SetProjectElementVisibility("herrscher", ElementMemory, "herrscher", VisibilityOrg, PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +243,7 @@ func TestAnOrgLeavingKeepsTheProjectsMemoryAndSessions(t *testing.T) {
 	project, _ := st.FindProject("herrscher")
 	before, _ := st.FindSession("lead")
 
-	must(t, st.RemoveProjectMember("herrscher", OrgOwner("vsk"), PersonActor("alice"), orgNow()))
+	must(t, st.RemoveProjectMember("herrscher", organisation.Owner("vsk"), PersonActor("alice"), orgNow()))
 
 	if kept, ok := st.FindProject("herrscher"); !ok || kept.ID != project.ID {
 		t.Fatalf("the project did not survive its org leaving: %+v", kept)

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -31,7 +33,7 @@ func signedInDesk(t *testing.T, handler http.Handler, tokens oauthflow.Tokens, s
 	server := signedInServer(provider.URL)
 	server.Owner = state.LocalPersonID
 	desk := deskOf(t, setup{keeper: keeperHolding(t, clientOf(provider), tokens), strangers: strangers}, server)
-	if err := desk.store.AddPerson(state.Person{ID: otherPerson}); err != nil {
+	if err := desk.store.AddPerson(organisation.Person{ID: otherPerson}); err != nil {
 		t.Fatal(err)
 	}
 	sessions := []state.Session{

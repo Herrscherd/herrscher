@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -38,7 +40,7 @@ func uiTestPeople(t *testing.T, dir string) *state.State {
 		t.Fatal(err)
 	}
 	for _, person := range []string{"alex", "sam"} {
-		if err := store.AddPerson(state.Person{ID: person, Identities: []string{"chat:" + person}}); err != nil {
+		if err := store.AddPerson(organisation.Person{ID: person, Identities: []string{"chat:" + person}}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -47,7 +49,7 @@ func newFixture(t *testing.T) *fixture {
 		partDir:  t.TempDir(),
 	}
 	for _, person := range []string{state.LocalPersonID, alice, bob} {
-		if err := fx.store.AddPerson(state.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
+		if err := fx.store.AddPerson(organisation.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
 			t.Fatal(err)
 		}
 	}

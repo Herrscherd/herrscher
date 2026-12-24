@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -23,17 +25,17 @@ const (
 
 func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t *testing.T) {
 	st := connectionTestState(t)
-	if err := st.AddPerson(state.Person{ID: choiceAlice, Name: choiceAlice, Identities: []string{choiceAlice}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: choiceAlice, Name: choiceAlice, Identities: []string{choiceAlice}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.CreateOrg(departureOrgName, choiceAlice); err != nil {
 		t.Fatal(err)
 	}
 	const successorDigest = "successor-admin"
-	if err := st.IssueInvite(departureOrgName, state.OrgRoleAdmin, choiceAlice, state.InviteDigest(successorDigest), time.Now().Add(time.Hour), time.Now()); err != nil {
+	if err := st.IssueInvite(departureOrgName, organisation.RoleAdmin, choiceAlice, organisation.InviteDigest(successorDigest), time.Now().Add(time.Hour), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(state.InviteDigest(successorDigest), "bob", time.Now()); err != nil {
+	if _, _, err := st.AcceptInvite(organisation.InviteDigest(successorDigest), "bob", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AttachConnection(choiceOrgConn, backendfixture.Kind, state.LocalPersonID, false); err != nil {

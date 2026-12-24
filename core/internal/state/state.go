@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -240,19 +242,19 @@ type State struct {
 	// same reason schedules do: state.json is already rewritten on every turn, so
 	// this changes no write profile and inherits the existing mutex and atomic
 	// write. See hosts.go for the accessors.
-	Hosts           []Host              `json:"hosts,omitempty"`
-	Projects        []Project           `json:"projects,omitempty"`
-	MCPServers      []mcp.Record        `json:"mcpServers,omitempty"`
-	MCPAgentUse     map[string][]string `json:"mcpAgentUse,omitempty"`
-	MCPDefaultUse   []string            `json:"mcpDefaultUse,omitempty"`
-	MCPPending      []string            `json:"mcpPending,omitempty"`
-	People          []Person            `json:"people,omitempty"`
-	Orgs            []Org               `json:"orgs,omitempty"`
-	OrgInvites      []OrgInvite         `json:"orgInvites,omitempty"`
-	ProjectInvites  []ProjectInvite     `json:"projectInvites,omitempty"`
-	ConnectionMarks []connection.Mark   `json:"connectionMarks,omitempty"`
-	Shares          []connection.Share  `json:"shares,omitempty"`
-	AccessGrants    []connection.Grant  `json:"accessGrants,omitempty"`
+	Hosts           []Host                `json:"hosts,omitempty"`
+	Projects        []Project             `json:"projects,omitempty"`
+	MCPServers      []mcp.Record          `json:"mcpServers,omitempty"`
+	MCPAgentUse     map[string][]string   `json:"mcpAgentUse,omitempty"`
+	MCPDefaultUse   []string              `json:"mcpDefaultUse,omitempty"`
+	MCPPending      []string              `json:"mcpPending,omitempty"`
+	People          []organisation.Person `json:"people,omitempty"`
+	Orgs            []organisation.Org    `json:"orgs,omitempty"`
+	OrgInvites      []organisation.Invite `json:"orgInvites,omitempty"`
+	ProjectInvites  []ProjectInvite       `json:"projectInvites,omitempty"`
+	ConnectionMarks []connection.Mark     `json:"connectionMarks,omitempty"`
+	Shares          []connection.Share    `json:"shares,omitempty"`
+	AccessGrants    []connection.Grant    `json:"accessGrants,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in

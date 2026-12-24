@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -14,7 +16,7 @@ import (
 
 func TestASessionStartedByAnIdentityBelongsToItsPerson(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
-	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := h.st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
@@ -38,7 +40,7 @@ func TestASessionStartedWithoutAnIdentityBelongsToTheLocalPerson(t *testing.T) {
 
 func TestASessionStartedByAnUnlinkedDeviceBelongsToTheLocalPersonAndAnotherPersonCannotClose(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
-	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := h.st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(asPrincipal(authz.DevicePrefix+"phone"), args("name", "alpha")); err != nil {
@@ -85,7 +87,7 @@ func TestASessionOpenedBySessionOfAGuestIsAGuestWithoutPerson(t *testing.T) {
 
 func TestASessionStartedByALinkedIdentityIsNotAGuest(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
-	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := h.st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, principal := range []string{authz.LocalPrincipal, "chat:1", "session:parent", "device:phone"} {

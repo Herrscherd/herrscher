@@ -5,9 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
@@ -19,7 +20,7 @@ func TestTheLastMemberCannotLeaveAnOrgThatStillHoldsASkill(t *testing.T) {
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "team", "--owner", "org:"+skillTestOrg, "--body="+skillTestBody("team", "shared"))
 	err := leaveOrgHoldingSkills(t.Context(), clitext.NewMessages(), st, skillTestOrg, skillTestAliceOwner)
-	if !errors.Is(err, state.ErrOrgOwnsSkills) {
+	if !errors.Is(err, organisation.ErrOwnsSkills) {
 		t.Fatalf("the last member left = %v, want ErrOrgOwnsSkills", err)
 	}
 	skillTestMustRun(t, h, skillTestAlice, "skill", "show", "team")
@@ -81,7 +82,7 @@ func TestTheLastMemberIsRefusedAndNamesAnUnreadableSkillToTheLocalOperator(t *te
 	skillTestMustRun(t, h, skillTestBob, "skill", "create", "secret", "--body="+skillTestBody("secret", "mine"))
 	skillTestCorruptRecord(t, st, "secret")
 	err := leaveOrgHoldingSkills(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), st, skillTestOrg, skillTestAliceOwner)
-	if !errors.Is(err, state.ErrOrgOwnsSkills) || !strings.Contains(err.Error(), "secret") {
+	if !errors.Is(err, organisation.ErrOwnsSkills) || !strings.Contains(err.Error(), "secret") {
 		t.Fatalf("the operator left next to an unreadable skill = %v, want a refusal naming secret", err)
 	}
 }
@@ -95,7 +96,7 @@ func TestTheLastMemberIsRefusedWithoutNamingAThirdPartysUnreadableSkill(t *testi
 	skillTestMustRun(t, h, skillTestBob, "skill", "create", "secret", "--body="+skillTestBody("secret", "mine"))
 	skillTestCorruptRecord(t, st, "secret")
 	err := leaveOrgHoldingSkills(principalCtx(t, skillTestAlice), clitext.NewMessages(), st, skillTestOrg, skillTestAliceOwner)
-	if !errors.Is(err, state.ErrOrgOwnsSkills) {
+	if !errors.Is(err, organisation.ErrOwnsSkills) {
 		t.Fatalf("the last member left next to an unreadable skill = %v, want a refusal", err)
 	}
 	if strings.Contains(err.Error(), "secret") || !strings.Contains(err.Error(), skillTestOrg) {
@@ -110,7 +111,7 @@ func TestLeavingAnUnknownOrgSaysItIsUnknownNotInvalidOwner(t *testing.T) {
 	st := skillTestStore(t)
 	for _, org := range []string{"ghost", "   "} {
 		err := leaveOrgHoldingSkills(principalCtx(t, skillTestAlice), clitext.NewMessages(), st, org, skillTestAliceOwner)
-		if !errors.Is(err, state.ErrOrgUnknown) || errors.Is(err, skilllibrary.ErrInvalidOwner) {
+		if !errors.Is(err, organisation.ErrUnknown) || errors.Is(err, skilllibrary.ErrInvalidOwner) {
 			t.Fatalf("leave %q = %v, want organisation unknown", org, err)
 		}
 	}

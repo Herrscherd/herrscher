@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -61,7 +63,7 @@ func twoPersonState(t *testing.T) *state.State {
 		t.Fatal(err)
 	}
 	for _, person := range []string{"ana", "bob"} {
-		if err := st.AddPerson(state.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
+		if err := st.AddPerson(organisation.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
 			t.Fatal(err)
 		}
 	}

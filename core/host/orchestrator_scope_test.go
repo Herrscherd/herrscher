@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -32,7 +34,7 @@ func governedStateFile(t *testing.T) string {
 		t.Fatal(loadErr)
 	}
 	now := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
-	if err := store.AddPerson(state.Person{ID: "alice", Name: "alice"}); err != nil {
+	if err := store.AddPerson(organisation.Person{ID: "alice", Name: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.AddProject(state.Project{Name: "herrscher", Repos: []string{"herrscher"}}); err != nil {

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -424,7 +426,7 @@ func peopleState(t *testing.T, leadPerson, workerPerson string) *state.State {
 		{Name: "worker", Parent: "lead", Agent: "reviewer", Person: workerPerson},
 	}
 	st := authzState(t, sessions, map[string]string{"chat:1": "operator"})
-	if err := st.AddPerson(state.Person{ID: "bob"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "bob"}); err != nil {
 		t.Fatal(err)
 	}
 	return st

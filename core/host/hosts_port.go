@@ -34,10 +34,8 @@ const (
 type hostPlacer struct {
 	messages       *clitext.Messages
 	lang           languageSource
-	warn           io.Writer
 	st             *state.State
-	layout         RuntimeLayout
-	sshVersion     *runner.SSHVersion
+	dialer         fleet.Dialer
 	local          *worktree.Worktreer
 	sourceVersion  func() string
 	newRemote      func(runner.SSH, string) *worktree.Remote
@@ -87,14 +85,12 @@ func (q *admissionQueue) leave(name string, ticket uint64) {
 
 type binaryVerifier func(ctx context.Context, transport runner.SSH, bin, digest string) error
 
-func newHostPlacer(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instanceID string, local *worktree.Worktreer, sourceVersion func() string, workspaces agent.Workspaces) hostPlacer {
+func newHostPlacer(messages *clitext.Messages, lang languageSource, hostState *state.State, dialer fleet.Dialer, instanceID string, local *worktree.Worktreer, sourceVersion func() string, workspaces agent.Workspaces) hostPlacer {
 	return hostPlacer{
 		messages:      messages,
 		lang:          lang,
-		warn:          warn,
 		st:            hostState,
-		layout:        layout,
-		sshVersion:    sshVersion,
+		dialer:        dialer,
 		local:         local,
 		sourceVersion: sourceVersion,
 		newRemote: func(r runner.SSH, bin string) *worktree.Remote {
@@ -111,12 +107,12 @@ func newHostPlacer(messages *clitext.Messages, lang languageSource, warn io.Writ
 func (p hostPlacer) resolve(name string) (fleet.Host, *worktree.Remote, error) {
 	host, ok := p.st.FindHost(name)
 	if !ok {
-		return fleet.Host{}, nil, unknownHost(p.st, name, "")
+		return fleet.Host{}, nil, fleet.NotRegistered(p.st.SnapshotHosts(), name)
 	}
 	if host.Bin == "" {
 		return fleet.Host{}, nil, &hostNotProvisionedError{Name: name}
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
+	transport, err := p.dialer.SSH(host)
 	if err != nil {
 		return fleet.Host{}, nil, err
 	}
@@ -186,12 +182,12 @@ func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, er
 	if err != nil {
 		return nil, err
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
+	transport, err := p.dialer.SSH(host)
 	if err != nil {
 		return nil, err
 	}
 	if host.KeyChanged != "" {
-		return nil, withDetail(errHostKeyChanged, fmt.Sprintf("host %q, pinned %s, now %s", name, host.HostKey, host.KeyChanged))
+		return nil, fmt.Errorf("%w: host %q, pinned %s, now %s", errHostKeyChanged, name, host.HostKey, host.KeyChanged)
 	}
 	if verifyErr := p.verifyBinary(ctx, host, transport); verifyErr != nil {
 		return nil, verifyErr
@@ -203,7 +199,7 @@ func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, er
 	}
 	slot, err := p.st.ReserveHostSlot(name, host.MaxSessions)
 	if errors.Is(err, fleet.ErrFull) {
-		return nil, withDetail(fleet.ErrFull, fmt.Sprintf("host %q holds its %d sessions", name, host.MaxSessions))
+		return nil, fmt.Errorf("%w: host %q holds its %d sessions", fleet.ErrFull, name, host.MaxSessions)
 	}
 	return slot, err
 }
@@ -288,7 +284,7 @@ func (p hostPlacer) CheckProject(name, project string) error {
 	}
 	host, ok := p.st.FindHost(name)
 	if !ok {
-		return unknownHost(p.st, name, "")
+		return fleet.NotRegistered(p.st.SnapshotHosts(), name)
 	}
 	return checkProject(host, project)
 }
@@ -317,7 +313,7 @@ func (p hostPlacer) remoteWorktreeOn(hostName, project, dir, backend string) (se
 	if err != nil {
 		return sessionmove.RemoteWorktree{}, err
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
+	transport, err := p.dialer.SSH(host)
 	if err != nil {
 		return sessionmove.RemoteWorktree{}, err
 	}
@@ -338,11 +334,11 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	if project == "" {
 		return nil
 	}
-	run, err := runnerFor(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
+	run, err := p.dialer.Open(host)
 	if err != nil {
 		return err
 	}
-	if _, captureErr := capture(ctx, run, "test", "-d", repo+"/.git"); captureErr == nil {
+	if _, captureErr := fleet.Capture(ctx, run, "test", "-d", repo+"/.git"); captureErr == nil {
 		return nil
 	}
 	origin, err := originOf(ctx, filepath.Join(p.st.WorkspaceRoot(), filepath.Base(repo)))
@@ -352,7 +348,7 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	if refuseErr := gitenv.RefuseCloneOrigin(origin); refuseErr != nil {
 		return p.messages.CausedFailure(i18n.English, refuseErr, clitext.HostsClone, map[string]any{"Project": project, clitext.ParamHost: name})
 	}
-	if _, cloneErr := capture(ctx, run, "git", "clone", "--", origin, repo); cloneErr != nil {
+	if _, cloneErr := fleet.Capture(ctx, run, "git", "clone", "--", origin, repo); cloneErr != nil {
 		return cloneErr
 	}
 	return nil
@@ -381,10 +377,10 @@ func checkProject(host fleet.Host, project string) error {
 		return nil
 	}
 	if project == "" {
-		return withDetail(errProjectMissing, fmt.Sprintf("host %q", host.Name))
+		return fmt.Errorf("%w: host %q", errProjectMissing, host.Name)
 	}
 	if !slices.Contains(host.Projects, project) {
-		return withDetail(errProjectNotAllowed, fmt.Sprintf("%q on host %q", project, host.Name))
+		return fmt.Errorf("%w: %q on host %q", errProjectNotAllowed, project, host.Name)
 	}
 	return nil
 }

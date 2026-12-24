@@ -268,7 +268,7 @@ func (d moveDeps) checkDestination(destination string, sess state.Session) error
 	}
 	host, ok := d.store.FindHost(destination)
 	if !ok {
-		return unknownHost(d.store, destination, "")
+		return fleet.NotRegistered(d.store.SnapshotHosts(), destination)
 	}
 	return checkProject(host, sess.Project)
 }
@@ -599,7 +599,7 @@ func (p hostPlacer) moveEndAt(hostName string, side moveSide) (moveEnd, error) {
 	if err != nil {
 		return nil, err
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
+	transport, err := p.dialer.SSH(host)
 	if err != nil {
 		return nil, err
 	}

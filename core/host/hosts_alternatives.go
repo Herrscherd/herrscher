@@ -35,7 +35,7 @@ func refusedForRoom(err error) bool {
 }
 
 func (p hostPlacer) offersFor(origin, project string) []PlacementOffer {
-	if project != "" && !isPlainHostName(project) {
+	if project != "" && !fleet.PlainName(project) {
 		return nil
 	}
 	offers := []PlacementOffer{{Name: fleet.Local, Unlimited: true}}
@@ -58,7 +58,7 @@ func (p hostPlacer) wantedVersion() string {
 }
 
 func (p hostPlacer) offerOf(host fleet.Host, origin, project, want string) (PlacementOffer, bool) {
-	if host.Name == origin || !isPlainHostName(host.Name) || host.Bin == "" || host.SSH == "" || host.KeyChanged != "" {
+	if host.Name == origin || !fleet.PlainName(host.Name) || host.Bin == "" || host.SSH == "" || host.KeyChanged != "" {
 		return PlacementOffer{}, false
 	}
 	if checkProject(host, project) != nil {

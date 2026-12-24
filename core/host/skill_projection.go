@@ -44,7 +44,6 @@ func SkillProjectionOf(ctx context.Context, statePath, dir, session string) brid
 	}
 }
 
-// sessionStandings returns the standing of every library skill for the session named session, as its agent set, its parent and the person it acts for see them in dir.
 func sessionStandings(statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
 	found, _ := live.FindSession(session)
 	actor, actorErr := actorOfPrincipal(live, authz.SessionPrincipal(session))

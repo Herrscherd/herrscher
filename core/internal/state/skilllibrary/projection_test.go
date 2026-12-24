@@ -123,7 +123,7 @@ func TestProjectionRemovesACleanCopyWhenTheSkillIsDeactivated(t *testing.T) {
 	}
 }
 
-func TestProjectionNeverOverwritesOrRemovesAHandEditedCopy(t *testing.T) {
+func TestProjectionNeverOverwritesAHandEditedCopyAndSetsItAsideWhenInactive(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
@@ -140,11 +140,14 @@ func TestProjectionNeverOverwritesOrRemovesAHandEditedCopy(t *testing.T) {
 		t.Fatalf("hand-edited copy not reported, diverged = %v", report.Diverged)
 	}
 	report = projectSession(t, lib, base, "alpha")
-	if got := readText(t, edited); got != "hand edited" {
-		t.Fatalf("hand-edited copy removed on deactivation: %q", got)
+	if _, err := os.Lstat(edited); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("hand-edited copy still in the provider's directory after deactivation, stat err = %v", err)
 	}
-	if !slices.Contains(report.Diverged, ".testbackend/skills/web") {
-		t.Fatalf("hand-edited copy not reported after deactivation, diverged = %v", report.Diverged)
+	if got := readText(t, filepath.Join(base, ".kept", "alpha", "web-1", skillMarkdown)); got != "hand edited" {
+		t.Fatalf("hand-edited copy not set aside byte for byte: %q", got)
+	}
+	if !slices.Equal(report.SetAside, []string{".kept/alpha/web-1"}) || len(report.Diverged) != 0 {
+		t.Fatalf("set aside = %v, diverged = %v after deactivation", report.SetAside, report.Diverged)
 	}
 }
 

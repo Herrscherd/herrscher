@@ -173,7 +173,7 @@ func TestProjectionOfACorruptCurrentVersionRemovesTheIntactCopy(t *testing.T) {
 	}
 }
 
-func TestProjectionOfACorruptCurrentVersionKeepsAHandEditedCopy(t *testing.T) {
+func TestProjectionOfACorruptCurrentVersionSetsAsideAHandEditedCopy(t *testing.T) {
 	lib, dir := libraryWithSkills(t, "web")
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
@@ -194,11 +194,14 @@ func TestProjectionOfACorruptCurrentVersionKeepsAHandEditedCopy(t *testing.T) {
 	if !errors.Is(err, ErrDigestMismatch) {
 		t.Fatalf("err = %v, want the corrupt current version reported", err)
 	}
-	if got := readText(t, edited); got != "hand edited" {
-		t.Fatalf("hand-edited copy overwritten when the current version is corrupt: %q", got)
+	if _, statErr := os.Lstat(edited); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("hand-edited copy still in the provider's directory, stat err = %v", statErr)
 	}
-	if !slices.Contains(report.Diverged, ".testbackend/skills/web") {
-		t.Fatalf("hand-edited copy not reported, diverged = %v", report.Diverged)
+	if got := readText(t, filepath.Join(base, ".kept", "alpha", "web-1", skillMarkdown)); got != "hand edited" {
+		t.Fatalf("hand-edited copy not set aside byte for byte: %q", got)
+	}
+	if !slices.Contains(report.SetAside, ".kept/alpha/web-1") || len(report.Diverged) != 0 {
+		t.Fatalf("set aside = %v, diverged = %v", report.SetAside, report.Diverged)
 	}
 }
 
@@ -258,15 +261,6 @@ func TestProjectionRecordsTheIntentBeforeTheCopyIsPlaced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sess, err := os.OpenRoot(filepath.Join(base, "alpha"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := sess.Close(); err != nil {
-			t.Error(err)
-		}
-	})
 	intent := manifest{}
 	calls := 0
 	record := func(current manifest) error {
@@ -279,7 +273,8 @@ func TestProjectionRecordsTheIntentBeforeTheCopyIsPlaced(t *testing.T) {
 		}
 		return nil
 	}
-	if _, err := lib.syncSession(sess, projectionDirs(), standings, alphaManifest(t, base), manifest{}, record); err == nil {
+	copies := openSessionCopies(t, base, record)
+	if _, err := lib.syncSession(copies, projectionDirs(), standings); err == nil {
 		t.Fatal("the stop after the first copy was not reported")
 	}
 	if len(intent) == 0 {

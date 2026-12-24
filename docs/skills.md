@@ -444,15 +444,43 @@ that loads.
 
 ## Projection into each session
 
-Each session gets its own copy of the library skills it may load, in a directory herrscher owns: `skill-projection/<session>/` beside the state file. When the session starts, herrscher creates that directory and the skill directories the backends declare inside it, and declares the directory to the backend as `library-root`. It is the first root of the skill menu, so a projected copy wins over a local copy of the same name. If the directory cannot be created, the daemon log gives the cause and the session starts without the library.
+Each session gets its own copy of the library skills it may load, in a directory herrscher owns:
+`skill-projection/<session>/` beside the state file. When the session starts, herrscher creates that
+directory and the skill directories the backends declare inside it, and declares the directory to
+the backend as `library-root`. It is the first root of the skill menu, so a projected copy wins over
+a local copy of the same name. If the directory cannot be created, the daemon log gives the cause
+and the session starts without the library.
 
-On each turn, before the backend runs, herrscher brings the directory up to date with the session's active skills: a new version replaces the copy, a rollback restores the older one, and a skill that is deactivated, removed, unreadable or not visible to the session's person disappears from it. A clean copy is removed when its skill stops being active. If the current version of an active skill cannot be read or does not match its digest, its clean copy is removed and the error goes to the daemon log. Writes go into a staging directory and are renamed into place, never through a symlink. A copy whose content is already right is not rewritten. Two processes on one session serialize on a lock file beside the directory. A failed sync is logged, once per change, and the turn goes on.
+On each turn, before the backend runs, herrscher brings the directory up to date with the session's
+active skills: a new version replaces the copy, a rollback restores the older one, and a skill that
+is deactivated, removed, unreadable or not visible to the session's person disappears from it. A
+clean copy is removed when its skill stops being active. If the current version of an active skill
+cannot be read or does not match its digest, its clean copy is removed and the error goes to the
+daemon log. Writes go into a staging directory and are renamed into place, never through a symlink.
+A copy whose content is already right is not rewritten. Two processes on one session serialize on a
+lock file beside the directory. A failed sync is logged, once per change, and the turn goes on.
 
-A copy changed by hand, or by the agent, is never overwritten nor removed. It is reported as diverged in the daemon log and kept. A directory the backend declares that holds an entry herrscher did not write and does not want is reported the same way and kept. Herrscher records what it wrote in a manifest next to the session directory, outside the directory the provider reads, so it can tell its own copies from others. The manifest records the copy it is about to write before the old one is removed, so a sync stopped at any step is recognised on the next turn and is not taken for a copy changed by hand.
+A copy changed by hand, or by the agent, is kept in place while its skill is active and reported as
+diverged in the daemon log. When its skill stops being active (deactivated, condition unmet, not
+visible to the session's person, removed, unreadable, or its current version corrupt), the copy is
+moved, not removed, to `skill-projection/.kept/<session>/<skill>-<n>`, outside the directory the
+provider reads. `<n>` is the first free number, and an existing set-aside copy is never overwritten.
+The log names the skill and the location once per change. The move keeps the copy byte for byte: a
+symlink or a file in place of the copy is moved itself and never followed. A move that fails is
+logged and retried on the next turn. When the skill is active again, the library version is placed
+and the set-aside copy stays where it is. A directory the backend declares that holds an entry
+herrscher did not write and does not want is reported the same way and kept. Herrscher records what
+it wrote in a manifest next to the session directory, outside the directory the provider reads, so
+it can tell its own copies from others. The manifest records the copy it is about to write before
+the old one is removed, so a sync stopped at any step is recognised on the next turn and is not
+taken for a copy changed by hand.
 
-A skill whose owner the session cannot see is never projected, and the session is told nothing about it. The daemon log names the skill, once per change, with the reason and no skill content or path. Unknown names are not logged: a name the library does not hold is normally a skill from the repo.
+A skill whose owner the session cannot see is never projected, and the session is told nothing about
+it. The daemon log names the skill, once per change, with the reason and no skill content or path.
+Unknown names are not logged: a name the library does not hold is normally a skill from the repo.
 
-Copies in the session's own roots (repo, `~/.claude/skills`, config roots) are left byte for byte intact.
+Copies in the session's own roots (repo, `~/.claude/skills`, config roots) are left byte for byte
+intact.
 
 ## Related
 

@@ -10,9 +10,11 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
@@ -34,13 +36,13 @@ func createHostSkillOwnedBy(t *testing.T, libraryDir, name, person string) {
 	}
 }
 
-func projectedSkillFile(t *testing.T, root, name string) string {
+func projectedSkillFile(t *testing.T, root string) string {
 	t.Helper()
 	dirs := declaration.SkillsDirs()
 	if len(dirs) == 0 {
 		t.Fatal("no backend declares a skills directory")
 	}
-	return filepath.Join(root, dirs[0], name, "SKILL.md")
+	return filepath.Join(root, dirs[0], "web", "SKILL.md")
 }
 
 func newProjectionState(t *testing.T) (string, string) {
@@ -62,7 +64,7 @@ func TestSkillProjectionSyncProjectsTheActiveSkillOfTheSession(t *testing.T) {
 	if _, err := SkillProjectionSync(t.Context(), statePath, sessionDir, "lead")(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"), "web")); err != nil {
+	if _, err := os.Stat(projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"))); err != nil {
 		t.Fatalf("active skill not projected: %v", err)
 	}
 }
@@ -74,7 +76,7 @@ func TestSkillProjectionSyncNeverProjectsASkillTheSessionCannotSee(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"), "web")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"))); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("skill the session cannot see was projected, stat err = %v", err)
 	}
 	if !slices.Equal(report.Unseen, []string{"web"}) {
@@ -82,30 +84,37 @@ func TestSkillProjectionSyncNeverProjectsASkillTheSessionCannotSee(t *testing.T)
 	}
 }
 
-func TestSkillProjectionSyncReportsACopyChangedByHandAndKeepsIt(t *testing.T) {
+func TestSkillProjectionSyncSetsAsideACopyChangedByHandWhenItsSkillStops(t *testing.T) {
 	statePath, sessionDir := newProjectionState(t)
 	createHostLibrarySkill(t, skillLibraryRoot(statePath), "web")
 	sync := SkillProjectionSync(t.Context(), statePath, sessionDir, "lead")
 	if _, err := sync(); err != nil {
 		t.Fatal(err)
 	}
-	copied := projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"), "web")
+	root := EnsureSkillProjectionRoot(discardLogger(), statePath, "lead")
+	copied := projectedSkillFile(t, root)
 	if err := os.WriteFile(copied, []byte("by hand"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	st := state.NewState(statePath)
-	if _, err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, false); err != nil {
+	live, err := state.ReadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = live.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, false); err != nil {
 		t.Fatal(err)
 	}
 	report, err := sync()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Diverged) != 1 {
-		t.Fatalf("diverged = %v, want the hand-changed copy reported", report.Diverged)
+	if !slices.Equal(report.SetAside, []string{".kept/lead/web-1"}) || len(report.Diverged) != 0 {
+		t.Fatalf("set aside = %v, diverged = %v, want the hand-changed copy set aside", report.SetAside, report.Diverged)
 	}
-	if data, err := os.ReadFile(copied); err != nil || string(data) != "by hand" {
-		t.Fatalf("hand-changed copy removed or rewritten: %q, %v", data, err)
+	if _, err := os.Stat(copied); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("hand-changed copy still in the provider directory, stat err = %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(skillProjectionBase(statePath), ".kept", "lead", "web-1", "SKILL.md")); err != nil || string(data) != "by hand" {
+		t.Fatalf("set-aside copy is not the hand-changed one: %q, %v", data, err)
 	}
 }
 
@@ -148,5 +157,66 @@ func TestApplyBackendRequestHandsTheLibraryRootToTheBackend(t *testing.T) {
 	applyBackendRequest(settings, BackendRequest{LibraryRoot: "/state/skill-projection/lead"}, modelRoute{})
 	if got := settings["library-root"]; got != "/state/skill-projection/lead" {
 		t.Fatalf("library-root = %q, want the session's projection root", got)
+	}
+}
+
+func createHostSkillOwnedByOrg(t *testing.T, libraryDir, name, org string) {
+	t.Helper()
+	by, err := skilllibrary.NewAuthor("local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := skilllibrary.NewOwner(skilllibrary.OwnerOrg, org)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := fstest.MapFS{"SKILL.md": {Data: []byte("---\nname: " + name + "\ndescription: " + name + " skill\n---\nbody\n")}}
+	spec := skilllibrary.Spec{Name: name, Owner: owner, Source: skilllibrary.SourceCreated}
+	if _, _, err := skilllibrary.Open(libraryDir, nil).Create(t.Context(), spec, by, content, "", nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestSkillProjectionSyncDropsTheCopyOfASkillWhosePersonLeftTheOrganisation(t *testing.T) {
+	statePath, sessionDir := newProjectionState(t)
+	live, err := state.ReadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = live.CreateOrg("vsk", authz.LocalPersonID); err != nil {
+		t.Fatal(err)
+	}
+	digest := organisation.InviteDigest("second-admin")
+	if err = live.IssueInvite("vsk", organisation.RoleAdmin, authz.LocalPersonID, digest, time.Now().Add(time.Hour), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = live.AcceptInvite(digest, "second-admin", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	createHostSkillOwnedByOrg(t, skillLibraryRoot(statePath), "web", "vsk")
+	sync := SkillProjectionSync(t.Context(), statePath, sessionDir, "lead")
+	if _, err = sync(); err != nil {
+		t.Fatal(err)
+	}
+	copied := projectedSkillFile(t, EnsureSkillProjectionRoot(discardLogger(), statePath, "lead"))
+	if _, err = os.Stat(copied); err != nil {
+		t.Fatalf("org skill not projected before the departure: %v", err)
+	}
+	live, err = state.ReadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = live.RemoveOrgMember("vsk", authz.LocalPersonID); err != nil {
+		t.Fatal(err)
+	}
+	report, err := sync()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(copied); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("provider directory still holds the skill after the person left, stat err = %v", err)
+	}
+	if len(report.SetAside) != 0 || len(report.Diverged) != 0 {
+		t.Fatalf("clean copy reported as set aside %v or diverged %v", report.SetAside, report.Diverged)
 	}
 }

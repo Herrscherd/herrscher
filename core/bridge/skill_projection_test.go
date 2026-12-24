@@ -82,3 +82,27 @@ func TestSkillSessionDoesNotLogAProjectionWithoutUnseenSkills(t *testing.T) {
 		t.Fatalf("a projection with nothing to report logged: %s", out.String())
 	}
 }
+
+func TestSkillSessionLogsASetAsideCopyOncePerChange(t *testing.T) {
+	var out bytes.Buffer
+	s := newSkillSession(slog.New(slog.NewTextHandler(&out, nil)), nativeBackend{}, t.TempDir(), nil)
+	report := ProjectionReport{SetAside: []string{".kept/lead/web-1"}}
+	s.projection = Projection{Dir: t.TempDir(), Sync: func() (ProjectionReport, error) {
+		return report, nil
+	}}
+	for range 3 {
+		if _, err := s.resolve(); !errors.Is(err, errSkillsOff) {
+			t.Fatalf("resolve err = %v, want errSkillsOff", err)
+		}
+	}
+	if n := strings.Count(out.String(), ".kept/lead/web-1"); n != 1 {
+		t.Fatalf("set-aside copy logged %d times over three identical turns, want once: %s", n, out.String())
+	}
+	report = ProjectionReport{SetAside: []string{".kept/lead/web-1", ".kept/lead/web-2"}}
+	if _, err := s.resolve(); !errors.Is(err, errSkillsOff) {
+		t.Fatalf("resolve err = %v, want errSkillsOff", err)
+	}
+	if n := strings.Count(out.String(), ".kept/lead/web-2"); n != 1 {
+		t.Fatalf("new set-aside copy logged %d times, want once: %s", n, out.String())
+	}
+}

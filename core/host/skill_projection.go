@@ -68,16 +68,14 @@ func SkillProjectionOf(ctx context.Context, statePath, dir, session string) brid
 
 func sessionStandings(statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
 	found, _ := live.FindSession(session)
-	actor, err := actorOfPrincipal(live, authz.SessionPrincipal(session))
-	if err != nil {
-		return nil, err
-	}
-	return skilllibrary.Standings(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
+	actor, actorErr := actorOfPrincipal(live, authz.SessionPrincipal(session))
+	standings, err := skilllibrary.Standings(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
 		return skillVisibleTo(live, actor, owner) == nil
 	})
+	return standings, errors.Join(actorErr, err)
 }
 
-// SkillProjectionSync returns the sync that brings the projection of the session named session up to date with the skills it may use in dir. It reports the copies a person changed by hand and the active skills the session's person cannot see; when the state or the person cannot be read, it returns an error and leaves the copies in force as they are.
+// SkillProjectionSync returns the sync that brings the projection of the session named session up to date with the skills it may use in dir. It reports the copies a person changed by hand, the copies it set aside because their skill is no longer active for the session, and the active skills the session's person cannot see; when the state or the library cannot be read, it returns an error and leaves the copies in force as they are.
 func SkillProjectionSync(ctx context.Context, statePath, dir, session string) func() (bridge.ProjectionReport, error) {
 	return func() (bridge.ProjectionReport, error) {
 		live, err := state.ReadState(statePath)
@@ -90,7 +88,7 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 		}
 		lib := skilllibrary.Open(skillLibraryRoot(statePath), nil)
 		report, projectErr := lib.Project(ctx, skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Dirs: declaration.SkillsDirs()}, standings)
-		return bridge.ProjectionReport{Diverged: report.Diverged, Unseen: unseenSkills(standings)}, errors.Join(listErr, projectErr)
+		return bridge.ProjectionReport{Diverged: report.Diverged, SetAside: report.SetAside, Unseen: unseenSkills(standings)}, errors.Join(listErr, projectErr)
 	}
 }
 

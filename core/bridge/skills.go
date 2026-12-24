@@ -37,9 +37,10 @@ type Projection struct {
 	Sync func() (ProjectionReport, error)
 }
 
-// ProjectionReport is what a sync left in place: the copies a person changed by hand, and the active skills the session's person cannot see, which are not projected.
+// ProjectionReport is what a sync left in place or moved: the copies a person changed by hand, the modified copies set aside because their skill is no longer active for the session, and the active skills the session's person cannot see, which are not projected.
 type ProjectionReport struct {
 	Diverged []string
+	SetAside []string
 	Unseen   []string
 }
 
@@ -138,6 +139,7 @@ type skillSession struct {
 	projection    Projection
 	projectionErr string
 	diverged      string
+	setAside      string
 	unseen        string
 	log           *slog.Logger
 	messages      *bridgeMessages
@@ -200,7 +202,19 @@ func (s *skillSession) syncProjection() {
 	report, err := s.projection.Sync()
 	s.reportProjectionErr(err)
 	s.reportDiverged(report.Diverged)
+	s.reportSetAside(report.SetAside)
 	s.reportUnseen(report.Unseen)
+}
+
+func (s *skillSession) reportSetAside(copies []string) {
+	if len(copies) == 0 {
+		s.setAside = ""
+		return
+	}
+	if joined := strings.Join(copies, ", "); joined != s.setAside {
+		s.setAside = joined
+		s.log.Warn("skill copies set aside: their skill is no longer active for the session", "copies", copies)
+	}
 }
 
 func (s *skillSession) reportUnseen(names []string) {

@@ -21,7 +21,7 @@ func TestTheAddArgvHasTheSameInputInTheTerminalAndOnTheDaemon(t *testing.T) {
 	if err != nil {
 		t.Fatalf("terminal parse: %v", err)
 	}
-	_, daemon, err := cli.ParseNode(clitext.NewMessages(), commands.addLeaf(&treeBuilder{}), append([]string{VerbAdd}, args...))
+	_, daemon, err := cli.ParseNode(clitext.NewMessages(), commands.addLeaf(newTreeBuilder()), append([]string{VerbAdd}, args...))
 	if err != nil {
 		t.Fatalf("daemon parse: %v", err)
 	}

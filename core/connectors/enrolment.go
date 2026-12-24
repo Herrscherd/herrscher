@@ -82,7 +82,8 @@ func (e *Enrolment) Review(ctx context.Context, caller Caller, form AddForm) err
 		return ErrNoIncarnation
 	}
 	if request.interactive() {
-		if err = e.reachable(caller); err != nil {
+		err = e.reachable(caller)
+		if err != nil {
 			return err
 		}
 	}
@@ -111,10 +112,12 @@ func (e *Enrolment) Enrol(ctx context.Context, caller Caller, form AddForm) (Enr
 	if err != nil {
 		return Enrolled{}, err
 	}
-	if err = e.service.CheckPeers(contracts.PluginConfig{Settings: request.instance().Settings}); err != nil {
+	err = e.service.CheckPeers(contracts.PluginConfig{Settings: request.instance().Settings})
+	if err != nil {
 		return Enrolled{}, err
 	}
-	if err = e.service.Free(ctx, request.Name); err != nil {
+	err = e.service.Free(ctx, request.Name)
+	if err != nil {
 		return Enrolled{}, err
 	}
 	switch {
@@ -160,7 +163,8 @@ func (e *Enrolment) connect(ctx context.Context, caller Caller, request AddReque
 	if err == nil {
 		err = e.claim(ctx, caller, request)
 	}
-	if err = e.service.RecordAdd(ctx, caller, instance.Name, OutcomeDone, err); err != nil {
+	err = e.service.RecordAdd(ctx, caller, instance.Name, OutcomeDone, err)
+	if err != nil {
 		return Enrolled{}, err
 	}
 	return Enrolled{Instance: instance}, nil

@@ -95,13 +95,11 @@ func (f hostFamily) node() (contracts.FamilyNode, error) {
 
 func (f hostFamily) addRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	outcome, err := addHost(ctx, f.messages, f.cliMessages, f.lang, f.warn, f.layout, f.store, input)
-	if errors.Is(err, context.DeadlineExceeded) {
-		err = wrapHost(f.messages, err, msgProvisionDeadline, map[string]any{limitParam: hostAddLimit.String()})
-	}
+	err = interruptedAdd(f.messages, f.cliMessages, &outcome, err)
 	if err != nil {
-		return cli.Data("", err)
+		return contracts.Result{}, outcome.stop(err, f.cliMessages, f.lang())
 	}
-	return contracts.DataResult(outcome), nil
+	return outcome.result(), nil
 }
 
 func (f hostFamily) listRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {

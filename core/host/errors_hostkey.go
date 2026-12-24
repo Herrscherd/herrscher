@@ -1,9 +1,12 @@
 package host
 
 import (
+	"errors"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -31,6 +34,42 @@ func (e unreachableRefusalError) Notice() contracts.Notice {
 
 func (e fieldRefusalError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeInvalidValue, Args: []contracts.Arg{contracts.Text("Field", e.field), contracts.Text("Value", e.value)}}
+}
+
+type stepFailureError struct {
+	code  contracts.Code
+	args  []contracts.Arg
+	cause error
+}
+
+func (e stepFailureError) Error() string { return e.cause.Error() }
+
+func (e stepFailureError) Unwrap() error { return e.cause }
+
+func (e stepFailureError) Notice() contracts.Notice {
+	return contracts.Notice{Code: e.code, Args: e.args}
+}
+
+func hostStepFailure(code contracts.Code, host string, cause error) stepFailureError {
+	return stepFailureError{code: code, args: []contracts.Arg{contracts.Text("Host", host), contracts.Text("Reason", cause.Error())}, cause: cause}
+}
+
+func hostKeyStrengthFailure(host string, cause error) error {
+	if errors.Is(cause, runner.ErrRSAKeyTooShort) {
+		return stepFailureError{code: contracts.CodeHostKeyWeak, args: []contracts.Arg{contracts.Text("Host", host)}, cause: cause}
+	}
+	return cause
+}
+
+func givenKeyFailure(host, given string, cause error) error {
+	if errors.Is(cause, errHostKeyFormat) {
+		return fieldRefusalError{field: paramHostKey, value: given, cause: cause}
+	}
+	return stepFailureError{code: contracts.CodeHostKeyMismatch, args: []contracts.Arg{contracts.Text("Host", host)}, cause: cause}
+}
+
+func knownHostsStepFailure(path string, cause error) stepFailureError {
+	return stepFailureError{code: contracts.CodeHostKeyStoreFailed, args: []contracts.Arg{contracts.Text("Path", path), contracts.Text("Reason", cause.Error())}, cause: cause}
 }
 
 type hostDetailError struct {

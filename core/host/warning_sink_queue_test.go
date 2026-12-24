@@ -56,11 +56,8 @@ func assertLostSummaryFollowsUnblock(t *testing.T, lang i18n.Language) {
 	messages := newHostMessages()
 	sink := newTestWarningSink(t, messages, writer, func(lost int) string {
 		return newHostMessages().text(lang, msgWarnWarningsDropped, map[string]any{countParam: lost})
-	}, discardLogger())
-	if _, err := sink.Write([]byte("blocked\n")); !errors.Is(err, errWarningLate) {
-		t.Fatalf("write returned %v, want errWarningLate", err)
-	}
-	awaitGatedWrite(t, writer)
+	}, discardLogger(), withWriteBudget(asyncWaitGuard))
+	stallOnBlockedLine(t, sink, writer)
 	fillQueueBehindBlockedWrite(t, sink)
 	const lost = 10
 	writeOverflow(t, sink, lost)
@@ -175,14 +172,11 @@ func (w *slowAfterGateWriter) Write(data []byte) (int, error) {
 func TestWarningSinkFlushUsesTheWholeWindowOnceAStalledWriterMovesAgain(t *testing.T) {
 	gated := newGatedWarnings("blocked")
 	t.Cleanup(gated.open)
-	writer := &slowAfterGateWriter{gatedWarnings: gated, pace: 20 * time.Millisecond}
+	writer := &slowAfterGateWriter{gatedWarnings: gated, pace: 50 * time.Millisecond}
 	messages := newHostMessages()
-	const budget = 200 * time.Millisecond
+	const budget = time.Second
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger(), withWriteBudget(budget))
-	if _, err := sink.Write([]byte("blocked\n")); !errors.Is(err, errWarningLate) {
-		t.Fatalf("write returned %v, want errWarningLate", err)
-	}
-	awaitGatedWrite(t, gated)
+	stallOnBlockedLine(t, sink, gated)
 	const queued = 30
 	for range queued {
 		if _, err := sink.Write([]byte("item\n")); !errors.Is(err, errWarningLate) {

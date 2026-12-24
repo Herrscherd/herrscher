@@ -8740,6 +8740,61 @@
     "other": ", unset"
   },
   {
+    "id": "cli.steps.row",
+    "description": "One row of the step report a multi-step command prints: cli.steps.row",
+    "other": "- {{.Step}}: {{.State}}"
+  },
+  {
+    "id": "cli.steps.stopped",
+    "description": "Last line of the step report, naming the step where the command stopped: cli.steps.stopped",
+    "other": "stopped at step: {{.Step}}"
+  },
+  {
+    "id": "cli.steps.state.done",
+    "description": "State of a step that completed: cli.steps.state.done",
+    "other": "done"
+  },
+  {
+    "id": "cli.steps.state.failed",
+    "description": "State of the step that refused the command: cli.steps.state.failed",
+    "other": "failed"
+  },
+  {
+    "id": "cli.steps.state.skipped",
+    "description": "State of a step the command never reached: cli.steps.state.skipped",
+    "other": "skipped"
+  },
+  {
+    "id": "cli.host.add.step.validate",
+    "description": "Label of the validation step of host add: cli.host.add.step.validate",
+    "other": "validation"
+  },
+  {
+    "id": "cli.host.add.step.reach",
+    "description": "Label of the step that reaches the host over ssh during host add: cli.host.add.step.reach",
+    "other": "reaching the host over ssh"
+  },
+  {
+    "id": "cli.host.add.step.key",
+    "description": "Label of the host key step of host add: cli.host.add.step.key",
+    "other": "host key"
+  },
+  {
+    "id": "cli.host.add.step.known_hosts",
+    "description": "Label of the step that saves the pinned host key to the known_hosts file during host add: cli.host.add.step.known_hosts",
+    "other": "known_hosts file"
+  },
+  {
+    "id": "cli.host.add.step.provision",
+    "description": "Label of the provisioning step of host add: cli.host.add.step.provision",
+    "other": "provisioning"
+  },
+  {
+    "id": "cli.host.add.step.register",
+    "description": "Label of the registration step of host add: cli.host.add.step.register",
+    "other": "registration"
+  },
+  {
     "id": "cli.host.value.absent",
     "description": "Value shown for a host field that is not set: cli.host.value.absent",
     "other": "absent"

@@ -64,7 +64,7 @@ func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
 func TestAnUnlinkedDeviceCannotListMemory(t *testing.T) {
 	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	if _, err := runMemoryAs(t, governedMemoryState(t), authz.Principal{ID: "device:x"}, "list"); !errors.Is(err, authz.ErrCallerUnlinked) {
-		t.Fatalf("an unlinked device listed memory: err = %v, want state.ErrCallerUnlinked", err)
+		t.Fatalf("an unlinked device listed memory: err = %v, want authz.ErrCallerUnlinked", err)
 	}
 }
 

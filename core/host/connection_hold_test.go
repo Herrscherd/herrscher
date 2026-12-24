@@ -38,7 +38,7 @@ func TestARequestWithoutAPersonHoldsNoConnection(t *testing.T) {
 	holder := &countedHolder{}
 	req := BackendRequest{Connection: shareTestConnection, Session: "guest", holder: holder}
 	if _, err := req.connectionHold(t.Context(), contracts.LevelRead); !errors.Is(err, authz.ErrCallerUnlinked) {
-		t.Fatalf("err = %v, want state.ErrCallerUnlinked", err)
+		t.Fatalf("err = %v, want authz.ErrCallerUnlinked", err)
 	}
 	if holder.asked != 0 {
 		t.Fatal("the holder was asked for nobody")

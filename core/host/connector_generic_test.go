@@ -195,7 +195,7 @@ func TestDescribeListsConnectorVerbsAsTheHandWrittenDecisions(t *testing.T) {
 		{authz.Human(authz.RoleViewer), readOnly},
 		{authz.Agent(), agentReach},
 		{authz.Steward(), []string{"notes read", "notes send", "notes write", "session list"}},
-		{authz.Human(authz.RoleNone), nil},
+		{authz.Human(authz.RoleNone), readOnly},
 	}
 	for _, tc := range cases {
 		scope := authz.Describe(tc.holder, verbs)

@@ -12,7 +12,25 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
-type listing []connection.Listed
+type listedRow struct {
+	ID       string     `json:"id"`
+	Type     string     `json:"type"`
+	Owner    string     `json:"owner"`
+	Source   string     `json:"source"`
+	Default  bool       `json:"default"`
+	LastUsed *time.Time `json:"lastUsed,omitempty"`
+	KeyHint  string     `json:"keyHint,omitempty"`
+}
+
+type listing []listedRow
+
+func listingOf(listed []connection.Listed) listing {
+	rows := make(listing, 0, len(listed))
+	for _, one := range listed {
+		rows = append(rows, listedRow(one))
+	}
+	return rows
+}
 
 func (rows listing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	voice := messages.For(lang)
@@ -55,19 +73,40 @@ func (shares shareListing) RenderText(messages *clitext.Messages, lang i18n.Lang
 	return strings.Join(lines, "\n"), nil
 }
 
-type callListing struct {
-	calls connection.Calls
+type callGroup struct {
+	Connection string            `json:"connection"`
+	Calls      []json.RawMessage `json:"calls"`
+	Skipped    int               `json:"skipped"`
+	Truncated  bool              `json:"truncated"`
 }
 
+func groupOf(calls connection.Calls) callGroup {
+	records := make([]json.RawMessage, 0, len(calls.Records))
+	for _, record := range calls.Records {
+		records = append(records, json.RawMessage(record))
+	}
+	return callGroup{Connection: calls.Connection, Calls: records, Skipped: calls.Skipped, Truncated: calls.Truncated}
+}
+
+type callListing callGroup
+
 func (l callListing) MarshalJSON() ([]byte, error) {
-	return json.Marshal(l.calls.Calls)
+	return json.Marshal(l.Calls)
 }
 
 func (l callListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
-	return callsText(messages, lang, l.calls), nil
+	return callsText(messages, lang, callGroup(l)), nil
 }
 
-type groupedCalls []connection.Calls
+type groupedCalls []callGroup
+
+func groupsOf(groups []connection.Calls) groupedCalls {
+	views := make(groupedCalls, 0, len(groups))
+	for _, group := range groups {
+		views = append(views, groupOf(group))
+	}
+	return views
+}
 
 func (groups groupedCalls) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	sections := make([]string, 0, len(groups))
@@ -78,7 +117,7 @@ func (groups groupedCalls) RenderText(messages *clitext.Messages, lang i18n.Lang
 	return strings.Join(sections, "\n\n"), nil
 }
 
-func callsText(messages *clitext.Messages, lang i18n.Language, calls connection.Calls) string {
+func callsText(messages *clitext.Messages, lang i18n.Language, calls callGroup) string {
 	text := callRows(messages, lang, calls)
 	if calls.Skipped == 0 {
 		return text
@@ -86,7 +125,7 @@ func callsText(messages *clitext.Messages, lang i18n.Language, calls connection.
 	return text + "\n" + messages.For(lang).Text(clitext.HostConnectionLogSkipped, clitext.Params{clitext.ParamCount: calls.Skipped})
 }
 
-func callRows(messages *clitext.Messages, lang i18n.Language, calls connection.Calls) string {
+func callRows(messages *clitext.Messages, lang i18n.Language, calls callGroup) string {
 	switch {
 	case calls.Truncated:
 		return messages.For(lang).Text(clitext.HostConnectionLogTruncated, nil)

@@ -31,6 +31,7 @@ type SharingNeeds struct {
 	Rights    *Rights
 	Ledger    ShareLedger
 	Leases    Leases
+	Clock     func() time.Time
 }
 
 // Sharing lets the managers of a connection lend it to other people, and take it back.
@@ -70,7 +71,7 @@ func (s *Sharing) Share(ctx context.Context, connID, person string, level contra
 		Level:      level,
 		Origin:     ShareOriginCommand,
 		GrantedBy:  author,
-		CreatedAt:  time.Now(),
+		CreatedAt:  s.needs.Clock(),
 	}
 	previous, held := s.needs.Ledger.ShareOf(connID, person)
 	if err = s.needs.Ledger.PutShareWhen(share, s.needs.Directory.FoundIDs, actor, permits); err != nil {

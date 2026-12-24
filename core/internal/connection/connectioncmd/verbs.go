@@ -29,7 +29,7 @@ func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Re
 	if input.JSON {
 		listed = c.Registry.WithKeyHints(ctx, listed)
 	}
-	return contracts.DataResult(listing(listed)), nil
+	return contracts.DataResult(listingOf(listed)), nil
 }
 
 func (c commands) log(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -46,16 +46,16 @@ func (c commands) log(ctx context.Context, input contracts.Input) (contracts.Res
 		if readErr != nil {
 			return contracts.Result{}, readErr
 		}
-		return contracts.DataResult(groupedCalls(groups)), nil
+		return contracts.DataResult(groupsOf(groups)), nil
 	}
 	calls, err := c.Log.Of(ctx, connID, limit)
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	if group {
-		return contracts.DataResult(groupedCalls{calls}), nil
+		return contracts.DataResult(groupsOf([]connection.Calls{calls})), nil
 	}
-	return contracts.DataResult(callListing{calls: calls}), nil
+	return contracts.DataResult(callListing(groupOf(calls))), nil
 }
 
 func (c commands) limitOf(input contracts.Input) (int, error) {

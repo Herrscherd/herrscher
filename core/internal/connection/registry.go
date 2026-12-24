@@ -33,6 +33,13 @@ type DeclaredLedger interface {
 	SetDefaultConnection(connID, connectionType string, computed func() (map[string]bool, error)) error
 }
 
+// TokenKeeper keeps the tokens of the declared connections. Forget accepts a connection that has none, and Open gives how to load several tokens at once.
+type TokenKeeper interface {
+	Store(ctx context.Context, connID, token string) error
+	Forget(ctx context.Context, connID string) error
+	Open(ctx context.Context) (TokenLoader, error)
+}
+
 // RegistryNeeds is what a registry is built from. Lock keeps every other process away from the identifiers of the connections until the function it returns is called.
 type RegistryNeeds struct {
 	Messages  *clitext.Messages
@@ -40,7 +47,7 @@ type RegistryNeeds struct {
 	Rights    *Rights
 	Ledger    DeclaredLedger
 	Leases    Leases
-	Tokens    Tokens
+	Tokens    TokenKeeper
 	Lock      func(ctx context.Context) (release func(), err error)
 }
 
@@ -65,13 +72,13 @@ type Declaration struct {
 
 // Listed is a connection with what the daemon remembers about it. KeyHint is empty unless the caller may recognise the key.
 type Listed struct {
-	ID       string     `json:"id"`
-	Type     string     `json:"type"`
-	Owner    string     `json:"owner"`
-	Source   string     `json:"source"`
-	Default  bool       `json:"default"`
-	LastUsed *time.Time `json:"lastUsed,omitempty"`
-	KeyHint  string     `json:"keyHint,omitempty"`
+	ID       string
+	Type     string
+	Owner    string
+	Source   string
+	Default  bool
+	LastUsed *time.Time
+	KeyHint  string
 }
 
 // List returns every connection, without any hint about its key.

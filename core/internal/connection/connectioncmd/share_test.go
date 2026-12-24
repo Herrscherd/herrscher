@@ -37,6 +37,9 @@ func TestShareRecordsTheLevelAndWhoGaveIt(t *testing.T) {
 	if !found || share.Level != contracts.LevelWrite || share.GrantedBy != state.LocalPersonID || share.Origin != connection.ShareOriginCommand {
 		t.Fatalf("share = %+v, found %v, want a write share given by the local person", share, found)
 	}
+	if !share.CreatedAt.Equal(noon()) {
+		t.Fatalf("share created at %v, want the clock of the sharing", share.CreatedAt)
+	}
 	d.mustRun(asOperator(t), verbShare, words(work, bob))
 	if share, _ = d.store.ShareOf(work, bob); share.Level != contracts.LevelRead {
 		t.Fatalf("level without --access = %v, want read", share.Level)

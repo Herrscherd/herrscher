@@ -257,6 +257,62 @@ bit alone makes no version. Read-only is a rule of the code: the library refuses
 plugin skill, but the directories themselves are not protected from another process. Empty
 directories are not kept.
 
+## Activating library skills
+
+A skill of the library loads in a session only when the set of that session activates it. The
+sets live in the state, next to the MCP sets:
+
+- one set per agent, changed with `skill activate <name> --agent <agent>`;
+- one default set, used by every session without an agent and without a parent session, changed
+  with `skill activate <name> --default`.
+
+`skill activate` takes exactly one scope, `--agent` or `--default`. `--off` removes the skill
+from that set instead of adding it. `--when <path>` makes the activation conditional (see below)
+and cannot be combined with `--off`. `--off` on a skill that is already in the set removes it without
+reading the library, so it works even when the skill has since been deleted or cannot be read.
+`skill activate` can only add a skill the caller sees in the library, the same skills `skill show`
+returns. A skill that is private to another person or held by an organisation the caller does not
+belong to gets the same reply as a skill that does not exist, for the local operator too. A skill
+whose record cannot be read gets that reply as well, except for the local operator, who gets the
+cause. A malformed name gets its own refusal.
+When `--off` leaves the set of an agent empty, the reply says that the agent now has its own empty
+set and no longer inherits from its parent session. The empty set stays declared: the command does
+not remove it, so the agent keeps ignoring its parent until a skill is added to it again.
+Only the owner of the installation can run it, and it never runs inside a session.
+
+The set in force for a session follows these rules:
+
+- an agent that declares a set uses that set;
+- an agent that declares no set inherits the active set of its parent session, as MCP servers do;
+- a session without an agent follows its parent session when the state holds that session, as an
+  agent without a set does; a session with no parent, or with a parent the state does not know,
+  uses the default set;
+- when none of these gives a set, no library skill is active in the session.
+
+The sets apply to the backends that the host serves through its own engine: every backend
+without a native loader, such as codex, cursor and antigravity. On those, a library skill that
+is not active for a session is hidden from it, even when a copy with the same name sits in one
+of the skill roots. A backend that loads skills natively (claude) reads its own skill
+directories and receives nothing from the host, so the sets have no effect on it. A skill that
+does not come from the library is not affected by the sets.
+
+The condition of an activation is a relative path inside the session directory, cleaned before
+it is kept, with the wildcards of `path.Match` allowed (`docs/*.md`). The skill is active only
+while something matches the condition in the session directory. A condition that is absolute,
+leaves the directory, contains a NUL byte or is not a valid pattern is refused when it is set.
+It is evaluated on every turn through a root confined to the session directory, so a link
+pointing outside never matches.
+
+The sets and the library are read on every turn, so a change applies from the next turn on.
+When the state or the library directory cannot be read, the set in force stays and a warning is
+logged; when no set has been read yet in the session, the warning says that no activation is in
+force and nothing is hidden. When one record of the library cannot be read, that skill is hidden
+and reported, and the other skills keep working.
+
+The agent and the parent of a session are read from the state for each turn, by the session's
+name. A session that is not in the state gets the default set. Deleting or renaming an agent
+does not touch its set; this is the same as for MCP servers.
+
 ## Checks on write
 
 `skills.Check` reads one skill as a file tree with `SKILL.md` at its root and returns a

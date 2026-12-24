@@ -48,7 +48,7 @@ func loadRecord(root *os.Root, name string) (record, error) {
 		return record{}, fmt.Errorf("%s: %w", name, ErrUnknownSkill)
 	}
 	if err != nil {
-		return record{}, err
+		return record{}, &CorruptError{Skill: name, Err: err}
 	}
 	if info.Mode()&fs.ModeSymlink != 0 {
 		return record{}, &CorruptError{Skill: name, Err: ErrSymlink}
@@ -58,7 +58,7 @@ func loadRecord(root *os.Root, name string) (record, error) {
 		return record{}, fmt.Errorf("%s: %w", name, ErrUnknownSkill)
 	}
 	if err != nil {
-		return record{}, err
+		return record{}, &CorruptError{Skill: name, Err: err}
 	}
 	var rec record
 	if err := json.Unmarshal(payload, &rec); err != nil {

@@ -1,6 +1,7 @@
 package skills
 
 import (
+	"maps"
 	"regexp"
 	"strings"
 
@@ -20,6 +21,16 @@ type Engine struct {
 	byPath map[string]Skill
 	bodies map[string]string
 	budget Budget
+	hidden map[string]bool
+}
+
+// SetHidden names the skills the engine must not offer, and reloads the roots when the set changes. A hidden name loads nowhere, whatever copy of it a root holds.
+func (e *Engine) SetHidden(hidden map[string]bool) {
+	if maps.Equal(e.hidden, hidden) {
+		return
+	}
+	e.hidden = hidden
+	e.load()
 }
 
 // SetBudget sets the token caps on the menu and on the expansions. A zero Budget
@@ -40,6 +51,9 @@ func (e *Engine) load() {
 	e.byPath = make(map[string]Skill, len(found))
 	e.order = e.order[:0]
 	for _, skill := range found {
+		if e.hidden[skill.Name] {
+			continue
+		}
 		e.byName[skill.Name] = skill
 		e.byPath[skill.bodyPath] = skill
 		e.order = append(e.order, skill.Name)

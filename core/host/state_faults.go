@@ -80,6 +80,8 @@ func stateFaults() []stateFault {
 		{state.ErrAbbrevInvalid, clitext.StateFaultAbbrevInvalid},
 		{state.ErrSessionTitle, clitext.StateFaultSessionTitleInvalid},
 		{state.ErrSalonInUse, clitext.StateFaultSalonInUse},
+		{state.ErrNoSkillName, clitext.StateFaultNoSkillName},
+		{state.ErrSkillCondition, clitext.StateFaultSkillCondition},
 		{state.ErrAccountChanged, clitext.HostFaultAccountChanged},
 	}
 }

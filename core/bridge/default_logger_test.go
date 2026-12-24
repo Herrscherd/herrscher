@@ -40,7 +40,7 @@ func TestRunUntilClosedInWithoutLoggerWritesItsWarningsToStderr(t *testing.T) {
 	input := make(chan contracts.Event)
 	close(input)
 	factory := func(string) (contracts.Backend, error) { return failingCloseBackend{}, nil }
-	runErr := RunUntilClosedIn(context.Background(), nil, t.TempDir(), nil, nil, factory, nil, "chan", input, make(chan contracts.Event, 1))
+	runErr := RunUntilClosedIn(context.Background(), nil, t.TempDir(), nil, nil, nil, factory, nil, "chan", input, make(chan contracts.Event, 1))
 
 	os.Stderr = original
 	if err := writer.Close(); err != nil {

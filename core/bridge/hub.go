@@ -105,6 +105,10 @@ func dialHub(ctx context.Context, path string) (*control.Conn, error) {
 	}
 }
 
+func hubSkillSession(opts Options, backend contracts.Backend, cwd string) *skillSession {
+	return newHiddenSkillSession(opts.Log, backend, cwd, opts.SkillsBudget, opts.SkillsHidden)
+}
+
 func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Orchestrator, opts Options) error {
 	opts.Log = orStderr(opts.Log)
 	ctx, endHub := context.WithCancel(parent)
@@ -154,7 +158,7 @@ func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Or
 	if opts.Scope != nil && !opts.ProjectPinned {
 		pin = &scopePin{resolve: opts.Scope, current: opts.LaunchProject, agent: opts.MemoryAgent, orch: orch, allowed: opts.CanPin, governed: opts.Governed}
 	}
-	skill := newSkillSession(opts.Log, backend, cwd, opts.SkillsBudget)
+	skill := hubSkillSession(opts, backend, cwd)
 	runHubTurnsCtl(ctx, events, conn, backend, orch, ctrl,
 		affordances{log: opts.Log, roster: opts.Roster, caps: opts.Capabilities, selfTools: opts.SelfToolsBytes, user: identity.FromDir(ctx, cwd, forgeport.IdentityKey()), outbox: outboundSettings{root: opts.OutboxRoot, session: opts.Channel, maxBytes: opts.OutboundMaxBytes}, approvals: approvals, ledger: newContextLedger(opts.ContextDelta), skillSess: skill, messages: skill.messages, memoryBudget: opts.MemoryBudget, stable: opts.StablePrefix, lastTurn: &turnSizes{}}, pin)
 	if err := parent.Err(); err != nil {

@@ -81,7 +81,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 				t.Helper()
 				return settleByOperator(t, approvals, sessions, "utilise make clean")
 			},
-			want: "l'opérateur a refusé : utilise make clean",
+			want: "session send a été refusé par l'opérateur : utilise make clean",
 		},
 	}
 }

@@ -14589,7 +14589,7 @@
   },
   {
     "id": "cli.approval.denied",
-    "description": "L'opérateur a refusé la demande d'outil sans donner de motif, elle est donc refusée, Request nomme l'outil et son sujet",
+    "description": "L'opérateur a refusé la demande d'outil, elle est donc refusée, Request nomme l'outil et son sujet, et le motif donné par l'opérateur suit s'il y en a un",
     "other": "herrscher : {{.Request}} a été refusé par l'opérateur"
   },
   {
@@ -14626,11 +14626,6 @@
     "id": "cli.approval.request_not_waiting",
     "description": "Une session ou un opérateur a répondu à une demande d'outil qui n'attend plus de réponse, parce qu'elle a déjà reçu une réponse ou que son délai est passé, Request la nomme",
     "other": "herrscher : aucune demande « {{.Request}} » n'attend de réponse : elle a peut-être déjà reçu une réponse, ou le délai est passé"
-  },
-  {
-    "id": "cli.approval.operator_refused",
-    "description": "L'opérateur a refusé une demande d'outil en donnant un motif, que l'agent reçoit, Reason porte ce motif",
-    "other": "herrscher : l'opérateur a refusé"
   },
   {
     "id": "cli.approval.ledger_failed",

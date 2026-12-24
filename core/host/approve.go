@@ -372,7 +372,7 @@ func operatorDenial(reason string) denial {
 	if reason == "" {
 		return denial{key: clitext.ApprovalDenied}
 	}
-	return denial{key: clitext.ApprovalOperatorRefused, cause: localized.CauseError(reason)}
+	return denial{key: clitext.ApprovalDenied, cause: localized.CauseError(reason)}
 }
 
 func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(), denial) {

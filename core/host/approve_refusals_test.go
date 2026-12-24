@@ -49,7 +49,7 @@ func TestAnOperatorRefusalWithAReasonIsSentToTheAgentInFrench(t *testing.T) {
 	if handled, err := answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":deny:utilise make clean"); err != nil || !handled {
 		t.Fatal("the operator's pick was not taken")
 	}
-	expectRefusal(t, awaitAsk(t, out), "herrscher : l'opérateur a refusé : utilise make clean")
+	expectRefusal(t, awaitAsk(t, out), "herrscher : Bash(git push) a été refusé par l'opérateur : utilise make clean")
 }
 
 func TestAPlanModeRefusalIsGivenInFrench(t *testing.T) {

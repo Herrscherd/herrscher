@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -56,7 +57,7 @@ func TestFullHostUnderRefuseProposesAnotherHost(t *testing.T) {
 	full.MaxSessions = 1
 	spare := provisioned("spare")
 	p, st := placerWithHosts(t, full, spare)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", Host: "full"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "full"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := p.ReadyForSession(t.Context(), "full", "demo", "")
@@ -80,7 +81,7 @@ func TestWaitLimitWithAnotherHostOffersIt(t *testing.T) {
 	full.MaxSessions = 1
 	full.WhenFull = state.FullWait
 	p, st := placerWithHosts(t, full, provisioned("spare"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", Host: "full"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "full"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	p.waitLimit, p.pollInterval = 20*time.Millisecond, time.Millisecond
@@ -126,7 +127,7 @@ func TestOfferExclusions(t *testing.T) {
 	allowed.AllProjects, allowed.Projects = false, []string{"app"}
 	p, st := placerWithHosts(t, origin, notAllowed, changed, unprovisioned, full, allowed)
 	for _, busy := range []string{"origin", "full"} {
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy-" + busy, Host: busy}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy-" + busy, Host: busy}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -146,7 +147,7 @@ func TestOffersAreOrderedAndCappedAtThree(t *testing.T) {
 	big.MaxSessions = 9
 	hosts = append(hosts, big, provisioned("nocap"))
 	p, st := placerWithHosts(t, hosts...)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := offeredNames(refusedFor(t, p)), []string{"local", "nocap", "big"}; !slices.Equal(got, want) {
@@ -185,7 +186,7 @@ func TestOfferRefusalKeepsErrorsIs(t *testing.T) {
 	origin := provisioned("origin")
 	origin.MaxSessions = 1
 	p, st := placerWithHosts(t, origin)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	err := refusedFor(t, p)
@@ -211,7 +212,7 @@ func TestCancelledContextDoesNotOffer(t *testing.T) {
 	origin.MaxSessions = 1
 	origin.WhenFull = state.FullWait
 	p, st := placerWithHosts(t, origin, provisioned("spare"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	p.waitLimit, p.pollInterval = time.Hour, time.Millisecond
@@ -231,7 +232,7 @@ func TestOffersBuildWithoutContactingAnyHost(t *testing.T) {
 	spare := provisioned("spare")
 	spare.BinSHA256 = strings.Repeat("b", 64)
 	p, st := placerWithHosts(t, origin, spare)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := offeredNames(refusedFor(t, p)), []string{"local", "spare"}; !slices.Equal(got, want) {
@@ -277,10 +278,10 @@ func TestOffersAreTypedDataForGateways(t *testing.T) {
 	capped.MaxSessions = 3
 	capped.AllProjects, capped.Projects = false, []string{"app"}
 	p, st := placerWithHosts(t, origin, capped)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "other", Host: "capped"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "other", Host: "capped"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := p.ReadyForSession(t.Context(), "origin", "demo", "app")
@@ -311,7 +312,7 @@ func TestOffersKeepOnlyHostsOfTheSameBuild(t *testing.T) {
 	older.Version = "v0"
 	unknown := provisioned("unknown")
 	p, st := placerAtVersion(t, "v1", origin, same, older, unknown)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := offeredNames(refusedFor(t, p)), []string{"local", "same"}; !slices.Equal(got, want) {
@@ -323,7 +324,7 @@ func TestRefusalWithNoOfferSaysSoThroughTheRealPath(t *testing.T) {
 	origin := provisioned("origin")
 	origin.MaxSessions = 1
 	p, st := placerWithHosts(t, origin, provisioned("spare"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", Host: "origin"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := p.ReadyForSession(t.Context(), "origin", "demo", "bad\x1bname")

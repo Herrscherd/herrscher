@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -72,7 +73,7 @@ func waitForQueue(t *testing.T, p hostPlacer, name string, want int) {
 func TestWaitersAreAdmittedInArrivalOrder(t *testing.T) {
 	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv", Bin: "/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait}, "")
 	p.waitLimit, p.pollInterval = 10*time.Second, time.Millisecond
-	if err := p.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "run-a", Host: "build1"}, nil); err != nil {
+	if err := p.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "run-a", Host: "build1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	type outcome struct {

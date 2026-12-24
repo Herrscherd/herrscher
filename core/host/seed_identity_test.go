@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -104,7 +105,7 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 	isolateSeedAgent(t, dir, "reviewer")
 	path := filepath.Join(dir, "state.json")
 	st := state.NewState(path)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", Agent: "reviewer"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel", Agent: "reviewer"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("solo")

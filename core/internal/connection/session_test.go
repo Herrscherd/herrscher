@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const secretToken = "herrscher-sentinel-testbackend-oauth-7c3d"
@@ -25,7 +25,7 @@ func (fx *fixture) lastUsed(t *testing.T, connID string) time.Time {
 
 func TestASessionBoundToAVanishedConnectionIsReported(t *testing.T) {
 	fx := newFixture(t)
-	_, err := fx.Bind(connection.Use{Person: state.LocalPersonID, Vendor: backendfixture.Kind, Connection: "testbackend:gone"}, time.Now())
+	_, err := fx.Bind(connection.Use{Person: authz.LocalPersonID, Vendor: backendfixture.Kind, Connection: "testbackend:gone"}, time.Now())
 	if !errors.Is(err, connection.ErrUnknown) {
 		t.Fatalf("binding to a vanished connection gave %v, want ErrUnknown", err)
 	}
@@ -34,10 +34,10 @@ func TestASessionBoundToAVanishedConnectionIsReported(t *testing.T) {
 func TestResolvingASessionTouchesItsConnectionAtMostOncePerMinute(t *testing.T) {
 	fx := newFixture(t)
 	connID := fx.profile(t, "max-1")
-	fx.attach(t, connID, state.LocalPersonID, true)
+	fx.attach(t, connID, authz.LocalPersonID, true)
 	first := time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)
 	bindAfter := func(elapsed time.Duration) {
-		if _, err := fx.Bind(connection.Use{Person: state.LocalPersonID, Vendor: backendfixture.Kind}, first.Add(elapsed)); err != nil {
+		if _, err := fx.Bind(connection.Use{Person: authz.LocalPersonID, Vendor: backendfixture.Kind}, first.Add(elapsed)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -54,8 +54,8 @@ func TestResolvingASessionTouchesItsConnectionAtMostOncePerMinute(t *testing.T) 
 
 func TestASessionWithNoDefaultOfItsTypeRunsWithoutAConnection(t *testing.T) {
 	fx := newFixture(t)
-	fx.attach(t, fx.profile(t, "max-1"), state.LocalPersonID, true)
-	connID, err := fx.Bind(connection.Use{Person: state.LocalPersonID, Vendor: "otherkind"}, time.Now())
+	fx.attach(t, fx.profile(t, "max-1"), authz.LocalPersonID, true)
+	connID, err := fx.Bind(connection.Use{Person: authz.LocalPersonID, Vendor: "otherkind"}, time.Now())
 	if err != nil || connID != "" {
 		t.Fatalf("bound = %q, %v; want no connection and no error", connID, err)
 	}
@@ -70,14 +70,14 @@ func TestBindingAVendorSessionKeepsTheDefaultOfAConnectorType(t *testing.T) {
 	if err := fx.store.SetDefaultConnection(account, backendfixture.Kind, fx.FoundIDs); err != nil {
 		t.Fatal(err)
 	}
-	if got := fx.bind(t, state.LocalPersonID); got != account {
+	if got := fx.bind(t, authz.LocalPersonID); got != account {
 		t.Fatalf("bound %q, want the default %q", got, account)
 	}
 	live, err := fx.FoundIDs()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fx.store.DefaultConnection(state.LocalPersonID, forgeFamily, live) != hosted {
+	if fx.store.DefaultConnection(authz.LocalPersonID, forgeFamily, live) != hosted {
 		t.Fatal("a vendor session binding must not prune the default mark of a connector")
 	}
 }
@@ -87,14 +87,14 @@ func TestNoSessionBindsAConnectorConnection(t *testing.T) {
 	if err := fx.store.SetDefaultConnection(fx.connector(t, "perso"), forgeFamily, fx.FoundIDs); err != nil {
 		t.Fatal(err)
 	}
-	if got := fx.bind(t, state.LocalPersonID); got != "" {
+	if got := fx.bind(t, authz.LocalPersonID); got != "" {
 		t.Fatalf("bound %q with only a connector default, want none: no session binds a connector connection", got)
 	}
 	declared := fx.declare(t, "work")
 	if err := fx.store.SetDefaultConnection(declared, backendfixture.Kind, fx.FoundIDs); err != nil {
 		t.Fatal(err)
 	}
-	if got := fx.bind(t, state.LocalPersonID); got != declared {
+	if got := fx.bind(t, authz.LocalPersonID); got != declared {
 		t.Fatalf("bound %q, want the default %q: the vendor lookup must still work beside a connector default", got, declared)
 	}
 }

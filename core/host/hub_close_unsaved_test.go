@@ -10,10 +10,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -66,7 +66,7 @@ func keptSessionState(t *testing.T) (string, *state.State) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "kept", ChannelID: "c1", Incarnation: "kept"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "kept", ChannelID: "c1", Incarnation: "kept"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return path, st

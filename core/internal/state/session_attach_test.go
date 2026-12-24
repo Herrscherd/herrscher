@@ -3,11 +3,14 @@ package state
 import (
 	"errors"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func TestAttachSessionProjectRefusesASessionThatAlreadyHasOne(t *testing.T) {
 	st := newTestState(t)
-	for _, p := range []Project{{Name: "lib", Repos: []string{"api"}}, {Name: "shop", Repos: []string{"web"}}} {
+	for _, p := range []projects.Project{{Name: "lib", Repos: []string{"api"}}, {Name: "shop", Repos: []string{"web"}}} {
 		if err := st.AddProject(p); err != nil {
 			t.Fatal(err)
 		}
@@ -15,10 +18,10 @@ func TestAttachSessionProjectRefusesASessionThatAlreadyHasOne(t *testing.T) {
 	if err := st.AddSessionInSlot(Session{Name: "demo", Scratch: true}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.AttachSessionProject("demo", "lib", "api", "/ws/api/demo", "main", Actor{}); err != nil {
+	if _, err := st.AttachSessionProject("demo", "lib", "api", "/ws/api/demo", "main", authz.Actor{}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := st.AttachSessionProject("demo", "shop", "web", "/ws/web/demo", "main", Actor{})
+	_, err := st.AttachSessionProject("demo", "shop", "web", "/ws/web/demo", "main", authz.Actor{})
 	if !errors.Is(err, ErrSessionHasProject) {
 		t.Fatalf("err = %v, want ErrSessionHasProject", err)
 	}

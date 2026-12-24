@@ -5,14 +5,14 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func TestEachProjectRoleLabelsItsOwnKey(t *testing.T) {
-	want := map[state.ProjectRole]clitext.Key{
-		state.ProjectRoleAdmin: clitext.ProjectRoleLabelAdmin,
-		state.ProjectRoleWrite: clitext.ProjectRoleLabelWrite,
-		state.ProjectRoleRead:  clitext.ProjectRoleLabelRead,
+	want := map[projects.Role]clitext.Key{
+		projects.RoleAdmin: clitext.ProjectRoleLabelAdmin,
+		projects.RoleWrite: clitext.ProjectRoleLabelWrite,
+		projects.RoleRead:  clitext.ProjectRoleLabelRead,
 	}
 	for role, key := range want {
 		if got := projectRoleLabelKey(role); got != key {
@@ -23,7 +23,7 @@ func TestEachProjectRoleLabelsItsOwnKey(t *testing.T) {
 
 func TestEveryProjectRoleNamesItselfInBothLanguages(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "category")
-	for _, role := range state.ProjectRoles() {
+	for _, role := range projects.Roles() {
 		key := projectRoleLabelKey(role)
 		if key == "" {
 			t.Errorf("role %q has no label key", role)

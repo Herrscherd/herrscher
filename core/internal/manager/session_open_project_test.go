@@ -109,7 +109,7 @@ func TestSessionOpenProjectRefusesASessionThatAlreadyHasAProject(t *testing.T) {
 
 func TestSessionOpenProjectRefusesAReadOnlyMember(t *testing.T) {
 	h, st := governedShop(t)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Scratch: true}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Scratch: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionOpenProjectRun(asPrincipal("chat:2"), args("name", "alpha", "project", "shop"))
@@ -137,7 +137,7 @@ func TestSessionOpenProjectRefusesAnAgentWhosePersonReadsTheProject(t *testing.T
 
 func TestSessionOpenProjectAnswersAMissingProjectLikeAForbiddenOne(t *testing.T) {
 	h, st := governedShop(t)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Scratch: true}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Scratch: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, forbidden := h.sessionOpenProjectRun(asPrincipal(authz.SessionPrincipal("alpha").ID), args("name", "alpha", "project", "shop"))
@@ -161,7 +161,7 @@ func TestAttachSessionRefusesASessionThatJoinedAProjectMeanwhile(t *testing.T) {
 	if _, err := f.h.sessionOpenProjectRun(localCtx(), args("name", "demo", "project", "lib")); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.h.attachSession("demo", "lib", "api", workspace{path: "/ws/api/other", base: "main"}, state.Actor{})
+	_, err := f.h.attachSession("demo", "lib", "api", workspace{path: "/ws/api/other", base: "main"}, authz.Actor{})
 	if !errors.Is(err, ErrSessionHasProject) {
 		t.Fatalf("err = %v, want ErrSessionHasProject", err)
 	}

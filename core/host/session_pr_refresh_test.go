@@ -11,7 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -112,7 +112,7 @@ func TestPRStatusStillReadsThePullRequestWhenTheStateCannotBeSaved(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}, nil); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err = st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {

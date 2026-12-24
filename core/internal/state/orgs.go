@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
@@ -245,7 +246,7 @@ func (s *State) ConnectionApprovers(connID string) []string {
 		admins = s.Orgs[idx].Admins()
 	}
 	if len(admins) == 0 {
-		return []string{LocalPersonID}
+		return []string{authz.LocalPersonID}
 	}
 	return admins
 }

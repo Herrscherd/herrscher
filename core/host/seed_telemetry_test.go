@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -15,7 +15,7 @@ func TestSeedTurnIsExportedAsASpan(t *testing.T) {
 	backend := func(context.Context, state.Session) (contracts.Backend, error) {
 		return seedBackend{reply: "fait"}, nil
 	}
-	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	runtime := oneShotSeedRuntime{
 		desk:     seedDesk(t),
 		persists: newPersistWrites(),

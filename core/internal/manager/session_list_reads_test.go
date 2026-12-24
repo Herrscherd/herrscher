@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,7 +24,7 @@ func (w countingBranchWT) BranchAt(context.Context, string) (string, error) {
 
 func addListedSession(t *testing.T, st *state.State) {
 	t.Helper()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Worktree: filepath.Join(t.TempDir(), "alpha")}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Worktree: filepath.Join(t.TempDir(), "alpha")}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

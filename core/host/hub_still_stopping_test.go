@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -12,7 +13,7 @@ import (
 func TestStillStoppingStartLeavesTheSessionDownAndTheLifecycleFree(t *testing.T) {
 	h := newTestHub(t)
 	name := "still-stopping-" + newTurnID()
-	sess := state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "only"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "only"}
 	h.startBridge = func(state.Session, time.Duration) error { return supervisor.ErrStillStopping }
 	t.Cleanup(func() { h.goDead(name) })
 

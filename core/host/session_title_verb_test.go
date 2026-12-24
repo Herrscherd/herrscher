@@ -8,12 +8,13 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestSessionSetTitlePersistsAndSurvivesAReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	st := titleStore(t, path, state.Session{Person: state.LocalPersonID, Name: "alpha"})
+	st := titleStore(t, path, state.Session{Person: authz.LocalPersonID, Name: "alpha"})
 	got, err := setSessionTitle(clitext.NewMessages(), st, i18n.English, "alpha", "Refacto auth")
 	if err != nil {
 		t.Fatalf("setSessionTitle: %v", err)
@@ -33,7 +34,7 @@ func TestSessionSetTitlePersistsAndSurvivesAReload(t *testing.T) {
 
 func TestSessionSetTitleEmptyClearsTheTitle(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	st := titleStore(t, path, state.Session{Person: state.LocalPersonID, Name: "alpha", Title: "Refacto auth"})
+	st := titleStore(t, path, state.Session{Person: authz.LocalPersonID, Name: "alpha", Title: "Refacto auth"})
 	got, err := setSessionTitle(clitext.NewMessages(), st, i18n.French, "alpha", "")
 	if err != nil {
 		t.Fatalf("setSessionTitle: %v", err)
@@ -53,7 +54,7 @@ func TestSessionSetTitleEmptyClearsTheTitle(t *testing.T) {
 
 func TestSessionSetTitleRefusesAnInvalidTitleAndKeepsTheOldOne(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	st := titleStore(t, path, state.Session{Person: state.LocalPersonID, Name: "alpha", Title: "Refacto auth"})
+	st := titleStore(t, path, state.Session{Person: authz.LocalPersonID, Name: "alpha", Title: "Refacto auth"})
 	_, err := setSessionTitle(clitext.NewMessages(), st, i18n.English, "alpha", "two\nlines")
 	if !errors.Is(err, state.ErrSessionTitle) {
 		t.Fatalf("setSessionTitle(newline) = %v, want state.ErrSessionTitle", err)
@@ -78,7 +79,7 @@ func TestSessionSetTitleRefusesAnUnknownSession(t *testing.T) {
 
 func TestSessionSetTitleVerbRunsThroughTheCommand(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	st := titleStore(t, path, state.Session{Person: state.LocalPersonID, Name: "alpha"})
+	st := titleStore(t, path, state.Session{Person: authz.LocalPersonID, Name: "alpha"})
 	reg := sessionLeafRegistry(t, sessionTitleLeaf(testLeafNames(t), clitext.NewMessages(), st, fixedLanguage(i18n.English)))
 	runSessionLeaf(t, reg, "set-title", contracts.Input{Args: map[string]string{paramName: "alpha", paramTitle: "Refacto auth"}})
 	reloaded, err := state.LoadState(path)

@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -573,10 +574,10 @@ func TestSessionInfosCarryTheResolvedWindowPerVendor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "otherkindA", ChannelID: "c1", Vendor: "otherkind"}, nil); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "otherkindA", ChannelID: "c1", Vendor: "otherkind"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "banyanA", ChannelID: "c2", Vendor: backendfixture.Kind}, nil); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "banyanA", ChannelID: "c2", Vendor: backendfixture.Kind}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	policy := compactPolicy(50)
@@ -609,7 +610,7 @@ func TestSessionInfosUseTheResolvedModelWindow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "banyanLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "banyan-long"}, nil); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "banyanLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "banyan-long"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	terms := func(session state.Session) modelcatalog.Terms {

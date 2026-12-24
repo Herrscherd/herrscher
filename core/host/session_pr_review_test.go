@@ -11,7 +11,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -75,7 +74,7 @@ func reviewPRs(t *testing.T, st *state.State, client contracts.Forge, coord cont
 
 func addReviewerSession(t *testing.T, st *state.State) {
 	t.Helper()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: reviewerSession, ChannelID: "c"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: reviewerSession, ChannelID: "c"}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

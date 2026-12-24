@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 // Author is the person who wrote a version; the zero value is refused wherever a version is written.
@@ -105,16 +105,16 @@ func (o Owner) ID() string {
 }
 
 // Visibility returns who can see a skill of this owner.
-func (o Owner) Visibility() state.Visibility {
+func (o Owner) Visibility() projects.Visibility {
 	switch o.kind {
 	case OwnerProject:
-		return state.VisibilityProject
+		return projects.VisibilityProject
 	case OwnerOrg:
-		return state.VisibilityOrg
+		return projects.VisibilityOrg
 	case OwnerPerson:
-		return state.VisibilityPrivate
+		return projects.VisibilityPrivate
 	}
-	return state.VisibilityPrivate
+	return projects.VisibilityPrivate
 }
 
 type ownerJSON struct {

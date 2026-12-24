@@ -10,8 +10,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func withAccess(input contracts.Input, level string) contracts.Input {
@@ -34,7 +34,7 @@ func TestShareRecordsTheLevelAndWhoGaveIt(t *testing.T) {
 	d := newDesk(t, work)
 	d.mustRun(asOperator(t), verbShare, withAccess(words(work, ana), contracts.LevelWrite.String()))
 	share, found := d.store.ShareOf(work, ana)
-	if !found || share.Level != contracts.LevelWrite || share.GrantedBy != state.LocalPersonID || share.Origin != connection.ShareOriginCommand {
+	if !found || share.Level != contracts.LevelWrite || share.GrantedBy != authz.LocalPersonID || share.Origin != connection.ShareOriginCommand {
 		t.Fatalf("share = %+v, found %v, want a write share given by the local person", share, found)
 	}
 	if !share.CreatedAt.Equal(noon()) {
@@ -97,13 +97,13 @@ func TestARefusalSpeaksTheLanguageOfTheCaller(t *testing.T) {
 func TestChangingTheLevelOfAShareEndsTheLeasesItGave(t *testing.T) {
 	d := newDesk(t, work)
 	d.lendToAna(work, contracts.LevelSend, connection.ShareOriginCommand)
-	d.leases.running = []lease{{connection: work, session: "s-ana", person: ana}, {connection: work, session: "s-local", person: state.LocalPersonID}}
+	d.leases.running = []lease{{connection: work, session: "s-ana", person: ana}, {connection: work, session: "s-local", person: authz.LocalPersonID}}
 	d.mustRun(asOperator(t), verbShare, withAccess(words(work, ana), contracts.LevelSend.String()))
 	if len(d.leases.running) != 2 {
 		t.Fatalf("leases = %+v, want both kept when the level stays", d.leases.running)
 	}
 	d.mustRun(asOperator(t), verbShare, withAccess(words(work, ana), contracts.LevelRead.String()))
-	if len(d.leases.running) != 1 || d.leases.running[0].person != state.LocalPersonID {
+	if len(d.leases.running) != 1 || d.leases.running[0].person != authz.LocalPersonID {
 		t.Fatalf("leases = %+v, want those of ana ended", d.leases.running)
 	}
 }
@@ -111,14 +111,14 @@ func TestChangingTheLevelOfAShareEndsTheLeasesItGave(t *testing.T) {
 func TestUnshareRemovesTheShareAndEndsItsLeases(t *testing.T) {
 	d := newDesk(t, work)
 	d.lendToAna(work, contracts.LevelRead, connection.ShareOriginCommand)
-	d.leases.running = []lease{{connection: work, session: "s-ana", person: ana}, {connection: work, session: "s-local", person: state.LocalPersonID}}
+	d.leases.running = []lease{{connection: work, session: "s-ana", person: ana}, {connection: work, session: "s-local", person: authz.LocalPersonID}}
 	_, err := d.run(asPerson(t, bob), verbUnshare, words(work, ana))
 	requireAccessRefused(t, err, connection.ErrRight)
 	d.mustRun(asOperator(t), verbUnshare, words(work, ana))
 	if _, found := d.store.ShareOf(work, ana); found {
 		t.Fatal("share still present after unshare")
 	}
-	if len(d.leases.running) != 1 || d.leases.running[0].person != state.LocalPersonID {
+	if len(d.leases.running) != 1 || d.leases.running[0].person != authz.LocalPersonID {
 		t.Fatalf("leases = %+v, want only those of ana ended", d.leases.running)
 	}
 }
@@ -197,7 +197,7 @@ func TestRevokeNeedsTheManageRightOnTheConnection(t *testing.T) {
 func TestRevokeOfASessionIsAllowedToItsPerson(t *testing.T) {
 	d := newDesk(t, work)
 	d.session("s-ana", ana, "")
-	d.session("s-local", state.LocalPersonID, "")
+	d.session("s-local", authz.LocalPersonID, "")
 	d.leases.running = []lease{{connection: work, session: "s-ana"}, {connection: work, session: "s-local"}}
 	d.mustRun(asPerson(t, ana), verbRevoke, args(paramSession, "s-ana"))
 	_, err := d.run(asPerson(t, ana), verbRevoke, args(paramSession, "s-local"))

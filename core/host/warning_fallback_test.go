@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -61,5 +61,5 @@ func emitNilWarnings() {
 	report(approvaldesk.Trouble{Problem: approvaldesk.RuleNotKept, Err: errors.New("probe-warnf")})
 	report(approvaldesk.Trouble{Problem: approvaldesk.WaitShortened, Wait: approval.HookWait, Bound: HookAnswerWait()})
 	serveHealth(ctx, "bad addr", health.NewHealth(time.Now()), messages, fixedLanguageSource(i18n.English), nil)
-	consolidateOneShot(ctx, &consolidateSpy{err: consolidated}, newSeedGate(messages, "nil-writer", nil, fixedLanguageSource(i18n.English)), state.Session{Person: state.LocalPersonID, Name: "nil-writer"}, messages, nil, fixedLanguageSource(i18n.English))
+	consolidateOneShot(ctx, &consolidateSpy{err: consolidated}, newSeedGate(messages, "nil-writer", nil, fixedLanguageSource(i18n.English)), state.Session{Person: authz.LocalPersonID, Name: "nil-writer"}, messages, nil, fixedLanguageSource(i18n.English))
 }

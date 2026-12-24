@@ -4,11 +4,12 @@ import (
 	"context"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestALateTurnEndOnTheOldAccountDoesNotRewriteTheCarriedToken(t *testing.T) {
-	h, st := newMarkHub(t, t.TempDir(), state.Session{Person: state.LocalPersonID, Name: "main", Vendor: "banyan", Account: "perso", ResumeToken: "old"})
+	h, st := newMarkHub(t, t.TempDir(), state.Session{Person: authz.LocalPersonID, Name: "main", Vendor: "banyan", Account: "perso", ResumeToken: "old"})
 	origin, _ := st.FindSession("main")
 	sink := h.liveSink(context.Background(), origin)
 	if _, err := st.SetAccountCarried("main", state.AccountRecordOf(origin), "pro", "carried"); err != nil {
@@ -24,7 +25,7 @@ func TestALateTurnEndOnTheOldAccountDoesNotRewriteTheCarriedToken(t *testing.T) 
 }
 
 func TestALateTurnEndOnTheSameRunStillKeepsItsToken(t *testing.T) {
-	h, st := newMarkHub(t, t.TempDir(), state.Session{Person: state.LocalPersonID, Name: "main", Vendor: "banyan", Account: "perso", ResumeToken: "old"})
+	h, st := newMarkHub(t, t.TempDir(), state.Session{Person: authz.LocalPersonID, Name: "main", Vendor: "banyan", Account: "perso", ResumeToken: "old"})
 	origin, _ := st.FindSession("main")
 	sink := h.liveSink(context.Background(), origin)
 

@@ -8,8 +8,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/ciloop"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -88,7 +88,7 @@ type ciHarness struct {
 
 func newCIHarness(t *testing.T) *ciHarness {
 	t.Helper()
-	return newCIHarnessOn(t, prStateWith(t, state.Session{Person: state.LocalPersonID, Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}))
+	return newCIHarnessOn(t, prStateWith(t, state.Session{Person: authz.LocalPersonID, Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}))
 }
 
 func newCIHarnessOn(t *testing.T, st *state.State) *ciHarness {

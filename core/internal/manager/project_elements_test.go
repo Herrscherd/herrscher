@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -20,10 +22,10 @@ func governedShopWithRepos(t *testing.T) (*Handler, *state.State) {
 			t.Fatal(err)
 		}
 	}
-	if err := st.AddProjectMember("shop", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "sam", projects.RoleAdmin, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("shop", "lea", state.ProjectRoleRead, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "lea", projects.RoleRead, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	return h, st
@@ -54,14 +56,14 @@ func TestAPrivateRepositoryIsHiddenFromAReadOnlyMember(t *testing.T) {
 func TestOnlyTheAdminChangesAnElementVisibility(t *testing.T) {
 	h, _ := governedShopWithRepos(t)
 	_, err := h.projectElementRun(asPrincipal("chat:2"), args("project", "shop", "kind", "repo", "ref", "api", "visibility", "private"))
-	if !errors.Is(err, state.ErrProjectRole) {
+	if !errors.Is(err, projects.ErrRole) {
 		t.Fatalf("a read-only member changed an element: got %v", err)
 	}
 }
 
 func TestAPublicLinkReplyCarriesTheToken(t *testing.T) {
 	h, st := governedShopWithRepos(t)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	res, err := h.projectElementRun(asPrincipal("chat:1"), args("project", "shop", "kind", "session", "ref", "lead", "visibility", "public"))
@@ -72,7 +74,7 @@ func TestAPublicLinkReplyCarriesTheToken(t *testing.T) {
 	if !strings.Contains(text, "lnk_") {
 		t.Fatalf("reply %q carries no link token", text)
 	}
-	if st.ProjectElementVisibility("shop", state.ElementSession, "lead") != state.VisibilityPublic {
+	if st.ProjectElementVisibility("shop", projects.ElementSession, "lead") != projects.VisibilityPublic {
 		t.Fatal("the public visibility was not recorded")
 	}
 }
@@ -88,7 +90,7 @@ func TestAnElementOfAnUnknownRepositoryIsRefused(t *testing.T) {
 func TestAnElementRefThatTheProjectDoesNotHoldIsRefused(t *testing.T) {
 	h, _ := governedShopWithRepos(t)
 	_, err := h.projectElementRun(asPrincipal("chat:1"), args("project", "shop", "kind", "session", "ref", "ghost", "visibility", "public"))
-	if !errors.Is(err, state.ErrElementUnknown) {
+	if !errors.Is(err, projects.ErrElementUnknown) {
 		t.Fatalf("err = %v, want ErrElementUnknown", err)
 	}
 }

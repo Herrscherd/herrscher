@@ -207,7 +207,7 @@ func TestCreateCoordinatedFromAnUnlinkedIdentityDropsTheCoordinatedModel(t *test
 }
 
 func TestSendAdmitsAnUnlinkedIdentityOnALocalSession(t *testing.T) {
-	st := authzState(t, []state.Session{{Name: "support", Person: state.LocalPersonID}}, nil)
+	st := authzState(t, []state.Session{{Name: "support", Person: authz.LocalPersonID}}, nil)
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "support", contracts.Inbound{Text: "bonjour"})
 	if !errors.Is(err, contracts.ErrNoSession) {

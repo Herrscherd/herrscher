@@ -7,7 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func TestProjectArgumentHintsReachTheCallerInFrench(t *testing.T) {
@@ -16,7 +16,7 @@ func TestProjectArgumentHintsReachTheCallerInFrench(t *testing.T) {
 	h.lang = i18n.French
 	h.langMu.Unlock()
 
-	wantRole, err := h.messages.Text(i18n.French, clitext.ProjectHintRole, allowedParams(state.ProjectRoles()))
+	wantRole, err := h.messages.Text(i18n.French, clitext.ProjectHintRole, allowedParams(projects.Roles()))
 	if err != nil {
 		t.Fatal(err)
 	}

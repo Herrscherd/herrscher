@@ -35,7 +35,7 @@ func newMCPRegistry(agents mcpAgents, sessions mcpSessions, keeper *mcpregistry.
 		Agents:      agents,
 		Sessions:    sessions,
 		Tracked:     agent.IsTrackedFile,
-		LocalPerson: state.LocalPersonID,
+		LocalPerson: authz.LocalPersonID,
 	})
 }
 

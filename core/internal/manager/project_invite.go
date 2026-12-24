@@ -6,11 +6,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 const projectInviteTTL = 24 * time.Hour
@@ -57,7 +56,7 @@ type projectInviteView struct {
 	Token   string   `json:"token"`
 }
 
-func (h *Handler) projectInviteReply(project state.Project, role state.ProjectRole, expires time.Time, token, text string) (contracts.Result, error) {
+func (h *Handler) projectInviteReply(project projects.Project, role projects.Role, expires time.Time, token, text string) (contracts.Result, error) {
 	repos := project.Repos
 	if repos == nil {
 		repos = []string{}
@@ -92,7 +91,7 @@ func (h *Handler) projectJoinRun(ctx context.Context, input contracts.Input) (co
 		return contracts.Result{}, &InvalidValueError{Field: "token", Value: "", Hint: h.text(clitext.ProjectHintToken, nil)}
 	}
 	var name string
-	var role state.ProjectRole
+	var role projects.Role
 	joiner, err := h.actorOfCaller(ctx)
 	if err != nil {
 		return contracts.Result{}, h.projectFault("", err)

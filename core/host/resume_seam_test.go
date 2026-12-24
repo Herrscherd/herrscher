@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -24,7 +25,7 @@ func TestHubScrollbackAndResume(t *testing.T) {
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "seam", ChannelID: "c", Type: "text", Archived: true, ResumeToken: "tok", Vendor: "banyan", Project: "alpha"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "seam", ChannelID: "c", Type: "text", Archived: true, ResumeToken: "tok", Vendor: "banyan", Project: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	p := state.TranscriptPath(partDir, "seam")

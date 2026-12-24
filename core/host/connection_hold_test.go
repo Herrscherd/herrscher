@@ -7,11 +7,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
@@ -38,8 +37,8 @@ func TestABuildResolvesItsConnectionHoldOnce(t *testing.T) {
 func TestARequestWithoutAPersonHoldsNoConnection(t *testing.T) {
 	holder := &countedHolder{}
 	req := BackendRequest{Connection: shareTestConnection, Session: "guest", holder: holder}
-	if _, err := req.connectionHold(t.Context(), contracts.LevelRead); !errors.Is(err, state.ErrCallerUnlinked) {
-		t.Fatalf("err = %v, want state.ErrCallerUnlinked", err)
+	if _, err := req.connectionHold(t.Context(), contracts.LevelRead); !errors.Is(err, authz.ErrCallerUnlinked) {
+		t.Fatalf("err = %v, want authz.ErrCallerUnlinked", err)
 	}
 	if holder.asked != 0 {
 		t.Fatal("the holder was asked for nobody")

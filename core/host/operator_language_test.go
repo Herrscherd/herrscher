@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -180,7 +181,7 @@ func TestOperatorCommandReplyFollowsALiveLanguageChange(t *testing.T) {
 func TestSessionCommandReplyFollowsTheOperatorUnlessItsLanguageIsRecorded(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"s1", "s2"} {
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name}, nil); err != nil {
 			t.Fatalf("AddSession %s: %v", name, err)
 		}
 	}
@@ -228,7 +229,7 @@ func decodeMalformedCompactFrame(t *testing.T, d *sessionDriver) {
 
 func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.English)
@@ -254,7 +255,7 @@ func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 
 func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.English)
@@ -309,7 +310,7 @@ func TestTypedNilErrorParamRendersAsNil(t *testing.T) {
 func TestClosedHubReconcileOpensNoSessionQuietly(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"alpha", "beta"} {
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: name}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: name}, nil); err != nil {
 			t.Fatalf("AddSession: %v", err)
 		}
 	}
@@ -333,7 +334,7 @@ func TestClosedHubReconcileOpensNoSessionQuietly(t *testing.T) {
 
 func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "revue", Incarnation: "incarnation", Language: "en"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "revue", Incarnation: "incarnation", Language: "en"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	live := newOperatorLanguage(i18n.French)

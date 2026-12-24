@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -13,7 +14,7 @@ import (
 func TestRefusalSettledBeforeItsRetryStartsTheBridgeAtOnce(t *testing.T) {
 	h := newTestHub(t)
 	name := "settled-before-retry-" + newTurnID()
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := h.st.FindSession(name)
@@ -47,7 +48,7 @@ func TestRefusalSettledBeforeItsRetryStartsTheBridgeAtOnce(t *testing.T) {
 func TestRefusalWithNoStopInProgressIsNotRetriedInALoop(t *testing.T) {
 	h := newTestHub(t)
 	name := "refused-no-stop-" + newTurnID()
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := h.st.FindSession(name)

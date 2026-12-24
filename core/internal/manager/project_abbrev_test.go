@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func TestProjectAbbrevIsSetShownAndCleared(t *testing.T) {
@@ -70,7 +70,7 @@ func TestProjectAbbrevRefusesMalformedValues(t *testing.T) {
 
 func TestProjectAbbrevParseKeepsOneToThreeASCIILettersInUppercase(t *testing.T) {
 	for good, want := range map[string]string{"K": "K", "km": "KM", "KmD": "KMD"} {
-		abbrev, err := state.ParseAbbrev(good)
+		abbrev, err := projects.ParseAbbrev(good)
 		if err != nil || abbrev.String() != want {
 			t.Fatalf("ParseAbbrev(%q) = %q, %v, want %q", good, abbrev.String(), err, want)
 		}
@@ -84,16 +84,16 @@ func TestAReadOnlyMemberCannotSetOrClearTheAbbreviation(t *testing.T) {
 	}
 
 	_, err := h.projectAbbrevSetRun(asPrincipal("chat:2"), args("project", "shop", "abbrev", "XX"))
-	if !errors.Is(err, state.ErrProjectRole) {
-		t.Fatalf("a read-only member sets the abbreviation: got %v, want ErrProjectRole", err)
+	if !errors.Is(err, projects.ErrRole) {
+		t.Fatalf("a read-only member sets the abbreviation: got %v, want ErrRole", err)
 	}
 	_, err = h.projectAbbrevSetRun(asPrincipal("chat:2"), args("project", "shop", "abbrev", "not valid"))
-	if !errors.Is(err, state.ErrProjectRole) {
+	if !errors.Is(err, projects.ErrRole) {
 		t.Fatalf("a read-only member with a malformed value: got %v, want the role refusal first", err)
 	}
 	_, err = h.projectAbbrevClearRun(asPrincipal("chat:2"), args("project", "shop"))
-	if !errors.Is(err, state.ErrProjectRole) {
-		t.Fatalf("a read-only member clears the abbreviation: got %v, want ErrProjectRole", err)
+	if !errors.Is(err, projects.ErrRole) {
+		t.Fatalf("a read-only member clears the abbreviation: got %v, want ErrRole", err)
 	}
 	if got := mustProject(t, st, "shop").Abbrev.String(); got != "SH" {
 		t.Fatalf("abbrev = %q after the refusals, want SH", got)

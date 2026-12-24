@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -20,7 +21,7 @@ func TestAttachOneShotTapsRecordsTheUsageOfTheSeed(t *testing.T) {
 	}}
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
 
-	attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-a"}, runtime)
+	attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 7, Out: 3, Cost: 0.02}})
 
 	if owner != "seed-a" || len(recorded) != 1 || recorded[0].In != 7 {

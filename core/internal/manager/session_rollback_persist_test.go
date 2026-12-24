@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
 )
@@ -13,7 +14,7 @@ import (
 func TestARollbackThatCannotPersistIsReported(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.json")
 	st := state.NewState(path)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "beta", ChannelID: "42", Type: "text", Vendor: "banyan"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "beta", ChannelID: "42", Type: "text", Vendor: "banyan"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.SetBackendTarget("beta", "cedar", "", ""); err != nil {

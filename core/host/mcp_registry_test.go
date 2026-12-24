@@ -189,7 +189,7 @@ func TestAnMCPChangeThatCouldNotBePutBackSaysSoInTheOperatorsLanguage(t *testing
 
 func TestTheMCPRegistryKnowsTheSessionsTheirOwnersAndTheirTokens(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSessionInSlot(state.Session{Name: "lead", ChannelID: "c1", Person: state.LocalPersonID}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Name: "lead", ChannelID: "c1", Person: authz.LocalPersonID}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sessions := mcpSessions{messages: clitext.NewMessages(), lang: testLanguage(), store: store, table: newSessionTable(clitext.NewMessages(), nil, nil)}
@@ -200,7 +200,7 @@ func TestTheMCPRegistryKnowsTheSessionsTheirOwnersAndTheirTokens(t *testing.T) {
 	if !typed || missing.Kind != kindSession || missing.Name != "ghost" {
 		t.Fatalf("unknown session refusal = %v, want the session ghost", missing)
 	}
-	if person, found := sessions.Person("lead"); !found || person != state.LocalPersonID {
+	if person, found := sessions.Person("lead"); !found || person != authz.LocalPersonID {
 		t.Fatalf("person of lead = %q, %v, want the local person", person, found)
 	}
 	if _, found := sessions.Person("ghost"); found {
@@ -217,9 +217,9 @@ func TestTheMCPRegistryKnowsTheSessionsTheirOwnersAndTheirTokens(t *testing.T) {
 
 func TestASignInWakesOnlyTheTurnsOfItsOwner(t *testing.T) {
 	sessions := mcpSessions{table: newSessionTable(clitext.NewMessages(), nil, nil)}
-	mine := sessions.table.signIns.watch(state.LocalPersonID)
+	mine := sessions.table.signIns.watch(authz.LocalPersonID)
 	theirs := sessions.table.signIns.watch("sam")
-	sessions.SignedIn(state.LocalPersonID)
+	sessions.SignedIn(authz.LocalPersonID)
 	select {
 	case <-mine:
 	default:

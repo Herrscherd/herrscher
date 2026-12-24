@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -144,9 +145,9 @@ func backstageState(t *testing.T) (*state.State, string) {
 			t.Fatal(err)
 		}
 	}
-	mustAdd(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1"}}})
-	mustAdd(state.Session{Person: state.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"})
-	mustAdd(state.Session{Person: state.LocalPersonID, Name: "w3", ChannelID: "c-w3", Parent: "lead"})
+	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1"}}})
+	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"})
+	mustAdd(state.Session{Person: authz.LocalPersonID, Name: "w3", ChannelID: "c-w3", Parent: "lead"})
 	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:02:00Z", Role: "user", Text: "rapport w1", From: "w1", Genre: state.GenreCompteRendu})
 	appendBackstage(t, st, partDir, "lead", state.TranscriptEntry{Ts: "2026-01-01T10:03:00Z", Role: "user", Text: "question libre"})
 	appendBackstage(t, st, partDir, "w1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w1", From: "lead", Genre: state.GenreConsigne})
@@ -267,10 +268,10 @@ func exchangesOfOneSubagent(t *testing.T, exchanges int) (*state.State, string) 
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	for idx := range exchanges {
@@ -285,7 +286,7 @@ func TestBackstageLeavesOutTheArchiveOfASubagentOfAnotherPerson(t *testing.T) {
 		person string
 		listed bool
 	}{
-		{name: "the parent's person", person: state.LocalPersonID, listed: true},
+		{name: "the parent's person", person: authz.LocalPersonID, listed: true},
 		{name: "no person", person: "", listed: true},
 		{name: "another person", person: "other-person", listed: false},
 	} {
@@ -314,7 +315,7 @@ func closedSubagentOfPerson(t *testing.T, person string) (*state.State, string) 
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1", Person: person}}}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1", Person: person}}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	appendBackstage(t, st, partDir, "w2.closed-1", state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: "brief w2", From: "lead", Genre: state.GenreConsigne})

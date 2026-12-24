@@ -5,11 +5,10 @@ import (
 	"fmt"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -45,7 +44,7 @@ func (req BackendRequest) connectionHold(ctx context.Context, level contracts.Le
 
 func (req BackendRequest) resolveHold(ctx context.Context, level contracts.Level) (connection.Hold, error) {
 	if req.Person == "" {
-		return connection.Hold{}, fmt.Errorf("%w: %q", state.ErrCallerUnlinked, req.Connection)
+		return connection.Hold{}, fmt.Errorf("%w: %q", authz.ErrCallerUnlinked, req.Connection)
 	}
 	hold, err := req.holder.Hold(ctx, req.Connection, req.Person, level)
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -18,7 +19,7 @@ func TestARefusedCloseLeavesTheSessionAnswering(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	wt.removeErr = errors.New("uncommitted changes")
@@ -39,7 +40,7 @@ func TestAForcedCloseStillRemovesEverything(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	wt.removeErr = errors.New("uncommitted changes")
@@ -88,7 +89,7 @@ func refusedDirtyClose(t *testing.T) error {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/ws/.herrscher-sessions/inst/dirty"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "dirty", ChannelID: "42", Type: "text", Worktree: "/ws/.herrscher-sessions/inst/dirty"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	wt.removeErr = errors.New("uncommitted changes")

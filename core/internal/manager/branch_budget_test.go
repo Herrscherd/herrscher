@@ -9,6 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -27,7 +28,7 @@ func TestSessionListJSONGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 		h.wt = hangingWT{wt}
 		for i := range 4 {
 			name := fmt.Sprintf("s%d", i)
-			if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Worktree: filepath.Join(t.TempDir(), name)}, nil); err != nil {
+			if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Worktree: filepath.Join(t.TempDir(), name)}, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

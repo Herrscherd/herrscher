@@ -11,7 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func TestProjectVerbHintsReachTheCallerInFrench(t *testing.T) {
@@ -47,7 +47,7 @@ func TestAProjectConnectionAlreadyListedIsWrittenInFrench(t *testing.T) {
 	h.lang = i18n.French
 	h.langMu.Unlock()
 
-	err := h.projectFault("shop", fmt.Errorf("%w: %q in %q", state.ErrProjectConnectionListed, "c1", "shop"))
+	err := h.projectFault("shop", fmt.Errorf("%w: %q in %q", projects.ErrConnectionListed, "c1", "shop"))
 	want, textErr := h.messages.Text(i18n.French, clitext.ProjectConnectionListed, nil)
 	if textErr != nil {
 		t.Fatal(textErr)
@@ -85,7 +85,7 @@ func TestProjectRepoAddMessagesAreWrittenInFrench(t *testing.T) {
 	}
 	_, listedErr := h.projectRepoAddRun(localCtx(), args("project", "shop", "repo", "api"))
 	localized, ok := errors.AsType[failureError](listedErr)
-	if !ok || localized.Text() != want || !errors.Is(listedErr, state.ErrRepoListed) {
+	if !ok || localized.Text() != want || !errors.Is(listedErr, projects.ErrRepoListed) {
 		t.Fatalf("repo already listed = %v, want the French text %q", listedErr, want)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -18,7 +19,7 @@ func TestARenameWhoseSaveFailsKeepsTheSessionRenamedAndItsEntry(t *testing.T) {
 		}
 		return os.WriteFile(name, data, perm)
 	})
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	drift := bindSelfToolsDrift(store)

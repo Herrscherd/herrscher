@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -78,7 +79,7 @@ func TestAgentSetFallbackTakesAModelAndOffClearsIt(t *testing.T) {
 func TestAgentDeleteWarnsAboutSessionsThatKeepItsName(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
 	createRin(t, h)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "work", Agent: "rin"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "work", Agent: "rin"}, nil); err != nil {
 		t.Fatalf("add session: %v", err)
 	}
 	res, err := h.agentDeleteRun(context.Background(), args("name", "rin"))

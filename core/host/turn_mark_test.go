@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
 )
@@ -25,8 +26,8 @@ func newMarkHub(t *testing.T, partDir string, sess state.Session) (*hub, *state.
 
 func TestAnnounceInterruptedTurnAppendsNoticeAndClearsMark(t *testing.T) {
 	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
-	h.announceInterruptedTurn(state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 
 	entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10)
 	if len(entries) != 1 || entries[0].Role != "notice" || entries[0].Kind != "turn_interrupted" || entries[0].Text != "" {
@@ -39,8 +40,8 @@ func TestAnnounceInterruptedTurnAppendsNoticeAndClearsMark(t *testing.T) {
 
 func TestAnnounceInterruptedTurnWithoutMarkWritesNothing(t *testing.T) {
 	partDir := t.TempDir()
-	h, _ := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main"})
-	h.announceInterruptedTurn(state.Session{Person: state.LocalPersonID, Name: "main"})
+	h, _ := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
+	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main"})
 
 	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 0 {
 		t.Fatalf("transcript = %+v, want nothing without a mark", entries)
@@ -52,8 +53,8 @@ func TestAnnounceInterruptedTurnKeepsMarkWhenTranscriptFails(t *testing.T) {
 	if err := os.WriteFile(blocked, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h, st := newMarkHub(t, blocked, state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
-	h.announceInterruptedTurn(state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h, st := newMarkHub(t, blocked, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 
 	if got, _ := st.FindSession("main"); got.InterruptedTurn != "turn-1" {
 		t.Fatalf("mark = %q after a failed announce, want kept for the next start", got.InterruptedTurn)
@@ -63,7 +64,7 @@ func TestAnnounceInterruptedTurnKeepsMarkWhenTranscriptFails(t *testing.T) {
 func TestRestartWithResumeDoesNotAnnounceTheMarkOfTheOldConversation(t *testing.T) {
 	name := "restore-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ResumeToken: "old", InterruptedTurn: "turn-1", Incarnation: "incarnation"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ResumeToken: "old", InterruptedTurn: "turn-1", Incarnation: "incarnation"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
@@ -112,7 +113,7 @@ func hubWarningInto(t *testing.T, st *state.State, partDir string, warnings *loc
 
 func TestKeepResumeTokenWarnsOnceWhenItCannotPersist(t *testing.T) {
 	warnings := &lockedBuffer{}
-	st := stateFailingAfter(t, state.Session{Person: state.LocalPersonID, Name: "main"})
+	st := stateFailingAfter(t, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	h := hubWarningInto(t, st, t.TempDir(), warnings)
 	h.keepResumeToken("main", "tok")
 	awaitSinkQuiet(t, h.sink)
@@ -123,7 +124,7 @@ func TestKeepResumeTokenWarnsOnceWhenItCannotPersist(t *testing.T) {
 
 func TestOpenTurnMarkWarnsWhenItCannotWrite(t *testing.T) {
 	warnings := &lockedBuffer{}
-	st := stateFailingAfter(t, state.Session{Person: state.LocalPersonID, Name: "main"})
+	st := stateFailingAfter(t, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	h := hubWarningInto(t, st, t.TempDir(), warnings)
 	h.openTurnMark("main", "turn-1")
 	awaitSinkQuiet(t, h.sink)
@@ -134,10 +135,10 @@ func TestOpenTurnMarkWarnsWhenItCannotWrite(t *testing.T) {
 
 func TestAnnounceInterruptedTurnWarnsWhenTheMarkCannotBeCleared(t *testing.T) {
 	warnings := &lockedBuffer{}
-	st := stateFailingAfter(t, state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	st := stateFailingAfter(t, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	partDir := t.TempDir()
 	h := hubWarningInto(t, st, partDir, warnings)
-	h.announceInterruptedTurn(state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	if entries := state.ReadTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), 10); len(entries) != 1 {
 		t.Fatalf("transcript = %+v, want the notice written once", entries)
 	}
@@ -150,7 +151,7 @@ func TestAnnounceInterruptedTurnWarnsWhenTheMarkCannotBeCleared(t *testing.T) {
 func TestResumeOfAnArchivedSessionAnnouncesItsMark(t *testing.T) {
 	name := "archived-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Archived: true, InterruptedTurn: "turn-1", Incarnation: "incarnation"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Archived: true, InterruptedTurn: "turn-1", Incarnation: "incarnation"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
@@ -168,7 +169,7 @@ func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
 	warnings := &lockedBuffer{}
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "main"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "main"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
@@ -209,7 +210,7 @@ func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
 
 func TestAnnounceInterruptedTurnIsNotRepeatedWhenLaterTurnsFillTheTranscript(t *testing.T) {
 	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	path := state.TranscriptPath(partDir, "main")
 	if err := state.AppendTranscript(discardLogger(), path, interruptedTurnEntry("turn-1")); err != nil {
 		t.Fatal(err)
@@ -219,7 +220,7 @@ func TestAnnounceInterruptedTurnIsNotRepeatedWhenLaterTurnsFillTheTranscript(t *
 			t.Fatal(err)
 		}
 	}
-	h.announceInterruptedTurn(state.Session{Person: state.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
+	h.announceInterruptedTurn(state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 
 	notices := 0
 	for _, entry := range state.ReadTranscript(discardLogger(), path, 0) {

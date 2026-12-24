@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 var inviteToken = regexp.MustCompile(`[0-9a-f]{64}`)
@@ -36,10 +36,10 @@ func TestAnAdminInvitesAPersonWhoJoinsWithTheInvitedRole(t *testing.T) {
 	if _, err := h.projectJoinRun(asPrincipal("chat:3"), contracts.Input{Rest: []string{token}}); err != nil {
 		t.Fatalf("the invited person joins: %v", err)
 	}
-	if err := st.RequireProjectRole("shop", state.PersonActor("max"), state.ProjectRoleWrite); err != nil {
+	if err := st.RequireProjectRole("shop", authz.PersonActor("max"), projects.RoleWrite); err != nil {
 		t.Fatalf("max does not write: %v", err)
 	}
-	if !errors.Is(st.RequireProjectAdmin("shop", state.PersonActor("max")), state.ErrProjectRole) {
+	if !errors.Is(st.RequireProjectAdmin("shop", authz.PersonActor("max")), projects.ErrRole) {
 		t.Fatal("max holds more than write")
 	}
 }
@@ -47,7 +47,7 @@ func TestAnAdminInvitesAPersonWhoJoinsWithTheInvitedRole(t *testing.T) {
 func TestAReadOnlyMemberCannotInviteToTheProject(t *testing.T) {
 	h, _ := governedShop(t)
 	_, err := h.projectInviteRun(asPrincipal("chat:2"), args("project", "shop", "role", "write"))
-	if !errors.Is(err, state.ErrProjectRole) {
+	if !errors.Is(err, projects.ErrRole) {
 		t.Fatalf("a read-only member must not invite: got %v", err)
 	}
 }
@@ -78,7 +78,7 @@ func TestAReadOnlyMemberCannotRevokeAnInvitation(t *testing.T) {
 	}
 	token := issuedToken(t, res)
 	_, err = h.projectInviteRevokeRun(asPrincipal("chat:2"), contracts.Input{Rest: []string{token}})
-	if !errors.Is(err, state.ErrProjectRole) {
-		t.Fatalf("a read-only member revokes: got %v, want ErrProjectRole", err)
+	if !errors.Is(err, projects.ErrRole) {
+		t.Fatalf("a read-only member revokes: got %v, want ErrRole", err)
 	}
 }

@@ -51,14 +51,14 @@ func newConnRig(t *testing.T, entry connectors.Instance) connRig {
 func newConnRigClassed(t *testing.T, entry connectors.Instance, policy config.PluginWrites) connRig {
 	t.Helper()
 	fake := connectorstest.New(t, "alpha")
-	rig := newConnectorRigClassed(t, fake.Connector(), entry, state.LocalPersonID, policy)
+	rig := newConnectorRigClassed(t, fake.Connector(), entry, authz.LocalPersonID, policy)
 	rig.fake = fake
 	return rig
 }
 
 func newConnectorRig(t *testing.T, connector *contracts.Connector, entry connectors.Instance) connRig {
 	t.Helper()
-	return newConnectorRigOwnedBy(t, connector, entry, state.LocalPersonID)
+	return newConnectorRigOwnedBy(t, connector, entry, authz.LocalPersonID)
 }
 
 func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string) connRig {
@@ -79,7 +79,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		t.Fatalf("LoadState: %v", err)
 	}
 	worktree := t.TempDir()
-	if person != state.LocalPersonID {
+	if person != authz.LocalPersonID {
 		if err = st.AddPerson(organisation.Person{ID: person, Name: person}); err != nil {
 			t.Fatalf("AddPerson: %v", err)
 		}
@@ -609,7 +609,7 @@ func operatorUsageRig(t *testing.T) (*connectorFamily, connectors.Catalog) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"lead", "worker"} {
-		sess := state.Session{Person: state.LocalPersonID, Name: name}
+		sess := state.Session{Person: authz.LocalPersonID, Name: name}
 		if name == "worker" {
 			sess.Parent = "lead"
 		}

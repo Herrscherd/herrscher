@@ -5,12 +5,13 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestSessionSwitchOfARemoteSessionKeepsItsRecordAndRestartsItsRemoteBridge(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "delta", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", Host: "box1", Worktree: "/srv/wt", ResumeToken: "tok-old"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "delta", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", Host: "box1", Worktree: "/srv/wt", ResumeToken: "tok-old"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(_, _ string) bool { return true })
@@ -35,7 +36,7 @@ func TestSessionSwitchOfARemoteSessionKeepsItsRecordAndRestartsItsRemoteBridge(t
 
 func TestSessionSwitchOfARemoteSessionRestoresItsRecordWhenTheRemoteRestartFails(t *testing.T) {
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "delta", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", Host: "box1", Worktree: "/srv/wt", ResumeToken: "tok-old"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "delta", Vendor: "banyan", Cmd: "banyan --model banyan-opal-4-8", Host: "box1", Worktree: "/srv/wt", ResumeToken: "tok-old"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.SetSeeder(func(_, _ string) bool { return true })

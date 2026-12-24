@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -71,7 +72,7 @@ func TestAReadOnlyMemberCannotPauseOrRunASchedule(t *testing.T) {
 func TestAWriterCanRemoveASchedule(t *testing.T) {
 	st := governedMemoryState(t)
 	nightlyBy(t, st)
-	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.SetProjectMemberRole("shop", "lea", projects.RoleWrite, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := scheduleRmRun(clitext.NewMessages(), englishLanguage(), st)(withPrincipal(authz.Principal{ID: "chat:2"}), contracts.Input{Args: map[string]string{paramName: "nightly"}}); err != nil {

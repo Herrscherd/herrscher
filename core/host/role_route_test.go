@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -299,7 +300,7 @@ func TestFanOutAsRoleRefusesABrokenAgentWithItsOwnPrefix(t *testing.T) {
 func TestDelegateWithoutABackendNamesTheAgentRoleAndModel(t *testing.T) {
 	cr := &roleCreator{}
 	var seeded []string
-	lead := state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead"}
+	lead := state.Session{Person: authz.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead"}
 	c := newRoleCoordinator(cr,
 		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gum-mini"}},
 		lead, &seeded)

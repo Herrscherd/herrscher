@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestConnectionMoveKeepsSharesAndShowsTheOrganisationOwner(t *testing.T) {
@@ -76,8 +75,8 @@ func TestAShareOfAdminDoesNotLetItsHolderMoveAConnection(t *testing.T) {
 	if !errors.Is(err, errConnectionMoveRight) {
 		t.Fatalf("err = %v, want errConnectionMoveRight: a share never moves a connection", err)
 	}
-	if owner := store.ConnectionOwner(shareTestConnection); owner != state.LocalPersonID {
-		t.Fatalf("owner after refused move = %q, want %q", owner, state.LocalPersonID)
+	if owner := store.ConnectionOwner(shareTestConnection); owner != authz.LocalPersonID {
+		t.Fatalf("owner after refused move = %q, want %q", owner, authz.LocalPersonID)
 	}
 }
 
@@ -153,7 +152,7 @@ func TestAShareHolderCannotMakeAConnectionTheDefault(t *testing.T) {
 	catalog := connectionTestCatalog(t)
 	createTestProfile(t, catalog, "max-1")
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
-	if err := st.AddDeclaredConnection("testbackend:max-1", "testbackend", state.LocalPersonID, false, live); err != nil {
+	if err := st.AddDeclaredConnection("testbackend:max-1", "testbackend", authz.LocalPersonID, false, live); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddPerson(organisation.Person{ID: reviewAna, Name: reviewAna, Identities: []string{reviewAna}}); err != nil {

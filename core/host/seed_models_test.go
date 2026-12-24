@@ -28,7 +28,7 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	dir := t.TempDir()
 	statePath := filepath.Join(dir, "state.json")
 	store := state.NewState(statePath)
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "c1", Vendor: "alpha", ModelID: model.ID}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", ChannelID: "c1", Vendor: "alpha", ModelID: model.ID}, nil); err != nil {
 		t.Fatal(err)
 	}
 	messages := clitext.NewMessages()

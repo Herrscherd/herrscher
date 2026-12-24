@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -31,7 +32,7 @@ func openParkingState(t *testing.T, path, session string) *state.State {
 		t.Fatalf("LoadState: %v", err)
 	}
 	if _, ok := st.FindSession(session); !ok {
-		if err := st.AddSessionInSlot(state.Session{Name: session, Person: state.LocalPersonID, Vendor: "banyan", Cmd: "banyan"}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Name: session, Person: authz.LocalPersonID, Vendor: "banyan", Cmd: "banyan"}, nil); err != nil {
 			t.Fatalf("AddSessionInSlot: %v", err)
 		}
 	}

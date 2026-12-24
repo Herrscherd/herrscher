@@ -7,7 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -32,7 +32,7 @@ func (e *ProjectNotFoundError) Error() string {
 }
 
 func (e *ProjectNotFoundError) Unwrap() error {
-	return state.ErrNoProject
+	return projects.ErrUnknown
 }
 
 // Notice returns the shared notice naming the missing project.
@@ -50,7 +50,7 @@ func (e *ProjectExistsError) Error() string {
 }
 
 func (e *ProjectExistsError) Unwrap() error {
-	return state.ErrProjectExists
+	return projects.ErrExists
 }
 
 // Notice returns the shared notice naming the existing project.
@@ -69,7 +69,7 @@ func (e *RepoNotInProjectError) Error() string {
 }
 
 func (e *RepoNotInProjectError) Unwrap() []error {
-	return []error{ErrRepoNotInProject, state.ErrRepoNotInProject}
+	return []error{ErrRepoNotInProject, projects.ErrRepoNotInProject}
 }
 
 // Notice returns the shared notice naming the repository and its project.

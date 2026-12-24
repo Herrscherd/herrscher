@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -18,7 +18,7 @@ func remoteFollowFixture(t *testing.T) (*state.State, *sessionTable) {
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: followProbeKind, Category: contracts.CategoryGateway}})
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Host: "build1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Host: "build1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	table := newSessionTable(clitext.NewMessages(), nil, nil)

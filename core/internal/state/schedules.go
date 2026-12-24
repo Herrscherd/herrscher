@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 )
 
@@ -30,7 +32,7 @@ func (s *State) RequireScheduleCreator(sched schedule.Schedule) error {
 		return err
 	}
 	for _, idx := range reached {
-		if err := s.requireRoleAtLocked(idx, creator, ProjectRoleWrite); err != nil {
+		if err := s.requireRoleAtLocked(idx, creator, projects.RoleWrite); err != nil {
 			return err
 		}
 	}
@@ -42,7 +44,7 @@ func (s *State) scheduleProjectsLocked(sched schedule.Schedule) ([]int, error) {
 	if sched.Project != "" {
 		idx, ok := s.projectIndexLocked(sched.Project)
 		if !ok {
-			return nil, fmt.Errorf("%w: %q", ErrNoProject, sched.Project)
+			return nil, fmt.Errorf("%w: %q", projects.ErrUnknown, sched.Project)
 		}
 		reached = append(reached, idx)
 	}
@@ -59,7 +61,7 @@ func (s *State) scheduleProjectsLocked(sched schedule.Schedule) ([]int, error) {
 	}
 	pidx, found := s.projectOfSessionLocked(sess)
 	if !found {
-		return nil, fmt.Errorf("%w: %q", ErrNoProject, sess.Project)
+		return nil, fmt.Errorf("%w: %q", projects.ErrUnknown, sess.Project)
 	}
 	return append(reached, pidx), nil
 }
@@ -94,7 +96,7 @@ func (s *State) PutSchedule(sched schedule.Schedule) error {
 	return s.saveOrRevertLocked(func() { s.Schedules = previous })
 }
 
-func (s *State) requireScheduleManageLocked(sched schedule.Schedule, actor Actor) error {
+func (s *State) requireScheduleManageLocked(sched schedule.Schedule, actor authz.Actor) error {
 	if actor.IsLocal() {
 		return nil
 	}
@@ -103,7 +105,7 @@ func (s *State) requireScheduleManageLocked(sched schedule.Schedule, actor Actor
 		return err
 	}
 	for _, pidx := range reached {
-		if err := s.requireRoleAtLocked(pidx, actor, ProjectRoleWrite); err != nil {
+		if err := s.requireRoleAtLocked(pidx, actor, projects.RoleWrite); err != nil {
 			return err
 		}
 	}
@@ -111,7 +113,7 @@ func (s *State) requireScheduleManageLocked(sched schedule.Schedule, actor Actor
 }
 
 // RemoveSchedule drops a schedule and reports whether it was there.
-func (s *State) RemoveSchedule(name string, actor Actor) (bool, error) {
+func (s *State) RemoveSchedule(name string, actor authz.Actor) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Schedules {
@@ -129,7 +131,7 @@ func (s *State) RemoveSchedule(name string, actor Actor) (bool, error) {
 
 // SetSchedulePaused suspends or resumes a schedule and reports whether it was
 // there.
-func (s *State) SetSchedulePaused(name string, paused bool, actor Actor) (bool, error) {
+func (s *State) SetSchedulePaused(name string, paused bool, actor authz.Actor) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Schedules {

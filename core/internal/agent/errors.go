@@ -94,6 +94,8 @@ const (
 	PartSkillsBudget
 )
 
+const unknownName = "unknown"
+
 // Part names a part of an agent kept in its home.
 type Part int
 
@@ -106,7 +108,7 @@ func (p Part) String() string {
 	case PartSkillsBudget:
 		return "skills budget"
 	}
-	return "unknown"
+	return unknownName
 }
 
 // UnreadableError reports a part of an agent that cannot be read.

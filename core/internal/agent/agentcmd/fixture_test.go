@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -175,6 +176,13 @@ func decoded[T any](t *testing.T, text string) T {
 		t.Fatalf("%q is not the wanted JSON: %v", text, err)
 	}
 	return value
+}
+
+func requireMention(t *testing.T, err error, param string) {
+	t.Helper()
+	if !strings.Contains(err.Error(), param) {
+		t.Fatalf("err = %v, want it to name %s", err, param)
+	}
 }
 
 func requireKey(t *testing.T, err error, want localized.Key) {

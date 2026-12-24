@@ -41,7 +41,7 @@ func TestAgentCreateRefusesANameWithNoUsableLetter(t *testing.T) {
 }
 
 func TestAgentCreateNeedsAName(t *testing.T) {
-	newDesk(t).refused(t, "agent", "create")
+	requireMention(t, newDesk(t).refused(t, "agent", "create"), "--name")
 }
 
 func TestAgentCreateRefusesANameAlreadyTaken(t *testing.T) {
@@ -61,7 +61,7 @@ func TestAgentRenameMovesTheAgentWhenItHasNoBot(t *testing.T) {
 
 func TestAgentRenameNeedsANewName(t *testing.T) {
 	opened := deskWithRin(t)
-	opened.refused(t, "agent", "rename", "--name", rin)
+	requireMention(t, opened.refused(t, "agent", "rename", "--name", rin), "--new-name")
 	if !opened.has(rin) {
 		t.Fatal("rin disappeared after a refused rename")
 	}
@@ -91,7 +91,7 @@ func TestAgentDeleteRemovesTheAgent(t *testing.T) {
 func TestAgentDeleteNamesTheSessionsThatKeepItsName(t *testing.T) {
 	opened := deskWithRin(t)
 	opened.sessions[rin] = []string{"work", "draft"}
-	if text := opened.must(t, "agent", "delete", "--name", rin); !strings.Contains(text, "draft, work") {
+	if text := opened.must(t, "agent", "delete", "--name", rin); !strings.Contains(text, "draft and work") {
 		t.Fatalf("the answer does not name the linked sessions in order: %q", text)
 	}
 }

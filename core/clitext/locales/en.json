@@ -3763,7 +3763,7 @@
   },
   {
     "id": "cli.host.fault.conversation_account",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation account)",
+    "description": "Host command error shown to the operator (conversation account)",
     "other": "the session has a conversation under another account: rerun with fresh to start a new conversation, or cancel"
   },
   {
@@ -3778,12 +3778,12 @@
   },
   {
     "id": "cli.host.fault.session_turn",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (session turn)",
+    "description": "Host command error shown to the operator (session turn)",
     "other": "the session is in a turn: wait for it to finish, then retry"
   },
   {
     "id": "cli.host.fault.backend_cli_missing",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (backend cli missing)",
+    "description": "Host command error shown to the operator (backend cli missing)",
     "other": "the backend command of the session is not installed on this machine: install it, then retry"
   },
   {
@@ -3803,102 +3803,102 @@
   },
   {
     "id": "cli.host.fault.account_saved_restart",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (account saved restart)",
+    "description": "Host command error shown to the operator (account saved restart)",
     "other": "the account is already recorded, but the bridge did not restart: rerun the same command to retry the restart"
   },
   {
     "id": "cli.host.fault.switch_same_runtime",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (switch same runtime)",
+    "description": "Host command error shown to the operator (switch same runtime)",
     "other": "the session already runs on this provider with this command: name another provider or another command to switch it"
   },
   {
     "id": "cli.host.fault.vendor_not_installed",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (vendor not installed)",
+    "description": "Host command error shown to the operator (vendor not installed)",
     "other": "the provider is not installed on this host: install its backend first"
   },
   {
     "id": "cli.host.fault.conversation_fork",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation fork)",
+    "description": "Host command error shown to the operator (conversation fork)",
     "other": "fork refused: the conversation cannot be taken to this checkpoint (its backend keeps no message position); nothing was created"
   },
   {
     "id": "cli.host.fault.conversation_restore",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (conversation restore)",
+    "description": "Host command error shown to the operator (conversation restore)",
     "other": "conversation restore is not available at this checkpoint: its backend keeps no message position to return to; nothing was changed"
   },
   {
     "id": "cli.host.fault.scope_conflict",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (scope conflict)",
+    "description": "Host command error shown to the operator (scope conflict)",
     "other": "--session and --always are two scopes: pick one"
   },
   {
     "id": "cli.host.fault.no_risk_model",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no risk model)",
+    "description": "Host command error shown to the operator (no risk model)",
     "other": "no LLM backend is configured"
   },
   {
     "id": "cli.host.fault.announce_disabled",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce disabled)",
+    "description": "Host command error shown to the operator (announce disabled)",
     "other": "the local network announcement is switched off by deviceAnnounce"
   },
   {
     "id": "cli.host.fault.announce_no_direct",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no direct)",
+    "description": "Host command error shown to the operator (announce no direct)",
     "other": "no direct device listener runs to announce"
   },
   {
     "id": "cli.host.fault.announce_no_address",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce no address)",
+    "description": "Host command error shown to the operator (announce no address)",
     "other": "no address of the direct device listener can be announced"
   },
   {
     "id": "cli.host.fault.announce_start",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce start)",
+    "description": "Host command error shown to the operator (announce start)",
     "other": "the local network announcement could not start"
   },
   {
     "id": "cli.host.fault.nats_needs_tls_url",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats needs tls url)",
+    "description": "Host command error shown to the operator (nats needs tls url)",
     "other": "a NATS server off this machine needs a tls:// or wss:// URL: nats:// and ws:// are accepted only for localhost or a loopback address"
   },
   {
     "id": "cli.host.fault.nats_url_names_no_server",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (nats url names no server)",
+    "description": "Host command error shown to the operator (nats url names no server)",
     "other": "a NATS URL names no server or cannot be read: give each server, separated by commas, as host:port or as a URL"
   },
   {
     "id": "cli.host.fault.announce_stopped",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
+    "description": "Host command error shown to the operator (announce stopped)",
     "other": "the daemon is stopping and announces nothing more"
   },
   {
     "id": "cli.host.fault.risk_unreadable",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
+    "description": "Host command error shown to the operator (risk unreadable)",
     "other": "the model did not answer with {{.Choices}}"
   },
   {
     "id": "cli.host.fault.risk_answer_unknown",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (réponse de risque inconnue)",
+    "description": "Host command error shown to the operator (unknown risk answer)",
     "other": "the model did not answer with a known risk level"
   },
   {
     "id": "cli.host.fault.what_invalid",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (what invalid)",
+    "description": "Host command error shown to the operator (what invalid)",
     "other": "--what must be {{.Choices}}"
   },
   {
     "id": "cli.host.fault.what_unknown",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (valeur de --what inconnue)",
+    "description": "Host command error shown to the operator (unknown --what value)",
     "other": "--what takes an unknown value"
   },
   {
     "id": "cli.host.fault.tailnet_port",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (port tailnet hors plage)",
+    "description": "Host command error shown to the operator (tailnet port out of range)",
     "other": "the tailnet port must be from 1 to 65535"
   },
   {
     "id": "cli.host.fault.daemon_required",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (daemon required)",
+    "description": "Host command error shown to the operator (daemon required)",
     "other": "this command needs the running herrscher daemon, and none answered on the command socket"
   },
   {
@@ -3908,162 +3908,162 @@
   },
   {
     "id": "cli.host.fault.rewind_needs_daemon",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (rewind needs daemon)",
+    "description": "Host command error shown to the operator (rewind needs daemon)",
     "other": "session rewind is only available from the running daemon"
   },
   {
     "id": "cli.host.fault.fork_needs_daemon",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (fork needs daemon)",
+    "description": "Host command error shown to the operator (fork needs daemon)",
     "other": "session fork is only available from the running daemon"
   },
   {
     "id": "cli.host.fault.checkpoint_number",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (checkpoint number)",
+    "description": "Host command error shown to the operator (checkpoint number)",
     "other": "checkpoint number must be a positive integer"
   },
   {
     "id": "cli.host.fault.not_checkpointable",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (not checkpointable)",
+    "description": "Host command error shown to the operator (not checkpointable)",
     "other": "has no checkpoints: it runs in no worktree of its own, is a scratch session, or runs on another host"
   },
   {
     "id": "cli.host.fault.fork_no_worktree",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (fork no worktree)",
+    "description": "Host command error shown to the operator (fork no worktree)",
     "other": "the new session has no worktree"
   },
   {
     "id": "cli.host.fault.compact_unsupported",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (compact unsupported)",
+    "description": "Host command error shown to the operator (compact unsupported)",
     "other": "its backend does not implement Compactor"
   },
   {
     "id": "cli.host.fault.bridge_gone",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (bridge gone)",
+    "description": "Host command error shown to the operator (bridge gone)",
     "other": "the bridge closed during a compaction"
   },
   {
     "id": "cli.host.fault.history_timeout",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (history timeout)",
+    "description": "Host command error shown to the operator (history timeout)",
     "other": "the bridge did not answer a history call in time"
   },
   {
     "id": "cli.host.fault.compaction_timeout",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (compaction timeout)",
+    "description": "Host command error shown to the operator (compaction timeout)",
     "other": "the compaction did not finish in time"
   },
   {
     "id": "cli.host.fault.turn_queue_full",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full)",
+    "description": "Host command error shown to the operator (turn queue full)",
     "other": "the turn queue filled up before the bridge answered"
   },
   {
     "id": "cli.host.fault.turn_queue_full_after_send",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (turn queue full, requête déjà envoyée)",
+    "description": "Host command error shown to the operator (turn queue full, request already sent)",
     "other": "the turn queue filled up after the request was handed to the bridge, which may have applied it"
   },
   {
     "id": "cli.host.fault.demux_stopped",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (demux stopped)",
+    "description": "Host command error shown to the operator (demux stopped)",
     "other": "the bridge reader of this session has stopped"
   },
   {
     "id": "cli.host.fault.context_busy",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (context busy)",
+    "description": "Host command error shown to the operator (context busy)",
     "other": "the session is busy: its context was not read in time"
   },
   {
     "id": "cli.host.fault.too_many_edits",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (too many edits)",
+    "description": "Host command error shown to the operator (too many edits)",
     "other": "the compaction would edit too many tool calls at once and edits none of them"
   },
   {
     "id": "cli.host.fault.no_compactor_factory",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no compactor factory)",
+    "description": "Host command error shown to the operator (no compactor factory)",
     "other": "is a compactor plugin but provides no Compactor factory"
   },
   {
     "id": "cli.host.fault.nil_compactor",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (nil compactor)",
+    "description": "Host command error shown to the operator (nil compactor)",
     "other": "its Compactor factory returned no stage"
   },
   {
     "id": "cli.host.fault.no_compactor_plugin",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no compactor plugin)",
+    "description": "Host command error shown to the operator (no compactor plugin)",
     "other": "no compactor plugin is registered under this name"
   },
   {
     "id": "cli.host.fault.compact_queue_full",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (compact queue full)",
+    "description": "Host command error shown to the operator (compact queue full)",
     "other": "the turn queue is full, the compaction was not queued"
   },
   {
     "id": "cli.host.fault.warning_abandoned",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (warning abandoned)",
+    "description": "Host command error shown to the operator (warning abandoned)",
     "other": "the warning writer stayed blocked: the warning was lost"
   },
   {
     "id": "cli.host.fault.warning_late",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (warning late)",
+    "description": "Host command error shown to the operator (warning late)",
     "other": "the warning writer stayed blocked: the warning is not confirmed"
   },
   {
     "id": "cli.host.fault.request_name_missing",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (request name missing)",
+    "description": "Host command error shown to the operator (request name missing)",
     "other": "name a request (see `approve list`)"
   },
   {
     "id": "cli.host.fault.approve_mode_usage",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode usage), Modes est la liste des modes séparés par |",
+    "description": "Host command error shown to the operator (approve mode usage), Modes is the list of modes separated by |",
     "other": "usage: approve mode <session> <{{.Modes}}>"
   },
   {
     "id": "cli.host.fault.approve_mode_unknown",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve mode, mode inconnu), Mode est le mode demandé, Modes la liste des modes séparés par des virgules",
+    "description": "Host command error shown to the operator (approve mode, unknown mode), Mode is the requested mode, Modes the comma-separated list of modes",
     "other": "unknown mode \"{{.Mode}}\": {{.Modes}}"
   },
   {
     "id": "cli.host.fault.approve_rule_uses_rules",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve rule sans règle à écrire ni à retirer)",
+    "description": "Host command error shown to the operator (approve rule with no rule to write or remove)",
     "other": "approve rule writes or removes a rule: name one, or list the rules with `approve rules`"
   },
   {
     "id": "cli.host.fault.approve_rule_locked",
-    "description": "Erreur de suppression d une règle verrouillée par la configuration (approbations, ligne Rule)",
+    "description": "Removal of a rule locked by the configuration (approvals, Rule line)",
     "other": "approve rule: the rule \"{{.Rule}}\" is locked by the configuration (approvals.locked) and cannot be removed"
   },
   {
     "id": "cli.host.fault.connection_auth_conflict",
-    "description": "Erreur de connection add : --subscription et --token sont deux modes d authentification",
+    "description": "connection add error: --subscription and --token are two authentication modes",
     "other": "connection add: --subscription declares a subscription login, which stores no token: drop --token or --subscription"
   },
   {
     "id": "cli.host.fault.seed_without_approval_desk",
-    "description": "Erreur d'un seed refusé car son runtime n'a pas de bureau d'approbation, son pont refuserait chaque outil sans consulter personne",
+    "description": "Seed refused because its runtime has no approval desk: its bridge would refuse every tool without asking anyone",
     "other": "the seed runtime has no approval desk"
   },
   {
     "id": "cli.host.fault.approve_ask_unauthenticated",
-    "description": "Erreur d'une demande d'approbation refusée car l'appelant ne détient pas le jeton de la session",
+    "description": "Approval request refused because the caller does not hold the session token",
     "other": "approve ask refused: the caller does not hold this session's approval token"
   },
   {
     "id": "cli.host.fault.mcp_header_unauthenticated",
-    "description": "Erreur d'un en-tête MCP refusé car l'appelant ne détient pas le jeton de la session",
+    "description": "MCP header refused because the caller does not hold the session token",
     "other": "mcp header refused: the caller does not hold this session's token"
   },
   {
     "id": "cli.host.fault.mcp_header_not_yours",
-    "description": "Erreur d'un en-tête MCP refusé car le serveur n'est pas connecté pour cette session",
+    "description": "MCP header refused because the server is not connected for this session",
     "other": "mcp header refused: the server is not signed in for this session"
   },
   {
     "id": "cli.host.fault.mcp_header_unavailable",
-    "description": "Erreur d'un en-tête MCP indisponible car le fournisseur n'a pas répondu à temps",
+    "description": "MCP header unavailable because the provider did not answer in time",
     "other": "mcp header unavailable: the provider did not answer in time"
   },
   {
     "id": "cli.host.fault.mcp_header_no_daemon",
-    "description": "Erreur d'un en-tête MCP demandé sans démon joignable sur la socket de l'opérateur",
+    "description": "MCP header requested with no daemon reachable on the operator socket",
     "other": "herrscher mcp header: no daemon answers on the operator socket"
   },
   {
@@ -4073,207 +4073,207 @@
   },
   {
     "id": "cli.host.fault.memory_locate_unsupported",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory locate unsupported)",
+    "description": "Host command error shown to the operator (memory locate unsupported)",
     "other": "memory backend does not support locate"
   },
   {
     "id": "cli.host.fault.memory_forget_unsupported",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory forget unsupported)",
+    "description": "Host command error shown to the operator (memory forget unsupported)",
     "other": "memory backend does not support forget"
   },
   {
     "id": "cli.host.fault.memory_recalls_unreadable",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls unreadable)",
+    "description": "Host command error shown to the operator (memory recalls unreadable)",
     "other": "the memory recall ledger {{.Path}} cannot be read: recall counts are unknown and the file is left untouched"
   },
   {
     "id": "cli.host.fault.memory_recalls_not_cleared",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (memory recalls not cleared)",
+    "description": "Host command error shown to the operator (memory recalls not cleared)",
     "other": "the memory is forgotten but its recall count could not be cleared: see the log"
   },
   {
     "id": "cli.host.fault.protocol_mismatch",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch)",
+    "description": "Host command error shown to the operator (protocol mismatch)",
     "other": "command socket: daemon speaks another protocol version"
   },
   {
     "id": "cli.host.fault.event_protocol_mismatch",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (protocol mismatch, events socket)",
+    "description": "Host command error shown to the operator (protocol mismatch, events socket)",
     "other": "events socket: daemon speaks another protocol version"
   },
   {
     "id": "cli.host.fault.command_socket_empty",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket empty)",
+    "description": "Host command error shown to the operator (command socket empty)",
     "other": "command socket: empty response"
   },
   {
     "id": "cli.host.fault.command_socket_absent",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket absent)",
+    "description": "Host command error shown to the operator (command socket absent)",
     "other": "no daemon listens on the command socket"
   },
   {
     "id": "cli.host.fault.approval_not_owned",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approval not owned)",
+    "description": "Host command error shown to the operator (approval not owned)",
     "other": "approval belongs to another session"
   },
   {
     "id": "cli.host.fault.approval_pick_malformed",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approval pick malformed)",
+    "description": "Host command error shown to the operator (approval pick malformed)",
     "other": "the answer to a tool request is malformed: copy the value of an approval choice as it is shown"
   },
   {
     "id": "cli.host.fault.no_gateway_plugin",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no gateway plugin)",
+    "description": "Host command error shown to the operator (no gateway plugin)",
     "other": "no gateway plugin registered"
   },
   {
     "id": "cli.host.fault.gateway_factory_empty",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (gateway factory empty)",
+    "description": "Host command error shown to the operator (gateway factory empty)",
     "other": "factory returned no gateway"
   },
   {
     "id": "cli.host.fault.host_name_missing",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (host name missing)",
+    "description": "Host command error shown to the operator (host name missing)",
     "other": "a host needs a name"
   },
   {
     "id": "cli.host.fault.local_host_reserved",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (local host reserved)",
+    "description": "Host command error shown to the operator (local host reserved)",
     "other": "`local` is this machine and always exists: it cannot be registered"
   },
   {
     "id": "cli.host.fault.no_memory_plugin",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no memory plugin)",
+    "description": "Host command error shown to the operator (no memory plugin)",
     "other": "memory: no memory plugin registered"
   },
   {
     "id": "cli.host.fault.principal_missing",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (principal missing)",
+    "description": "Host command error shown to the operator (principal missing)",
     "other": "name a principal (see `role list`)"
   },
   {
     "id": "cli.host.fault.principal_example",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (principal example)",
+    "description": "Host command error shown to the operator (principal example)",
     "other": "name a principal: a refusal spells it, e.g. chat:1234"
   },
   {
     "id": "cli.host.fault.local_principal_role",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (local principal role)",
+    "description": "Host command error shown to the operator (local principal role)",
     "other": "`local` is the daemon's own socket, and opening it already needs the daemon's uid: it is always `owner`"
   },
   {
     "id": "cli.host.fault.source_not_set",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (source not set)",
+    "description": "Host command error shown to the operator (source not set)",
     "other": "no source set; run /set source <path> first"
   },
   {
     "id": "cli.worktree.sessions_read",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.sessions_read)",
+    "description": "Worktree package error shown to the operator (cli.worktree.sessions_read)",
     "other": "worktree: cannot read the sessions directory"
   },
   {
     "id": "cli.host.fault.worktree_subcommand",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree subcommand)",
+    "description": "Host command error shown to the operator (worktree subcommand)",
     "other": "worktree: want one of create, pre-existing, remove, materialize"
   },
   {
     "id": "cli.host.fault.worktree_materialize_required",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree materialize required)",
+    "description": "Host command error shown to the operator (worktree materialize required)",
     "other": "worktree materialize: --worktree is required"
   },
   {
     "id": "cli.host.fault.seed_archived_session",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed refused: the session is archived)",
+    "description": "Host command error shown to the operator (seed refused: the session is archived)",
     "other": "seed refused: the session is archived"
   },
   {
     "id": "cli.host.fault.seed_timeout",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed timeout)",
+    "description": "Host command error shown to the operator (seed timeout)",
     "other": "seed timeout"
   },
   {
     "id": "cli.host.fault.seed_refused_budget",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed refused: the budget ceiling is reached)",
+    "description": "Host command error shown to the operator (seed refused: the budget ceiling is reached)",
     "other": "seed refused: the budget ceiling is reached, the seed did not run"
   },
   {
     "id": "cli.host.fault.seed_abandoned",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (seed abandoned: the session stopped before the seed ran)",
+    "description": "Host command error shown to the operator (seed abandoned: the session stopped before the seed ran)",
     "other": "seed abandoned: the session stopped before the seed ran"
   },
   {
     "id": "cli.host.fault.no_backend_plugin",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no backend plugin)",
+    "description": "Host command error shown to the operator (no backend plugin)",
     "other": "no backend plugin registered"
   },
   {
     "id": "cli.host.fault.default_backend_unset",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (several backends, none chosen)",
+    "description": "Host command error shown to the operator (several backends, none chosen)",
     "other": "several backends are registered and none is chosen: set HERRSCHER_BACKEND to one of them"
   },
   {
     "id": "cli.host.fault.host_none_registered",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (host none registered)",
+    "description": "Host command error shown to the operator (host none registered)",
     "other": "name a host: none is registered yet, add one with `host add <name> --ssh <target> --workspace <path>`"
   },
   {
     "id": "cli.host.fault.gateway_only_no_model",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (gateway only no model)",
+    "description": "Host command error shown to the operator (gateway only no model)",
     "other": "the gateway-only route policy forbids a spawn with no model: it would run on this machine's own vendor login"
   },
   {
     "id": "cli.host.fault.fanout_no_tasks",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (fanout no tasks)",
+    "description": "Host command error shown to the operator (fanout no tasks)",
     "other": "fanout: no tasks"
   },
   {
     "id": "cli.host.fault.route_empty_task",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (route empty task)",
+    "description": "Host command error shown to the operator (route empty task)",
     "other": "route: empty task"
   },
   {
     "id": "cli.host.fault.route_no_agent",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (route no agent)",
+    "description": "Host command error shown to the operator (route no agent)",
     "other": "route: no agent matches task"
   },
   {
     "id": "cli.host.fault.seal_expected_positive",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (seal expected positive)",
+    "description": "Host command error shown to the operator (seal expected positive)",
     "other": "seal refused: expected must be > 0"
   },
   {
     "id": "cli.host.fault.discovery_no_answer",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (discovery no answer)",
+    "description": "Host command error shown to the operator (discovery no answer)",
     "other": "no answer before the discovery deadline"
   },
   {
     "id": "cli.host.fault.cache_lock_busy",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (cache lock busy)",
+    "description": "Host command error shown to the operator (cache lock busy)",
     "other": "model cache is held by another writer"
   },
   {
     "id": "cli.host.fault.lock_symlink",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (lock file symlink)",
+    "description": "Host command error shown to the operator (lock file symlink)",
     "other": "the lock file is a symbolic link"
   },
   {
     "id": "cli.host.fault.lock_not_owned",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (lock file not owned)",
+    "description": "Host command error shown to the operator (lock file not owned)",
     "other": "the lock file is not owned by this user"
   },
   {
     "id": "cli.host.fault.no_pending_choice",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no pending choice)",
+    "description": "Host command error shown to the operator (no pending choice)",
     "other": "has no pending choice"
   },
   {
     "id": "cli.host.fault.handoff_targets",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff targets)",
+    "description": "Host command error shown to the operator (handoff targets)",
     "other": "--under and --channel-id are exclusive: a category holds a new conversation, a channel adopts an existing one"
   },
   {
     "id": "cli.host.fault.handoff_agent_targets",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff agent targets)",
+    "description": "Host command error shown to the operator (handoff agent targets)",
     "other": "an agent hands off only under its own session: --under and --channel-id are the operator's to choose"
   },
   {
@@ -4284,17 +4284,17 @@
 
   {
     "id": "cli.host.fault.handoff_no_source",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no source)",
+    "description": "Host command error shown to the operator (handoff no source)",
     "other": "name the session to hand off with --name"
   },
   {
     "id": "cli.host.fault.handoff_busy",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff busy)",
+    "description": "Host command error shown to the operator (handoff busy)",
     "other": "a handoff from this session is already running: wait for it to finish"
   },
   {
     "id": "cli.host.fault.handoff_quota",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff quota)",
+    "description": "Host command error shown to the operator (handoff quota)",
     "other": "this session has reached its handoff limit for the last hour: the operator can still run the handoff"
   },
   {
@@ -4309,32 +4309,32 @@
   },
   {
     "id": "cli.host.fault.shell_refused",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (shell refused)",
+    "description": "Host command error shown to the operator (shell refused)",
     "other": "command refused"
   },
   {
     "id": "cli.host.fault.no_runtime_dir",
-    "description": "Le démon a démarré sans répertoire d'exécution pour ses sockets et son verrou",
+    "description": "The daemon started without a runtime directory for its sockets and its lock",
     "other": "the daemon was started without a runtime directory"
   },
   {
     "id": "cli.host.fault.issue_webhook_stopped",
-    "description": "Le webhook des issues est tombé pendant que le démon tournait",
+    "description": "The issue webhook went down while the daemon was running",
     "other": "issue webhook stopped"
   },
   {
     "id": "cli.host.fault.issue_webhook_undeclared",
-    "description": "Le webhook des issues est activé mais aucun plugin forge n'en déclare un",
+    "description": "The issue webhook is enabled but no forge plugin declares one",
     "other": "issue webhook enabled but no forge plugin declares one"
   },
   {
     "id": "cli.host.fault.orphan_claim_release",
-    "description": "Le démon n'a pas pu libérer la réservation d'une issue dont la session n'a jamais ouvert",
+    "description": "The daemon could not release the claim on an issue whose session never opened",
     "other": "issue trigger could not release a claim"
   },
   {
     "id": "cli.host.fault.hub_closed",
-    "description": "Le démon s'arrête et ne démarre plus de session (goLive refusé après l'arrêt)",
+    "description": "The daemon is stopping and starts no more sessions (goLive refused after the shutdown)",
     "other": "the daemon is shutting down and starts no session"
   },
   {
@@ -4359,7 +4359,7 @@
   },
   {
     "id": "cli.host.fault.instance_locked",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (instance lock held by another daemon)",
+    "description": "Host command error shown to the operator (instance lock held by another daemon)",
     "other": "another daemon already holds the lock of this instance: stop it or pass --instance"
   },
   {
@@ -4369,237 +4369,237 @@
   },
   {
     "id": "cli.host.fault.empty_shell_command",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (empty shell command)",
+    "description": "Host command error shown to the operator (empty shell command)",
     "other": "session shell: the command is empty"
   },
   {
     "id": "cli.host.fault.unknown_shell_session",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (unknown shell session)",
+    "description": "Host command error shown to the operator (unknown shell session)",
     "other": "session shell: unknown session"
   },
   {
     "id": "cli.host.fault.remote_shell_session",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (remote shell session)",
+    "description": "Host command error shown to the operator (remote shell session)",
     "other": "session shell: remote session, command refused"
   },
   {
     "id": "cli.worktree.remote_scratch",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remote_scratch)",
+    "description": "Worktree package error shown to the operator (cli.worktree.remote_scratch)",
     "other": "on {{.Where}}: a session with an agent needs a git repository there: a disposable directory cannot be provisioned remotely"
   },
   {
     "id": "cli.worktree.remote_materialize",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remote_materialize)",
+    "description": "Worktree package error shown to the operator (cli.worktree.remote_materialize)",
     "other": "materialize on {{.Where}}"
   },
   {
     "id": "cli.worktree.remote_call",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remote_call)",
+    "description": "Worktree package error shown to the operator (cli.worktree.remote_call)",
     "other": "{{.Command}} on {{.Where}}"
   },
   {
     "id": "cli.worktree.remote_unreadable",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remote_unreadable)",
+    "description": "Worktree package error shown to the operator (cli.worktree.remote_unreadable)",
     "other": "{{.Command}} on {{.Where}}: unreadable answer {{.Output}}"
   },
   {
     "id": "cli.worktree.scratch_no_root",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.scratch_no_root)",
+    "description": "Worktree package error shown to the operator (cli.worktree.scratch_no_root)",
     "other": "refusing a scratch directory: no root to place session {{.Name}} under"
   },
   {
     "id": "cli.worktree.scratch_bad_name",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.scratch_bad_name)",
+    "description": "Worktree package error shown to the operator (cli.worktree.scratch_bad_name)",
     "other": "refusing a scratch directory: session name {{.Name}} is not a path component"
   },
   {
     "id": "cli.worktree.scratch_remove_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.scratch_remove_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.scratch_remove_refused)",
     "other": "refusing a scratch directory: to remove session {{.Name}} under root {{.Root}}"
   },
   {
     "id": "cli.worktree.outside_root",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.outside_root)",
+    "description": "Worktree package error shown to the operator (cli.worktree.outside_root)",
     "other": "refusing to remove {{.Path}}: it is not under {{.Root}}, nothing was removed; it may hold work, so move or delete it yourself, then close the session with force:true"
   },
   {
     "id": "cli.worktree.outside_root_gone",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.outside_root_gone)",
+    "description": "Worktree package error shown to the operator (cli.worktree.outside_root_gone)",
     "other": "refusing to remove {{.Path}}: it is not under {{.Root}} and no longer exists, nothing was removed; close the session with force:true to drop it"
   },
   {
     "id": "cli.worktree.scratch_create",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.scratch_create)",
+    "description": "Worktree package error shown to the operator (cli.worktree.scratch_create)",
     "other": "scratch {{.Path}}"
   },
   {
     "id": "cli.worktree.scratch_remove",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.scratch_remove)",
+    "description": "Worktree package error shown to the operator (cli.worktree.scratch_remove)",
     "other": "remove scratch {{.Path}}"
   },
   {
     "id": "cli.worktree.flag_base",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.flag_base)",
+    "description": "Worktree package error shown to the operator (cli.worktree.flag_base)",
     "other": "refusing a base ref that looks like a flag: {{.Ref}}"
   },
   {
     "id": "cli.worktree.flag_branch",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.flag_branch)",
+    "description": "Worktree package error shown to the operator (cli.worktree.flag_branch)",
     "other": "refusing a branch name that looks like a flag: {{.Branch}}"
   },
   {
     "id": "cli.worktree.not_a_worktree",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.not_a_worktree)",
+    "description": "Worktree package error shown to the operator (cli.worktree.not_a_worktree)",
     "other": "{{.Path}} already exists and is not a git worktree; move it aside to start this session"
   },
   {
     "id": "cli.worktree.other_branch",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.other_branch)",
+    "description": "Worktree package error shown to the operator (cli.worktree.other_branch)",
     "other": "worktree is on another branch {{.Path}}: it is on branch {{.Tip}}, not {{.Branch}}; the session cannot take it over"
   },
   {
     "id": "cli.worktree.uncommitted",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.uncommitted)",
+    "description": "Worktree package error shown to the operator (cli.worktree.uncommitted)",
     "other": "worktree {{.Name}} has uncommitted changes"
   },
   {
     "id": "cli.worktree.uncommitted_remove",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.uncommitted_remove)",
+    "description": "Worktree package error shown to the operator (cli.worktree.uncommitted_remove)",
     "other": "worktree {{.Name}} has changes, close with force:true to remove anyway"
   },
   {
     "id": "cli.worktree.add_failed",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.add_failed)",
+    "description": "Worktree package error shown to the operator (cli.worktree.add_failed)",
     "other": "worktree add: {{.Output}}"
   },
   {
     "id": "cli.worktree.prune_failed",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.prune_failed)",
+    "description": "Worktree package error shown to the operator (cli.worktree.prune_failed)",
     "other": "worktree prune: {{.Output}}"
   },
   {
     "id": "cli.worktree.remove_failed",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.remove_failed)",
+    "description": "Worktree package error shown to the operator (cli.worktree.remove_failed)",
     "other": "worktree remove: {{.Output}}"
   },
   {
     "id": "cli.worktree.orphan_recovery",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.orphan_recovery)",
+    "description": "Worktree package error shown to the operator (cli.worktree.orphan_recovery)",
     "other": "removing the worktree failed, then the empty orphan directory could not be recovered"
   },
   {
     "id": "cli.worktree.orphan_remove",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.orphan_remove)",
+    "description": "Worktree package error shown to the operator (cli.worktree.orphan_remove)",
     "other": "remove empty orphan {{.Path}}"
   },
   {
     "id": "cli.worktree.inspect",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.inspect)",
+    "description": "Worktree package error shown to the operator (cli.worktree.inspect)",
     "other": "inspect {{.Path}}"
   },
   {
     "id": "cli.worktree.branch_unreadable",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_unreadable)",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_unreadable)",
     "other": "cannot read the branch checked out at {{.Path}} (detached HEAD?)"
   },
   {
     "id": "cli.worktree.git_recursion_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_recursion_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_recursion_refused)",
     "other": "refused: {{.Option}} would descend into submodules and run their configured transport"
   },
   {
     "id": "cli.worktree.git_uploadpack_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_uploadpack_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_uploadpack_refused)",
     "other": "refused: the repository sets {{.Key}}, which would run a program during transport"
   },
   {
     "id": "cli.worktree.git_config_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_config_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_config_refused)",
     "other": "refused: clone would set {{.Key}}, which would run a program or a hook"
   },
   {
     "id": "cli.worktree.git_settings_unreadable",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_settings_unreadable)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_settings_unreadable)",
     "other": "cannot read the command settings of the repository"
   },
   {
     "id": "cli.worktree.git_command_config_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_command_config_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_command_config_refused)",
     "other": "refused: the {{.Verb}} command would set {{.Key}} on its command line, which would run a program or a hook"
   },
   {
     "id": "cli.worktree.git_program_option_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_program_option_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_program_option_refused)",
     "other": "refused: {{.Option}} would run a program or a hook during the command"
   },
   {
     "id": "cli.worktree.git_origin_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_origin_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_origin_refused)",
     "other": "refused: the clone origin {{.Origin}} starts with a dash and would be read as an option"
   },
   {
     "id": "cli.worktree.git_global_option_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_global_option_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_global_option_refused)",
     "other": "refused: the git option {{.Option}} is not one herrscher knows, so it could hide the command it runs"
   },
   {
     "id": "cli.worktree.git_redirect_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_redirect_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_redirect_refused)",
     "other": "refused: {{.Option}} would point git at another repository, work tree, namespace or path prefix than the one herrscher protects"
   },
   {
     "id": "cli.worktree.git_verb_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_verb_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_verb_refused)",
     "other": "refused: {{.Verb}} is not a command herrscher allows, so git could run it as an alias, a helper or a program"
   },
   {
     "id": "cli.worktree.git_worktree_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_worktree_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_worktree_refused)",
     "other": "refused: the repository sets core.worktree to another directory, so git would run in that directory instead"
   },
   {
     "id": "cli.worktree.git_environment_refused",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.git_environment_refused)",
+    "description": "Worktree package error shown to the operator (cli.worktree.git_environment_refused)",
     "other": "refused: the environment would set {{.Key}}, which would run a program or a hook"
   },
   {
     "id": "cli.worktree.clean_unverified",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.clean_unverified)",
+    "description": "Worktree package error shown to the operator (cli.worktree.clean_unverified)",
     "other": "cannot verify clean state of {{.Path}}"
   },
   {
     "id": "cli.worktree.branch_unverified",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_unverified)",
+    "description": "Worktree package error shown to the operator (cli.worktree.branch_unverified)",
     "other": "cannot verify branch {{.Branch}} at {{.Path}}"
   },
   {
     "id": "cli.worktree.head_unreadable",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.head_unreadable)",
+    "description": "Worktree package error shown to the operator (cli.worktree.head_unreadable)",
     "other": "merge: cannot read HEAD of {{.Path}}"
   },
   {
     "id": "cli.worktree.head_unreadable_after_merge",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.head_unreadable_after_merge)",
+    "description": "Worktree package error shown to the operator (cli.worktree.head_unreadable_after_merge)",
     "other": "merge: cannot read HEAD of {{.Path}} after merge"
   },
   {
     "id": "cli.worktree.merge_failed",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.merge_failed)",
+    "description": "Worktree package error shown to the operator (cli.worktree.merge_failed)",
     "other": "merge {{.Branch}} into {{.Path}}: {{.Output}}"
   },
   {
     "id": "cli.worktree.list_failed",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.list_failed)",
+    "description": "Worktree package error shown to the operator (cli.worktree.list_failed)",
     "other": "list registered worktrees: {{.Output}}"
   },
   {
     "id": "cli.worktree.resolve_target",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.resolve_target)",
+    "description": "Worktree package error shown to the operator (cli.worktree.resolve_target)",
     "other": "resolve target worktree path {{.Path}}"
   },
   {
     "id": "cli.worktree.resolve_registered",
-    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.resolve_registered)",
+    "description": "Worktree package error shown to the operator (cli.worktree.resolve_registered)",
     "other": "resolve registered worktree path"
   },
   {
@@ -4639,42 +4639,42 @@
   },
   {
     "id": "cli.help.cmd.session.lang",
-    "description": "Aide d'une commande de session (session lang)",
+    "description": "Help of a session command (session lang)",
     "other": "set the language of a session's errors and replies: {{.Choices}}"
   },
   {
     "id": "cli.help.param.session.lang.lang",
-    "description": "Paramètre session lang, langue",
+    "description": "session lang parameter, language",
     "other": "{{.Choices}} (auto follows the operator language)"
   },
   {
     "id": "cli.host.session.lang.set",
-    "description": "Réponse de session lang, langue réglée",
+    "description": "session lang reply, language set",
     "other": "session {{.Name}} now answers in {{.Lang}}"
   },
   {
     "id": "cli.host.session.lang.reset",
-    "description": "Réponse de session lang, retour à la langue de l'opérateur",
+    "description": "session lang reply, back to the operator language",
     "other": "session {{.Name}} follows the operator language ({{.Lang}})"
   },
   {
     "id": "cli.help.cmd.session.set_title",
-    "description": "Aide d'une commande de session (session set-title)",
+    "description": "Help of a session command (session set-title)",
     "other": "set the persistent title of a session, shown beside its name; an empty title clears it"
   },
   {
     "id": "cli.help.param.session.set-title.title",
-    "description": "Paramètre session set-title, titre",
+    "description": "session set-title parameter, title",
     "other": "the title, at most 80 characters, no line break; empty clears it"
   },
   {
     "id": "cli.host.session.title.set",
-    "description": "Réponse de session set-title, titre réglé",
+    "description": "session set-title reply, title set",
     "other": "session {{.Name}} is now titled \"{{.Title}}\""
   },
   {
     "id": "cli.host.session.title.reset",
-    "description": "Réponse de session set-title, titre effacé",
+    "description": "session set-title reply, title cleared",
     "other": "session {{.Name}} has no title anymore"
   },
   {
@@ -4904,7 +4904,7 @@
   },
   {
     "id": "cli.host.fault.health_not_ready",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (health not ready)",
+    "description": "Host command error shown to the operator (health not ready)",
     "other": "health probes not ready"
   },
   {
@@ -4979,7 +4979,7 @@
   },
   {
     "id": "cli.quota.card.pace",
-    "description": "Écart au rythme de la fenêtre, sous la part restante d'une carte de limites",
+    "description": "Gap to the pace of the window, under the remaining share of a limits card",
     "other": "◷ {{.Delta}} % vs pace"
   },
   {
@@ -5361,37 +5361,37 @@
   },
   {
     "id": "cli.spend.by_type",
-    "description": "Titre de la ligne du coût par type de jeton",
+    "description": "Title of the cost per token type row",
     "other": "BY TYPE"
   },
   {
     "id": "cli.spend.type_split",
-    "description": "Coût de la période par type de jeton",
+    "description": "Cost of the period per token type",
     "other": "input {{.In}} · cache read {{.Read}} · cache write {{.Create}} · output {{.Out}}"
   },
   {
     "id": "cli.spend.cache_title",
-    "description": "Titre de la ligne du cache",
+    "description": "Title of the cache row",
     "other": "cache"
   },
   {
     "id": "cli.spend.cache_saved",
-    "description": "Jetons lus en cache et ce que le cache a évité de payer",
+    "description": "Tokens read from cache and what the cache saved",
     "other": "{{.Read}} read · saved {{.Saved}}"
   },
   {
     "id": "cli.spend.peak_day",
-    "description": "Jour du pic de coût, avec le mois abrégé",
+    "description": "Day of the cost peak, with the short month name",
     "other": "{{.Month}} {{.Day}}"
   },
   {
     "id": "cli.spend.months",
-    "description": "Les douze mois abrégés, séparés par des virgules, de janvier à décembre",
+    "description": "The twelve short month names, comma-separated, from January to December",
     "other": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec"
   },
   {
     "id": "cli.spend.transcripts_pending",
-    "description": "Le premier passage sur les transcripts n'est pas fini",
+    "description": "The first pass over the transcripts is not finished",
     "other": "the backends' transcripts are still being read, totals will still grow"
   },
   {
@@ -5402,32 +5402,32 @@
   },
   {
     "id": "cli.spend.prices_missing",
-    "description": "La grille de prix manque, les jetons des transcripts sont à 0 $",
+    "description": "The price table is missing, transcript tokens count as $0",
     "other": "LiteLLM price list not loaded yet, transcript cost is not counted"
   },
   {
     "id": "cli.spend.unpriced",
-    "description": "Modèles absents de la grille de prix",
+    "description": "Models missing from the price table",
     "other": "no known rate, counted at $0: {{.Models}}"
   },
   {
     "id": "cli.spend.rate",
-    "description": "Le coût est compté au tarif API",
+    "description": "The cost is counted at the API rate",
     "other": "API rates"
   },
   {
     "id": "cli.spend.chart_daily",
-    "description": "Titre de l'histogramme du coût par jour",
+    "description": "Title of the cost per day histogram",
     "other": "Cost per day"
   },
   {
     "id": "cli.spend.chart_hourly",
-    "description": "Titre de l'histogramme du coût par heure",
+    "description": "Title of the cost per hour histogram",
     "other": "Cost per hour"
   },
   {
     "id": "cli.spend.panel_volume",
-    "description": "Ligne des jetons sous le panneau de coût",
+    "description": "Token line under the cost panel",
     "other": "Tokens {{.Total}} · cache read {{.Read}} · uncached {{.In}} · output {{.Out}} · cache saved {{.Saved}}"
   },
   {
@@ -8821,7 +8821,7 @@
   },
   {
     "id": "cli.host.fault.lock_unsupported_platform",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (lock unsupported on this platform)",
+    "description": "Host command error shown to the operator (lock unsupported on this platform)",
     "other": "this platform has no file lock"
   },
   {
@@ -10154,12 +10154,12 @@
   },
   {
     "id": "cli.host.fault.keys_vault_name",
-    "description": "Erreur de configuration : nom d'entrée de coffre invalide",
+    "description": "Configuration error: invalid vault entry name",
     "other": "vault entry name must be 1 to 64 characters, the first a letter or digit, the rest letters, digits, dot, dash or underscore"
   },
   {
     "id": "cli.host.fault.key_vault",
-    "description": "Erreur de clé : la clé désigne une entrée de coffre sans coffre ouvert",
+    "description": "Key error: the key names a vault entry and no vault is open",
     "other": "key names a vault entry, but no vault is open"
   },
   {
@@ -10960,7 +10960,7 @@
   },
   {
     "id": "cli.mcp.error.rollback_also",
-    "description": "Libellé de l'échec de réinstallation qui suit la cause dans mcp enable ou disable --session, quand le précédent ensemble MCP n'a pas pu être réinstallé",
+    "description": "Label of the rollback failure that follows the cause in mcp enable or disable --session, when the previous MCP set could not be reinstalled",
     "other": "Putting it back failed too"
   },
   {
@@ -11233,7 +11233,7 @@
   },
   {
     "id": "cli.host.connection.level_write",
-    "description": "Level écrire of a connection call, shown in connection log",
+    "description": "Write level of a connection call, shown in connection log",
     "other": "write"
   },
   {
@@ -11369,7 +11369,7 @@
   },
   {
     "id": "cli.host.fault.connection_log_right",
-    "description": "Refusal to read a connection log without the Gérer right on the connection",
+    "description": "Refusal to read a connection log without the manage right on the connection",
     "other": "herrscher: reading this connection's log needs the manage right on the connection: its owner, a holder of the highest shared level, or the super admin"
   },
   {
@@ -12335,7 +12335,7 @@
   },
   {
     "id": "cli.host.fault.connection_level_unknown",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (niveau inconnu, sentinelle)",
+    "description": "Host command error shown to the operator (unknown level, sentinel)",
     "other": "unknown level for this connection"
   },
   {
@@ -12510,22 +12510,22 @@
   },
   {
     "id": "cli.help.cmd.org.create",
-    "description": "Aide de la commande org create",
+    "description": "Help of the org create command",
     "other": "create an organisation; you become its admin"
   },
   {
     "id": "cli.help.cmd.org.invite",
-    "description": "Aide de la commande org invite",
+    "description": "Help of the org invite command",
     "other": "create a single-use invitation link to an organisation; only its admins can"
   },
   {
     "id": "cli.help.cmd.org.join",
-    "description": "Aide de la commande org join",
+    "description": "Help of the org join command",
     "other": "join an organisation with an invitation token"
   },
   {
     "id": "cli.help.cmd.org.members",
-    "description": "Aide de la commande org members",
+    "description": "Help of the org members command",
     "other": "list the members of an organisation and their roles"
   },
   {
@@ -12535,17 +12535,17 @@
   },
   {
     "id": "cli.help.cmd.org.leave",
-    "description": "Aide de la commande org leave",
+    "description": "Help of the org leave command",
     "other": "leave an organisation; your own connections stay yours, its connections stay with it"
   },
   {
     "id": "cli.help.cmd.connection.move",
-    "description": "Aide de la commande connection move",
+    "description": "Help of the connection move command",
     "other": "give a connection to an organisation: connection move <connection> --to org:<name>"
   },
   {
     "id": "cli.help.param.org.name",
-    "description": "Aide, paramètre du nom d'une organisation",
+    "description": "Help, organization name parameter",
     "other": "the organisation name, with no space and no colon"
   },
   {
@@ -12555,32 +12555,32 @@
   },
   {
     "id": "cli.help.param.org.role",
-    "description": "Aide, paramètre du rôle d'une invitation",
+    "description": "Help, invitation role parameter",
     "other": "the role of the invitee: {{.Choices}} (membre by default)"
   },
   {
     "id": "cli.help.param.connection.to",
-    "description": "Aide, paramètre de la cible de connection move",
+    "description": "Help, target parameter of connection move",
     "other": "the organisation that receives the connection, as org:<name>"
   },
   {
     "id": "cli.host.org.created",
-    "description": "Réponse de org create, une organisation a été créée",
+    "description": "org create reply, an organization was created",
     "other": "organisation {{.Name}} created; you are its admin"
   },
   {
     "id": "cli.host.org.invited",
-    "description": "Réponse de org invite, un lien d'invitation a été créé",
+    "description": "org invite reply, an invitation link was created",
     "other": "invitation to {{.Name}} as {{.Role}}, valid until {{.Expires}}: herrscher org join {{.Token}}"
   },
   {
     "id": "cli.host.org.joined",
-    "description": "Réponse de org join, la personne a rejoint l'organisation",
+    "description": "org join reply, the person joined the organization",
     "other": "joined {{.Name}} as {{.Role}}"
   },
   {
     "id": "cli.host.org.member_row",
-    "description": "Ligne de org members, un membre et son rôle",
+    "description": "org members row, a member and their role",
     "other": "{{.Person}}  {{.Role}}"
   },
   {
@@ -12600,27 +12600,27 @@
   },
   {
     "id": "cli.host.org.left",
-    "description": "Réponse de org leave, la personne a quitté l'organisation",
+    "description": "org leave reply, the person left the organization",
     "other": "left {{.Name}}"
   },
   {
     "id": "cli.help.cmd.org.remove",
-    "description": "Aide de la commande org remove",
+    "description": "Help of the org remove command",
     "other": "remove a member from an organisation (admins only); the member's connections stay with the organisation"
   },
   {
     "id": "cli.host.org.member_removed",
-    "description": "Réponse de org remove, la personne a été retirée",
+    "description": "org remove reply, the person was removed",
     "other": "removed {{.Person}} from {{.Name}}"
   },
   {
     "id": "cli.host.connection.moved",
-    "description": "Réponse de connection move, la connexion change de propriétaire",
+    "description": "connection move reply, the connection changes owner",
     "other": "{{.ID}} now belongs to {{.Owner}}"
   },
   {
     "id": "cli.whoami.org_list",
-    "description": "Ligne de whoami qui nomme les organisations de la personne",
+    "description": "whoami line that names the organizations of the person",
     "other": "organisations: {{.Names}}"
   },
   {
@@ -12630,12 +12630,12 @@
   },
   {
     "id": "cli.host.fault.org_member_operand",
-    "description": "Erreur de org remove : le membre à retirer manque",
+    "description": "org remove error: the member to remove is missing",
     "other": "herrscher: name the member to remove, by identifier, after the organisation"
   },
   {
     "id": "cli.host.fault.connection_move",
-    "description": "Erreur de connection move : seul le propriétaire ou un admin de l'organisation propriétaire peut déplacer",
+    "description": "connection move error: only the owner or an admin of the owning organization can move it",
     "other": "herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one"
   },
   {
@@ -12895,17 +12895,17 @@
   },
   {
     "id": "cli.host.fault.execution_wait",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, délai hors bornes), Value est la valeur donnée, Min et Max les bornes",
+    "description": "Host command error shown to the operator (approve defaults, delay out of range), Value is the given value, Min and Max the bounds",
     "other": "invalid approval wait \"{{.Value}}\": it must be between {{.Min}} and {{.Max}}"
   },
   {
     "id": "cli.host.fault.execution_cost",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, plafond hors bornes), Value est la valeur donnée, Max la borne haute",
+    "description": "Host command error shown to the operator (approve defaults, cap out of range), Value is the given value, Max the upper bound",
     "other": "invalid session cost cap \"{{.Value}}\": it must be between 0 and {{.Max}}"
   },
   {
     "id": "cli.host.fault.execution_session",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults appelé depuis une session)",
+    "description": "Host command error shown to the operator (approve defaults called from a session)",
     "other": "approve defaults is reserved to the operator: a session cannot change the daemon's defaults"
   },
   {
@@ -12930,32 +12930,32 @@
   },
   {
     "id": "cli.host.fault.execution_day",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, plafond journalier hors bornes), Value est la valeur donnée, Max la borne haute",
+    "description": "Host command error shown to the operator (approve defaults, daily cap out of range), Value is the given value, Max the upper bound",
     "other": "invalid day cost cap \"{{.Value}}\": it must be between 0 and {{.Max}}"
   },
   {
     "id": "cli.host.fault.execution_switch",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, interrupteur autre que on ou off), Value est la valeur donnée",
+    "description": "Host command error shown to the operator (approve defaults, switch other than on or off), Value is the given value",
     "other": "invalid switch \"{{.Value}}\": it must be on or off"
   },
   {
     "id": "cli.host.fault.execution_learned",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (approve defaults, valeur de skills appris autre que on, off ou default), Value est la valeur donnée",
+    "description": "Host command error shown to the operator (approve defaults, learned skills value other than on, off or default), Value is the given value",
     "other": "invalid learned skills value \"{{.Value}}\": it must be on, off or default"
   },
   {
     "id": "cli.host.execution.learned_env",
-    "description": "Avertissement d'approve defaults quand la variable d'environnement du démon fixe le réglage des skills appris, Env est son nom, Value sa valeur",
+    "description": "approve defaults warning when the daemon environment variable fixes the learned skills setting, Env is its name, Value its value",
     "other": "{{.Env}} is set to \"{{.Value}}\" in the daemon environment: it takes precedence over the learned skills default for local bridges, which inherit that environment; remote bridges do not receive it. The effective value is \"{{.Value}}\""
   },
   {
     "id": "cli.host.fault.coordination_no_caller",
-    "description": "Erreur d'une commande de coordination lancée hors session agent",
+    "description": "Coordination command run outside an agent session",
     "other": "this command runs from an agent session: the session that calls it is the lead or the worker it speaks for"
   },
   {
     "id": "cli.host.fault.coordination_expect",
-    "description": "Erreur de --expected non numérique dans session seal",
+    "description": "Non-numeric --expected in session seal",
     "other": "--expected must be a whole number of workers"
   },
   {
@@ -12970,72 +12970,72 @@
   },
   {
     "id": "cli.host.fault.coordination_no_coordinator",
-    "description": "Erreur d'une commande de coordination quand le coordinateur n'est pas câblé",
+    "description": "Coordination command while the coordinator is not wired",
     "other": "no coordinator is wired on this host"
   },
   {
     "id": "cli.help.cmd.session.delegate",
-    "description": "Aide de la commande session delegate",
+    "description": "Help of the session delegate command",
     "other": "hand a task to a worker of the given agent, branched off this session's committed tip"
   },
   {
     "id": "cli.help.cmd.session.fanout",
-    "description": "Aide de la commande session fanout",
+    "description": "Help of the session fanout command",
     "other": "spawn one worker of the given agent per task given as a positional argument, all off this session's committed tip"
   },
   {
     "id": "cli.help.cmd.session.route",
-    "description": "Aide de la commande session route",
+    "description": "Help of the session route command",
     "other": "hand a task to the agent the host picks by capability, without naming it"
   },
   {
     "id": "cli.help.cmd.session.seal",
-    "description": "Aide de la commande session seal",
+    "description": "Help of the session seal command",
     "other": "declare how many workers this session's cohort expects, so the merge waits for all of them"
   },
   {
     "id": "cli.help.cmd.session.merge",
-    "description": "Aide de la commande session merge",
+    "description": "Help of the session merge command",
     "other": "merge a worker's committed branch into this session's worktree"
   },
   {
     "id": "cli.help.cmd.session.done",
-    "description": "Aide de la commande session done",
+    "description": "Help of the session done command",
     "other": "report the summary of this session's work to its lead"
   },
   {
     "id": "cli.help.cmd.session.relay",
-    "description": "Aide de la commande session relay",
+    "description": "Help of the session relay command",
     "other": "start a new session of the given agent with a task, without a parent"
   },
   {
     "id": "cli.help.param.session.coord.agent",
-    "description": "Aide du param --agent des commandes session de coordination",
+    "description": "Help of the --agent parameter of the coordination session commands",
     "other": "agent that runs the task"
   },
   {
     "id": "cli.help.param.session.coord.task",
-    "description": "Aide du param --task des commandes session de coordination",
+    "description": "Help of the --task parameter of the coordination session commands",
     "other": "the task to hand over"
   },
   {
     "id": "cli.help.param.session.coord.role",
-    "description": "Aide du param --role des commandes session de coordination",
+    "description": "Help of the --role parameter of the coordination session commands",
     "other": "role the agent takes for the task (optional)"
   },
   {
     "id": "cli.help.param.session.coord.expected",
-    "description": "Aide du param --expected de session seal",
+    "description": "Help of the --expected parameter of session seal",
     "other": "number of workers the cohort expects"
   },
   {
     "id": "cli.help.param.session.coord.worker",
-    "description": "Aide du param --worker de session merge",
+    "description": "Help of the --worker parameter of session merge",
     "other": "worker session whose branch is merged"
   },
   {
     "id": "cli.help.param.session.coord.summary",
-    "description": "Aide du param --summary de session done",
+    "description": "Help of the --summary parameter of session done",
     "other": "summary of the work done"
   },
   {

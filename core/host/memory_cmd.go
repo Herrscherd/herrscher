@@ -273,6 +273,7 @@ const (
 	skillScopeAgent      = "agent"
 	skillScopeProject    = "project"
 	skillScopeUser       = "user"
+	skillScopeOrg        = "org"
 )
 
 type skillRow struct {

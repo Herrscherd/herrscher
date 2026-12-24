@@ -1770,6 +1770,16 @@
     "other": "herrscher: name the invitation token printed by `herrscher org invite`"
   },
   {
+    "id": "org.owns_skills",
+    "description": "org leave of the last member while the organisation still holds skills; Name is the organisation",
+    "other": "herrscher: {{.Name}} still holds skills, so its last member cannot leave: share them elsewhere with `herrscher skill share` (for example `--owner me`) before leaving"
+  },
+  {
+    "id": "org.skill_unreadable",
+    "description": "org leave of the last member while a skill record of the organisation cannot be read; Name is the organisation and Skills the unreadable skill names",
+    "other": "herrscher: {{.Name}} may still hold the unreadable skills {{.Skills}}, so its last member cannot leave until the daemon's owner repairs or removes them from the library"
+  },
+  {
     "id": "org.owns_connections",
     "description": "org leave or remove of the last member while the organisation still owns connections; Name is the organisation",
     "other": "herrscher: {{.Name}} still owns connections, so its last member cannot leave: move them to an organisation you administer with `herrscher connection move`, or have the daemon's owner remove them with `herrscher connection remove`"

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -54,21 +55,46 @@ func skillTestHub(t *testing.T, st *state.State) *hub {
 	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
+func skillTestResult(ctx context.Context, t *testing.T, h *hub, args ...string) (contracts.Result, error) {
+	t.Helper()
+	if _, err := h.authorize(ctx, args); err != nil {
+		return contracts.Result{}, err
+	}
+	return h.reg.Dispatch(ctx, args)
+}
+
 func skillTestRun(t *testing.T, h *hub, principal string, args ...string) (string, error) {
 	t.Helper()
-	ctx := principalCtx(t, principal)
-	if _, err := h.authorize(ctx, args); err != nil {
-		return "", err
-	}
-	result, err := h.reg.Dispatch(ctx, args)
+	result, err := skillTestResult(principalCtx(t, principal), t, h, args...)
 	if err != nil {
 		return "", err
 	}
-	text, ok := result.Data().(string)
+	rendering, ok := result.Data().(interface {
+		RenderText(*clitext.Messages, i18n.Language) (string, error)
+	})
 	if !ok {
-		t.Fatalf("the skill result is %T, not text", result.Data())
+		t.Fatalf("the skill result is %T, not a rendered result", result.Data())
+	}
+	text, err := rendering.RenderText(clitext.NewMessages(), i18n.English)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return text, nil
+}
+
+func skillTestDecode(t *testing.T, h *hub, into any, args ...string) {
+	t.Helper()
+	result, err := skillTestResult(principalCtx(t, skillTestAlice), t, h, args...)
+	if err != nil {
+		t.Fatalf("%v: %v", args, err)
+	}
+	encoded, err := json.Marshal(result.Data())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(encoded, into); err != nil {
+		t.Fatalf("%s does not decode: %v", encoded, err)
+	}
 }
 
 func skillTestBody(name, text string) string {
@@ -116,8 +142,9 @@ func skillTestTree(t *testing.T, st *state.State) []string {
 	return entries
 }
 
-func skillTestJoinOrg(t *testing.T, st *state.State, person string) {
+func skillTestJoinOrg(t *testing.T, st *state.State) {
 	t.Helper()
+	person := skillTestBobOwner
 	token := "token-" + person
 	if err := st.IssueInvite(skillTestOrg, state.OrgRoleMember, skillTestAliceOwner, state.InviteDigest(token), time.Now().Add(time.Hour), time.Now()); err != nil {
 		t.Fatal(err)
@@ -219,7 +246,7 @@ func TestAnOrgMemberReadsAnOrgSkillAndOnlyAnAdminWritesIt(t *testing.T) {
 	if err := st.CreateOrg(skillTestOrg, skillTestAliceOwner); err != nil {
 		t.Fatal(err)
 	}
-	skillTestJoinOrg(t, st, skillTestBobOwner)
+	skillTestJoinOrg(t, st)
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "team", "--owner", "org:"+skillTestOrg, "--body="+skillTestBody("team", "shared"))
 	skillTestMustRun(t, h, skillTestBob, "skill", "show", "team")
@@ -304,7 +331,7 @@ func TestAShareNeedsTheRightOnBothOwners(t *testing.T) {
 	if err := st.CreateOrg(skillTestOrg, skillTestAliceOwner); err != nil {
 		t.Fatal(err)
 	}
-	skillTestJoinOrg(t, st, skillTestBobOwner)
+	skillTestJoinOrg(t, st)
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
 	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "share", "notes", "--owner", "org:"+skillTestOrg); err != nil {
@@ -343,7 +370,7 @@ func TestAMemberRemovedFromTheOrgNoLongerSeesItsSkill(t *testing.T) {
 	if err := st.CreateOrg(skillTestOrg, skillTestAliceOwner); err != nil {
 		t.Fatal(err)
 	}
-	skillTestJoinOrg(t, st, skillTestBobOwner)
+	skillTestJoinOrg(t, st)
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "team", "--owner", "org:"+skillTestOrg, "--body="+skillTestBody("team", "shared"))
 	skillTestMustRun(t, h, skillTestBob, "skill", "show", "team")
@@ -357,14 +384,18 @@ func TestAMemberRemovedFromTheOrgNoLongerSeesItsSkill(t *testing.T) {
 
 func TestAWriterLosesTheRightOnceTheSkillIsShared(t *testing.T) {
 	st := skillTestStore(t)
-	if err := st.AddProject(state.Project{Name: "atlas"}); err != nil {
-		t.Fatal(err)
-	}
+	skillTestProject(t, st, "pool", map[string]state.ProjectRole{skillTestAliceOwner: state.ProjectRoleWrite, skillTestCarolOwner: state.ProjectRoleWrite})
+	skillTestProject(t, st, "atlas", map[string]state.ProjectRole{skillTestAliceOwner: state.ProjectRoleRead, skillTestCarolOwner: state.ProjectRoleWrite})
 	h := skillTestHub(t, st)
-	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
-	skillTestMustRun(t, h, skillTestAlice, "skill", "share", "notes", "--owner", "project:atlas")
-	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "edit", "notes", "--body="+skillTestBody("notes", "two"), "--expect", "2"); err == nil {
-		t.Fatal("the former owner still edited the skill after it was shared")
+	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--owner", "project:pool", "--body="+skillTestBody("notes", "one"))
+	skillTestMustRun(t, h, skillTestCarol, "skill", "share", "notes", "--owner", "project:atlas")
+	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "edit", "notes", "--body="+skillTestBody("notes", "two")); err == nil {
+		t.Fatal("the former owner still edited the skill after it was shared to a project she only reads")
+	}
+	skillTestMustRun(t, h, skillTestAlice, "skill", "show", "notes")
+	text := skillTestMustRun(t, h, skillTestAlice, "skill", "versions", "notes")
+	if strings.Count(text, "version") != 1 {
+		t.Fatalf("versions = %q, want only version 1", text)
 	}
 }
 
@@ -406,23 +437,47 @@ func TestFromRoundTripsTheBytesOfTheFolder(t *testing.T) {
 	}
 }
 
-func TestFromRefusesASymlinkLeavingTheFolder(t *testing.T) {
+func TestFromRefusesEverySymbolicLink(t *testing.T) {
 	st := skillTestStore(t)
 	h := skillTestHub(t, st)
-	dir := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "secret.txt")
 	if err := os.WriteFile(outside, []byte("secret"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, skillMarkdownFile), []byte(skillTestBody("link", "x")), 0o600); err != nil {
+	cases := []struct {
+		name   string
+		target func(dir string) string
+	}{
+		{name: "outside", target: func(string) string { return outside }},
+		{name: "inside", target: func(dir string) string { return filepath.Join(dir, "scripts", "run.sh") }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := skillTestCreateFromLink(t, h, "link-"+tc.name, tc.target)
+			if !errors.Is(err, skilllibrary.ErrSymlink) {
+				t.Fatalf("create with a %s symbolic link = %v, want ErrSymlink", tc.name, err)
+			}
+		})
+	}
+}
+
+func skillTestCreateFromLink(t *testing.T, h *hub, skill string, target func(dir string) string) error {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, skillMarkdownFile), []byte(skillTestBody(skill, "x")), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(dir, "leak.txt")); err != nil {
+	if err := os.Mkdir(filepath.Join(dir, "scripts"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := skillTestRun(t, h, authz.LocalPrincipal, "skill", "create", "link", "--from", dir); err == nil {
-		t.Fatal("a symbolic link leaving the folder was copied into the library")
+	if err := os.WriteFile(filepath.Join(dir, "scripts", "run.sh"), []byte("echo"), 0o700); err != nil {
+		t.Fatal(err)
 	}
+	if err := os.Symlink(target(dir), filepath.Join(dir, "leak.txt")); err != nil {
+		t.Fatal(err)
+	}
+	_, err := skillTestRun(t, h, authz.LocalPrincipal, "skill", "create", skill, "--from", dir)
+	return err
 }
 
 func TestASessionNeverWritesAndReadsOnlyWhatItsPersonSees(t *testing.T) {
@@ -445,28 +500,42 @@ func TestASessionNeverWritesAndReadsOnlyWhatItsPersonSees(t *testing.T) {
 }
 
 func TestTheSkillListShowsLibraryRowsOnlyToTheirViewers(t *testing.T) {
+	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	st := skillTestStore(t)
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
-	if !skillTestListHas(t, st, skillTestAlice, "notes") {
+	if !skillTestListHas(t, h, skillTestAlice, "notes") {
 		t.Fatal("the owner's skill list hides its library skill")
 	}
-	if skillTestListHas(t, st, skillTestBob, "notes") {
+	if skillTestListHas(t, h, skillTestBob, "notes") {
 		t.Fatal("a stranger's skill list shows a private library skill")
 	}
 }
 
-func skillTestListHas(t *testing.T, st *state.State, principal, name string) bool {
+func skillTestListRows(ctx context.Context, t *testing.T, h *hub, extra ...string) []skillRow {
 	t.Helper()
-	ctx := principalCtx(t, principal)
-	memory := &fakeMemory{nodes: make(map[string]contracts.Node)}
-	result, err := skillListingResult(ctx, clitext.NewMessages(), i18n.English, memory, contracts.Input{}, st)
+	result, err := skillTestResult(ctx, t, h, append([]string{"skill", "list"}, extra...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := json.Marshal(result.Data())
+	encoded, err := json.Marshal(result.Data())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.Contains(string(rows), `"name":"`+name+`"`)
+	var rows []skillRow
+	if err := json.Unmarshal(encoded, &rows); err != nil {
+		t.Fatalf("%s does not decode: %v", encoded, err)
+	}
+	return rows
+}
+
+func skillTestListHas(t *testing.T, h *hub, principal, name string) bool {
+	t.Helper()
+	rows := skillTestListRows(principalCtx(t, principal), t, h)
+	for index := range rows {
+		if rows[index].Name == name {
+			return true
+		}
+	}
+	return false
 }

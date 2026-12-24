@@ -2056,7 +2056,7 @@
   {
     "id": "cli.help.param.skill.list.limit",
     "description": "Help of the --limit param of the command skill list",
-    "other": "nombre maximal de lignes (défaut 50)"
+    "other": "nombre maximal de skills appris affichés (défaut 50) ; les skills de la bibliothèque ne sont jamais coupés"
   },
   {
     "id": "cli.help.param.memory.search.text",

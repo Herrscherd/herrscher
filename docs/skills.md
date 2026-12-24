@@ -306,7 +306,13 @@ library rows the caller may see, beside the skills agents wrote for themselves.
 Owners are a person, a project or an organisation. `--owner` takes `me` (the caller, the
 default on create), `project:<name>` or `org:<name>`. A skill owned by a person is visible to
 that person only; a project skill is visible to the project's readers, an organisation skill
-to its members.
+to its members. A project with no members is open to any linked person, for reading and for
+writing. A session acts for the person it belongs to and sees what that person sees; a session
+with no person sees no library skill.
+
+In `skill list`, a library row carries its scope: `user` for a person, `project` for a project
+and `org` for an organisation. `--limit` caps only the skills agents wrote for themselves: the
+library rows are always listed in full.
 
 Rights, checked under the library lock on the record as it is at the moment of the write:
 
@@ -317,7 +323,9 @@ Rights, checked under the library lock on the record as it is at the moment of t
   into an organisation needs an admin there; a share out of it needs the same admin right.
 - A plugin skill is read-only for everyone. A session never writes into the library.
 - A skill the caller may not see is reported as unknown, with the same text as a skill that
-  does not exist, so a name leaks nothing.
+  does not exist, so a name leaks nothing. The same holds for a `project:<name>` owner the caller
+  cannot see, and for a skill whose record cannot be read: a linked caller gets the unknown
+  answer, while the local operator gets the cause.
 - A write refused for rights says so and changes nothing: no version, no scratch directory,
   no change to the record.
 
@@ -327,7 +335,8 @@ that starts with `---` (any `SKILL.md` does) must be given in the inline form
 reads the daemon's disk, so only the local principal may use it: a linked person sending
 `--from` is refused. The folder is opened as a root, and a symbolic link that leaves it is
 refused rather than copied. `--expect <n>` on `edit` refuses the write when the current
-version is not `n`.
+version is not `n`. `revert` and `share` take no `--expect`: they check the rights and the owner at
+the moment of the write.
 
 ## Related
 

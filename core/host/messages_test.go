@@ -429,6 +429,8 @@ func TestHostCatalogDeclaresEveryKeyWithItsParameters(t *testing.T) {
 		string(msgOrgTokenMissing):                 nil,
 		string(msgOrgMemberMissing):                nil,
 		string(msgOrgOwnsConnections):              {"Name"},
+		string(msgOrgOwnsSkills):                   {"Name"},
+		string(msgOrgSkillUnreadable):              {"Name", "Skills"},
 		string(msgAccessRefusalOtherPerson):        nil,
 		string(msgAccessRefusalNeedsRole):          nil,
 		string(msgAccessRefusalIdentityUnlinked):   nil,

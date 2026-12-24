@@ -1770,6 +1770,16 @@
     "other": "herrscher : nommez le jeton d'invitation affiché par `herrscher org invite`"
   },
   {
+    "id": "org.owns_skills",
+    "description": "org leave ou remove du dernier membre alors que l'organisation détient encore des skills ; Name est l'organisation",
+    "other": "herrscher : {{.Name}} détient encore des skills, son dernier membre ne peut donc pas partir : partagez-les ailleurs avec `herrscher skill share` (par exemple `--owner me`) avant de partir"
+  },
+  {
+    "id": "org.skill_unreadable",
+    "description": "org leave du dernier membre alors qu'un enregistrement de skill de l'organisation est illisible ; Name est l'organisation et Skills les noms des skills illisibles",
+    "other": "herrscher : {{.Name}} détient peut-être les skills illisibles {{.Skills}}, son dernier membre ne peut donc pas partir tant que le propriétaire du démon ne les répare pas ou ne les retire pas de la bibliothèque"
+  },
+  {
     "id": "org.owns_connections",
     "description": "org leave ou remove du dernier membre alors que l'organisation possède encore des connexions ; Name est l'organisation",
     "other": "herrscher : {{.Name}} possède encore des connexions, son dernier membre ne peut donc pas partir : déplacez-les vers une organisation que vous administrez avec `herrscher connection move`, ou faites-les retirer par le propriétaire du démon avec `herrscher connection remove`"

@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -68,10 +69,10 @@ func stateFaults() []stateFault {
 		{state.ErrInstanceIDRecorded, clitext.StateFaultInstanceIDRecorded},
 		{state.ErrScheduleExists, clitext.StateFaultScheduleExists},
 		{state.ErrAgentReviewState, clitext.StateFaultAgentReviewState},
-		{state.ErrMCPServerExists, clitext.StateFaultMCPServerExists},
-		{state.ErrUnknownMCPServer, clitext.StateFaultUnknownMCPServer},
-		{state.ErrInvalidMCPTool, clitext.StateFaultInvalidMCPTool},
-		{state.ErrInvalidMCPToolRule, clitext.StateFaultInvalidMCPToolRule},
+		{mcp.ErrServerExists, clitext.StateFaultMCPServerExists},
+		{mcp.ErrUnknownServer, clitext.StateFaultUnknownMCPServer},
+		{mcp.ErrInvalidTool, clitext.StateFaultInvalidMCPTool},
+		{mcp.ErrInvalidToolRule, clitext.StateFaultInvalidMCPToolRule},
 		{state.ErrAbbrevInvalid, clitext.StateFaultAbbrevInvalid},
 		{state.ErrSessionTitle, clitext.StateFaultSessionTitleInvalid},
 		{state.ErrSalonInUse, clitext.StateFaultSalonInUse},

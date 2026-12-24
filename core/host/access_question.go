@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -492,7 +493,7 @@ func (h *hub) accessAnswerTarget(path []string, input contracts.Input) (string, 
 		questionID, _, err := allowOperands(input)
 		return questionID, err == nil
 	}
-	return firstOf(input.Get("id"), input.Rest), true
+	return cli.FirstOperand(input.Get("id"), input.Rest), true
 }
 
 func accessPendingEntries(ctx context.Context, store *state.State, sessions *sessionTable, now time.Time) []PendingApproval {

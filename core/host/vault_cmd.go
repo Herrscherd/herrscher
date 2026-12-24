@@ -67,12 +67,12 @@ func (v vaultFamily) node() (contracts.FamilyNode, error) {
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(nsVault), contracts.RoleOwner,
-		contracts.Leaf(name("set"), contracts.EffectAdmin, v.setRun).HumanDecides(alwaysHuman).Access(vaultResource).
+		contracts.Leaf(name("set"), contracts.EffectAdmin, v.setRun).HumanDecides(cli.AlwaysHuman).Access(vaultResource).
 			Param(paramName, clitext.CmdParamVaultName, true).
 			ValueParam(paramVaultType, clitext.CmdParamVaultType, false),
-		contracts.Leaf(name("rm"), contracts.EffectAdmin, v.removeRun).HumanDecides(alwaysHuman).Access(vaultResource).
+		contracts.Leaf(name("rm"), contracts.EffectAdmin, v.removeRun).HumanDecides(cli.AlwaysHuman).Access(vaultResource).
 			Param(paramName, clitext.CmdParamVaultName, true),
-		contracts.Leaf(name("rotate"), contracts.EffectAdmin, v.rotateRun).HumanDecides(alwaysHuman).Access(vaultResource),
+		contracts.Leaf(name("rotate"), contracts.EffectAdmin, v.rotateRun).HumanDecides(cli.AlwaysHuman).Access(vaultResource),
 		contracts.Leaf(name("list"), contracts.EffectRead, v.listRun),
 		vaultExportLeaf(name(VaultVerbExport), v.exportRun),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
@@ -126,7 +126,7 @@ func (v vaultFamily) listRun(ctx context.Context, _ contracts.Input) (contracts.
 }
 
 func vaultExportLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-	return contracts.Leaf(path, contracts.EffectAdmin, run).Role(contracts.RoleOwner).HumanDecides(alwaysHuman).Access(vaultResource).
+	return contracts.Leaf(path, contracts.EffectAdmin, run).Role(contracts.RoleOwner).HumanDecides(cli.AlwaysHuman).Access(vaultResource).
 		Param(VaultParamTo, clitext.CmdParamVaultTo, true).
 		ValueParam(VaultParamOut, clitext.CmdParamVaultOut, false)
 }

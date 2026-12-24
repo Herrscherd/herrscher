@@ -10,13 +10,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
-	mcpSignInWait          = 10 * time.Minute
-	signInCommand          = nsMCP + " " + verbMCPConnect
 	signInNamesSeparator   = ", "
 	signInCommandSeparator = " "
 )
@@ -63,13 +62,6 @@ func (w *signInWaits) signalConnected(owner string) {
 	}
 }
 
-func effectiveOwner(record state.MCPServer) string {
-	if record.Owner == "" {
-		return state.LocalPersonID
-	}
-	return record.Owner
-}
-
 func sessionPerson(store *state.State, session string) string {
 	sess, found := store.FindSession(session)
 	if !found {
@@ -86,7 +78,7 @@ func pendingSignIns(ctx context.Context, store *state.State, keeper *mcpregistry
 	var pending []string
 	for _, name := range store.ActiveMCPNames(sess.Agent, sess.Parent, session) {
 		record, ok := store.FindMCPServer(name)
-		if ok && effectiveOwner(record) == sess.Person && (mcpregistry.AwaitsSignIn(record) || keeper.LacksTokens(ctx, record)) {
+		if ok && mcpregistry.SignInOwner(record, state.LocalPersonID) == sess.Person && (mcpregistry.AwaitsSignIn(record) || keeper.LacksTokens(ctx, record)) {
 			pending = append(pending, name)
 		}
 	}
@@ -231,12 +223,8 @@ func (d *sessionDriver) abandonedSignIn() abandonedWait {
 func signInRequiredNotice(name string) contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeMCPSignInRequired, Args: []contracts.Arg{
 		contracts.Text(clitext.ParamName, name),
-		contracts.Text(clitext.ParamCommand, signInCommandLine(name)),
+		contracts.Text(clitext.ParamCommand, strings.Join(mcpcmd.ConnectArgs(name), signInCommandSeparator)),
 	}}
-}
-
-func signInCommandLine(name string) string {
-	return signInCommand + signInCommandSeparator + name
 }
 
 func signInExpiredNotice(names []string) contracts.Notice {

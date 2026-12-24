@@ -55,28 +55,6 @@ func TestScheduleListJSONIsAnEmptyArrayWhenThereIsNothing(t *testing.T) {
 	}
 }
 
-func TestMCPListJSONCarriesEachServer(t *testing.T) {
-	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
-	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPArgs: `["--root","/srv"]`}); err != nil {
-		t.Fatal(err)
-	}
-	res, err := cmds[verbMCPList].Run(context.Background(), contracts.Input{JSON: true})
-	if err != nil {
-		t.Fatalf("mcp list --json: %v", err)
-	}
-	text, err := renderResult(res, true)
-	if err != nil {
-		t.Fatalf("mcp list --json render: %v", err)
-	}
-	var got []state.MCPServer
-	if err := json.Unmarshal([]byte(text), &got); err != nil {
-		t.Fatalf("unmarshal %q: %v", text, err)
-	}
-	if len(got) != 1 || got[0].Name != "docs" || got[0].Command != "docs-mcp" || len(got[0].Args) != 2 {
-		t.Fatalf("mcp list --json = %+v", got)
-	}
-}
-
 func TestSkillListJSONCarriesLearnedAndInstalledSkills(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

@@ -497,7 +497,7 @@ func (v *connectorVerbs) log(ctx context.Context, input contracts.Input) (contra
 		}
 		limit = min(parsed, connectorLogMaximum)
 	}
-	filter := connectors.Filter{Instance: firstOf(input.Get(v.family), input.Rest), Agent: strings.TrimSpace(input.Get(paramConnectorAgent))}
+	filter := connectors.Filter{Instance: cli.FirstOperand(input.Get(v.family), input.Rest), Agent: strings.TrimSpace(input.Get(paramConnectorAgent))}
 	caller, err := v.caller(ctx)
 	if err != nil {
 		return contracts.Result{}, err
@@ -575,13 +575,13 @@ func connectorReasonKey(reason connectors.Reason) (clitext.Key, bool) {
 	case connectors.ReasonUnknownOperation:
 		return clitext.HostConnectorReasonUnknownOperation, true
 	case connectors.ReasonLocalSymlink:
-		return clitext.HostConnectorReasonLocalSymlink, true
+		return clitext.HostFaultConnectorLocalSymlink, true
 	case connectors.ReasonLocalShortName:
-		return clitext.HostConnectorReasonLocalShortName, true
+		return clitext.HostFaultConnectorLocalShortName, true
 	case connectors.ReasonLocalPathProtected:
-		return clitext.HostConnectorReasonLocalPathProtected, true
+		return clitext.HostFaultConnectorLocalProtected, true
 	case connectors.ReasonLocalPathOutside:
-		return clitext.HostConnectorReasonLocalPathOutside, true
+		return clitext.HostFaultConnectorLocalOutside, true
 	}
 	return "", false
 }

@@ -49,7 +49,7 @@ func refusalCases(cause error) []refusalCase {
 			verb:    verbDone,
 			input:   contracts.Input{Args: map[string]string{paramSummary: "fini"}},
 			english: "report refused",
-			french:  "report refusé",
+			french:  "rapport refusé",
 		},
 		{
 			name:    "route",

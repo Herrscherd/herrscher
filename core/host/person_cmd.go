@@ -47,9 +47,9 @@ func (f personFamily) node() (contracts.FamilyNode, error) {
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(nsPerson), contracts.RoleOperator,
-		contracts.Leaf(name("add"), contracts.EffectAdmin, f.addRun).HumanDecides(alwaysHuman).Access(personResource).
+		contracts.Leaf(name("add"), contracts.EffectAdmin, f.addRun).HumanDecides(cli.AlwaysHuman).Access(personResource).
 			ValueParam(paramPersonID, clitext.CmdParamPersonID, false),
-		contracts.Leaf(name("link"), contracts.EffectAdmin, f.linkRun).HumanDecides(alwaysHuman).Access(personResource).
+		contracts.Leaf(name("link"), contracts.EffectAdmin, f.linkRun).HumanDecides(cli.AlwaysHuman).Access(personResource).
 			ValueParam(paramPersonID, clitext.CmdParamPersonID, false),
 		contracts.Leaf(name("list"), contracts.EffectRead, f.listRun),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).RoleRefusal(string(errPersonNeedsOperator.Key()))
@@ -120,7 +120,7 @@ func (people peopleListing) RenderText(messages *clitext.Messages, lang i18n.Lan
 }
 
 func personIDOperand(in contracts.Input) (string, error) {
-	personID := strings.TrimSpace(firstOf(in.Get(paramPersonID), in.Rest))
+	personID := strings.TrimSpace(cli.FirstOperand(in.Get(paramPersonID), in.Rest))
 	if personID == "" {
 		return "", errPersonIDMissing
 	}

@@ -8,10 +8,6 @@ import (
 )
 
 var (
-	// ErrEmptyMCPServerName is returned when an mcp.json entry has an empty server name.
-	ErrEmptyMCPServerName = errors.New("empty MCP server name in mcp.json")
-	// ErrMissingMCPCommand is returned when an mcp.json entry has no command to launch.
-	ErrMissingMCPCommand = errors.New("missing command for MCP server")
 	// ErrUnsupportedMCPTransport is returned when an mcp.json entry names a transport the agent cannot use.
 	ErrUnsupportedMCPTransport = errors.New("unsupported MCP transport")
 	// ErrWorkerModelsIsDirectory is returned when worker-models is a directory rather than a file.

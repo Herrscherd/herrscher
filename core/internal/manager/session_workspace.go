@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -232,7 +231,7 @@ func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktr
 		return agent.MCPSelection{}, h.provisionFailure(agentName, err)
 	}
 	agentSpec.Role = agent.DelegationRole(req.options.parent)
-	agentSpec.MCPSource = h.mcpSource(ctx, h.st, h.mcpKeeper, mcpregistry.Scope{Agent: agentName, Parent: req.options.parent}).Once()
+	agentSpec.MCPSource = h.mcpSource(ctx, MCPScope{Agent: agentName, Parent: req.options.parent}).Once()
 	selection, err := agentSpec.SelectMCP(agentSpec.Role)
 	if err != nil {
 		h.rollbackProvision(ctx, worktrees, repo, req.name, *space)
@@ -278,9 +277,9 @@ func (h *Handler) provisionSessionMCP(ctx context.Context, req *createRequest, s
 	if space.path == "" {
 		return agent.MCPSelection{}, nil
 	}
-	scope := mcpregistry.Scope{Parent: req.options.parent}
+	scope := MCPScope{Parent: req.options.parent}
 	role := agent.DelegationRole(req.options.parent)
-	selection, err := agent.Agent{MCPSource: h.mcpSource(ctx, h.st, h.mcpKeeper, scope)}.SelectMCP(role)
+	selection, err := agent.Agent{MCPSource: h.mcpSource(ctx, scope)}.SelectMCP(role)
 	if err != nil {
 		return agent.MCPSelection{}, h.provisionSessionFailure(req.name, err)
 	}

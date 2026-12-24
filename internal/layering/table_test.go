@@ -127,10 +127,11 @@ func table() []shelf {
 			"core/internal/reviewloop",
 		}},
 		{placement{layer: domain, context: "mcp"}, []string{
-			"core/internal/mcpauth",
-			"core/internal/mcpregistry",
-			"core/internal/mcprelay",
-			"core/internal/mcpweight",
+			"core/internal/mcp",
+			"core/internal/mcp/mcpauth",
+			"core/internal/mcp/mcpregistry",
+			"core/internal/mcp/mcprelay",
+			"core/internal/mcp/mcpweight",
 			"core/selftools",
 		}},
 		{placement{layer: domain, context: "memory"}, []string{"core/scope"}},
@@ -151,6 +152,7 @@ func table() []shelf {
 		{placement{layer: domain, context: "usage"}, []string{"core/usage"}},
 		{placement{layer: domain, context: "worktree"}, []string{"core/internal/sessiondiff", "core/internal/worktree"}},
 		{placement{layer: commands, context: "worktree"}, []string{"core/internal/worktree/worktreecmd"}},
+		{placement{layer: commands, context: "mcp"}, []string{"core/internal/mcp/mcpcmd"}},
 		{placement{layer: storage}, []string{
 			"core/internal/state",
 			"core/internal/state/skilllibrary",

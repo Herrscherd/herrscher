@@ -232,10 +232,10 @@ func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messag
 			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		if approvalPickMalformed(value) {
-			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalPickMalformed, clitext.ApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
+			return contracts.Result{}, clitext.RefuseNamed(sessions.messages, errApprovalPickMalformed, clitext.ApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
 		}
 		if approvalPickNotOwned(approvals, name, value) {
-			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalNotOwned, clitext.ApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
+			return contracts.Result{}, clitext.RefuseNamed(sessions.messages, errApprovalNotOwned, clitext.ApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
 		}
 		handled, err := answerApprovalPick(approvals, name, value)
 		if err != nil {

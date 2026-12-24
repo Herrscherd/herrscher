@@ -281,7 +281,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeRegistry, nil)
 	}
-	sessions.keeper = deps.handler.MCPKeeper()
 	specs := renderedSpecs(reg, options.Language, log)
 	drift := bindSelfToolsDrift(store)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
@@ -330,7 +329,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.language = options.languageSource()
 	runningHub.hosts = newHostPlacer(messages, options.languageSource(), options.Warnings, store, options.Runtime, options.sshVersion, instID, nil, func() string { return sourceVersionOf(ctx, store) }, options.workspaces)
 	runningHub.models = options.Models
-	runningHub.seedBackend = boundSeedBackend(messages, store, connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: deps.connectors.familyNames()}, keys, runningHub.models, options.usage.limits, sessions, deps.handler.MCPKeeper())
+	runningHub.seedBackend = boundSeedBackend(messages, store, connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: deps.connectors.familyNames()}, keys, runningHub.models, options.usage.limits, sessions, sessions.keeper)
 	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)
 	runningHub.selfRestarts = newSelfRestarts(store)
 	deps.notices.bind(func(session string, notice contracts.Notice) {

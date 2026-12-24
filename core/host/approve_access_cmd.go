@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -145,7 +146,7 @@ func approveAllowRun(messages *clitext.Messages, lang languageSource, approvals 
 
 func approveDenyRun(messages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		approvalID := firstOf(input.Get("id"), input.Rest)
+		approvalID := cli.FirstOperand(input.Get("id"), input.Rest)
 		if approvalID == "" {
 			return contracts.Result{}, errRequestNameMissing
 		}

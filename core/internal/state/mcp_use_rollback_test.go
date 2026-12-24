@@ -1,9 +1,13 @@
 package state
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+)
 
 func seedMCPServers(s *State) error {
-	return s.AddMCPServers([]MCPServer{
+	return s.AddMCPServers([]mcp.Record{
 		{Name: "docs", Transport: "stdio", Command: "a"},
 		{Name: "wiki", Transport: "stdio", Command: "b"},
 		{Name: "code", Transport: "stdio", Command: "c"},
@@ -27,7 +31,7 @@ func TestMCPUseMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 			name: "AddMCPServers",
 			seed: seedMCPServers,
 			mutate: func(s *State) error {
-				return s.AddMCPServers([]MCPServer{{Name: "search", Transport: "stdio", Command: "d"}})
+				return s.AddMCPServers([]mcp.Record{{Name: "search", Transport: "stdio", Command: "d"}})
 			},
 		},
 		{

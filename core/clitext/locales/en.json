@@ -3637,6 +3637,11 @@
     "other": "session {{.Name}} cannot be created: {{.Path}} is still the folder of session {{.Owner}}, which kept it when it was renamed; pick another name, or close {{.Owner}} first"
   },
   {
+    "id": "cli.host.err.workspace_busy",
+    "description": "Reply of a host command, err workspace busy with another operation on the same folder",
+    "other": "session {{.Name}} cannot be created now: {{.Path}} is in use by another operation (a session being created or a worktree being deleted); nothing was changed, retry in a moment"
+  },
+  {
     "id": "cli.host.err.workspace_shared",
     "description": "Reply of a host command, err the folder of the session to close is also the folder of another session",
     "other": "cannot close session {{.Name}}: sessions {{.Name}} and {{.Owner}} record the same folder: {{.Path}} and {{.From}}, and removing it would delete the folder {{.Owner}} works in; nothing was stopped or removed. Keep the folder with one of them: with herrscher stopped, copy {{.File}} aside, delete the entry of the other session from its sessions list, then start herrscher serve again"

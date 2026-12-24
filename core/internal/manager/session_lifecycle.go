@@ -203,8 +203,10 @@ func scheduleOwning(schedules []schedule.Schedule, session string) string {
 	return ""
 }
 
-func (h *Handler) claimArchivedWorkdir(sess state.Session) (worktree.Claim, error) {
-	if sess.Scratch || sess.Worktree == "" {
+// ClaimResumedWorkdir reserves the local worktree of an archived session before it is resumed, and gives the zero claim
+// when there is nothing local to reserve.
+func (h *Handler) ClaimResumedWorkdir(sess state.Session) (worktree.Claim, error) {
+	if !sess.Archived || sess.Host != "" || sess.Scratch || sess.Worktree == "" {
 		return worktree.Claim{}, nil
 	}
 	worktrees, _, err := h.worktreesOn(sess.Host)
@@ -231,14 +233,14 @@ func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (
 		return contracts.Result{}, startErr
 	}
 	defer release()
-	if err := h.admitWorkdir(sess); err != nil {
-		return contracts.Result{}, err
-	}
-	claim, claimErr := h.claimArchivedWorkdir(sess)
+	claim, claimErr := h.ClaimResumedWorkdir(sess)
 	if claimErr != nil {
 		return contracts.Result{}, claimErr
 	}
 	defer claim.Release()
+	if err := h.admitWorkdir(sess); err != nil {
+		return contracts.Result{}, err
+	}
 	place, readyErr := h.resumeSlot(ctx, sess)
 	if readyErr != nil {
 		return contracts.Result{}, readyErr

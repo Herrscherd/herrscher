@@ -110,6 +110,7 @@ func (h *Handler) placeOpenedProject(ctx context.Context, req openProjectRequest
 	if err != nil {
 		return err
 	}
+	defer space.claim.Release()
 	previous, err := h.attachSession(req.name, req.project, req.repo, space, req.actor)
 	if err != nil {
 		h.rollbackWorkspace(ctx, worktrees, repoPath, req.name, space)
@@ -120,7 +121,6 @@ func (h *Handler) placeOpenedProject(ctx context.Context, req openProjectRequest
 		h.revertAttach(ctx, worktrees, repoPath, previous, space)
 		return h.causedBy(clitext.SessionOpenRestart, clitext.Params{clitext.ParamName: req.name}, restartErr)
 	}
-	space.claim.Release()
 	if previous.Scratch {
 		if rmErr := worktrees.RemoveScratchAt(wtRoot, previous.Worktree); rmErr != nil {
 			h.log.Warn("home folder not removed", "session", req.name, "err", rmErr)

@@ -1,7 +1,9 @@
 package manager
 
 import (
+	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -61,4 +63,102 @@ func TestACreateGivesItsClaimBackOnceTheSessionIsRecorded(t *testing.T) {
 		t.Fatalf("the claim of a recorded session stayed taken: %v", err)
 	}
 	claim.Release()
+}
+
+type gatedChannelAdmin struct {
+	*fakeChannelAdmin
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (g *gatedChannelAdmin) CreateUnder(ctx context.Context, parentID, name string) (string, error) {
+	close(g.entered)
+	<-g.release
+	return g.fakeChannelAdmin.CreateUnder(ctx, parentID, name)
+}
+
+type handlerWorkspaces struct {
+	h    *Handler
+	root string
+}
+
+func (w handlerWorkspaces) Root() string { return w.root }
+
+func (w handlerWorkspaces) Folder(name string) (string, bool) {
+	if !ValidProject(name) {
+		return "", false
+	}
+	return RepoFor(w.root, name), true
+}
+
+func (w handlerWorkspaces) CheckRepository(string, string) error { return nil }
+
+func (w handlerWorkspaces) Projects() []worktree.Project {
+	return []worktree.Project{{Name: "app"}}
+}
+
+func (w handlerWorkspaces) Occupants() []worktree.Occupant {
+	sessions := w.h.st.SnapshotSessions()
+	occupants := make([]worktree.Occupant, 0, len(sessions))
+	for index := range sessions {
+		sess := &sessions[index]
+		occupants = append(occupants, worktree.Occupant{Session: sess.Name, Path: sess.Worktree, Repository: sess.RepoName(), Archived: sess.Archived})
+	}
+	return occupants
+}
+
+func TestADeleteWhileACreateIsStoppedBeforeRecordingIsRefused(t *testing.T) {
+	h, wt, project := projectRepoHandler(t)
+	gate := &gatedChannelAdmin{fakeChannelAdmin: &fakeChannelAdmin{}, entered: make(chan struct{}), release: make(chan struct{})}
+	h.d = gate
+	created := make(chan error, 1)
+	go func() {
+		_, err := h.sessionCreateRun(localCtx(), args("name", "alpha", "project", "app"))
+		created <- err
+	}()
+	select {
+	case <-gate.entered:
+	case err := <-created:
+		t.Fatalf("create ended before opening its channel: %v", err)
+	}
+
+	path := wt.Path(project, "alpha")
+	inventory := worktree.NewInventory(worktree.InventoryNeeds{Workspaces: handlerWorkspaces{h: h, root: filepath.Dir(project)}, Checkouts: wt, Log: slog.Default()})
+	err := inventory.DeleteWorktree(localCtx(), path, true)
+	var refused *worktree.RefusedError
+	if !errors.As(err, &refused) || refused.Refusal != worktree.RefusedReserved {
+		t.Fatalf("delete during the create: err = %v, want a refusal %v", err, worktree.RefusedReserved)
+	}
+
+	close(gate.release)
+	if err := <-created; err != nil {
+		t.Fatalf("create alpha: %v", err)
+	}
+	if _, statErr := os.Stat(path); statErr != nil {
+		t.Fatalf("the refused delete removed the worktree folder: %v", statErr)
+	}
+	if _, found := h.st.FindSession("alpha"); !found {
+		t.Fatal("the create did not record session alpha")
+	}
+}
+
+func TestAResumeIsRefusedWhileAnotherProcessHoldsTheArchivedWorkdir(t *testing.T) {
+	h, wt, project := projectRepoHandler(t)
+	path := wt.Path(project, "gone")
+	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gone", Worktree: path, Dir: path, Archived: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	claim, err := wt.Claim(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer claim.Release()
+
+	_, err = h.sessionResumeRun(localCtx(), args("name", "gone"))
+	if !errors.Is(err, ErrWorkspaceTaken) {
+		t.Fatalf("resume err = %v, want %v before the missing folder is checked", err, ErrWorkspaceTaken)
+	}
+	if sess, _ := h.st.FindSession("gone"); !sess.Archived {
+		t.Fatal("a refused resume must leave the session archived")
+	}
 }

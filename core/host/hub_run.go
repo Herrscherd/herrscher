@@ -323,7 +323,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	inputs.selfToolsAnswer = askSelfToolsServer
 	inputs.interfaces = deps.uiRejected
 	options.health.bind(inputs)
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withResumeClaims(deps.handler.ClaimResumedWorkdir))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()

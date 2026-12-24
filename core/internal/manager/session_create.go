@@ -55,6 +55,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	defer place.space.claim.Release()
 	approvalsNote := h.approvalsNote(req, place.space)
 	runDir := place.space.path
 	if runDir == "" {
@@ -80,7 +81,6 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		}
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
-	place.space.claim.Release()
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
 	notices := sessionCreateNotices(place, req)
 	h.sendSessionBanner(ctx, req, sess.ChannelID, notices)

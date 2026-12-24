@@ -42,7 +42,7 @@ type placement struct {
 	mcp      agent.MCPSelection
 }
 
-func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *createRequest) (placement, error) {
+func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *createRequest) (place placement, err error) {
 	worktrees, wtRoot, err := h.worktreesOn(req.hostName)
 	if err != nil {
 		return placement{}, err
@@ -66,6 +66,11 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 	if err != nil {
 		return placement{}, err
 	}
+	defer func() {
+		if err != nil {
+			space.claim.Release()
+		}
+	}()
 	if req.runtime.agent != "" {
 		selection, provisionErr := h.provisionAgent(ctx, req, worktrees, repo, &space)
 		if provisionErr != nil {
@@ -151,7 +156,7 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 func (h *Handler) reserveWorktree(worktrees Worktrees, name, path string) (worktree.Claim, error) {
 	claim, err := worktrees.Claim(path)
 	if errors.Is(err, worktree.ErrClaimed) {
-		return worktree.Claim{}, h.failure(clitext.HostErrWorkspaceTaken, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamPath: strconv.Quote(path)}, ErrWorkspaceTaken)
+		return worktree.Claim{}, h.failure(clitext.HostErrWorkspaceBusy, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamPath: strconv.Quote(path)}, ErrWorkspaceTaken)
 	}
 	if err != nil {
 		return worktree.Claim{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
@@ -199,13 +204,11 @@ func (h *Handler) folderHolder(name string, place worktree.Placement) (state.Ses
 func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktrees Worktrees, repo string, space *workspace) (agent.MCPSelection, error) {
 	ctx, leave, enterErr := h.enterMCP(ctx)
 	if enterErr != nil {
-		space.claim.Release()
 		return agent.MCPSelection{}, enterErr
 	}
 	defer leave()
 	agentName := req.runtime.agent
 	if req.shared {
-		space.claim.Release()
 		return agent.MCPSelection{}, &SharedAgentError{Agent: agentName}
 	}
 	if space.path == "" {
@@ -343,7 +346,6 @@ func (h *Handler) logMCPSelection(session string, selection agent.MCPSelection) 
 }
 
 func (h *Handler) rollbackWorkspace(ctx context.Context, worktrees Worktrees, repo, name string, space workspace) {
-	defer space.claim.Release()
 	if space.reused {
 		return
 	}

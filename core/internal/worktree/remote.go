@@ -77,7 +77,7 @@ func (r *Remote) Path(repo, name string) string {
 	return sessionPathIn(repo, r.instanceID, name)
 }
 
-// Claim reserves nothing here: a remote host's worktrees are claimed on that host, not by this process.
+// Claim reserves nothing: worktree delete only removes folders of this machine, so a remote host's worktree has nothing to reserve here.
 func (r *Remote) Claim(string) (Claim, error) { return Claim{}, nil }
 
 // PreExisting reports whether Create would reuse a worktree. It has no error

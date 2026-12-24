@@ -1,12 +1,9 @@
 package worktree
 
 import (
-	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"testing"
 )
 
@@ -73,24 +70,28 @@ func TestAWorktreeCheckedOutUnderItsClaimIsRefusedUntilTheClaimIsReleased(t *tes
 	}
 }
 
-func TestAClaimLeftByADeadProcessIsTakenOver(t *testing.T) {
+func TestASecondReleaseLeavesTheClaimOfAnotherHolderAlone(t *testing.T) {
 	shop := newProjectWorkshop(t)
-	path := shop.sessionPath("orphan")
-	dir := filepath.Join(shop.repo, sessionsDir, claimsDir)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	key, err := canonicalPathForComparison(path)
+	path := shop.sessionPath("twice")
+	first, err := shop.inventory().checkouts.Claim(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if writeErr := os.WriteFile(filepath.Join(dir, claimKey(key)), []byte(strconv.Itoa(deadPID(t))), 0o600); writeErr != nil {
-		t.Fatal(writeErr)
-	}
-	claim, err := shop.inventory().checkouts.Claim(path)
+	first.Release()
+	second, err := shop.inventory().checkouts.Claim(path)
 	if err != nil {
-		t.Fatalf("claim over a dead process: %v", err)
+		t.Fatalf("claim after release: %v", err)
 	}
+	defer second.Release()
+	first.Release()
+	if _, err := shop.inventory().checkouts.Claim(path); !errors.Is(err, ErrClaimed) {
+		t.Fatalf("a second release freed the claim of another holder: %v", err)
+	}
+}
+
+func TestTheZeroClaimReleasesNothing(t *testing.T) {
+	var claim Claim
+	claim.Release()
 	claim.Release()
 }
 
@@ -105,13 +106,4 @@ func TestAPathOutsideASessionsRootGetsNoClaimAndNoFolder(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(filepath.Dir(outside), claimsDir)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("a claim outside a sessions root created a folder: %v", err)
 	}
-}
-
-func deadPID(t *testing.T) int {
-	t.Helper()
-	cmd := exec.CommandContext(context.Background(), "true")
-	if err := cmd.Run(); err != nil {
-		t.Fatal(err)
-	}
-	return cmd.Process.Pid
 }

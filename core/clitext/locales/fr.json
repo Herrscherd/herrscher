@@ -3637,6 +3637,11 @@
     "other": "impossible de créer la session {{.Name}} : {{.Path}} est encore le dossier de la session {{.Owner}}, qui l'a gardé en étant renommée ; choisissez un autre nom, ou fermez d'abord {{.Owner}}"
   },
   {
+    "id": "cli.host.err.workspace_busy",
+    "description": "Reply of a host command, err workspace busy with another operation on the same folder",
+    "other": "impossible de créer la session {{.Name}} pour l'instant : {{.Path}} est utilisé par une autre opération (une session en création ou un worktree en suppression) ; rien n'a été modifié, réessayez dans un instant"
+  },
+  {
     "id": "cli.host.err.workspace_shared",
     "description": "Reply of a host command, err the folder of the session to close is also the folder of another session",
     "other": "impossible de fermer la session {{.Name}} : les sessions {{.Name}} et {{.Owner}} enregistrent le même dossier : {{.Path}} et {{.From}}, et le supprimer effacerait le dossier où {{.Owner}} travaille ; rien n'a été arrêté ni supprimé. Gardez le dossier à l'une des deux : arrêtez herrscher, copiez {{.File}} de côté, retirez l'entrée de l'autre session de sa liste sessions, puis relancez herrscher serve"

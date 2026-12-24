@@ -33,11 +33,11 @@ func TestRecreatingAHandEditedSessionWritesTheRegistryAgain(t *testing.T) {
 	if _, err := h.sessionCreateRun(ctx, args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatal(err)
 	}
-	mcp := filepath.Join(worktreeDir, backendfixture.WorkspaceFile)
-	if err := os.WriteFile(mcp, []byte(`{"mcpServers":{"mine":{"command":"mine-bin"}}}`), 0o600); err != nil {
+	workspace := filepath.Join(worktreeDir, backendfixture.WorkspaceFile)
+	if err := os.WriteFile(workspace, []byte(`{"mcpServers":{"mine":{"command":"mine-bin"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(mcp); err != nil {
+	if err := os.Remove(workspace); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCloseRun(ctx, args("name", "demo")); err != nil {
@@ -46,7 +46,7 @@ func TestRecreatingAHandEditedSessionWritesTheRegistryAgain(t *testing.T) {
 	if _, err := h.sessionCreateRun(ctx, args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatalf("recreate the session after the remedy: %v", err)
 	}
-	written, err := os.ReadFile(mcp)
+	written, err := os.ReadFile(workspace)
 	if err != nil {
 		t.Fatalf("read .mcp.json after the recreation: %v", err)
 	}

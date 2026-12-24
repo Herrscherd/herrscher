@@ -5,8 +5,9 @@ import (
 	"os"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/zalando/go-keyring"
+
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 func TestForgetServerRefusesANameTheRegistryDoesNotAccept(t *testing.T) {

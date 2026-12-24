@@ -42,16 +42,16 @@ func provisionedServers(servers []mcp.Server) []agent.MCPServer {
 	return provisioned
 }
 
-type missingEnvFailure struct {
+type missingEnvError struct {
 	cause   error
 	missing agent.MissingMCPEnvError
 }
 
-func (e *missingEnvFailure) Error() string {
+func (e *missingEnvError) Error() string {
 	return e.cause.Error()
 }
 
-func (e *missingEnvFailure) Unwrap() []error {
+func (e *missingEnvError) Unwrap() []error {
 	return []error{e.cause, &e.missing}
 }
 
@@ -60,5 +60,5 @@ func provisionFailure(err error) error {
 	if !ok {
 		return err
 	}
-	return &missingEnvFailure{cause: err, missing: agent.MissingMCPEnvError{Server: missing.Server, Key: missing.Key}}
+	return &missingEnvError{cause: err, missing: agent.MissingMCPEnvError{Server: missing.Server, Key: missing.Key}}
 }

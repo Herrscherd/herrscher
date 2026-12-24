@@ -142,15 +142,15 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	mcp, err := os.ReadFile(filepath.Join(worktreeDir, backendfixture.WorkspaceFile))
+	provisioned, err := os.ReadFile(filepath.Join(worktreeDir, backendfixture.WorkspaceFile))
 	if err != nil {
 		t.Fatalf("read .mcp.json: %v", err)
 	}
-	if !strings.Contains(string(mcp), worktreeDir) || strings.Contains(string(mcp), "{{WORKTREE}}") {
-		t.Fatalf(".mcp.json not substituted:\n%s", mcp)
+	if !strings.Contains(string(provisioned), worktreeDir) || strings.Contains(string(provisioned), "{{WORKTREE}}") {
+		t.Fatalf(".mcp.json not substituted:\n%s", provisioned)
 	}
-	if !strings.Contains(string(mcp), `"neublox"`) {
-		t.Fatalf(".mcp.json missing neublox:\n%s", mcp)
+	if !strings.Contains(string(provisioned), `"neublox"`) {
+		t.Fatalf(".mcp.json missing neublox:\n%s", provisioned)
 	}
 
 	settings, err := os.ReadFile(filepath.Join(worktreeDir, backendfixture.WorkspaceFile))

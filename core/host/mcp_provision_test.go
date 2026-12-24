@@ -14,7 +14,9 @@ func TestWeightSplitsTheRegistryAsTheAgentSelectsIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	selected, withheld := splitSelected(declared, selection)
+	chosen := chosenBy(selection)
+	selected := serversWhere(declared, chosen)
+	withheld := serversWhere(declared, func(server mcp.Server) bool { return !chosen(server) })
 	if len(selected) != 2 || selected[0].Name != "beta" || selected[1].Name != "gamma" {
 		t.Fatalf("selected = %v, want the enabled beta and gamma in name order", selected)
 	}

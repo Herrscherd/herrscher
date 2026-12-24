@@ -52,7 +52,9 @@ func mcpWeightReport(ctx context.Context, messages *clitext.Messages, lang i18n.
 	if err != nil {
 		return contracts.Result{}, localizedMCPProfileError(messages, lang, req.agent, err)
 	}
-	selected, withheld := splitSelected(declared, selection)
+	chosen := chosenBy(selection)
+	selected := serversWhere(declared, chosen)
+	withheld := serversWhere(declared, func(server mcp.Server) bool { return !chosen(server) })
 	results := mcpWeigh(ctx, measurer, selected, req.deep)
 	results = append(results, withheldResults(withheld)...)
 	return cli.Rendered(results, func(*clitext.Messages, i18n.Language) (string, error) {
@@ -60,15 +62,20 @@ func mcpWeightReport(ctx context.Context, messages *clitext.Messages, lang i18n.
 	}), nil
 }
 
-func splitSelected(declared []mcp.Server, selection agent.MCPSelection) (selected, withheld []mcp.Server) {
-	for idx := range declared {
-		if slices.ContainsFunc(selection.Servers, func(chosen agent.MCPServer) bool { return chosen.Name == declared[idx].Name }) {
-			selected = append(selected, declared[idx])
-			continue
-		}
-		withheld = append(withheld, declared[idx])
+func chosenBy(selection agent.MCPSelection) func(mcp.Server) bool {
+	return func(server mcp.Server) bool {
+		return slices.ContainsFunc(selection.Servers, func(chosen agent.MCPServer) bool { return chosen.Name == server.Name })
 	}
-	return selected, withheld
+}
+
+func serversWhere(declared []mcp.Server, keep func(mcp.Server) bool) []mcp.Server {
+	var servers []mcp.Server
+	for idx := range declared {
+		if keep(declared[idx]) {
+			servers = append(servers, declared[idx])
+		}
+	}
+	return servers
 }
 
 func localizedMCPProfileError(messages *clitext.Messages, lang i18n.Language, agentName string, err error) error {

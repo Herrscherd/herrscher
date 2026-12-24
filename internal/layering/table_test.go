@@ -137,7 +137,8 @@ func table() []shelf {
 			"core/internal/mcp/mcpweight",
 			"core/selftools",
 		}},
-		{placement{layer: domain, context: "memory"}, []string{"core/scope"}},
+		{placement{layer: domain, context: "memory"}, []string{"core/internal/memory", "core/scope"}},
+		{placement{layer: commands, context: "memory"}, []string{"core/internal/memory/memorycmd"}},
 		{placement{layer: domain, context: "session"}, []string{
 			"core/bridge",
 			"core/internal/checkpoint",
@@ -153,6 +154,7 @@ func table() []shelf {
 			"core/sessionturns",
 		}},
 		{placement{layer: domain, context: "usage"}, []string{"core/usage"}},
+		{placement{layer: commands, context: "usage"}, []string{"core/usage/usagecmd"}},
 		{placement{layer: commands, context: "vault"}, []string{"core/vault/vaultcmd"}},
 		{placement{layer: domain, context: "worktree"}, []string{"core/internal/sessiondiff", "core/internal/worktree"}},
 		{placement{layer: commands, context: "worktree"}, []string{"core/internal/worktree/worktreecmd"}},
@@ -160,6 +162,7 @@ func table() []shelf {
 		{placement{layer: domain, context: "model"}, []string{"core/modelcatalog"}},
 		{placement{layer: commands, context: "model"}, []string{"core/modelcatalog/modelcmd"}},
 		{placement{layer: storage}, []string{
+			"core/internal/memory/recallfile",
 			"core/internal/state",
 			"core/internal/state/skilllibrary",
 		}},

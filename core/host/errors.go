@@ -19,9 +19,6 @@ import (
 var ErrStateLockBusy = localized.NewSentinel(clitext.HostFaultStateLockBusy, "the state lock is held by another process (a daemon starting, or another herrscher command) and no daemon answered on the command socket: retry in a moment")
 
 var (
-	errMemoryLocateUnsupported     = localized.NewSentinel(clitext.HostFaultMemoryLocateUnsupported, "memory backend does not support locate")
-	errMemoryForgetUnsupported     = localized.NewSentinel(clitext.HostFaultMemoryForgetUnsupported, "memory backend does not support forget")
-	errMemoryRecallsNotCleared     = localized.NewSentinel(clitext.HostFaultMemoryRecallsNotCleared, "the memory is forgotten but its recall count could not be cleared: see the log")
 	errCommandSocketEmpty          = localized.NewSentinel(clitext.HostFaultCommandSocketEmpty, "command socket: empty response")
 	errCommandSocketAbsent         = localized.NewSentinel(clitext.HostFaultCommandSocketAbsent, "no daemon listens on the command socket")
 	errApprovalNotOwned            = localized.NewSentinel(clitext.HostFaultApprovalNotOwned, "approval belongs to another session")

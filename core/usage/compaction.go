@@ -2,6 +2,7 @@ package usage
 
 import (
 	"time"
+	"unicode/utf8"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
@@ -24,6 +25,39 @@ type Compaction struct {
 	RequestTokens int                      `json:"requestTokens"`
 	Duration      time.Duration            `json:"duration"`
 	Note          string                   `json:"note,omitempty"`
+}
+
+const (
+	maxStageRunes         = 64
+	maxCompactionDuration = 24 * time.Hour
+)
+
+// CompactionOf is the entry of the ledger for what a stage reports, its name cut and its
+// counts held within what a stage can truly have done.
+func CompactionOf(stats contracts.CompactStats) *Compaction {
+	charsBefore := max(stats.CharsBefore, 0)
+	return &Compaction{
+		Stage:         BoundedStage(stats.Stage),
+		Outcome:       stats.Outcome,
+		Calls:         max(stats.Calls, 0),
+		Kept:          max(stats.Kept, 0),
+		Truncated:     max(stats.Truncated, 0),
+		Pruned:        max(stats.Pruned, 0),
+		CharsBefore:   charsBefore,
+		CharsAfter:    min(max(stats.CharsAfter, 0), charsBefore),
+		TokensRemoved: max(stats.TokensRemoved, 0),
+		Requests:      max(stats.Requests, 0),
+		RequestTokens: max(stats.RequestTokens, 0),
+		Duration:      min(max(stats.Duration, 0), maxCompactionDuration),
+	}
+}
+
+// BoundedStage is the name of a stage cut to the length the ledger keeps.
+func BoundedStage(stage string) string {
+	if utf8.RuneCountInString(stage) <= maxStageRunes {
+		return stage
+	}
+	return string([]rune(stage)[:maxStageRunes])
 }
 
 // StageUsage is what the compactions of one stage did over a period, summed over its runs.

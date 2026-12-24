@@ -18,7 +18,7 @@ import (
 
 const orgUsagePersonalConnection = "testbackend:perso"
 
-func orgUsageFixture(t *testing.T) (*state.State, *usageSource) {
+func orgUsageFixture(t *testing.T) (*state.State, usage.Ledger) {
 	t.Helper()
 	store := orgTestStore(t)
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
@@ -38,18 +38,18 @@ func orgUsageFixture(t *testing.T) (*state.State, *usageSource) {
 	if err := ledger.Append(t.Context(), records); err != nil {
 		t.Fatal(err)
 	}
-	return store, &usageSource{ledger: ledger}
+	return store, ledger
 }
 
-func orgUsageRun(t *testing.T, store *state.State, source *usageSource, person string, args map[string]string) (string, error) {
+func orgUsageRun(t *testing.T, store *state.State, ledger usage.Ledger, person string, args map[string]string) (string, error) {
 	t.Helper()
-	res, err := orgUsage(principalCtx(t, person), clitext.NewMessages(), i18n.English, store, source, orgTestInput([]string{orgTestName}, args))
+	res, err := orgUsage(principalCtx(t, person), clitext.NewMessages(), i18n.English, store, ledger, orgTestInput([]string{orgTestName}, args))
 	return cli.Render(clitext.NewMessages(), res, err, false, i18n.English)
 }
 
 func TestOrgUsageAnAdministratorSeesEachConnectionAndMember(t *testing.T) {
-	store, source := orgUsageFixture(t)
-	text, err := orgUsageRun(t, store, source, state.LocalPersonID, nil)
+	store, ledger := orgUsageFixture(t)
+	text, err := orgUsageRun(t, store, ledger, state.LocalPersonID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,8 +64,8 @@ func TestOrgUsageAnAdministratorSeesEachConnectionAndMember(t *testing.T) {
 }
 
 func TestOrgUsageAMemberSeesOnlyTheirOwnLine(t *testing.T) {
-	store, source := orgUsageFixture(t)
-	text, err := orgUsageRun(t, store, source, "ana", nil)
+	store, ledger := orgUsageFixture(t)
+	text, err := orgUsageRun(t, store, ledger, "ana", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,8 +78,8 @@ func TestOrgUsageAMemberSeesOnlyTheirOwnLine(t *testing.T) {
 }
 
 func TestOrgUsageAMemberAskingAboutAnotherRefusesAndNamesTheAdminRole(t *testing.T) {
-	store, source := orgUsageFixture(t)
-	_, err := orgUsageRun(t, store, source, "ana", map[string]string{orgMemberParam: state.LocalPersonID})
+	store, ledger := orgUsageFixture(t)
+	_, err := orgUsageRun(t, store, ledger, "ana", map[string]string{orgMemberParam: state.LocalPersonID})
 	if !errors.Is(err, state.ErrOrgRole) {
 		t.Fatalf("err = %v, want state.ErrOrgRole", err)
 	}
@@ -89,8 +89,8 @@ func TestOrgUsageAMemberAskingAboutAnotherRefusesAndNamesTheAdminRole(t *testing
 }
 
 func TestOrgUsageAMemberMayAskForThemselves(t *testing.T) {
-	store, source := orgUsageFixture(t)
-	text, err := orgUsageRun(t, store, source, "ana", map[string]string{orgMemberParam: "ana"})
+	store, ledger := orgUsageFixture(t)
+	text, err := orgUsageRun(t, store, ledger, "ana", map[string]string{orgMemberParam: "ana"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,8 +100,8 @@ func TestOrgUsageAMemberMayAskForThemselves(t *testing.T) {
 }
 
 func TestOrgUsageAnAdministratorFiltersOneMember(t *testing.T) {
-	store, source := orgUsageFixture(t)
-	text, err := orgUsageRun(t, store, source, state.LocalPersonID, map[string]string{orgMemberParam: "ana"})
+	store, ledger := orgUsageFixture(t)
+	text, err := orgUsageRun(t, store, ledger, state.LocalPersonID, map[string]string{orgMemberParam: "ana"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,16 +111,16 @@ func TestOrgUsageAnAdministratorFiltersOneMember(t *testing.T) {
 }
 
 func TestOrgUsageStrangerIsRefused(t *testing.T) {
-	store, source := orgUsageFixture(t)
-	if _, err := orgUsageRun(t, store, source, "carol", nil); !errors.Is(err, state.ErrOrgNotMember) {
+	store, ledger := orgUsageFixture(t)
+	if _, err := orgUsageRun(t, store, ledger, "carol", nil); !errors.Is(err, state.ErrOrgNotMember) {
 		t.Fatalf("err = %v, want state.ErrOrgNotMember", err)
 	}
 }
 
 func TestOrgUsageWithNothingRecordedSaysSo(t *testing.T) {
 	store := orgTestStore(t)
-	source := &usageSource{ledger: usage.Ledger{Dir: t.TempDir(), Now: time.Now}}
-	text, err := orgUsageRun(t, store, source, state.LocalPersonID, nil)
+	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now}
+	text, err := orgUsageRun(t, store, ledger, state.LocalPersonID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 // AccountKey names one account of a vendor, the native one having an empty name. The
@@ -16,8 +18,6 @@ type AccountKey struct {
 	Vendor  string `json:"vendor,omitempty"`
 	Account string `json:"account,omitempty"`
 }
-
-const nativeName = "native"
 
 // ParseAccountKey reads "vendor:name", the name "native" standing for the native account.
 // The empty text is the zero key.
@@ -29,7 +29,7 @@ func ParseAccountKey(text string) (AccountKey, error) {
 	if !ok || vendor == "" || name == "" {
 		return AccountKey{}, fmt.Errorf("account %q: %w", text, ErrUnknownValue)
 	}
-	if name == nativeName {
+	if name == contracts.NativeProfile {
 		name = ""
 	}
 	return AccountKey{Vendor: vendor, Account: name}, nil
@@ -42,7 +42,7 @@ func (k AccountKey) String() string {
 	}
 	name := k.Account
 	if name == "" {
-		name = nativeName
+		name = contracts.NativeProfile
 	}
 	return k.Vendor + ":" + name
 }

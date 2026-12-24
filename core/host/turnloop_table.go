@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/deadline"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -43,7 +44,7 @@ type sessionTable struct {
 	outboxRoot    string
 	signIns       *signInWaits
 	ledger        *operatorPostLedger
-	recalls       *memoryRecalls
+	recalls       *memory.Recalls
 	keeper        *mcpregistry.Keeper
 	relay         relayHub
 	readAdmission func(ctx context.Context, session string) error
@@ -167,7 +168,7 @@ func (t *sessionTable) renewLease(session string) {
 	t.relay.renewSession(session)
 }
 
-func (t *sessionTable) recallLedger() *memoryRecalls {
+func (t *sessionTable) recallLedger() *memory.Recalls {
 	if t == nil {
 		return nil
 	}

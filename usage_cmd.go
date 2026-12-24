@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 	usagecore "github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
 )
 
 const (
@@ -76,7 +77,7 @@ func usageDaemonDown(layout host.RuntimeLayout, messages *clitext.Messages, lang
 }
 
 func parseUsageArgs(messages *clitext.Messages, lang i18n.Language, args []string) (usageOptions, error) {
-	input, err := host.ParseUsage(messages, args)
+	input, err := usagecmd.Parse(messages, args)
 	if err != nil {
 		return usageOptions{}, cli.Localize(messages, err, lang)
 	}
@@ -90,7 +91,7 @@ func parseUsageArgs(messages *clitext.Messages, lang i18n.Language, args []strin
 	values := []struct {
 		name string
 		dst  *string
-	}{{host.UsageParamRange, &opts.rng}, {host.UsageParamAccount, &opts.account}, {host.UsageParamVendor, &opts.vendor}}
+	}{{usagecmd.ParamRange, &opts.rng}, {usagecmd.ParamAccount, &opts.account}, {usagecmd.ParamVendor, &opts.vendor}}
 	for _, value := range values {
 		text, given := input.Lookup(value.name)
 		if !given {
@@ -127,13 +128,13 @@ func isUsageView(name string) bool {
 func fetchUsage(ctx context.Context, messages *clitext.Messages, layout host.RuntimeLayout, instance string, opts usageOptions) (usagecore.Snapshot, error) {
 	argv := []string{usageVerb}
 	if opts.rng != "" {
-		argv = append(argv, cli.FlagArg(host.UsageParamRange, opts.rng)...)
+		argv = append(argv, cli.FlagArg(usagecmd.ParamRange, opts.rng)...)
 	}
 	if opts.account != "" {
-		argv = append(argv, cli.FlagArg(host.UsageParamAccount, opts.account)...)
+		argv = append(argv, cli.FlagArg(usagecmd.ParamAccount, opts.account)...)
 	}
 	if opts.vendor != "" {
-		argv = append(argv, cli.FlagArg(host.UsageParamVendor, opts.vendor)...)
+		argv = append(argv, cli.FlagArg(usagecmd.ParamVendor, opts.vendor)...)
 	}
 	out, err := host.DaemonDispatch(ctx, messages, layout, instance, argv)
 	if err != nil {

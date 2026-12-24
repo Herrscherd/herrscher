@@ -8,6 +8,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
 )
 
 const orgResource = contracts.Resource(nsOrg)
@@ -15,10 +17,10 @@ const orgResource = contracts.Resource(nsOrg)
 type orgFamily struct {
 	messages *clitext.Messages
 
-	lang  languageSource
-	store *state.State
-	relay *relayHub
-	usage *usageSource
+	lang   languageSource
+	store  *state.State
+	relay  *relayHub
+	ledger usage.Ledger
 }
 
 func mountOrgFamily(reg *cli.Registry, family orgFamily) error {
@@ -43,7 +45,7 @@ func (f orgFamily) node() (contracts.FamilyNode, error) {
 		contracts.Leaf(name(verbOrgRemove), contracts.EffectWrite, f.removeRun).Access(orgResource),
 		contracts.Leaf(name(verbOrgUsage), contracts.EffectRead, f.usageRun).Role(contracts.RoleViewer).
 			Param(orgMemberParam, clitext.CmdParamOrgMember, false).
-			Param(UsageParamRange, clitext.CmdParamUsageRange, false),
+			Param(usagecmd.ParamRange, clitext.CmdParamUsageRange, false),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)
@@ -76,5 +78,5 @@ func (f orgFamily) removeRun(ctx context.Context, in contracts.Input) (contracts
 }
 
 func (f orgFamily) usageRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-	return orgUsage(ctx, f.messages, f.lang(), f.store, f.usage, in)
+	return orgUsage(ctx, f.messages, f.lang(), f.store, f.ledger, in)
 }

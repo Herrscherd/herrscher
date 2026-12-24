@@ -8,7 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/mcprelay"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcprelay"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 

@@ -20,10 +20,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -79,7 +81,7 @@ func (e *mcpImportTrackedError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeMCPImportTracked, Args: []contracts.Arg{contracts.Text("From", e.From)}}
 }
 
-type mcpProbe func(context.Context, agent.MCPServer) mcpweight.Result
+type mcpProbe func(context.Context, mcp.Server) mcpweight.Result
 
 type mcpRefresher interface {
 	ChangeMCPUse(ctx context.Context, change func() error) error
@@ -105,15 +107,15 @@ func newMCPRegistry(messages *clitext.Messages, lang languageSource, store *stat
 }
 
 type mcpListEntry struct {
-	state.MCPServer
+	mcp.Record
 
 	DefaultUse bool `json:"default_use"`
 }
 
-func mcpListEntries(listing state.MCPListing) []mcpListEntry {
+func mcpListEntries(listing mcp.Listing) []mcpListEntry {
 	var entries []mcpListEntry
 	for idx := range listing.Servers {
-		entries = append(entries, mcpListEntry{MCPServer: listing.Servers[idx], DefaultUse: slices.Contains(listing.Defaults, listing.Servers[idx].Name)})
+		entries = append(entries, mcpListEntry{Record: listing.Servers[idx], DefaultUse: slices.Contains(listing.Defaults, listing.Servers[idx].Name)})
 	}
 	return entries
 }
@@ -127,17 +129,17 @@ func (r mcpRegistry) rule(_ context.Context, input contracts.Input) (string, err
 	if tool == "" {
 		return "", r.fail(nil, clitext.MCPErrNoTool, nil)
 	}
-	if !state.ValidMCPToolName(tool) {
-		return "", r.fail(state.ErrInvalidMCPTool, clitext.MCPErrTool, clitext.Params{clitext.ParamTool: tool})
+	if !mcp.ValidToolName(tool) {
+		return "", r.fail(mcp.ErrInvalidTool, clitext.MCPErrTool, clitext.Params{clitext.ParamTool: tool})
 	}
 	raw := strings.TrimSpace(input.Get(paramMCPRule))
-	rule, ok := state.ParseMCPToolRule(raw)
+	rule, ok := mcp.ParseToolRule(raw)
 	if !ok {
-		return "", r.fail(state.ErrInvalidMCPToolRule, clitext.MCPErrToolRule, clitext.Params{clitext.ParamRule: raw, clitext.ParamChoices: clitext.Choices(mcpToolRuleNames())})
+		return "", r.fail(mcp.ErrInvalidToolRule, clitext.MCPErrToolRule, clitext.Params{clitext.ParamRule: raw, clitext.ParamChoices: clitext.Choices(mcpToolRuleNames())})
 	}
 	server, err := r.store.SetMCPToolRule(name, tool, rule)
 	if err != nil {
-		if errors.Is(err, state.ErrUnknownMCPServer) {
+		if errors.Is(err, mcp.ErrUnknownServer) {
 			return "", r.unknown(name)
 		}
 		return "", err
@@ -153,7 +155,7 @@ func (r mcpRegistry) rule(_ context.Context, input contracts.Input) (string, err
 	return reply, nil
 }
 
-func toolNotExposed(server state.MCPServer, tool string) bool {
+func toolNotExposed(server mcp.Record, tool string) bool {
 	return server.Weight != nil && len(server.Weight.ToolNames) > 0 && !slices.Contains(server.Weight.ToolNames, tool)
 }
 
@@ -166,7 +168,7 @@ func (r mcpRegistry) fail(cause error, key clitext.Key, params clitext.Params) e
 }
 
 type mcpBatch struct {
-	records []state.MCPServer
+	records []mcp.Record
 	envs    map[string]map[string]string
 }
 
@@ -175,14 +177,14 @@ func (r mcpRegistry) add(ctx context.Context, input contracts.Input) (string, er
 	if name == "" {
 		return "", r.fail(nil, clitext.MCPErrNoName, nil)
 	}
-	if !agent.ValidMCPName(name) {
-		return "", r.fail(&agent.InvalidMCPNameError{Name: name}, clitext.MCPErrName, clitext.Params{clitext.ParamName: name})
+	if !mcp.ValidName(name) {
+		return "", r.fail(&mcp.InvalidNameError{Name: name}, clitext.MCPErrName, clitext.Params{clitext.ParamName: name})
 	}
 	record, env, err := r.recordFromInput(name, input)
 	if err != nil {
 		return "", err
 	}
-	batch := mcpBatch{records: []state.MCPServer{record}, envs: map[string]map[string]string{name: env}}
+	batch := mcpBatch{records: []mcp.Record{record}, envs: map[string]map[string]string{name: env}}
 	if err := r.persist(ctx, batch); err != nil {
 		return "", err
 	}
@@ -205,9 +207,9 @@ func (r mcpRegistry) persist(ctx context.Context, batch mcpBatch) error {
 	return nil
 }
 
-func (r mcpRegistry) checkAbsent(records []state.MCPServer) error {
+func (r mcpRegistry) checkAbsent(records []mcp.Record) error {
 	if name := firstDuplicate(r.store, records); name != "" {
-		return r.fail(state.ErrMCPServerExists, clitext.MCPErrExists, clitext.Params{clitext.ParamName: name})
+		return r.fail(mcp.ErrServerExists, clitext.MCPErrExists, clitext.Params{clitext.ParamName: name})
 	}
 	return nil
 }
@@ -221,31 +223,31 @@ func (r mcpRegistry) forgetBatch(ctx context.Context, batch mcpBatch) error {
 	return errors.Join(errs...)
 }
 
-func (r mcpRegistry) recordFromInput(name string, input contracts.Input) (state.MCPServer, map[string]string, error) {
+func (r mcpRegistry) recordFromInput(name string, input contracts.Input) (mcp.Record, map[string]string, error) {
 	command := strings.TrimSpace(input.Get(paramMCPCmd))
 	url := strings.TrimSpace(input.Get(paramMCPURL))
 	transport, err := mcpTransportOf(input.Get(paramMCPTrans), command, url)
 	if err != nil {
-		return state.MCPServer{}, nil, r.transportFailure(err)
+		return mcp.Record{}, nil, r.transportFailure(err)
 	}
 	if !targetMatches(transport, command, url) {
-		return state.MCPServer{}, nil, r.fail(nil, clitext.MCPErrTarget, nil)
+		return mcp.Record{}, nil, r.fail(nil, clitext.MCPErrTarget, nil)
 	}
 	args, ok := parseMCPArgs(input.Get(paramMCPArgs))
 	if !ok {
-		return state.MCPServer{}, nil, r.fail(nil, clitext.MCPErrArgs, nil)
+		return mcp.Record{}, nil, r.fail(nil, clitext.MCPErrArgs, nil)
 	}
 	env, err := parseMCPEnv(name, input.Get(paramMCPEnv))
 	if _, syntax := errors.AsType[*mcpEnvSyntaxError](err); syntax {
-		return state.MCPServer{}, nil, r.envPayloadFailure(err)
+		return mcp.Record{}, nil, r.envPayloadFailure(err)
 	}
 	if err != nil {
-		return state.MCPServer{}, nil, r.envFailure(err)
+		return mcp.Record{}, nil, r.envFailure(err)
 	}
 	if err := r.checkEnvValues(name, env); err != nil {
-		return state.MCPServer{}, nil, err
+		return mcp.Record{}, nil, err
 	}
-	record := state.MCPServer{Name: name, Transport: transport, Command: command, Args: args, URL: url, EnvKeys: slices.Sorted(maps.Keys(env)), Status: state.MCPPending}
+	record := mcp.Record{Name: name, Transport: transport, Command: command, Args: args, URL: url, EnvKeys: slices.Sorted(maps.Keys(env)), Status: mcp.StatusPending}
 	return record, env, nil
 }
 
@@ -266,26 +268,26 @@ func (r mcpRegistry) checkEnvValues(server string, env map[string]string) error 
 }
 
 func (r mcpRegistry) envPayloadFailure(err error) error {
-	redacted := agent.RedactJSONError(err)
+	redacted := redact.JSONError(err)
 	key, params, _ := manager.PayloadProblem(redacted)
 	return r.fail(redacted, key, params)
 }
 
 func (r mcpRegistry) envFailure(err error) error {
-	var keyErr *agent.InvalidMCPEnvKeyError
+	var keyErr *mcp.InvalidEnvKeyError
 	if !errors.As(err, &keyErr) {
 		return err
 	}
 	params := clitext.Params{clitext.ParamServer: keyErr.Server}
-	if keyErr.Reason != agent.MCPEnvKeyEmpty && keyErr.Reason != agent.MCPEnvKeyNUL {
+	if keyErr.Reason != mcp.EnvKeyEmpty && keyErr.Reason != mcp.EnvKeyNUL {
 		params[clitext.ParamKey] = keyErr.Key
 	}
-	keys := map[agent.MCPEnvKeyReason]clitext.Key{
-		agent.MCPEnvKeyEmpty:   clitext.MCPErrEnvEmpty,
-		agent.MCPEnvKeyEquals:  clitext.MCPErrEnvEquals,
-		agent.MCPEnvKeyNUL:     clitext.MCPErrEnvNUL,
-		agent.MCPEnvKeyNewline: clitext.MCPErrEnvNewline,
-		agent.MCPEnvKeyVault:   clitext.MCPErrEnvVault,
+	keys := map[mcp.EnvKeyReason]clitext.Key{
+		mcp.EnvKeyEmpty:   clitext.MCPErrEnvEmpty,
+		mcp.EnvKeyEquals:  clitext.MCPErrEnvEquals,
+		mcp.EnvKeyNUL:     clitext.MCPErrEnvNUL,
+		mcp.EnvKeyNewline: clitext.MCPErrEnvNewline,
+		mcp.EnvKeyVault:   clitext.MCPErrEnvVault,
 	}
 	return r.fail(err, keys[keyErr.Reason], params)
 }
@@ -298,14 +300,14 @@ func (r mcpRegistry) storeEnv(ctx context.Context, server string, env map[string
 }
 
 func (r mcpRegistry) vaultFailure(err error) error {
-	if missing, ok := errors.AsType[*agent.MissingMCPEnvError](err); ok {
+	if missing, ok := errors.AsType[*mcp.MissingEnvError](err); ok {
 		return r.fail(err, clitext.MCPErrEnvMissing, clitext.Params{clitext.ParamServer: missing.Server, clitext.ParamKey: missing.Key})
 	}
 	return r.fail(err, clitext.MCPErrVault, nil)
 }
 
 func (r mcpRegistry) duplicate(err error, name string) error {
-	if errors.Is(err, state.ErrMCPServerExists) {
+	if errors.Is(err, mcp.ErrServerExists) {
 		return r.fail(err, clitext.MCPErrExists, clitext.Params{clitext.ParamName: name})
 	}
 	return err
@@ -319,7 +321,7 @@ func (r mcpRegistry) transportFailure(err error) error {
 	return err
 }
 
-func (r mcpRegistry) list(text *clitext.Translator, listing state.MCPListing) string {
+func (r mcpRegistry) list(text *clitext.Translator, listing mcp.Listing) string {
 	servers := listing.Servers
 	if len(servers) == 0 {
 		return text.Text(clitext.MCPListNone, nil)
@@ -332,7 +334,7 @@ func (r mcpRegistry) list(text *clitext.Translator, listing state.MCPListing) st
 	return strings.TrimSuffix(body.String(), "\n")
 }
 
-func (r mcpRegistry) writeServerLines(body *strings.Builder, text *clitext.Translator, server state.MCPServer, agentUses map[string][]string, defaults []string) {
+func (r mcpRegistry) writeServerLines(body *strings.Builder, text *clitext.Translator, server mcp.Record, agentUses map[string][]string, defaults []string) {
 	_, _ = body.WriteString(text.Text(clitext.MCPListLine, clitext.Params{
 		clitext.ParamName:      server.Name,
 		clitext.ParamTransport: server.Transport,
@@ -367,25 +369,25 @@ func (r mcpRegistry) writeServerLines(body *strings.Builder, text *clitext.Trans
 	}
 }
 
-func causeText(text *clitext.Translator, server state.MCPServer) string {
+func causeText(text *clitext.Translator, server mcp.Record) string {
 	switch {
-	case server.Status == state.MCPPending && server.Cause == mcpregistry.CauseOAuthExpired:
+	case server.Status == mcp.StatusPending && server.Cause == mcpregistry.CauseOAuthExpired:
 		return text.Text(clitext.MCPErrOAuthExpired, clitext.Params{clitext.ParamName: server.Name})
-	case server.Status == state.MCPFailed && server.Cause == mcpregistry.CauseOAuthUnavailable:
+	case server.Status == mcp.StatusFailed && server.Cause == mcpregistry.CauseOAuthUnavailable:
 		return text.Text(clitext.MCPErrOAuthUnavailable, clitext.Params{clitext.ParamName: server.Name})
-	case server.Status == state.MCPFailed:
+	case server.Status == mcp.StatusFailed:
 		return text.Text(clitext.MCPListCause, nil) + clitext.DetailOf(text, text.Text(mcpWeightCauseKey(mcpweight.Cause(server.Cause)), nil))
 	}
 	return ""
 }
 
-func mcpRuleText(text *clitext.Translator, rule state.MCPToolRule) string {
+func mcpRuleText(text *clitext.Translator, rule mcp.ToolRule) string {
 	switch rule {
-	case state.MCPToolAuto:
+	case mcp.ToolAuto:
 		return text.Text(clitext.MCPRuleAuto, nil)
-	case state.MCPToolAsk:
+	case mcp.ToolAsk:
 		return text.Text(clitext.MCPRuleAsk, nil)
-	case state.MCPToolNever:
+	case mcp.ToolNever:
 		return text.Text(clitext.MCPRuleNever, nil)
 	}
 	return string(rule)
@@ -395,8 +397,8 @@ type mcpWeightSum struct {
 	tools, bytes, tokens, unmeasured int
 }
 
-func (r mcpRegistry) weightTotals(text *clitext.Translator, servers []state.MCPServer, agentUses map[string][]string, defaults []string) string {
-	byName := make(map[string]state.MCPServer, len(servers))
+func (r mcpRegistry) weightTotals(text *clitext.Translator, servers []mcp.Record, agentUses map[string][]string, defaults []string) string {
+	byName := make(map[string]mcp.Record, len(servers))
 	for i := range servers {
 		byName[servers[i].Name] = servers[i]
 	}
@@ -426,11 +428,11 @@ func (r mcpRegistry) weightTotals(text *clitext.Translator, servers []state.MCPS
 	return body.String()
 }
 
-func sumMCPWeights(set []string, byName map[string]state.MCPServer) mcpWeightSum {
+func sumMCPWeights(set []string, byName map[string]mcp.Record) mcpWeightSum {
 	var sum mcpWeightSum
 	for _, name := range set {
 		server, ok := byName[name]
-		if !ok || server.Status == state.MCPDisabled {
+		if !ok || server.Status == mcp.StatusDisabled {
 			continue
 		}
 		if server.Weight == nil {
@@ -451,7 +453,7 @@ func unmeasuredLine(text *clitext.Translator, sum mcpWeightSum) string {
 	return text.Text(clitext.MCPListUnmeasured, clitext.Params{clitext.ParamCount: sum.unmeasured}) + "\n"
 }
 
-func (r mcpRegistry) weightLine(text *clitext.Translator, server state.MCPServer) string {
+func (r mcpRegistry) weightLine(text *clitext.Translator, server mcp.Record) string {
 	if server.Weight == nil {
 		return text.Text(clitext.MCPListWeightNone, nil)
 	}
@@ -472,7 +474,7 @@ func agentsUsing(agentUses map[string][]string, server string) []string {
 	return agents
 }
 
-func mcpTargetOf(server state.MCPServer) string {
+func mcpTargetOf(server mcp.Record) string {
 	if server.Command == "" {
 		return server.URL
 	}
@@ -486,12 +488,12 @@ func (r mcpRegistry) originLine(text *clitext.Translator, origin string) string 
 	return text.Text(clitext.MCPListOriginImported, clitext.Params{clitext.ParamFrom: origin})
 }
 
-func (r mcpRegistry) statusText(status state.MCPStatus) string {
-	keys := map[state.MCPStatus]clitext.Key{
-		state.MCPPending:   clitext.MCPStatusPending,
-		state.MCPConnected: clitext.AccountStateConnected,
-		state.MCPFailed:    clitext.MCPStatusFailed,
-		state.MCPDisabled:  clitext.MCPStatusDisabled,
+func (r mcpRegistry) statusText(status mcp.Status) string {
+	keys := map[mcp.Status]clitext.Key{
+		mcp.StatusPending:   clitext.MCPStatusPending,
+		mcp.StatusConnected: clitext.AccountStateConnected,
+		mcp.StatusFailed:    clitext.MCPStatusFailed,
+		mcp.StatusDisabled:  clitext.MCPStatusDisabled,
 	}
 	return r.text().Text(keys[status], nil)
 }
@@ -501,8 +503,8 @@ func (r mcpRegistry) remove(ctx context.Context, input contracts.Input) (string,
 	if name == "" {
 		return "", r.fail(nil, clitext.MCPErrNoName, nil)
 	}
-	if !agent.ValidMCPName(name) {
-		return "", r.fail(&agent.InvalidMCPNameError{Name: name}, clitext.MCPErrName, clitext.Params{clitext.ParamName: name})
+	if !mcp.ValidName(name) {
+		return "", r.fail(&mcp.InvalidNameError{Name: name}, clitext.MCPErrName, clitext.Params{clitext.ParamName: name})
 	}
 	_, registered := r.store.FindMCPServer(name)
 	if registered {
@@ -521,7 +523,7 @@ func (r mcpRegistry) remove(ctx context.Context, input contracts.Input) (string,
 }
 
 func (r mcpRegistry) unknown(name string) error {
-	return r.fail(state.ErrUnknownMCPServer, clitext.MCPErrUnknown, clitext.Params{clitext.ParamName: name})
+	return r.fail(mcp.ErrUnknownServer, clitext.MCPErrUnknown, clitext.Params{clitext.ParamName: name})
 }
 
 func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string, error) {
@@ -533,7 +535,7 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 	if !ok {
 		return "", r.unknown(name)
 	}
-	if record.Status == state.MCPDisabled {
+	if record.Status == mcp.StatusDisabled {
 		return "", r.fail(nil, clitext.MCPErrDisabled, clitext.Params{clitext.ParamName: name})
 	}
 	server, err := mcpregistry.Resolve(ctx, record, r.keeper)
@@ -541,7 +543,7 @@ func (r mcpRegistry) restart(ctx context.Context, input contracts.Input) (string
 		return "", r.signInFailure(err, name)
 	}
 	result := r.probe(ctx, server)
-	updated, err := r.store.UpdateMCPServer(name, func(stored *state.MCPServer) {
+	updated, err := r.store.UpdateMCPServer(name, func(stored *mcp.Record) {
 		recordProbe(stored, result, server.Env)
 	})
 	if err != nil {
@@ -693,7 +695,7 @@ func (r mcpRegistry) sessionKnown(session string) bool {
 }
 
 func (r mcpRegistry) toggleFailure(err error, name string) error {
-	if errors.Is(err, state.ErrUnknownMCPServer) {
+	if errors.Is(err, mcp.ErrUnknownServer) {
 		return r.unknown(name)
 	}
 	return err
@@ -720,14 +722,14 @@ func (r mcpRegistry) toggled(scope mcpScope, name string, disabled bool) string 
 	return text.Text(clitext.MCPEnabled, clitext.Params{clitext.ParamName: name})
 }
 
-func recordProbe(stored *state.MCPServer, result mcpweight.Result, env map[string]string) {
+func recordProbe(stored *mcp.Record, result mcpweight.Result, env map[string]string) {
 	stored.Cause, stored.Journal = "", ""
 	if result.Measured {
-		stored.Status = state.MCPConnected
-		stored.Weight = &state.MCPWeight{Tools: result.Tools, Bytes: result.Bytes, Tokens: result.Tokens, ToolNames: result.ToolNames}
+		stored.Status = mcp.StatusConnected
+		stored.Weight = &mcp.Weight{Tools: result.Tools, Bytes: result.Bytes, Tokens: result.Tokens, ToolNames: result.ToolNames}
 		return
 	}
-	stored.Status = state.MCPFailed
+	stored.Status = mcp.StatusFailed
 	stored.Cause = string(result.Cause)
 	stored.Journal = lastLine(stderrTail(result.Stderr, env))
 }
@@ -778,9 +780,9 @@ func (r mcpRegistry) importFile(ctx context.Context, input contracts.Input) (str
 	if err != nil {
 		return "", r.importParseFailure(err, from)
 	}
-	batch := mcpBatch{records: make([]state.MCPServer, 0, len(parsed)), envs: make(map[string]map[string]string, len(parsed))}
+	batch := mcpBatch{records: make([]mcp.Record, 0, len(parsed)), envs: make(map[string]map[string]string, len(parsed))}
 	for _, server := range parsed {
-		record, err := r.fromAgentServer(server, from)
+		record, err := r.recordOf(server, from)
 		if err != nil {
 			return "", err
 		}
@@ -835,11 +837,11 @@ func (r mcpRegistry) readOpenedImport(file *os.File, linked fs.FileInfo, from st
 }
 
 func (r mcpRegistry) importParseFailure(err error, from string) error {
-	var nameErr *agent.InvalidMCPNameError
+	var nameErr *mcp.InvalidNameError
 	if errors.As(err, &nameErr) {
 		return r.fail(err, clitext.MCPErrName, clitext.Params{clitext.ParamName: nameErr.Name})
 	}
-	var keyErr *agent.InvalidMCPEnvKeyError
+	var keyErr *mcp.InvalidEnvKeyError
 	if errors.As(err, &keyErr) {
 		return r.envFailure(err)
 	}
@@ -849,7 +851,7 @@ func (r mcpRegistry) importParseFailure(err error, from string) error {
 	return r.fail(err, clitext.MCPErrImportParse, clitext.Params{clitext.ParamFrom: from})
 }
 
-func firstDuplicate(store *state.State, servers []state.MCPServer) string {
+func firstDuplicate(store *state.State, servers []mcp.Record) string {
 	for idx := range servers {
 		if _, ok := store.FindMCPServer(servers[idx].Name); ok {
 			return servers[idx].Name
@@ -858,15 +860,15 @@ func firstDuplicate(store *state.State, servers []state.MCPServer) string {
 	return ""
 }
 
-func (r mcpRegistry) fromAgentServer(server agent.MCPServer, from string) (state.MCPServer, error) {
+func (r mcpRegistry) recordOf(server mcp.Server, from string) (mcp.Record, error) {
 	transport, err := normalizeTransport(server.Transport())
 	if err != nil {
-		return state.MCPServer{}, r.transportFailure(err)
+		return mcp.Record{}, r.transportFailure(err)
 	}
 	if !targetMatches(transport, server.Command, server.URL) {
-		return state.MCPServer{}, r.fail(nil, clitext.MCPErrTarget, nil)
+		return mcp.Record{}, r.fail(nil, clitext.MCPErrTarget, nil)
 	}
-	return state.MCPServer{Name: server.Name, Transport: transport, Command: server.Command, Args: server.Args, URL: server.URL, EnvKeys: slices.Sorted(maps.Keys(server.Env)), Origin: from, Status: state.MCPPending}, nil
+	return mcp.Record{Name: server.Name, Transport: transport, Command: server.Command, Args: server.Args, URL: server.URL, EnvKeys: slices.Sorted(maps.Keys(server.Env)), Origin: from, Status: mcp.StatusPending}, nil
 }
 
 func mcpNameOf(input contracts.Input) string {
@@ -891,7 +893,7 @@ func mcpTransports() []string {
 }
 
 func mcpToolRuleNames() []string {
-	rules := state.MCPToolRules()
+	rules := mcp.ToolRules()
 	names := make([]string, 0, len(rules))
 	for _, rule := range rules {
 		names = append(names, string(rule))
@@ -948,7 +950,7 @@ func parseMCPEnv(server, raw string) (map[string]string, error) {
 		return nil, &mcpEnvSyntaxError{cause: err}
 	}
 	for _, key := range slices.Sorted(maps.Keys(env)) {
-		if err := agent.CheckMCPEnvKey(server, key); err != nil {
+		if err := mcp.CheckEnvKey(server, key); err != nil {
 			return nil, err
 		}
 	}

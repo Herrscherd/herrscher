@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,19 +15,21 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-const stateSources = "../internal/state"
+func faultSources() map[string]string {
+	return map[string]string{"state": "../internal/state/*.go", "mcp": "../internal/mcp/record.go"}
+}
 
-func TestEveryExportedStateSentinelHasItsTranslation(t *testing.T) {
-	exported := exportedStateSentinels(t)
+func TestEveryExportedStoreSentinelHasItsTranslation(t *testing.T) {
+	exported := exportedSentinels(t)
 	translated := tableSentinelNames(t)
 	for _, name := range exported {
 		if !slices.Contains(translated, name) {
-			t.Errorf("state.%s is exported but has no row in stateFaults (core/host/state_faults.go)", name)
+			t.Errorf("%s is exported but has no row in stateFaults (core/host/state_faults.go)", name)
 		}
 	}
 	for _, name := range translated {
 		if !slices.Contains(exported, name) {
-			t.Errorf("stateFaults row state.%s names no exported sentinel of the state package", name)
+			t.Errorf("stateFaults row %s names no exported sentinel of its package", name)
 		}
 	}
 }
@@ -40,20 +43,24 @@ func TestEveryStateFaultRendersInFrench(t *testing.T) {
 	}
 }
 
-func exportedStateSentinels(t *testing.T) []string {
+func exportedSentinels(t *testing.T) []string {
 	t.Helper()
 	var names []string
-	for _, path := range stateSourceFiles(t) {
-		names = append(names, sentinelNamesIn(t, path)...)
+	for pkg, pattern := range faultSources() {
+		for _, path := range sourceFilesMatching(t, pattern) {
+			for _, name := range sentinelNamesIn(t, path) {
+				names = append(names, pkg+"."+name)
+			}
+		}
 	}
 	return names
 }
 
-func stateSourceFiles(t *testing.T) []string {
+func sourceFilesMatching(t *testing.T, pattern string) []string {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(stateSources, "*.go"))
+	files, err := filepath.Glob(filepath.FromSlash(pattern))
 	if err != nil {
-		t.Fatalf("listing the state package: %v", err)
+		t.Fatalf("listing %s: %v", pattern, err)
 	}
 	var sources []string
 	for _, path := range files {
@@ -108,7 +115,7 @@ func tableSentinelNames(t *testing.T) []string {
 			return true
 		}
 		if selector, isSelector := row.Elts[0].(*ast.SelectorExpr); isSelector {
-			names = append(names, selector.Sel.Name)
+			names = append(names, types.ExprString(selector))
 		}
 		return true
 	})

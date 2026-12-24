@@ -19,8 +19,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -28,6 +28,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 type hostDeps struct {
@@ -162,7 +163,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	applyUserBudget(agents)
 	models := options.modelDiscovery(sessions.messages)
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
-	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models)
+	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
+	sessions.keeper = keeper
+	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)))
 	hdl.SetBotTokens(voices)
 	hdl.SetKnownHost(func(name string) bool {
 		_, known := hostState.FindHost(name)
@@ -200,8 +203,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	lot = append(lot, handoff)
 	placer := newHostPlacer(sessions.messages, options.live.Get, options.Warnings, hostState, options.Runtime, options.sshVersion, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)
 	moves := newMoveRuns(ctx)
-	registry := newMCPRegistry(sessions.messages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, hdl.MCPKeeper(), sessions.signIns)
-	err = mountMCPFamily(reg, registry, mcpWeightRun(sessions.messages, options.live.Get, agents, mcpMeasurer, hostState, hdl.MCPKeeper()), mcpHeaderRun(sessions.messages, hostState, hdl.MCPKeeper(), sessions))
+	registry := newMCPRegistry(sessions.messages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, keeper, sessions.signIns)
+	err = mountMCPFamily(reg, registry, mcpWeightRun(sessions.messages, options.live.Get, agents, mcpMeasurer, hostState, keeper), mcpHeaderRun(sessions.messages, hostState, keeper, sessions))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -332,12 +335,12 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	return reg
 }
 
-func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery) *manager.Handler {
+func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery, mcpSource manager.MCPSourceOf) *manager.Handler {
 	options = withOperatorLanguage(options)
 	launch := func(vendor, modelID, cmd string) (string, error) {
 		return launchListedVendor(ctx, models, vendor, modelID, cmd)
 	}
-	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, updater, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch)
+	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, updater, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch, mcpSource)
 	hdl.SetRemoteBackend(options.RemoteCategories[contracts.CategoryBackend])
 	hdl.SetLanguage(options.live.Get())
 	hdl.SetDefaultLanguage(options.DefaultLanguage)

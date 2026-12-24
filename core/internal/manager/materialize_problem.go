@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
 // MaterializeProblem maps an error of a JSON payload, of the MCP profiles or of the materialized files to the operator message that names it, with the parameters it renders with.
@@ -24,18 +25,18 @@ func MaterializeProblem(err error, agentName string) (clitext.Key, clitext.Param
 
 // PayloadProblem maps a JSON payload that failed to decode to the operator message of its category, with the byte offset it broke at.
 func PayloadProblem(err error) (clitext.Key, clitext.Params, bool) {
-	payloadErr, ok := errors.AsType[*agent.PayloadDecodeError](err)
+	payloadErr, ok := errors.AsType[*redact.PayloadDecodeError](err)
 	if !ok {
 		return "", nil, false
 	}
 	switch payloadErr.Category {
-	case agent.PayloadSyntax:
+	case redact.PayloadSyntax:
 		return clitext.HostErrPayloadSyntax, clitext.Params{clitext.ParamOffset: payloadErr.Offset}, true
-	case agent.PayloadType:
+	case redact.PayloadType:
 		return clitext.HostErrPayloadType, clitext.Params{clitext.ParamOffset: payloadErr.Offset}, true
-	case agent.PayloadRead:
+	case redact.PayloadRead:
 		return clitext.HostErrPayloadRead, nil, true
-	case agent.PayloadOther:
+	case redact.PayloadOther:
 		return clitext.HostErrPayloadOther, nil, true
 	default:
 		return "", nil, false

@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -22,7 +23,7 @@ func TestRecreatingAHandEditedSessionWritesTheRegistryAgain(t *testing.T) {
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "cedar"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddMCPServers([]state.MCPServer{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Status: state.MCPPending}}); err != nil {
+	if err := st.AddMCPServers([]mcp.Record{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Status: mcp.StatusPending}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetMCPAgentUse("roblox", "neublox", true); err != nil {
@@ -32,11 +33,11 @@ func TestRecreatingAHandEditedSessionWritesTheRegistryAgain(t *testing.T) {
 	if _, err := h.sessionCreateRun(ctx, args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatal(err)
 	}
-	mcp := filepath.Join(worktreeDir, backendfixture.WorkspaceFile)
-	if err := os.WriteFile(mcp, []byte(`{"mcpServers":{"mine":{"command":"mine-bin"}}}`), 0o600); err != nil {
+	workspace := filepath.Join(worktreeDir, backendfixture.WorkspaceFile)
+	if err := os.WriteFile(workspace, []byte(`{"mcpServers":{"mine":{"command":"mine-bin"}}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(mcp); err != nil {
+	if err := os.Remove(workspace); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCloseRun(ctx, args("name", "demo")); err != nil {
@@ -45,7 +46,7 @@ func TestRecreatingAHandEditedSessionWritesTheRegistryAgain(t *testing.T) {
 	if _, err := h.sessionCreateRun(ctx, args("name", "demo", "agent", "roblox")); err != nil {
 		t.Fatalf("recreate the session after the remedy: %v", err)
 	}
-	written, err := os.ReadFile(mcp)
+	written, err := os.ReadFile(workspace)
 	if err != nil {
 		t.Fatalf("read .mcp.json after the recreation: %v", err)
 	}

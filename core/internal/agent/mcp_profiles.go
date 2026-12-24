@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/redact"
 )
 
 const mcpProfilesFile = "mcp-profiles.json"
@@ -158,7 +159,7 @@ func (a Agent) readMCPProfiles() (map[string][]string, error) {
 	}
 	var profiles map[string][]string
 	if err := json.Unmarshal(raw, &profiles); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", mcpProfilesFile, RedactJSONError(err))
+		return nil, fmt.Errorf("parse %s: %w", mcpProfilesFile, redact.JSONError(err))
 	}
 	for _, role := range slices.Sorted(maps.Keys(profiles)) {
 		if !slices.Contains(AssignableRoles(), role) {

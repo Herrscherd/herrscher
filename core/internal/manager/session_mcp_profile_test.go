@@ -17,7 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -35,9 +35,9 @@ func profiledStore(t *testing.T, st *state.State, profiles string) *agent.Store 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddMCPServers([]state.MCPServer{
-		{Name: "alpha", Transport: agent.TransportStdio, Command: "alpha-bin", Status: state.MCPPending},
-		{Name: "beta", Transport: agent.TransportStdio, Command: "beta-bin", Status: state.MCPPending},
+	if err := st.AddMCPServers([]mcp.Record{
+		{Name: "alpha", Transport: agent.TransportStdio, Command: "alpha-bin", Status: mcp.StatusPending},
+		{Name: "beta", Transport: agent.TransportStdio, Command: "beta-bin", Status: mcp.StatusPending},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestProvisionWorkerKeepsOnlyTheWorkerServers(t *testing.T) {
 func TestProvisionAgentResolvesTheRegistryOnce(t *testing.T) {
 	h, wt := profiledSessionHandler(t, `{"worker": ["alpha"]}`)
 	resolutions := 0
-	h.mcpSource = countingRegistry(&resolutions)
+	h.mcpSource = countingSource(h.mcpSource, &resolutions)
 	if _, _, err := provisionChild(t, h, wt, "lead-session"); err != nil {
 		t.Fatal(err)
 	}
@@ -135,9 +135,9 @@ func TestProvisionAgentResolvesTheRegistryOnce(t *testing.T) {
 	}
 }
 
-func countingRegistry(resolutions *int) func(context.Context, *state.State, *mcpregistry.Keeper, mcpregistry.Scope) agent.MCPSource {
-	return func(ctx context.Context, st *state.State, keeper *mcpregistry.Keeper, scope mcpregistry.Scope) agent.MCPSource {
-		registry := mcpregistry.Source(ctx, st, keeper, scope)
+func countingSource(source MCPSourceOf, resolutions *int) MCPSourceOf {
+	return func(ctx context.Context, scope MCPScope) agent.MCPSource {
+		registry := source(ctx, scope)
 		return func() ([]agent.MCPServer, error) {
 			*resolutions++
 			return registry()

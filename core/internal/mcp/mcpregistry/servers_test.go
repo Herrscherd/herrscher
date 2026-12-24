@@ -4,22 +4,23 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const remoteServerURL = "https://docs.example.test/mcp"
 
-func remoteWithoutOAuth(status state.MCPStatus) state.MCPServer {
-	return state.MCPServer{Name: "docs", Transport: "http", URL: remoteServerURL, Status: status}
+func remoteWithoutOAuth(status mcp.Status) mcp.Record {
+	return mcp.Record{Name: "docs", Transport: "http", URL: remoteServerURL, Status: status}
 }
 
-func serveRemote(t *testing.T, record state.MCPServer) ([]string, state.MCPServer, error) {
+func serveRemote(t *testing.T, record mcp.Record) ([]string, mcp.Record, error) {
 	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddMCPServers([]state.MCPServer{record}); err != nil {
+	if err := store.AddMCPServers([]mcp.Record{record}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
-	servers, err := Servers(t.Context(), store, NewKeeper(t.TempDir()), Scope{})
+	servers, err := NewCatalog(store, NewKeeper(t.TempDir())).Servers(t.Context(), Scope{})
 	stored, _ := store.FindMCPServer(record.Name)
 	names := make([]string, 0, len(servers))
 	for _, server := range servers {
@@ -29,7 +30,7 @@ func serveRemote(t *testing.T, record state.MCPServer) ([]string, state.MCPServe
 }
 
 func TestAConnectedRemoteServerWithoutOAuthIsServed(t *testing.T) {
-	names, _, err := serveRemote(t, remoteWithoutOAuth(state.MCPConnected))
+	names, _, err := serveRemote(t, remoteWithoutOAuth(mcp.StatusConnected))
 	if err != nil {
 		t.Fatalf("Servers = %v, want the connected server served", err)
 	}
@@ -39,14 +40,14 @@ func TestAConnectedRemoteServerWithoutOAuthIsServed(t *testing.T) {
 }
 
 func TestAnUnconnectedRemoteServerWithoutOAuthIsLeftOutWithoutASignIn(t *testing.T) {
-	names, stored, err := serveRemote(t, remoteWithoutOAuth(state.MCPPending))
+	names, stored, err := serveRemote(t, remoteWithoutOAuth(mcp.StatusPending))
 	if err != nil {
 		t.Fatalf("Servers = %v, want the unconnected server left out", err)
 	}
 	if len(names) != 0 {
 		t.Fatalf("servers = %v, want none: the server is not connected", names)
 	}
-	if stored.Status != state.MCPPending || stored.Cause != "" {
+	if stored.Status != mcp.StatusPending || stored.Cause != "" {
 		t.Fatalf("stored = status %q cause %q, want the record unchanged", stored.Status, stored.Cause)
 	}
 	if AwaitsSignIn(stored) {
@@ -55,7 +56,7 @@ func TestAnUnconnectedRemoteServerWithoutOAuthIsLeftOutWithoutASignIn(t *testing
 }
 
 func TestAnUnreachableRemoteServerWithoutOAuthKeepsItsFailedState(t *testing.T) {
-	record := remoteWithoutOAuth(state.MCPFailed)
+	record := remoteWithoutOAuth(mcp.StatusFailed)
 	record.Cause, record.Journal = "unreachable", "connection refused"
 	names, stored, err := serveRemote(t, record)
 	if err != nil {
@@ -64,7 +65,7 @@ func TestAnUnreachableRemoteServerWithoutOAuthKeepsItsFailedState(t *testing.T) 
 	if len(names) != 0 {
 		t.Fatalf("servers = %v, want none: the server is unreachable", names)
 	}
-	if stored.Status != state.MCPFailed || stored.Cause != "unreachable" || stored.Journal != "connection refused" {
+	if stored.Status != mcp.StatusFailed || stored.Cause != "unreachable" || stored.Journal != "connection refused" {
 		t.Fatalf("stored = status %q cause %q journal %q, want the failed state kept", stored.Status, stored.Cause, stored.Journal)
 	}
 	if AwaitsSignIn(stored) {
@@ -73,7 +74,7 @@ func TestAnUnreachableRemoteServerWithoutOAuthKeepsItsFailedState(t *testing.T) 
 }
 
 func TestResolveOfAnUnconnectedRemoteServerWithoutOAuthReturnsIt(t *testing.T) {
-	record := remoteWithoutOAuth(state.MCPPending)
+	record := remoteWithoutOAuth(mcp.StatusPending)
 	server, err := Resolve(t.Context(), record, NewKeeper(t.TempDir()))
 	if err != nil {
 		t.Fatalf("Resolve = %v, want the server so that mcp connect can probe it", err)
@@ -84,7 +85,7 @@ func TestResolveOfAnUnconnectedRemoteServerWithoutOAuthReturnsIt(t *testing.T) {
 }
 
 func TestACauseOAuthExpiredOnAServerWithoutOAuthDoesNotHoldTheTurn(t *testing.T) {
-	record := remoteWithoutOAuth(state.MCPPending)
+	record := remoteWithoutOAuth(mcp.StatusPending)
 	record.Cause = CauseOAuthExpired
 	if AwaitsSignIn(record) {
 		t.Fatal("a server without OAuth holds the turn on a cause oauth_expired that no sign in can answer")

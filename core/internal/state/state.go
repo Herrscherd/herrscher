@@ -17,6 +17,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
@@ -240,7 +241,7 @@ type State struct {
 	// write. See hosts.go for the accessors.
 	Hosts           []Host                       `json:"hosts,omitempty"`
 	Projects        []Project                    `json:"projects,omitempty"`
-	MCPServers      []MCPServer                  `json:"mcpServers,omitempty"`
+	MCPServers      []mcp.Record                 `json:"mcpServers,omitempty"`
 	MCPAgentUse     map[string][]string          `json:"mcpAgentUse,omitempty"`
 	MCPDefaultUse   []string                     `json:"mcpDefaultUse,omitempty"`
 	MCPPending      []string                     `json:"mcpPending,omitempty"`

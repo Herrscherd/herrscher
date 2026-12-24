@@ -11,10 +11,10 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpauth"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -73,7 +73,7 @@ func sessionMCPHeaders(ctx context.Context, messages *clitext.Messages, store *s
 	return server.Headers, nil
 }
 
-func resolveHeaders(ctx context.Context, record state.MCPServer, keeper *mcpregistry.Keeper, renew bool) (agent.MCPServer, error) {
+func resolveHeaders(ctx context.Context, record mcp.Record, keeper *mcpregistry.Keeper, renew bool) (mcp.Server, error) {
 	if renew {
 		return mcpregistry.Renew(ctx, record, keeper)
 	}

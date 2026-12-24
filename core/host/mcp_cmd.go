@@ -13,8 +13,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -46,28 +47,35 @@ func mcpWeightReport(ctx context.Context, messages *clitext.Messages, lang i18n.
 	if !ok {
 		return contracts.Result{}, &UnknownError{Kind: kindAgent, Name: req.agent}
 	}
-	found.MCPSource = mcpregistry.InventorySource(ctx, store, keeper, mcpregistry.Scope{Agent: req.agent})
-	declared, err := found.MCPSource()
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	servers, selection, err := weightServers(found, declared, req.role)
+	declared := mcpregistry.NewCatalog(store, keeper).Inventory(ctx, mcpregistry.Scope{Agent: req.agent})
+	selection, err := found.SelectMCPFrom(req.role, provisionedServers(declared))
 	if err != nil {
 		return contracts.Result{}, localizedMCPProfileError(messages, lang, req.agent, err)
 	}
-	results := mcpWeigh(ctx, measurer, servers, req.deep)
-	results = append(results, withheldResults(declared, selection.Servers)...)
+	chosen := chosenBy(selection)
+	selected := serversWhere(declared, chosen)
+	withheld := serversWhere(declared, func(server mcp.Server) bool { return !chosen(server) })
+	results := mcpWeigh(ctx, measurer, selected, req.deep)
+	results = append(results, withheldResults(withheld)...)
 	return cli.Rendered(results, func(*clitext.Messages, i18n.Language) (string, error) {
 		return renderMCPWeight(messages, lang, req.agent, results) + mcpProfileNote(messages, lang, selection), nil
 	}), nil
 }
 
-func weightServers(found agent.Agent, declared []agent.MCPServer, role string) ([]agent.MCPServer, agent.MCPSelection, error) {
-	selection, err := found.SelectMCPFrom(role, declared)
-	if err != nil {
-		return nil, agent.MCPSelection{}, err
+func chosenBy(selection agent.MCPSelection) func(mcp.Server) bool {
+	return func(server mcp.Server) bool {
+		return slices.ContainsFunc(selection.Servers, func(chosen agent.MCPServer) bool { return chosen.Name == server.Name })
 	}
-	return selection.Servers, selection, nil
+}
+
+func serversWhere(declared []mcp.Server, keep func(mcp.Server) bool) []mcp.Server {
+	var servers []mcp.Server
+	for idx := range declared {
+		if keep(declared[idx]) {
+			servers = append(servers, declared[idx])
+		}
+	}
+	return servers
 }
 
 func localizedMCPProfileError(messages *clitext.Messages, lang i18n.Language, agentName string, err error) error {
@@ -93,7 +101,7 @@ func mcpProfileNote(messages *clitext.Messages, lang i18n.Language, selection ag
 	return "\n" + manager.MCPProfileSummary(selection, text.Text)
 }
 
-func mcpWeigh(ctx context.Context, measurer *mcpweight.Measurer, servers []agent.MCPServer, deep bool) []mcpweight.Result {
+func mcpWeigh(ctx context.Context, measurer *mcpweight.Measurer, servers []mcp.Server, deep bool) []mcpweight.Result {
 	if deep {
 		return mcpWeighed(measurer.MeasureAll(ctx, servers, mcpweight.DefaultBudget), servers)
 	}
@@ -104,12 +112,9 @@ func mcpWeigh(ctx context.Context, measurer *mcpweight.Measurer, servers []agent
 	return mcpWeighed(results, servers)
 }
 
-func withheldResults(declared, selected []agent.MCPServer) []mcpweight.Result {
+func withheldResults(withheld []mcp.Server) []mcpweight.Result {
 	var results []mcpweight.Result
-	for _, server := range declared {
-		if slices.ContainsFunc(selected, func(chosen agent.MCPServer) bool { return chosen.Name == server.Name }) {
-			continue
-		}
+	for _, server := range withheld {
 		switch {
 		case server.Disabled:
 			results = append(results, mcpweight.Withheld(server, mcpweight.CauseDisabled))
@@ -120,7 +125,7 @@ func withheldResults(declared, selected []agent.MCPServer) []mcpweight.Result {
 	return results
 }
 
-func mcpWeighed(results []mcpweight.Result, servers []agent.MCPServer) []mcpweight.Result {
+func mcpWeighed(results []mcpweight.Result, servers []mcp.Server) []mcpweight.Result {
 	envs := make(map[string]map[string]string, len(servers))
 	for idx := range servers {
 		envs[servers[idx].Name] = servers[idx].Env

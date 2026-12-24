@@ -9,8 +9,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpauth"
 )
 
 func noticeCode(err error) contracts.Code {
@@ -100,7 +100,7 @@ func TestMCPHeaderRefusalsCarryTheirCodes(t *testing.T) {
 			name:    "plain HTTP server",
 			session: headerOwnerSession,
 			setup: func(fx headerFixture) {
-				if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *state.MCPServer) { server.URL = plain }); err != nil {
+				if _, err := fx.store.UpdateMCPServer(oauthTestServer, func(server *mcp.Record) { server.URL = plain }); err != nil {
 					t.Fatalf("UpdateMCPServer: %v", err)
 				}
 			},

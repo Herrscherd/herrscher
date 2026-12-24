@@ -15,8 +15,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -39,7 +40,7 @@ func (s singleAgent) List() ([]agent.Agent, error) {
 	return []agent.Agent{{Name: s.name, Home: s.home}}, nil
 }
 
-func weightRegistry(t *testing.T, records ...state.MCPServer) *state.State {
+func weightRegistry(t *testing.T, records ...mcp.Record) *state.State {
 	t.Helper()
 	useVaultState(t)
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
@@ -121,8 +122,8 @@ func TestMCPWeightWithoutServersReportsAnEmptyList(t *testing.T) {
 func TestMCPWeightWithoutDeepDescribesEachServerWithoutStartingIt(t *testing.T) {
 	store := weightRegistry(
 		t,
-		state.MCPServer{Name: "local", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: state.MCPPending},
-		state.MCPServer{Name: "remote", Transport: transportHTTP, URL: "https://example.invalid/mcp", Status: state.MCPPending},
+		mcp.Record{Name: "local", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: mcp.StatusPending},
+		mcp.Record{Name: "remote", Transport: transportHTTP, URL: "https://example.invalid/mcp", Status: mcp.StatusPending},
 	)
 	useFor(t, store, "described", "local", "remote")
 	agents := singleAgent{name: "described", home: t.TempDir()}
@@ -146,7 +147,7 @@ func TestMCPWeightWithoutDeepDescribesEachServerWithoutStartingIt(t *testing.T) 
 }
 
 func TestMCPWeightDeepMeasuresTheServer(t *testing.T) {
-	store := weightRegistry(t, state.MCPServer{Name: "fake", Transport: transportStdio, Command: os.Args[0], Args: []string{"-test.run=^TestHostFakeMCP$"}, EnvKeys: []string{hostFakeMCPEnv}, Status: state.MCPPending})
+	store := weightRegistry(t, mcp.Record{Name: "fake", Transport: transportStdio, Command: os.Args[0], Args: []string{"-test.run=^TestHostFakeMCP$"}, EnvKeys: []string{hostFakeMCPEnv}, Status: mcp.StatusPending})
 	keeper := testKeeper(t)
 	if err := mcpregistry.Store(t.Context(), keeper.Dir, "fake", map[string]string{hostFakeMCPEnv: "1"}); err != nil {
 		t.Fatal(err)

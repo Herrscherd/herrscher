@@ -13,10 +13,10 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpauth"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -91,7 +91,7 @@ func TestConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t *te
 	provider := connectProvider(t)
 	dir := vault.DefaultDir()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddMCPServers([]state.MCPServer{{Name: oauthTestServer, Transport: "http", URL: provider.URL + "/mcp", Status: state.MCPPending}}); err != nil {
+	if err := store.AddMCPServers([]mcp.Record{{Name: oauthTestServer, Transport: "http", URL: provider.URL + "/mcp", Status: mcp.StatusPending}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	var linked, probed []string
@@ -99,7 +99,7 @@ func TestConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t *te
 		messages: clitext.NewMessages(),
 		lang:     func() i18n.Language { return i18n.English },
 		store:    store,
-		probe: func(_ context.Context, server agent.MCPServer) mcpweight.Result {
+		probe: func(_ context.Context, server mcp.Server) mcpweight.Result {
 			probed = append(probed, server.Headers["Authorization"])
 			return mcpweight.Result{Measured: true}
 		},
@@ -127,7 +127,7 @@ func TestConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t *te
 	if !ok {
 		t.Fatal("the server vanished from the registry")
 	}
-	if record.Status != state.MCPConnected {
+	if record.Status != mcp.StatusConnected {
 		t.Fatalf("status after connect = %q, want connected", record.Status)
 	}
 	if record.OAuth == nil || record.OAuth.ClientID != "client-7" || record.OAuth.TokenURL != provider.URL+"/token" {
@@ -174,9 +174,9 @@ func TestMCPListNamesWhyAnOAuthServerStoppedInEnglishAndFrench(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-			if err := store.AddMCPServers([]state.MCPServer{
-				{Name: oauthTestServer, Transport: "http", URL: "https://nettle.example.test/mcp", Status: state.MCPPending, Cause: mcpregistry.CauseOAuthExpired},
-				{Name: "linear", Transport: "http", URL: "https://linear.example.test/mcp", Status: state.MCPFailed, Cause: mcpregistry.CauseOAuthUnavailable},
+			if err := store.AddMCPServers([]mcp.Record{
+				{Name: oauthTestServer, Transport: "http", URL: "https://nettle.example.test/mcp", Status: mcp.StatusPending, Cause: mcpregistry.CauseOAuthExpired},
+				{Name: "linear", Transport: "http", URL: "https://linear.example.test/mcp", Status: mcp.StatusFailed, Cause: mcpregistry.CauseOAuthUnavailable},
 			}); err != nil {
 				t.Fatalf("AddMCPServers: %v", err)
 			}
@@ -201,7 +201,7 @@ func TestConnectRefusesAPlainHTTPServerBeforeAnyRequest(t *testing.T) {
 	dir := vault.DefaultDir()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	plain := "http://" + strings.TrimPrefix(provider.URL, "https://") + "/mcp"
-	if err := store.AddMCPServers([]state.MCPServer{{Name: oauthTestServer, Transport: "http", URL: plain, Status: state.MCPPending}}); err != nil {
+	if err := store.AddMCPServers([]mcp.Record{{Name: oauthTestServer, Transport: "http", URL: plain, Status: mcp.StatusPending}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	registry := mcpRegistry{
@@ -225,14 +225,14 @@ func TestConnectRefusesAServerOfAnotherPerson(t *testing.T) {
 	provider := connectProvider(t)
 	dir := vault.DefaultDir()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddMCPServers([]state.MCPServer{{Name: oauthTestServer, Transport: "http", URL: provider.URL + "/mcp", Status: state.MCPPending, Owner: headerOtherPerson}}); err != nil {
+	if err := store.AddMCPServers([]mcp.Record{{Name: oauthTestServer, Transport: "http", URL: provider.URL + "/mcp", Status: mcp.StatusPending, Owner: headerOtherPerson}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	registry := mcpRegistry{
 		messages: clitext.NewMessages(),
 		lang:     func() i18n.Language { return i18n.English },
 		store:    store,
-		probe: func(context.Context, agent.MCPServer) mcpweight.Result {
+		probe: func(context.Context, mcp.Server) mcpweight.Result {
 			return mcpweight.Result{Measured: true}
 		},
 		keeper:  mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
@@ -262,7 +262,7 @@ func TestConnectRefusesAServerOfAnotherPerson(t *testing.T) {
 	if record.OAuth != nil {
 		t.Fatalf("the refused connect stored OAuth endpoints %+v, want none", record.OAuth)
 	}
-	if record.Status != state.MCPPending {
+	if record.Status != mcp.StatusPending {
 		t.Fatalf("status after the refused connect = %q, want pending", record.Status)
 	}
 	select {

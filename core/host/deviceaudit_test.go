@@ -359,7 +359,7 @@ func rawDeviceCommand(t *testing.T, creds devicelink.Credentials, addr string, p
 	t.Helper()
 	conn, err := devicelink.Dial(t.Context(), addr, creds, devicelink.ChannelCommand)
 	if err != nil {
-		t.Fatalf("DialDevice: %v", err)
+		t.Fatalf("Dial: %v", err)
 	}
 	defer obs.CloseRead(conn)
 	return writeRawCommand(t, conn, payload)
@@ -422,7 +422,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 	}
 	conn, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand)
 	if err != nil {
-		t.Fatalf("DialDevice: %v", err)
+		t.Fatalf("Dial: %v", err)
 	}
 	if _, err := conn.Write([]byte(`{"argv":["slow","wait"]}` + "\n")); err != nil {
 		t.Fatal(err)

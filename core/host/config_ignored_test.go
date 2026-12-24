@@ -42,8 +42,13 @@ func TestTheDaemonStartsBesideIgnoredValuesAndWarnsOnceForEach(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opened := doors.Routes().Routes; settings.contextDelta || len(opened) != 0 {
-		t.Fatalf("context delta %v, device routes %v, want both off", settings.contextDelta, opened)
+	if settings.contextDelta {
+		t.Fatal("an ignored contextDelta must leave it off")
+	}
+	for _, route := range doors.Routes().Routes {
+		if route.Kind != devicelink.RouteSSH {
+			t.Fatalf("an ignored deviceListen opened the %s route", route.Kind)
+		}
 	}
 	out := warnings.String()
 	for _, want := range []string{

@@ -230,7 +230,7 @@ func TestTheOldCertificateStopsAuthenticatingAndItsOpenConnectionIsClosed(t *tes
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
 	open, err := Dial(t.Context(), rig.addr, creds, ChannelCommand)
 	if err != nil {
-		t.Fatalf("DialDevice before the renewal: %v", err)
+		t.Fatalf("Dial before the renewal: %v", err)
 	}
 	defer obs.CloseRead(open)
 	renewalNow(clock)
@@ -334,7 +334,7 @@ func TestTheReplacedCertificateStopsAuthenticatingWhenTheSameKeyRenews(t *testin
 	rig, clock, creds := pairedTwentyFiveDaysAgo(t)
 	open, err := Dial(t.Context(), rig.addr, creds, ChannelCommand)
 	if err != nil {
-		t.Fatalf("DialDevice before the renewal: %v", err)
+		t.Fatalf("Dial before the renewal: %v", err)
 	}
 	defer obs.CloseRead(open)
 	renewalNow(clock)

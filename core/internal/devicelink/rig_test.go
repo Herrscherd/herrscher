@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
@@ -310,13 +309,4 @@ func freeLocalPort(t *testing.T) int {
 	}
 	obs.LogCleanup(listener.Close())
 	return address.Port
-}
-
-func errorTextIn(t *testing.T, lang i18n.Language, err error) string {
-	t.Helper()
-	text, known := clitext.NewMessages().ErrorText(lang, err)
-	if !known {
-		t.Fatalf("no text for %v", err)
-	}
-	return text
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/openconn"
 )
 
@@ -21,8 +22,8 @@ func pipeEnd(t *testing.T) net.Conn {
 	t.Helper()
 	near, far := net.Pipe()
 	t.Cleanup(func() {
-		_ = near.Close()
-		_ = far.Close()
+		obs.CloseRead(near)
+		obs.CloseRead(far)
 	})
 	return near
 }

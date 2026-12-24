@@ -103,14 +103,14 @@ func (d *Daemon) AskedStatusQuery() string {
 }
 
 // ServeHTTP answers the status and whois requests of the local API.
-func (d *Daemon) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	switch r.URL.Path {
+func (d *Daemon) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	switch request.URL.Path {
 	case tailscale.StatusPath:
-		obs.LogWriteFailure(io.WriteString(w, d.takeStatus(r.URL.RawQuery)))
+		obs.LogWriteFailure(io.WriteString(response, d.takeStatus(request.URL.RawQuery)))
 	case whoisPath:
-		d.serveWhois(w, r)
+		d.serveWhois(response, request)
 	default:
-		http.NotFound(w, r)
+		http.NotFound(response, request)
 	}
 }
 
@@ -129,17 +129,17 @@ func (d *Daemon) takeWhois(address string) (WhoisAnswer, string) {
 	return d.whois, d.stableID
 }
 
-func (d *Daemon) serveWhois(w http.ResponseWriter, r *http.Request) {
-	answer, stableID := d.takeWhois(r.URL.Query().Get("addr"))
+func (d *Daemon) serveWhois(response http.ResponseWriter, request *http.Request) {
+	answer, stableID := d.takeWhois(request.URL.Query().Get("addr"))
 	switch answer {
 	case WhoisSilent:
-		<-r.Context().Done()
+		<-request.Context().Done()
 	case WhoisUnknown:
-		http.Error(w, "peer not found", http.StatusNotFound)
+		http.Error(response, "peer not found", http.StatusNotFound)
 	case WhoisBroken:
-		http.Error(w, "boom", http.StatusInternalServerError)
+		http.Error(response, "boom", http.StatusInternalServerError)
 	case WhoisKnown:
-		obs.LogWriteFailure(fmt.Fprintf(w, `{"Node":{"StableID":%q},"UserProfile":{"LoginName":%q}}`, stableID, PeerLogin))
+		obs.LogWriteFailure(fmt.Fprintf(response, `{"Node":{"StableID":%q},"UserProfile":{"LoginName":%q}}`, stableID, PeerLogin))
 	}
 }
 
@@ -157,10 +157,14 @@ func (d *Daemon) Client(tb testing.TB) tailscale.Client {
 	return tailscale.Client{Socket: socket}
 }
 
+func shortDirectory() (string, error) {
+	return os.MkdirTemp("", "ts-")
+}
+
 // SocketPath returns a path short enough for a unix socket, removed when the test ends.
 func SocketPath(tb testing.TB) string {
 	tb.Helper()
-	dir, err := os.MkdirTemp("", "ts-")
+	dir, err := shortDirectory()
 	if err != nil {
 		tb.Fatal(err)
 	}

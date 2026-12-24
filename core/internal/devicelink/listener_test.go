@@ -124,7 +124,7 @@ func TestARevokedDeviceIsCutOffWhileItsEventsAreOpen(t *testing.T) {
 	creds, _ := rig.pairAndApprove()
 	conn, err := Dial(rig.t.Context(), rig.addr, creds, ChannelEvents)
 	if err != nil {
-		t.Fatalf("DialDevice events: %v", err)
+		t.Fatalf("Dial events: %v", err)
 	}
 	defer obs.CloseRead(conn)
 	rig.revoke(rig.deviceID())

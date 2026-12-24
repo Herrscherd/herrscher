@@ -46,8 +46,6 @@ var ErrNeedsLocal = localized.NewSentinel(clitext.FaultRoleNeedsLocal, "the role
 // ErrPrincipalMissing reports a command that names no principal.
 var ErrPrincipalMissing = localized.NewSentinel(clitext.HostFaultPrincipalMissing, "name a principal (see `role list`)")
 
-var errGrantPrincipalMissing = localized.NewSentinel(clitext.HostFaultPrincipalExample, "name a principal: a refusal spells it, e.g. chat:1234")
-
 // Needs is everything the role commands are built from. Language is the language of the operator, and Verbs lists the commands of herrscher at the time of the call, under the rules in force.
 type Needs struct {
 	Roles    *access.Roles

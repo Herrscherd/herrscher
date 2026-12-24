@@ -32,9 +32,6 @@ func (c commands) list(_ context.Context, _ contracts.Input) (contracts.Result, 
 
 func (c commands) grant(_ context.Context, input contracts.Input) (contracts.Result, error) {
 	named := operandsOf(input, paramPrincipal)
-	if named.holder == "" {
-		return contracts.Result{}, errGrantPrincipalMissing
-	}
 	first, err := c.Roles.Grant(named.holder, access.Assignment{Role: named.role, Label: strings.TrimSpace(input.Get(paramLabel))})
 	if err != nil {
 		return contracts.Result{}, err

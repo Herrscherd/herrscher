@@ -66,7 +66,12 @@ func skillTestResult(ctx context.Context, t *testing.T, h *hub, args ...string) 
 
 func skillTestRun(t *testing.T, h *hub, principal string, args ...string) (string, error) {
 	t.Helper()
-	result, err := skillTestResult(principalCtx(t, principal), t, h, args...)
+	return skillTestRunCtx(t, h, principalCtx(t, principal), args...)
+}
+
+func skillTestRunCtx(t *testing.T, h *hub, ctx context.Context, args ...string) (string, error) {
+	t.Helper()
+	result, err := skillTestResult(ctx, t, h, args...)
 	if err != nil {
 		return "", err
 	}

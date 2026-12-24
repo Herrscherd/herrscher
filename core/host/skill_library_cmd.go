@@ -57,6 +57,7 @@ func skillLibraryCommands(messages *clitext.Messages, lang languageSource, store
 		contracts.Leaf(name(skillVerbShare), contracts.EffectWrite, verbs.share).Role(contracts.RoleMember).Access(skillResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
 			ValueParam(skillParamOwner, clitext.CmdParamSkillOwner, true),
 	}
+	commands = append(commands, skillProposalCommands(verbs, name)...)
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
 	}

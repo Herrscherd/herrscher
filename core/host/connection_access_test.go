@@ -169,7 +169,7 @@ func TestADenyEndsTheLeasesThePersonAlreadyHolds(t *testing.T) {
 	rig := newAccessRig(t, shareTestStore(t, shareTestConnection))
 	proxy := relayTestProxy(t, nil)
 	rig.sessions.relay.attach(proxy, nil)
-	grantAs(t, proxy, "ana")
+	grantAna(t, proxy)
 	id := rig.ask(t, contracts.LevelRead).ID
 
 	if err := rig.access.Answer(principalCtx(t, state.LocalPersonID), id, connection.AnswerDeny); err != nil {

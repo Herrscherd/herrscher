@@ -57,9 +57,9 @@ var (
 	errSealExpectedPositive        = localized.NewSentinel(clitext.HostFaultSealExpectedPositive, "seal refused: expected must be > 0")
 )
 
-// NotFoundError reports that no entity of Kind is registered under Name.
 const nilErrorText = "<nil>"
 
+// NotFoundError reports that no entity of Kind is registered under Name.
 type NotFoundError struct {
 	Kind string
 	Name string

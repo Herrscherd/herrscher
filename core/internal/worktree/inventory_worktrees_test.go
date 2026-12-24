@@ -163,6 +163,19 @@ func TestWorktreesReportsAWorktreeGitCannotReadAsBroken(t *testing.T) {
 	}
 }
 
+func TestWorktreesReportsAFreeWorktreeWhoseAgeIsUnknownAsBroken(t *testing.T) {
+	shop := newWorkshop(t)
+	shop.projects = []Project{{Name: "work"}}
+	free := shop.addFreeWorktree(t, "old")
+	putGitInFront(t, func(git string) string {
+		return "case \"$*\" in *\" log \"*\"--format=%ct\"*) exit 1 ;; esac\nexec " + git + " \"$@\"\n"
+	})
+
+	if got := shop.worktreeAt(t, free); got.Condition != Broken || got.FreeSince != nil {
+		t.Fatalf("free = %+v, want it broken rather than free since an unknown time", got)
+	}
+}
+
 func TestWorktreesSkipsAProjectRepositoryItCannotScan(t *testing.T) {
 	shop := newWorkshop(t)
 	healthy := shop.addFreeWorktree(t, "alpha")

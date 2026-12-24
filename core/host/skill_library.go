@@ -239,7 +239,7 @@ func skillLibraryError(messages *clitext.Messages, local bool, name string, vers
 		return messages.Failure(i18n.English, skilllibrary.ErrUnknownSkill, clitext.HostFaultSkillUnknown, clitext.Params{clitext.ParamName: name})
 	case errors.Is(err, skilllibrary.ErrSkillExists):
 		return messages.Failure(i18n.English, err, clitext.HostFaultSkillExists, clitext.Params{clitext.ParamName: name})
-	case errors.Is(err, errSkillDenied):
+	case errors.Is(err, skilllibrary.ErrDenied):
 		return messages.Failure(i18n.English, err, clitext.HostFaultSkillDenied, clitext.Params{clitext.ParamName: name})
 	case errors.Is(err, skilllibrary.ErrReadOnly):
 		return messages.Failure(i18n.English, err, clitext.HostFaultSkillReadOnly, clitext.Params{clitext.ParamName: name})

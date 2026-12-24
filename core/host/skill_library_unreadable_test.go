@@ -36,8 +36,8 @@ func skillTestJSONRows(ctx context.Context, t *testing.T, st *state.State) []ski
 }
 
 func containsSkillName(rows []skillRow, name string) bool {
-	for _, row := range rows {
-		if row.Name == name {
+	for i := range rows {
+		if rows[i].Name == name {
 			return true
 		}
 	}
@@ -82,8 +82,8 @@ func TestAVisibleSkillWithUnreadableContentStaysListed(t *testing.T) {
 	if !containsSkillName(rows, "fine") {
 		t.Fatalf("the list = %+v, want fine kept when broken has unreadable content", rows)
 	}
-	for _, row := range rows {
-		if row.Name == "broken" && !row.Unreadable {
+	for i := range rows {
+		if row := &rows[i]; row.Name == "broken" && !row.Unreadable {
 			t.Fatalf("broken = %+v, want the row flagged unreadable", row)
 		}
 	}
@@ -117,7 +117,7 @@ func assertRFC3339AndDigest(t *testing.T, data map[string]any) {
 	if _, err := time.Parse(time.RFC3339, at); err != nil {
 		t.Fatalf("at = %q is not RFC 3339: %v", at, err)
 	}
-	if digest, _ := data["digest"].(string); digest == "" {
+	if digest, ok := data["digest"].(string); !ok || digest == "" {
 		t.Fatalf("data = %v, want a digest", data)
 	}
 }

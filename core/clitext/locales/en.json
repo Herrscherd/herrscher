@@ -12723,6 +12723,11 @@
     "other": "the organisation still owns connections, so its last member cannot leave"
   },
   {
+    "id": "cli.state.err.org_owns_skills",
+    "description": "Message of the state failure ErrOrgOwnsSkills, rendered at the operator boundary",
+    "other": "the organisation still holds skills, so its last member cannot leave"
+  },
+  {
     "id": "cli.state.err.org_role",
     "description": "Message of the state failure ErrOrgRole, rendered at the operator boundary",
     "other": "the person's role in the organisation is too low for this action"
@@ -15166,51 +15171,6 @@
     "id": "cli.help.cmd.skill.share",
     "description": "Help of the command skill share",
     "other": "move a skill of the library to another owner"
-  },
-  {
-    "id": "cli.host.fault.worktree_sessions_read",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree sessions read)",
-    "other": "worktree: cannot read the sessions directory"
-  },
-  {
-    "id": "cli.worktree.delete_branch.unknown",
-    "description": "Error: the branch is not a local branch of the repository",
-    "other": "branch {{.Name}} is not a local branch of the repository"
-  },
-  {
-    "id": "cli.worktree.delete_branch.bad_name",
-    "description": "Error: the name is not a valid branch name, so the branch is refused",
-    "other": "branch {{.Name}} is not a valid branch name and cannot be deleted"
-  },
-  {
-    "id": "cli.host.connector.reason.local_symlink",
-    "description": "Journal reason: the local path goes through a symbolic link",
-    "other": "the path goes through a symbolic link"
-  },
-  {
-    "id": "cli.host.connector.reason.local_short_name",
-    "description": "Journal reason: a local path segment has the shape of a Windows short name",
-    "other": "a segment holds ~ followed by a digit, the shape of a Windows short name, which could name a protected folder"
-  },
-  {
-    "id": "cli.host.connector.reason.local_path_protected",
-    "description": "Journal reason: the local path is under .git or a file herrscher writes for the agent",
-    "other": "the path is under .git or a file herrscher writes for the agent, which a connector never writes to or sends"
-  },
-  {
-    "id": "cli.host.connector.reason.local_path_outside",
-    "description": "Journal reason: the local path leaves the session worktree or is not absolute for the operator",
-    "other": "the path leaves the worktree of the session, or the operator gave a path that is not absolute"
-  },
-  {
-    "id": "cli.worktree.attach.unknown",
-    "description": "Error: the branch is not a local branch of the repository",
-    "other": "branch {{.Name}} is not a local branch of the repository"
-  },
-  {
-    "id": "cli.worktree.attach.bad_name",
-    "description": "Error: the branch name is not valid",
-    "other": "branch name {{.Name}} is not valid"
   },
   {
     "id": "cli.help.param.skill.owner",

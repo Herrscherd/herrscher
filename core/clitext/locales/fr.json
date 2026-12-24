@@ -12723,6 +12723,11 @@
     "other": "l'organisation possède encore des connexions, donc son dernier membre ne peut pas partir"
   },
   {
+    "id": "cli.state.err.org_owns_skills",
+    "description": "Message of the state failure ErrOrgOwnsSkills, rendered at the operator boundary",
+    "other": "l'organisation détient encore des skills, donc son dernier membre ne peut pas partir"
+  },
+  {
     "id": "cli.state.err.org_role",
     "description": "Message of the state failure ErrOrgRole, rendered at the operator boundary",
     "other": "le rôle de la personne dans l'organisation est trop faible pour cette action"
@@ -15166,51 +15171,6 @@
     "id": "cli.help.cmd.skill.share",
     "description": "Help of the command skill share",
     "other": "transférer une compétence de la bibliothèque à un autre propriétaire"
-  },
-  {
-    "id": "cli.host.fault.worktree_sessions_read",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree sessions read)",
-    "other": "worktree : impossible de lire le répertoire des sessions"
-  },
-  {
-    "id": "cli.worktree.delete_branch.unknown",
-    "description": "Erreur : la branche n'est pas une branche locale du dépôt",
-    "other": "la branche {{.Name}} n'est pas une branche locale du dépôt"
-  },
-  {
-    "id": "cli.worktree.delete_branch.bad_name",
-    "description": "Erreur : le nom n'est pas un nom de branche valide, la branche est donc refusée",
-    "other": "la branche {{.Name}} n'est pas un nom de branche valide et ne peut pas être supprimée"
-  },
-  {
-    "id": "cli.host.connector.reason.local_symlink",
-    "description": "Raison du journal : le chemin local passe par un lien symbolique",
-    "other": "le chemin passe par un lien symbolique"
-  },
-  {
-    "id": "cli.host.connector.reason.local_short_name",
-    "description": "Raison du journal : un segment du chemin local a la forme d'un nom court Windows",
-    "other": "un segment contient ~ suivi d'un chiffre, la forme d'un nom court Windows, qui pourrait désigner un dossier protégé"
-  },
-  {
-    "id": "cli.host.connector.reason.local_path_protected",
-    "description": "Raison du journal : le chemin local est sous .git ou dans un fichier qu'herrscher écrit pour l'agent",
-    "other": "le chemin est sous .git ou désigne un fichier que herrscher écrit pour l'agent : un connecteur n'y écrit jamais et ne l'envoie jamais"
-  },
-  {
-    "id": "cli.host.connector.reason.local_path_outside",
-    "description": "Raison du journal : le chemin local sort du worktree de la session ou n'est pas absolu pour l'opérateur",
-    "other": "le chemin sort du worktree de la session, ou l'opérateur a donné un chemin qui n'est pas absolu"
-  },
-  {
-    "id": "cli.worktree.attach.unknown",
-    "description": "Erreur : la branche n'est pas une branche locale du dépôt",
-    "other": "la branche {{.Name}} n'est pas une branche locale du dépôt"
-  },
-  {
-    "id": "cli.worktree.attach.bad_name",
-    "description": "Erreur : le nom de branche n'est pas valide",
-    "other": "le nom de branche {{.Name}} n'est pas valide"
   },
   {
     "id": "cli.help.param.skill.owner",

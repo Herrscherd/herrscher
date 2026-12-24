@@ -154,8 +154,8 @@ func TestASessionReadsOnlyWhatItsPersonSees(t *testing.T) {
 	skillTestMustRun(t, h, skillTestBob, "skill", "create", "bobs", "--body="+skillTestBody("bobs", "two"))
 	rows := skillTestListRows(withSessionPrincipal(t.Context(), "s1"), t, h)
 	seen := make(map[string]bool, len(rows))
-	for _, row := range rows {
-		seen[row.Name] = true
+	for i := range rows {
+		seen[rows[i].Name] = true
 	}
 	if !seen["mine"] || seen["bobs"] {
 		t.Fatalf("the session of alice lists %v, want mine and not bobs", seen)
@@ -167,8 +167,9 @@ func TestASessionWithNoPersonSeesNoLibrarySkill(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "guest"}}, map[string]string{skillTestAlice: "member"})
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "mine", "--body="+skillTestBody("mine", "one"))
-	for _, row := range skillTestListRows(withSessionPrincipal(t.Context(), "guest"), t, h) {
-		if row.Name == "mine" {
+	guestRows := skillTestListRows(withSessionPrincipal(t.Context(), "guest"), t, h)
+	for i := range guestRows {
+		if guestRows[i].Name == "mine" {
 			t.Fatal("a session with no person lists a library skill")
 		}
 	}
@@ -190,8 +191,9 @@ func TestAProjectTheCallerCannotSeeAnswersLikeAnUnknownOne(t *testing.T) {
 	if hiddenOwner == nil || missingOwner == nil || strings.ReplaceAll(hiddenOwner.Error(), "atlas", "ghost") != missingOwner.Error() {
 		t.Fatalf("hidden project owner = %v, unknown project owner = %v: they must answer alike", hiddenOwner, missingOwner)
 	}
-	for _, row := range skillTestListRows(principalCtx(t, skillTestBob), t, h) {
-		if row.Name == "plan" {
+	bobRows := skillTestListRows(principalCtx(t, skillTestBob), t, h)
+	for i := range bobRows {
+		if bobRows[i].Name == "plan" {
 			t.Fatal("a non-member lists a skill of a project with members")
 		}
 	}

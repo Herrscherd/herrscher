@@ -1,13 +1,9 @@
 package host
 
 import (
-	"errors"
-
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
-
-var errSkillDenied = errors.New("skill denied")
 
 func skillVisibleTo(store *state.State, actor state.Actor, owner skilllibrary.Owner) error {
 	if !actor.Linked() {
@@ -37,7 +33,7 @@ func hiddenUnless(allowed bool) error {
 
 func skillWritableBy(store *state.State, actor state.Actor, owner skilllibrary.Owner) error {
 	if !actor.Linked() {
-		return errSkillDenied
+		return skilllibrary.ErrDenied
 	}
 	switch owner.Kind() {
 	case skilllibrary.OwnerPerson:
@@ -45,20 +41,20 @@ func skillWritableBy(store *state.State, actor state.Actor, owner skilllibrary.O
 	case skilllibrary.OwnerProject:
 		name, ok := store.ProjectNameByID(owner.ID())
 		if !ok {
-			return errSkillDenied
+			return skilllibrary.ErrDenied
 		}
 		return deniedUnless(store.RequireProjectRole(name, actor, state.ProjectRoleWrite) == nil)
 	case skilllibrary.OwnerOrg:
 		return deniedUnless(store.RequireOrgRole(owner.ID(), actor.Person, state.OrgRoleAdmin) == nil)
 	}
-	return errSkillDenied
+	return skilllibrary.ErrDenied
 }
 
 func deniedUnless(allowed bool) error {
 	if allowed {
 		return nil
 	}
-	return errSkillDenied
+	return skilllibrary.ErrDenied
 }
 
 func skillPermit(store *state.State, actor state.Actor, target *skilllibrary.Owner) skilllibrary.Permit {

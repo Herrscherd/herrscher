@@ -38,6 +38,7 @@ func stateFaults() []stateFault {
 		{state.ErrOrgRole, clitext.StateFaultOrgRole},
 		{state.ErrOrgLastAdmin, clitext.StateFaultOrgLastAdmin},
 		{state.ErrOrgOwnsConnections, clitext.StateFaultOrgOwnsConnections},
+		{state.ErrOrgOwnsSkills, clitext.StateFaultOrgOwnsSkills},
 		{state.ErrInviteUnknown, clitext.ProjectInviteUnknown},
 		{state.ErrInviteExpired, clitext.ProjectInviteExpired},
 		{state.ErrPersonExists, clitext.StateFaultPersonExists},

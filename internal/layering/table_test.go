@@ -182,6 +182,7 @@ func table() []shelf {
 			"core/backendfixture",
 			"core/connectors/connectorstest",
 			"core/gitenv/gitenvtest",
+			"core/internal/forge/forgefake",
 			"core/internal/keyguard",
 			"core/internal/schematest",
 			"core/internal/testsupport/budgettest",

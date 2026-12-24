@@ -124,7 +124,7 @@ func (a skillActivator) reply(name, agentName, when string, off bool) string {
 	if when != "" {
 		params[clitext.ParamWhen] = when
 	}
-	return replyText(a.cliMessages, a.lang()).Text(skillReplyKey(agentName != "", when != "", off), params)
+	return a.cliMessages.For(a.lang()).Text(skillReplyKey(agentName != "", when != "", off), params)
 }
 
 func skillReplyKey(scoped, conditioned, off bool) clitext.Key {

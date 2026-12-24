@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -313,7 +314,7 @@ func TestClosedHubReconcileOpensNoSessionQuietly(t *testing.T) {
 		}
 	}
 	var printed bytes.Buffer
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(&printed))
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&printed))
 	h.runtime = isolatedRuntimeDir(t)
 	h.instanceID = "t18"
 	h.stopLive()
@@ -337,7 +338,7 @@ func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	}
 	live := newOperatorLanguage(i18n.French)
 	var printed bytes.Buffer
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(&printed))
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&printed))
 	h.language = live.Get
 	h.reconcile(context.Background())
 	params := map[string]any{clitext.ParamName: "revue"}

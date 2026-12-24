@@ -162,7 +162,7 @@ func selfToolsOff(cfg *Config) Fallback {
 }
 
 func pluginWritesAsk(cfg *Config) Fallback {
-	cfg.Approvals = &ApprovalsConfig{PluginWrites: pluginWritesAskValue}
+	cfg.Approvals = &ApprovalsConfig{PluginWrites: PluginWritesAsk.String()}
 	return FallbackAsk
 }
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -70,7 +71,7 @@ func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "api", Host: "box", Project: "api", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	hosts := &resumeHosts{allowed: "app"}
 	h.hosts = hosts
 	if err := h.Resume("api"); !errors.Is(err, errResumeProject) {
@@ -90,7 +91,7 @@ func TestHubResumeWaitingForARoomEndsWhenTheHubStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	lifetime, stop := context.WithCancel(t.Context())
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withLifetime(lifetime))
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withLifetime(lifetime))
 	h.hosts = stallHosts{}
 	stop()
 	if err := h.Resume("parked"); !errors.Is(err, context.Canceled) {

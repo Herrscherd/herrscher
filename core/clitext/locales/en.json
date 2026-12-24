@@ -4027,6 +4027,11 @@
     "other": "approve rule writes or removes a rule: name one, or list the rules with `approve rules`"
   },
   {
+    "id": "cli.host.fault.approve_rule_unknown",
+    "description": "Refusal when the rule to remove from the approval rules is not among them. Rule is the rule as it was typed",
+    "other": "no such rule: {{.Rule}}"
+  },
+  {
     "id": "cli.host.fault.approve_rule_locked",
     "description": "Removal of a rule locked by the configuration (approvals, Rule line)",
     "other": "approve rule: the rule \"{{.Rule}}\" is locked by the configuration (approvals.locked) and cannot be removed"

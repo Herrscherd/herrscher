@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -72,7 +73,7 @@ func newApprovalRegistry(t *testing.T, approvalTab *approvalTable, menus *menuRe
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
+	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)

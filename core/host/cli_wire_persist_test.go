@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -47,7 +48,7 @@ func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	warnings := &lockedBuffer{}
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessions, pluginWritesAllow, withWarnings(warnings))
+	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessions, config.PluginWritesAllow, withWarnings(warnings))
 	h.runtime = layout
 	h.teardownGrace = grace
 

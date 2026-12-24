@@ -3,6 +3,7 @@ package host
 import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/access"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -41,7 +42,7 @@ func roleNeeds(reg *cli.Registry, messages *clitext.Messages, options Options, s
 	}
 }
 
-func pluginVerbs(index cli.CommandIndex, writes pluginWrites) []authz.Verb {
+func pluginVerbs(index cli.CommandIndex, writes config.PluginWrites) []authz.Verb {
 	verbs := index.Verbs()
 	for i := range verbs {
 		verbs[i] = withPluginWrites(verbs[i], writes)

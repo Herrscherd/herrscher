@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -21,7 +22,7 @@ func journalStartUnderLock(h *hub, name string, err error) {
 func TestARefusalDoesNotCarryOverToAReplacementSession(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	var warnings bytes.Buffer
-	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(&warnings))
+	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&warnings))
 	startErr := errors.New("bridge refused")
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "reused", ChannelID: "c1", Incarnation: "first"}, nil); err != nil {
 		t.Fatal(err)

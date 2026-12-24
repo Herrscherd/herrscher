@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -109,7 +110,7 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	return h.verdict(ctx, args, holder, path, input, req)
 }
 
-func verbFacts(index cli.CommandIndex, writes pluginWrites, path []string) authz.Verb {
+func verbFacts(index cli.CommandIndex, writes config.PluginWrites, path []string) authz.Verb {
 	return withPluginWrites(index.Verb(path), writes)
 }
 

@@ -18,7 +18,7 @@ func newLongWaitDesk(t *testing.T) (*approvalDesk, *approvalTable) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	_, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
+	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	st.ApprovalTimeout = "20m"

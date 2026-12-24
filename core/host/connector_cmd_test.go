@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -42,10 +43,10 @@ type connRig struct {
 
 func newConnRig(t *testing.T, entry connectors.Instance) connRig {
 	t.Helper()
-	return newConnRigClassed(t, entry, pluginWritesAllow)
+	return newConnRigClassed(t, entry, config.PluginWritesAllow)
 }
 
-func newConnRigClassed(t *testing.T, entry connectors.Instance, policy pluginWrites) connRig {
+func newConnRigClassed(t *testing.T, entry connectors.Instance, policy config.PluginWrites) connRig {
 	t.Helper()
 	fake := connectorstest.New(t, "alpha")
 	rig := newConnectorRigClassed(t, fake.Connector(), entry, state.LocalPersonID, policy)
@@ -60,15 +61,15 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, entry connect
 
 func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string) connRig {
 	t.Helper()
-	return newConnectorRigClassed(t, connector, entry, person, pluginWritesAllow)
+	return newConnectorRigClassed(t, connector, entry, person, config.PluginWritesAllow)
 }
 
-func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy pluginWrites) connRig {
+func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy config.PluginWrites) connRig {
 	t.Helper()
 	return newConnectorRigServed(t, connector, entry, person, policy, func(service connectors.Service) connectors.Service { return service })
 }
 
-func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy pluginWrites, serve func(connectors.Service) connectors.Service) connRig {
+func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy config.PluginWrites, serve func(connectors.Service) connectors.Service) connRig {
 	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
@@ -89,7 +90,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		t.Fatalf("Add: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(st)
+	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(ruleBookOf(st))
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	if err = mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
@@ -415,7 +416,7 @@ func TestTheAlwaysRulePassesTheSameWriteWithoutAskingAgain(t *testing.T) {
 	if got := rig.fake.Get(t, "bravo", "projet-a/report.md"); got != "second" {
 		t.Fatalf("remote = %q, want second", got)
 	}
-	if rules := rig.store.ApprovalRules(); len(rules) != 1 || !strings.Contains(rules[0], strings.Join(argv, " ")) {
+	if rules := rig.store.ApprovalRules(); len(rules) != 1 || !strings.Contains(rules[0].Rule, strings.Join(argv, " ")) {
 		t.Fatalf("rules = %v, want the exact write", rules)
 	}
 	if entries := rig.journal(t); len(entries) != 2 || entries[0].Op != connectors.Op("write") || entries[1].Outcome != connectors.OutcomeDone {
@@ -480,7 +481,7 @@ func TestAWriteIsAskedUnderOneSubjectWhateverItsForm(t *testing.T) {
 func TestAFolderRuleCoversTheFolderAndNothingElse(t *testing.T) {
 	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Agents: map[string]connectors.Access{"agent-a": connectors.AccessWrite}})
 	rig.writeSource(t, "x")
-	if err := rig.store.AddApprovalRule("allow Herrscher(alpha write bravo projet-a/*)"); err != nil {
+	if err := rig.store.AddApprovalRule("allow Herrscher(alpha write bravo projet-a/*)", approval.OriginManual); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := rig.dispatch(t, "alpha", "write", "--path", "projet-a/a.md", "--alpha", "bravo", "--from", "out.md"); err != nil {

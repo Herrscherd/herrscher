@@ -238,7 +238,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	sup := newHubSupervisor(ctx, self, options.Runtime, options.sshVersion, base, monitor, partDir, options.StatePath)
 
 	reg := newRegistry(messages)
-	approvals := newApprovalTable(messages, options.languageSource(), options.Warnings, reg).withRules(store).withLedger(store).withNotifications(store)
+	approvals := newApprovalTable(messages, options.languageSource(), options.Warnings, reg).withRules(ruleBookOf(store)).withLedger(store).withNotifications(store)
 	sessions, err := sessionTableAfterRestart(messages, options.languageSource(), store)
 	if err != nil {
 		return err

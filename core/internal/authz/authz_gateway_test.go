@@ -9,15 +9,15 @@ import (
 func TestASessionAgentRunsTheGatewayVerbsItDeclares(t *testing.T) {
 	session := SessionPrincipal("lead")
 	verbs := []struct {
-		path   []string
-		access contracts.Access
+		path  []string
+		level contracts.Level
 	}{
-		{[]string{"channel", "read"}, contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelRead}},
-		{[]string{"user", "dm"}, contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelSend}},
-		{[]string{"turn", "quiet"}, contracts.Access{Resource: contracts.ResourceConnection, Level: contracts.LevelWrite}},
+		{[]string{"channel", "read"}, contracts.LevelRead},
+		{[]string{"user", "dm"}, contracts.LevelSend},
+		{[]string{"turn", "quiet"}, contracts.LevelWrite},
 	}
 	for _, verb := range verbs {
-		request := Request{Principal: session, Path: verb.path, Contributed: true, Access: &verb.access}
+		request := Request{Principal: session, Path: verb.path, Contributed: true, Rule: operatorRuleAt(verb.level, contracts.SessionAll)}
 		if ok, _ := Decide(request, Agent()); !ok {
 			t.Fatalf("a session agent may not run %v", verb.path)
 		}

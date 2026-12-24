@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -233,7 +232,7 @@ func TestRemoteMaterializeRefusesAFileWithoutAFootprint(t *testing.T) {
 	}
 }
 
-func addDocs(t *testing.T, cmds map[string]contracts.Cmd, secret string) {
+func addDocs(t *testing.T, cmds map[string]mountedCommand, secret string) {
 	t.Helper()
 	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-bin", paramMCPEnv: `{"TOKEN":"` + secret + `"}`}); err != nil {
 		t.Fatalf("add docs: %v", err)

@@ -49,19 +49,16 @@ var (
 
 func uiFamilyNode(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) (contracts.FamilyNode, func() []uiRejection, error) {
 	profiles := newUIProfiles(filepath.Join(stateDir, uiProfilesDir), store)
-	owners := func() verbOwners {
-		return verbOwners{contributed: reg.Contributed, hostedConnectors: hostedConnectors()}
-	}
+	verbs := sync.OnceValue(func() []contracts.UIVerb {
+		return uiVerbs(reg.Index().Leaves(), hostedConnectors(), plugins())
+	})
 	checked := sync.OnceValues(func() ([]uiServed, []uiRejection) {
-		return uiServedBy(reg.Commands(), owners(), plugins(), log)
+		return uiServedBy(verbs(), plugins(), log)
 	})
 	served := func() []uiServed {
 		kept, _ := checked()
 		return kept
 	}
-	verbs := sync.OnceValue(func() []contracts.UIVerb {
-		return owners().verbs(reg.Commands(), plugins())
-	})
 	apps := newUIApps(filepath.Join(stateDir, uiAppsDir), store, plugins, verbs)
 	userServed := func(ctx context.Context) []uiServed {
 		if principalOf(ctx).Session != "" {
@@ -129,11 +126,6 @@ func uiCatalogRun(served func() []uiServed, userApps func(context.Context) []uiS
 	}
 }
 
-type verbOwners struct {
-	contributed      func([]string) bool
-	hostedConnectors []string
-}
-
 type uiServed struct {
 	plugin *contracts.Plugin
 	bundle contracts.UIBundle
@@ -144,8 +136,7 @@ type uiRejection struct {
 	code contracts.Code
 }
 
-func uiServedBy(cmds []contracts.Cmd, owners verbOwners, plugins []contracts.Plugin, log *slog.Logger) ([]uiServed, []uiRejection) {
-	verbs := owners.verbs(cmds, plugins)
+func uiServedBy(verbs []contracts.UIVerb, plugins []contracts.Plugin, log *slog.Logger) ([]uiServed, []uiRejection) {
 	served := []uiServed{}
 	var rejected []uiRejection
 	for index := range plugins {
@@ -296,41 +287,32 @@ func (c *uiCatalogs) of(lang i18n.Language) protocol.UICatalog {
 	return once()
 }
 
-func (o verbOwners) verbs(cmds []contracts.Cmd, plugins []contracts.Plugin) []contracts.UIVerb {
-	verbs := make([]contracts.UIVerb, 0, len(cmds))
-	for index := range cmds {
+func uiVerbs(leaves []contracts.Facts, hostedConnectors []string, plugins []contracts.Plugin) []contracts.UIVerb {
+	verbs := make([]contracts.UIVerb, 0, len(leaves))
+	for index := range leaves {
 		verbs = append(verbs, contracts.UIVerb{
-			Path:     cmds[index].Path,
-			Owner:    o.ownerOf(cmds[index].Path, plugins),
-			Reach:    cmds[index].UIReach,
-			ReadOnly: cmds[index].ReadOnly,
+			Path:     leaves[index].Path,
+			Owner:    uiVerbOwner(&leaves[index], hostedConnectors, plugins),
+			Reach:    leaves[index].Reach,
+			ReadOnly: leaves[index].Effect == contracts.EffectRead,
 		})
 	}
 	return verbs
 }
 
-func (o verbOwners) ownerOf(path []string, plugins []contracts.Plugin) string {
+func uiVerbOwner(leaf *contracts.Facts, hostedConnectors []string, plugins []contracts.Plugin) string {
+	family := leaf.Path[0]
+	hosted := slices.Contains(hostedConnectors, family)
 	for index := range plugins {
-		if o.owns(&plugins[index], path) {
-			return plugins[index].Manifest.Kind
+		plugin := &plugins[index]
+		if hosted && plugin.Connector != nil && plugin.Connector.Family() == family {
+			return plugin.Manifest.Kind
+		}
+		if leaf.Contributed && plugin.Manifest.Kind == family {
+			return plugin.Manifest.Kind
 		}
 	}
 	return ""
-}
-
-func (o verbOwners) owns(plugin *contracts.Plugin, path []string) bool {
-	family := familyOf(path)
-	if plugin.Connector != nil && family == plugin.Connector.Family() && slices.Contains(o.hostedConnectors, family) {
-		return true
-	}
-	return family == plugin.Manifest.Kind && o.contributed(path)
-}
-
-func familyOf(path []string) string {
-	if len(path) == 0 {
-		return ""
-	}
-	return path[0]
 }
 
 type uiProfiles struct {

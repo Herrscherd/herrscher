@@ -9,17 +9,17 @@ import (
 
 func TestSessionWriteVerbsAreOpenedToTheInterface(t *testing.T) {
 	reg := productionRegistry(t)
-	cmds := reg.Commands()
+	leaves := reg.Index().Leaves()
 	for _, words := range [][]string{
 		{"session", "commit"},
 		{"session", "push"},
 		{"session", "revert"},
 	} {
 		t.Run(strings.Join(words, " "), func(t *testing.T) {
-			if got := uiContributionKinds(cmds, nil, nil, []contracts.Plugin{uiAction(t, "native", words...)}); got != "native" {
+			if got := uiContributionKinds(leaves, nil, nil, []contracts.Plugin{uiAction(t, "native", words...)}); got != "native" {
 				t.Fatalf("an action on %v gives contributions %q, want native", words, got)
 			}
-			if got := uiContributionKinds(cmds, nil, nil, []contracts.Plugin{uiBinding(t, "native", words...)}); got != "" {
+			if got := uiContributionKinds(leaves, nil, nil, []contracts.Plugin{uiBinding(t, "native", words...)}); got != "" {
 				t.Fatalf("a binding read on %v gives contributions %q, want none", words, got)
 			}
 		})

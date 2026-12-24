@@ -42,13 +42,13 @@ type connRig struct {
 
 func newConnRig(t *testing.T, entry connectors.Instance) connRig {
 	t.Helper()
-	return newConnRigClassed(t, entry, pluginWritesAllow, nil)
+	return newConnRigClassed(t, entry, pluginWritesAllow)
 }
 
-func newConnRigClassed(t *testing.T, entry connectors.Instance, policy pluginWrites, kinds map[string]bool) connRig {
+func newConnRigClassed(t *testing.T, entry connectors.Instance, policy pluginWrites) connRig {
 	t.Helper()
 	fake := connectorstest.New(t, "alpha")
-	rig := newConnectorRigClassed(t, fake.Connector(), entry, state.LocalPersonID, policy, kinds)
+	rig := newConnectorRigClassed(t, fake.Connector(), entry, state.LocalPersonID, policy)
 	rig.fake = fake
 	return rig
 }
@@ -60,10 +60,10 @@ func newConnectorRig(t *testing.T, connector *contracts.Connector, entry connect
 
 func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string) connRig {
 	t.Helper()
-	return newConnectorRigClassed(t, connector, entry, person, pluginWritesAllow, nil)
+	return newConnectorRigClassed(t, connector, entry, person, pluginWritesAllow)
 }
 
-func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy pluginWrites, kinds map[string]bool) connRig {
+func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy pluginWrites) connRig {
 	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
@@ -109,8 +109,7 @@ func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry 
 	}
 	gateway := &operatorGateway{}
 	sessionTab.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
-	asks := asksPluginWrites(policy, func(family string) bool { return kinds[family] }, reg.ReadOnly)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, asks: asks, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, contributedKinds: kinds, selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, writes: policy, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
 	socket := testSocketPath(t, "s1.sock")

@@ -2,10 +2,10 @@ package clitext
 
 // Keys of the health text.
 const (
-	CmdHelpHealthDeep         = "cli.help.cmd.health.deep"
-	CmdHelpHealthRepo         = "cli.help.cmd.health.repo"
-	CmdHelpHealthWatch        = "cli.help.cmd.health.watch"
-	CmdHelpHealthQuiet        = "cli.help.cmd.health.quiet"
+	CmdParamHealthDeep        = "cli.help.param.health.deep"
+	CmdParamHealthRepo        = "cli.help.param.health.repo"
+	CmdParamHealthWatch       = "cli.help.param.health.watch"
+	CmdParamHealthQuiet       = "cli.help.param.health.quiet"
 	HealthSummaryDown         = "cli.health.summary.down"
 	HealthSummaryDegraded     = "cli.health.summary.degraded"
 	HealthSummaryOK           = "cli.health.summary.ok"
@@ -57,10 +57,10 @@ const (
 func healthKeys() map[Key][]string {
 	return map[Key][]string{
 		CommandHelpKey([]string{"health"}): nil,
-		CmdHelpHealthDeep:                  nil,
-		CmdHelpHealthRepo:                  nil,
-		CmdHelpHealthWatch:                 nil,
-		CmdHelpHealthQuiet:                 nil,
+		CmdParamHealthDeep:                 nil,
+		CmdParamHealthRepo:                 nil,
+		CmdParamHealthWatch:                nil,
+		CmdParamHealthQuiet:                nil,
 		HealthSummaryDown:                  {ParamCount},
 		HealthSummaryDegraded:              {ParamCount},
 		HealthSummaryOK:                    {ParamCount},

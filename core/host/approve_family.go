@@ -32,7 +32,7 @@ func approveFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, la
 	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)
 	node := contracts.Family(
 		name(nsApprove), contracts.RoleOperator,
-		contracts.Leaf(name("list"), contracts.EffectRead, approveListRun(hostState, approvals, sessions, tree)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Core(true),
+		contracts.Leaf(name("list"), contracts.EffectRead, approveListRun(hostState, approvals, sessions, tree)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Core(true).AcrossPersons(true),
 		contracts.Leaf(name("granted"), contracts.EffectRead, approveGrantedRun(hostState)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
 		contracts.Leaf(name(verbAllow), contracts.EffectAdmin, approveAllowRun(cliMessages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).HumanDecides(alwaysHuman).Answers(true).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).

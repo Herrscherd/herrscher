@@ -12,7 +12,7 @@ import (
 
 func TestTheClientPassesTheHostFlagToTheNamedHost(t *testing.T) {
 	var received contracts.Input
-	runs := RefusedTerminals()
+	runs := refusedTerminalRuns(t)
 	runs[TerminalKey(nsPlugin, verbList)] = func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		received = input
 		return contracts.DataResult("listed"), nil

@@ -74,11 +74,11 @@ func TestApproveDefaultsIsRefusedToEverySessionRoleThroughTheTree(t *testing.T) 
 func TestApproveRoutesAreDeclaredByTheTree(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountApproveForTest(t, reg)
-	allow := commandRouteOf(reg.Index(), []string{nsApprove, verbAllow}, false)
+	allow := mountedRoute(t, reg, []string{nsApprove, verbAllow})
 	if allow.daemon != contracts.DaemonIfRunning || !allow.writes {
 		t.Fatalf("approve allow route = %+v, want daemon if running and writes", allow)
 	}
-	ask := commandRouteOf(reg.Index(), []string{nsApprove, "ask"}, false)
+	ask := mountedRoute(t, reg, []string{nsApprove, "ask"})
 	if ask.daemon != contracts.DaemonRequired || !ask.writes {
 		t.Fatalf("approve ask route = %+v, want daemon required and writes", ask)
 	}

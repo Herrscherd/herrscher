@@ -21,10 +21,12 @@ func TestEveryHostCommandHelpIsADeclaredKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	checked := 0
-	for _, cmd := range reg.Commands() {
-		checked += requireDeclaredHelp(t, cmd.Path, cmd.Help)
-		for _, param := range cmd.Params {
-			checked += requireDeclaredHelp(t, cmd.Path, param.Help)
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		leaf := &leaves[index]
+		checked += requireDeclaredHelp(t, leaf.Path, leaf.Help)
+		for _, param := range leaf.Params {
+			checked += requireDeclaredHelp(t, leaf.Path, param.Help)
 		}
 	}
 	if checked == 0 {

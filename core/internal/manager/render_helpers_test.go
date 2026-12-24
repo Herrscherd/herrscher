@@ -9,13 +9,17 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
+func plain(res contracts.Result, err error) (string, error) {
+	return cli.Render(clitext.NewMessages(), res, err, false, i18n.English)
+}
+
 func plainJSON(res contracts.Result, err error) (string, error) {
 	return cli.Render(clitext.NewMessages(), res, err, true, i18n.English)
 }
 
 func mustText(t *testing.T, res contracts.Result) string {
 	t.Helper()
-	out, err := cli.Plain(res, nil)
+	out, err := plain(res, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

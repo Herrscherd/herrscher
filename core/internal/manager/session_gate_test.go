@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
@@ -24,7 +23,7 @@ func gateHandler(t *testing.T, dir, grain, why string) *Handler {
 func TestSessionCreateGatesASessionWithoutAnAgent(t *testing.T) {
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "tool", "")
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -80,7 +79,7 @@ func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
 	backendfixture.DeclareUnenforced(&contracts.Default, kind)
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "", "agent exposes no permission hook")
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "vendor", kind, "approvals", "strict")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "vendor", kind, "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
 	}
@@ -98,7 +97,7 @@ func TestSessionCreateWarnsWhenTheVendorCannotEnforce(t *testing.T) {
 
 func TestSessionCreateWarnsOnASharedSession(t *testing.T) {
 	h := gateHandler(t, t.TempDir(), "tool", "")
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict", "shared", "true")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict", "shared", "true")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
 	}
@@ -109,7 +108,7 @@ func TestSessionCreateWarnsOnASharedSession(t *testing.T) {
 
 func TestSessionCreateWarnsOnARemoteSessionWithoutAnAgent(t *testing.T) {
 	h := gateHandler(t, t.TempDir(), "tool", "")
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1", "approvals", "strict")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1", "approvals", "strict")))
 	if err != nil {
 		t.Fatalf("create must not refuse: %v", err)
 	}
@@ -121,7 +120,7 @@ func TestSessionCreateWarnsOnARemoteSessionWithoutAnAgent(t *testing.T) {
 func TestSessionCreateInstallsTheHookOnBypassWithoutWarning(t *testing.T) {
 	dir := t.TempDir()
 	h := gateHandler(t, dir, "tool", "")
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "bypass")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "bypass")))
 	if err != nil {
 		t.Fatalf("create bypass: %v", err)
 	}
@@ -135,7 +134,7 @@ func TestSessionCreateInstallsTheHookOnBypassWithoutWarning(t *testing.T) {
 
 func TestSessionCreateWithNoResolverWarnsRatherThanAssumes(t *testing.T) {
 	h, _, _, _ := handlerWithHosts(t)
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "ask")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "ask")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}

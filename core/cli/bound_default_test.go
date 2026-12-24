@@ -14,7 +14,7 @@ func TestUndeclaredBoundIsTheDefault(t *testing.T) {
 	r := cli.NewRegistry(clitext.NewMessages())
 	leaf := contracts.Leaf(mustName("bound"), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.Result{}, nil
-	}).Help(clitext.CmdHelpHealthDeep)
+	}).Help(clitext.CmdParamHealthDeep)
 	if err := r.Mount(contracts.Native(), contracts.Family(mustName("probe"), contracts.RoleOperator, leaf)); err != nil {
 		t.Fatal(err)
 	}

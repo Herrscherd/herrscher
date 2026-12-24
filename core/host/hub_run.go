@@ -279,13 +279,12 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return wrapHost(messages, err, msgServeRegistry, nil)
 	}
 	sessions.keeper = deps.handler.MCPKeeper()
-	kinds := contributedKinds(options.ContributedFamilies)
 	specs := renderedSpecs(reg, options.Language, log)
 	drift := bindSelfToolsDrift(store)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
 	measured := selfTools()
-	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), deps.asks, path) }
-	sup.SetBridgeEnv(hubBridgeEnv(specs, kinds, verbOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
+	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), options.pluginWrites, path) }
+	sup.SetBridgeEnv(hubBridgeEnv(specs, verbOf, measured.TurnBytes(), measured.Exposure, contextDelta, stablePrefix))
 	sup.SetRemoteBridgeEnv(remoteBridgeEnvNames())
 	sup.SetLocalPrepare(selfToolsPreparer(selfToolsProvisioner(envx.Getenv, cfg, deps.handler.RefreshMCP), log, drift, func(session, path string) {
 		warnLive(messages, options.Warnings, options.languageSource(), msgWarnSelfToolsHandEdited, map[string]any{nameParam: session, pathParam: path})
@@ -322,7 +321,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	inputs.selfToolsAnswer = askSelfToolsServer
 	inputs.interfaces = deps.uiRejected
 	options.health.bind(inputs)
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, deps.asks, withWarnings(options.Warnings), withForges(deps.connectors), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
@@ -351,7 +350,6 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		})
 		running.Wait()
 	}()
-	runningHub.contributedKinds = kinds
 	runningHub.instanceID = instID
 	runningHub.runtime = options.Runtime
 	runningHub.gate = dayCapGate{inner: deps.handler.BudgetGate(), state: store, spend: options.usage.daySpend, log: log}

@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -106,7 +105,7 @@ func TestSessionSwitchPreparesTheBackendItSwitchesTo(t *testing.T) {
 			vendor, cmd string
 			hooked      bool
 		}{{"banyan", "banyan", true}, {"cypress", "agent", false}} {
-			out, err := cli.Plain(h.sessionSwitchRun(context.Background(), args("name", "s1", "vendor", step.vendor, "cmd", step.cmd, "handoff", "none")))
+			out, err := plain(h.sessionSwitchRun(context.Background(), args("name", "s1", "vendor", step.vendor, "cmd", step.cmd, "handoff", "none")))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -192,7 +191,7 @@ func TestASessionWithoutAgentIsHookedOnlyOnceItAsksForApprovals(t *testing.T) {
 		t.Fatal(err)
 	}
 	requirePreparedFor(t, preparedDocument(t, dir), "banyan", false)
-	out, err := cli.Plain(h.sessionSetModeRun(t.Context(), args("name", "s1", "mode", "strict")))
+	out, err := plain(h.sessionSetModeRun(t.Context(), args("name", "s1", "mode", "strict")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +210,7 @@ func TestSetModeSaysWhenTheHookCannotBeWritten(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(h.sessionSetModeRun(t.Context(), args("name", "s1", "mode", "strict")))
+	out, err := plain(h.sessionSetModeRun(t.Context(), args("name", "s1", "mode", "strict")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +225,7 @@ func TestSessionCreateSaysWhenTheHookCannotBeWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := gateHandler(t, dir, "tool", "")
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "strict")))
 	if err != nil {
 		t.Fatal(err)
 	}

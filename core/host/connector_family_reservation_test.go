@@ -3,6 +3,7 @@ package host
 import (
 	"bytes"
 	"errors"
+	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -26,7 +27,7 @@ func TestARefusedMemoryVerbDoesNotReserveTheFamilyOfAHealthyConnector(t *testing
 	if !slices.Contains(deps.connectors.familyNames(), "alpha") {
 		t.Fatalf("the healthy connector alpha was left out because a refused memory verb reserved its family: %q", warnings.String())
 	}
-	if !reg.Families()["alpha"] {
+	if !mountedFamilies(reg)["alpha"] {
 		t.Fatal("the family of the healthy connector alpha is not registered")
 	}
 	if strings.Contains(warnings.String(), "was left out") {
@@ -176,11 +177,25 @@ func TestTheLocalRegistryMountsEveryVerbOfAHostedConnector(t *testing.T) {
 			continue
 		}
 		mounted++
-		if !verb.Rule.Mounted {
+		if _, ok := reg.Index().Mounted(verb.Path); !ok {
 			t.Fatalf("the local registry leaves the connector verb %q unmounted", strings.Join(verb.Path, " "))
 		}
 	}
 	if mounted == 0 {
 		t.Fatal("the hosted connector alpha exposes no verb on the local registry")
+	}
+}
+
+func TestEveryNativeFamilyIsReservedFromConnectors(t *testing.T) {
+	h := lifecycleHub(t, authzState(t, nil, nil), newApprovalTableWithNoMountedLeaf(io.Discard))
+	reserved := ReservedFamilies()
+	verbs := h.reg.Index().Verbs()
+	if len(verbs) == 0 {
+		t.Fatal("the daemon mounts no verb")
+	}
+	for index := range verbs {
+		if path := verbs[index].Path; !slices.Contains(reserved, path[0]) {
+			t.Errorf("a connector could take the native family of %v", path)
+		}
 	}
 }

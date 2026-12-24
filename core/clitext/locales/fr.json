@@ -3396,16 +3396,6 @@
     "other": "lance {{.Verbs}}"
   },
   {
-    "id": "cli.host.role.plugins",
-    "description": "Description d'un rôle, ajoutée quand les plugins apportent des verbes au rôle",
-    "other": ", et les verbes que les plugins apportent"
-  },
-  {
-    "id": "cli.host.role.connector_reads",
-    "description": "Description d'un rôle, ajoutée quand le rôle lit chaque connecteur",
-    "other": ", et les lectures de chaque connecteur"
-  },
-  {
     "id": "cli.host.role.never",
     "description": "Description d'un rôle : les verbes qu'il ne lance jamais ; Verbs est la liste",
     "other": "ne lance jamais {{.Verbs}}"
@@ -4718,22 +4708,22 @@
     "other": "afficher la santé des services du démon, par groupe"
   },
   {
-    "id": "cli.help.cmd.health.deep",
+    "id": "cli.help.param.health.deep",
     "description": "Help of the health --deep parameter",
     "other": "lancer de vrais allers-retours au lieu des vérifications rapides"
   },
   {
-    "id": "cli.help.cmd.health.repo",
+    "id": "cli.help.param.health.repo",
     "description": "Help of the --repo flag of health",
     "other": "Dépôt du répertoire courant, le worktree de la session quand un agent le lance : le droit du compte sur ce dépôt est indiqué"
   },
   {
-    "id": "cli.help.cmd.health.watch",
+    "id": "cli.help.param.health.watch",
     "description": "Help of the --watch flag of health",
     "other": "Garder les faits de la forge cinq minutes entre deux relevés, pour qu'une surveillance ne consomme la limite de la forge qu'une fois"
   },
   {
-    "id": "cli.help.cmd.health.quiet",
+    "id": "cli.help.param.health.quiet",
     "description": "Help of the --quiet flag of health",
     "other": "N'afficher rien, seulement le code de sortie"
   },
@@ -5457,17 +5447,17 @@
     "other": "affiche les limites des comptes, la dépense, les jetons et la compaction d'une période"
   },
   {
-    "id": "cli.help.cmd.usage.range",
+    "id": "cli.help.param.usage.range",
     "description": "Aide du paramètre --range de usage",
     "other": "la période à présenter : 24h, 7d, 30d, month ou 90d"
   },
   {
-    "id": "cli.help.cmd.usage.account",
+    "id": "cli.help.param.usage.account",
     "description": "Aide du paramètre --account de usage",
     "other": "un compte, sous la forme fournisseur:nom (natif pour le compte propre du fournisseur)"
   },
   {
-    "id": "cli.help.cmd.usage.vendor",
+    "id": "cli.help.param.usage.vendor",
     "description": "Aide du paramètre --vendor de usage",
     "other": "un fournisseur, pour ne garder que ses comptes"
   },
@@ -9220,11 +9210,6 @@
     "other": "une demande sur les appareils ou les rôles de herrscher n'est tranchée que par owner"
   },
   {
-    "id": "cli.host.fault.verb_undeclared",
-    "description": "Error of a host command: FaultVerbUndeclared",
-    "other": "ce verbe ne déclare ni ressource ni niveau, donc seul le propriétaire le lance : un verbe de plugin doit déclarer sa ressource et son niveau dans herrscher-contracts avant qu'un rôle autre que propriétaire puisse le lancer"
-  },
-  {
     "id": "cli.host.fault.role_needs_local",
     "description": "Error of a host command: FaultRoleNeedsLocal",
     "other": "les verbes role demandent une table de rôles : tant qu'elle n'existe pas, seul l'opérateur local les exécute, attribuez donc le premier rôle depuis le shell local avec `role grant`"
@@ -10777,11 +10762,6 @@
     "id": "cli.tree.fault.key_text",
     "description": "Erreur de l'arbre de commandes : une clé d'aide d'une commande montée n'a pas de texte dans chaque langue",
     "other": "une clé d'aide d'une commande montée n'a pas de texte dans chaque langue"
-  },
-  {
-    "id": "cli.tree.fault.overlap",
-    "description": "Erreur de l'arbre de commandes : une commande montée chevauche une commande enregistrée",
-    "other": "une commande montée chevauche une commande enregistrée"
   },
   {
     "id": "cli.host.fault.identity_unlinked",

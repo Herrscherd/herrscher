@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -317,7 +315,7 @@ func TestSessionCreateOnHostMaterializesByDefault(t *testing.T) {
 
 func TestSessionCreateKeepsTheModeItWarnedAbout(t *testing.T) {
 	h, _, _, st := handlerWithHosts(t)
-	out, err := cli.Plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "ask")))
+	out, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "approvals", "ask")))
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}

@@ -47,7 +47,7 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildRegistry = %v, want the daemon to start without the refused connectors", err)
 	}
-	families := reg.Families()
+	families := mountedFamilies(reg)
 	for _, refused := range []string{"box", "operator-post", "transcript", "participant"} {
 		if families[refused] {
 			t.Errorf("family %q was registered, want it refused", refused)

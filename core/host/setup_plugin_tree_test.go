@@ -32,7 +32,7 @@ func TestAViewerReadsTheSetupCheckAndThePluginListWhereTheyAreCalled(t *testing.
 		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:4"), args); err != nil {
 			t.Fatalf("a viewer was refused %v through the hub: %v", args, err)
 		}
-		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args)); routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing := mountedRoute(t, reg, args); routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked read run where it is called", args, routing)
 		}
 	}
@@ -58,7 +58,7 @@ func TestOnlyAnOperatorAddsOrRemovesAPluginThroughTheMountedLeaves(t *testing.T)
 func TestAPluginChangeIsAnUnlockedWriteOnThePluginResource(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, args := range pluginChanges() {
-		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing := mountedRoute(t, reg, args[:2]); !routing.writes || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked write run where it is called", args[:2], routing)
 		}
 		if facts, _ := reg.Index().Mounted(args[:2]); facts.Resource != pluginResource {

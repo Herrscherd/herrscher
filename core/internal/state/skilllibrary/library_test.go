@@ -53,8 +53,12 @@ func personSpec(t *testing.T, name string) Spec {
 }
 
 func body(text string) fstest.MapFS {
+	return bodyNamed("demo", text)
+}
+
+func bodyNamed(name, text string) fstest.MapFS {
 	return fstest.MapFS{
-		"SKILL.md":        {Data: []byte("---\nname: demo\n---\n" + text)},
+		"SKILL.md":        {Data: []byte("---\nname: " + name + "\ndescription: a test skill\n---\n" + text)},
 		"scripts/run.sh":  {Data: []byte("echo " + text)},
 		"references/a.md": {Data: []byte("reference " + text)},
 	}
@@ -112,7 +116,7 @@ func TestOpenTouchesNoDisk(t *testing.T) {
 func TestCreateThenReadBack(t *testing.T) {
 	lib, _ := openTemp(t)
 	by := mustAuthor(t)
-	created, err := lib.Create(context.Background(), personSpec(t, "demo"), by, body("v1"), "first")
+	created, _, err := lib.Create(context.Background(), personSpec(t, "demo"), by, body("v1"), "first", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +135,7 @@ func TestCreateThenReadBack(t *testing.T) {
 		t.Fatalf("Create returned %+v and Get holds %+v", created.Current(), current)
 	}
 	files := readContent(t, lib, 1)
-	if files["scripts/run.sh"] != "echo v1" || files["SKILL.md"] != "---\nname: demo\n---\nv1" {
+	if files["scripts/run.sh"] != "echo v1" || files["SKILL.md"] != "---\nname: demo\ndescription: a test skill\n---\nv1" {
 		t.Fatalf("content of version 1 = %v", files)
 	}
 }
@@ -140,15 +144,15 @@ func TestAddVersionKeepsHistory(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	added, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), "second")
+	added, _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), "second", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if added.Number != 2 {
-		t.Fatalf("added version = %d; want 2", added.Number)
+	if added.Current().Number != 2 {
+		t.Fatalf("added version = %d; want 2", added.Current().Number)
 	}
 	skill, err := lib.Get("demo")
 	if err != nil {
@@ -169,18 +173,18 @@ func TestRevertCreatesNewVersionAndKeepsHistory(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), ""); err != nil {
+	if _, _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	reverted, err := lib.Revert(ctx, "demo", 1, 2, by, "back to the first")
+	reverted, _, err := lib.Revert(ctx, "demo", 1, 2, by, "back to the first", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reverted.Number != 3 || reverted.Origin != 1 {
-		t.Fatalf("reverted version = %+v; want number 3 with origin 1", reverted)
+	if reverted.Current().Number != 3 || reverted.Current().Origin != 1 {
+		t.Fatalf("reverted skill = %+v; want current number 3 with origin 1", reverted.Current())
 	}
 	skill, err := lib.Get("demo")
 	if err != nil {
@@ -201,11 +205,11 @@ func TestRevertToCurrentContentCreatesNothing(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	before := recordBytes(t, dir)
-	if _, err := lib.Revert(ctx, "demo", 1, 1, by, ""); !errors.Is(err, ErrSameContent) {
+	if _, _, err := lib.Revert(ctx, "demo", 1, 1, by, "", nil); !errors.Is(err, ErrSameContent) {
 		t.Fatalf("Revert to the current content = %v; want ErrSameContent", err)
 	}
 	if recordBytes(t, dir) != before {
@@ -217,14 +221,14 @@ func TestStaleExpectedVersionIsRefusedWithoutWrite(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), ""); err != nil {
+	if _, _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	before := recordBytes(t, dir)
-	_, err := lib.AddVersion(ctx, "demo", 1, by, body("v3"), "")
+	_, _, err := lib.AddVersion(ctx, "demo", 1, by, body("v3"), "", nil)
 	moved, ok := errors.AsType[*VersionMovedError](err)
 	if !ok || moved.Expected != 1 || moved.Current != 2 {
 		t.Fatalf("AddVersion with a stale expected version = %v; want VersionMovedError{1, 2}", err)
@@ -241,10 +245,10 @@ func TestSameContentCreatesNoVersion(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := lib.AddVersion(ctx, "demo", 1, by, body("v1"), ""); !errors.Is(err, ErrSameContent) {
+	if _, _, err := lib.AddVersion(ctx, "demo", 1, by, body("v1"), "", nil); !errors.Is(err, ErrSameContent) {
 		t.Fatalf("AddVersion with unchanged content = %v; want ErrSameContent", err)
 	}
 	skill, err := lib.Get("demo")
@@ -260,7 +264,7 @@ func TestConcurrentWritersLoseNothing(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	const writers = 8
@@ -271,7 +275,7 @@ func TestConcurrentWritersLoseNothing(t *testing.T) {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			_, err := lib.AddVersion(ctx, "demo", 1, by, body(fmt.Sprintf("writer %d", i)), "")
+			_, _, err := lib.AddVersion(ctx, "demo", 1, by, body(fmt.Sprintf("writer %d", i)), "", nil)
 			switch {
 			case err == nil:
 				accepted.Add(1)
@@ -302,7 +306,7 @@ func TestInterruptedWriteIsIgnoredThenReplaced(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	orphan := filepath.Join(dir, "demo", versionsDir, "2")
@@ -322,7 +326,7 @@ func TestInterruptedWriteIsIgnoredThenReplaced(t *testing.T) {
 	if _, err := lib.OpenVersion("demo", 2); !errors.Is(err, ErrUnknownVersion) {
 		t.Fatalf("OpenVersion of an orphan = %v; want ErrUnknownVersion", err)
 	}
-	if _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), ""); err != nil {
+	if _, _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	files := readContent(t, lib, 2)
@@ -335,7 +339,7 @@ func TestUnreadableRecordIsReportedAndKept(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	broken := "{not json"
@@ -348,10 +352,10 @@ func TestUnreadableRecordIsReportedAndKept(t *testing.T) {
 	if _, err := lib.List(); !isCorrupt(err) {
 		t.Fatalf("List on an unreadable record = %v; want CorruptError", err)
 	}
-	if _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), ""); !isCorrupt(err) {
+	if _, _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), "", nil); !isCorrupt(err) {
 		t.Fatalf("AddVersion on an unreadable record = %v; want CorruptError", err)
 	}
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v9"), ""); !isCorrupt(err) {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v9"), "", nil); !isCorrupt(err) {
 		t.Fatalf("Create over an unreadable record = %v; want CorruptError", err)
 	}
 	if recordBytes(t, dir) != broken {
@@ -377,7 +381,7 @@ func TestSymlinkContentIsRefusedBeforeAnyWrite(t *testing.T) {
 		"SKILL.md": {Data: []byte("x")},
 		"escape":   {Data: []byte("/etc/passwd"), Mode: fs.ModeSymlink},
 	}
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, linked, ""); !errors.Is(err, ErrSymlink) {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, linked, "", nil); !errors.Is(err, ErrSymlink) {
 		t.Fatalf("Create with a symbolic link = %v; want ErrSymlink", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "demo")); !errors.Is(err, fs.ErrNotExist) {
@@ -390,7 +394,7 @@ func TestNamesStayInsideTheLibrary(t *testing.T) {
 	ctx := context.Background()
 	by := mustAuthor(t)
 	for _, name := range []string{"", "..", "../escape", "a/b", `a\b`, ".hidden"} {
-		if _, err := lib.Create(ctx, personSpec(t, name), by, body("v1"), ""); !errors.Is(err, ErrInvalidName) {
+		if _, _, err := lib.Create(ctx, personSpec(t, name), by, bodyNamed(name, "v1"), "", nil); !errors.Is(err, ErrInvalidName) {
 			t.Fatalf("Create(%q) = %v; want ErrInvalidName", name, err)
 		}
 	}
@@ -421,7 +425,7 @@ func TestBoundsRefuseOversizedContent(t *testing.T) {
 	}
 	for measure, content := range cases {
 		name := "too-big-" + measure
-		_, err := lib.Create(ctx, personSpec(t, name), by, content, "")
+		_, _, err := lib.Create(ctx, personSpec(t, name), by, content, "", nil)
 		if _, ok := errors.AsType[*LimitError](err); !ok {
 			t.Fatalf("Create with too many %s = %v; want LimitError", measure, err)
 		}
@@ -435,7 +439,7 @@ func TestFileModesArePrivate(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]os.FileMode{
@@ -460,17 +464,17 @@ func TestPluginSkillIsReadOnly(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "from-plugin"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "from-plugin"), by, bodyNamed("from-plugin", "v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := lib.AddVersion(ctx, "from-plugin", 1, by, body("v2"), ""); err != nil {
+	if _, _, err := lib.AddVersion(ctx, "from-plugin", 1, by, bodyNamed("from-plugin", "v2"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	setSource(t, dir, "from-plugin", SourcePlugin)
-	if _, err := lib.Revert(ctx, "from-plugin", 1, 2, by, ""); !errors.Is(err, ErrReadOnly) {
+	if _, _, err := lib.Revert(ctx, "from-plugin", 1, 2, by, "", nil); !errors.Is(err, ErrReadOnly) {
 		t.Fatalf("Revert on a plugin skill = %v; want ErrReadOnly", err)
 	}
-	if _, err := lib.AddVersion(ctx, "from-plugin", 2, by, body("v3"), ""); !errors.Is(err, ErrReadOnly) {
+	if _, _, err := lib.AddVersion(ctx, "from-plugin", 2, by, bodyNamed("from-plugin", "v3"), "", nil); !errors.Is(err, ErrReadOnly) {
 		t.Fatalf("AddVersion on a plugin skill = %v; want ErrReadOnly", err)
 	}
 	skill, err := lib.Get("from-plugin")
@@ -514,17 +518,17 @@ func TestAuthorIsRequired(t *testing.T) {
 	if _, err := NewAuthor("  "); !errors.Is(err, ErrNoAuthor) {
 		t.Fatalf("NewAuthor(blank) = %v; want ErrNoAuthor", err)
 	}
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), Author{}, body("v1"), ""); !errors.Is(err, ErrNoAuthor) {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), Author{}, body("v1"), "", nil); !errors.Is(err, ErrNoAuthor) {
 		t.Fatalf("Create without an author = %v; want ErrNoAuthor", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "demo")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a refused author left the skill directory: %v", err)
 	}
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := lib.AddVersion(ctx, "demo", 1, Author{}, body("v2"), ""); !errors.Is(err, ErrNoAuthor) {
+	if _, _, err := lib.AddVersion(ctx, "demo", 1, Author{}, body("v2"), "", nil); !errors.Is(err, ErrNoAuthor) {
 		t.Fatalf("AddVersion without an author = %v; want ErrNoAuthor", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "demo", versionsDir, "2")); !errors.Is(err, fs.ErrNotExist) {
@@ -536,10 +540,10 @@ func TestCreateRefusesAnExistingName(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v2"), ""); !errors.Is(err, ErrSkillExists) {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v2"), "", nil); !errors.Is(err, ErrSkillExists) {
 		t.Fatalf("second Create = %v; want ErrSkillExists", err)
 	}
 }
@@ -548,7 +552,7 @@ func TestContentNeedsSkillFile(t *testing.T) {
 	lib, _ := openTemp(t)
 	by := mustAuthor(t)
 	bare := fstest.MapFS{"notes.md": {Data: []byte("x")}}
-	if _, err := lib.Create(context.Background(), personSpec(t, "demo"), by, bare, ""); !errors.Is(err, ErrNoSkillFile) {
+	if _, _, err := lib.Create(context.Background(), personSpec(t, "demo"), by, bare, "", nil); !errors.Is(err, ErrNoSkillFile) {
 		t.Fatalf("Create without SKILL.md = %v; want ErrNoSkillFile", err)
 	}
 }
@@ -584,7 +588,7 @@ func TestListReturnsSkillsByName(t *testing.T) {
 	ctx := context.Background()
 	by := mustAuthor(t)
 	for _, name := range []string{"zeta", "alpha"} {
-		if _, err := lib.Create(ctx, personSpec(t, name), by, body(name), ""); err != nil {
+		if _, _, err := lib.Create(ctx, personSpec(t, name), by, bodyNamed(name, name), "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -2026,7 +2026,7 @@
   {
     "id": "cli.help.param.skill.list.limit",
     "description": "Help of the --limit param of the command skill list",
-    "other": "nombre maximal de lignes (défaut 50)"
+    "other": "nombre maximal de skills appris affichés (défaut 50) ; les skills de la bibliothèque ne sont jamais coupés"
   },
   {
     "id": "cli.help.param.memory.search.text",
@@ -4266,7 +4266,6 @@
     "description": "Erreur d'une commande hôte donnée par un agent : une passation sur une autre machine",
     "other": "un agent passe la main sur sa propre machine : choisir une autre machine revient à l'opérateur, ou l'agent déplace sa propre session avec session move, qui demande à l'opérateur"
   },
-
   {
     "id": "cli.host.fault.handoff_no_source",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (handoff no source)",
@@ -12714,6 +12713,11 @@
     "other": "l'organisation possède encore des connexions, donc son dernier membre ne peut pas partir"
   },
   {
+    "id": "cli.state.err.org_owns_skills",
+    "description": "Message of the state failure ErrOrgOwnsSkills, rendered at the operator boundary",
+    "other": "l'organisation détient encore des skills, donc son dernier membre ne peut pas partir"
+  },
+  {
     "id": "cli.state.err.org_role",
     "description": "Message of the state failure ErrOrgRole, rendered at the operator boundary",
     "other": "le rôle de la personne dans l'organisation est trop faible pour cette action"
@@ -15127,5 +15131,250 @@
     "id": "cli.org.member_missing",
     "description": "org remove sans nom de membre",
     "other": "herrscher : nommez le membre à retirer"
+  },
+  {
+    "id": "cli.help.cmd.skill.show",
+    "description": "Help of the command skill show",
+    "other": "afficher une compétence de la bibliothèque : en-tête, description, autres fichiers et corps"
+  },
+  {
+    "id": "cli.help.cmd.skill.versions",
+    "description": "Help of the command skill versions",
+    "other": "lister les versions d'une compétence de la bibliothèque, la plus récente d'abord"
+  },
+  {
+    "id": "cli.help.cmd.skill.create",
+    "description": "Help of the command skill create",
+    "other": "créer une compétence dans la bibliothèque à partir d'un corps ou d'un dossier local"
+  },
+  {
+    "id": "cli.help.cmd.skill.edit",
+    "description": "Help of the command skill edit",
+    "other": "écrire une nouvelle version d'une compétence de la bibliothèque"
+  },
+  {
+    "id": "cli.help.cmd.skill.revert",
+    "description": "Help of the command skill revert",
+    "other": "écrire une nouvelle version qui reprend une version plus ancienne d'une compétence de la bibliothèque"
+  },
+  {
+    "id": "cli.help.cmd.skill.share",
+    "description": "Help of the command skill share",
+    "other": "transférer une compétence de la bibliothèque à un autre propriétaire"
+  },
+  {
+    "id": "cli.help.param.skill.owner",
+    "description": "cli.help.param.skill.owner",
+    "other": "le propriétaire de la skill : me (par défaut), project:<nom> ou org:<nom>"
+  },
+  {
+    "id": "cli.help.param.skill.note",
+    "description": "cli.help.param.skill.note",
+    "other": "une note pour la nouvelle version"
+  },
+  {
+    "id": "cli.help.param.skill.body",
+    "description": "cli.help.param.skill.body",
+    "other": "le texte de SKILL.md, à la place de --from"
+  },
+  {
+    "id": "cli.help.param.skill.from",
+    "description": "cli.help.param.skill.from",
+    "other": "un dossier du disque du démon contenant la skill : opérateur local seulement"
+  },
+  {
+    "id": "cli.help.param.skill.expect",
+    "description": "cli.help.param.skill.expect",
+    "other": "la version remplacée : refusé si la skill a changé entre-temps"
+  },
+  {
+    "id": "cli.help.param.skill.to",
+    "description": "cli.help.param.skill.to",
+    "other": "la version à rétablir"
+  },
+  {
+    "id": "cli.host.skill_lib.created",
+    "description": "cli.host.skill_lib.created",
+    "other": "skill {{.Name}} créée, version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.edited",
+    "description": "cli.host.skill_lib.edited",
+    "other": "skill {{.Name}} passée à la version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.reverted",
+    "description": "cli.host.skill_lib.reverted",
+    "other": "skill {{.Name}} passée à la version {{.Version}}, contenu de la version {{.From}}"
+  },
+  {
+    "id": "cli.host.skill_lib.shared",
+    "description": "cli.host.skill_lib.shared",
+    "other": "la skill {{.Name}} appartient maintenant à {{.Owner}}"
+  },
+  {
+    "id": "cli.host.skill_lib.header",
+    "description": "cli.host.skill_lib.header",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}} · {{.Author}} · {{.When}}"
+  },
+  {
+    "id": "cli.host.skill_lib.description",
+    "description": "cli.host.skill_lib.description",
+    "other": "description : {{.Description}}"
+  },
+  {
+    "id": "cli.host.skill_lib.files",
+    "description": "cli.host.skill_lib.files",
+    "other": "autres fichiers : {{.Files}}"
+  },
+  {
+    "id": "cli.host.skill_lib.version_row",
+    "description": "cli.host.skill_lib.version_row",
+    "other": "version {{.Version}} · {{.When}} · {{.Author}} · {{.Note}}"
+  },
+  {
+    "id": "cli.host.skill_lib.copy_of",
+    "description": "cli.host.skill_lib.copy_of",
+    "other": "copie de la version {{.From}}"
+  },
+  {
+    "id": "cli.host.skill_lib.finding",
+    "description": "cli.host.skill_lib.finding",
+    "other": "{{.Kind}} dans {{.File}}, ligne {{.Line}}"
+  },
+  {
+    "id": "cli.host.skill_lib.list_row",
+    "description": "cli.host.skill_lib.list_row",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.unreadable",
+    "description": "cli.host.skill_lib.unreadable",
+    "other": "skill {{.Name}} : son enregistrement est illisible, elle n'est pas listée"
+  },
+  {
+    "id": "cli.host.skill_lib.content_unreadable",
+    "description": "cli.host.skill_lib.content_unreadable",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}} · contenu illisible"
+  },
+  {
+    "id": "cli.host.skill_lib.no_versions",
+    "description": "cli.host.skill_lib.no_versions",
+    "other": "aucune version pour l'instant"
+  },
+  {
+    "id": "cli.host.fault.skill_unknown",
+    "description": "cli.host.fault.skill_unknown",
+    "other": "aucune skill nommée {{.Name}} dans la bibliothèque"
+  },
+  {
+    "id": "cli.host.fault.skill_exists",
+    "description": "cli.host.fault.skill_exists",
+    "other": "la bibliothèque contient déjà une skill nommée {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_denied",
+    "description": "cli.host.fault.skill_denied",
+    "other": "impossible de modifier la skill {{.Name}} avec ce droit"
+  },
+  {
+    "id": "cli.host.fault.skill_corrupt",
+    "description": "Message of a skill whose record or version is damaged, shown to the local operator with the skill name",
+    "other": "la skill {{.Name}} est abîmée dans la bibliothèque et ne peut pas être lue ; son enregistrement ou une de ses versions doit être restauré avant tout usage"
+  },
+  {
+    "id": "cli.host.fault.skill_read_only",
+    "description": "cli.host.fault.skill_read_only",
+    "other": "la skill {{.Name}} vient d'un plugin et est en lecture seule"
+  },
+  {
+    "id": "cli.host.fault.skill_unchanged",
+    "description": "cli.host.fault.skill_unchanged",
+    "other": "la skill {{.Name}} a déjà ce contenu, aucune version créée"
+  },
+  {
+    "id": "cli.host.fault.skill_moved",
+    "description": "cli.host.fault.skill_moved",
+    "other": "la skill {{.Name}} est à la version {{.Current}}, pas {{.Expected}}"
+  },
+  {
+    "id": "cli.host.fault.skill_version_unknown",
+    "description": "cli.host.fault.skill_version_unknown",
+    "other": "la skill {{.Name}} n'a pas de version {{.Version}}"
+  },
+  {
+    "id": "cli.host.fault.skill_refused",
+    "description": "cli.host.fault.skill_refused",
+    "other": "la skill {{.Name}} a été refusée par ses contrôles"
+  },
+  {
+    "id": "cli.host.fault.skill_content_choice",
+    "description": "cli.host.fault.skill_content_choice",
+    "other": "donner le contenu avec --body ou --from, un seul des deux"
+  },
+  {
+    "id": "cli.host.fault.skill_from_local",
+    "description": "cli.host.fault.skill_from_local",
+    "other": "--from lit le disque du démon : seul l'opérateur local peut l'utiliser"
+  },
+  {
+    "id": "cli.host.fault.skill_from_read",
+    "description": "cli.host.fault.skill_from_read",
+    "other": "dossier {{.Name}} illisible"
+  },
+  {
+    "id": "cli.host.fault.skill_name_missing",
+    "description": "cli.host.fault.skill_name_missing",
+    "other": "nommer la skill"
+  },
+  {
+    "id": "cli.host.fault.skill_name_invalid",
+    "description": "cli.host.fault.skill_name_invalid",
+    "other": "le nom de la skill doit être un seul nom de dossier visible"
+  },
+  {
+    "id": "cli.host.fault.skill_owner_invalid",
+    "description": "cli.host.fault.skill_owner_invalid",
+    "other": "le propriétaire doit être me, project:<nom> ou org:<nom>"
+  },
+  {
+    "id": "cli.host.fault.skill_owner_unknown",
+    "description": "cli.host.fault.skill_owner_unknown",
+    "other": "aucun projet ni organisation nommé {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_number",
+    "description": "cli.host.fault.skill_number",
+    "other": "{{.Name}} n'est pas un numéro de version"
+  },
+  {
+    "id": "cli.host.fault.skill_to_missing",
+    "description": "cli.host.fault.skill_to_missing",
+    "other": "--to indique la version à rétablir"
+  },
+  {
+    "id": "cli.host.fault.skill_no_person",
+    "description": "cli.host.fault.skill_no_person",
+    "other": "aucune personne n'est liée à cet appelant"
+  },
+  {
+    "id": "cli.host.fault.skill_limit",
+    "description": "cli.host.fault.skill_limit",
+    "other": "le contenu de la skill est trop grand"
+  },
+  {
+    "id": "cli.org.owns_skills",
+    "description": "cli.org.owns_skills",
+    "other": "herrscher : {{.Name}} détient encore des skills, son dernier membre ne peut donc pas partir : partagez-les ailleurs avec `herrscher skill share` (par exemple `--owner me`) avant de partir"
+  },
+  {
+    "id": "cli.org.skill_unreadable",
+    "description": "cli.org.skill_unreadable",
+    "other": "herrscher : {{.Name}} détient peut-être les skills illisibles {{.Skills}}, son dernier membre ne peut donc pas partir tant que le propriétaire du démon ne les répare pas ou ne les retire pas de la bibliothèque"
+  },
+  {
+    "id": "cli.org.skill_unreadable_hidden",
+    "description": "cli.org.skill_unreadable_hidden",
+    "other": "herrscher : {{.Name}} détient peut-être un skill dont l'enregistrement est illisible, son dernier membre ne peut donc pas partir tant que le propriétaire du démon ne l'a pas réparé ou retiré"
   }
 ]

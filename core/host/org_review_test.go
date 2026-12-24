@@ -160,7 +160,7 @@ func TestAnExMembersExplicitShareOfAnOrganisationConnectionDoesNotResolve(t *tes
 	if _, err := standing.Hold(t.Context(), shareTestConnection, reviewAna, contracts.LevelRead); err != nil {
 		t.Fatalf("member hold: %v", err)
 	}
-	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
+	if err := store.LeaveOrg(orgTestName, reviewAna, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := connection.Choose(store, reviewAna, "testbackend", live); got != "" {

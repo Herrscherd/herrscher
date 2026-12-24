@@ -55,22 +55,18 @@ func roleRefusalOf(key string) error {
 
 func checkRoleRefusals(reg *cli.Registry) error {
 	var unknown []error
-	commands := reg.Commands()
-	for index := range commands {
-		path := commands[index].Path
-		facts, mounted := reg.Index().Mounted(path)
-		if !mounted || facts.RoleRefusal == "" {
-			continue
-		}
-		if roleRefusalOf(facts.RoleRefusal) == nil {
-			unknown = append(unknown, &unknownRoleRefusalError{Path: strings.Join(path, " "), Key: facts.RoleRefusal})
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		refusal := leaves[index].RoleRefusal
+		if refusal != "" && roleRefusalOf(refusal) == nil {
+			unknown = append(unknown, &unknownRoleRefusalError{Path: strings.Join(leaves[index].Path, " "), Key: refusal})
 		}
 	}
 	return errors.Join(unknown...)
 }
 
 func accessRefusalSentinels() []error {
-	return slices.Concat([]error{errIdentityUnlinked, errVerbUndeclared}, needsRoleRefusals(), ownerOrLocalRefusals())
+	return slices.Concat([]error{errIdentityUnlinked}, needsRoleRefusals(), ownerOrLocalRefusals())
 }
 
 func matchesAny(err error, sentinels []error) bool {

@@ -235,21 +235,12 @@ func tailscaleTimeoutPhrase(cliMessages *clitext.Messages, lang i18n.Language, e
 }
 
 func localizeCommandErrors(messages *hostMessages, cliMessages *clitext.Messages, reg *cli.Registry, store *state.State, live *operatorLanguage) {
-	index := reg.Index()
-	reg.Intercept(nil, func(cmd contracts.Cmd, next cli.Runner) cli.Runner {
-		sessionParam := errorSessionParam(index, cmd.Path)
+	reg.Intercept(nil, func(facts contracts.Facts, next cli.Runner) cli.Runner {
 		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			res, err := next(ctx, input)
-			return res, localizeHostError(messages, cliMessages, commandErrorLanguage(store, live.Get(), input, sessionParam), err)
+			return res, localizeHostError(messages, cliMessages, commandErrorLanguage(store, live.Get(), input, facts.SessionParam), err)
 		}
 	})
-}
-
-func errorSessionParam(index cli.CommandIndex, path []string) string {
-	if facts, mounted := index.Mounted(path); mounted {
-		return facts.SessionParam
-	}
-	return paramName
 }
 
 func commandErrorLanguage(store *state.State, operator i18n.Language, input contracts.Input, sessionParam string) i18n.Language {

@@ -1,6 +1,6 @@
 package clitext
 
-// CmdHelp and CmdParam name the help texts of the commands and their params.
+// CmdParam names the help text of a command param. The help key of a command is derived from its path.
 const (
 	CmdParamAgentName                     = "cli.help.param.agent.name"
 	CmdParamAgentNewName                  = "cli.help.param.agent.new_name"
@@ -9,7 +9,7 @@ const (
 	CmdParamAgentSkillsMenu               = "cli.help.param.agent.set_budget.skills_menu"
 	CmdParamAgentSkillsExpansion          = "cli.help.param.agent.set_budget.skills_expansion"
 	CmdParamAgentSessionCost              = "cli.help.param.agent.set_budget.session_cost"
-	CmdHelpCommandsWarning                = "cli.help.commands_warning"
+	CommandsWarning                       = "cli.help.commands_warning"
 	CmdParamDiscoverTailnetPort           = "cli.help.param.discover.tailnet_port"
 	CmdParamUIProfile                     = "cli.help.param.ui.profile"
 	CmdParamUIRevision                    = "cli.help.param.ui.revision"
@@ -166,9 +166,9 @@ const (
 
 func helpKeys() map[Key][]string {
 	return map[Key][]string{
-		CommandHelpKey([]string{"agent", "set-reply"}):       {ParamChoices},
-		CommandHelpKey([]string{"approve", "mode"}):          {ParamModes},
-		CmdHelpCommandsWarning:                               nil,
+		CommandHelpKey([]string{"agent", "set-reply"}): {ParamChoices},
+		CommandHelpKey([]string{"approve", "mode"}):    {ParamModes},
+		CommandsWarning:                                      nil,
 		CmdParamDiscoverTailnetPort:                          nil,
 		CmdParamUIProfile:                                    nil,
 		CmdParamUIRevision:                                   nil,

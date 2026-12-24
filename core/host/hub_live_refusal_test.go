@@ -20,7 +20,7 @@ func TestRefusedBridgeLeavesAnAlreadyLiveSessionListening(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
 	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}

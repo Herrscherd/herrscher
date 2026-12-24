@@ -29,7 +29,7 @@ func TestTheSameArgvIsRefusedOnOneSocketAndRunOnTheOther(t *testing.T) {
 	if approveErr := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
 		t.Fatalf("mountApproveFamily: %v", approveErr)
 	}
-	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 
 	operatorSock := testSocketPath(t, "op.sock")
 	sessionSock := testSocketPath(t, "s1.sock")
@@ -68,7 +68,7 @@ func TestServedOperatorSocketFollowsTheLiveLanguage(t *testing.T) {
 	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), live.Get, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
-	h := testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
 	layout := isolatedRuntimeDir(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

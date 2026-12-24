@@ -7,13 +7,12 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func addDocsServer(t *testing.T, cmds map[string]contracts.Cmd) {
+func addDocsServer(t *testing.T, cmds map[string]mountedCommand) {
 	t.Helper()
 	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp"}); err != nil {
 		t.Fatal(err)

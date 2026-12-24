@@ -17,7 +17,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
-	"github.com/Herrscherd/herrscher/core/route"
 )
 
 // RunWorktree is the machine-facing façade over the worktree manager. It exists
@@ -52,11 +51,11 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 }
 
 const (
-	worktreeSubCreate      = route.WorktreeSubCreate
-	worktreeSubPreExisting = route.WorktreeSubPreExisting
-	worktreeSubRemove      = route.WorktreeSubRemove
-	worktreeSubMove        = route.WorktreeSubMove
-	worktreeSubMaterialize = route.WorktreeSubMaterialize
+	worktreeSubCreate      = "create"
+	worktreeSubPreExisting = "pre-existing"
+	worktreeSubRemove      = "remove"
+	worktreeSubMove        = "move"
+	worktreeSubMaterialize = "materialize"
 )
 
 const (
@@ -94,6 +93,15 @@ func worktreeDeclarationOf(sub string) (worktreeDeclaration, bool) {
 		return worktreeDeclaration{values: []string{worktreeParamWorktree}, flags: []string{worktreeParamMCP}}, true
 	}
 	return worktreeDeclaration{}, false
+}
+
+// IsWorktreeFacade reports whether args name a worktree subcommand that RunWorktree serves.
+func IsWorktreeFacade(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	_, declared := worktreeDeclarationOf(args[0])
+	return declared
 }
 
 func namespacedWorktreeSub(sub string) bool {

@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -70,7 +69,7 @@ func TestSessionHistoryTextShowsEachToolCallLine(t *testing.T) {
 	dir := t.TempDir()
 	seedTranscript(t, dir, toolsFixture())
 	h := &Handler{messages: clitext.NewMessages(), partDir: dir, lang: i18n.English}
-	out, err := cli.Plain(h.sessionHistoryRun(context.Background(), contracts.Input{Args: map[string]string{"name": "alpha"}}))
+	out, err := plain(h.sessionHistoryRun(context.Background(), contracts.Input{Args: map[string]string{"name": "alpha"}}))
 	if err != nil {
 		t.Fatalf("session history: %v", err)
 	}

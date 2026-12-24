@@ -134,13 +134,15 @@ func TestTheListNeverDecidesAMountedLeaf(t *testing.T) {
 	samples := [][]string{nil, {"approvals.x"}, {"--allow-x"}, {"--host-key", "k"}}
 	defaultBranchVerbs := []string{"grant"}
 	mounted := 0
-	for _, cmd := range reg.Commands() {
-		if _, ok := reg.Index().Mounted(cmd.Path); !ok || slices.Contains(defaultBranchVerbs, cmd.Path[len(cmd.Path)-1]) {
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		leaf := &leaves[index]
+		if slices.Contains(defaultBranchVerbs, leaf.Path[len(leaf.Path)-1]) {
 			continue
 		}
 		mounted++
 		for _, extra := range samples {
-			subject := strings.Join(append(append([]string{"herrscher"}, cmd.Path...), extra...), " ")
+			subject := strings.Join(append(append([]string{"herrscher"}, leaf.Path...), extra...), " ")
 			if approval.RequiresHuman(approval.Request{Tool: "Bash", Subject: subject}, unmountedTree{}) {
 				t.Errorf("%q is mounted and the list still decides it: the verb must leave the list", subject)
 			}

@@ -22,7 +22,7 @@ func TestAViewerRunsTheMountedModelsListAndWritesNothing(t *testing.T) {
 	if _, err := h.authorize(viewer, []string{modelsFamily, modelsListName, "--state", "s.json", "--all"}); err != nil {
 		t.Fatalf("a viewer was refused models list through the hub: %v", err)
 	}
-	if route := mountedRouteOf(reg, mountedLeaf(t, reg, []string{modelsFamily, modelsListName})); route.writes {
+	if route := mountedRoute(t, reg, []string{modelsFamily, modelsListName}); route.writes {
 		t.Fatalf("models list routed as a write: %+v", route)
 	}
 }
@@ -52,7 +52,7 @@ func TestOnlyAnOperatorRefreshesTheMountedModels(t *testing.T) {
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), refresh); err != nil {
 		t.Fatalf("an operator was refused models refresh through the hub: %v", err)
 	}
-	if route := mountedRouteOf(reg, mountedLeaf(t, reg, []string{modelsFamily, modelsRefreshName})); !route.writes {
+	if route := mountedRoute(t, reg, []string{modelsFamily, modelsRefreshName}); !route.writes {
 		t.Fatalf("models refresh routed as a read: %+v", route)
 	}
 }

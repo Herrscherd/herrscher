@@ -2,20 +2,10 @@ package host
 
 import (
 	"context"
-	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
-
-func forwardedLocally() map[string]bool {
-	return map[string]bool{verbSeed: true}
-}
-
-func daemonOwned() [][]string {
-	return [][]string{{nsSession}, {nsHost}, {nsApprove}, {nsRole}, {nsMCP}, {paramProject}}
-}
 
 func forwarderFor(messages *hostMessages, layout RuntimeLayout) seedCommandForwarder {
 	return func(ctx context.Context, path string, argv []string) (string, bool, error) {
@@ -23,57 +13,18 @@ func forwarderFor(messages *hostMessages, layout RuntimeLayout) seedCommandForwa
 	}
 }
 
-type commandRoute struct {
-	daemon      contracts.Daemon
-	stateLocked bool
-	writes      bool
-}
-
-func commandRouteOf(index cli.CommandIndex, path []string, readOnly bool) commandRoute {
-	if facts, mounted := index.Mounted(path); mounted {
-		return commandRoute{daemon: facts.Daemon, stateLocked: facts.StateLocked, writes: facts.Effect != contracts.EffectRead}
-	}
-	return nativeRoute(path, readOnly)
-}
-
-func nativeRoute(path []string, readOnly bool) commandRoute {
-	return commandRoute{
-		daemon: nativeDaemon(path),
-		writes: authz.Writes(authz.Request{Path: path, ReadOnly: readOnly}),
-	}
-}
-
-func nativeDaemon(path []string) contracts.Daemon {
-	switch {
-	case !daemonOwnedPath(path), len(path) > 1 && forwardedLocally()[path[1]]:
-		return contracts.DaemonNone
-	}
-	return contracts.DaemonIfRunning
-}
-
-func daemonOwnedPath(path []string) bool {
-	for _, prefix := range daemonOwned() {
-		if len(path) >= len(prefix) && slices.Equal(path[:len(prefix)], prefix) {
-			return true
-		}
-	}
-	return false
-}
-
 func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID string, forward seedCommandForwarder, ownsState bool) {
-	index := reg.Index()
-	reg.Intercept(nil, func(cmd contracts.Cmd, next cli.Runner) cli.Runner {
-		route := commandRouteOf(index, cmd.Path, cmd.ReadOnly)
-		if route.daemon == contracts.DaemonNone {
+	reg.Intercept(nil, func(facts contracts.Facts, next cli.Runner) cli.Runner {
+		if facts.Daemon == contracts.DaemonNone {
 			return next
 		}
 		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			target := commandSocketTarget(layout, instID)
-			out, handled, err := forward(ctx, target, argvOf(cmd, input))
+			out, handled, err := forward(ctx, target, argvOf(facts, input))
 			if handled {
 				return contracts.DataResult(out), err
 			}
-			if err := localRunRefusal(route, ownsState); err != nil {
+			if err := localRunRefusal(facts, ownsState); err != nil {
 				return contracts.Result{}, err
 			}
 			return next(ctx, input)
@@ -81,19 +32,19 @@ func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID 
 	})
 }
 
-func localRunRefusal(route commandRoute, ownsState bool) error {
+func localRunRefusal(facts contracts.Facts, ownsState bool) error {
 	switch {
-	case route.daemon == contracts.DaemonRequired:
+	case facts.Daemon == contracts.DaemonRequired:
 		return errDaemonRequired
-	case !ownsState && route.stateLocked:
+	case !ownsState && facts.StateLocked:
 		return ErrStateLockBusy
 	}
 	return nil
 }
 
-func argvOf(cmd contracts.Cmd, input contracts.Input) []string {
-	argv := append([]string(nil), cmd.Path...)
-	for _, param := range cmd.Params {
+func argvOf(facts contracts.Facts, input contracts.Input) []string {
+	argv := append([]string(nil), facts.Path...)
+	for _, param := range facts.Params {
 		value, ok := input.Args[param.Name]
 		if !ok {
 			continue

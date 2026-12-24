@@ -16,9 +16,9 @@ func TestTopLevelHelpNamesEveryRegisteredNoun(t *testing.T) {
 		t.Fatal(err)
 	}
 	named := helpRowNouns(out.String())
-	for noun := range mkReg(t).Families() {
-		if !named[noun] {
-			t.Errorf("the top-level help does not name the registered noun %q", noun)
+	for _, verb := range mkReg(t).Index().Verbs() {
+		if !named[verb.Path[0]] {
+			t.Errorf("the top-level help does not name the noun of %v", verb.Path)
 		}
 	}
 }

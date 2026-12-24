@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -73,7 +71,7 @@ func TestSessionLogRun_ShowsTheNoticeOfAReplyWithoutText(t *testing.T) {
 		{Ts: "t1", Role: "assistant", Text: "", Displayed: "fichier refusé: big.bin"},
 	})
 
-	out, err := cli.Plain(h.sessionLogRun(context.Background(), contracts.Input{Args: map[string]string{"name": "alpha"}}))
+	out, err := plain(h.sessionLogRun(context.Background(), contracts.Input{Args: map[string]string{"name": "alpha"}}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -90,7 +88,7 @@ func TestSessionLogRun_OmitsAnEntryWithNothingShown(t *testing.T) {
 		{Ts: "t2", Role: "assistant", Text: ""},
 	})
 
-	out, err := cli.Plain(h.sessionLogRun(context.Background(), contracts.Input{Args: map[string]string{"name": "alpha"}}))
+	out, err := plain(h.sessionLogRun(context.Background(), contracts.Input{Args: map[string]string{"name": "alpha"}}))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

@@ -18,20 +18,15 @@ func TestEveryCommandTheHostRendersHasItsTextInEveryLanguage(t *testing.T) {
 		if _, err := reg.Specs(lang); err != nil {
 			t.Fatalf("specs in %s: %v", lang, err)
 		}
-		if _, err := reg.Help(lang); err != nil {
-			t.Fatalf("help in %s: %v", lang, err)
-		}
 	}
-	for _, cmd := range reg.Commands() {
-		if reg.Contributed(cmd.Path) {
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		leaf := &leaves[index]
+		if leaf.Contributed {
 			continue
 		}
-		if _, mounted := reg.Index().Mounted(cmd.Path); mounted {
-			assertTextInEveryLanguage(t, texts, clitext.CommandHelpKey(cmd.Path))
-		} else {
-			assertKeyTextInEveryLanguage(t, texts, cmd.Help)
-		}
-		for _, param := range cmd.Params {
+		assertTextInEveryLanguage(t, texts, clitext.CommandHelpKey(leaf.Path))
+		for _, param := range leaf.Params {
 			assertKeyTextInEveryLanguage(t, texts, param.Help)
 		}
 	}
@@ -40,12 +35,11 @@ func TestEveryCommandTheHostRendersHasItsTextInEveryLanguage(t *testing.T) {
 func TestEveryCatalogMessageIsDeclaredByAKeysFileOrAMountedLeaf(t *testing.T) {
 	reg := operatorRegistryForTest(t)
 	declared := clitext.DeclaredKeys()
-	for _, cmd := range reg.Commands() {
-		key := string(clitext.CommandHelpKey(cmd.Path))
-		if _, declaredByAKeysFile := declared[key]; declaredByAKeysFile {
-			continue
-		}
-		if _, mounted := reg.Index().Mounted(cmd.Path); mounted {
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		leaf := &leaves[index]
+		key := string(clitext.CommandHelpKey(leaf.Path))
+		if _, declaredByAKeysFile := declared[key]; !declaredByAKeysFile {
 			declared[key] = nil
 		}
 	}

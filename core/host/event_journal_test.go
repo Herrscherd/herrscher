@@ -411,7 +411,7 @@ func sessionVerbs(t *testing.T, verbs map[string]func() error) *cli.Registry {
 	for verb, change := range verbs {
 		leaves = append(leaves, contracts.Leaf(mustName(t, verb), contracts.EffectWrite, func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.Result{}, change()
-		}).Help(clitext.CmdHelpHealthDeep))
+		}).Help(clitext.CmdParamHealthDeep))
 	}
 	mountTestFamily(t, reg, "session", leaves...)
 	return reg
@@ -560,13 +560,15 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	partDir := t.TempDir()
 	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	reg := sessionVerbs(t, map[string]func() error{"touch": func() error { return nil }})
-	for _, cmd := range handlerSessionCmds(t, hdl) {
-		if err := reg.Add(cmd); err != nil {
-			t.Fatal(err)
-		}
+	lifecycle, err := hdl.SessionLifecycleCommands()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := mountSessionFamily(reg, lifecycle...); err != nil {
+		t.Fatal(err)
 	}
 	mountSessionSettingsForTest(t, reg, st, hdl)
-	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
+	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 	events := newJournaledEventSocket(h.eventJournal())

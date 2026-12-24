@@ -259,8 +259,6 @@ func isNilLocalizable(localizable localizableError) bool {
 		return typed == nil
 	case *pluginKindClaimedError:
 		return typed == nil
-	case *pluginPathOverlapError:
-		return typed == nil
 	case *pluginMemoryFamilyError:
 		return typed == nil
 	case *RemoteResolveError:

@@ -42,7 +42,7 @@ func roleLeaves() []roleLeafCall {
 
 func withRoleFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	family := roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st, reg: h.reg, asks: noPluginWrites}
+	family := roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st, reg: h.reg}
 	if err := mountRoleFamily(h.reg, family); err != nil {
 		t.Fatalf("mountRoleFamily: %v", err)
 	}
@@ -72,8 +72,8 @@ func TestAnOperatorRunsTheRoleMapLeavesWhileAMemberAndAViewerRunNone(t *testing.
 func TestEveryRoleLeafGoesToTheRunningDaemonAndOnlyItsChangesAreWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, leaf := range roleLeaves() {
-		want := commandRoute{daemon: contracts.DaemonIfRunning, writes: leaf.writes}
-		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, leaf.path)); routing != want {
+		want := leafRoute{daemon: contracts.DaemonIfRunning, writes: leaf.writes}
+		if routing := mountedRoute(t, reg, leaf.path); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", leaf.path, routing, want)
 		}
 	}

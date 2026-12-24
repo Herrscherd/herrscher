@@ -47,8 +47,10 @@ func TestCommandsVerbDescribesTheRegistry(t *testing.T) {
 		t.Fatalf("bare commands: %v", textErr)
 	}
 	listed := helpLinePaths(text)
-	for _, cmd := range reg.Commands() {
-		path := strings.Join(cmd.Path, " ")
+	leaves := reg.Index().Leaves()
+	for index := range leaves {
+		leaf := &leaves[index]
+		path := strings.Join(leaf.Path, " ")
 		if !have[path] {
 			t.Errorf("commands --json omits %q", path)
 		}

@@ -25,10 +25,10 @@ func healthNode(source *healthSource) (contracts.LeafNode, error) {
 		raw, encodeErr := health.Encode(snapshot)
 		return cli.Data(string(raw), encodeErr)
 	}).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
-		Param(HealthParamDeep, clitext.CmdHelpHealthDeep, false).
-		Param(HealthParamOrigin, clitext.CmdHelpHealthRepo, false).
-		Param(HealthParamWatch, clitext.CmdHelpHealthWatch, false).
-		Param(HealthParamQuiet, clitext.CmdHelpHealthQuiet, false), nil
+		Param(HealthParamDeep, clitext.CmdParamHealthDeep, false).
+		Param(HealthParamOrigin, clitext.CmdParamHealthRepo, false).
+		Param(HealthParamWatch, clitext.CmdParamHealthWatch, false).
+		Param(HealthParamQuiet, clitext.CmdParamHealthQuiet, false), nil
 }
 
 // Parameter names of the health command, shared by its declaration, the client parser and the daemon call.

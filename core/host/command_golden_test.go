@@ -19,7 +19,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
-	"github.com/Herrscherd/herrscher/core/route"
 	"github.com/Herrscherd/herrscher/core/selftools"
 )
 
@@ -114,15 +113,11 @@ func goldenLine(lines []string, i int) string {
 
 func commandGolden(t *testing.T) string {
 	t.Helper()
-	reg, deps := operatorRegistryWithConnectors(t, nil)
-	cmds := reg.Commands()
-	byKey := make(map[string]contracts.Cmd, len(cmds))
-	for i := range cmds {
-		byKey[strings.Join(cmds[i].Path, " ")] = cmds[i]
-	}
-	paths := make(map[string][]string, len(cmds))
-	for i := range cmds {
-		paths[strings.Join(cmds[i].Path, " ")] = cmds[i].Path
+	reg, _ := operatorRegistryWithConnectors(t, nil)
+	byKey := mountedCommandsBy(reg, spacedPath)
+	paths := make(map[string][]string, len(byKey))
+	for key := range byKey {
+		paths[key] = byKey[key].Path
 	}
 	for _, extra := range goldenExtraPaths() {
 		if _, ok := paths[extra]; !ok {
@@ -137,7 +132,7 @@ func commandGolden(t *testing.T) string {
 
 	holders := goldenHolders()
 	var b strings.Builder
-	fmt.Fprintf(&b, "total\t%d\n", len(cmds))
+	fmt.Fprintf(&b, "total\t%d\n", len(byKey))
 	for _, key := range keys {
 		path := paths[key]
 		fmt.Fprintln(&b, goldenNodeLine(reg, key, byKey[key], path))
@@ -149,16 +144,13 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenHumanLine(reg, key, paths[key]))
 	}
-	verbs := pluginVerbs(reg.Index(), deps.asks)
+	verbs := pluginVerbs(reg.Index(), pluginWritesAllow)
 	for _, role := range goldenRoleNames() {
 		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))
 	}
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenDaemonLine(reg, key, paths[key]))
-	}
-	for _, args := range goldenRouteInputs() {
-		fmt.Fprintf(&b, "route\t%s\t%s\n", strings.Join(args, " "), goldenRouteTarget(args))
 	}
 	writeGoldenLines(&b, goldenDispatchLines(t, reg, keys, paths))
 	writeGoldenLines(&b, goldenArgvLines(keys, byKey))
@@ -179,11 +171,7 @@ func goldenHostedConnectorLines(t *testing.T) []string {
 	if err != nil && !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatal(err)
 	}
-	cmds := reg.Commands()
-	byKey := make(map[string]contracts.Cmd, len(cmds))
-	for i := range cmds {
-		byKey[strings.Join(cmds[i].Path, " ")] = cmds[i]
-	}
+	byKey := mountedCommandsBy(reg, spacedPath)
 	generic, _, err := selftools.Measure([]byte("[]"), selftools.ExposureCore)
 	if err != nil {
 		t.Fatal(err)
@@ -263,11 +251,19 @@ func mustMarshalSpecs(t *testing.T, specs []contracts.Spec) []byte {
 	return raw
 }
 
+func goldenHelp(reg *cli.Registry, lang i18n.Language) (string, error) {
+	specs, err := reg.Specs(lang)
+	if err != nil {
+		return "", err
+	}
+	return usageLines(specs), nil
+}
+
 func goldenHelpLines(t *testing.T, reg *cli.Registry) []string {
 	t.Helper()
 	var lines []string
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		help, err := reg.Help(lang)
+		help, err := goldenHelp(reg, lang)
 		if err != nil {
 			lines = append(lines, fmt.Sprintf("help\t%s\terr=%s", lang, goldenErrorType(err)))
 			continue
@@ -290,7 +286,7 @@ func goldenCanaryShapes() []string {
 	}
 }
 
-func goldenShownLines(reg *cli.Registry, keys []string, byKey map[string]contracts.Cmd) []string {
+func goldenShownLines(reg *cli.Registry, keys []string, byKey map[string]mountedCommand) []string {
 	var lines []string
 	for _, key := range keys {
 		path := strings.Fields(key)
@@ -323,7 +319,7 @@ type dispatchProbe struct {
 }
 
 func (p *dispatchProbe) install(reg *cli.Registry) {
-	reg.Intercept(nil, func(contracts.Cmd, cli.Runner) cli.Runner {
+	reg.Intercept(nil, func(contracts.Facts, cli.Runner) cli.Runner {
 		return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			p.ran = true
 			_, p.restarter = restarterFrom(ctx)
@@ -387,7 +383,7 @@ func goldenCallers(h *hub, messages *clitext.Messages) []goldenCaller {
 	}
 }
 
-func goldenArgvLines(keys []string, byKey map[string]contracts.Cmd) []string {
+func goldenArgvLines(keys []string, byKey map[string]mountedCommand) []string {
 	var lines []string
 	for _, key := range keys {
 		cmd := byKey[key]
@@ -397,7 +393,7 @@ func goldenArgvLines(keys []string, byKey map[string]contracts.Cmd) []string {
 		}
 		for _, asJSON := range []bool{false, true} {
 			input := contracts.Input{Args: args, JSON: asJSON}
-			lines = append(lines, fmt.Sprintf("argv\t%s\tjson=%t\t%s", key, asJSON, strings.Join(argvOf(cmd, input), " ")))
+			lines = append(lines, fmt.Sprintf("argv\t%s\tjson=%t\t%s", key, asJSON, strings.Join(argvOf(cmd.Facts, input), " ")))
 		}
 	}
 	return lines
@@ -417,9 +413,10 @@ func goldenUsageText(messages *clitext.Messages, err error, lang i18n.Language) 
 	return strings.ReplaceAll(cli.Localize(messages, err, lang).Error(), "\n", " | ")
 }
 
-func goldenNodeLine(reg *cli.Registry, key string, cmd contracts.Cmd, path []string) string {
+func goldenNodeLine(reg *cli.Registry, key string, cmd mountedCommand, path []string) string {
 	access := "-"
-	if declared := reg.AccessOf(path); declared != nil {
+	facts, _ := reg.Index().Mounted(path)
+	if declared := accessOf(facts); declared != nil {
 		access = string(declared.Resource) + "/" + declared.Level.String()
 	}
 	params := make([]string, 0, len(cmd.Params))
@@ -430,8 +427,8 @@ func goldenNodeLine(reg *cli.Registry, key string, cmd contracts.Cmd, path []str
 		}
 		params = append(params, name)
 	}
-	reach := fmt.Sprintf("all=%t own=%t other=%t", cmd.UIReach.All(), cmd.UIReach.Allows(goldenOwnerKind, goldenOwnerKind), cmd.UIReach.Allows(goldenOwnerKind, goldenOtherKind))
-	return fmt.Sprintf("node\t%s\tread_only=%t\taccess=%s\treach=%s\tparams=%s", key, reg.ReadOnly(path), access, reach, strings.Join(params, ","))
+	reach := fmt.Sprintf("all=%t own=%t other=%t", cmd.Reach.All(), cmd.Reach.Allows(goldenOwnerKind, goldenOwnerKind), cmd.Reach.Allows(goldenOwnerKind, goldenOtherKind))
+	return fmt.Sprintf("node\t%s\tread_only=%t\taccess=%s\treach=%s\tparams=%s", key, facts.Effect == contracts.EffectRead, access, reach, strings.Join(params, ","))
 }
 
 func goldenDecisionLine(reg *cli.Registry, key string, path []string, holders []goldenHolder) string {
@@ -466,25 +463,14 @@ func goldenVerdict(reg *cli.Registry, path []string, holder goldenHolder) string
 	return verdict
 }
 
-func goldenTerminalFamilies() []string {
-	return []string{"fixture-one", "fixture-two"}
-}
-
 func goldenDaemonLine(reg *cli.Registry, key string, path []string) string {
-	routing := commandRouteOf(reg.Index(), path, false)
-	owned := "-"
-	for _, prefix := range daemonOwned() {
-		if len(path) >= len(prefix) && slices.Equal(path[:len(prefix)], prefix) {
-			owned = strings.Join(prefix, " ")
-			break
-		}
-	}
+	routing, _ := reg.Index().Mounted(path)
 	sessionArg := sessionParamOf(reg.Index(), path)
 	if sessionArg == "" {
 		sessionArg = "-"
 	}
-	return fmt.Sprintf("daemon\t%s\tdaemon=%s\tstate_locked=%t\towned=%s\tsession_arg=%s\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
-		key, goldenDaemonName(routing.daemon), routing.stateLocked, owned, sessionArg,
+	return fmt.Sprintf("daemon\t%s\tdaemon=%s\tstate_locked=%t\tsession_arg=%s\tlocal_refusal_owned=%s\tlocal_refusal_unowned=%s\tmemory_open=%t",
+		key, goldenDaemonName(routing.Daemon), routing.StateLocked, sessionArg,
 		goldenLocalRefusal(routing, true), goldenLocalRefusal(routing, false), reg.Index().OpenFamilies()[strings.Fields(key)[0]])
 }
 
@@ -500,7 +486,7 @@ func goldenDaemonName(daemon contracts.Daemon) string {
 	return "unknown"
 }
 
-func goldenLocalRefusal(routing commandRoute, ownsState bool) string {
+func goldenLocalRefusal(routing contracts.Facts, ownsState bool) string {
 	err := localRunRefusal(routing, ownsState)
 	switch {
 	case err == nil:
@@ -531,41 +517,13 @@ func goldenRefusalName(kind authz.RefusalKind) string {
 	return names[kind]
 }
 
-func goldenRouteTarget(args []string) string {
-	return route.Resolve(args[0], args[1:], goldenIsTerminal).String()
-}
-
-func goldenIsTerminal(family string) bool {
-	return slices.Contains(goldenTerminalFamilies(), family)
-}
-
 func declaredOwnerMayWatch(t *testing.T) bool {
 	t.Helper()
 	h, _ := ownedHub(t)
 	return h.mayWatchEvents(h.identified(authz.Principal{ID: declaredOwner}))
 }
 
-func goldenRouteInputs() [][]string {
-	var inputs [][]string
-	for _, name := range route.ClientNames() {
-		inputs = append(inputs, []string{name})
-	}
-	for _, sub := range route.WorktreeFacades() {
-		inputs = append(inputs, []string{"worktree", sub})
-	}
-	for _, family := range goldenTerminalFamilies() {
-		inputs = append(inputs, []string{family})
-	}
-	return append(
-		inputs,
-		[]string{"worktree", "list"},
-		[]string{"fixture-two", "list"},
-		[]string{"unknown-verb"},
-		[]string{""},
-	)
-}
-
-func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[string][]string, byKey map[string]contracts.Cmd) []string {
+func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[string][]string, byKey map[string]mountedCommand) []string {
 	t.Helper()
 	h := authzHubOver(t, authzState(t, nil, nil), reg)
 	ctx := WithLocalOperator(context.Background())
@@ -583,7 +541,7 @@ func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[
 			lines = append(lines, fmt.Sprintf("novalue\t%s\t%s\ten=%s\tfr=%s", key, param.Name, goldenUsageText(messages, err, i18n.English), goldenUsageText(messages, err, i18n.French)))
 		}
 	}
-	for _, sub := range route.WorktreeFacades() {
+	for _, sub := range worktreeFacadeSubs() {
 		for _, argv := range goldenWorktreeArgvs() {
 			flags, err := goldenWorktreeFlags(sub, argv)
 			lines = append(lines, fmt.Sprintf("worktree-flags\t%s\t%s\t%+v\terr=%s", sub, strings.Join(argv, " "), flags, goldenErrorType(err)))

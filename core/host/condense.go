@@ -28,7 +28,7 @@ const (
 
 func condenseLeaf() (contracts.LeafNode, error) {
 	var failures []error
-	node := contracts.Leaf(cli.TreeName(condenseVerb, &failures), contracts.EffectWrite, RefuseTerminal([]string{condenseVerb})).
+	node := contracts.Leaf(cli.TreeName(condenseVerb, &failures), contracts.EffectWrite, refuseTerminal([]string{condenseVerb})).
 		Role(contracts.RoleOperator).
 		Sessions(contracts.SessionNever).
 		Stewards(contracts.SessionNever).

@@ -18,7 +18,7 @@ import (
 func TestARejectedInterfaceReachesTheHealthReportWithItsReason(t *testing.T) {
 	for name, tc := range rejectedInterfaceCases(t) {
 		t.Run(name, func(t *testing.T) {
-			check := rejectedInterfaceCheck(t, tc.cmds, tc.plugin)
+			check := rejectedInterfaceCheck(t, tc.leaves, tc.plugin)
 			if check.Group != health.GroupInterfaces || check.Name != "album" || check.Report.State != contracts.HealthDegraded {
 				t.Fatalf("check = %+v, want a degraded interfaces check named album", check)
 			}
@@ -37,7 +37,7 @@ func TestARejectedInterfaceReachesTheHealthReportWithItsReason(t *testing.T) {
 }
 
 type rejectedInterfaceCase struct {
-	cmds   []contracts.Cmd
+	leaves []contracts.Facts
 	plugin contracts.Plugin
 	want   contracts.Code
 }
@@ -66,16 +66,16 @@ func rejectedInterfaceCases(t *testing.T) map[string]rejectedInterfaceCase {
 			want:   contracts.CodeHealthInterfaceVerb,
 		},
 		"native verb out of reach": {
-			cmds:   mountedCmds(t, contracts.Leaf(mustName(t, "usage"), contracts.EffectRead, uiNoop).Role(contracts.RoleViewer)),
+			leaves: leavesOf(t, contracts.Leaf(mustName(t, "usage"), contracts.EffectRead, uiNoop).Role(contracts.RoleViewer)),
 			plugin: uiBinding(t, "album", "usage"),
 			want:   contracts.CodeHealthInterfaceVerb,
 		},
 	}
 }
 
-func rejectedInterfaceCheck(t *testing.T, cmds []contracts.Cmd, plugin contracts.Plugin) health.Check {
+func rejectedInterfaceCheck(t *testing.T, leaves []contracts.Facts, plugin contracts.Plugin) health.Check {
 	t.Helper()
-	_, rejected := uiServedBy(cmds, verbOwners{}, []contracts.Plugin{plugin}, slog.New(slog.DiscardHandler))
+	_, rejected := uiServedBy(uiVerbs(leaves, nil, []contracts.Plugin{plugin}), []contracts.Plugin{plugin}, slog.New(slog.DiscardHandler))
 	inputs := healthInputs{now: time.Now, interfaces: func() []uiRejection { return rejected }}
 	checks, _ := health.Runner{Now: time.Now}.Run(context.Background(), uiInterfaceProbes(inputs), false)
 	if len(checks) != 1 {
@@ -85,7 +85,7 @@ func rejectedInterfaceCheck(t *testing.T, cmds []contracts.Cmd, plugin contracts
 }
 
 func TestAnInterfaceThatIsServedLeavesNoHealthCheck(t *testing.T) {
-	_, rejected := uiServedBy(nil, verbOwners{}, []contracts.Plugin{uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {})}, slog.New(slog.DiscardHandler))
+	_, rejected := uiServedBy(nil, []contracts.Plugin{uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {})}, slog.New(slog.DiscardHandler))
 	if len(rejected) != 0 {
 		t.Fatalf("rejected = %+v, want none", rejected)
 	}

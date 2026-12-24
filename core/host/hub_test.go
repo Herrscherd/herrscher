@@ -43,8 +43,8 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 	if len(path) != 2 {
 		t.Fatalf("hubRunning mounts a family and a verb, got %v", path)
 	}
-	mountTestFamily(t, r, path[0], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, run).Param("name", clitext.CmdParamSessionName, true).Help(clitext.CmdHelpHealthDeep))
-	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab, noPluginWrites)
+	mountTestFamily(t, r, path[0], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, run).Param("name", clitext.CmdParamSessionName, true).Help(clitext.CmdParamHealthDeep))
+	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab, pluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	return h
 }
@@ -60,16 +60,17 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 		close(entered)
 		<-release
 		return contracts.DataResult("slow"), nil
-	}).Help(clitext.CmdHelpHealthDeep)
+	}).Access(contracts.ResourceConnection).Help(clitext.CmdParamHealthDeep)
 	quick := contracts.Leaf(mustName(t, "list"), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
 		return contracts.DataResult("quick"), nil
-	}).Help(clitext.CmdHelpHealthDeep)
-	mountTestFamily(t, r, "plug", slow)
+	}).Help(clitext.CmdParamHealthDeep)
+	if err := r.Mount(contracts.PluginRoot(), contracts.Family(mustName(t, "plug"), contracts.RoleOperator, slow)); err != nil {
+		t.Fatal(err)
+	}
 	mountTestFamily(t, r, "session", quick)
 	h := newHub(state.NewState(t.TempDir()+"/s.json"),
-		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, noPluginWrites)
+		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, pluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
-	h.contributedKinds = contributedKinds([]ContributedFamily{{Kind: "plug"}})
 
 	defer close(release)
 	go func() {
@@ -194,7 +195,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab, noPluginWrites)
+	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab, pluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 
 	if _, err := h.Dispatch(WithLocalOperator(ctx), []string{"set", "source", "--path", "/src/x"}); err != nil {
@@ -213,7 +214,7 @@ func newTestHub(t *testing.T, opts ...hubOption) *hub {
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, noPluginWrites, opts...)
+	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, pluginWritesAllow, opts...)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(func() { closeHubSink(t, h) })
 	t.Cleanup(h.stopLive)
@@ -324,7 +325,6 @@ func (s *stubForgetCoord) forget(name string) { s.forgotten = append(s.forgotten
 func TestGoDeadCallsForget(t *testing.T) {
 	stub := &stubForgetCoord{}
 	h := testHub(t, &hub{
-		asks:          noPluginWrites,
 		messages:      newHostMessages(),
 		cliMessages:   clitext.NewMessages(),
 		warnings:      io.Discard,

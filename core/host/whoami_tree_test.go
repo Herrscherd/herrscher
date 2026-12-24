@@ -20,7 +20,7 @@ func TestAViewerRunsTheMountedWhoamiLeafAndWritesNothing(t *testing.T) {
 	if _, err := h.authorize(viewer, []string{"session", "send"}); err == nil {
 		t.Fatal("a viewer sent into a session through the hub")
 	}
-	if route := mountedRouteOf(reg, mountedLeaf(t, reg, []string{"whoami"})); route.writes {
+	if route := mountedRoute(t, reg, []string{"whoami"}); route.writes {
 		t.Fatalf("whoami routed as a write: %+v", route)
 	}
 }

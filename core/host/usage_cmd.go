@@ -497,9 +497,9 @@ func usageNode(source *usageSource) (contracts.LeafNode, error) {
 		raw, encodeErr := usage.Encode(snapshot)
 		return cli.Data(string(raw), encodeErr)
 	}).Role(contracts.RoleViewer).Sessions(contracts.SessionReads).Bound(maxLimitsTimeout).
-		ValueParam(UsageParamRange, clitext.CmdHelpUsageRange, false).
-		ValueParam(UsageParamAccount, clitext.CmdHelpUsageAccount, false).
-		ValueParam(UsageParamVendor, clitext.CmdHelpUsageVendor, false), nil
+		ValueParam(UsageParamRange, clitext.CmdParamUsageRange, false).
+		ValueParam(UsageParamAccount, clitext.CmdParamUsageAccount, false).
+		ValueParam(UsageParamVendor, clitext.CmdParamUsageVendor, false), nil
 }
 
 // ParseUsage analyses the usage arguments against the declaration of the usage command, without any daemon state.

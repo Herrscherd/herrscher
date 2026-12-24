@@ -41,15 +41,15 @@ func gatewayVerbHub(t *testing.T, seen *string) *hub {
 		leaf := contracts.Leaf(leafName, verb.effect, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 			*seen = contracts.PrincipalFrom(ctx)
 			return contracts.DataResult("ran"), nil
-		}).Access(contracts.ResourceConnection).Help(string(clitext.CmdHelpHealthDeep))
+		}).Access(contracts.ResourceConnection).Help(string(clitext.CmdParamHealthDeep))
 		if verb.leaf == "dm" {
-			leaf = leaf.Param("user", string(clitext.CmdHelpHealthDeep), true).Param("text", string(clitext.CmdHelpHealthDeep), true)
+			leaf = leaf.Param("user", string(clitext.CmdParamHealthDeep), true).Param("text", string(clitext.CmdParamHealthDeep), true)
 		}
 		if err := reg.Mount(contracts.PluginRoot(), contracts.Family(family, contracts.RoleOperator, leaf)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func TestASessionAgentReachesAGatewayVerbAsItsSession(t *testing.T) {

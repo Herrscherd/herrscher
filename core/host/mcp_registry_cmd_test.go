@@ -22,13 +22,13 @@ import (
 
 const knownMCPSecret = "known-secret-406-value"
 
-func mcpTestRegistry(t *testing.T, probe mcpProbe) (map[string]contracts.Cmd, *state.State) {
+func mcpTestRegistry(t *testing.T, probe mcpProbe) (map[string]mountedCommand, *state.State) {
 	t.Helper()
 	cmds, store, _ := mcpTestRegistryAt(t, probe)
 	return cmds, store
 }
 
-func mcpTestRegistryAt(t *testing.T, probe mcpProbe) (map[string]contracts.Cmd, *state.State, string) {
+func mcpTestRegistryAt(t *testing.T, probe mcpProbe) (map[string]mountedCommand, *state.State, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "state.json")
 	store := state.NewState(path)
@@ -36,7 +36,7 @@ func mcpTestRegistryAt(t *testing.T, probe mcpProbe) (map[string]contracts.Cmd, 
 	return cmds, store, path
 }
 
-func mcpRegistryCommands(t *testing.T, registry mcpRegistry) map[string]contracts.Cmd {
+func mcpRegistryCommands(t *testing.T, registry mcpRegistry) map[string]mountedCommand {
 	t.Helper()
 	unused := func(context.Context, contracts.Input) (contracts.Result, error) {
 		t.Error("a registry test ran mcp weight or mcp header")
@@ -45,21 +45,16 @@ func mcpRegistryCommands(t *testing.T, registry mcpRegistry) map[string]contract
 	return mcpFamilyCommands(t, registry, unused, unused)
 }
 
-func mcpFamilyCommands(t *testing.T, registry mcpRegistry, weigh, header cli.Runner) map[string]contracts.Cmd {
+func mcpFamilyCommands(t *testing.T, registry mcpRegistry, weigh, header cli.Runner) map[string]mountedCommand {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := mountMCPFamily(reg, registry, weigh, header); err != nil {
 		t.Fatalf("mountMCPFamily: %v", err)
 	}
-	cmds := make(map[string]contracts.Cmd)
-	commands := reg.Commands()
-	for index := range commands {
-		cmds[commands[index].Path[1]] = commands[index]
-	}
-	return cmds
+	return mountedCommandsBy(reg, func(path []string) string { return path[1] })
 }
 
-func runMCP(t *testing.T, cmds map[string]contracts.Cmd, verb string, args map[string]string) (string, error) {
+func runMCP(t *testing.T, cmds map[string]mountedCommand, verb string, args map[string]string) (string, error) {
 	t.Helper()
 	res, err := cmds[verb].Run(context.Background(), contracts.Input{Args: args})
 	if err != nil {

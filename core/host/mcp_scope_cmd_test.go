@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -38,7 +37,7 @@ func (f *fakeRefresher) ChangeMCPUse(_ context.Context, change func() error) err
 	return &manager.MCPRefreshError{Session: f.session, Err: f.err}
 }
 
-func scopeRegistry(t *testing.T, probe mcpProbe, refresher mcpRefresher) (map[string]contracts.Cmd, *state.State) {
+func scopeRegistry(t *testing.T, probe mcpProbe, refresher mcpRefresher) (map[string]mountedCommand, *state.State) {
 	t.Helper()
 	useVaultState(t)
 	store := state.NewState(t.TempDir() + "/state.json")
@@ -52,7 +51,7 @@ func scopeRegistry(t *testing.T, probe mcpProbe, refresher mcpRefresher) (map[st
 	return mcpRegistryCommands(t, newMCPRegistry(clitext.NewMessages(), func() i18n.Language { return i18n.English }, store, probe, agents, refresher, testKeeper(t), nil)), store
 }
 
-func registerScopeDocs(t *testing.T, cmds map[string]contracts.Cmd) {
+func registerScopeDocs(t *testing.T, cmds map[string]mountedCommand) {
 	t.Helper()
 	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp"}); err != nil {
 		t.Fatal(err)

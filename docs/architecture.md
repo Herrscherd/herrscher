@@ -26,14 +26,15 @@ Every production package has one place, declared in `internal/layering/table_tes
 | edge | the binary and `manage` | everything except tooling |
 | tooling | test support and checkers | everything |
 
-A domain never imports another domain or the store. It declares the port it needs
+A domain must not import another domain or the store. It declares the port it needs
 in its own words, and the host gives it the implementation.
 
 `internal/layering` reads the imports of the production files and fails when a
 package breaks its row, has no place, or is placed but no longer exists. The
 dependencies that still break a rule are listed in `exemptions_test.go`, each with
 the change that removes it. An exemption that matches nothing fails too, so the
-list only shrinks.
+list only shrinks. The test does not read `tools/`, `e2e/`, `testdata`, hidden
+directories and nested modules, and production code that imports one of them is refused.
 
 ## A plugin brings all of its own code
 

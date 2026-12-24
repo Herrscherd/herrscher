@@ -65,7 +65,7 @@ func TestAFailedDropOfARemovedInstanceIsLogged(t *testing.T) {
 	}
 }
 
-func TestARetryUnderACancelledContextNeitherCallsTheMailboxNorCounts(t *testing.T) {
+func TestARetryUnderACancelledContextNeitherCallsTheNoticeBoardNorCounts(t *testing.T) {
 	reminders := NewReminders()
 	calls := 0
 	reminders.Retain(ReminderKey{Instance: "alpha", NoticeID: "notice-1"}, func(context.Context) bool {
@@ -76,7 +76,7 @@ func TestARetryUnderACancelledContextNeitherCallsTheMailboxNorCounts(t *testing.
 	cancel()
 	reminders.Retry(cancelled)
 	if calls != 0 {
-		t.Fatalf("a retry under a cancelled context called the mailbox %d times, want 0", calls)
+		t.Fatalf("a retry under a cancelled context called the notice board %d times, want 0", calls)
 	}
 	wantStuckAtTheThirdRefusal(t, reminders)
 }

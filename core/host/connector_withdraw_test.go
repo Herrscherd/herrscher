@@ -127,7 +127,7 @@ func TestAReminderWhoseGatewayIsAbsentAtRestartIsWithdrawnOnceItReturns(t *testi
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	key := connectors.ReminderKey{Instance: "family-b", NoticeID: "notice-1"}
 	before := noticeVerbs(newOperatorPostLedger(dir))
-	if _, err := before.reminders.Deliver(t.Context(), before.mailbox(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err == nil {
+	if _, err := before.reminders.Deliver(t.Context(), before.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err == nil {
 		t.Fatal("first run: want the unconfirmed post reported")
 	}
 	var gateways []Deps
@@ -136,7 +136,7 @@ func TestAReminderWhoseGatewayIsAbsentAtRestartIsWithdrawnOnceItReturns(t *testi
 	if !after.reminders.Pending(key) {
 		t.Fatal("restart without the gateway: the refused withdrawal is not kept as pending")
 	}
-	if _, err := after.reminders.Deliver(t.Context(), after.mailbox(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); !errors.Is(err, connectors.ErrWithdrawPending) {
+	if _, err := after.reminders.Deliver(t.Context(), after.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); !errors.Is(err, connectors.ErrWithdrawPending) {
 		t.Fatalf("deliverNotice with the gateway absent = %v, want the pending withdrawal refusal", err)
 	}
 	if gateway.calls != 1 {
@@ -152,7 +152,7 @@ func TestAReminderWhoseGatewayIsAbsentAtRestartIsWithdrawnOnceItReturns(t *testi
 		t.Fatalf("withdrawn %v, want the message withdrawn once the gateway returned", gateway.withdrawn)
 	}
 	gateway.err = nil
-	if posted, err := after.reminders.Deliver(t.Context(), after.mailbox(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err != nil || !posted {
+	if posted, err := after.reminders.Deliver(t.Context(), after.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err != nil || !posted {
 		t.Fatalf("deliverNotice once withdrawn = %v, %v, want one repost", posted, err)
 	}
 	if gateway.calls != 2 {
@@ -173,7 +173,7 @@ func TestAReminderWhoseWithdrawalIsRefusedIndefinitelyLeavesOneMessageAndWarnsOn
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	for period := range 10 {
 		retryPeriod(verbs, notices)
-		if _, err := verbs.reminders.Deliver(t.Context(), verbs.mailbox(notices, []string{"alpha"}, nil), "family-b", notice); err == nil {
+		if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(notices, []string{"alpha"}, nil), "family-b", notice); err == nil {
 			t.Fatalf("period %d: want the notice held back while its withdrawal is refused", period)
 		}
 	}
@@ -198,14 +198,14 @@ func TestAReminderWhoseWithdrawalSucceedsAfterTheWarningIsRepostedOnce(t *testin
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	for period := range 3 {
 		retryPeriod(verbs, notices)
-		if _, err := verbs.reminders.Deliver(t.Context(), verbs.mailbox(notices, []string{"alpha"}, nil), "family-b", notice); err == nil {
+		if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(notices, []string{"alpha"}, nil), "family-b", notice); err == nil {
 			t.Fatalf("period %d: want the notice held back while its withdrawal is refused", period)
 		}
 	}
 	gateway.refuseWithdraw = false
 	gateway.err = nil
 	retryPeriod(verbs, notices)
-	if posted, err := verbs.reminders.Deliver(t.Context(), verbs.mailbox(notices, []string{"alpha"}, nil), "family-b", notice); err != nil || !posted {
+	if posted, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(notices, []string{"alpha"}, nil), "family-b", notice); err != nil || !posted {
 		t.Fatalf("deliverNotice once the withdrawal succeeds = %v, %v, want one repost", posted, err)
 	}
 	if gateway.calls != 2 {
@@ -245,7 +245,7 @@ func TestAWithdrawalBlockedInTheRetryLoopDoesNotHoldUpAnotherNotice(t *testing.T
 	}
 	delivered := make(chan bool, 1)
 	go func() {
-		posted, err := verbs.reminders.Deliver(t.Context(), verbs.mailbox(operatorReaching("alpha"), []string{"alpha"}, nil), "family-b", contracts.OperatorNotice{ID: "notice-2", Key: "fake.notice.due"})
+		posted, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(operatorReaching("alpha"), []string{"alpha"}, nil), "family-b", contracts.OperatorNotice{ID: "notice-2", Key: "fake.notice.due"})
 		delivered <- posted && err == nil
 	}()
 	select {
@@ -298,14 +298,14 @@ func TestAReminderWhoseMessageIsAlreadyGoneIsUnblockedAndRepostedOnce(t *testing
 		}
 	})
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	if _, err := verbs.reminders.Deliver(t.Context(), verbs.mailbox(notices, []string{"alpha"}, nil), "family-b", notice); err == nil {
+	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(notices, []string{"alpha"}, nil), "family-b", notice); err == nil {
 		t.Fatal("first post: want the unconfirmed post reported")
 	}
 	gateway.err = nil
 	reposted := false
 	for range 10 {
 		retryPeriod(verbs, notices)
-		posted, err := verbs.reminders.Deliver(t.Context(), verbs.mailbox(notices, []string{"alpha"}, nil), "family-b", notice)
+		posted, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(notices, []string{"alpha"}, nil), "family-b", notice)
 		if posted && err == nil {
 			reposted = true
 			break
@@ -331,7 +331,7 @@ func TestAReminderLeftAtRestartWhoseMessageIsAlreadyGoneIsForgottenAndRepostedOn
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	key := connectors.ReminderKey{Instance: "family-b", NoticeID: "notice-1"}
 	before := noticeVerbs(newOperatorPostLedger(dir))
-	if _, err := before.reminders.Deliver(t.Context(), before.mailbox(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err == nil {
+	if _, err := before.reminders.Deliver(t.Context(), before.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err == nil {
 		t.Fatal("first run: want the unconfirmed post reported")
 	}
 	gone := &absentAfterRefusals{}
@@ -344,7 +344,7 @@ func TestAReminderLeftAtRestartWhoseMessageIsAlreadyGoneIsForgottenAndRepostedOn
 		t.Fatalf("ledger = %+v, err %v, want the absent message forgotten", left, err)
 	}
 	gateway.err = nil
-	if posted, err := after.reminders.Deliver(t.Context(), after.mailbox(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err != nil || !posted {
+	if posted, err := after.reminders.Deliver(t.Context(), after.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err != nil || !posted {
 		t.Fatalf("deliverNotice after the restart = %v, %v, want one repost", posted, err)
 	}
 	if gateway.calls != 2 {
@@ -372,7 +372,7 @@ func TestAPendingNoticeReturnedByTheConnectorDoesNotRunItsBlockedWithdrawalInlin
 	})
 	result := make(chan error, 1)
 	go func() {
-		_, err := verbs.reminders.Deliver(t.Context(), verbs.mailbox(operatorReaching("alpha"), []string{"alpha"}, nil), "family-b", contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
+		_, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(operatorReaching("alpha"), []string{"alpha"}, nil), "family-b", contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
 		result <- err
 	}()
 	select {

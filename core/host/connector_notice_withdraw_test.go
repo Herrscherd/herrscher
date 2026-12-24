@@ -43,7 +43,7 @@ func postedNoticeVerbs(t *testing.T, notice connectors.ReminderKey) (*connectorV
 func deliverWithdrawal(t *testing.T, verbs *connectorVerbs, gateway *withdrawingGateway, id string) bool {
 	t.Helper()
 	gateways := func() []Deps { return []Deps{{Gateway: gateway}} }
-	delivered, err := verbs.reminders.Deliver(t.Context(), verbs.mailbox(&noticeSlot{}, nil, gateways), "charlie", contracts.OperatorNotice{ID: id, Withdraw: true})
+	delivered, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(&noticeSlot{}, nil, gateways), "charlie", contracts.OperatorNotice{ID: id, Withdraw: true})
 	if err != nil {
 		t.Fatalf("deliverNotice withdrawal: %v", err)
 	}

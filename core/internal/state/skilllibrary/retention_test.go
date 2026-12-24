@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func refuseText(t *testing.T, lib *Library, by Author, text string) Proposal {
@@ -37,6 +39,45 @@ func TestTheOldestDecidedProposalsAreRetiredAndNumbersAreNeverReused(t *testing.
 	next := proposeText(t, lib, by, OriginAgent, "after-retirement")
 	if next.ID != open.ID+MaxDecidedProposals+2 {
 		t.Fatalf("new proposal id = %d, want %d: a retired number must not be reused", next.ID, open.ID+MaxDecidedProposals+2)
+	}
+}
+
+func TestALateDecisionOnAnOldProposalOutlivesEarlierDecisions(t *testing.T) {
+	clock := time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC)
+	lib := Open(t.TempDir(), func() time.Time {
+		clock = clock.Add(time.Minute)
+		return clock
+	})
+	by := mustAuthor(t)
+	if _, _, err := lib.Create(t.Context(), personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
+		t.Fatal(err)
+	}
+	old := proposeText(t, lib, by, OriginAgent, "old")
+	for i := range MaxDecidedProposals {
+		refuseText(t, lib, by, fmt.Sprintf("newer%d", i))
+	}
+	if _, err := lib.Refuse(t.Context(), "demo", old.ID, by, "read this", nil); err != nil {
+		t.Fatal(err)
+	}
+	kept, err := lib.Proposal("demo", old.ID)
+	if err != nil {
+		t.Fatalf("the proposal decided last was retired at once: %v", err)
+	}
+	if kept.Reason != "read this" {
+		t.Fatalf("reason = %q, want the one just given", kept.Reason)
+	}
+	if _, err := lib.Proposal("demo", old.ID+1); !errors.Is(err, ErrUnknownProposal) {
+		t.Fatalf("the proposal decided first = %v, want ErrUnknownProposal", err)
+	}
+}
+
+func TestTheHighestNumberIsNeverRetired(t *testing.T) {
+	decided := make([]Proposal, MaxDecidedProposals+2)
+	for index := range decided {
+		decided[index].ID = len(decided) - index
+	}
+	if got, want := retiredIDs(decided, len(decided)), []int{len(decided) - 1}; !slices.Equal(got, want) {
+		t.Fatalf("retired = %v, want %v: retiring the highest number would free it for the next proposal", got, want)
 	}
 }
 

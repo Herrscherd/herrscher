@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 )
 
 // MaxNoteBytes bounds a note, a version note or a refusal reason; MaxDecidedProposals bounds the decided proposals kept per skill.
@@ -45,16 +46,33 @@ func retireDecided(root *os.Root, name string) {
 		slog.Warn("skill proposals: retirement skipped", "skill", name, "err", err)
 		return
 	}
-	var decided []int
-	for _, proposalID := range ids {
-		prop, loadErr := loadProposal(root, name, proposalID)
-		if loadErr == nil && prop.Status != StatusOpen {
-			decided = append(decided, proposalID)
-		}
-	}
-	for _, proposalID := range decided[:max(0, len(decided)-MaxDecidedProposals)] {
+	for _, proposalID := range retiredIDs(decidedProposals(root, name, ids), slices.Max(ids)) {
 		if err := root.RemoveAll(proposalPath(name, proposalID)); err != nil {
 			slog.Warn("skill proposals: retirement failed", "skill", name, "proposal", proposalID, "err", err)
 		}
 	}
+}
+
+func decidedProposals(root *os.Root, name string, ids []int) []Proposal {
+	var decided []Proposal
+	for _, proposalID := range ids {
+		prop, err := loadProposal(root, name, proposalID)
+		if err == nil && prop.Status != StatusOpen {
+			decided = append(decided, prop)
+		}
+	}
+	slices.SortStableFunc(decided, func(first, second Proposal) int {
+		return first.DecidedAt.Compare(second.DecidedAt)
+	})
+	return decided
+}
+
+func retiredIDs(decided []Proposal, lastID int) []int {
+	var retired []int
+	for index := range decided[:max(0, len(decided)-MaxDecidedProposals)] {
+		if proposalID := decided[index].ID; proposalID != lastID {
+			retired = append(retired, proposalID)
+		}
+	}
+	return retired
 }

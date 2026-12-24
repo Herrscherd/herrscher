@@ -429,8 +429,8 @@ decided once, by accepting it or refusing it.
 - A proposal is refused on a plugin skill, since plugin skills are read-only. A proposal that would
   repeat the current content is refused too.
 - A skill holds at most 20 open proposals, and an author at most 5 open proposals on it.
-- A skill keeps its 20 most recent decided proposals. Deciding a proposal removes the older decided
-  ones beyond that count. A proposal number is never reused, so a removed number reads as unknown
+- A skill keeps the 20 proposals decided last. Deciding a proposal removes the ones decided earlier
+  beyond that count. A proposal number is never reused, so a removed number reads as unknown
   (`no proposal <id> on <name>`), exactly like a number never given.
 - A note or a reason holds at most 2 KiB. A longer one is refused by every write that takes a note:
   `create`, `edit`, `revert`, `propose` and `refuse`.

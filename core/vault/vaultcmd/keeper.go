@@ -12,10 +12,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-// Keeper changes and reads the vault of this machine, and answers in the language Language returns.
+// Keeper changes and reads the vault of this machine, and answers in Language.
 type Keeper struct {
 	Messages *clitext.Messages
-	Language func() i18n.Language
+	Language i18n.Language
 }
 
 // Edit hands the open vault to run, saves what run changed, and returns its reply. A missing vault is created when create is set.
@@ -59,7 +59,7 @@ func (k Keeper) Reply(key clitext.Key, params clitext.Params, home vault.KeyHome
 }
 
 func (k Keeper) text(key clitext.Key, params clitext.Params) (string, error) {
-	return k.Messages.Text(k.Language(), key, params)
+	return k.Messages.Text(k.Language, key, params)
 }
 
 func (k Keeper) keyLines(home vault.KeyHome) ([]string, error) {
@@ -111,7 +111,7 @@ func (k Keeper) failure(err error) error {
 	if textErr != nil {
 		return textErr
 	}
-	failure := k.Messages.Failure(k.Language(), err, clitext.HostVaultKeyAbsent, clitext.Params{clitext.ParamVaultPlace: place})
+	failure := k.Messages.Failure(k.Language, err, clitext.HostVaultKeyAbsent, clitext.Params{clitext.ParamVaultPlace: place})
 	if absent.Home.Fallback == nil {
 		return failure
 	}

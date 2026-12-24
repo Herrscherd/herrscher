@@ -435,7 +435,7 @@ func envSetRun(messages *clitext.Messages, lang languageSource, path func() stri
 			if err := checkEnvKey(key); err != nil {
 				return contracts.Result{}, err
 			}
-			keeper := vaultcmd.Keeper{Messages: messages, Language: lang}
+			keeper := vaultcmd.Keeper{Messages: messages, Language: lang()}
 			return cli.Data(keeper.Edit(ctx, true, func(opened *vault.Editor) (string, error) {
 				if err := opened.Set(vault.EnvName(key), vault.EnvKind, value); err != nil {
 					return "", err
@@ -456,7 +456,7 @@ func envUnsetRun(messages *clitext.Messages, lang languageSource, path func() st
 			return contracts.Result{}, err
 		}
 		if vault.IsSecretEnv(key) {
-			return cli.Data(unsetVaultEnv(ctx, vaultcmd.Keeper{Messages: messages, Language: lang}, key))
+			return cli.Data(unsetVaultEnv(ctx, vaultcmd.Keeper{Messages: messages, Language: lang()}, key))
 		}
 		return cli.Data(editEnv(messages, lang, path(), key, clitext.HostConfigUnset, edits, func(doc *envDocument) error {
 			if !doc.unset(key) {

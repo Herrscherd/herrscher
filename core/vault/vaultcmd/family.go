@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -27,14 +28,22 @@ const (
 	resource    = contracts.Resource(FamilyName)
 )
 
-type commands struct {
-	keeper  Keeper
-	console Console
+// Needs is what the vault commands work with. Console gives the value of a secret, and Language the language of one answer.
+type Needs struct {
+	Messages *clitext.Messages
+	Language func() i18n.Language
+	Console  Console
 }
 
-// Family returns the vault commands over keeper, which read the value of a secret from console.
-func Family(keeper Keeper, console Console) (contracts.FamilyNode, error) {
-	verbs := commands{keeper: keeper, console: console}
+type commands struct{ Needs }
+
+func (c commands) keeper() Keeper {
+	return Keeper{Messages: c.Messages, Language: c.Language()}
+}
+
+// Family returns the vault commands over needs.
+func Family(needs Needs) (contracts.FamilyNode, error) {
+	verbs := commands{needs}
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
@@ -60,39 +69,43 @@ func (c commands) setRun(ctx context.Context, input contracts.Input) (contracts.
 	if kind == "" {
 		kind = defaultType
 	}
-	value, err := c.console.Read(c.keeper.Messages, c.keeper.Language())
+	keeper := c.keeper()
+	value, err := c.Console.Read(keeper.Messages, keeper.Language)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return cli.Data(c.keeper.Edit(ctx, true, func(opened *vault.Editor) (string, error) {
+	return cli.Data(keeper.Edit(ctx, true, func(opened *vault.Editor) (string, error) {
 		if err := opened.Set(name, kind, value); err != nil {
 			return "", err
 		}
-		return c.keeper.Reply(clitext.HostVaultSet, clitext.Params{clitext.ParamName: name}, opened.Home())
+		return keeper.Reply(clitext.HostVaultSet, clitext.Params{clitext.ParamName: name}, opened.Home())
 	}))
 }
 
 func (c commands) removeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name := strings.TrimSpace(input.Get(paramName))
-	return cli.Data(c.keeper.Edit(ctx, false, func(opened *vault.Editor) (string, error) {
+	keeper := c.keeper()
+	return cli.Data(keeper.Edit(ctx, false, func(opened *vault.Editor) (string, error) {
 		if err := opened.Remove(name); err != nil {
 			return "", err
 		}
-		return c.keeper.Reply(clitext.HostVaultRemove, clitext.Params{clitext.ParamName: name}, opened.Home())
+		return keeper.Reply(clitext.HostVaultRemove, clitext.Params{clitext.ParamName: name}, opened.Home())
 	}))
 }
 
 func (c commands) rotateRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-	return cli.Data(c.keeper.Edit(ctx, false, func(opened *vault.Editor) (string, error) {
+	keeper := c.keeper()
+	return cli.Data(keeper.Edit(ctx, false, func(opened *vault.Editor) (string, error) {
 		if err := opened.Rotate(ctx); err != nil {
 			return "", err
 		}
-		return c.keeper.Reply(clitext.HostVaultRotate, nil, opened.Home())
+		return keeper.Reply(clitext.HostVaultRotate, nil, opened.Home())
 	}))
 }
 
 func (c commands) listRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-	return cli.Data(c.keeper.read(ctx, func(opened *vault.Vault) (string, error) {
-		return c.keeper.list(opened.Home(), opened.List())
+	keeper := c.keeper()
+	return cli.Data(keeper.read(ctx, func(opened *vault.Vault) (string, error) {
+		return keeper.list(opened.Home(), opened.List())
 	}))
 }

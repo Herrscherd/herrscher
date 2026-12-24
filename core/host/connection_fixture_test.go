@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/zalando/go-keyring"
 
@@ -145,6 +146,10 @@ func isolateTokenTest(t *testing.T) tokenFixture {
 		tokens:   storedTokens(),
 		accounts: catalog.accounts,
 	}
+}
+
+func (fx tokenFixture) standing() *connection.Standing {
+	return connection.NewStanding(fx.store, time.Now)
 }
 
 func (fx tokenFixture) declareWithToken(t *testing.T, connID string) {

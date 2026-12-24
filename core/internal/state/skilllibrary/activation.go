@@ -59,9 +59,9 @@ func Standings(lib *Library, uses []state.SkillActivation, dir string) ([]Standi
 // Hidden returns the names of the skills that must not load in a session: the skills that some set cites, the names in cited, whose standing is not active. A name no set cites masks nothing, so a local copy of it keeps loading.
 func Hidden(standings []Standing, cited map[string]bool) map[string]bool {
 	hidden := make(map[string]bool, len(standings))
-	for _, standing := range standings {
-		if standing.Reason != ReasonActive && cited[standing.Name] {
-			hidden[standing.Name] = true
+	for index := range standings {
+		if standings[index].Reason != ReasonActive && cited[standings[index].Name] {
+			hidden[standings[index].Name] = true
 		}
 	}
 	return hidden

@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 const (
@@ -67,6 +68,7 @@ func skillLibraryCommands(messages *clitext.Messages, lang languageSource, store
 			ValueParam(skillParamNote, clitext.CmdParamSkillNote, false).
 			ValueParam(skillParamAs, clitext.CmdParamSkillAs, false),
 	}
+	commands = append(commands, skillProposalCommands(verbs, name)...)
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
 	}
@@ -75,6 +77,14 @@ func skillLibraryCommands(messages *clitext.Messages, lang languageSource, store
 
 func (v skillLibraryVerbs) textIn(lang i18n.Language, key clitext.Key, params clitext.Params) string {
 	return v.messages.For(lang).Text(key, params)
+}
+
+func (v skillLibraryVerbs) printedIn(lang i18n.Language, key clitext.Key, params clitext.Params) string {
+	return v.textIn(lang, key, clitext.Printable(params))
+}
+
+func skillPrinted(text string) string {
+	return termpaint.EscapeLines(text).String()
 }
 
 type skillView struct {
@@ -124,7 +134,7 @@ func (v skillLibraryVerbs) show(ctx context.Context, input contracts.Input) (con
 	defer func() { obs.LogCleanup(content.Close()) }()
 	view, err := v.skillViewOf(skill, content.FS())
 	if err != nil {
-		return contracts.Result{}, err
+		return contracts.Result{}, v.failure(ctx, name, 0, err)
 	}
 	lang := v.lang()
 	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
@@ -169,7 +179,7 @@ func (v skillLibraryVerbs) skillViewOf(skill skilllibrary.Skill, fsys fs.FS) (sk
 }
 
 func (v skillLibraryVerbs) showText(lang i18n.Language, view skillView) string {
-	lines := []string{v.textIn(lang, clitext.HostSkillLibHeader, clitext.Params{
+	lines := []string{v.printedIn(lang, clitext.HostSkillLibHeader, clitext.Params{
 		clitext.ParamName:    view.Name,
 		clitext.ParamOwner:   view.Owner,
 		clitext.ParamSource:  view.Source,
@@ -178,13 +188,13 @@ func (v skillLibraryVerbs) showText(lang i18n.Language, view skillView) string {
 		clitext.ParamWhen:    view.At.Format(skillTimeLayout),
 	})}
 	if view.Description != "" {
-		lines = append(lines, v.textIn(lang, clitext.HostSkillLibDescription, clitext.Params{clitext.ParamDescription: view.Description}))
+		lines = append(lines, v.textIn(lang, clitext.HostSkillLibDescription, clitext.Params{clitext.ParamDescription: skillPrinted(view.Description)}))
 	}
 	if len(view.Files) > 0 {
-		lines = append(lines, v.textIn(lang, clitext.HostSkillLibFiles, clitext.Params{clitext.ParamFiles: strings.Join(view.Files, ", ")}))
+		lines = append(lines, v.printedIn(lang, clitext.HostSkillLibFiles, clitext.Params{clitext.ParamFiles: strings.Join(view.Files, ", ")}))
 	}
 	if view.Body != "" {
-		lines = append(lines, "", view.Body)
+		lines = append(lines, "", skillPrinted(view.Body))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -233,15 +243,15 @@ func (v skillLibraryVerbs) versions(ctx context.Context, input contracts.Input) 
 
 func (v skillLibraryVerbs) versionsText(lang i18n.Language, views []versionView) string {
 	if len(views) == 0 {
-		return v.textIn(lang, clitext.HostSkillLibNoVersions, nil)
+		return v.printedIn(lang, clitext.HostSkillLibNoVersions, nil)
 	}
 	lines := make([]string, 0, len(views))
 	for _, view := range views {
 		note := view.Note
 		if note == "" && view.Origin > 0 {
-			note = v.textIn(lang, clitext.HostSkillLibCopyOf, clitext.Params{clitext.ParamFrom: view.Origin})
+			note = v.printedIn(lang, clitext.HostSkillLibCopyOf, clitext.Params{clitext.ParamFrom: view.Origin})
 		}
-		lines = append(lines, v.textIn(lang, clitext.HostSkillLibVersionRow, clitext.Params{
+		lines = append(lines, v.printedIn(lang, clitext.HostSkillLibVersionRow, clitext.Params{
 			clitext.ParamVersion: view.Number,
 			clitext.ParamWhen:    view.At.Format(skillTimeLayout),
 			clitext.ParamAuthor:  view.Author,
@@ -264,7 +274,7 @@ func (v skillLibraryVerbs) create(ctx context.Context, input contracts.Input) (c
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	content, release, err := skillContentOf(v.messages, actor, input)
+	content, release, err := skillContentOf(ctx, v.messages, actor, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -291,7 +301,7 @@ func (v skillLibraryVerbs) edit(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	content, release, err := skillContentOf(v.messages, actor, input)
+	content, release, err := skillContentOf(ctx, v.messages, actor, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -335,7 +345,7 @@ func (v skillLibraryVerbs) revert(ctx context.Context, input contracts.Input) (c
 	}
 	raw := input.Get(skillParamTo)
 	if strings.TrimSpace(raw) == "" {
-		return contracts.Result{}, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillToMissing, nil)
+		return contracts.Result{}, skillFailure(v.messages, nil, clitext.HostFaultSkillToMissing, nil)
 	}
 	target, err := parseSkillVersion(v.messages, raw)
 	if err != nil {
@@ -385,9 +395,9 @@ func (v skillLibraryVerbs) writeView(skill skilllibrary.Skill, notices []skills.
 
 func (v skillLibraryVerbs) written(lang i18n.Language, key clitext.Key, params clitext.Params, view skillWriteView) contracts.Result {
 	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
-		lines := []string{v.textIn(lang, key, params)}
+		lines := []string{v.printedIn(lang, key, params)}
 		for _, finding := range view.Findings {
-			lines = append(lines, v.textIn(lang, clitext.HostSkillLibFinding, clitext.Params{clitext.ParamKind: finding.Kind, clitext.ParamFile: finding.File, clitext.ParamLine: finding.Line}))
+			lines = append(lines, v.printedIn(lang, clitext.HostSkillLibFinding, clitext.Params{clitext.ParamKind: finding.Kind, clitext.ParamFile: finding.File, clitext.ParamLine: finding.Line}))
 		}
 		return strings.Join(lines, "\n"), nil
 	})

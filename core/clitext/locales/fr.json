@@ -15503,6 +15503,11 @@
     "other": "--from lit le disque du démon : seul l'opérateur local peut l'utiliser"
   },
   {
+    "id": "cli.host.fault.skill_from_session",
+    "description": "cli.host.fault.skill_from_session",
+    "other": "--from lit le disque du démon : une session ne peut pas l'utiliser, donne le contenu avec --body"
+  },
+  {
     "id": "cli.host.fault.skill_from_read",
     "description": "cli.host.fault.skill_from_read",
     "other": "dossier {{.Name}} illisible"
@@ -15546,6 +15551,191 @@
     "id": "cli.host.fault.skill_limit",
     "description": "cli.host.fault.skill_limit",
     "other": "le contenu de la skill est trop grand"
+  },
+  {
+    "id": "cli.help.cmd.skill.propose",
+    "description": "cli.help.cmd.skill.propose",
+    "other": "proposer un contenu complet à côté d'une skill, à accepter plus tard"
+  },
+  {
+    "id": "cli.help.cmd.skill.proposals",
+    "description": "cli.help.cmd.skill.proposals",
+    "other": "lister les propositions ouvertes des skills que vous voyez"
+  },
+  {
+    "id": "cli.help.cmd.skill.proposal",
+    "description": "cli.help.cmd.skill.proposal",
+    "other": "montrer une proposition avec ses différences par rapport à la version courante"
+  },
+  {
+    "id": "cli.help.cmd.skill.accept",
+    "description": "cli.help.cmd.skill.accept",
+    "other": "accepter une proposition : son contenu devient la version courante"
+  },
+  {
+    "id": "cli.help.cmd.skill.refuse",
+    "description": "cli.help.cmd.skill.refuse",
+    "other": "refuser une proposition : la skill ne change pas"
+  },
+  {
+    "id": "cli.help.param.skill.file",
+    "description": "cli.help.param.skill.file",
+    "other": "le fichier de la proposition à lire en entier, chemin dans le skill"
+  },
+  {
+    "id": "cli.help.param.skill.reason",
+    "description": "cli.help.param.skill.reason",
+    "other": "pourquoi la proposition est refusée"
+  },
+  {
+    "id": "cli.host.skill_lib.proposed",
+    "description": "cli.host.skill_lib.proposed",
+    "other": "proposition {{.ID}} enregistrée sur {{.Name}}, rien n'a encore changé"
+  },
+  {
+    "id": "cli.host.skill_lib.accepted",
+    "description": "cli.host.skill_lib.accepted",
+    "other": "proposition {{.ID}} acceptée : {{.Name}} est maintenant à la version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.refused",
+    "description": "cli.host.skill_lib.refused",
+    "other": "proposition {{.ID}} sur {{.Name}} refusée"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_row",
+    "description": "cli.host.skill_lib.proposal_row",
+    "other": "{{.Name}} #{{.ID}} sur la version {{.Version}} · {{.When}} · {{.Author}} · {{.Note}}"
+  },
+  {
+    "id": "cli.host.skill_lib.no_proposals",
+    "description": "cli.host.skill_lib.no_proposals",
+    "other": "aucune proposition ouverte"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_header",
+    "description": "cli.host.skill_lib.proposal_header",
+    "other": "proposition {{.ID}} sur {{.Name}} · {{.Author}} · {{.When}} · fondée sur la version {{.Version}}, version courante {{.Current}} · {{.Status}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_note",
+    "description": "cli.host.skill_lib.proposal_note",
+    "other": "note : {{.Note}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_file",
+    "description": "cli.host.skill_lib.proposal_file",
+    "other": "fichier {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_truncated",
+    "description": "cli.host.skill_lib.proposal_truncated",
+    "other": "la différence est trop longue et a été coupée"
+  },
+  {
+    "id": "cli.host.skill_lib.file_added",
+    "description": "cli.host.skill_lib.file_added",
+    "other": "ajouté : {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_removed",
+    "description": "cli.host.skill_lib.file_removed",
+    "other": "supprimé : {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_modified",
+    "description": "cli.host.skill_lib.file_modified",
+    "other": "modifié : {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_binary",
+    "description": "cli.host.skill_lib.file_binary",
+    "other": "fichier binaire {{.File}} : {{.Before}} octets avant, {{.After}} après, contenu non affiché"
+  },
+  {
+    "id": "cli.host.skill_lib.file_binary_only",
+    "description": "cli.host.skill_lib.file_binary_only",
+    "other": "fichier binaire {{.File}}, {{.Bytes}} octets, non affiché en texte"
+  },
+  {
+    "id": "cli.host.skill_lib.file_exec_on",
+    "description": "cli.host.skill_lib.file_exec_on",
+    "other": "{{.File}} devient exécutable"
+  },
+  {
+    "id": "cli.host.skill_lib.file_exec_off",
+    "description": "cli.host.skill_lib.file_exec_off",
+    "other": "{{.File}} n'est plus exécutable"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_cut",
+    "description": "cli.host.skill_lib.proposal_cut",
+    "other": "[lignes inchangées omises]"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_decision",
+    "description": "cli.host.skill_lib.proposal_decision",
+    "other": "{{.Status}} par {{.Author}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_reason",
+    "description": "cli.host.skill_lib.proposal_reason",
+    "other": "motif : {{.Reason}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_unreadable",
+    "description": "cli.host.skill_lib.proposal_unreadable",
+    "other": "une proposition de {{.Name}} est illisible (numéro {{.ID}})"
+  },
+  {
+    "id": "cli.host.skill_lib.skill_unreadable",
+    "description": "cli.host.skill_lib.skill_unreadable",
+    "other": "les propositions de {{.Name}} sont illisibles"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_file",
+    "description": "cli.host.fault.skill_proposal_file",
+    "other": "la proposition {{.ID}} de {{.Name}} n'a pas le fichier {{.File}}"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_unknown",
+    "description": "cli.host.fault.skill_proposal_unknown",
+    "other": "aucune proposition {{.ID}} sur {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_closed",
+    "description": "cli.host.fault.skill_proposal_closed",
+    "other": "la proposition {{.ID}} sur {{.Name}} n'est plus ouverte"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_limit",
+    "description": "cli.host.fault.skill_proposal_limit",
+    "other": "trop de propositions ouvertes sur cette skill"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_number",
+    "description": "cli.host.fault.skill_proposal_number",
+    "other": "{{.Name}} n'est pas un numéro de proposition"
+  },
+  {
+    "id": "cli.host.fault.skill_accepted_open",
+    "description": "cli.host.fault.skill_accepted_open",
+    "other": "la version {{.Version}} de {{.Name}} est active, la proposition {{.ID}} reste ouverte : `skill refuse {{.Name}} {{.ID}}` la clôt"
+  },
+  {
+    "id": "cli.host.fault.skill_storage",
+    "description": "Message of a system error on the skill library, whose cause goes to the log only",
+    "other": "la bibliothèque de skills n'a pas pu être lue ou écrite ; la cause est dans le journal du daemon"
+  },
+  {
+    "id": "cli.host.fault.skill_note_too_long",
+    "description": "cli.host.fault.skill_note_too_long",
+    "other": "une note ou une raison tient en {{.Limit}} octets au plus"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_id_missing",
+    "description": "cli.host.fault.skill_proposal_id_missing",
+    "other": "nommez la proposition par son numéro, après la skill"
   },
   {
     "id": "cli.org.owns_skills",

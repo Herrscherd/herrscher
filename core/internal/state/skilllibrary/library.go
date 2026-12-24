@@ -130,6 +130,9 @@ func (l *Library) Create(ctx context.Context, spec Spec, author Author, content 
 	if err := author.check(); err != nil {
 		return Skill{}, nil, err
 	}
+	if err := checkNote(note); err != nil {
+		return Skill{}, nil, err
+	}
 	var out outcome
 	if err := l.mutate(ctx, l.createChange(ctx, spec, author, content, note, permit, &out)); err != nil {
 		return Skill{}, nil, err
@@ -176,6 +179,9 @@ func (l *Library) AddVersion(ctx context.Context, name string, expected int, aut
 		return Skill{}, nil, err
 	}
 	if err := author.check(); err != nil {
+		return Skill{}, nil, err
+	}
+	if err := checkNote(note); err != nil {
 		return Skill{}, nil, err
 	}
 	var out outcome
@@ -225,6 +231,9 @@ func (l *Library) Revert(ctx context.Context, name string, version, expected int
 		return Skill{}, nil, err
 	}
 	if err := author.check(); err != nil {
+		return Skill{}, nil, err
+	}
+	if err := checkNote(note); err != nil {
 		return Skill{}, nil, err
 	}
 	var out outcome

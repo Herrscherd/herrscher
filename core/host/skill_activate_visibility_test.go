@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
 func skillTestActivateLeaf(t *testing.T, st *state.State) contracts.Command {
@@ -83,21 +85,28 @@ func TestSkillActivateOffOfASkillThatBecameInvisibleStillSucceeds(t *testing.T) 
 }
 
 func TestSkillActivateOfAnUnreadableRecordAnswersTheMemberAsUnknownAndTheOperatorWithItsCause(t *testing.T) {
-	st := authzState(t, nil, map[string]string{skillTestAlice: "owner"})
-	h := skillTestHub(t, st, skillTestActivateLeaf(t, st))
-	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "broken", "--body="+skillTestBody("broken", "x"))
-	skillTestCorruptRecord(t, st, "broken")
+	for name, damage := range map[string]func(*testing.T, *state.State, string){
+		"malformed record":                   skillTestCorruptRecord,
+		"record that the system cannot read": skillTestReplaceRecordByDirectory,
+	} {
+		t.Run(name, func(t *testing.T) {
+			st := authzState(t, nil, map[string]string{skillTestAlice: "owner"})
+			h := skillTestHub(t, st, skillTestActivateLeaf(t, st))
+			skillTestMustRun(t, h, skillTestAlice, "skill", "create", "broken", "--body="+skillTestBody("broken", "x"))
+			damage(t, st, "broken")
 
-	member := skillActivateAs(t, h, skillTestAlice, "broken", "--default")
-	unknown := skillActivateAs(t, h, skillTestAlice, "ghost", "--default")
-	if member == nil || unknown == nil || strings.ReplaceAll(member.Error(), "broken", "ghost") != unknown.Error() {
-		t.Fatalf("member activate of an unreadable skill = %v, of an unknown one = %v: they must answer alike", member, unknown)
-	}
-	operator := skillActivateAs(t, h, authz.LocalPrincipal, "broken", "--default")
-	if operator == nil || operator.Error() == unknown.Error() {
-		t.Fatalf("operator activate of an unreadable skill = %v, want its cause and not the unknown-skill answer", operator)
-	}
-	if st.SkillDefaultUseHas("broken") {
-		t.Fatal("an unreadable skill was written to the default set")
+			member := skillActivateAs(t, h, skillTestAlice, "broken", "--default")
+			unknown := skillActivateAs(t, h, skillTestAlice, "ghost", "--default")
+			if member == nil || unknown == nil || strings.ReplaceAll(member.Error(), "broken", "ghost") != unknown.Error() {
+				t.Fatalf("member activate of an unreadable skill = %v, of an unknown one = %v: they must answer alike", member, unknown)
+			}
+			operator := skillActivateAs(t, h, authz.LocalPrincipal, "broken", "--default")
+			if !errors.As(operator, new(*skilllibrary.CorruptError)) {
+				t.Fatalf("operator activate of an unreadable skill = %v, want its cause", operator)
+			}
+			if st.SkillDefaultUseHas("broken") {
+				t.Fatal("an unreadable skill was written to the default set")
+			}
+		})
 	}
 }

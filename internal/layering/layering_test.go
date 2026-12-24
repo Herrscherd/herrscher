@@ -21,7 +21,6 @@ const (
 	moduleFile     = "go.mod"
 	goFileSuffix   = ".go"
 	testFileSuffix = "_test.go"
-	testPackageEnd = "test"
 )
 
 type dependency struct {
@@ -45,13 +44,8 @@ func TestEveryPackageImportsOnlyWhatItsLayerAllows(t *testing.T) {
 
 func TestEveryPackageIsPlacedOnce(t *testing.T) {
 	seen := make(map[string]int)
-	for _, packages := range layers() {
-		for _, name := range packages {
-			seen[name]++
-		}
-	}
-	for _, packages := range contexts() {
-		for _, name := range packages {
+	for _, row := range table() {
+		for _, name := range row.packages {
 			seen[name]++
 		}
 	}
@@ -97,9 +91,11 @@ func TestAFaultIsReportedForEachBrokenRule(t *testing.T) {
 }
 
 func TestAnUnplacedPackageIsRefused(t *testing.T) {
-	found := faults(nil, map[string][]string{"core/newcomer": nil}, nil)
-	if want := []string{"core/newcomer has no layer: place it in table_test.go"}; !slices.Equal(found, want) {
-		t.Errorf("faults = %q, want %q", found, want)
+	for _, name := range []string{"core/newcomer", "core/newcomertest"} {
+		found := faults(nil, map[string][]string{name: nil}, nil)
+		if want := []string{name + " has no layer: place it in table_test.go"}; !slices.Equal(found, want) {
+			t.Errorf("faults = %q, want %q", found, want)
+		}
 	}
 }
 
@@ -182,39 +178,26 @@ func source(imports ...string) *fstest.MapFile {
 
 func placements() map[string]placement {
 	placed := make(map[string]placement)
-	for level, packages := range layers() {
-		for _, name := range packages {
-			placed[name] = placement{layer: level}
-		}
-	}
-	for context, packages := range contexts() {
-		for _, name := range packages {
-			placed[name] = placement{layer: domain, context: context}
+	for _, row := range table() {
+		for _, name := range row.packages {
+			placed[name] = row.placement
 		}
 	}
 	return placed
-}
-
-func placementOf(placed map[string]placement, name string) (placement, bool) {
-	if strings.HasSuffix(name, testPackageEnd) {
-		return placement{layer: tooling}, true
-	}
-	found, ok := placed[name]
-	return found, ok
 }
 
 func faults(placed map[string]placement, imports map[string][]string, exempted map[dependency]string) []string {
 	var found []string
 	used := make(map[dependency]bool)
 	for _, from := range slices.Sorted(maps.Keys(imports)) {
-		importer, ok := placementOf(placed, from)
+		importer, ok := placed[from]
 		if !ok {
 			found = append(found, from+" has no layer: place it in table_test.go")
 			continue
 		}
 		for _, to := range imports[from] {
 			broken := dependency{from: from, to: to}
-			imported, ok := placementOf(placed, to)
+			imported, ok := placed[to]
 			if !ok {
 				found = append(found, fmt.Sprintf("%s: %s has no layer", broken, to))
 				continue

@@ -59,9 +59,14 @@ func (p placement) mayImport(imported placement) bool {
 	return false
 }
 
-func layers() map[layer][]string {
-	return map[layer][]string{
-		common: {
+type shelf struct {
+	placement placement
+	packages  []string
+}
+
+func table() []shelf {
+	return []shelf{
+		{placement{layer: common}, []string{
 			"core/cli",
 			"core/clitext",
 			"core/compactwire",
@@ -102,50 +107,29 @@ func layers() map[layer][]string {
 			"internal/jsonl",
 			"internal/localname",
 			"platformtext",
-		},
-		storage: {
-			"core/internal/state",
-			"core/internal/state/skilllibrary",
-		},
-		assembly: {
-			"core/host",
-		},
-		edge: {
-			".",
-			"manage",
-		},
-		tooling: {
-			"core/backendfixture",
-			"core/internal/keyguard",
-			"internal/testsupport/vaultstate",
-		},
-	}
-}
-
-func contexts() map[string][]string {
-	return map[string][]string{
-		"access":     {"core/internal/approval"},
-		"agent":      {"core/internal/agent", "core/skills"},
-		"connection": {"core/accounts", "core/connectors", "core/internal/connlog", "core/keyproxy"},
-		"daemon":     {"core/health", "core/internal/health", "core/otelexport", "core/service"},
-		"device":     {"core/discovery", "core/internal/devices", "core/internal/tailscale"},
-		"forge": {
+		}},
+		{placement{layer: domain, context: "access"}, []string{"core/internal/approval"}},
+		{placement{layer: domain, context: "agent"}, []string{"core/internal/agent", "core/skills"}},
+		{placement{layer: domain, context: "connection"}, []string{"core/accounts", "core/connectors", "core/internal/connlog", "core/keyproxy"}},
+		{placement{layer: domain, context: "daemon"}, []string{"core/health", "core/internal/health", "core/otelexport", "core/service"}},
+		{placement{layer: domain, context: "device"}, []string{"core/discovery", "core/internal/devices", "core/internal/tailscale"}},
+		{placement{layer: domain, context: "forge"}, []string{
 			"core/internal/ciloop",
 			"core/internal/forge",
 			"core/internal/issuetrigger",
 			"core/internal/issuewebhook",
 			"core/internal/prwatch",
 			"core/internal/reviewloop",
-		},
-		"mcp": {
+		}},
+		{placement{layer: domain, context: "mcp"}, []string{
 			"core/internal/mcpauth",
 			"core/internal/mcpregistry",
 			"core/internal/mcprelay",
 			"core/internal/mcpweight",
 			"core/selftools",
-		},
-		"memory": {"core/scope"},
-		"session": {
+		}},
+		{placement{layer: domain, context: "memory"}, []string{"core/scope"}},
+		{placement{layer: domain, context: "session"}, []string{
 			"core/bridge",
 			"core/internal/checkpoint",
 			"core/internal/control",
@@ -158,8 +142,33 @@ func contexts() map[string][]string {
 			"core/internal/supervisor",
 			"core/internal/transcripts",
 			"core/sessionturns",
-		},
-		"usage":    {"core/usage"},
-		"worktree": {"core/internal/sessiondiff", "core/internal/worktree"},
+		}},
+		{placement{layer: domain, context: "usage"}, []string{"core/usage"}},
+		{placement{layer: domain, context: "worktree"}, []string{"core/internal/sessiondiff", "core/internal/worktree"}},
+		{placement{layer: storage}, []string{
+			"core/internal/state",
+			"core/internal/state/skilllibrary",
+		}},
+		{placement{layer: assembly}, []string{
+			"core/host",
+		}},
+		{placement{layer: edge}, []string{
+			".",
+			"manage",
+		}},
+		{placement{layer: tooling}, []string{
+			"core/backendfixture",
+			"core/connectors/connectorstest",
+			"core/gitenv/gitenvtest",
+			"core/internal/keyguard",
+			"core/internal/schematest",
+			"core/internal/testsupport/budgettest",
+			"core/internal/testsupport/gitspytest",
+			"core/internal/testsupport/statesavestest",
+			"core/internal/testsupport/stagingtest",
+			"core/internal/tlspolicy/tlspolicytest",
+			"core/termpaint/termpainttest",
+			"internal/testsupport/vaultstate",
+		}},
 	}
 }

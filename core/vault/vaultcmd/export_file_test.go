@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -53,7 +52,7 @@ func inProcessForward(t *testing.T) func(context.Context, []string) (string, boo
 }
 
 func runExportVerb(ctx context.Context, recipient string) (string, error) {
-	node, err := Family(keeperIn(i18n.English), Console{In: strings.NewReader(""), Prompt: io.Discard})
+	node, err := Family(needsReading(""))
 	if err != nil {
 		return "", err
 	}
@@ -310,7 +309,7 @@ func TestDaemonRefusesExportOutWithoutWritingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(t.TempDir(), "backup.age")
-	node, err := Family(keeperIn(i18n.English), Console{In: strings.NewReader(""), Prompt: io.Discard})
+	node, err := Family(needsReading(""))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -225,7 +225,7 @@ func TestDeclaredConnectionKeyCallsBelongToTheDeclaredConnection(t *testing.T) {
 	fx.declareWithToken(t, declared)
 	root, _ := profileRoot(t)
 	proxy := relayTestProxy(t, newJournalSpy())
-	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: state.LocalPersonID, Connection: declared}
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: state.LocalPersonID, Connection: declared, holder: fx.standing()}
 
 	if _, _, err := sessionEnv(WithLocalOperator(t.Context()), clitext.NewMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
 		t.Fatalf("sessionEnv: %v", err)

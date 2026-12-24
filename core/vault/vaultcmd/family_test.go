@@ -25,12 +25,20 @@ import (
 const verbSentinel = "sk-verb-sentinel-9d2b6f11-never-print"
 
 func keeperIn(lang i18n.Language) Keeper {
-	return Keeper{Messages: clitext.NewMessages(), Language: func() i18n.Language { return lang }}
+	return Keeper{Messages: clitext.NewMessages(), Language: lang}
+}
+
+func needsReading(stdin string) Needs {
+	return Needs{
+		Messages: clitext.NewMessages(),
+		Language: func() i18n.Language { return i18n.English },
+		Console:  Console{In: strings.NewReader(stdin), Prompt: io.Discard},
+	}
 }
 
 func vaultRegistry(t *testing.T, stdin string) *cli.Registry {
 	t.Helper()
-	node, err := Family(keeperIn(i18n.English), Console{In: strings.NewReader(stdin), Prompt: io.Discard})
+	node, err := Family(needsReading(stdin))
 	if err != nil {
 		t.Fatal(err)
 	}

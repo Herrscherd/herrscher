@@ -333,7 +333,7 @@ func TestApproveModeHooksTheSessionItSets(t *testing.T) {
 		hooked = append(hooked, session+" "+sessionMode(st, session))
 		return " (ungated)"
 	}
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, nil, nil, nil, hook); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, nil, nil, accessOver(t, st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), hook); err != nil {
 		t.Fatal(err)
 	}
 	out, err := dispatchText(t.Context(), reg, []string{"approve", "mode", "s1", "strict"})

@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
@@ -61,7 +62,7 @@ func uiFamilyNode(reg *cli.Registry, plugins func() []contracts.Plugin, hostedCo
 	}
 	apps := newUIApps(filepath.Join(stateDir, uiAppsDir), store, plugins, verbs)
 	userServed := func(ctx context.Context) []uiServed {
-		if principalOf(ctx).Session != "" {
+		if authz.PrincipalFrom(ctx).Session != "" {
 			return nil
 		}
 		return apps.served(ctx, log)
@@ -328,7 +329,7 @@ type uiProfileRead struct {
 }
 
 func newUIProfiles(dir string, store *state.State) *uiProfiles {
-	logCleanup(sweepDirStaging(dir, uiProfileSuffix))
+	obs.LogCleanup(sweepDirStaging(dir, uiProfileSuffix))
 	return &uiProfiles{dir: dir, store: store}
 }
 
@@ -433,7 +434,7 @@ func checkUIRevision(path string, input contracts.Input) error {
 }
 
 func (p *uiProfiles) pathOf(ctx context.Context) (string, error) {
-	person := uiPersonOf(p.store, principalOf(ctx))
+	person := uiPersonOf(p.store, authz.PrincipalFrom(ctx))
 	if person == "" {
 		return "", errUIProfileNoPerson
 	}

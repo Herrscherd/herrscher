@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func tempRepo(t *testing.T) string {
@@ -48,10 +49,10 @@ func captureStdout(t *testing.T, f func() error) string {
 	os.Stdout = w
 	ferr := f()
 	os.Stdout = old
-	logCleanup(w.Close())
+	obs.LogCleanup(w.Close())
 	var buf bytes.Buffer
 	_, readErr := buf.ReadFrom(r)
-	logCleanup(readErr)
+	obs.LogCleanup(readErr)
 	if ferr != nil {
 		t.Fatalf("run: %v (printed %q)", ferr, buf.String())
 	}
@@ -141,8 +142,8 @@ func TestWorktreeVerbMaterializesFromStdin(t *testing.T) {
 	}
 	go func() {
 		_, copyErr := io.Copy(w, payload)
-		logCleanup(copyErr)
-		logCleanup(w.Close())
+		obs.LogCleanup(copyErr)
+		obs.LogCleanup(w.Close())
 	}()
 	old := os.Stdin
 	os.Stdin = r

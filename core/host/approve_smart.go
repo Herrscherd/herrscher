@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -62,7 +63,7 @@ func registryRiskJudge(cliMessages *clitext.Messages) riskJudge {
 		if err != nil {
 			return 0, err
 		}
-		defer func() { logCleanup(backend.Close()) }()
+		defer func() { obs.LogCleanup(backend.Close()) }()
 		answer, err := backend.Respond(ctx, contracts.Prompt{Content: riskPrompt(req)}, nil)
 		if err != nil {
 			return 0, err

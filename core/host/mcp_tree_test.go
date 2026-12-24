@@ -98,7 +98,7 @@ func TestNoSessionChangesTheMCPRegistryNorAsksTheOperatorForIt(t *testing.T) {
 	h := mcpSessionsHub(t)
 	for _, session := range []string{"revue", "lead"} {
 		for _, args := range append(mcpOwnerWrites(), mcpHeaderFor(session)) {
-			if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), session), h, args); !typed || kind != authz.RefusalNeverForSession {
+			if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), h, args); !typed || kind != authz.RefusalNeverForSession {
 				t.Fatalf("session %q running %v: refusal = %v, want never-for-session", session, args[:2], kind)
 			}
 			request := authz.RequestOf(h.reg.Index().Verb(args[:2]))
@@ -115,7 +115,7 @@ func TestNoSessionChangesTheMCPRegistryNorAsksTheOperatorForIt(t *testing.T) {
 func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *testing.T) {
 	h := mcpSessionsHub(t)
 	for _, args := range mcpOperatorLeaves() {
-		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {
+		if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, args); !typed || kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)
 		}
 		request := authz.RequestOf(h.reg.Index().Verb(args[:2]))
@@ -123,7 +123,7 @@ func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *t
 		if !authz.Escalable(request, authz.Agent()) {
 			t.Fatalf("a session's %v is not put to the operator", args[:2])
 		}
-		admitted, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), args)
+		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}

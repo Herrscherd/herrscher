@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/health"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type singleConnListener struct {
@@ -32,8 +33,8 @@ func TestHealthServerDropsAClientThatStallsItsHeaders(t *testing.T) {
 		conns := make(chan net.Conn, 1)
 		conns <- server
 		close(conns)
-		go func() { logCleanup(srv.Serve(singleConnListener{conns: conns})) }()
-		defer func() { logCleanup(client.Close()) }()
+		go func() { obs.LogCleanup(srv.Serve(singleConnListener{conns: conns})) }()
+		defer func() { obs.LogCleanup(client.Close()) }()
 
 		if _, err := client.Write([]byte("GET /health HTTP/1.1\r\nHost: herrscher\r\n")); err != nil {
 			t.Fatal(err)

@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -34,7 +35,7 @@ var (
 func mcpHeaderRun(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) cli.Runner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		session := strings.TrimSpace(input.Get(paramSession))
-		if !sessions.tokenMatches(session, callerTokenFrom(ctx)) {
+		if !sessions.tokenMatches(session, authz.CallerToken(ctx)) {
 			return contracts.Result{}, nameRefusal(messages, errMCPHeaderUnauthenticated, msgMcpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session)
 		}
 		renew := strings.TrimSpace(input.Get(paramRenew)) == renewRequested
@@ -105,7 +106,7 @@ func FetchMCPHeaders(ctx context.Context, layout RuntimeLayout, owner *Messages,
 	if renew {
 		argv = append(argv, cli.FlagArg(paramRenew, renewRequested)...)
 	}
-	answer, handled, err := dispatchToOperatorDaemon(withCallerToken(ctx, os.Getenv(TokenVar)), owner.owner, layout, target, argv)
+	answer, handled, err := dispatchToOperatorDaemon(authz.WithCallerToken(ctx, os.Getenv(TokenVar)), owner.owner, layout, target, argv)
 	switch {
 	case !handled:
 		return nil, errMCPHeaderNoDaemon

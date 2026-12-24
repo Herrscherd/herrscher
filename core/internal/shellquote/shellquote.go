@@ -3,9 +3,19 @@ package shellquote
 
 import "strings"
 
+const plainChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/:=+-"
+
 // Quote returns s between single quotes, so a POSIX shell reads it as one word with nothing expanded.
 func Quote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// Word returns s as it is when a POSIX shell already reads it as one literal word, and quoted otherwise.
+func Word(s string) string {
+	if strings.Trim(s, plainChars) != "" {
+		return Quote(s)
+	}
+	return s
 }
 
 // Join quotes each word of argv and joins them with spaces, so a POSIX shell reads back the same argv.

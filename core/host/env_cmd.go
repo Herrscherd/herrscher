@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -200,7 +201,7 @@ func checkEnvFileValue(key, value string) error {
 }
 
 func refuseSecretFromSession(ctx context.Context, key string) error {
-	if principalOf(ctx).Session != "" && vault.IsSecretEnv(key) {
+	if authz.PrincipalFrom(ctx).Session != "" && vault.IsSecretEnv(key) {
 		return errSecretSession
 	}
 	return nil
@@ -357,14 +358,14 @@ func envRequestRun(cliMessages *clitext.Messages, lang languageSource, notices *
 		if err := checkEnvKey(key); err != nil {
 			return contracts.Result{}, err
 		}
-		session := principalOf(ctx).Session
+		session := authz.PrincipalFrom(ctx).Session
 		if session == "" {
 			return contracts.Result{}, errEnvRequestOutside
 		}
 		if !notices.send(session, contracts.Notice{Code: contracts.CodeDaemonEnvRequested, Args: []contracts.Arg{contracts.Text(keyParam, key), contracts.Text(reasonParam, strings.TrimSpace(input.Get(paramReason)))}}) {
 			return contracts.Result{}, errEnvRequestUnheard
 		}
-		return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostEnvRequested, clitext.Params{clitext.ParamKey: key})), nil
+		return contracts.DataResult(cliMessages.For(lang()).Text(clitext.HostEnvRequested, clitext.Params{clitext.ParamKey: key})), nil
 	}
 }
 
@@ -498,7 +499,7 @@ func editEnv(cliMessages *clitext.Messages, lang languageSource, path, key strin
 	if writeErr := doc.write(path); writeErr != nil {
 		return "", writeErr
 	}
-	return replyText(cliMessages, lang()).Text(done, clitext.Params{clitext.ParamKey: key, clitext.ParamPath: path}), nil
+	return cliMessages.For(lang()).Text(done, clitext.Params{clitext.ParamKey: key, clitext.ParamPath: path}), nil
 }
 
 func daemonEnvFile() string {

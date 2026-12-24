@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -184,7 +185,7 @@ func (t *approvalTable) denialText(cause denial, request string) string {
 }
 
 func (t *approvalTable) warnf(format string, args ...any) {
-	logWriteFailure(fmt.Fprintf(t.warn, format, args...))
+	obs.LogWriteFailure(fmt.Fprintf(t.warn, format, args...))
 }
 
 func (t *approvalTable) rated(ctx context.Context, sessions *sessionTable, session string, req approval.Request, fallback approval.Decision) approval.Decision {

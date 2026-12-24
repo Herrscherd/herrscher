@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestMarshalSessionEvent(t *testing.T) {
@@ -48,7 +49,7 @@ func TestEventSocketPublishReachesSubscriber(t *testing.T) {
 		es := newEventSocket()
 		defer es.closeAll()
 		server, client := net.Pipe()
-		defer closeRead(client)
+		defer obs.CloseRead(client)
 		es.add(server)
 
 		es.Publish("sess-1", contracts.Event{T: eventwire.EventChunk, Text: "hello"})

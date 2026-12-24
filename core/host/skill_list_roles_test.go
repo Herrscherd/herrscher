@@ -25,7 +25,7 @@ func TestTheSkillListIsAdmittedToEveryHumanRoleAndRefusedWithoutOne(t *testing.T
 				roles = map[string]string{"chat:1": c.role}
 			}
 			h := skillApproveHub(t, authzState(t, nil, roles))
-			ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:1"})
+			ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
 			_, err := h.authorize(ctx, []string{"skill", "list"})
 			if got := err == nil; got != c.admitted {
 				t.Fatalf("skill list for %s: admitted = %v (err %v), want %v", c.name, got, err, c.admitted)

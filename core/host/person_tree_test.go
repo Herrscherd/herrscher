@@ -56,7 +56,7 @@ func TestNeitherASessionNorAStewardRunsAPersonLeafOrPutsItToTheOperator(t *testi
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, productionRegistry(t))
 	for _, session := range []string{"revue", "lead"} {
-		ctx := withSessionPrincipal(context.Background(), session)
+		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
 		for _, args := range personLeaves() {
 			if kind, typed := hubRefusal(ctx, h, args); !typed || kind != authz.RefusalNeverForSession {
 				t.Fatalf("session %s running %v: refusal = %v, want never-for-session", session, args[:2], kind)
@@ -120,7 +120,7 @@ func TestTheHostRefusesToStartWhenAMountedLeafDeclaresAnUnknownRoleRefusal(t *te
 	if len(failures) > 0 {
 		t.Fatal(errors.Join(failures...))
 	}
-	if err := mountNative(reg, node); err != nil {
+	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
 	if _, refused := errors.AsType[*unknownRoleRefusalError](checkRoleRefusals(reg)); !refused {

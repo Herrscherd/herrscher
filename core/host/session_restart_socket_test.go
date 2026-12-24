@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -34,5 +35,5 @@ func TestRestartOnTheSameNameReclaimsTheCommandSocket(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the restarted command socket disappeared when the released one finished: %v", err)
 	}
-	logCleanup(probe.Close())
+	obs.LogCleanup(probe.Close())
 }

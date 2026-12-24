@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -512,7 +513,7 @@ func TestSessionRevertReplacesTheFileByRenameNotInPlace(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { logCleanup(reader.Close()) })
+		t.Cleanup(func() { obs.LogCleanup(reader.Close()) })
 	}
 
 	if _, revertErr := runSessionRevert(t, alphaGitState(t, state.Session{Dir: work}), revertTracked, hash); revertErr != nil {
@@ -665,7 +666,7 @@ func TestRevertTempDiscardKeepsAKeptCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { logCleanup(root.Close()) }()
+	defer func() { obs.LogCleanup(root.Close()) }()
 	folder, err := root.Stat(".")
 	if err != nil {
 		t.Fatal(err)

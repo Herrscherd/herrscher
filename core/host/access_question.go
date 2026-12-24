@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -437,7 +438,7 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 	if err != nil {
 		return "", err
 	}
-	person, err := requiredPersonOf(store, principalOf(ctx))
+	person, err := requiredPersonOf(store, authz.PrincipalFrom(ctx))
 	if err != nil {
 		return "", err
 	}
@@ -447,7 +448,7 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 		return "", state.ErrConnectionNotMember
 	}
 	if right.Holds || right.Shared {
-		return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessHeld, params), nil
+		return cliMessages.For(lang).Text(clitext.HostConnectionAccessHeld, params), nil
 	}
 	if store.AccessDenied(connID, person, sessions.accessNow()) {
 		return "", errAccessDenied
@@ -455,7 +456,7 @@ func requestConnection(ctx context.Context, messages *hostMessages, cliMessages 
 	if err := sessions.askAccess(ctx, store, connID, person, level, state.ShareOriginChat); err != nil && !errors.Is(err, errAccessAsked) {
 		return "", err
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostConnectionAccessAsked, params), nil
+	return cliMessages.For(lang).Text(clitext.HostConnectionAccessAsked, params), nil
 }
 
 func requestLevelOf(cliMessages *clitext.Messages, input contracts.Input) (contracts.Level, error) {

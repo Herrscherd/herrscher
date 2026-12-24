@@ -12,6 +12,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
@@ -208,7 +209,7 @@ func (r *memoryRecalls) lockFile(ctx context.Context) (func(), error) {
 	}
 	return func() {
 		release()
-		logCleanup(root.Close())
+		obs.LogCleanup(root.Close())
 	}, nil
 }
 

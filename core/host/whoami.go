@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/identity"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -30,7 +31,7 @@ func WhoamiOut(ctx context.Context, messages *clitext.Messages, lang i18n.Langua
 
 func whoamiLocal(ctx context.Context, messages *clitext.Messages, lang i18n.Language) contracts.Result {
 	cwd, cwdErr := os.Getwd()
-	logCleanup(cwdErr)
+	obs.LogCleanup(cwdErr)
 	who := identity.FromDir(ctx, cwd, forgeport.IdentityKey())
 	return cli.Rendered(who, func(*clitext.Messages, i18n.Language) (string, error) {
 		return whoamiReport(messages, lang, who), nil
@@ -80,9 +81,9 @@ type whoamiDaemonView struct {
 
 func whoamiDaemonOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State) (contracts.Result, error) {
 	cwd, cwdErr := os.Getwd()
-	logCleanup(cwdErr)
+	obs.LogCleanup(cwdErr)
 	who := identity.FromDir(ctx, cwd, forgeport.IdentityKey())
-	principal := principalOf(ctx)
+	principal := authz.PrincipalFrom(ctx)
 	holder, err := heldBy(principal, store)
 	if err != nil {
 		return contracts.Result{}, err

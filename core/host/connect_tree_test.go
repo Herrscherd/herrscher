@@ -35,10 +35,10 @@ func TestAnUnlinkedIdentityIsRefusedConnectStatus(t *testing.T) {
 
 func TestASessionAndAStewardRunConnectStatusDirectly(t *testing.T) {
 	h, _ := sessionAndSteward(t)
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), connectStatusPath()); err != nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), connectStatusPath()); err != nil {
 		t.Fatalf("a session was refused connect status through the hub: %v", err)
 	}
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), connectStatusPath()); err != nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), connectStatusPath()); err != nil {
 		t.Fatalf("a steward was refused connect status through the hub: %v", err)
 	}
 }

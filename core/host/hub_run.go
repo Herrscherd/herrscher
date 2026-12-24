@@ -229,7 +229,7 @@ func serveHub(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	options.announcer = dnssd
 
 	self, execErr := os.Executable()
-	logCleanup(execErr)
+	obs.LogCleanup(execErr)
 	startRemotePluginHosts(ctx, self, options.RemoteCategories, base)
 	partDir := filepath.Dir(options.StatePath)
 	sup := newHubSupervisor(ctx, self, options.Runtime, messages.sshVersion, base, monitor, partDir, options.StatePath)

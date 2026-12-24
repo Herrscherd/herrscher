@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
@@ -39,7 +40,7 @@ func lockConnectionIDs(ctx context.Context, statePath string) (func(), error) {
 	}
 	return func() {
 		release()
-		logCleanup(root.Close())
+		obs.LogCleanup(root.Close())
 	}, nil
 }
 
@@ -55,7 +56,7 @@ func openLockFile(path string) (*os.File, error) {
 		return nil, err
 	}
 	file, err := filelock.OpenIn(root, name)
-	logCleanup(root.Close())
+	obs.LogCleanup(root.Close())
 	return file, err
 }
 
@@ -124,18 +125,18 @@ func takeLock(messages *hostMessages, path string) (func(), error) {
 	}
 	locked, err := filelock.TryLock(lockFile)
 	if err != nil {
-		closeRead(lockFile)
+		obs.CloseRead(lockFile)
 		return nil, wrapHost(messages, err, msgLockState, nil)
 	}
 	if !locked {
 		holder := readHolder(lockFile)
-		closeRead(lockFile)
+		obs.CloseRead(lockFile)
 		return nil, &lockTakenError{Holder: holder}
 	}
 	if err := lockFile.Truncate(0); err == nil {
-		logWriteFailure(lockFile.WriteAt([]byte(strconv.Itoa(os.Getpid())), 0))
+		obs.LogWriteFailure(lockFile.WriteAt([]byte(strconv.Itoa(os.Getpid())), 0))
 	}
-	return func() { closeRead(lockFile) }, nil
+	return func() { obs.CloseRead(lockFile) }, nil
 }
 
 func readHolder(f *os.File) string {
@@ -149,7 +150,7 @@ func readHolder(f *os.File) string {
 func readPID(file *os.File) int {
 	buf := make([]byte, pidReadBytes)
 	count, readErr := file.ReadAt(buf, 0)
-	logCleanup(readErr)
+	obs.LogCleanup(readErr)
 	pid, err := strconv.Atoi(strings.TrimSpace(string(buf[:count])))
 	if err != nil || pid <= 0 {
 		return 0

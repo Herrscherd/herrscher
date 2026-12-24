@@ -494,7 +494,7 @@ func revocationFailureReplies(instance string) []string {
 	params := clitext.Params{clitext.ParamInstance: instance}
 	var texts []string
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		texts = append(texts, replyText(messages, lang).Text(clitext.HostFaultConnectorRevocationUnconfirmed, params))
+		texts = append(texts, messages.For(lang).Text(clitext.HostFaultConnectorRevocationUnconfirmed, params))
 	}
 	return texts
 }
@@ -505,7 +505,7 @@ func removalReplies(t *testing.T, instance string) ([]string, []string) {
 	params := clitext.Params{clitext.ParamInstance: instance}
 	var plain, unconfirmed []string
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		text := replyText(messages, lang)
+		text := messages.For(lang)
 		plain = append(plain, text.Text(clitext.HostConnectorRemoved, params))
 		unconfirmed = append(unconfirmed, text.Text(clitext.HostConnectorRemovedUnconfirmed, params))
 	}

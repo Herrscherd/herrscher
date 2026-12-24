@@ -16,6 +16,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
@@ -36,9 +37,9 @@ func sendCommand(t *testing.T, path string, req cmdRequest) cmdResponse {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	defer closeRead(c)
+	defer obs.CloseRead(c)
 	b, marshalErr := json.Marshal(req)
-	logCleanup(marshalErr)
+	obs.LogCleanup(marshalErr)
 	if _, writeErr := c.Write(append(b, '\n')); writeErr != nil {
 		t.Fatalf("write: %v", writeErr)
 	}
@@ -99,12 +100,12 @@ func TestCommandSocketRejectsMalformed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	defer closeRead(c)
+	defer obs.CloseRead(c)
 	if _, err := c.Write([]byte("not json\n")); err != nil {
 		t.Fatalf("write: %v", err)
 	}
 	line, readErr := bufio.NewReader(c).ReadBytes('\n')
-	logCleanup(readErr)
+	obs.LogCleanup(readErr)
 	var resp cmdResponse
 	if err := json.Unmarshal(line, &resp); err != nil {
 		t.Fatalf("unmarshal %q: %v", line, err)
@@ -142,8 +143,8 @@ func TestCommandSocketAnswersSilentConnectionWithMalformedRequestThenCloses(t *t
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	defer closeRead(c)
-	logCleanup(c.SetReadDeadline(time.Now().Add(2 * time.Second)))
+	defer obs.CloseRead(c)
+	obs.LogCleanup(c.SetReadDeadline(time.Now().Add(2 * time.Second)))
 	line, err := bufio.NewReader(c).ReadBytes('\n')
 	if err != nil {
 		t.Fatalf("read the answer to a silent connection: %v", err)
@@ -200,8 +201,8 @@ func TestALongSessionNameStillGetsASocketThatBinds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen %q: %v", p, err)
 	}
-	logCleanup(ln.Close())
-	logCleanup(os.Remove(p))
+	obs.LogCleanup(ln.Close())
+	obs.LogCleanup(os.Remove(p))
 	other := SessionCommandSocketPathIn(layout, strings.Repeat("a", 16), long[:63]+"c")
 	if p == other {
 		t.Fatalf("two long names share %q", p)

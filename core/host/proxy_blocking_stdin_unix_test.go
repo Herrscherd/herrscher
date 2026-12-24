@@ -10,13 +10,15 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestProxyReturnsWhenTheDaemonClosesWhileStdinBlocks(t *testing.T) {
 	layout := testRuntime(t)
 	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), func(conn net.Conn) {
 		_, writeErr := io.WriteString(conn, `{"session":"a","seq":1}`+"\n")
-		logCleanup(writeErr)
+		obs.LogCleanup(writeErr)
 	})
 	stdin := blockingStdin(t)
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
@@ -44,8 +46,8 @@ func blockingStdin(t *testing.T) *os.File {
 	reader := os.NewFile(uintptr(fds[0]), "proxy-stdin")
 	writer := os.NewFile(uintptr(fds[1]), "proxy-stdin-writer")
 	t.Cleanup(func() {
-		logCleanup(writer.Close())
-		logCleanup(reader.Close())
+		obs.LogCleanup(writer.Close())
+		obs.LogCleanup(reader.Close())
 	})
 	return reader
 }

@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -241,7 +242,7 @@ func (w *skillWatch) run(ctx context.Context) {
 		slog.Warn("skill watch not started, no memory plugin", "err", err)
 		return
 	}
-	defer func() { logCleanup(mem.Close()) }()
+	defer func() { obs.LogCleanup(mem.Close()) }()
 	w.watch(ctx, mem)
 }
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -51,7 +52,7 @@ func createOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext
 	if err := store.CreateOrg(name, person); err != nil {
 		return "", orgStoreError(messages, err, name, person)
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostOrgCreated, clitext.Params{clitext.ParamName: name}), nil
+	return cliMessages.For(lang).Text(clitext.HostOrgCreated, clitext.Params{clitext.ParamName: name}), nil
 }
 
 func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (string, error) {
@@ -79,7 +80,7 @@ func inviteToOrg(ctx context.Context, messages *hostMessages, cliMessages *clite
 	if err := store.IssueInvite(name, role, person, state.InviteDigest(token), expires, now); err != nil {
 		return "", orgStoreError(messages, err, name, person)
 	}
-	reply := replyText(cliMessages, lang)
+	reply := cliMessages.For(lang)
 	return reply.Text(clitext.HostOrgInvited, clitext.Params{
 		clitext.ParamName:    name,
 		clitext.ParamRole:    string(role),
@@ -101,7 +102,7 @@ func joinOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.M
 	if err != nil {
 		return "", orgStoreError(messages, err, "", person)
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostOrgJoined, clitext.Params{clitext.ParamName: org.Name, clitext.ParamRole: string(role)}), nil
+	return cliMessages.For(lang).Text(clitext.HostOrgJoined, clitext.Params{clitext.ParamName: org.Name, clitext.ParamRole: string(role)}), nil
 }
 
 func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, input contracts.Input) (contracts.Result, error) {
@@ -120,7 +121,7 @@ func listOrgMembers(ctx context.Context, messages *hostMessages, cliMessages *cl
 	return cli.Rendered(org.Members, func(*clitext.Messages, i18n.Language) (string, error) {
 		rows := make([]string, 0, len(org.Members))
 		for _, member := range org.Members {
-			rows = append(rows, replyText(cliMessages, lang).Text(clitext.HostOrgMemberRow, clitext.Params{clitext.ParamPerson: member.Person, clitext.ParamRole: string(member.Role)}))
+			rows = append(rows, cliMessages.For(lang).Text(clitext.HostOrgMemberRow, clitext.Params{clitext.ParamPerson: member.Person, clitext.ParamRole: string(member.Role)}))
 		}
 		return strings.Join(rows, "\n"), nil
 	}), nil
@@ -139,7 +140,7 @@ func leaveOrg(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 		return "", orgStoreError(messages, err, name, person)
 	}
 	revokeOrgLeases(relay, store, name, person)
-	return replyText(cliMessages, lang).Text(clitext.HostOrgLeft, clitext.Params{clitext.ParamName: name}), nil
+	return cliMessages.For(lang).Text(clitext.HostOrgLeft, clitext.Params{clitext.ParamName: name}), nil
 }
 
 func removeOrgMember(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, relay *relayHub, input contracts.Input) (string, error) {
@@ -162,7 +163,7 @@ func removeOrgMember(ctx context.Context, messages *hostMessages, cliMessages *c
 		return "", orgStoreError(messages, removeErr, name, member)
 	}
 	revokeOrgLeases(relay, store, name, member)
-	return replyText(cliMessages, lang).Text(clitext.HostOrgMemberRemoved, clitext.Params{clitext.ParamName: name, clitext.ParamPerson: member}), nil
+	return cliMessages.For(lang).Text(clitext.HostOrgMemberRemoved, clitext.Params{clitext.ParamName: name, clitext.ParamPerson: member}), nil
 }
 
 func orgMemberOperand(input contracts.Input) (string, error) {
@@ -179,14 +180,14 @@ func revokeOrgLeases(relay *relayHub, store *state.State, org, person string) {
 }
 
 func requireMove(ctx context.Context, store *state.State, connID string) error {
-	owner, err := isOwner(principalOf(ctx), store)
+	owner, err := isOwner(authz.PrincipalFrom(ctx), store)
 	if err != nil {
 		return err
 	}
 	if owner {
 		return nil
 	}
-	person := personOf(store, principalOf(ctx))
+	person := personOf(store, authz.PrincipalFrom(ctx))
 	if person == "" || !store.RightOn(connID, person).Manages {
 		return errConnectionMoveRight
 	}
@@ -219,7 +220,7 @@ func moveConnection(ctx context.Context, messages *hostMessages, cliMessages *cl
 		return "", connectionStoreError(messages, err, connID)
 	}
 	relay.revokeConnection(connID)
-	return replyText(cliMessages, lang).Text(clitext.HostConnectionMoved, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: state.OrgOwner(org)}), nil
+	return cliMessages.For(lang).Text(clitext.HostConnectionMoved, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: state.OrgOwner(org)}), nil
 }
 
 func orgTargetOf(messages *hostMessages, raw string) (string, error) {
@@ -231,7 +232,7 @@ func orgTargetOf(messages *hostMessages, raw string) (string, error) {
 }
 
 func actingPerson(ctx context.Context, messages *hostMessages, store *state.State) (string, error) {
-	person, err := requiredPersonOf(store, principalOf(ctx))
+	person, err := requiredPersonOf(store, authz.PrincipalFrom(ctx))
 	if err != nil {
 		return "", wrapHost(messages, state.ErrOrgNotMember, msgOrgNoPerson, nil)
 	}

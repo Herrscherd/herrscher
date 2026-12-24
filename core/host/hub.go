@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -371,7 +372,7 @@ func (h *hub) refusedTakenName(ctx context.Context, err error) error {
 		return err
 	}
 	owner := h.st.PersonOfSession(taken.Name)
-	if owner != "" && owner == personOf(h.st, principalOf(ctx)) {
+	if owner != "" && owner == personOf(h.st, authz.PrincipalFrom(ctx)) {
 		return err
 	}
 	return h.chatRefusal(ctx, taken.Name, msgAccessRefusalNameTaken, err)

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -41,7 +42,7 @@ func TestPairingRefusesADaemonWhoseAuthorityIsNotPinned(t *testing.T) {
 	addr := fakeDaemon(t, impostor, func(conn *tls.Conn) {
 		n, copyErr := io.Copy(io.Discard, conn)
 		received <- n
-		logCleanup(copyErr)
+		obs.LogCleanup(copyErr)
 	})
 	_, err := PairDevice(rig.t.Context(), addr, parsed, rig.pin(), newDeviceKey(t))
 	if !errors.Is(err, devices.ErrAuthorityPinMismatch) {
@@ -133,7 +134,7 @@ func bindableIPv4Of(ctx context.Context, iface net.Interface) string {
 		if listenErr != nil {
 			continue
 		}
-		logCleanup(probe.Close())
+		obs.LogCleanup(probe.Close())
 		return host
 	}
 	return ""
@@ -175,7 +176,7 @@ func TestTheListenerRefusesAConnectionBeyondThePreAuthCap(t *testing.T) {
 	held := make([]net.Conn, 0, maxPreAuthConns)
 	t.Cleanup(func() {
 		for _, conn := range held {
-			closeRead(conn)
+			obs.CloseRead(conn)
 		}
 	})
 	for range maxPreAuthConns {
@@ -189,7 +190,7 @@ func TestTheListenerRefusesAConnectionBeyondThePreAuthCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(extra)
+	defer obs.CloseRead(extra)
 	if err := extra.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +211,7 @@ func TestAPartialCommandLineDoesNotStopTheListener(t *testing.T) {
 	if _, err := conn.Write([]byte(`{"channel":"comm`)); err != nil {
 		t.Fatal(err)
 	}
-	closeRead(conn)
+	obs.CloseRead(conn)
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
 		t.Fatalf("the listener stopped after a cut line: %v", *resp.Err)
 	}
@@ -223,7 +224,7 @@ func TestARevokedDeviceIsCutWhileItsCommandConnectionIsOpen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DialDevice command: %v", err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	rig.revoke(rig.deviceID())
 	if err := conn.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
 		t.Fatal(err)
@@ -238,7 +239,7 @@ func TestARevokedDeviceIsCutWhileItsCommandConnectionIsOpen(t *testing.T) {
 func TestAnOversizedHelloIsRefused(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	conn := dialDaemon(t, rig.addr, rig.listener.authority.ClientPool())
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	if err := conn.SetDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +263,7 @@ const (
 func TestAMuteClientIsCutAfterTheWireTimeout(t *testing.T) {
 	rig := newDeviceRigAt(t, "127.0.0.1:0", time.Now, muteClientWireTimeout)
 	conn := dialDaemon(t, rig.addr, rig.listener.authority.ClientPool())
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	if err := conn.SetReadDeadline(time.Now().Add(muteClientReplyWait)); err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +281,7 @@ func TestTLS12IsRefused(t *testing.T) {
 	config := &tls.Config{RootCAs: rig.listener.authority.ClientPool(), MaxVersion: tls.VersionTLS12}
 	conn, err := (&tls.Dialer{Config: config}).DialContext(t.Context(), "tcp", rig.addr)
 	if err == nil {
-		closeRead(conn)
+		obs.CloseRead(conn)
 		t.Fatal("a TLS 1.2 client was accepted")
 	}
 }
@@ -292,7 +293,7 @@ func TestARevokedDeviceEventSubscriberIsReleased(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DialDevice events: %v", err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 1 })
 	rig.revoke(rig.deviceID())
 	waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 0 })
@@ -308,7 +309,7 @@ func TestAHungUpDeviceChannelReleasesItsGoroutines(t *testing.T) {
 			t.Fatalf("DialDevice events: %v", err)
 		}
 		waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 1 })
-		closeRead(conn)
+		obs.CloseRead(conn)
 		waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 0 })
 	}
 	waitForDevice(t, func() bool { return runtime.NumGoroutine() <= baseline })
@@ -323,7 +324,7 @@ func TestACommandClientThatHangsUpReleasesItsGoroutines(t *testing.T) {
 		if err != nil {
 			t.Fatalf("DialDevice command: %v", err)
 		}
-		closeRead(conn)
+		obs.CloseRead(conn)
 	}
 	waitForDevice(t, func() bool { return runtime.NumGoroutine() <= baseline })
 }
@@ -392,7 +393,7 @@ func fakeDaemon(t *testing.T, certificate tls.Certificate, answer func(*tls.Conn
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { closeRead(listener) })
+	t.Cleanup(func() { obs.CloseRead(listener) })
 	go func() {
 		for {
 			raw, err := listener.Accept()
@@ -402,10 +403,10 @@ func fakeDaemon(t *testing.T, certificate tls.Certificate, answer func(*tls.Conn
 			go func() {
 				conn, isTLS := raw.(*tls.Conn)
 				if !isTLS {
-					closeRead(raw)
+					obs.CloseRead(raw)
 					return
 				}
-				defer closeRead(conn)
+				defer obs.CloseRead(conn)
 				if err := conn.SetDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
 					return
 				}

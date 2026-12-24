@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -44,7 +45,7 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	instance := input.Get(worktreeParamInstance)
 	if namespacedWorktreeSub(sub) && !instanceid.Validate(instance) {
-		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instance)})
+		text := cliMessages.Line(clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instance)})
 		return &worktreeInstanceError{text: text}
 	}
 	return runWorktreeSub(ctx, cliMessages, hostMessages, sub, input)
@@ -113,7 +114,7 @@ func worktreeLeaf(sub string, declaration worktreeDeclaration) (contracts.LeafNo
 	if err != nil {
 		return contracts.LeafNode{}, err
 	}
-	node := contracts.Leaf(name, contracts.EffectAdmin, parseOnlyRun).Role(contracts.RoleOperator)
+	node := contracts.Leaf(name, contracts.EffectAdmin, cli.ParseOnly).Role(contracts.RoleOperator)
 	for _, param := range declaration.values {
 		node = node.ValueParam(param, "", false)
 	}
@@ -132,7 +133,7 @@ func parseWorktree(messages *clitext.Messages, sub string, args []string) (contr
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	return parseFamilyLeaf(messages, nsWorktree, sub, node, cli.BareSwitches(args, declaration.flags...))
+	return cli.ParseLeaf(messages, nsWorktree, sub, node, cli.BareSwitches(args, declaration.flags...))
 }
 
 func runWorktreeSub(ctx context.Context, cliMessages *clitext.Messages, hostMessages *Messages, sub string, input contracts.Input) error {
@@ -218,6 +219,6 @@ func emitJSON(v any) error {
 	if err != nil {
 		return err
 	}
-	logWriteFailure(fmt.Fprintln(os.Stdout, string(payload)))
+	obs.LogWriteFailure(fmt.Fprintln(os.Stdout, string(payload)))
 	return nil
 }

@@ -45,7 +45,7 @@ func mountRoleFamily(reg *cli.Registry, family roleFamily) error {
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func (f roleFamily) node() (contracts.FamilyNode, error) {
@@ -91,15 +91,15 @@ type roleAssignmentTable map[string]state.RoleAssignment
 func (t roleAssignmentTable) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	var body strings.Builder
 	writeRoleAssignments(cliMessages, lang, &body, t)
-	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: clitext.Choices(displayNames(authz.GrantableRoles()))}) + "\n")
-	_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleAgentNote, nil))
+	_, _ = body.WriteString(cliMessages.For(lang).Text(clitext.HostRoleGrantable, clitext.Params{clitext.ParamRoles: clitext.Choices(displayNames(authz.GrantableRoles()))}) + "\n")
+	_, _ = body.WriteString(cliMessages.For(lang).Text(clitext.HostRoleAgentNote, nil))
 	return body.String(), nil
 }
 
 func writeRoleAssignments(cliMessages *clitext.Messages, lang i18n.Language, body *strings.Builder, assignments map[string]state.RoleAssignment) {
 	if len(assignments) == 0 {
-		_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleNone, nil) + "\n")
-		_, _ = body.WriteString(replyText(cliMessages, lang).Text(clitext.HostRoleFirstGrant, nil) + "\n\n")
+		_, _ = body.WriteString(cliMessages.For(lang).Text(clitext.HostRoleNone, nil) + "\n")
+		_, _ = body.WriteString(cliMessages.For(lang).Text(clitext.HostRoleFirstGrant, nil) + "\n\n")
 		return
 	}
 	for _, principal := range sortedPrincipals(assignments) {
@@ -127,9 +127,9 @@ func grantRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.S
 	if _, err := store.SetRole(principal, role, strings.TrimSpace(input.Get(paramRoleLabel))); err != nil {
 		return "", err
 	}
-	out := replyText(cliMessages, lang).Text(clitext.HostRoleGranted, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: role})
+	out := cliMessages.For(lang).Text(clitext.HostRoleGranted, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: role})
 	if firstHuman {
-		out += "\n" + replyText(cliMessages, lang).Text(clitext.HostRoleFirstGrant, nil)
+		out += "\n" + cliMessages.For(lang).Text(clitext.HostRoleFirstGrant, nil)
 	}
 	return out, nil
 }
@@ -169,9 +169,9 @@ func revokeRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.
 		return "", err
 	}
 	if !isSessionPrincipal(principal) && !authz.HoldsHumanAssignment(assignments) {
-		return replyText(cliMessages, lang).Text(clitext.HostRoleRevokedLast, clitext.Params{clitext.ParamPrincipal: principal}), nil
+		return cliMessages.For(lang).Text(clitext.HostRoleRevokedLast, clitext.Params{clitext.ParamPrincipal: principal}), nil
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostRoleRevoked, clitext.Params{clitext.ParamPrincipal: principal}), nil
+	return cliMessages.For(lang).Text(clitext.HostRoleRevoked, clitext.Params{clitext.ParamPrincipal: principal}), nil
 }
 
 func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, index cli.CommandIndex, writes pluginWrites, in contracts.Input) (string, error) {
@@ -183,11 +183,11 @@ func showRole(cliMessages *clitext.Messages, lang i18n.Language, store *state.St
 	if err != nil {
 		return "", err
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: holder.String()}) + "\n" + describeScope(cliMessages, lang, authz.Describe(holder, pluginVerbs(index, writes))), nil
+	return cliMessages.For(lang).Text(clitext.HostRoleHolds, clitext.Params{clitext.ParamPrincipal: principal, clitext.ParamRole: holder.String()}) + "\n" + describeScope(cliMessages, lang, authz.Describe(holder, pluginVerbs(index, writes))), nil
 }
 
 func describeScope(cliMessages *clitext.Messages, lang i18n.Language, scope authz.Scope) string {
-	translator := replyText(cliMessages, lang)
+	translator := cliMessages.For(lang)
 	if !scope.Defined {
 		return translator.Text(clitext.HostRoleUndefined, nil)
 	}

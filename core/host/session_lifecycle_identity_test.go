@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -106,7 +107,7 @@ func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("replacement control listener is not reachable: %v", err)
 	}
-	logCleanup(conn.Close())
+	obs.LogCleanup(conn.Close())
 }
 
 func awaitRegisteredIncarnation(t *testing.T, sessionTab *sessionTable, name, incarnation string) {
@@ -151,7 +152,7 @@ func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the session socket closed with the creating context: %v", err)
 	}
-	logCleanup(conn.Close())
+	obs.LogCleanup(conn.Close())
 }
 
 func TestGoDeadWaitsForTheCommandSocketRelease(t *testing.T) {
@@ -268,7 +269,7 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the late teardown of the old session removed the replacement control socket: %v", err)
 	}
-	logCleanup(conn.Close())
+	obs.LogCleanup(conn.Close())
 }
 
 type releaseProbe struct {

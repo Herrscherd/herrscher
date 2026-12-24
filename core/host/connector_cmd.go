@@ -279,7 +279,7 @@ func (v *connectorVerbs) instanceOf(input contracts.Input) (string, error) {
 }
 
 func (v *connectorVerbs) caller(ctx context.Context) (connectors.Caller, error) {
-	return connectorCallerOf(v.store, principalOf(ctx))
+	return connectorCallerOf(v.store, authz.PrincipalFrom(ctx))
 }
 
 func connectorCallerOf(store *state.State, principal authz.Principal) (connectors.Caller, error) {
@@ -316,7 +316,7 @@ func isOperatorPrincipal(store *state.State, principal authz.Principal) (bool, e
 }
 
 func (v *connectorVerbs) localCaller(ctx context.Context) (connectors.Caller, error) {
-	principal := principalOf(ctx)
+	principal := authz.PrincipalFrom(ctx)
 	if principal.Session == "" && principal.ID != authz.LocalPrincipal {
 		return connectors.Caller{}, errConnectorLocalForbidden
 	}
@@ -332,11 +332,11 @@ func (v *connectorVerbs) text(ctx context.Context, key clitext.Key, params clite
 }
 
 func (v *connectorVerbs) textIn(lang i18n.Language, key clitext.Key, params clitext.Params) string {
-	return replyText(v.messages, lang).Text(key, params)
+	return v.messages.For(lang).Text(key, params)
 }
 
 func (v *connectorVerbs) pluginText(lang i18n.Language) func(key string, params map[string]any) string {
-	translator := replyText(v.messages, lang)
+	translator := v.messages.For(lang)
 	return func(key string, params map[string]any) string {
 		return translator.Text(clitext.ExternalKey(key), params)
 	}
@@ -524,7 +524,7 @@ func (v *connectorVerbs) logText(lang i18n.Language, log connectors.Log) string 
 	lines := make([]string, 0, len(log.Entries)+1)
 	for index := range log.Entries {
 		entry := &log.Entries[index]
-		line := journalLine(entry, replyText(v.messages, lang))
+		line := journalLine(entry, v.messages.For(lang))
 		if entry.Suppressed > 0 {
 			line += "  " + v.textIn(lang, clitext.HostConnectorLogSuppressed, clitext.Params{clitext.ParamCount: entry.Suppressed})
 		}

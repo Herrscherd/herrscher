@@ -49,7 +49,7 @@ func (f roleFamily) mapListRun(_ context.Context, _ contracts.Input) (contracts.
 
 func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
 	group, role := parseMapOperands(in)
-	text := replyText(cliMessages, lang)
+	text := cliMessages.For(lang)
 	if group == "" {
 		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapGroupMissing, nil)}
 	}
@@ -67,7 +67,7 @@ func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *st
 
 func removeRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
 	group, _ := parseMapOperands(in)
-	text := replyText(cliMessages, lang)
+	text := cliMessages.For(lang)
 	if group == "" {
 		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapGroupMissing, nil)}
 	}
@@ -85,7 +85,7 @@ type roleMappingTable map[string]string
 
 func (table roleMappingTable) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(table) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostRoleMapNone, nil), nil
+		return cliMessages.For(lang).Text(clitext.HostRoleMapNone, nil), nil
 	}
 	var body strings.Builder
 	for _, group := range sortedGroups(table) {

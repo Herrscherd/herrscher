@@ -102,7 +102,7 @@ func terminalOnlyText(cliMessages *clitext.Messages, lang i18n.Language, err err
 	if !found {
 		return "", false
 	}
-	return renderText(cliMessages, lang, clitext.HostFaultTerminalOnly, refusal.params()), true
+	return cliMessages.Line(lang, clitext.HostFaultTerminalOnly, refusal.params()), true
 }
 
 func terminalLeaf(runs TerminalRuns, path []string, effect contracts.Effect, failures *[]error) contracts.LeafNode {
@@ -162,7 +162,7 @@ func mountTerminalFamilies(reg *cli.Registry, runs TerminalRuns) error {
 	if err != nil {
 		return err
 	}
-	err = mountNative(reg, account, connectNode, proxyNode, setupNode, pluginNode)
+	err = reg.MountNative(account, connectNode, proxyNode, setupNode, pluginNode)
 	if err != nil {
 		return err
 	}

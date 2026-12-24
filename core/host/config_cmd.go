@@ -124,7 +124,7 @@ func editConfig(cliMessages *clitext.Messages, lang languageSource, path, rawKey
 	if err != nil {
 		return "", err
 	}
-	text := replyText(cliMessages, lang())
+	text := cliMessages.For(lang())
 	out := text.Text(done, clitext.Params{clitext.ParamKey: key, clitext.ParamPath: path})
 	if backup != "" {
 		out += "\n" + text.Text(clitext.HostConfigBackup, clitext.Params{clitext.ParamPath: backup})

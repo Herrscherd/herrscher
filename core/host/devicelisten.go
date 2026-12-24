@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
@@ -312,7 +313,7 @@ func serveDeviceListeners(ctx context.Context, listeners []*deviceListener, hubC
 
 func closeDeviceListeners(listeners []*deviceListener) {
 	for _, listener := range listeners {
-		closeRead(listener.listener)
+		obs.CloseRead(listener.listener)
 	}
 }
 
@@ -331,7 +332,7 @@ func (d *deviceListener) serve(ctx context.Context, hubCore *hub) <-chan struct{
 			}
 			release, admitted := d.slots.take()
 			if !admitted {
-				logCleanup(conn.Close())
+				obs.LogCleanup(conn.Close())
 				continue
 			}
 			conns.add(conn)
@@ -345,7 +346,7 @@ func (d *deviceListener) serve(ctx context.Context, hubCore *hub) <-chan struct{
 	}()
 	go func() {
 		<-ctx.Done()
-		closeRead(d.listener)
+		obs.CloseRead(d.listener)
 		<-accepting
 		conns.closeAll()
 		handlers.Wait()
@@ -355,7 +356,7 @@ func (d *deviceListener) serve(ctx context.Context, hubCore *hub) <-chan struct{
 }
 
 func (d *deviceListener) handle(ctx context.Context, raw net.Conn, release func()) {
-	defer closeRead(raw)
+	defer obs.CloseRead(raw)
 	defer release()
 	node, admitted := d.admitTailnet(ctx, raw)
 	if !admitted {
@@ -365,7 +366,7 @@ func (d *deviceListener) handle(ctx context.Context, raw net.Conn, release func(
 	if !isTLS {
 		return
 	}
-	logCleanup(conn.SetDeadline(time.Now().Add(d.wireTimeout)))
+	obs.LogCleanup(conn.SetDeadline(time.Now().Add(d.wireTimeout)))
 	if err := conn.HandshakeContext(ctx); err != nil {
 		slog.Debug("device handshake failed", "err", err)
 		return
@@ -376,7 +377,7 @@ func (d *deviceListener) handle(ctx context.Context, raw net.Conn, release func(
 		writeDeviceReply(conn, deviceReply{Reason: reasonMalformed})
 		return
 	}
-	logCleanup(conn.SetDeadline(time.Time{}))
+	obs.LogCleanup(conn.SetDeadline(time.Time{}))
 	peers := conn.ConnectionState().PeerCertificates
 	if len(peers) == 0 {
 		d.pair(ctx, conn, hello, node)
@@ -602,13 +603,13 @@ func (d *deviceListener) watchStatus(ctx context.Context, deviceID devices.Devic
 				return
 			case <-ticker.C:
 				if !d.activeDevice(deviceID, serial) {
-					closeRead(conn)
+					obs.CloseRead(conn)
 					return
 				}
 			case <-peerCheck:
 				if err := d.tailnet.verifyPeer(ctx, remote, node); err != nil {
 					slog.Info("tailnet connection closed", "err", err)
-					closeRead(conn)
+					obs.CloseRead(conn)
 					return
 				}
 			}

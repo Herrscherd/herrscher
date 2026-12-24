@@ -41,8 +41,8 @@ func (h *hub) mentionRouteOf(ctx context.Context, args []string) (mentionRoute, 
 }
 
 func (h *hub) routeMention(ctx context.Context, parent, text string, attached bool) (string, string, bool, error) {
-	principal := principalOf(ctx)
-	if principal.Session != "" || principal.ID == "" || strings.HasPrefix(principal.ID, unverifiedPrefix) || h.st == nil {
+	principal := authz.PrincipalFrom(ctx)
+	if principal.Session != "" || principal.ID == "" || principal.OnlyClaimed() || h.st == nil {
 		return "", "", false, nil
 	}
 	sessions := h.st.SnapshotSessions()
@@ -109,7 +109,7 @@ func (d *sessionDriver) relayMention(ctx context.Context, kind string, inbound c
 	if d.sessions == nil || d.sessions.routes == nil || kind == "" || inbound.AuthorID == "" {
 		return false
 	}
-	ctx = withIdentityPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
+	ctx = authz.WithPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
 	child, rest, routed, err := d.sessions.routes(ctx, d.name, inbound.Text, len(inbound.Attachments) > 0)
 	if err != nil {
 		d.fanOutHost(ctx, d.mentionStatus(err))

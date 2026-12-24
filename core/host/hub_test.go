@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -75,7 +76,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	defer close(release)
 	go func() {
 		_, dispatchErr := h.Dispatch(WithLocalOperator(ctx), []string{"plug", "read"})
-		logCleanup(dispatchErr)
+		obs.LogCleanup(dispatchErr)
 	}()
 	select {
 	case <-entered:

@@ -17,7 +17,7 @@ func authzRefusalText(cliMessages *clitext.Messages, lang i18n.Language, err err
 	if !known {
 		return "", false
 	}
-	return renderText(cliMessages, lang, key, params), true
+	return cliMessages.Line(lang, key, params), true
 }
 
 func refusalMessage(refusal authz.Refusal) (clitext.Key, clitext.Params, bool) {

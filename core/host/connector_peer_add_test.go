@@ -51,7 +51,7 @@ func peerAddVerbs(t *testing.T) (*connectorVerbs, context.Context) {
 		t.Fatal(err)
 	}
 	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, peerDeclaringConnector())
-	return verbs, context.WithValue(t.Context(), corePrincipalKey{}, authz.SessionPrincipal("worker"))
+	return verbs, authz.WithPrincipal(t.Context(), authz.SessionPrincipal("worker"))
 }
 
 func TestAddRefusesADeclaredPeerThatTheHostDoesNotHold(t *testing.T) {

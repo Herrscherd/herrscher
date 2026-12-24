@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -173,7 +174,7 @@ func rewindSession(ctx context.Context, messages *hostMessages, cliMessages *cli
 		}
 	}
 	params := clitext.Params{clitext.ParamName: sess.Name, clitext.ParamPosition: strconv.Itoa(position), clitext.ParamWhat: what}
-	return replyText(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang)).Text(clitext.HostCheckpointRewound, params), nil
+	return cliMessages.For(namedSessionLanguage(sessionStore, sess.Name, lang)).Text(clitext.HostCheckpointRewound, params), nil
 }
 
 func whatValues() []string {
@@ -213,7 +214,7 @@ func undoVerb(name func(string) contracts.Name, messages *hostMessages, cliMessa
 		if err := sessions.checkpoints.Undo(ctx, sess.Worktree, sess.Incarnation); err != nil {
 			return contracts.Result{}, err
 		}
-		return contracts.DataResult(replyText(cliMessages, namedSessionLanguage(sessionStore, sess.Name, lang())).Text(clitext.HostCheckpointUndone, clitext.Params{clitext.ParamName: sess.Name})), nil
+		return contracts.DataResult(cliMessages.For(namedSessionLanguage(sessionStore, sess.Name, lang())).Text(clitext.HostCheckpointUndone, clitext.Params{clitext.ParamName: sess.Name})), nil
 	}).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
@@ -319,7 +320,7 @@ func (h *hub) takeCheckpoint(ctx context.Context, sess state.Session, turnID, te
 
 func rollbackFork(ctx context.Context, host forkHost, name string) {
 	_, err := host.Close(context.WithoutCancel(ctx), name, true)
-	logCleanup(err)
+	obs.LogCleanup(err)
 }
 
 func conversationRestorable(entry checkpoint.Entry) bool {
@@ -467,7 +468,7 @@ func checkpointViews(ctx context.Context, checkpoints *checkpoint.Store, worktre
 
 func formatCheckpoints(cliMessages *clitext.Messages, lang i18n.Language, views []checkpointView) string {
 	if len(views) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostCheckpointNone, nil)
+		return cliMessages.For(lang).Text(clitext.HostCheckpointNone, nil)
 	}
 	var text strings.Builder
 	for _, view := range views {

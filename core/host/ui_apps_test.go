@@ -532,7 +532,7 @@ func TestUIAppsAreNotServedToSessions(t *testing.T) {
 	}
 	verbs := uiTestVerbs(t, stateDir, store, uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {}))
 	uiTestRun(uiAppCaller("alex"), t, verbs, "ui apps set", uiAppSetArgs(uiTestChessDocument(uiTestTextBlock)))
-	session := context.WithValue(context.Background(), corePrincipalKey{}, authz.SessionPrincipal("revue"))
+	session := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
 	if kinds := uiTestContributionKinds(t, uiTestRun(session, t, verbs, "ui contributions", nil)); slices.Contains(kinds, "chess") {
 		t.Fatalf("a session linked to alex is served %v, want the plugins only", kinds)
 	}

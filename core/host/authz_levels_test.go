@@ -51,7 +51,7 @@ func requireDecision(t *testing.T, reg *cli.Registry, argv []string, holder auth
 	t.Helper()
 	ctx, roles := contracts.WithPrincipal(context.Background(), "chat:1"), map[string]string{"chat:1": holder.String()}
 	if holder == authz.Agent() {
-		ctx, roles = withSessionPrincipal(context.Background(), "alpha"), nil
+		ctx, roles = authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha")), nil
 	}
 	st := authzState(t, []state.Session{{Name: "alpha"}}, roles)
 	_, err := authzHubOver(t, st, reg).authorize(ctx, argv)

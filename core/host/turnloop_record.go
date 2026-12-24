@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/timeline"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -45,7 +46,7 @@ func (d *sessionDriver) journal(authorID string) {
 		end := d.persists.begin()
 		defer end()
 		_, appendErr := state.AppendParticipant(d.noticeLog, d.participants, authorID)
-		logCleanup(appendErr)
+		obs.LogCleanup(appendErr)
 	}
 }
 

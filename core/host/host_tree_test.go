@@ -63,11 +63,11 @@ func hostSessionsHub(t *testing.T) *hub {
 
 func TestASessionListsTheHostsAndPutsEveryOtherHostLeafToTheOperator(t *testing.T) {
 	h := hostSessionsHub(t)
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), hostListArgs()); err != nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), hostListArgs()); err != nil {
 		t.Fatalf("a session was refused host list: %v", err)
 	}
 	for _, args := range hostOperatorLeaves() {
-		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {
+		if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, args); !typed || kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)
 		}
 		request := authz.RequestOf(h.reg.Index().Verb(args[:2]))
@@ -81,7 +81,7 @@ func TestASessionListsTheHostsAndPutsEveryOtherHostLeafToTheOperator(t *testing.
 func TestAStewardRunsEveryHostLeafAndOnlyItsChangesAreAnnounced(t *testing.T) {
 	h := hostSessionsHub(t)
 	for _, args := range append(hostOperatorLeaves(), hostListArgs()) {
-		admitted, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), args)
+		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}

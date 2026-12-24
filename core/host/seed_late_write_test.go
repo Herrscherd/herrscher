@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -27,7 +28,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 	gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-a"}, runtime)
 
 	driver.emitTap(contracts.Event{T: eventwire.EventReply})
-	logCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
+	obs.LogCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
 		t.Fatalf("while the seed runs the taps recorded %v, want %v", recorded, want)
@@ -35,7 +36,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 
 	gate.shut()
 	driver.emitTap(contracts.Event{T: eventwire.EventReply})
-	logCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
+	obs.LogCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
 		t.Fatalf("after the seed returned the taps recorded %v, want nothing more than %v", recorded, want)

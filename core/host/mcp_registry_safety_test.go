@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const (
@@ -271,14 +272,14 @@ func materializeStaged(t *testing.T, dst string) error {
 	}
 	go func() {
 		_, copyErr := io.Copy(w, payload)
-		logCleanup(copyErr)
-		logCleanup(w.Close())
+		obs.LogCleanup(copyErr)
+		obs.LogCleanup(w.Close())
 	}()
 	old := os.Stdin
 	os.Stdin = r
 	defer func() {
 		os.Stdin = old
-		logCleanup(r.Close())
+		obs.LogCleanup(r.Close())
 	}()
 	return RunWorktree(t.Context(), clitext.NewMessages(), NewMessages(), []string{"materialize", "--worktree", dst})
 }

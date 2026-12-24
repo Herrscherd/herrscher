@@ -63,7 +63,7 @@ func TestApproveDefaultsIsRefusedToEverySessionRoleThroughTheTree(t *testing.T) 
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
 	for _, session := range []string{"revue", "lead"} {
-		ctx := withSessionPrincipal(context.Background(), session)
+		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
 		kind, refused := hubRefusal(ctx, h, []string{nsApprove, "defaults"})
 		if !refused || kind != authz.RefusalNeverForSession {
 			t.Fatalf("session %q ran approve defaults or was refused as %v (typed %v), want never-for-session", session, kind, refused)

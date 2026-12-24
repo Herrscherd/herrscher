@@ -169,7 +169,7 @@ func listSessionAccounts(messages *hostMessages, cliMessages *clitext.Messages, 
 	if err != nil {
 		return "", err
 	}
-	text := replyText(cliMessages, lang)
+	text := cliMessages.For(lang)
 	lines := []string{sess.Vendor + ": " + text.Text(clitext.AccountNativeLabel, nil)}
 	for _, profile := range profiles {
 		if profile.Vendor != sess.Vendor {
@@ -280,7 +280,7 @@ func restartAccountBridge(ctx context.Context, name string) error {
 }
 
 func accountChangeNotice(cliMessages *clitext.Messages, lang i18n.Language, name, profile string, fresh bool) string {
-	text := replyText(cliMessages, lang)
+	text := cliMessages.For(lang)
 	var key clitext.Key = clitext.SessionAccountNotice
 	if fresh {
 		key = clitext.SessionAccountNoticeFresh

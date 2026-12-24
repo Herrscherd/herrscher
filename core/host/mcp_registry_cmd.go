@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -157,7 +158,7 @@ func toolNotExposed(server state.MCPServer, tool string) bool {
 }
 
 func (r mcpRegistry) text() *clitext.Translator {
-	return replyText(r.cliMessages, r.lang())
+	return r.cliMessages.For(r.lang())
 }
 
 func (r mcpRegistry) fail(cause error, key clitext.Key, params clitext.Params) error {
@@ -808,7 +809,7 @@ func (r mcpRegistry) readImport(from string) ([]byte, error) {
 	if err != nil {
 		return nil, r.fail(err, clitext.MCPErrImportRead, clitext.Params{clitext.ParamFrom: from})
 	}
-	defer closeRead(file)
+	defer obs.CloseRead(file)
 	return r.readOpenedImport(file, linked, from)
 }
 

@@ -31,14 +31,14 @@ func ParseService(messages *clitext.Messages, sub string, args []string) (contra
 	if err := errors.Join(failures...); err != nil {
 		return contracts.Input{}, err
 	}
-	return parseFamilyLeaf(messages, nsService, sub, leaf, args)
+	return cli.ParseLeaf(messages, nsService, sub, leaf, args)
 }
 
 func serviceLocalLeaf(sub string, failures *[]error) contracts.LeafNode {
 	if sub == serviceCmdUpdate {
-		return manager.ServiceUpdateLeaf(parseOnlyRun, failures).ValueParam(ServiceParamSource, clitext.ServiceFlagSource, false)
+		return manager.ServiceUpdateLeaf(cli.ParseOnly, failures).ValueParam(ServiceParamSource, clitext.ServiceFlagSource, false)
 	}
-	leaf := contracts.Leaf(cli.TreeName(sub, failures), contracts.EffectAdmin, parseOnlyRun).
+	leaf := contracts.Leaf(cli.TreeName(sub, failures), contracts.EffectAdmin, cli.ParseOnly).
 		ValueParam(ServiceParamHealthAddr, clitext.ServiceFlagHealthAddr, false).
 		ValueParam(ServiceParamEnvFile, clitext.ServiceFlagEnvFile, false)
 	if sub == serviceCmdInstall {

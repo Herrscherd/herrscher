@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -36,7 +37,7 @@ func mountMemoryFamily(reg *cli.Registry, messages *hostMessages, cliMessages *c
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func memoryFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (contracts.FamilyNode, error) {
@@ -112,13 +113,13 @@ func withFirstMemory(ctx context.Context, messages *hostMessages, run func(contr
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	defer closeRead(mem)
+	defer obs.CloseRead(mem)
 	return run(mem)
 }
 
 func memoryLocateRun(messages *hostMessages, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-		if err := requireSessionMemoryReader(store, principalOf(cmdCtx)); err != nil {
+		if err := requireSessionMemoryReader(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
 		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
@@ -152,7 +153,7 @@ func locateMemoryNode(ctx context.Context, mem contracts.Memory, input contracts
 
 func memoryForgetRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-		if err := requireSessionMemoryWriter(store, principalOf(cmdCtx)); err != nil {
+		if err := requireSessionMemoryWriter(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
 		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
@@ -174,12 +175,12 @@ func forgetMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 		logger.Error("memory forgotten but its recall count not cleared", "key", input.Get("key"), "err", err)
 		return "", errMemoryRecallsNotCleared
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostMemoryForgotten, clitext.Params{clitext.ParamKey: input.Get("key")}), nil
+	return cliMessages.For(lang).Text(clitext.HostMemoryForgotten, clitext.Params{clitext.ParamKey: input.Get("key")}), nil
 }
 
 func memoryRecordRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-		if err := requireSessionMemoryWriter(store, principalOf(cmdCtx)); err != nil {
+		if err := requireSessionMemoryWriter(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
 		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
@@ -224,19 +225,19 @@ func recordMemoryNode(ctx context.Context, cliMessages *clitext.Messages, lang i
 	if err := mem.Record(ctx, node); err != nil {
 		return "", err
 	}
-	return replyText(cliMessages, lang).Text(clitext.HostMemoryRecorded, clitext.Params{clitext.ParamKey: node.Key}), nil
+	return cliMessages.For(lang).Text(clitext.HostMemoryRecorded, clitext.Params{clitext.ParamKey: node.Key}), nil
 }
 
 func memoryUnlinkRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-		if err := requireSessionMemoryWriter(store, principalOf(cmdCtx)); err != nil {
+		if err := requireSessionMemoryWriter(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
 		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
 			if err := mem.Unlink(cmdCtx, input.Get("from"), input.Get("to")); err != nil {
 				return contracts.Result{}, err
 			}
-			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostMemoryUnlinked, clitext.Params{clitext.ParamFrom: input.Get("from"), clitext.ParamTo: input.Get("to")})), nil
+			return contracts.DataResult(cliMessages.For(lang()).Text(clitext.HostMemoryUnlinked, clitext.Params{clitext.ParamFrom: input.Get("from"), clitext.ParamTo: input.Get("to")})), nil
 		})
 	}
 }
@@ -495,11 +496,11 @@ func skillsText(cliMessages *clitext.Messages, lang i18n.Language, hits []contra
 		hits = hits[:limit]
 	}
 	if len(hits) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostMemorySkillsNone, nil)
+		return cliMessages.For(lang).Text(clitext.HostMemorySkillsNone, nil)
 	}
 	var body strings.Builder
 	for _, n := range hits {
-		fmt.Fprintf(&body, "%s\t%s\t%s\t%s\n", n.Key, skillStateOf(n), skillSharingOf(n.Meta[contracts.MetaApproved] != ""), replyText(cliMessages, lang).Text(clitext.HostMemorySkillLastUsed, clitext.Params{clitext.ParamWhen: lastSeenOf(n)}))
+		fmt.Fprintf(&body, "%s\t%s\t%s\t%s\n", n.Key, skillStateOf(n), skillSharingOf(n.Meta[contracts.MetaApproved] != ""), cliMessages.For(lang).Text(clitext.HostMemorySkillLastUsed, clitext.Params{clitext.ParamWhen: lastSeenOf(n)}))
 	}
 	return strings.TrimRight(body.String(), "\n")
 }
@@ -542,7 +543,7 @@ func lastSeenOf(n contracts.Node) string {
 
 func memorySearchRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-		if err := requireSessionMemoryReader(store, principalOf(cmdCtx)); err != nil {
+		if err := requireSessionMemoryReader(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
 		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
@@ -562,7 +563,7 @@ func searchMemory(ctx context.Context, cliMessages *clitext.Messages, lang i18n.
 		return "", err
 	}
 	if len(hits) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostMemorySearchNone, nil), nil
+		return cliMessages.For(lang).Text(clitext.HostMemorySearchNone, nil), nil
 	}
 	var body strings.Builder
 	for _, n := range hits {
@@ -596,7 +597,7 @@ type memoryRow struct {
 
 func memoryListRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) cli.Runner {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-		if err := requireSessionMemoryReader(store, principalOf(cmdCtx)); err != nil {
+		if err := requireSessionMemoryReader(store, authz.PrincipalFrom(cmdCtx)); err != nil {
 			return contracts.Result{}, err
 		}
 		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
@@ -656,7 +657,7 @@ func readRecallsForList(ledger string, cliMessages *clitext.Messages, lang i18n.
 		return stored, ""
 	}
 	slog.Default().Warn("memory recall ledger unreadable: memory list shows no recall counts", "path", ledger, "err", err)
-	return memoryRecallFile{}, replyText(cliMessages, lang).Text(clitext.HostFaultMemoryRecallsUnreadable, clitext.Params{clitext.ParamPath: ledger})
+	return memoryRecallFile{}, cliMessages.For(lang).Text(clitext.HostFaultMemoryRecallsUnreadable, clitext.Params{clitext.ParamPath: ledger})
 }
 
 func memoryRowOf(node contracts.Node, recalls *int, last string) (memoryRow, bool) {

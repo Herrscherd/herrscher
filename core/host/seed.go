@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -204,14 +205,14 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 }
 
 func closeWhenBridgeEnds(bridgeErr <-chan error, owned []io.Closer) {
-	logCleanup(<-bridgeErr)
+	obs.LogCleanup(<-bridgeErr)
 	closeAll(owned)
 }
 
 func closeAll(closers []io.Closer) {
 	for _, closer := range closers {
 		if closer != nil {
-			closeRead(closer)
+			obs.CloseRead(closer)
 		}
 	}
 }

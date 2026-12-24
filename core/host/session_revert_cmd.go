@@ -20,6 +20,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -146,7 +147,7 @@ func revertSessionFile(ctx context.Context, target sessionGitTarget, rawPath, ra
 	if err != nil {
 		return sessionRevertView{}, gitFailure(errSessionRevertFailed, err)
 	}
-	defer func() { logCleanup(root.Close()) }()
+	defer func() { obs.LogCleanup(root.Close()) }()
 	if err := requireFingerprint(ctx, target.dir, root, clean, fingerprint, seams); err != nil {
 		return sessionRevertView{}, err
 	}
@@ -182,7 +183,7 @@ func replaceWithStaged(ctx context.Context, repo string, root *os.Root, clean, f
 	if err != nil {
 		return revertEntryError(repo, clean, err)
 	}
-	defer func() { logCleanup(parent.Close()) }()
+	defer func() { obs.LogCleanup(parent.Close()) }()
 	folder, err := root.Stat(dir)
 	if err != nil {
 		return revertEntryError(repo, clean, err)
@@ -353,7 +354,7 @@ func hashRootEntry(ctx context.Context, repo string, root *os.Root, entry, clean
 	if err != nil {
 		return "", err
 	}
-	defer func() { logCleanup(file.Close()) }()
+	defer func() { obs.LogCleanup(file.Close()) }()
 	opened, err := file.Stat()
 	if err != nil {
 		return "", err

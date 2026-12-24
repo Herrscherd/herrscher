@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -137,7 +138,7 @@ func StateUnreadableText(cliMessages *clitext.Messages, lang i18n.Language, err 
 	if pathErr, isPath := errors.AsType[*fs.PathError](detail); isPath {
 		detail = pathErr.Err
 	}
-	return renderText(cliMessages, lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path}) + cliMessages.CauseDetail(i18n.Resolve(lang), detail)
+	return cliMessages.Line(lang, clitext.HealthStateUnreadable, clitext.Params{clitext.ParamPath: unreadable.path}) + cliMessages.CauseDetail(i18n.Resolve(lang), detail)
 }
 
 // DaemonDispatch runs one operator command inside the running daemon and returns
@@ -219,7 +220,7 @@ func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.
 		return nil, wrapHost(messages, errDaemonEventsUnreachable, msgDaemonEventsSocket, map[string]any{pathParam: path})
 	}
 	if err := sendCursor(conn, cursor); err != nil {
-		logCleanup(conn.Close())
+		obs.LogCleanup(conn.Close())
 		return nil, wrapHost(messages, errDaemonEventsUnreachable, msgDaemonEventsSocket, map[string]any{pathParam: path})
 	}
 	out := make(chan DaemonEvent, daemonEventBuffer)
@@ -227,7 +228,7 @@ func subscribeAt(ctx context.Context, messages *hostMessages, layout runtimedir.
 	go func() {
 		defer close(out)
 		defer stopClose()
-		defer closeRead(conn)
+		defer obs.CloseRead(conn)
 		scanner := bufio.NewScanner(conn)
 		scanner.Buffer(make([]byte, 0, daemonLineBufferInitial), daemonLineBufferMax)
 		for scanner.Scan() {
@@ -296,7 +297,7 @@ func ServingPID(statePath string) (int, bool) {
 	if err != nil {
 		return 0, false
 	}
-	defer closeRead(lockFile)
+	defer obs.CloseRead(lockFile)
 	locked, err := filelock.TryLock(lockFile)
 	if err != nil || locked {
 		return 0, false

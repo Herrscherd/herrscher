@@ -19,7 +19,7 @@ func mountConfigFamily(t *testing.T, reg *cli.Registry, configFile string) {
 	if err != nil {
 		t.Fatalf("the config family refused to build: %v", err)
 	}
-	if err := mountNative(reg, node); err != nil {
+	if err := reg.MountNative(node); err != nil {
 		t.Fatalf("the config family refused to mount: %v", err)
 	}
 }
@@ -75,7 +75,7 @@ func TestASessionAndAStewardReadConfigAndPutAnEditToTheOperator(t *testing.T) {
 		name   string
 		holder authz.Holder
 	}{{"revue", authz.Agent()}, {"lead", authz.Steward()}} {
-		ctx := withSessionPrincipal(context.Background(), session.name)
+		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name))
 		if _, err := h.authorize(ctx, configGet()); err != nil {
 			t.Fatalf("session %q was refused config get through the hub: %v", session.name, err)
 		}

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type failingDispatcher struct{}
@@ -23,7 +24,7 @@ func (failingDispatcher) Dispatch(context.Context, []string) (string, error) {
 func answerOverPipe(t *testing.T, request string) cmdResponse {
 	t.Helper()
 	client, server := net.Pipe()
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	go handleCommandConn(context.Background(), server, failingDispatcher{}, defaultCommandReadTimeout)
 	if _, err := client.Write([]byte(request + "\n")); err != nil {
 		t.Fatalf("write request: %v", err)
@@ -75,19 +76,19 @@ func daemonAnsweringOnce(t *testing.T, answer string) string {
 		t.Fatalf("listenCommandSocket: %v", err)
 	}
 	t.Cleanup(func() {
-		logCleanup(ln.Close())
-		logCleanup(os.Remove(path))
+		obs.LogCleanup(ln.Close())
+		obs.LogCleanup(os.Remove(path))
 	})
 	go func() {
 		conn, acceptErr := ln.Accept()
 		if acceptErr != nil {
 			return
 		}
-		defer func() { logCleanup(conn.Close()) }()
+		defer func() { obs.LogCleanup(conn.Close()) }()
 		if _, readErr := bufio.NewReader(conn).ReadBytes('\n'); readErr != nil {
 			return
 		}
-		logCleanup(writeLine(conn, answer))
+		obs.LogCleanup(writeLine(conn, answer))
 	}()
 	return path
 }

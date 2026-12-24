@@ -3,12 +3,13 @@ package host
 import (
 	"os"
 
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 func sweepTranscriptStaging(partDir string) {
-	logCleanup(sweepDirStaging(state.TranscriptsDir(partDir), state.TranscriptSuffix))
+	obs.LogCleanup(sweepDirStaging(state.TranscriptsDir(partDir), state.TranscriptSuffix))
 }
 
 func sweepDirStaging(dir, suffix string) error {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -51,12 +52,12 @@ func TestAClientWithoutAnInstanceIDDialsNoSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 	dialed := make(chan struct{}, 1)
 	go func() {
 		if conn, acceptErr := listener.Accept(); acceptErr == nil {
 			dialed <- struct{}{}
-			logCleanup(conn.Close())
+			obs.LogCleanup(conn.Close())
 		}
 	}()
 	_, handled, err := ForwardToDaemon(t.Context(), NewMessages(), layout, filepath.Join(t.TempDir(), "absent.json"), "", []string{"session", "list"})

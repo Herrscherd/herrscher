@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const renewalTestDay = 24 * time.Hour
@@ -245,7 +246,7 @@ func TestTheOldCertificateStopsAuthenticatingAndItsOpenConnectionIsClosed(t *tes
 	if err != nil {
 		t.Fatalf("DialDevice before the renewal: %v", err)
 	}
-	defer closeRead(open)
+	defer obs.CloseRead(open)
 	renewalNow(clock)
 
 	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); err != nil {
@@ -349,7 +350,7 @@ func TestTheReplacedCertificateStopsAuthenticatingWhenTheSameKeyRenews(t *testin
 	if err != nil {
 		t.Fatalf("DialDevice before the renewal: %v", err)
 	}
-	defer closeRead(open)
+	defer obs.CloseRead(open)
 	renewalNow(clock)
 	key, isECDSA := creds.Certificate.PrivateKey.(*ecdsa.PrivateKey)
 	if !isECDSA {

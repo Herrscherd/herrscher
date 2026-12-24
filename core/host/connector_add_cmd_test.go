@@ -25,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -177,7 +178,7 @@ func TestTheSignInLinkReachesTheGatewaysAndNeverTheAgent(t *testing.T) {
 func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	rig := newAddRig(t)
 	follower, daemonSide := net.Pipe()
-	t.Cleanup(func() { logCleanup(follower.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(follower.Close()) })
 	rig.eventSockets.add(daemonSide)
 	received := make(chan string, 64)
 	go func() {
@@ -206,7 +207,7 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the add reaches the events socket", func() bool {
 		return len(received) > 0
 	})
-	logCleanup(daemonSide.Close())
+	obs.LogCleanup(daemonSide.Close())
 	for _, line := range followedLines(received) {
 		var event wireEvent
 		if err := json.Unmarshal([]byte(line), &event); err != nil || event.Seq == 0 || strings.Contains(event.Text, connectorstest.Link) {

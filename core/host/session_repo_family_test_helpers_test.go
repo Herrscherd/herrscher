@@ -14,7 +14,7 @@ func mountTestLeaf(t *testing.T, reg *cli.Registry, leaf func(name func(string) 
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(name(nsSession), contracts.RoleOperator, leaf(name)).Stewards(contracts.SessionAll)
-	if err := errors.Join(append(failures, mountNative(reg, node))...); err != nil {
+	if err := errors.Join(append(failures, reg.MountNative(node))...); err != nil {
 		t.Fatal(err)
 	}
 }

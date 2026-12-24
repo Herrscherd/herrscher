@@ -171,7 +171,7 @@ func TestASessionCannotAnswerItsChildsQuestion(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Name: "helper", Person: state.LocalPersonID, Parent: "revue"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"session", "pick", "--name=helper", "--value=yes"}); err == nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"session", "pick", "--name=helper", "--value=yes"}); err == nil {
 		t.Fatal("a session answered its child's question")
 	}
 }

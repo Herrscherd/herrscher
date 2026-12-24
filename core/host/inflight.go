@@ -3,6 +3,8 @@ package host
 import (
 	"sync"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type inflight struct {
@@ -88,5 +90,5 @@ func (h *hub) warnCommandHandlerOverrun(budget time.Duration) {
 func (h *hub) warnOverrun(key messageKey, grace time.Duration) {
 	lang := h.textLanguage()()
 	params := map[string]any{graceParam: grace.String()}
-	logCleanup(h.sink.announce(h.messages.text(lang, key, params)))
+	obs.LogCleanup(h.sink.announce(h.messages.text(lang, key, params)))
 }

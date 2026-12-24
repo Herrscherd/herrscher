@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -166,7 +167,7 @@ func (h *hub) releaseLifecycle() {
 	budget, stop := writeBudget(h.warnBudget)
 	defer stop()
 	for _, await := range pending {
-		logCleanup(await(budget))
+		obs.LogCleanup(await(budget))
 	}
 }
 
@@ -208,7 +209,7 @@ func (h *hub) relaunchWhenSettled(ctx context.Context, name string, settled <-ch
 func (h *hub) relaunchSettled(ctx context.Context, name string) {
 	batch, err := h.relaunchLocked(ctx, name)
 	batch.await(h)
-	logCleanup(err)
+	obs.LogCleanup(err)
 }
 
 func (h *hub) relaunchLocked(ctx context.Context, name string) (retiredBatch, error) {
@@ -322,7 +323,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	commands, err := openSocket(sctx, h.messages, h.runtime, SessionCommandSocketPathIn(h.runtime, h.instanceID, sess.Name))
 	if err != nil {
 		cancel()
-		logCleanup(acc.Close())
+		obs.LogCleanup(acc.Close())
 		return wrapHost(h.messages, err, msgSessionGoLive, map[string]any{nameParam: sess.Name})
 	}
 	bound := boundGateways(h.gws, sess.BoundGateways())
@@ -466,7 +467,7 @@ func (h *hub) goDeadLocked(name string, window teardownWindow) []retirement {
 
 func (h *hub) haltBridge(name string) {
 	if h.stopBridge != nil {
-		logCleanup(h.stopBridge(name))
+		obs.LogCleanup(h.stopBridge(name))
 	}
 }
 
@@ -522,7 +523,7 @@ func (h *hub) withinGrace(name string, window teardownWindow, step func()) bool 
 
 func (h *hub) warnSessionOverrun(name string) {
 	text := h.messages.text(h.sessionLanguageSource(name)(), msgWarnSessionTeardownOverrun, h.overrunParams(name))
-	logCleanup(h.sink.announce(text))
+	obs.LogCleanup(h.sink.announce(text))
 }
 
 func (h *hub) overrunParams(name string) map[string]any {

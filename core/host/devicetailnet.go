@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
@@ -113,7 +114,7 @@ func (r *tailnetRoute) verifyPeer(ctx context.Context, remote net.Addr, node *de
 
 func closeListeners(listeners []net.Listener) {
 	for _, listener := range listeners {
-		logCleanup(listener.Close())
+		obs.LogCleanup(listener.Close())
 	}
 }
 
@@ -141,7 +142,7 @@ func (m *mergedListener) accept(listener net.Listener) {
 		select {
 		case m.accepted <- conn:
 		case <-m.done:
-			logCleanup(conn.Close())
+			obs.LogCleanup(conn.Close())
 			return
 		}
 	}

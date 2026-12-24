@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -341,13 +342,13 @@ func TestPickRegistryRoutesToLiveSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(acc)
+	defer obs.CloseRead(acc)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go RunSession(ctx, sessionTab, "pickreg", "", []contracts.GatewaySet{{Gateway: a, Reader: a}}, acc, "", nil, sessionSink{}, nil, io.Discard)
 
 	c := dialCtl(t, sock)
-	defer closeRead(c)
+	defer obs.CloseRead(c)
 	gotInput(t, c, "ping")
 	if !testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("pickreg", "1") {
 		t.Fatal("Pick must route to the session that is serving its control socket")
@@ -524,7 +525,7 @@ func TestRunSessionReconnectsAndResumes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("accept: %v", err)
 	}
-	defer closeRead(acc)
+	defer obs.CloseRead(acc)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -532,11 +533,11 @@ func TestRunSessionReconnectsAndResumes(t *testing.T) {
 
 	c1 := dialCtl(t, sock)
 	gotInput(t, c1, "q1")
-	closeRead(c1)
+	obs.CloseRead(c1)
 
 	a.feed("q2")
 	c2 := dialCtl(t, sock)
-	defer closeRead(c2)
+	defer obs.CloseRead(c2)
 	gotInput(t, c2, "q2")
 }
 
@@ -549,7 +550,7 @@ func TestRunSessionReconnectsAfterCompletedTurn(t *testing.T) {
 	if err != nil {
 		t.Fatalf("accept: %v", err)
 	}
-	defer closeRead(acc)
+	defer obs.CloseRead(acc)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -565,11 +566,11 @@ func TestRunSessionReconnectsAfterCompletedTurn(t *testing.T) {
 		defer a.mu.Unlock()
 		return len(a.posted) == 1 && a.posted[0] == "r1"
 	})
-	closeRead(c1)
+	obs.CloseRead(c1)
 
 	a.feed("q2")
 	c2 := dialCtl(t, sock)
-	defer closeRead(c2)
+	defer obs.CloseRead(c2)
 	gotInput(t, c2, "q2")
 }
 
@@ -588,7 +589,7 @@ func gotInput(t *testing.T, c *control.Conn, want string) {
 	t.Helper()
 	got := make(chan string, 1)
 	go func() {
-		logCleanup(c.Scan(func(e contracts.Event) error {
+		obs.LogCleanup(c.Scan(func(e contracts.Event) error {
 			if e.T == eventwire.EventInput {
 				got <- e.Text
 				return errStopScan

@@ -24,7 +24,7 @@ func TestAnUndeclaredOperationLogsOneLineWithoutItsName(t *testing.T) {
 	if err != nil || len(log.Entries) != 1 {
 		t.Fatalf("journal = %+v, %v, want one entry", log.Entries, err)
 	}
-	translator := replyText(clitext.NewMessages(), i18n.English)
+	translator := clitext.NewMessages().For(i18n.English)
 	line := journalLine(&log.Entries[0], translator)
 	if strings.Contains(line, "\n") || strings.Contains(line, "forged") {
 		t.Fatalf("line = %q, want one line without the undeclared name", line)

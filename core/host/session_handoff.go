@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -25,7 +26,6 @@ const (
 	paramChannel        = "channel-id"
 	paramParent         = "parent"
 	handoffBriefWait    = 10 * time.Minute
-	shellSafeChars      = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/:=+-"
 	handoffAgentPerHour = 3
 	handoffWindow       = time.Hour
 	handoffBriefTask    = "Write the handover brief of this conversation, for a session that does not have your history: " +
@@ -193,7 +193,7 @@ func sessionHandoffLeaf(name func(string) contracts.Name, deps handoffDeps) cont
 }
 
 func (d handoffDeps) run(ctx context.Context, input contracts.Input) (string, error) {
-	caller := principalOf(ctx)
+	caller := authz.PrincipalFrom(ctx)
 	byAgent := caller.Session != ""
 	source := strings.TrimSpace(input.Get(paramName))
 	if source == "" {
@@ -326,16 +326,9 @@ func retryFlag(key, value string) string {
 	tokens := cli.FlagArg(key, value)
 	quoted := make([]string, 0, len(tokens))
 	for _, token := range tokens {
-		quoted = append(quoted, shellQuote(token))
+		quoted = append(quoted, shellquote.Word(token))
 	}
 	return strings.Join(quoted, " ")
-}
-
-func shellQuote(value string) string {
-	if strings.Trim(value, shellSafeChars) == "" {
-		return value
-	}
-	return shellquote.Quote(value)
 }
 
 func (d handoffDeps) deliver(ctx context.Context, source, target, reply, brief, account string) (string, error) {
@@ -369,7 +362,7 @@ func (d handoffDeps) replyLang(source string) i18n.Language {
 }
 
 func handoffPointer(cliMessages *clitext.Messages, lang i18n.Language, source string) string {
-	text := replyText(cliMessages, lang)
+	text := cliMessages.For(lang)
 	where := text.Text(clitext.HostHandoffSession, nil)
 	if source != "" {
 		where = text.Text(clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: source})
@@ -382,7 +375,7 @@ func handoffMessage(source, brief string) string {
 }
 
 func handoffReport(cliMessages *clitext.Messages, lang i18n.Language, source, target, reply, brief, account string) string {
-	text := replyText(cliMessages, lang)
+	text := cliMessages.For(lang)
 	if account == "" {
 		account = text.Text(clitext.SessionAccountVendorDefault, nil)
 	}

@@ -31,7 +31,7 @@ func runWorktreeMove(ctx context.Context, cliMessages *clitext.Messages, message
 		return &worktreeFlagsError{Sub: worktreeSubMove}
 	}
 	if !instanceid.Validate(instance) {
-		text := renderText(cliMessages, clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instance)})
+		text := cliMessages.Line(clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instance)})
 		return &worktreeInstanceError{text: text}
 	}
 	if step != sessionmove.OpAccount && !worktree.OwnsSessionPath(repo, instance, worktreePath) {

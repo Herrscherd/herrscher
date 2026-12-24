@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher-contracts/echotest"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func privateSocketPath(t *testing.T) string {
@@ -141,7 +142,7 @@ func TestHookRefusesAnAnswerThatNamesAnotherRequest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	t.Cleanup(func() { closeRead(listener) })
+	t.Cleanup(func() { obs.CloseRead(listener) })
 	go answerWith(listener, fmt.Sprintf(`{"ID":"someone-else","Decision":"allow","protocol":%d}`, protocol.Version))
 	t.Setenv(approvalsock.EnvApprovalSocket, path)
 	var out, errOut bytes.Buffer
@@ -160,7 +161,7 @@ func TestHookRefusesAnAnswerOfAnotherProtocolVersion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	t.Cleanup(func() { closeRead(listener) })
+	t.Cleanup(func() { obs.CloseRead(listener) })
 	go answerWith(listener, fmt.Sprintf(`{"ID":"any","Decision":"allow","protocol":%d}`, protocol.Version+1))
 	t.Setenv(approvalsock.EnvApprovalSocket, path)
 	var out, errOut bytes.Buffer
@@ -179,7 +180,7 @@ func TestHookRefusesAnApprovalAnswerWithAnUnknownDecision(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	t.Cleanup(func() { closeRead(listener) })
+	t.Cleanup(func() { obs.CloseRead(listener) })
 	go answerRequestWith(listener, func(id string) string {
 		return `{"ID":"` + id + `","Decision":"maybe"}`
 	})
@@ -213,7 +214,7 @@ func TestHookRefusesAnApprovalCancelledBeforeTheSocketAnswers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	t.Cleanup(func() { closeRead(listener) })
+	t.Cleanup(func() { obs.CloseRead(listener) })
 	t.Setenv(approvalsock.EnvApprovalSocket, path)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -231,7 +232,7 @@ func answerRequestWith(listener net.Listener, answer func(id string) string) {
 	if err != nil {
 		return
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	line, readErr := bufio.NewReader(conn).ReadString('\n')
 	if readErr != nil {
 		return
@@ -241,7 +242,7 @@ func answerRequestWith(listener net.Listener, answer func(id string) string) {
 		return
 	}
 	_, err = io.WriteString(conn, answer(request.ID)+"\n")
-	logCleanup(err)
+	obs.LogCleanup(err)
 }
 
 func answerWith(listener net.Listener, answer string) {
@@ -249,12 +250,12 @@ func answerWith(listener net.Listener, answer string) {
 	if err != nil {
 		return
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	if _, readErr := bufio.NewReader(conn).ReadString('\n'); readErr != nil {
 		return
 	}
 	_, err = io.WriteString(conn, answer+"\n")
-	logCleanup(err)
+	obs.LogCleanup(err)
 }
 
 func TestHookRefusesAMalformedApprovalAnswerWithoutEchoingIt(t *testing.T) {
@@ -264,7 +265,7 @@ func TestHookRefusesAMalformedApprovalAnswerWithoutEchoingIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
-	t.Cleanup(func() { closeRead(listener) })
+	t.Cleanup(func() { obs.CloseRead(listener) })
 	go answerWith(listener, echotest.Probe)
 	t.Setenv(approvalsock.EnvApprovalSocket, path)
 	var out, errOut bytes.Buffer

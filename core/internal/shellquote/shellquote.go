@@ -10,12 +10,12 @@ func Quote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// Word returns s as it is when a POSIX shell already reads it as one literal word, and quoted otherwise.
-func Word(s string) string {
-	if s == "" || strings.Trim(s, plainChars) != "" {
-		return Quote(s)
+// Word returns text as it is when a POSIX shell already reads it as one literal word, and quoted otherwise.
+func Word(text string) string {
+	if text == "" || strings.Trim(text, plainChars) != "" {
+		return Quote(text)
 	}
-	return s
+	return text
 }
 
 // Join quotes each word of argv and joins them with spaces, so a POSIX shell reads back the same argv.

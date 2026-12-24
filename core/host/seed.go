@@ -302,7 +302,7 @@ func runOneShotBridge(ctx context.Context, cancel context.CancelFunc, sess state
 	bridgeLog := Logger(false).With("component", "bridge")
 	bridge.ProjectLearnedSkills(ctx, bridgeLog, orch, dir)
 	hidden := SkillsHiddenReader(DefaultStatePath(), dir, sess.Name)
-	projection := SkillProjectionOf(DefaultStatePath(), dir, sess.Name)
+	projection := SkillProjectionOf(ctx, DefaultStatePath(), dir, sess.Name)
 	err := bridge.RunUntilClosedInProjected(ctx, bridgeLog, dir, bridge.AgentBudgetReader(DefaultAgentsRoot(), sess.Agent), hidden, projection, bridge.AgentMemoryBudgetReader(bridgeLog, DefaultAgentsRoot(), sess.Agent), func(string) (contracts.Backend, error) {
 		return runtime.backendFactory()(ctx, sess)
 	}, orch, sess.ChannelID, toBridge, fromBridge)

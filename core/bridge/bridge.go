@@ -128,6 +128,7 @@ func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget 
 	return RunUntilClosedInProjected(ctx, log, dir, budget, hidden, Projection{}, recall, newBackend, orch, channel, input, out)
 }
 
+// RunUntilClosedInProjected runs the session like RunUntilClosedIn, with its library skills projected by projection on every turn.
 func RunUntilClosedInProjected(ctx context.Context, log *slog.Logger, dir string, budget BudgetReader, hidden HiddenReader, projection Projection, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	log = orStderr(log)
 	resp, err := newBackend(channel)

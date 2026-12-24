@@ -1,6 +1,7 @@
 package skilllibrary
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -13,7 +14,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-var projectionDirs = []string{".claude/skills", ".codex/skills"}
+func testSkillsDir() string {
+	return filepath.Join(".testbackend", "skills")
+}
+
+func projectionDirs() []string {
+	return []string{testSkillsDir(), filepath.Join(".testbackend", "alt")}
+}
 
 func projectionBase(t *testing.T) string {
 	t.Helper()
@@ -30,7 +37,7 @@ func projectSession(t *testing.T, lib *Library, base, session string, names ...s
 	if err != nil {
 		t.Fatal(err)
 	}
-	report, err := lib.Project(context.Background(), Projection{Base: base, Session: session, Dirs: projectionDirs}, standings)
+	report, err := lib.Project(context.Background(), Projection{Base: base, Session: session, Dirs: projectionDirs()}, standings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +69,7 @@ func TestProjectionWritesAnActiveSkillIntoEachDeclaredDirectory(t *testing.T) {
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
 	want := string(bodyNamed("web", "v1")["SKILL.md"].Data)
-	for _, dir := range projectionDirs {
+	for _, dir := range projectionDirs() {
 		if got := readText(t, copyPath(base, "alpha", dir, "web")); got != want {
 			t.Fatalf("%s SKILL.md = %q, want the library's version 1", dir, got)
 		}
@@ -73,13 +80,13 @@ func TestProjectionCarriesTheAnnexFilesOfTheVersion(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
-	root := filepath.Join(base, "alpha", ".claude/skills", "web")
+	root := filepath.Join(base, "alpha", testSkillsDir(), "web")
 	for name, file := range bodyNamed("web", "v1") {
 		got, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
 			t.Fatalf("%s not projected: %v", name, err)
 		}
-		if string(got) != string(file.Data) {
+		if !bytes.Equal(got, file.Data) {
 			t.Fatalf("%s = %q, want %q", name, got, file.Data)
 		}
 	}
@@ -91,14 +98,14 @@ func TestProjectionFollowsANewVersionAndARollback(t *testing.T) {
 	projectSession(t, lib, base, "alpha", "web")
 	addWeb(t, lib, "v2")
 	projectSession(t, lib, base, "alpha", "web")
-	if got := readText(t, copyPath(base, "alpha", ".claude/skills", "web")); !strings.Contains(got, "v2") {
+	if got := readText(t, copyPath(base, "alpha", testSkillsDir(), "web")); !strings.Contains(got, "v2") {
 		t.Fatalf("after a new version the copy says %q, want v2", got)
 	}
 	if _, _, err := lib.Revert(context.Background(), "web", 1, 2, mustAuthor(t), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	projectSession(t, lib, base, "alpha", "web")
-	if got := readText(t, copyPath(base, "alpha", ".claude/skills", "web")); !strings.Contains(got, "v1") || strings.Contains(got, "v2") {
+	if got := readText(t, copyPath(base, "alpha", testSkillsDir(), "web")); !strings.Contains(got, "v1") || strings.Contains(got, "v2") {
 		t.Fatalf("after a rollback the copy says %q, want v1", got)
 	}
 }
@@ -111,7 +118,7 @@ func TestProjectionRemovesACleanCopyWhenTheSkillIsDeactivated(t *testing.T) {
 	if len(report.Diverged) != 0 {
 		t.Fatalf("a clean copy is reported as diverged: %v", report.Diverged)
 	}
-	if _, err := os.Stat(filepath.Join(base, "alpha", ".claude/skills", "web")); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(base, "alpha", testSkillsDir(), "web")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("deactivated copy still present, stat err = %v", err)
 	}
 }
@@ -120,7 +127,7 @@ func TestProjectionNeverOverwritesOrRemovesAHandEditedCopy(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
-	edited := copyPath(base, "alpha", ".claude/skills", "web")
+	edited := copyPath(base, "alpha", testSkillsDir(), "web")
 	if err := os.WriteFile(edited, []byte("hand edited"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -129,14 +136,14 @@ func TestProjectionNeverOverwritesOrRemovesAHandEditedCopy(t *testing.T) {
 	if got := readText(t, edited); got != "hand edited" {
 		t.Fatalf("hand-edited copy overwritten: %q", got)
 	}
-	if !slices.Contains(report.Diverged, ".claude/skills/web") {
+	if !slices.Contains(report.Diverged, ".testbackend/skills/web") {
 		t.Fatalf("hand-edited copy not reported, diverged = %v", report.Diverged)
 	}
 	report = projectSession(t, lib, base, "alpha")
 	if got := readText(t, edited); got != "hand edited" {
 		t.Fatalf("hand-edited copy removed on deactivation: %q", got)
 	}
-	if !slices.Contains(report.Diverged, ".claude/skills/web") {
+	if !slices.Contains(report.Diverged, ".testbackend/skills/web") {
 		t.Fatalf("hand-edited copy not reported after deactivation, diverged = %v", report.Diverged)
 	}
 }
@@ -145,7 +152,7 @@ func TestProjectionLeavesAnUnchangedCopyAlone(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
-	edited := copyPath(base, "alpha", ".claude/skills", "web")
+	edited := copyPath(base, "alpha", testSkillsDir(), "web")
 	before, err := os.Stat(edited)
 	if err != nil {
 		t.Fatal(err)
@@ -164,7 +171,7 @@ func TestProjectionReportsASymlinkAtTheDestinationAndLeavesItAlone(t *testing.T)
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
 	outside := t.TempDir()
-	skills := filepath.Join(base, "alpha", ".claude/skills")
+	skills := filepath.Join(base, "alpha", testSkillsDir())
 	if err := os.MkdirAll(skills, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +190,7 @@ func TestProjectionReportsASymlinkAtTheDestinationAndLeavesItAlone(t *testing.T)
 	if target, err := os.Readlink(link); err != nil || target != outside {
 		t.Fatalf("symlink changed: %q, %v", target, err)
 	}
-	if !slices.Contains(report.Diverged, ".claude/skills/web") {
+	if !slices.Contains(report.Diverged, ".testbackend/skills/web") {
 		t.Fatalf("symlink at the destination not reported, diverged = %v", report.Diverged)
 	}
 }
@@ -196,14 +203,14 @@ func TestProjectionRefusesToWriteThroughAnIntermediateSymlink(t *testing.T) {
 	if err := os.MkdirAll(session, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(session, ".claude")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(session, ".testbackend")); err != nil {
 		t.Fatal(err)
 	}
 	standings, err := Standings(lib, []state.SkillActivation{{Name: "web"}}, t.TempDir(), anyoneVisible)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs}, standings); err == nil {
+	if _, err = lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs()}, standings); err == nil {
 		t.Fatal("projection through a symlinked parent succeeded")
 	}
 	entries, err := os.ReadDir(outside)
@@ -229,7 +236,7 @@ func TestProjectionRefusesAManifestItCannotRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs}, standings)
+	_, err = lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs()}, standings)
 	if !errors.Is(err, ErrManifestUnreadable) {
 		t.Fatalf("err = %v, want ErrManifestUnreadable", err)
 	}
@@ -243,11 +250,11 @@ func TestProjectionKeepsTwoSessionsApart(t *testing.T) {
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web", "pdf-fill")
 	projectSession(t, lib, base, "beta", "web")
-	if _, err := os.Stat(copyPath(base, "beta", ".claude/skills", "pdf-fill")); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(copyPath(base, "beta", testSkillsDir(), "pdf-fill")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("beta received alpha's activation, stat err = %v", err)
 	}
 	projectSession(t, lib, base, "beta")
-	if _, err := os.Stat(copyPath(base, "alpha", ".claude/skills", "web")); err != nil {
+	if _, err := os.Stat(copyPath(base, "alpha", testSkillsDir(), "web")); err != nil {
 		t.Fatalf("deactivating in beta removed alpha's copy: %v", err)
 	}
 }
@@ -263,17 +270,17 @@ func TestProjectionOfAnInvisibleSkillIsEmpty(t *testing.T) {
 	if got := standingNamed(t, standings, "web").Reason; got != ReasonNotVisible {
 		t.Fatalf("reason = %v, want ReasonNotVisible", got)
 	}
-	if _, err := lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs}, standings); err != nil {
+	if _, err := lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs()}, standings); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(copyPath(base, "alpha", ".claude/skills", "web")); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(copyPath(base, "alpha", testSkillsDir(), "web")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("invisible skill projected, stat err = %v", err)
 	}
 }
 
 func TestProjectionRejectsASessionNameThatIsNotLocal(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
-	_, err := lib.Project(context.Background(), Projection{Base: projectionBase(t), Session: "../escape", Dirs: projectionDirs}, nil)
+	_, err := lib.Project(context.Background(), Projection{Base: projectionBase(t), Session: "../escape", Dirs: projectionDirs()}, nil)
 	if err == nil {
 		t.Fatal("a session name leaving the projection root was accepted")
 	}

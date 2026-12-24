@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -14,7 +15,10 @@ import (
 	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
-const skillProjectionDir = "skill-projection"
+const (
+	skillProjectionDir     = "skill-projection"
+	skillProjectionDirPerm = fs.FileMode(0o700)
+)
 
 func skillProjectionBase(statePath string) string {
 	return filepath.Join(filepath.Dir(statePath), skillProjectionDir)
@@ -26,31 +30,31 @@ func EnsureSkillProjectionRoot(statePath, session string) string {
 		return ""
 	}
 	root := filepath.Join(skillProjectionBase(statePath), session)
-	if os.MkdirAll(root, 0o700) != nil {
+	if os.MkdirAll(root, skillProjectionDirPerm) != nil {
 		return ""
 	}
 	return root
 }
 
 // SkillProjectionOf is the projection of the session named session, whose skills are the ones it may use in dir.
-func SkillProjectionOf(statePath, dir, session string) bridge.Projection {
+func SkillProjectionOf(ctx context.Context, statePath, dir, session string) bridge.Projection {
 	return bridge.Projection{
 		Dir:  EnsureSkillProjectionRoot(statePath, session),
-		Sync: SkillProjectionSync(statePath, dir, session),
+		Sync: SkillProjectionSync(ctx, statePath, dir, session),
 	}
 }
 
 // sessionStandings returns the standing of every library skill for the session named session, as its agent set, its parent and the person it acts for see them in dir.
 func sessionStandings(statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
 	found, _ := live.FindSession(session)
-	actor, _ := actorOfPrincipal(live, authz.SessionPrincipal(session))
+	actor, actorErr := actorOfPrincipal(live, authz.SessionPrincipal(session))
 	return skilllibrary.Standings(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
-		return skillVisibleTo(live, actor, owner) == nil
+		return actorErr == nil && skillVisibleTo(live, actor, owner) == nil
 	})
 }
 
 // SkillProjectionSync returns the sync that brings the projection of the session named session up to date with the skills it may use in dir, and returns the copies a person changed by hand.
-func SkillProjectionSync(statePath, dir, session string) func() ([]string, error) {
+func SkillProjectionSync(ctx context.Context, statePath, dir, session string) func() ([]string, error) {
 	return func() ([]string, error) {
 		live, err := state.ReadState(statePath)
 		if err != nil {
@@ -61,7 +65,7 @@ func SkillProjectionSync(statePath, dir, session string) func() ([]string, error
 			return nil, listErr
 		}
 		lib := skilllibrary.Open(skillLibraryRoot(statePath), nil)
-		report, projectErr := lib.Project(context.Background(), skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Dirs: declaration.SkillsDirs()}, standings)
+		report, projectErr := lib.Project(ctx, skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Dirs: declaration.SkillsDirs()}, standings)
 		return report.Diverged, errors.Join(listErr, projectErr)
 	}
 }

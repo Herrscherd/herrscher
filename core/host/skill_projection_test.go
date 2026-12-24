@@ -55,7 +55,7 @@ func newProjectionState(t *testing.T) (string, string) {
 func TestSkillProjectionSyncProjectsTheActiveSkillOfTheSession(t *testing.T) {
 	statePath, sessionDir := newProjectionState(t)
 	createHostLibrarySkill(t, skillLibraryRoot(statePath), "web")
-	if _, err := SkillProjectionSync(statePath, sessionDir, "lead")(); err != nil {
+	if _, err := SkillProjectionSync(t.Context(), statePath, sessionDir, "lead")(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(projectedSkillFile(t, EnsureSkillProjectionRoot(statePath, "lead"), "web")); err != nil {
@@ -66,7 +66,7 @@ func TestSkillProjectionSyncProjectsTheActiveSkillOfTheSession(t *testing.T) {
 func TestSkillProjectionSyncNeverProjectsASkillTheSessionCannotSee(t *testing.T) {
 	statePath, sessionDir := newProjectionState(t)
 	createHostSkillOwnedBy(t, skillLibraryRoot(statePath), "web", "someone-else")
-	if _, err := SkillProjectionSync(statePath, sessionDir, "lead")(); err != nil {
+	if _, err := SkillProjectionSync(t.Context(), statePath, sessionDir, "lead")(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(projectedSkillFile(t, EnsureSkillProjectionRoot(statePath, "lead"), "web")); !errors.Is(err, os.ErrNotExist) {
@@ -77,7 +77,7 @@ func TestSkillProjectionSyncNeverProjectsASkillTheSessionCannotSee(t *testing.T)
 func TestSkillProjectionSyncReportsACopyChangedByHandAndKeepsIt(t *testing.T) {
 	statePath, sessionDir := newProjectionState(t)
 	createHostLibrarySkill(t, skillLibraryRoot(statePath), "web")
-	sync := SkillProjectionSync(statePath, sessionDir, "lead")
+	sync := SkillProjectionSync(t.Context(), statePath, sessionDir, "lead")
 	if _, err := sync(); err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestEnsureSkillProjectionRootRefusesASessionNameThatIsNotLocal(t *testing.T
 }
 
 func TestApplyBackendRequestHandsTheLibraryRootToTheBackend(t *testing.T) {
-	settings := map[string]string{}
+	settings := make(map[string]string)
 	applyBackendRequest(settings, BackendRequest{LibraryRoot: "/state/skill-projection/lead"}, modelRoute{})
 	if got := settings["library-root"]; got != "/state/skill-projection/lead" {
 		t.Fatalf("library-root = %q, want the session's projection root", got)

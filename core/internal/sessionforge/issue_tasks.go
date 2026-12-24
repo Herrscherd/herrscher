@@ -10,7 +10,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/forge"
-	"github.com/Herrscherd/herrscher/core/internal/tasklist"
 )
 
 const (
@@ -112,6 +111,6 @@ func (w *Watcher) readIssueTask(ctx context.Context, claim forge.IssueClaim) err
 	if err != nil {
 		return err
 	}
-	tally := tasklist.Count(issue.Body)
+	tally := forge.CountTasks(issue.Body)
 	return w.desk.needs.Store.SetIssueTasks(claim.Repo, claim.Number, tally.Checked, tally.Total)
 }

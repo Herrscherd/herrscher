@@ -5,20 +5,20 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-// MaxSessionsPerPoll bounds the sessions one poll opens across all the filters of a repository.
-const MaxSessionsPerPoll = 3
+// MaxSessionsPerRead bounds the sessions one read opens across all the filters of a repository.
+const MaxSessionsPerRead = 3
 
 const maxSessionName = 64
 
@@ -35,9 +35,10 @@ type Creator interface {
 
 // Store is the persisted issue trigger record the poller reads and advances.
 type Store interface {
-	IssueTriggerRepo(repo string) state.IssueTriggerState
+	IssueTriggerRepo(repo string) Record
+	IssueClaims() []forge.IssueClaim
 	SessionNamed(name string) bool
-	AdvanceIssueWatch(repo, filter string, expected, next state.IssueWatch) (bool, error)
+	AdvanceIssueWatch(repo, filter string, expected, next Watch) (bool, error)
 	ClaimIssue(repo string, number int, session string) (bool, error)
 	ReleaseIssue(repo string, number int) error
 	MarkIssueSeeded(repo string, number int) error
@@ -49,19 +50,34 @@ type Store interface {
 
 const maxSeedFailures = 3
 
-// Notifier tells the operator that the task of issue number of repo was refused failures times and the issue is set aside.
-type Notifier func(repo string, number, failures int)
+// Needs is what the trigger takes from the host.
+type Needs struct {
+	Store    Store
+	Open     Opener
+	Sessions Creator
+	Seed     func(session, task string) bool
+	Messages *clitext.Messages
+	Language func() i18n.Language
+	Now      func() time.Time
+	Announce func(contracts.Notice)
+	Log      *slog.Logger
+	Targets  []Target
+}
 
 // Poller opens one session per issue that a repository's filters select, and hands it the task until the task is delivered.
 type Poller struct {
 	store    Store
 	open     Opener
-	creator  Creator
+	sessions Creator
 	seed     func(session, task string) bool
-	task     func(contracts.ForgeRepoRef, contracts.Issue) string
+	messages *clitext.Messages
+	language func() i18n.Language
 	now      func() time.Time
-	notify   Notifier
+	announce func(contracts.Notice)
 	log      *slog.Logger
+	targets  []Target
+	cadence  *cadence
+	reads    sync.WaitGroup
 	mu       sync.Mutex
 	offering map[offerKey]struct{}
 }
@@ -71,31 +87,35 @@ type offerKey struct {
 	number int
 }
 
-// SetLogger sets where the poller writes its warnings, the default logger when unset.
-func (p *Poller) SetLogger(log *slog.Logger) { p.log = log }
-
-// SetNotifier wires the operator notice given when an issue's task is refused maxSeedFailures times.
-func (p *Poller) SetNotifier(notify Notifier) { p.notify = notify }
-
-// NewPoller returns a Poller that reads through open and opens sessions through creator.
-func NewPoller(store Store, open Opener, creator Creator, seed func(session, task string) bool,
-	task func(contracts.ForgeRepoRef, contracts.Issue) string, now func() time.Time,
-) *Poller {
-	return &Poller{store: store, open: open, creator: creator, seed: seed, task: task, now: now, log: slog.Default(), offering: make(map[offerKey]struct{})}
+// NewPoller returns the trigger of the targets in needs.
+func NewPoller(needs Needs) *Poller {
+	return &Poller{
+		store:    needs.Store,
+		open:     needs.Open,
+		sessions: needs.Sessions,
+		seed:     needs.Seed,
+		messages: needs.Messages,
+		language: needs.Language,
+		now:      needs.Now,
+		announce: needs.Announce,
+		log:      needs.Log,
+		targets:  needs.Targets,
+		cadence:  newCadence(),
+		offering: make(map[offerKey]struct{}),
+	}
 }
 
-// Poll reads every filter of target that still has session budget and opens the sessions their issues call for.
-func (p *Poller) Poll(ctx context.Context, target Target) error {
+func (p *Poller) read(ctx context.Context, target Target) error {
 	forgeClient, err := p.open(ctx, target)
 	if err != nil {
 		return fmt.Errorf("issue trigger %s: open forge: %w", target.Repo.String(), err)
 	}
-	remaining := MaxSessionsPerPoll
+	remaining := MaxSessionsPerRead
 	for _, filter := range target.Filters {
 		if remaining == 0 {
 			break
 		}
-		opened, err := p.pollFilter(ctx, forgeClient, target, filter, remaining)
+		opened, err := p.readFilter(ctx, forgeClient, target, filter, remaining)
 		if err != nil {
 			return err
 		}
@@ -104,12 +124,12 @@ func (p *Poller) Poll(ctx context.Context, target Target) error {
 	return nil
 }
 
-func (p *Poller) pollFilter(ctx context.Context, forgeClient contracts.Forge, target Target, filter Filter, limit int) (int, error) {
+func (p *Poller) readFilter(ctx context.Context, forgeClient contracts.Forge, target Target, filter Filter, limit int) (int, error) {
 	repo := target.Repo.String()
 	record := p.store.IssueTriggerRepo(repo)
 	watch := record.Watches[filter.Key()]
 	if watch.Since.IsZero() {
-		_, err := p.store.AdvanceIssueWatch(repo, filter.Key(), state.IssueWatch{}, state.IssueWatch{Since: p.now().UTC()})
+		_, err := p.store.AdvanceIssueWatch(repo, filter.Key(), Watch{}, Watch{Since: p.now().UTC()})
 		return 0, err
 	}
 	reader := newListingReader(forgeClient, target.Repo, filter.query(watch.Since), watch.Revision)
@@ -140,9 +160,25 @@ func (p *Poller) pollFilter(ctx context.Context, forgeClient contracts.Forge, ta
 // ErrNotOffered reports that the trigger does not offer the issue to a session.
 var ErrNotOffered = errors.New("issue not offered to the trigger")
 
-// Offer claims issue for target when the trigger selects it and returns the function that opens its session, which must be called: until it runs, the issue is skipped.
-func (p *Poller) Offer(target Target, issue contracts.Issue, texts []string) (func(context.Context) error, error) {
-	if issue.IsPullRequest || !Trusted(issue.Author) || !selects(target, issue, texts) {
+// Serves reports whether the config declares a trigger for repo.
+func (p *Poller) Serves(repo contracts.ForgeRepoRef) bool {
+	_, served := p.targetOf(repo)
+	return served
+}
+
+func (p *Poller) targetOf(repo contracts.ForgeRepoRef) (Target, bool) {
+	for _, target := range p.targets {
+		if target.Repo.SameRepo(repo) {
+			return target, true
+		}
+	}
+	return Target{}, false
+}
+
+// Offer claims issue of repo when the trigger selects it and returns the function that opens its session, which must be called: until it runs, the issue is skipped.
+func (p *Poller) Offer(repo contracts.ForgeRepoRef, issue contracts.Issue, texts []string) (func(context.Context) error, error) {
+	target, served := p.targetOf(repo)
+	if !served || issue.IsPullRequest || !Trusted(issue.Author) || !target.selects(issue, texts) {
 		return nil, ErrNotOffered
 	}
 	key := offerKey{repo: target.Repo.String(), number: issue.Ref.Number()}
@@ -170,10 +206,6 @@ func (p *Poller) endOffer(key offerKey) {
 	delete(p.offering, key)
 }
 
-func selects(target Target, issue contracts.Issue, texts []string) bool {
-	return slices.ContainsFunc(target.Filters, func(filter Filter) bool { return filter.Matches(issue, texts) })
-}
-
 func (p *Poller) openIssues(ctx context.Context, target Target, issues []contracts.Issue, writer *watchWriter) (int, error) {
 	opened := 0
 	for index := range issues {
@@ -185,7 +217,7 @@ func (p *Poller) openIssues(ctx context.Context, target Target, issues []contrac
 		if done {
 			opened++
 		}
-		if err := writer.moveTo(state.IssueWatch{Since: issue.UpdatedAt}); err != nil {
+		if err := writer.moveTo(Watch{Since: issue.UpdatedAt}); err != nil {
 			return opened, err
 		}
 	}
@@ -213,10 +245,10 @@ func (p *Poller) openIssue(ctx context.Context, target Target, issue contracts.I
 	return true, nil
 }
 
-func (p *Poller) reopenTaken(ctx context.Context, target Target, issue contracts.Issue, entry state.TakenIssue) (bool, error) {
+func (p *Poller) reopenTaken(ctx context.Context, target Target, issue contracts.Issue, entry Taken) (bool, error) {
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
-	if entry.Seeded || entry.Failures >= maxSeedFailures {
+	if entry.settled() {
 		return false, nil
 	}
 	if p.store.SessionNamed(entry.Session) {
@@ -236,7 +268,7 @@ func (p *Poller) reopenTaken(ctx context.Context, target Target, issue contracts
 	return true, nil
 }
 
-func (p *Poller) sessionBoundToIssue(repo string, entry state.TakenIssue) bool {
+func (p *Poller) sessionBoundToIssue(repo string, entry Taken) bool {
 	if entry.Incarnation == "" {
 		p.log.Warn("issue trigger: the session bearing this issue's name has no recorded identity, the issue is skipped", "repo", repo, "session", entry.Session)
 		return false
@@ -248,13 +280,13 @@ func (p *Poller) sessionBoundToIssue(repo string, entry state.TakenIssue) bool {
 	return true
 }
 
-func (p *Poller) takenEntry(repo string, number int) (state.TakenIssue, bool) {
+func (p *Poller) takenEntry(repo string, number int) (Taken, bool) {
 	for _, entry := range p.store.IssueTriggerRepo(repo).Taken {
 		if entry.Number == number {
 			return entry, true
 		}
 	}
-	return state.TakenIssue{}, false
+	return Taken{}, false
 }
 
 func (p *Poller) claim(target Target, issue contracts.Issue) (string, bool, error) {
@@ -279,7 +311,7 @@ func (p *Poller) openSession(ctx context.Context, target Target, issue contracts
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
 	spec := contracts.CreateSession{Name: name, Agent: target.Agent, Clone: "https://" + repo}
-	if _, err := p.creator.Create(contracts.WithPrincipal(ctx, authz.LocalPrincipal), spec); err != nil {
+	if _, err := p.sessions.Create(contracts.WithPrincipal(ctx, authz.LocalPrincipal), spec); err != nil {
 		if retaken {
 			return fmt.Errorf("issue trigger %s: open #%d: %w", repo, number, err)
 		}
@@ -297,21 +329,21 @@ func (p *Poller) openSession(ctx context.Context, target Target, issue contracts
 func (p *Poller) deliver(ctx context.Context, target Target, issue contracts.Issue, name string, fresh bool) error {
 	repo := target.Repo.String()
 	number := issue.Ref.Number()
-	if p.seed(name, p.task(target.Repo, issue)) {
+	if p.seed(name, p.task(issue)) {
 		return p.store.MarkIssueSeeded(repo, number)
 	}
 	failures, err := p.store.FailIssueSeed(repo, number)
 	if err != nil {
 		return fmt.Errorf("issue trigger %s: count #%d: %w", repo, number, err)
 	}
-	if failures == maxSeedFailures && p.notify != nil {
-		p.notify(repo, number, failures)
+	if failures == maxSeedFailures {
+		p.announce(undeliveredNotice(repo, number, failures))
 	}
 	if !fresh {
 		p.log.Warn("issue trigger: the task was refused, the session is kept and the task is tried again", "repo", repo, "session", name, "failures", failures)
 		return nil
 	}
-	_, closeErr := p.creator.Close(contracts.WithPrincipal(ctx, authz.LocalPrincipal), name, true)
+	_, closeErr := p.sessions.Close(contracts.WithPrincipal(ctx, authz.LocalPrincipal), name, true)
 	if closeErr != nil {
 		p.log.Error("issue trigger: the refused session could not be closed, it stays and the task is tried again", "repo", repo, "session", name, "err", closeErr)
 		return fmt.Errorf("issue trigger %s: close #%d: %w", repo, number, closeErr)
@@ -324,11 +356,11 @@ type watchWriter struct {
 	store   Store
 	repo    string
 	filter  string
-	current state.IssueWatch
+	current Watch
 }
 
-func (w *watchWriter) moveTo(next state.IssueWatch) error {
-	if sameWatchState(next, w.current) {
+func (w *watchWriter) moveTo(next Watch) error {
+	if next.SameAs(w.current) {
 		return nil
 	}
 	moved, err := w.store.AdvanceIssueWatch(w.repo, w.filter, w.current, next)
@@ -345,30 +377,26 @@ func (w *watchWriter) moveTo(next state.IssueWatch) error {
 func (w *watchWriter) settle(reader *listingReader, truncated bool, handled int, readSince time.Time) error {
 	if truncated {
 		if handled == 0 && reader.latest.After(w.current.Since) {
-			if err := w.moveTo(state.IssueWatch{Since: reader.latest}); err != nil {
+			if err := w.moveTo(Watch{Since: reader.latest}); err != nil {
 				return err
 			}
 		}
-		return w.moveTo(state.IssueWatch{Since: w.current.Since})
+		return w.moveTo(Watch{Since: w.current.Since})
 	}
 	if reader.latest.After(w.current.Since) {
-		return w.moveTo(state.IssueWatch{Since: reader.latest})
+		return w.moveTo(Watch{Since: reader.latest})
 	}
 	if !w.current.Since.Equal(readSince) {
 		return nil
 	}
-	return w.moveTo(state.IssueWatch{Since: w.current.Since, Revision: reader.revisionOut})
+	return w.moveTo(Watch{Since: w.current.Since, Revision: reader.revisionOut})
 }
 
-func sameWatchState(a, b state.IssueWatch) bool {
-	return a.Since.Equal(b.Since) && a.Revision == b.Revision
-}
-
-func (p *Poller) settledNumbers(record state.IssueTriggerState) map[int]bool {
+func (p *Poller) settledNumbers(record Record) map[int]bool {
 	settled := make(map[int]bool, len(record.Taken))
 	for _, entry := range record.Taken {
 		switch {
-		case entry.Seeded || entry.Failures >= maxSeedFailures:
+		case entry.settled():
 			settled[entry.Number] = true
 		case p.store.SessionNamed(entry.Session) && !p.sessionBoundToIssue(record.Repo, entry):
 			settled[entry.Number] = true

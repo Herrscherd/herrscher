@@ -99,18 +99,18 @@ func testWebhook() *contracts.IssueWebhook {
 	}
 }
 
-func newTestHandler(t *testing.T, dispatcher Dispatcher) http.Handler {
+func newTestHandler(t *testing.T, announce func(Event) error) http.Handler {
 	t.Helper()
-	return newTestHandlerAt(t, dispatcher, testNow)
+	return newTestHandlerAt(t, announce, testNow)
 }
 
-func newTestHandlerAt(t *testing.T, dispatcher Dispatcher, now func() time.Time) http.Handler {
+func newTestHandlerAt(t *testing.T, announce func(Event) error, now func() time.Time) http.Handler {
 	t.Helper()
 	cfg, err := ParseConfig("127.0.0.1:8787", testSecret)
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := NewHandler(testWebhook(), cfg, dispatcher, slog.New(slog.DiscardHandler), now)
+	h, err := newHandler(testWebhook(), cfg, announce, slog.New(slog.DiscardHandler), now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func signedDelivery(t *testing.T, h http.Handler, event, body string) *httptest.
 
 func TestSignedAnnouncementIsDispatched(t *testing.T) {
 	rec := &recorder{}
-	res := signedDelivery(t, newTestHandler(t, rec), testEvent, announcedIssue)
+	res := signedDelivery(t, newTestHandler(t, rec.Dispatch), testEvent, announcedIssue)
 	if res.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", res.Code)
 	}
@@ -185,7 +185,7 @@ func TestBadSignatureIsRefusedWithoutDispatch(t *testing.T) {
 	for name, signature := range tests {
 		t.Run(name, func(t *testing.T) {
 			rec := &recorder{}
-			res := deliver(t, newTestHandler(t, rec), http.MethodPost, testEvent, []byte(announcedIssue), signature)
+			res := deliver(t, newTestHandler(t, rec.Dispatch), http.MethodPost, testEvent, []byte(announcedIssue), signature)
 			if res.Code != http.StatusUnauthorized {
 				t.Fatalf("status = %d, want 401", res.Code)
 			}
@@ -202,7 +202,7 @@ func TestBadSignatureIsRefusedWithoutDispatch(t *testing.T) {
 func TestOversizedBodyIsRefused(t *testing.T) {
 	body := []byte(strings.Repeat(" ", 1<<20+1))
 	rec := &recorder{}
-	res := deliver(t, newTestHandler(t, rec), http.MethodPost, testEvent, body, sign(t, testSecret, body))
+	res := deliver(t, newTestHandler(t, rec.Dispatch), http.MethodPost, testEvent, body, sign(t, testSecret, body))
 	if res.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d, want 413", res.Code)
 	}
@@ -213,7 +213,7 @@ func TestOversizedBodyIsRefused(t *testing.T) {
 
 func TestDeliveryWithoutIDIsRefused(t *testing.T) {
 	rec := &recorder{}
-	res := deliverAs(t, newTestHandler(t, rec), http.MethodPost, testEvent, "", []byte(announcedIssue), sign(t, testSecret, []byte(announcedIssue)))
+	res := deliverAs(t, newTestHandler(t, rec.Dispatch), http.MethodPost, testEvent, "", []byte(announcedIssue), sign(t, testSecret, []byte(announcedIssue)))
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", res.Code)
 	}
@@ -232,7 +232,7 @@ func TestUnannouncedDeliveriesAreAcknowledgedWithoutDispatch(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			rec := &recorder{}
-			res := signedDelivery(t, newTestHandler(t, rec), tc.event, tc.body)
+			res := signedDelivery(t, newTestHandler(t, rec.Dispatch), tc.event, tc.body)
 			if res.Code != http.StatusNoContent {
 				t.Fatalf("status = %d, want 204", res.Code)
 			}
@@ -245,7 +245,7 @@ func TestUnannouncedDeliveriesAreAcknowledgedWithoutDispatch(t *testing.T) {
 
 func TestUnparsableAnnouncementIsRefused(t *testing.T) {
 	rec := &recorder{}
-	res := signedDelivery(t, newTestHandler(t, rec), testEvent, `{"repo":`)
+	res := signedDelivery(t, newTestHandler(t, rec.Dispatch), testEvent, `{"repo":`)
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", res.Code)
 	}
@@ -257,7 +257,7 @@ func TestUnparsableAnnouncementIsRefused(t *testing.T) {
 func TestStaleAnnouncementIsAcknowledgedWithoutEffect(t *testing.T) {
 	rec := &recorder{}
 	late := func() time.Time { return testNow().Add(time.Hour + time.Second) }
-	res := signedDelivery(t, newTestHandlerAt(t, rec, late), testEvent, announcedIssue)
+	res := signedDelivery(t, newTestHandlerAt(t, rec.Dispatch, late), testEvent, announcedIssue)
 	if res.Code != http.StatusAccepted {
 		t.Fatalf("status = %d, want 202", res.Code)
 	}
@@ -268,7 +268,7 @@ func TestStaleAnnouncementIsAcknowledgedWithoutEffect(t *testing.T) {
 
 func TestRepeatedDeliveryIsDispatchedOnce(t *testing.T) {
 	rec := &recorder{}
-	h := newTestHandler(t, rec)
+	h := newTestHandler(t, rec.Dispatch)
 	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
 	first := deliverAs(t, h, http.MethodPost, testEvent, "same-id", body, signature)
@@ -283,7 +283,7 @@ func TestRepeatedDeliveryIsDispatchedOnce(t *testing.T) {
 
 func TestFailedDispatchReleasesTheDeliveryForRetry(t *testing.T) {
 	rec := &recorder{fail: errors.New("refused")}
-	h := newTestHandler(t, rec)
+	h := newTestHandler(t, rec.Dispatch)
 	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
 	if res := deliverAs(t, h, http.MethodPost, testEvent, "retry-id", body, signature); res.Code != http.StatusServiceUnavailable {
@@ -321,7 +321,7 @@ func TestDeliveryLogForgetsEntriesPastTheirAgeAndRefusesWhenFull(t *testing.T) {
 
 func TestInFlightLimitAnswersServiceUnavailable(t *testing.T) {
 	dispatcher := &blockingDispatcher{entered: make(chan struct{}, maxInFlight), release: make(chan struct{})}
-	h := newTestHandler(t, dispatcher)
+	h := newTestHandler(t, dispatcher.Dispatch)
 	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
 	var wg sync.WaitGroup
@@ -342,7 +342,7 @@ func TestInFlightLimitAnswersServiceUnavailable(t *testing.T) {
 }
 
 func TestOnlyPostOnTheRouteIsServed(t *testing.T) {
-	res := deliver(t, newTestHandler(t, &recorder{}), http.MethodGet, testEvent, nil, "")
+	res := deliver(t, newTestHandler(t, (&recorder{}).Dispatch), http.MethodGet, testEvent, nil, "")
 	if res.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET status = %d, want 405", res.Code)
 	}
@@ -350,7 +350,7 @@ func TestOnlyPostOnTheRouteIsServed(t *testing.T) {
 
 func TestMalformedOrMissingSignatureNeverTakesAnInFlightSlot(t *testing.T) {
 	dispatcher := &blockingDispatcher{entered: make(chan struct{}, maxInFlight), release: make(chan struct{})}
-	h := newTestHandler(t, dispatcher)
+	h := newTestHandler(t, dispatcher.Dispatch)
 	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
 	var wg sync.WaitGroup
@@ -373,8 +373,8 @@ func TestMalformedOrMissingSignatureNeverTakesAnInFlightSlot(t *testing.T) {
 }
 
 func TestUnavailableDispatchAnswers503AndReleasesTheDelivery(t *testing.T) {
-	rec := &recorder{fail: ErrUnavailable}
-	h := newTestHandler(t, rec)
+	rec := &recorder{fail: errUnavailable}
+	h := newTestHandler(t, rec.Dispatch)
 	body := []byte(announcedIssue)
 	signature := sign(t, testSecret, body)
 	if res := deliverAs(t, h, http.MethodPost, testEvent, "closed-id", body, signature); res.Code != http.StatusServiceUnavailable {
@@ -397,9 +397,9 @@ func TestUndeclaredWebhookIsRefused(t *testing.T) {
 		"no parser": {Route: testRoute, EventHeader: eventHeader, DeliveryHeader: deliveryHeader, SignatureHeader: signatureHdr, SignaturePrefix: "sha256="},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := NewHandler(webhook, cfg, &recorder{}, slog.New(slog.DiscardHandler), testNow)
+			_, err := newHandler(webhook, cfg, (&recorder{}).Dispatch, slog.New(slog.DiscardHandler), testNow)
 			if !errors.Is(err, contracts.ErrInvalidIssueWebhook) {
-				t.Fatalf("NewHandler error = %v, want ErrInvalidIssueWebhook", err)
+				t.Fatalf("newHandler error = %v, want ErrInvalidIssueWebhook", err)
 			}
 		})
 	}
@@ -407,7 +407,7 @@ func TestUndeclaredWebhookIsRefused(t *testing.T) {
 
 func TestOnlyTheDeclaredRouteIsServed(t *testing.T) {
 	res := httptest.NewRecorder()
-	newTestHandler(t, &recorder{}).ServeHTTP(res, httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/webhooks/testforge", nil))
+	newTestHandler(t, (&recorder{}).Dispatch).ServeHTTP(res, httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/webhooks/testforge", nil))
 	if res.Code != http.StatusNotFound {
 		t.Fatalf("status = %d on an undeclared route, want 404", res.Code)
 	}

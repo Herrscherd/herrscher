@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/schematest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -70,9 +71,9 @@ func goldenHandler(t *testing.T) *Handler {
 		},
 		{Name: "epsilon", Incarnation: "inc-epsilon", Type: "terminal", Agent: "agent-a", Account: "main", Project: "herrscher", Repo: "herrscher", Worktree: "/work/epsilon"},
 	}
-	st.IssueTriggers = []state.IssueTriggerState{{
+	st.IssueTriggers = []issuetrigger.Record{{
 		Repo: "Herrscherd/herrscher",
-		Taken: []state.TakenIssue{
+		Taken: []issuetrigger.Taken{
 			{Number: 512, Session: "alpha", Read: true, Checked: 2, Total: 5, At: time.Date(2026, 12, 4, 9, 30, 0, 0, time.UTC)},
 			{Number: 513, Session: "gamma", Read: false, At: time.Date(2026, 12, 4, 9, 45, 0, 0, time.UTC)},
 		},

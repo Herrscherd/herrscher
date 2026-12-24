@@ -5,40 +5,18 @@ import (
 	"slices"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 )
 
 const maxTakenIssues = 200
-
-// IssueWatch is how far one issue filter of a repository has been read. Since is the
-// instant the next read starts from, inclusive; Revision is the forge's version of the
-// listing that read produced, valid only while Since is unchanged.
-type IssueWatch struct {
-	Since    time.Time          `json:"since,omitzero"`
-	Revision contracts.Revision `json:"revision,omitempty"`
-}
-
-// TakenIssue is an issue taken for session Session at At, with its task boxes, its seed state and its session identity.
-type TakenIssue struct {
-	Number      int       `json:"number"`
-	Session     string    `json:"session"`
-	At          time.Time `json:"at,omitzero"`
-	Read        bool      `json:"read,omitempty"`
-	Checked     int       `json:"checked,omitempty"`
-	Total       int       `json:"total,omitempty"`
-	Seeded      bool      `json:"seeded,omitempty"`
-	Failures    int       `json:"failures,omitempty"`
-	Incarnation string    `json:"incarnation,omitempty"`
-}
 
 func (s *State) takenIssueLocked(repo string, number int) (int, int, bool) {
 	idx, ok := s.issueTriggerIndexLocked(repo)
 	if !ok {
 		return 0, 0, false
 	}
-	tidx := slices.IndexFunc(s.IssueTriggers[idx].Taken, func(taken TakenIssue) bool { return taken.Number == number })
+	tidx := slices.IndexFunc(s.IssueTriggers[idx].Taken, func(taken issuetrigger.Taken) bool { return taken.Number == number })
 	return idx, tidx, tidx >= 0
 }
 
@@ -101,21 +79,13 @@ func (s *State) RetakeIssue(repo string, number int, session string) (bool, erro
 	return true, s.saveOrRevertLocked(func() { taken.Session, taken.Incarnation = previousSession, previousIncarnation })
 }
 
-// IssueTriggerState is the issue trigger record of one repository: a watch per filter
-// and the bounded list of issues already taken, newest last.
-type IssueTriggerState struct {
-	Repo    string                `json:"repo"`
-	Watches map[string]IssueWatch `json:"watches,omitempty"`
-	Taken   []TakenIssue          `json:"taken,omitempty"`
-}
-
 // IssueTriggerRepo returns a copy of the trigger record of repo, zero when it has none.
-func (s *State) IssueTriggerRepo(repo string) IssueTriggerState {
+func (s *State) IssueTriggerRepo(repo string) issuetrigger.Record {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.issueTriggerIndexLocked(repo)
 	if !ok {
-		return IssueTriggerState{}
+		return issuetrigger.Record{}
 	}
 	record := s.IssueTriggers[idx]
 	record.Watches = maps.Clone(record.Watches)
@@ -126,25 +96,25 @@ func (s *State) IssueTriggerRepo(repo string) IssueTriggerState {
 // AdvanceIssueWatch replaces the watch of filter on repo with next only when it still
 // holds expected, and reports whether it did. A tick that read the repository while
 // another one advanced it gets false and writes nothing.
-func (s *State) AdvanceIssueWatch(repo, filter string, expected, next IssueWatch) (bool, error) {
+func (s *State) AdvanceIssueWatch(repo, filter string, expected, next issuetrigger.Watch) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.issueTriggerIndexLocked(repo)
 	if !ok {
-		if !sameWatch(IssueWatch{}, expected) {
+		if !expected.SameAs(issuetrigger.Watch{}) {
 			return false, nil
 		}
 		previous := s.IssueTriggers
-		s.IssueTriggers = append(s.IssueTriggers, IssueTriggerState{Repo: repo, Watches: map[string]IssueWatch{filter: next}})
+		s.IssueTriggers = append(s.IssueTriggers, issuetrigger.Record{Repo: repo, Watches: map[string]issuetrigger.Watch{filter: next}})
 		return true, s.saveOrRevertLocked(func() { s.IssueTriggers = previous })
 	}
 	record := &s.IssueTriggers[idx]
-	if !sameWatch(record.Watches[filter], expected) {
+	if !expected.SameAs(record.Watches[filter]) {
 		return false, nil
 	}
 	previousWatches := maps.Clone(record.Watches)
 	if record.Watches == nil {
-		record.Watches = make(map[string]IssueWatch)
+		record.Watches = make(map[string]issuetrigger.Watch)
 	}
 	record.Watches[filter] = next
 	return true, s.saveOrRevertLocked(func() { s.IssueTriggers[idx].Watches = previousWatches })
@@ -156,12 +126,12 @@ func (s *State) ClaimIssue(repo string, number int, session string) (bool, error
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.issueTriggerIndexLocked(repo)
-	if ok && slices.ContainsFunc(s.IssueTriggers[idx].Taken, func(taken TakenIssue) bool { return taken.Number == number }) {
+	if ok && slices.ContainsFunc(s.IssueTriggers[idx].Taken, func(taken issuetrigger.Taken) bool { return taken.Number == number }) {
 		return false, nil
 	}
 	if !ok {
 		previous := s.IssueTriggers
-		s.IssueTriggers = append(s.IssueTriggers, IssueTriggerState{Repo: repo})
+		s.IssueTriggers = append(s.IssueTriggers, issuetrigger.Record{Repo: repo})
 		takeIssueLocked(&s.IssueTriggers[len(s.IssueTriggers)-1], number, session)
 		return true, s.saveOrRevertLocked(func() { s.IssueTriggers = previous })
 	}
@@ -170,8 +140,8 @@ func (s *State) ClaimIssue(repo string, number int, session string) (bool, error
 	return true, s.saveOrRevertLocked(func() { s.IssueTriggers[idx].Taken = previousTaken })
 }
 
-func takeIssueLocked(record *IssueTriggerState, number int, session string) {
-	record.Taken = append(record.Taken, TakenIssue{Number: number, Session: session, At: time.Now()})
+func takeIssueLocked(record *issuetrigger.Record, number int, session string) {
+	record.Taken = append(record.Taken, issuetrigger.Taken{Number: number, Session: session, At: time.Now()})
 	if overflow := len(record.Taken) - maxTakenIssues; overflow > 0 {
 		record.Taken = slices.Delete(record.Taken, 0, overflow)
 	}
@@ -185,7 +155,7 @@ func (s *State) SetIssueTasks(repo string, number, checked, total int) error {
 	if !ok {
 		return nil
 	}
-	takenIdx := slices.IndexFunc(s.IssueTriggers[idx].Taken, func(taken TakenIssue) bool { return taken.Number == number })
+	takenIdx := slices.IndexFunc(s.IssueTriggers[idx].Taken, func(taken issuetrigger.Taken) bool { return taken.Number == number })
 	if takenIdx < 0 {
 		return nil
 	}
@@ -208,7 +178,7 @@ func (s *State) ReleaseIssue(repo string, number int) error {
 		return nil
 	}
 	record := &s.IssueTriggers[idx]
-	kept := slices.DeleteFunc(slices.Clone(record.Taken), func(taken TakenIssue) bool { return taken.Number == number })
+	kept := slices.DeleteFunc(slices.Clone(record.Taken), func(taken issuetrigger.Taken) bool { return taken.Number == number })
 	if len(kept) == len(record.Taken) {
 		return nil
 	}
@@ -222,10 +192,6 @@ func (s *State) issueTriggerIndexLocked(repo string) (int, bool) {
 		}
 	}
 	return 0, false
-}
-
-func sameWatch(a, b IssueWatch) bool {
-	return a.Since.Equal(b.Since) && a.Revision == b.Revision
 }
 
 // SessionNamed reports whether a session with this name is recorded, which marks an issue already linked to one.
@@ -271,6 +237,6 @@ func (s *State) IssueClaims() []forge.IssueClaim {
 	return claims
 }
 
-func claimOf(repo string, taken TakenIssue) forge.IssueClaim {
+func claimOf(repo string, taken issuetrigger.Taken) forge.IssueClaim {
 	return forge.IssueClaim{Repo: repo, Number: taken.Number, Session: taken.Session, Read: taken.Read, Checked: taken.Checked, Total: taken.Total}
 }

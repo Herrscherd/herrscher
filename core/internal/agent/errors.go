@@ -68,3 +68,56 @@ type SettingsShapeError struct {
 func (e *SettingsShapeError) Error() string {
 	return fmt.Sprintf("settings.json: %s is %T, not %s", e.Path, e.Got, e.Want)
 }
+
+// HasBotError reports a change refused on an agent that has its own bot on a gateway.
+type HasBotError struct {
+	Name string
+}
+
+func (e *HasBotError) Error() string {
+	return fmt.Sprintf("agent %q has bot tokens", e.Name)
+}
+
+// UnknownHostError reports a default host no session can run on.
+type UnknownHostError struct {
+	Host string
+}
+
+func (e *UnknownHostError) Error() string {
+	return fmt.Sprintf("no host %q", e.Host)
+}
+
+// The parts of an agent an UnreadableError names. PartVoice covers its reply rule, its channels and its budgets.
+const (
+	PartSoul Part = iota + 1
+	PartVoice
+	PartSkillsBudget
+)
+
+// Part names a part of an agent kept in its home.
+type Part int
+
+func (p Part) String() string {
+	switch p {
+	case PartSoul:
+		return "soul"
+	case PartVoice:
+		return "voice"
+	case PartSkillsBudget:
+		return "skills budget"
+	}
+	return "unknown"
+}
+
+// UnreadableError reports a part of an agent that cannot be read.
+type UnreadableError struct {
+	Part Part
+	Name string
+	Err  error
+}
+
+func (e *UnreadableError) Error() string {
+	return fmt.Sprintf("agent %q: read %s: %v", e.Name, e.Part, e.Err)
+}
+
+func (e *UnreadableError) Unwrap() error { return e.Err }

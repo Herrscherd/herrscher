@@ -12458,21 +12458,6 @@
     "other": "agent {{.Name}} has bot tokens on a gateway: remove them before renaming or deleting it."
   },
   {
-    "id": "cli.host.err.agent_invalid_name",
-    "description": "Reply of a host command, the agent name is not a usable slug, Name names the agent",
-    "other": "invalid agent name {{.Name}}"
-  },
-  {
-    "id": "cli.host.err.agent_exists",
-    "description": "Reply of a host command, an agent with that name already exists, Name names the agent",
-    "other": "agent {{.Name}} already exists"
-  },
-  {
-    "id": "cli.host.err.agent_not_found",
-    "description": "Reply of a host command, no agent with that name, Name names the agent",
-    "other": "no agent {{.Name}}"
-  },
-  {
     "id": "cli.host.err.agent_skills_budget_read",
     "description": "Reply of a host command, the skills budget of the agent cannot be read, Name names the agent",
     "other": "cannot read the skills budget of agent {{.Name}}"

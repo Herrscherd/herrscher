@@ -157,15 +157,11 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	agentNode, err := hdl.AgentFamily()
-	if err != nil {
-		return err
-	}
 	forgeNode, err := forgeFamilyNode(messages, options.languageSource(), hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession)
 	if err != nil {
 		return err
 	}
-	return reg.MountNative(worktreeNode, setNode, serviceNode, agentNode, forgeNode)
+	return reg.MountNative(worktreeNode, setNode, serviceNode, forgeNode)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvaldesk.Desk, sessions *sessionTable) (hostDeps, error) {
@@ -183,11 +179,6 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
 	sessions.keeper = keeper
 	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)))
-	hdl.SetBotTokens(voices)
-	hdl.SetKnownHost(func(name string) bool {
-		_, known := hostState.FindHost(name)
-		return known
-	})
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces)
 	hdl.SetConnectionValidator(connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState).Admit)
 	hdl.SetTrackedConsent(newApprovalDesk(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals, sessions).trackedConsent)
@@ -209,7 +200,11 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, managerReads...)
-	err = errors.Join(mountTerminalFamilies(reg, daemonTerminalRuns()), mountStateFamilies(reg, hdl, sessions.messages, options, hostState, worktrees))
+	err = errors.Join(
+		mountTerminalFamilies(reg, daemonTerminalRuns()),
+		mountStateFamilies(reg, hdl, sessions.messages, options, hostState, worktrees),
+		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds}),
+	)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -380,9 +375,6 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetModelValidator(func(vendor, modelID string) error {
 		return models.CheckChoice(ctx, contracts.Default.Backends(), vendor, modelID)
 	})
-	hdl.SetModelOwner(func(modelID string) (string, error) {
-		return models.VendorOf(ctx, contracts.Default.Backends(), modelID)
-	})
 	hdl.SetEffortValidator(func(cmd, modelID, effort string) error {
 		return models.CheckEffort(ctx, contracts.Default.Backends(), cmd, modelID, effort)
 	})
@@ -490,6 +482,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 		return nil, err
 	}
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
+	options.gatewayKinds = kindsOf(gws)
 	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
 	terminal := newTerminalChannelAdmin()
 	reg := newRegistry(messages)

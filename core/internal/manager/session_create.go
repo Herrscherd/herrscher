@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
+	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -163,7 +164,7 @@ func (h *Handler) parseCreateName(input contracts.Input) (string, error) {
 	if !ok {
 		return "", h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
-	name := slugify(raw)
+	name := slug.Of(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
 		return "", &cli.InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
 	}

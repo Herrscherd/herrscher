@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -216,7 +217,7 @@ func (h *Handler) sessionLogRun(ctx context.Context, input contracts.Input) (con
 	if !ok {
 		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
-	name := slugify(raw)
+	name := slug.Of(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
 		return cli.Rendered([]state.TranscriptEntry{}, staticText(h.text(clitext.SessionLogEmpty, nil))), nil
 	}

@@ -231,6 +231,9 @@ func (l *Library) Propose(ctx context.Context, name string, author Author, origi
 	if !origin.valid() {
 		return Proposal{}, nil, ErrInvalidOrigin
 	}
+	if err := checkNote(note); err != nil {
+		return Proposal{}, nil, err
+	}
 	var out proposalOutcome
 	if err := l.mutate(ctx, l.proposeChange(ctx, name, author, origin, content, note, permit, &out)); err != nil {
 		return Proposal{}, nil, err
@@ -415,6 +418,7 @@ func (l *Library) acceptChange(ctx context.Context, name string, proposalID, exp
 			return err
 		}
 		out.notices = ins.notices
+		retireDecided(root, name)
 		return nil
 	}
 }
@@ -468,7 +472,7 @@ func (l *Library) recordAcceptance(root *os.Root, rec record, prop Proposal, acc
 	}
 	prop.Status, prop.Decider, prop.DecidedAt, prop.Version = StatusAccepted, &accepter, decidedAt, number
 	if err := writeProposalRecord(root, proposalPath(rec.Name, prop.ID), prop); err != nil {
-		return Skill{}, err
+		return Skill{}, &PartialAcceptanceError{Skill: rec.Name, ProposalID: prop.ID, Version: number, Err: err}
 	}
 	return rec.skill(), nil
 }
@@ -479,6 +483,9 @@ func (l *Library) Refuse(ctx context.Context, name string, proposalID int, refus
 		return Proposal{}, err
 	}
 	if err := refuser.check(); err != nil {
+		return Proposal{}, err
+	}
+	if err := checkNote(reason); err != nil {
 		return Proposal{}, err
 	}
 	var out proposalOutcome
@@ -506,6 +513,7 @@ func (l *Library) refuseChange(name string, proposalID int, refuser Author, reas
 			return err
 		}
 		out.proposal = prop
+		retireDecided(root, name)
 		return nil
 	}
 }

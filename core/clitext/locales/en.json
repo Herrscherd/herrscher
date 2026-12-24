@@ -15713,6 +15713,16 @@
     "other": "{{.Name}} is not a proposal number"
   },
   {
+    "id": "cli.host.fault.skill_accepted_open",
+    "description": "cli.host.fault.skill_accepted_open",
+    "other": "version {{.Version}} of {{.Name}} is active, proposal {{.ID}} stays open: `skill refuse {{.Name}} {{.ID}}` closes it"
+  },
+  {
+    "id": "cli.host.fault.skill_note_too_long",
+    "description": "cli.host.fault.skill_note_too_long",
+    "other": "a note or a reason holds at most {{.Limit}} bytes"
+  },
+  {
     "id": "cli.host.fault.skill_proposal_id_missing",
     "description": "cli.host.fault.skill_proposal_id_missing",
     "other": "name the proposal by its number, after the skill"

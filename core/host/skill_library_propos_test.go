@@ -78,11 +78,13 @@ func TestASessionCannotAcceptOrRefuseAProposal(t *testing.T) {
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
 	skillTestMustRun(t, h, skillTestAlice, "skill", "propose", "notes", "--body="+skillTestBody("notes", "two"))
 	session := skillTestSessionCtx(t, "lead")
-	if _, err := skillTestRunCtx(session, t, h, "skill", "accept", "notes", "1"); err == nil {
-		t.Fatal("a session accepted a proposal")
+	_, acceptErr := skillTestRunCtx(session, t, h, "skill", "accept", "notes", "1")
+	if acceptErr == nil || !strings.Contains(acceptErr.Error(), "`skill accept` is never run for a session") {
+		t.Fatalf("a session accept = %v, want the never-for-a-session message", acceptErr)
 	}
-	if _, err := skillTestRunCtx(session, t, h, "skill", "refuse", "notes", "1"); err == nil {
-		t.Fatal("a session refused a proposal")
+	_, refuseErr := skillTestRunCtx(session, t, h, "skill", "refuse", "notes", "1")
+	if refuseErr == nil || !strings.Contains(refuseErr.Error(), "`skill refuse` is never run for a session") {
+		t.Fatalf("a session refuse = %v, want the never-for-a-session message", refuseErr)
 	}
 	if got := skillTestMustRun(t, h, skillTestAlice, "skill", "show", "notes"); !strings.Contains(got, "version 1") {
 		t.Fatalf("show after refused session decisions = %q, want version 1 still current", got)
@@ -193,8 +195,9 @@ func TestAProposalOnAPluginSkillIsRefused(t *testing.T) {
 	st := skillTestStore(t)
 	h := skillTestHub(t, st)
 	skillTestPlugin(t, st, "core")
-	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "propose", "core", "--body="+skillTestBody("core", "mine")); err == nil {
-		t.Fatal("a proposal was recorded on a plugin skill")
+	_, err := skillTestRun(t, h, skillTestAlice, "skill", "propose", "core", "--body="+skillTestBody("core", "mine"))
+	if err == nil || !strings.Contains(err.Error(), "comes from a plugin and is read-only") {
+		t.Fatalf("a proposal on a plugin skill = %v, want the read-only message", err)
 	}
 	if _, err := os.Stat(filepath.Join(skillLibraryRoot(st.Path()), "core", "proposals")); err == nil {
 		t.Fatal("a refused proposal left a proposals directory")

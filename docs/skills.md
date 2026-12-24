@@ -252,8 +252,8 @@ its creation time, the digest of its content, an optional note, and, for a rever
 it restores (`origin`). Versions are never changed: a revert adds a new version, and a revert
 whose stored content no longer matches the digest of its record is refused.
 
-The digest covers the names and bytes of the files, not their modes: a change of the execute
-bit alone makes no version. Read-only is a rule of the code: the library refuses to write a
+The digest covers the names and bytes of the files, not their modes: the execute bit is not part
+of it, so a change of the execute bit alone makes no version. Read-only is a rule of the code: the library refuses to write a
 plugin skill, but the directories themselves are not protected from another process. Empty
 directories are not kept.
 
@@ -420,12 +420,23 @@ decided once, by accepting it or refusing it.
   content is checked before the version is written. If the skill has moved since the proposal
   was made, the accept is refused and names both versions; `--expect <n>` names the version the
   accepter has read and accepts only if it is still current.
+- If the version is written but the proposal cannot be closed, `skill accept` says so: the new
+  version is active, the proposal stays open, and `skill refuse <name> <id>` closes it. The cause
+  goes to the daemon's log, not to the person.
 - `skill refuse <name> <id> [--reason <text>]` closes the proposal without touching the skill.
 - Only a member can accept or refuse. A session and a steward never can: the decision is a
   human one. A decided proposal cannot be decided again.
 - A proposal is refused on a plugin skill, since plugin skills are read-only. A proposal that would
   repeat the current content is refused too.
 - A skill holds at most 20 open proposals, and an author at most 5 open proposals on it.
+- A skill keeps its 20 most recent decided proposals. Deciding a proposal removes the older decided
+  ones beyond that count. A proposal number is never reused, so a removed number reads as unknown
+  (`no proposal <id> on <name>`), exactly like a number never given.
+- A note or a reason holds at most 2 KiB. A longer one is refused by every write that takes a note:
+  `create`, `edit`, `revert`, `propose` and `refuse`.
+- The text the CLI prints, such as a note, a reason, a description, a body or a proposed file, is
+  shown with its control characters escaped. Line feeds and tabs of multi-line text are kept; the
+  JSON output carries the text unchanged.
 - A skill the caller may not see answers as unknown on every proposal verb, as it does for the
   other verbs. An unreadable proposal is reported in the `unreadable` field of the JSON listing,
   and it does not hide the readable ones. The local operator sees the unreadable entries of the

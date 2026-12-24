@@ -255,6 +255,8 @@ func skillLibraryError(messages *clitext.Messages, local bool, name string, vers
 		return messages.Failure(i18n.English, err, clitext.HostFaultSkillNameInvalid, nil)
 	case errors.Is(err, skilllibrary.ErrInvalidOwner):
 		return messages.Failure(i18n.English, err, clitext.HostFaultSkillOwnerBad, nil)
+	case errors.Is(err, skilllibrary.ErrNoteTooLong):
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillNoteTooLong, clitext.Params{clitext.ParamLimit: skilllibrary.MaxNoteBytes})
 	case errors.As(err, &limit):
 		return messages.Failure(i18n.English, err, clitext.HostFaultSkillLimit, nil)
 	case errors.Is(err, skills.ErrRefused), errors.Is(err, skilllibrary.ErrSymlink), errors.Is(err, skilllibrary.ErrNotRegular), errors.Is(err, skilllibrary.ErrNoSkillFile):

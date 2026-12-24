@@ -31,6 +31,8 @@ const (
 	HostFaultSkillProposalLimit     = "cli.host.fault.skill_proposal_limit"
 	HostFaultSkillProposalNumber    = "cli.host.fault.skill_proposal_number"
 	HostFaultSkillProposalMissingID = "cli.host.fault.skill_proposal_id_missing"
+	HostFaultSkillAcceptedOpen      = "cli.host.fault.skill_accepted_open"
+	HostFaultSkillNoteTooLong       = "cli.host.fault.skill_note_too_long"
 )
 
 func skillProposalKeys() map[Key][]string {
@@ -64,5 +66,7 @@ func skillProposalKeys() map[Key][]string {
 		HostFaultSkillProposalLimit:     nil,
 		HostFaultSkillProposalNumber:    {ParamName},
 		HostFaultSkillProposalMissingID: nil,
+		HostFaultSkillAcceptedOpen:      {ParamName, ParamID, ParamVersion},
+		HostFaultSkillNoteTooLong:       {ParamLimit},
 	}
 }

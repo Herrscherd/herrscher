@@ -157,6 +157,7 @@ func (v skillLibraryVerbs) proposalIDOf(input contracts.Input) (int, error) {
 
 func (v skillLibraryVerbs) proposalFailure(ctx context.Context, name string, proposalID int, err error) error {
 	local := skillActorOf(ctx, v.store).IsLocal()
+	var partial *skilllibrary.PartialAcceptanceError
 	switch {
 	case errors.Is(err, skilllibrary.ErrUnknownProposal):
 		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalUnknown, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID})
@@ -164,6 +165,9 @@ func (v skillLibraryVerbs) proposalFailure(ctx context.Context, name string, pro
 		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalClosed, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID})
 	case errors.Is(err, skilllibrary.ErrTooManyProposals):
 		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalLimit, nil)
+	case errors.As(err, &partial):
+		slog.Error("skill acceptance left the proposal open", "skill", name, "proposal", proposalID, "version", partial.Version, "cause", partial.Err)
+		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillAcceptedOpen, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID, clitext.ParamVersion: partial.Version})
 	}
 	return skillLibraryError(v.messages, local, name, 0, err)
 }
@@ -290,12 +294,12 @@ func logProposalFaults(faults []proposalFault) {
 
 func (v skillLibraryVerbs) proposalsText(lang i18n.Language, listing proposalListView) string {
 	if len(listing.Proposals) == 0 && len(listing.Unreadable) == 0 {
-		return v.textIn(lang, clitext.HostSkillLibNoProposals, nil)
+		return v.printedIn(lang, clitext.HostSkillLibNoProposals, nil)
 	}
 	lines := make([]string, 0, len(listing.Proposals)+len(listing.Unreadable))
 	for index := range listing.Proposals {
 		row := &listing.Proposals[index]
-		lines = append(lines, v.textIn(lang, clitext.HostSkillLibProposalRow, clitext.Params{
+		lines = append(lines, v.printedIn(lang, clitext.HostSkillLibProposalRow, clitext.Params{
 			clitext.ParamName:    row.Skill,
 			clitext.ParamID:      row.ID,
 			clitext.ParamVersion: row.Base,
@@ -312,9 +316,9 @@ func (v skillLibraryVerbs) proposalsText(lang i18n.Language, listing proposalLis
 
 func (v skillLibraryVerbs) unreadableText(lang i18n.Language, fault proposalFault) string {
 	if fault.ID == 0 {
-		return v.textIn(lang, clitext.HostSkillLibSkillUnreadable, clitext.Params{clitext.ParamName: fault.Name})
+		return v.printedIn(lang, clitext.HostSkillLibSkillUnreadable, clitext.Params{clitext.ParamName: fault.Name})
 	}
-	return v.textIn(lang, clitext.HostSkillLibProposalUnreadable, clitext.Params{clitext.ParamName: fault.Name, clitext.ParamID: fault.ID})
+	return v.printedIn(lang, clitext.HostSkillLibProposalUnreadable, clitext.Params{clitext.ParamName: fault.Name, clitext.ParamID: fault.ID})
 }
 
 func (v skillLibraryVerbs) proposal(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -360,9 +364,9 @@ func (v skillLibraryVerbs) proposalFile(ctx context.Context, lib *skilllibrary.L
 	lang := v.lang()
 	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
 		if view.Binary {
-			return v.textIn(lang, clitext.HostSkillLibFileBinaryOnly, clitext.Params{clitext.ParamFile: view.File, clitext.ParamBytes: view.Bytes}), nil
+			return v.printedIn(lang, clitext.HostSkillLibFileBinaryOnly, clitext.Params{clitext.ParamFile: view.File, clitext.ParamBytes: view.Bytes}), nil
 		}
-		return view.Text, nil
+		return skillPrinted(view.Text), nil
 	}), nil
 }
 
@@ -393,7 +397,7 @@ func proposalFileOf(lib *skilllibrary.Library, name string, proposalID int, file
 }
 
 func (v skillLibraryVerbs) proposalText(lang i18n.Language, view proposalDetailView) string {
-	lines := []string{v.textIn(lang, clitext.HostSkillLibProposalHeader, clitext.Params{
+	lines := []string{v.printedIn(lang, clitext.HostSkillLibProposalHeader, clitext.Params{
 		clitext.ParamName:    view.Skill,
 		clitext.ParamID:      view.ID,
 		clitext.ParamAuthor:  view.Author,
@@ -403,13 +407,13 @@ func (v skillLibraryVerbs) proposalText(lang i18n.Language, view proposalDetailV
 		clitext.ParamStatus:  view.Status,
 	})}
 	if view.Note != "" {
-		lines = append(lines, v.textIn(lang, clitext.HostSkillLibProposalNote, clitext.Params{clitext.ParamNote: view.Note}))
+		lines = append(lines, v.printedIn(lang, clitext.HostSkillLibProposalNote, clitext.Params{clitext.ParamNote: view.Note}))
 	}
 	if view.Decider != "" {
-		lines = append(lines, v.textIn(lang, clitext.HostSkillLibProposalDecision, clitext.Params{clitext.ParamStatus: view.Status, clitext.ParamAuthor: view.Decider}))
+		lines = append(lines, v.printedIn(lang, clitext.HostSkillLibProposalDecision, clitext.Params{clitext.ParamStatus: view.Status, clitext.ParamAuthor: view.Decider}))
 	}
 	if view.Reason != "" {
-		lines = append(lines, v.textIn(lang, clitext.HostSkillLibProposalReason, clitext.Params{clitext.ParamReason: view.Reason}))
+		lines = append(lines, v.printedIn(lang, clitext.HostSkillLibProposalReason, clitext.Params{clitext.ParamReason: view.Reason}))
 	}
 	for _, file := range view.Files {
 		lines = append(lines, "")
@@ -419,27 +423,27 @@ func (v skillLibraryVerbs) proposalText(lang i18n.Language, view proposalDetailV
 }
 
 func (v skillLibraryVerbs) fileDiffLines(lang i18n.Language, file fileDiffView) []string {
-	lines := []string{v.textIn(lang, fileStateKey(file.State), clitext.Params{clitext.ParamFile: file.File})}
+	lines := []string{v.printedIn(lang, fileStateKey(file.State), clitext.Params{clitext.ParamFile: file.File})}
 	if file.Binary {
-		return append(lines, v.textIn(lang, clitext.HostSkillLibFileBinary, clitext.Params{clitext.ParamFile: file.File, clitext.ParamBefore: file.BeforeSize, clitext.ParamAfter: file.AfterSize}))
+		return append(lines, v.printedIn(lang, clitext.HostSkillLibFileBinary, clitext.Params{clitext.ParamFile: file.File, clitext.ParamBefore: file.BeforeSize, clitext.ParamAfter: file.AfterSize}))
 	}
 	if file.BeforeExec != file.AfterExec {
-		lines = append(lines, v.textIn(lang, execKey(file.AfterExec), clitext.Params{clitext.ParamFile: file.File}))
+		lines = append(lines, v.printedIn(lang, execKey(file.AfterExec), clitext.Params{clitext.ParamFile: file.File}))
 	}
 	for _, line := range file.Lines {
 		lines = append(lines, v.diffLineText(lang, line))
 	}
 	if file.Truncated {
-		lines = append(lines, v.textIn(lang, clitext.HostSkillLibProposalTruncated, nil))
+		lines = append(lines, v.printedIn(lang, clitext.HostSkillLibProposalTruncated, nil))
 	}
 	return lines
 }
 
 func (v skillLibraryVerbs) diffLineText(lang i18n.Language, line proposalDiffLine) string {
 	if line.Op == diffCut {
-		return v.textIn(lang, clitext.HostSkillLibProposalCut, nil)
+		return v.printedIn(lang, clitext.HostSkillLibProposalCut, nil)
 	}
-	return line.Op + " " + line.Text
+	return line.Op + " " + skillPrinted(line.Text)
 }
 
 func fileStateKey(status string) clitext.Key {
@@ -517,9 +521,9 @@ func (v skillLibraryVerbs) refuse(ctx context.Context, input contracts.Input) (c
 
 func (v skillLibraryVerbs) proposalWritten(lang i18n.Language, key clitext.Key, params clitext.Params, view proposalWriteView) contracts.Result {
 	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
-		lines := []string{v.textIn(lang, key, params)}
+		lines := []string{v.printedIn(lang, key, params)}
 		for _, finding := range view.Findings {
-			lines = append(lines, v.textIn(lang, clitext.HostSkillLibFinding, clitext.Params{clitext.ParamKind: finding.Kind, clitext.ParamFile: finding.File, clitext.ParamLine: finding.Line}))
+			lines = append(lines, v.printedIn(lang, clitext.HostSkillLibFinding, clitext.Params{clitext.ParamKind: finding.Kind, clitext.ParamFile: finding.File, clitext.ParamLine: finding.Line}))
 		}
 		return strings.Join(lines, "\n"), nil
 	})

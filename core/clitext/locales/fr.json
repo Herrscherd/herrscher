@@ -15713,6 +15713,16 @@
     "other": "{{.Name}} n'est pas un numéro de proposition"
   },
   {
+    "id": "cli.host.fault.skill_accepted_open",
+    "description": "cli.host.fault.skill_accepted_open",
+    "other": "la version {{.Version}} de {{.Name}} est active, la proposition {{.ID}} reste ouverte : `skill refuse {{.Name}} {{.ID}}` la clôt"
+  },
+  {
+    "id": "cli.host.fault.skill_note_too_long",
+    "description": "cli.host.fault.skill_note_too_long",
+    "other": "une note ou une raison tient en {{.Limit}} octets au plus"
+  },
+  {
     "id": "cli.host.fault.skill_proposal_id_missing",
     "description": "cli.host.fault.skill_proposal_id_missing",
     "other": "nommez la proposition par son numéro, après la skill"

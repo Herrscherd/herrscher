@@ -1,6 +1,7 @@
 package skilllibrary
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -25,6 +26,10 @@ func TestAnAcceptInterruptedAfterTheVersionLeavesTheProposalClosable(t *testing.
 	}
 	if acceptErr == nil {
 		t.Fatal("accept with an unwritable proposal succeeded")
+	}
+	var partial *PartialAcceptanceError
+	if !errors.As(acceptErr, &partial) || partial.Version != 2 || partial.ProposalID != 1 {
+		t.Fatalf("interrupted accept = %v, want a PartialAcceptanceError for version 2 and proposal 1", acceptErr)
 	}
 	skill, err := lib.Get("demo")
 	if err != nil {

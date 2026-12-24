@@ -9,6 +9,14 @@ const (
 	AuthKey
 )
 
+// AuthModeWith is how an account is reached, whether or not its environment holds an API key: the key wins over the login.
+func AuthModeWith(apiKeySet bool) AuthMode {
+	if apiKeySet {
+		return AuthKey
+	}
+	return AuthSubscription
+}
+
 func authModeNames() map[AuthMode]string {
 	return map[AuthMode]string{
 		AuthSubscription: "subscription",

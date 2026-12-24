@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -69,7 +70,7 @@ func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {

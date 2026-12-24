@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -73,7 +74,7 @@ func deadLiveSessionCase(t *testing.T, h *hub) (func(), func() <-chan struct{}) 
 func reconcileArchivedSessionCase(t *testing.T, h *hub) (func(), func() <-chan struct{}) {
 	t.Helper()
 	const name = "archived"
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.st.SetArchived(name, true); err != nil {
@@ -99,7 +100,7 @@ func startedSessionCase(t *testing.T, h *hub) (func(), func() <-chan struct{}) {
 		h.mu.Unlock()
 		return errBridgeRefusedStart
 	}
-	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
+	sess := state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
 	return func() {
 			_, err := h.goLiveAndPersist(t.Context(), sess, func() error { return nil })
 			if err == nil {

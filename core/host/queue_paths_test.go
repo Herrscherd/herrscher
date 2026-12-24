@@ -10,9 +10,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -119,7 +119,7 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 			recordUsage: func(context.Context, state.Session, []usage.Record) {},
 		}
 		driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
-		gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-q"}, runtime)
+		gate := attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-q"}, runtime)
 		gate.deliverMu.Lock()
 		defer gate.deliverMu.Unlock()
 		done := make(chan struct{})

@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/otelexport"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func startTelemetry(ctx context.Context, messages *clitext.Messages, lang i18n.Language, log *slog.Logger, off bool) (otelexport.Exporter, func()) {
@@ -245,17 +246,27 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	approvals := newApprovals(messages, options.languageSource(), options.Warnings, store, sessions, reg.Index())
 	options.health = &healthSource{}
 	options = options.withModels(messages)
-	options.usage = newUsageSource(messages, partDir, log)
-	options.usage.prices, options.usage.models = options.Prices, options.Models
-	options.usage.projectSessions = store.SnapshotSessions
-	options.usage.defaultVendor = defaultModelVendor(options.DefaultCmd, options.Models)
-	options.usage.linkedPerson = store.LinkedPersonName
-	stopUsageWatch := options.usage.startWatch(ctx)
+	options.ledger = usageLedgerIn(partDir, log)
+	limits := newLimitsCache()
+	paying := newUsageAccounts(messages, options.Models, store.SnapshotSessions)
+	options.usage = usage.NewReporter(usage.Needs{
+		Ledger:        options.ledger,
+		Limits:        limits,
+		Transcripts:   usageTranscriptsIn(partDir, log),
+		Prices:        options.Prices,
+		Targets:       paying.targets,
+		Homes:         paying.homes,
+		ProjectCounts: paying.projectCounts,
+		DefaultVendor: defaultModelVendor(options.DefaultCmd, options.Models),
+		LinkedPerson:  store.LinkedPersonName,
+		Log:           log,
+	})
+	stopUsageWatch := startUsageWatch(ctx, options.usage)
 	defer stopUsageWatch()
 	stopFleet := startFleetWatches(
 		ctx,
 		newHostWatch(store, hostReachability(messages, options.languageSource(), options.Warnings, options.Runtime, options.sshVersion), sessions.notices),
-		newQuotaWatch(options.usage.readLimits, sessions.notices),
+		newQuotaWatch(options.usage.Limits, sessions.notices),
 		newSkillWatch(messages, sessions.notices),
 	)
 	defer stopFleet()
@@ -265,7 +276,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
 	sessions.store = store
-	sessions.relief.oldest = options.usage.oldestDaySpend
+	sessions.relief.oldest = options.usage.OldestDaySpend
 	go sessions.runDayRelief(ctx)
 	sessions.quiet = noticeGate{store: store, now: time.Now}
 	sessions.ledger = newOperatorPostLedger(partDir).withQuiet(sessions.quiet)
@@ -301,7 +312,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	defer notices.Wait()
 	deps.handler.SetNoticeRouter(notices)
 	deps.handler.SetProjectChanges(projectChanges{notices: sessions.notices, tell: func(session string, notice contracts.Notice) { sessions.tellGateways(ctx, session, notice) }, relay: func(session string, event contracts.Event) { sessions.relayToGateways(ctx, session, event) }})
-	if fallback := accountFallbackFor(cfg, options.usage, gws, tokenDefaultOf(store)); fallback != nil {
+	if fallback := accountFallbackFor(cfg, options.usage, tokenDefaultOf(store)); fallback != nil {
 		deps.handler.SetAccountFallback(fallback)
 	}
 	keys, err := serveKeyProxy(ctx, messages, log, loadedKeys, partDir, sessions)
@@ -320,7 +331,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	inputs.configIgnored = ignoredConfigFacts(settings.ignored)
 	inputs.connectors = deps.connectors
 	inputs.rtk = reusedFor(rtkReuse, time.Now, measuredRTK)
-	inputs.ledger = options.usage.ledger
+	inputs.ledger = options.ledger
 	inputs.selfToolsAnswer = askSelfToolsServer
 	inputs.interfaces = deps.uiRejected
 	options.health.bind(inputs)
@@ -330,7 +341,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.language = options.languageSource()
 	runningHub.hosts = newHostPlacer(messages, options.languageSource(), options.Warnings, store, options.Runtime, options.sshVersion, instID, nil, func() string { return sourceVersionOf(ctx, store) }, options.workspaces)
 	runningHub.models = options.Models
-	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, options.usage.limits, sessions, deps.access, sessions.keeper)
+	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessions.keeper)
 	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)
 	runningHub.selfRestarts = newSelfRestarts(store)
 	deps.notices.bind(func(session string, notice contracts.Notice) {
@@ -355,7 +366,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}()
 	runningHub.instanceID = instID
 	runningHub.runtime = options.Runtime
-	runningHub.gate = dayCapGate{inner: deps.handler.BudgetGate(), state: store, spend: options.usage.daySpend, log: log}
+	runningHub.gate = dayCapGate{inner: deps.handler.BudgetGate(), state: store, spend: options.usage.DaySpend, log: log}
 	runningHub.voices = deps.voices
 	coord := wireCoordination(runningHub, deps, store, sessions)
 

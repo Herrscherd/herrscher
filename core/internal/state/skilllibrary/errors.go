@@ -56,7 +56,7 @@ func (e *CorruptError) Error() string {
 	return fmt.Sprintf("skill %s: its record is unreadable: %v", e.Skill, e.Err)
 }
 
-// Unwrap returns the decoding or shape error behind the corruption.
+// Unwrap returns the read, decoding or shape error behind the corruption.
 func (e *CorruptError) Unwrap() error {
 	return e.Err
 }

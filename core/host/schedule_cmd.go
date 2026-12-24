@@ -9,10 +9,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -163,7 +163,7 @@ func requireScheduleWriter(store *state.State, principal authz.Principal, projec
 	if err != nil {
 		return err
 	}
-	return projectRoleFault(store.RequireProjectRole(project, actor, state.ProjectRoleWrite))
+	return projectRoleFault(store.RequireProjectRole(project, actor, projects.RoleWrite))
 }
 
 func checkNewSchedule(agents agentLookup, definition schedule.Schedule, now time.Time) error {
@@ -268,7 +268,7 @@ func schedulePauseRun(messages *clitext.Messages, lang languageSource, store *st
 	}
 }
 
-func setSchedulePaused(messages *clitext.Messages, lang i18n.Language, store *state.State, paused bool, name string, actor state.Actor, now time.Time) (string, error) {
+func setSchedulePaused(messages *clitext.Messages, lang i18n.Language, store *state.State, paused bool, name string, actor authz.Actor, now time.Time) (string, error) {
 	ok, err := store.SetSchedulePaused(name, paused, actor)
 	if err != nil {
 		return "", projectRoleFault(err)

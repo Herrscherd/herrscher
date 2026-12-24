@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func declaredBounds(t *testing.T) map[string]*int64 {
@@ -59,7 +60,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"whoami":           contracts.DefaultBound,
 		"approve ask":      hookDeskBound(),
 		"host provision":   manager.ServiceBuildTimeout + 5*time.Minute,
-		"usage":            maxLimitsTimeout,
+		"usage":            usage.MaxLimitsTimeout,
 		"session create":   manager.HostRoomWait + manager.CloneTimeout + 5*time.Second,
 		"session resume":   manager.HostRoomWait + 5*time.Second,
 		"session commit":   sessionGitLimit,

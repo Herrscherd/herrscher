@@ -5,7 +5,9 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 const lastUsedGranularity = time.Minute
@@ -88,7 +90,7 @@ func (s *State) AddDeclaredConnection(connID, connectionType, owner string, make
 		return fmt.Errorf("%w: %q", connection.ErrExists, connID)
 	}
 	if s.personIndexLocked(owner) < 0 {
-		return fmt.Errorf("%w: %q", ErrUnknownPerson, owner)
+		return organisation.UnknownPerson(owner)
 	}
 	previous, previousShares := slices.Clone(s.ConnectionMarks), slices.Clone(s.Shares)
 	mark := connection.Mark{ID: connID, Type: connectionType, Owner: owner, Declared: true}
@@ -204,7 +206,7 @@ func (s *State) liveLocked(computed func() (map[string]bool, error)) (map[string
 
 func (s *State) checkNewLocked(connID, owner string) error {
 	if s.personIndexLocked(owner) < 0 {
-		return fmt.Errorf("%w: %q", ErrUnknownPerson, owner)
+		return organisation.UnknownPerson(owner)
 	}
 	if idx := s.markIndexLocked(connID); idx >= 0 && s.ConnectionMarks[idx].Declared {
 		return fmt.Errorf("%w: %q", connection.ErrExists, connID)
@@ -234,7 +236,7 @@ func (s *State) ensureMarkLocked(connID, connectionType string) int {
 	if idx := s.markIndexLocked(connID); idx >= 0 {
 		return idx
 	}
-	s.ConnectionMarks = append(s.ConnectionMarks, connection.Mark{ID: connID, Type: connectionType, Owner: LocalPersonID})
+	s.ConnectionMarks = append(s.ConnectionMarks, connection.Mark{ID: connID, Type: connectionType, Owner: authz.LocalPersonID})
 	return len(s.ConnectionMarks) - 1
 }
 

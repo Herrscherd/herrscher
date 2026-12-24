@@ -3,6 +3,7 @@ package state
 import (
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 )
 
@@ -35,7 +36,7 @@ func TestScheduleMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 			name: "RemoveSchedule",
 			seed: seedSchedules,
 			mutate: func(s *State) error {
-				_, err := s.RemoveSchedule("weekly", PersonActor(LocalPersonID))
+				_, err := s.RemoveSchedule("weekly", authz.PersonActor(authz.LocalPersonID))
 				return err
 			},
 		},
@@ -43,7 +44,7 @@ func TestScheduleMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 			name: "SetSchedulePaused",
 			seed: seedSchedules,
 			mutate: func(s *State) error {
-				_, err := s.SetSchedulePaused("daily", true, PersonActor(LocalPersonID))
+				_, err := s.SetSchedulePaused("daily", true, authz.PersonActor(authz.LocalPersonID))
 				return err
 			},
 		},

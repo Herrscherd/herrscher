@@ -61,6 +61,27 @@ func ChooseAccount(planned string, reads []AccountLimits) Choice {
 	return Choice{Outcome: ChoiceNoQuota, From: spent.Name()}
 }
 
+func defaultFirst(targets []Target) []Target {
+	if !slices.ContainsFunc(targets, func(target Target) bool { return target.Default }) {
+		for index := range targets {
+			if targets[index].Account == "" {
+				targets[index].Default = true
+			}
+		}
+	}
+	slices.SortStableFunc(targets, func(left, right Target) int {
+		switch {
+		case left.Default == right.Default:
+			return 0
+		case left.Default:
+			return -1
+		default:
+			return 1
+		}
+	})
+	return targets
+}
+
 // Name is the account name a session records: the native profile for the vendor's own login.
 func (a AccountLimits) Name() string {
 	if a.Account == "" {

@@ -14,9 +14,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -46,21 +48,21 @@ func skillLibraryOf(store *state.State) *skilllibrary.Library {
 	return skilllibrary.Open(skillLibraryRoot(statePathOf(store)), nil)
 }
 
-func skillActorOf(ctx context.Context, store *state.State) state.Actor {
+func skillActorOf(ctx context.Context, store *state.State) authz.Actor {
 	actor, err := actorOfPrincipal(store, authz.PrincipalFrom(ctx))
 	if err != nil {
-		return state.Actor{}
+		return authz.Actor{}
 	}
 	return actor
 }
 
-func skillWriterOf(ctx context.Context, messages *clitext.Messages, store *state.State) (state.Actor, error) {
+func skillWriterOf(ctx context.Context, messages *clitext.Messages, store *state.State) (authz.Actor, error) {
 	actor, err := actorOfPrincipal(store, authz.PrincipalFrom(ctx))
 	if err != nil {
-		return state.Actor{}, messages.Failure(i18n.English, err, clitext.HostFaultSkillNoPerson, nil)
+		return authz.Actor{}, messages.Failure(i18n.English, err, clitext.HostFaultSkillNoPerson, nil)
 	}
 	if err := actor.RequireLinked(); err != nil {
-		return state.Actor{}, messages.Failure(i18n.English, err, clitext.HostFaultSkillNoPerson, nil)
+		return authz.Actor{}, messages.Failure(i18n.English, err, clitext.HostFaultSkillNoPerson, nil)
 	}
 	return actor, nil
 }
@@ -69,7 +71,7 @@ func (v skillLibraryVerbs) failure(ctx context.Context, name string, version int
 	return skillLibraryError(v.messages, skillActorOf(ctx, v.store).IsLocal(), name, version, err)
 }
 
-func skillOwnerOf(messages *clitext.Messages, store *state.State, actor state.Actor, raw string) (skilllibrary.Owner, error) {
+func skillOwnerOf(messages *clitext.Messages, store *state.State, actor authz.Actor, raw string) (skilllibrary.Owner, error) {
 	text := strings.TrimSpace(raw)
 	if text == "" || text == skillOwnerMe {
 		return ownerOrInvalid(messages, skilllibrary.OwnerPerson, actor.Person)
@@ -83,7 +85,7 @@ func skillOwnerOf(messages *clitext.Messages, store *state.State, actor state.Ac
 	return skilllibrary.Owner{}, messages.Failure(i18n.English, nil, clitext.HostFaultSkillOwnerBad, nil)
 }
 
-func projectOwnerOf(messages *clitext.Messages, store *state.State, actor state.Actor, name string) (skilllibrary.Owner, error) {
+func projectOwnerOf(messages *clitext.Messages, store *state.State, actor authz.Actor, name string) (skilllibrary.Owner, error) {
 	unknown := messages.Failure(i18n.English, nil, clitext.HostFaultSkillOwnerNone, clitext.Params{clitext.ParamName: name})
 	project, found := store.FindProject(name)
 	if !found {
@@ -102,20 +104,17 @@ func projectOwnerOf(messages *clitext.Messages, store *state.State, actor state.
 func leaveOrgHoldingSkills(ctx context.Context, messages *clitext.Messages, store *state.State, org, person string) error {
 	owner, err := skilllibrary.NewOwner(skilllibrary.OwnerOrg, org)
 	if err != nil {
-		return orgStoreError(messages, state.ErrOrgUnknown, org, person)
+		return organisation.Unknown(org)
 	}
 	var held skilllibrary.Holdings
 	err = skillLibraryOf(store).HoldingsOf(ctx, owner, func(found skilllibrary.Holdings) error {
 		held = found
 		return store.LeaveOrg(org, person, found.MayHold())
 	})
-	switch {
-	case errors.Is(err, state.ErrOrgOwnsSkills):
+	if errors.Is(err, organisation.ErrOwnsSkills) {
 		return orgSkillsError(messages, skillActorOf(ctx, store).IsLocal(), org, held, err)
-	case err != nil:
-		return orgStoreError(messages, err, org, person)
 	}
-	return nil
+	return err
 }
 
 func orgSkillsError(messages *clitext.Messages, local bool, org string, held skilllibrary.Holdings, cause error) error {
@@ -207,7 +206,7 @@ func (bodyDir) Read([]byte) (int, error) { return 0, io.EOF }
 
 func (bodyDir) Close() error { return nil }
 
-func skillContentOf(messages *clitext.Messages, actor state.Actor, in contracts.Input) (fs.FS, func() error, error) {
+func skillContentOf(messages *clitext.Messages, actor authz.Actor, in contracts.Input) (fs.FS, func() error, error) {
 	body, from := in.Get(skillParamBody), in.Get(skillParamFrom)
 	if (body == "") == (from == "") {
 		return nil, nil, messages.Failure(i18n.English, nil, clitext.HostFaultSkillContent, nil)
@@ -272,7 +271,7 @@ func parseSkillVersion(messages *clitext.Messages, raw string) (int, error) {
 }
 
 func skillNameOf(messages *clitext.Messages, in contracts.Input) (string, error) {
-	name := strings.TrimSpace(firstOperand(in))
+	name := cli.FirstOperand("", in.Rest)
 	if name == "" {
 		return "", messages.Failure(i18n.English, nil, clitext.HostFaultSkillNameMissing, nil)
 	}

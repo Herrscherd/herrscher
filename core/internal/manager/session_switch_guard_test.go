@@ -8,13 +8,14 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func switchGuardHandler(t *testing.T, installed, busy func(string) bool) (*Handler, *fakeSup, *state.State) {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "42", Type: "text", Vendor: "banyan", Cmd: "banyan"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "42", Type: "text", Vendor: "banyan", Cmd: "banyan"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sup := &fakeSup{}

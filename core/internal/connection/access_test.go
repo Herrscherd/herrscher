@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -31,7 +32,7 @@ func as(t *testing.T, caller connection.Caller) context.Context {
 
 func asOwner(t *testing.T) context.Context {
 	t.Helper()
-	return as(t, connection.Caller{Person: state.LocalPersonID, Owner: true})
+	return as(t, connection.Caller{Person: authz.LocalPersonID, Owner: true})
 }
 
 func asPerson(t *testing.T, person string) context.Context {
@@ -143,7 +144,7 @@ func (g *gate) clock() time.Time {
 
 func (g *gate) lend(person string, level contracts.Level) {
 	g.t.Helper()
-	share := connection.Share{Connection: accessWork, Kind: connection.ShareToPerson, Target: person, Level: level, Origin: connection.ShareOriginCommand, GrantedBy: state.LocalPersonID}
+	share := connection.Share{Connection: accessWork, Kind: connection.ShareToPerson, Target: person, Level: level, Origin: connection.ShareOriginCommand, GrantedBy: authz.LocalPersonID}
 	if err := g.store.PutShare(share, func() (map[string]bool, error) { return make(map[string]bool), nil }); err != nil {
 		g.t.Fatal(err)
 	}
@@ -197,7 +198,7 @@ func TestAPersonWhoHoldsNothingOpensOneQuestion(t *testing.T) {
 	if question.Session != shown || !question.Asked.Equal(g.now) || !question.Expires.Equal(g.now.Add(oneDay)) {
 		t.Fatalf("question = %+v, want it shown in %s for a day from now", question, shown)
 	}
-	if len(g.desk.shown) != 1 || len(g.desk.approvers) != 1 || g.desk.approvers[0] != state.LocalPersonID {
+	if len(g.desk.shown) != 1 || len(g.desk.approvers) != 1 || g.desk.approvers[0] != authz.LocalPersonID {
 		t.Fatalf("shown %d times to %v, want once to the owner", len(g.desk.shown), g.desk.approvers)
 	}
 }
@@ -231,7 +232,7 @@ func TestOnlyAManagerOfTheConnectionAnswers(t *testing.T) {
 		caller connection.Caller
 		want   error
 	}{
-		{name: "the owner of the daemon", caller: connection.Caller{Person: state.LocalPersonID, Owner: true}},
+		{name: "the owner of the daemon", caller: connection.Caller{Person: authz.LocalPersonID, Owner: true}},
 		{name: "a holder of the manage right", caller: connection.Caller{Person: bob}},
 		{name: "the person who asked", caller: connection.Caller{Person: alice}, want: connection.ErrNotApprover},
 		{name: "nobody known", want: connection.ErrNotApprover},
@@ -333,7 +334,7 @@ func TestAnAlwaysAnswerSharesTheConnection(t *testing.T) {
 	if !shared {
 		t.Fatal("no share after always")
 	}
-	if share.Level != contracts.LevelRead || share.Origin != connection.ShareOriginAlways || share.GrantedBy != state.LocalPersonID || !share.CreatedAt.Equal(g.now) {
+	if share.Level != contracts.LevelRead || share.Origin != connection.ShareOriginAlways || share.GrantedBy != authz.LocalPersonID || !share.CreatedAt.Equal(g.now) {
 		t.Fatalf("share = %+v, want read, always, from the owner, now", share)
 	}
 	g.mustHold()
@@ -404,8 +405,8 @@ func TestPendingListsWhatTheCallerFollowsOrManages(t *testing.T) {
 		follows bool
 		want    int
 	}{
-		{name: "a manager", caller: connection.Caller{Person: state.LocalPersonID, Owner: true}, want: 1},
-		{name: "the session of a manager", caller: connection.Caller{Person: state.LocalPersonID, Session: "s1", Owner: true}},
+		{name: "a manager", caller: connection.Caller{Person: authz.LocalPersonID, Owner: true}, want: 1},
+		{name: "the session of a manager", caller: connection.Caller{Person: authz.LocalPersonID, Session: "s1", Owner: true}},
 		{name: "a person who follows the session", caller: connection.Caller{Person: bob}, follows: true, want: 1},
 		{name: "another person", caller: connection.Caller{Person: bob}},
 	}

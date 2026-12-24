@@ -20,8 +20,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -238,7 +238,7 @@ func TestProposalVerbsAreGatedByTheirKindOfAccess(t *testing.T) {
 func TestAReadOnlyDeviceIsRefusedOnInviteWriteKeepAndIgnore(t *testing.T) {
 	rig, remote := newDeskRig(t)
 	id := proposeRevue(t, rig)
-	if err := rig.store.AddPerson(state.Person{ID: "alex"}); err != nil {
+	if err := rig.store.AddPerson(organisation.Person{ID: "alex"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := rig.store.LinkIdentities("alex", []string{"device:laptop"}); err != nil {

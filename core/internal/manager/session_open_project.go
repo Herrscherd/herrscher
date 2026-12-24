@@ -5,9 +5,10 @@ import (
 	"errors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -21,7 +22,7 @@ type openProjectRequest struct {
 	project string
 	repo    string
 	base    string
-	actor   state.Actor
+	actor   authz.Actor
 }
 
 // SessionOpenProjectLeaf returns the open-project leaf of the session family, bound to the caller's own session.
@@ -67,15 +68,15 @@ func (h *Handler) parseOpenProject(ctx context.Context, input contracts.Input) (
 		return openProjectRequest{}, h.failure(clitext.SessionHasProject, params, ErrSessionHasProject)
 	}
 	project, _ := input.Lookup(projectParam)
-	if !ValidProject(project) {
-		return openProjectRequest{}, &InvalidValueError{Field: projectParam, Value: project, Hint: h.text(clitext.ProjectHintName, nil)}
+	if !projects.ValidName(project) {
+		return openProjectRequest{}, &cli.InvalidValueError{Field: projectParam, Value: project, Hint: h.text(clitext.ProjectHintName, nil)}
 	}
 	actor, actorErr := h.actorOfCaller(ctx)
 	if actorErr != nil {
 		return openProjectRequest{}, h.projectFault(project, actorErr)
 	}
-	if h.st.RequireProjectRole(project, actor, state.ProjectRoleWrite) != nil {
-		return openProjectRequest{}, &ProjectNotFoundError{Name: project}
+	if h.st.RequireProjectRole(project, actor, projects.RoleWrite) != nil {
+		return openProjectRequest{}, &projects.NotFoundError{Name: project}
 	}
 	repoArg, _ := input.Lookup(repoParam)
 	repo, resolveErr := h.resolveRepo(project, repoArg)
@@ -97,7 +98,7 @@ func (h *Handler) placeOpenedProject(ctx context.Context, req openProjectRequest
 	if err != nil {
 		return err
 	}
-	repoPath := RepoFor(wtRoot, req.repo)
+	repoPath := projects.RepoDirectory(wtRoot, req.repo)
 	if h.hs != nil {
 		if projectErr := h.hs.EnsureProject(ctx, req.sess.Host, req.project, repoPath); projectErr != nil {
 			return projectErr
@@ -128,7 +129,7 @@ func (h *Handler) placeOpenedProject(ctx context.Context, req openProjectRequest
 	return nil
 }
 
-func (h *Handler) attachSession(name, project, repo string, space workspace, actor state.Actor) (state.Session, error) {
+func (h *Handler) attachSession(name, project, repo string, space workspace, actor authz.Actor) (state.Session, error) {
 	var previous state.Session
 	err := h.persisted(func() error {
 		var attachErr error
@@ -141,11 +142,11 @@ func (h *Handler) attachSession(name, project, repo string, space workspace, act
 		return previous, nil
 	case belongs:
 		return state.Session{}, h.failure(clitext.SessionHasProject, clitext.Params{clitext.ParamName: hasProject.Session, clitext.ParamProject: hasProject.Project}, ErrSessionHasProject)
-	case errors.Is(err, state.ErrRepoNotInProject):
-		return state.Session{}, &RepoNotInProjectError{Repo: repo, Project: project}
-	case errors.Is(err, state.ErrNoProject):
-		return state.Session{}, &ProjectNotFoundError{Name: project}
-	case errors.Is(err, state.ErrProjectRole), errors.Is(err, state.ErrProjectNotMember):
+	case errors.Is(err, projects.ErrRepoNotInProject):
+		return state.Session{}, &projects.RepoNotInProjectError{Repo: repo, Project: project}
+	case errors.Is(err, projects.ErrUnknown):
+		return state.Session{}, &projects.NotFoundError{Name: project}
+	case errors.Is(err, projects.ErrRole), errors.Is(err, projects.ErrNotMember):
 		return state.Session{}, h.projectFault(project, err)
 	}
 	return state.Session{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -50,7 +51,7 @@ func TestRmListsTheCloseCommandOfEachCarriedSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, session := range []string{"alpha", "beta"} {
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: session, ChannelID: "c1", Incarnation: session, Host: "build1"}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: session, ChannelID: "c1", Incarnation: session, Host: "build1"}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

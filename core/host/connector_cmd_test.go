@@ -25,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -50,14 +51,14 @@ func newConnRig(t *testing.T, entry connectors.Instance) connRig {
 func newConnRigClassed(t *testing.T, entry connectors.Instance, policy config.PluginWrites) connRig {
 	t.Helper()
 	fake := connectorstest.New(t, "alpha")
-	rig := newConnectorRigClassed(t, fake.Connector(), entry, state.LocalPersonID, policy)
+	rig := newConnectorRigClassed(t, fake.Connector(), entry, authz.LocalPersonID, policy)
 	rig.fake = fake
 	return rig
 }
 
 func newConnectorRig(t *testing.T, connector *contracts.Connector, entry connectors.Instance) connRig {
 	t.Helper()
-	return newConnectorRigOwnedBy(t, connector, entry, state.LocalPersonID)
+	return newConnectorRigOwnedBy(t, connector, entry, authz.LocalPersonID)
 }
 
 func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string) connRig {
@@ -78,8 +79,8 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		t.Fatalf("LoadState: %v", err)
 	}
 	worktree := t.TempDir()
-	if person != state.LocalPersonID {
-		if err = st.AddPerson(state.Person{ID: person, Name: person}); err != nil {
+	if person != authz.LocalPersonID {
+		if err = st.AddPerson(organisation.Person{ID: person, Name: person}); err != nil {
 			t.Fatalf("AddPerson: %v", err)
 		}
 	}
@@ -361,7 +362,7 @@ func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
 func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
 	device := authz.DevicePrefix + "phone"
-	if err := rig.store.AddPerson(state.Person{ID: "alice", Identities: []string{device}}); err != nil {
+	if err := rig.store.AddPerson(organisation.Person{ID: "alice", Identities: []string{device}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := rig.store.SetRole(device, "member", ""); err != nil {
@@ -608,7 +609,7 @@ func operatorUsageRig(t *testing.T) (*connectorFamily, connectors.Catalog) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"lead", "worker"} {
-		sess := state.Session{Person: state.LocalPersonID, Name: name}
+		sess := state.Session{Person: authz.LocalPersonID, Name: name}
 		if name == "worker" {
 			sess.Parent = "lead"
 		}

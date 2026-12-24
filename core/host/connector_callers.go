@@ -82,7 +82,7 @@ type connectorOwnership struct {
 
 func (o connectorOwnership) personOf(caller connectors.Caller) (string, error) {
 	if caller.Session == "" {
-		return state.LocalPersonID, nil
+		return authz.LocalPersonID, nil
 	}
 	return requiredPersonOf(o.store, authz.SessionPrincipal(caller.Session))
 }

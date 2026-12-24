@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -31,7 +32,7 @@ const linkedChatIdentity = "chat:1"
 
 func linkedGateway(t *testing.T, st *state.State, role string) {
 	t.Helper()
-	if err := st.AddPerson(state.Person{ID: "alex"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "alex"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LinkIdentities("alex", []string{linkedChatIdentity}); err != nil {
@@ -206,7 +207,7 @@ func TestCreateCoordinatedFromAnUnlinkedIdentityDropsTheCoordinatedModel(t *test
 }
 
 func TestSendAdmitsAnUnlinkedIdentityOnALocalSession(t *testing.T) {
-	st := authzState(t, []state.Session{{Name: "support", Person: state.LocalPersonID}}, nil)
+	st := authzState(t, []state.Session{{Name: "support", Person: authz.LocalPersonID}}, nil)
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "support", contracts.Inbound{Text: "bonjour"})
 	if !errors.Is(err, contracts.ErrNoSession) {

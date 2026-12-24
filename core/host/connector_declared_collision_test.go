@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -93,7 +94,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err = store.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err = store.AddDeclaredConnection("alpha:box", "alpha", "sam", true, noComputedConnections); err != nil {
@@ -160,7 +161,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err = store.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	catalog := connectionTestCatalog(t)
@@ -207,7 +208,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err = store.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	catalog := connectionTestCatalog(t)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -18,7 +19,7 @@ func TestResumeDuringAcceptFailureKeepsItsBridge(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "accept-race-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -56,8 +57,8 @@ func TestResumeDuringAcceptFailureKeepsItsBridge(t *testing.T) {
 		return err
 	}
 
-	sup.Start(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"})
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
+	sup.Start(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"})
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
 	select {

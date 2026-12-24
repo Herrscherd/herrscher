@@ -13,7 +13,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -46,8 +48,8 @@ func newFixture(t *testing.T) *fixture {
 		keys:     &config.KeysConfig{},
 		partDir:  t.TempDir(),
 	}
-	for _, person := range []string{state.LocalPersonID, alice, bob} {
-		if err := fx.store.AddPerson(state.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
+	for _, person := range []string{authz.LocalPersonID, alice, bob} {
+		if err := fx.store.AddPerson(organisation.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -87,7 +89,7 @@ func (fx *fixture) connector(t *testing.T, name string) string {
 func (fx *fixture) declare(t *testing.T, name string) string {
 	t.Helper()
 	connID := connection.ID(backendfixture.Kind, name)
-	if err := fx.store.AddDeclaredConnection(connID, backendfixture.Kind, state.LocalPersonID, false, fx.FoundIDs); err != nil {
+	if err := fx.store.AddDeclaredConnection(connID, backendfixture.Kind, authz.LocalPersonID, false, fx.FoundIDs); err != nil {
 		t.Fatal(err)
 	}
 	return connID
@@ -105,7 +107,7 @@ func (fx *fixture) orgConnection(t *testing.T, connID string) {
 	if err := fx.store.CreateOrg(orgName, alice); err != nil {
 		t.Fatal(err)
 	}
-	fx.attach(t, connID, state.LocalPersonID, false)
+	fx.attach(t, connID, authz.LocalPersonID, false)
 	if err := fx.store.MoveConnectionToOrg(connID, orgName); err != nil {
 		t.Fatal(err)
 	}

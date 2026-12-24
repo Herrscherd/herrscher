@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -18,7 +19,7 @@ import (
 
 func addRefusalSession(t *testing.T, h *hub, name string) {
 	t.Helper()
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

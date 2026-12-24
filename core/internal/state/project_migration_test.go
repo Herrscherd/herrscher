@@ -3,6 +3,9 @@ package state
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func TestAPersonalProjectKeepsItsSessionsReposAndMemoriesAcrossALoad(t *testing.T) {
@@ -38,7 +41,7 @@ func TestAPersonalProjectKeepsItsSessionsReposAndMemoriesAcrossALoad(t *testing.
 	if id := back.SnapshotProjects()[0].ID; id == "" || lead.ProjectID != id || bob.ProjectID != id {
 		t.Fatalf("sessions of neublox do not carry its identifier %q: lead %q bob %q", id, lead.ProjectID, bob.ProjectID)
 	}
-	if !back.ElementVisibleTo("neublox", ElementRepo, "web", LocalPersonID, "") {
+	if !back.ElementVisibleTo("neublox", projects.ElementRepo, "web", authz.LocalPersonID, "") {
 		t.Fatal("a repository of a personal project hidden from the local person")
 	}
 }

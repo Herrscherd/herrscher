@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -49,7 +50,7 @@ func TestAReadMemberSessionListsItsGovernedMemoryAndItsRecalls(t *testing.T) {
 func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
 	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	st := governedMemoryState(t)
-	if err := st.AddPerson(state.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "max", Identities: []string{"chat:3"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Name: "stray", Project: "shop", Repo: "api", Person: "max"}, nil); err != nil {
@@ -62,8 +63,8 @@ func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
 
 func TestAnUnlinkedDeviceCannotListMemory(t *testing.T) {
 	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
-	if _, err := runMemoryAs(t, governedMemoryState(t), authz.Principal{ID: "device:x"}, "list"); !errors.Is(err, state.ErrCallerUnlinked) {
-		t.Fatalf("an unlinked device listed memory: err = %v, want state.ErrCallerUnlinked", err)
+	if _, err := runMemoryAs(t, governedMemoryState(t), authz.Principal{ID: "device:x"}, "list"); !errors.Is(err, authz.ErrCallerUnlinked) {
+		t.Fatalf("an unlinked device listed memory: err = %v, want authz.ErrCallerUnlinked", err)
 	}
 }
 

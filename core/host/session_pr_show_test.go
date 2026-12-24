@@ -12,9 +12,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -27,7 +27,7 @@ func showState(t *testing.T, dir string) (*state.State, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", ChannelID: "chan-alpha", Dir: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st, path
@@ -147,7 +147,7 @@ func TestPRShowRefusesAnUnknownSession(t *testing.T) {
 
 func TestPRShowWritesNoStateAndNotifiesNobody(t *testing.T) {
 	st, path := showState(t, originedRepo(t))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "beta", ChannelID: "chan-beta"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "beta", ChannelID: "chan-beta"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {

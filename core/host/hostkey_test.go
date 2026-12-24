@@ -8,13 +8,14 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func placerWithSession(t *testing.T, h state.Host) hostPlacer {
 	t.Helper()
 	p := placerWith(t, h, "")
-	if err := p.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: h.Name + "-run-a", Host: h.Name}, nil); err != nil {
+	if err := p.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: h.Name + "-run-a", Host: h.Name}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return p

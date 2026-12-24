@@ -1,10 +1,14 @@
 package state
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/projects"
+)
 
 func TestProjectGovernedFollowsItsMembers(t *testing.T) {
 	st := newGovernedProjectState(t)
-	if err := st.AddProject(Project{Name: "personal", Repos: []string{"personal"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "personal", Repos: []string{"personal"}}); err != nil {
 		t.Fatal(err)
 	}
 	if !st.ProjectGoverned("herrscher") {

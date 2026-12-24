@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -109,11 +110,11 @@ func TestSessionOpenProjectRefusesASessionThatAlreadyHasAProject(t *testing.T) {
 
 func TestSessionOpenProjectRefusesAReadOnlyMember(t *testing.T) {
 	h, st := governedShop(t)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Scratch: true}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Scratch: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionOpenProjectRun(asPrincipal("chat:2"), args("name", "alpha", "project", "shop"))
-	if _, notFound := errors.AsType[*ProjectNotFoundError](err); !notFound {
+	if _, notFound := errors.AsType[*projects.NotFoundError](err); !notFound {
 		t.Fatalf("a read-only member must not open a project: got %v", err)
 	}
 	if sess, _ := st.FindSession("alpha"); sess.Project != "" || !sess.Scratch {
@@ -127,7 +128,7 @@ func TestSessionOpenProjectRefusesAnAgentWhosePersonReadsTheProject(t *testing.T
 		t.Fatal(err)
 	}
 	_, err := h.sessionOpenProjectRun(asPrincipal(authz.SessionPrincipal("alpha").ID), args("name", "alpha", "project", "shop"))
-	if _, notFound := errors.AsType[*ProjectNotFoundError](err); !notFound {
+	if _, notFound := errors.AsType[*projects.NotFoundError](err); !notFound {
 		t.Fatalf("an agent must open a project with the role of its person, who only reads it: got %v", err)
 	}
 	if sess, _ := st.FindSession("alpha"); sess.Project != "" || !sess.Scratch {
@@ -137,7 +138,7 @@ func TestSessionOpenProjectRefusesAnAgentWhosePersonReadsTheProject(t *testing.T
 
 func TestSessionOpenProjectAnswersAMissingProjectLikeAForbiddenOne(t *testing.T) {
 	h, st := governedShop(t)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Scratch: true}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Scratch: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, forbidden := h.sessionOpenProjectRun(asPrincipal(authz.SessionPrincipal("alpha").ID), args("name", "alpha", "project", "shop"))
@@ -145,11 +146,11 @@ func TestSessionOpenProjectAnswersAMissingProjectLikeAForbiddenOne(t *testing.T)
 	if forbidden == nil || missing == nil {
 		t.Fatalf("both attaches must be refused: forbidden=%v missing=%v", forbidden, missing)
 	}
-	if forbidden.Error() != (&ProjectNotFoundError{Name: "shop"}).Error() || missing.Error() != (&ProjectNotFoundError{Name: "nowhere"}).Error() {
+	if forbidden.Error() != (&projects.NotFoundError{Name: "shop"}).Error() || missing.Error() != (&projects.NotFoundError{Name: "nowhere"}).Error() {
 		t.Fatalf("a project the agent cannot write answers %q and a missing one %q, want the same not-found answer", forbidden, missing)
 	}
-	if _, ok := errors.AsType[*ProjectNotFoundError](forbidden); !ok {
-		t.Fatalf("forbidden attach answered %T, want ProjectNotFoundError", forbidden)
+	if _, ok := errors.AsType[*projects.NotFoundError](forbidden); !ok {
+		t.Fatalf("forbidden attach answered %T, want projects.NotFoundError", forbidden)
 	}
 	if sess, _ := st.FindSession("alpha"); sess.Project != "" || !sess.Scratch {
 		t.Fatalf("refused open-project changed the session to project %q", sess.Project)
@@ -161,7 +162,7 @@ func TestAttachSessionRefusesASessionThatJoinedAProjectMeanwhile(t *testing.T) {
 	if _, err := f.h.sessionOpenProjectRun(localCtx(), args("name", "demo", "project", "lib")); err != nil {
 		t.Fatal(err)
 	}
-	_, err := f.h.attachSession("demo", "lib", "api", workspace{path: "/ws/api/other", base: "main"}, state.Actor{})
+	_, err := f.h.attachSession("demo", "lib", "api", workspace{path: "/ws/api/other", base: "main"}, authz.Actor{})
 	if !errors.Is(err, ErrSessionHasProject) {
 		t.Fatalf("err = %v, want ErrSessionHasProject", err)
 	}

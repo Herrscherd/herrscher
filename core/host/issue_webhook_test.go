@@ -13,9 +13,9 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -198,7 +198,7 @@ func TestStartupReleasesClaimsWhoseSessionNeverOpened(t *testing.T) {
 	if _, err := store.ClaimIssue("forge.example.test/Herrscherd/herrscher", 2, "issue-kept-2"); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "issue-kept-2"}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "issue-kept-2"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := releaseOrphanClaims(store, discardLogger()); err != nil {

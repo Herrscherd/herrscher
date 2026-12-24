@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -17,9 +19,8 @@ import (
 
 func withPersonFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	family := personFamily{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st}
-	if err := mountPersonFamily(h.reg, family); err != nil {
-		t.Fatalf("mountPersonFamily: %v", err)
+	if err := mountOrganisations(h.reg, organisationHost{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st, relay: &relayHub{}}); err != nil {
+		t.Fatalf("mount the people: %v", err)
 	}
 	return h
 }
@@ -75,9 +76,9 @@ func TestNeitherASessionNorAStewardRunsAPersonLeafOrPutsItToTheOperator(t *testi
 func TestACallerWithoutARoleGetsTheRefusalThePersonFamilyDeclares(t *testing.T) {
 	h := authzHubOver(t, roleLessInstallWithLinkedHuman(t), productionRegistry(t))
 	for _, args := range personLeaves() {
-		assertRefusedBeforeRunning(t, h, args, errPersonNeedsOperator)
-		if _, err := h.authorize(context.Background(), args); !errors.Is(err, errPersonNeedsOperator) {
-			t.Fatalf("%v with no identity: err = %v, want errPersonNeedsOperator", args[:2], err)
+		assertRefusedBeforeRunning(t, h, args, organisationcmd.ErrPersonNeedsOperator)
+		if _, err := h.authorize(context.Background(), args); !errors.Is(err, organisationcmd.ErrPersonNeedsOperator) {
+			t.Fatalf("%v with no identity: err = %v, want organisationcmd.ErrPersonNeedsOperator", args[:2], err)
 		}
 		if _, err := h.authorize(WithLocalOperator(context.Background()), args); err != nil {
 			t.Fatalf("the local owner was refused %v on a role-less install: %v", args[:2], err)

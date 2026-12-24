@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
@@ -30,7 +31,7 @@ const (
 func connectionTestState(t *testing.T) *state.State {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddPerson(state.Person{ID: state.LocalPersonID, Name: state.LocalPersonID, Identities: []string{state.LocalPersonID}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: authz.LocalPersonID, Name: authz.LocalPersonID, Identities: []string{authz.LocalPersonID}}); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -154,7 +155,7 @@ func (fx tokenFixture) standing() *connection.Standing {
 
 func (fx tokenFixture) declareWithToken(t *testing.T, connID string) {
 	t.Helper()
-	addShareTestConnectionOwnedBy(t, fx.store, connID, state.LocalPersonID)
+	addShareTestConnectionOwnedBy(t, fx.store, connID, authz.LocalPersonID)
 	if err := fx.tokens.Store(t.Context(), connID, tokenSentinel); err != nil {
 		t.Fatal(err)
 	}

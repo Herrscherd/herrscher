@@ -15,7 +15,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -124,7 +124,7 @@ func TestCreateThenReadBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name() != "demo" || got.Owner().Visibility() != state.VisibilityPrivate || got.Source() != SourceCreated {
+	if got.Name() != "demo" || got.Owner().Visibility() != projects.VisibilityPrivate || got.Source() != SourceCreated {
 		t.Fatalf("Get = %+v; want the created skill", got)
 	}
 	current := got.Current()
@@ -363,6 +363,36 @@ func TestUnreadableRecordIsReportedAndKept(t *testing.T) {
 	}
 }
 
+func TestRecordTheSystemCannotReadIsReportedAsUnreadable(t *testing.T) {
+	lib, dir := openTemp(t)
+	ctx := context.Background()
+	by := mustAuthor(t)
+	for _, name := range []string{"demo", "other"} {
+		if _, _, err := lib.Create(ctx, personSpec(t, name), by, bodyNamed(name, "v1"), "", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record := filepath.Join(dir, "demo", recordFile)
+	if err := os.Remove(record); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(record, dirMode); err != nil {
+		t.Fatal(err)
+	}
+	_, err := lib.Get("demo")
+	corrupt, ok := errors.AsType[*CorruptError](err)
+	if !ok || corrupt.Skill != "demo" {
+		t.Fatalf("Get on a record the system cannot read = %v; want a CorruptError for demo", err)
+	}
+	found, err := lib.List()
+	if len(found) != 1 || found[0].Name() != "other" || !isCorrupt(err) {
+		t.Fatalf("List = %v, %v; want other and a CorruptError", found, err)
+	}
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v9"), "", nil); !errors.Is(err, ErrSkillExists) {
+		t.Fatalf("Create over a record the system cannot read = %v; want ErrSkillExists", err)
+	}
+}
+
 func isMoved(err error) bool {
 	_, ok := errors.AsType[*VersionMovedError](err)
 	return ok
@@ -558,10 +588,10 @@ func TestContentNeedsSkillFile(t *testing.T) {
 }
 
 func TestOwnerVisibilityFollowsKind(t *testing.T) {
-	cases := map[OwnerKind]state.Visibility{
-		OwnerPerson:  state.VisibilityPrivate,
-		OwnerProject: state.VisibilityProject,
-		OwnerOrg:     state.VisibilityOrg,
+	cases := map[OwnerKind]projects.Visibility{
+		OwnerPerson:  projects.VisibilityPrivate,
+		OwnerProject: projects.VisibilityProject,
+		OwnerOrg:     projects.VisibilityOrg,
 	}
 	for kind, want := range cases {
 		owner := mustOwner(t, kind, "id")

@@ -1,0 +1,144 @@
+package projects
+
+import (
+	"fmt"
+	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
+)
+
+var (
+	// ErrRepoAmbiguous reports a project with several repositories and no repository chosen.
+	ErrRepoAmbiguous = localized.CauseError("the project has several repositories")
+	// ErrRepoNotFound reports a repository directory that is missing from the workspace.
+	ErrRepoNotFound = localized.CauseError("the repository directory is not found")
+	// ErrNoRepo reports a known project that holds no repository yet, so no session can be placed in it.
+	ErrNoRepo = localized.CauseError("the project has no repository")
+)
+
+// NotFoundError reports a reference to a project that is not registered.
+type NotFoundError struct {
+	Name string
+}
+
+func (e *NotFoundError) Error() string {
+	return fmt.Sprintf("project %q not found", e.Name)
+}
+
+func (e *NotFoundError) Unwrap() error {
+	return ErrUnknown
+}
+
+// Notice returns the shared notice naming the missing project.
+func (e *NotFoundError) Notice() contracts.Notice {
+	return clitext.NamedNotice(contracts.CodeProjectNotFound, e.Name)
+}
+
+// ExistsError reports an attempt to create a project whose name is already taken.
+type ExistsError struct {
+	Name string
+}
+
+func (e *ExistsError) Error() string {
+	return fmt.Sprintf("project %q already exists", e.Name)
+}
+
+func (e *ExistsError) Unwrap() error {
+	return ErrExists
+}
+
+// Notice returns the shared notice naming the existing project.
+func (e *ExistsError) Notice() contracts.Notice {
+	return clitext.NamedNotice(contracts.CodeProjectExists, e.Name)
+}
+
+// RepoListedError reports an add of a repository the project already holds.
+type RepoListedError struct {
+	Repo    string
+	Project string
+}
+
+func (e *RepoListedError) Error() string {
+	return fmt.Sprintf("%s: %q in %q", ErrRepoListed, e.Repo, e.Project)
+}
+
+func (e *RepoListedError) Unwrap() error {
+	return ErrRepoListed
+}
+
+// RepoNotInProjectError reports a repository that does not belong to the project it is attributed to.
+type RepoNotInProjectError struct {
+	Repo    string
+	Project string
+}
+
+func (e *RepoNotInProjectError) Error() string {
+	return fmt.Sprintf("repository %q is not in project %q", e.Repo, e.Project)
+}
+
+func (e *RepoNotInProjectError) Unwrap() error {
+	return ErrRepoNotInProject
+}
+
+// Notice returns the shared notice naming the repository and its project.
+func (e *RepoNotInProjectError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeRepoNotInProject, Args: []contracts.Arg{contracts.Text("Repo", e.Repo), contracts.Text("Project", e.Project)}}
+}
+
+// RepoAmbiguousError reports a project with several repositories when none was chosen.
+type RepoAmbiguousError struct {
+	Project string
+	Repos   []string
+}
+
+func (e *RepoAmbiguousError) Error() string {
+	return fmt.Sprintf("project %q has several repositories (%s): choose one", e.Project, clitext.Enumeration(e.Repos).Text(i18n.English))
+}
+
+func (e *RepoAmbiguousError) Unwrap() error {
+	return ErrRepoAmbiguous
+}
+
+// Notice returns the shared notice listing the repositories to choose from.
+func (e *RepoAmbiguousError) Notice() contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeRepoAmbiguous, Args: []contracts.Arg{contracts.Text("Project", e.Project), contracts.Text("Repos", strings.Join(e.Repos, ", "))}}
+}
+
+// RepoNotFoundError reports a repository directory missing from the workspace.
+type RepoNotFoundError struct {
+	Name string
+}
+
+func (e *RepoNotFoundError) Error() string {
+	return fmt.Sprintf("repository %q not found in the workspace", e.Name)
+}
+
+func (e *RepoNotFoundError) Unwrap() error {
+	return ErrRepoNotFound
+}
+
+// Notice returns the shared notice naming the missing repository.
+func (e *RepoNotFoundError) Notice() contracts.Notice {
+	return clitext.NamedNotice(contracts.CodeRepoNotFound, e.Name)
+}
+
+// NoRepoError reports a project that holds no repository yet, so no session can be placed in it.
+type NoRepoError struct {
+	Name string
+}
+
+func (e *NoRepoError) Error() string {
+	return fmt.Sprintf("project %q has no repository, add one with project repo-add %s <repo>", e.Name, e.Name)
+}
+
+func (e *NoRepoError) Unwrap() error {
+	return ErrNoRepo
+}
+
+// Notice returns the shared notice naming the project to add a repository to.
+func (e *NoRepoError) Notice() contracts.Notice {
+	return clitext.NamedNotice(contracts.CodeProjectNoRepo, e.Name)
+}

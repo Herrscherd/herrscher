@@ -10,11 +10,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -24,14 +25,14 @@ const shareTestConnection = "testbackend:work"
 func shareTestStore(t *testing.T, connections ...string) *state.State {
 	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	for _, person := range []string{state.LocalPersonID, "ana"} {
-		if err := store.AddPerson(state.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
+	for _, person := range []string{authz.LocalPersonID, "ana"} {
+		if err := store.AddPerson(organisation.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
 	for _, connID := range connections {
-		if err := store.AddDeclaredConnection(connID, "testbackend", state.LocalPersonID, false, live); err != nil {
+		if err := store.AddDeclaredConnection(connID, "testbackend", authz.LocalPersonID, false, live); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -41,7 +42,7 @@ func shareTestStore(t *testing.T, connections ...string) *state.State {
 func putShareTest(t *testing.T, store *state.State, connID string, level contracts.Level) {
 	t.Helper()
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
-	share := connection.Share{Connection: connID, Kind: connection.ShareToPerson, Target: "ana", Level: level, Origin: connection.ShareOriginCommand, GrantedBy: state.LocalPersonID}
+	share := connection.Share{Connection: connID, Kind: connection.ShareToPerson, Target: "ana", Level: level, Origin: connection.ShareOriginCommand, GrantedBy: authz.LocalPersonID}
 	if err := store.PutShare(share, live); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +174,7 @@ func TestADenyEndsTheLeasesThePersonAlreadyHolds(t *testing.T) {
 	grantAna(t, proxy)
 	id := rig.ask(t, contracts.LevelRead).ID
 
-	if err := rig.access.Answer(principalCtx(t, state.LocalPersonID), id, connection.AnswerDeny); err != nil {
+	if err := rig.access.Answer(principalCtx(t, authz.LocalPersonID), id, connection.AnswerDeny); err != nil {
 		t.Fatalf("deny: %v", err)
 	}
 	if left := proxy.RevokePerson(shareTestConnection, "ana"); left != 0 {
@@ -184,7 +185,7 @@ func TestADenyEndsTheLeasesThePersonAlreadyHolds(t *testing.T) {
 func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, shareTestConnection)
-	if err := fx.store.AddPerson(state.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
+	if err := fx.store.AddPerson(organisation.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
 		t.Fatal(err)
 	}
 	rig := newAccessRigOver(fx.store, fx.catalog)

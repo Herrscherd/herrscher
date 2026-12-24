@@ -7,8 +7,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -21,7 +21,7 @@ func TestAnUnwritableStateSendsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := newCIHarnessOn(t, st)
@@ -58,7 +58,7 @@ func TestAFailedRefundTellsAHumanAndStopsTheLoop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", PullRequest: prTestNumber, PullRequestState: contracts.PullRequestOpen}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := newCIHarnessOn(t, st)

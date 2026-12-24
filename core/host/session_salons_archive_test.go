@@ -9,8 +9,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -206,7 +206,7 @@ func TestAdoptRefusesAnInvalidSalon(t *testing.T) {
 
 func TestAdoptRefusesASalonUsedByAnotherSession(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "beta", Gateways: []string{followProbeKind}, Salons: map[string]string{followProbeKind: "SHARED"}}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "beta", Gateways: []string{followProbeKind}, Salons: map[string]string{followProbeKind: "SHARED"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := adoptSalonRun(st, table)(context.Background(), adoptArgs("SHARED")); !errors.Is(err, errAdoptSalonInUse) {

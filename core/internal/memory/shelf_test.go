@@ -48,6 +48,7 @@ func shelfOver(ledger *heldLedger) *memory.Shelf {
 
 func TestTheListIsCutOnceFilteredAndCarriesTheCounts(t *testing.T) {
 	held := &readOnlyMemory{found: []contracts.Node{
+		{Key: "agents/amy/skills/greet", Kind: contracts.KindSkill},
 		{Key: "projects/shop", Kind: contracts.KindProject},
 		{Key: "orgs/acme", Kind: contracts.KindOrganization},
 		{Key: "agents/bob", Kind: contracts.KindDecision},
@@ -57,7 +58,7 @@ func TestTheListIsCutOnceFilteredAndCarriesTheCounts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}
-	if listed.Total != 2 || len(listed.Memories) != 1 || listed.Uncounted {
+	if listed.Total != 2 || len(listed.Memories) != 1 || !listed.Truncated() || listed.Uncounted {
 		t.Fatalf("listing = %+v, want the first of two memories", listed)
 	}
 	if first := listed.Memories[0]; first.Key != "agents/bob" || first.Recalled == nil || first.Recalled.Recalls != 3 {

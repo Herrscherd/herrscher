@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const otherPerson = "sam"
@@ -113,7 +113,7 @@ func TestMCPConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t 
 		t.Fatalf("authorization links = %q, want one with PKCE S256 and the registered client", opened)
 	}
 	record := attempt.desk.storedNettle(t)
-	if record.Status != mcp.StatusConnected || record.Owner != state.LocalPersonID {
+	if record.Status != mcp.StatusConnected || record.Owner != authz.LocalPersonID {
 		t.Fatalf("server after connect = %+v, want it connected and owned by the local person", record)
 	}
 	if record.OAuth == nil || record.OAuth.ClientID != "client-7" || record.OAuth.TokenURL != provider.URL+"/token" {
@@ -129,7 +129,7 @@ func TestMCPConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t 
 	if !slices.Equal(attempt.probed, []string{"Bearer AT-connected"}) {
 		t.Fatalf("probes = %q, want one probe with the new token", attempt.probed)
 	}
-	if signedIn := attempt.desk.sessions.signedIn; !slices.Equal(signedIn, []string{state.LocalPersonID}) {
+	if signedIn := attempt.desk.sessions.signedIn; !slices.Equal(signedIn, []string{authz.LocalPersonID}) {
 		t.Fatalf("signed in = %q, want the sessions of the local person told once", signedIn)
 	}
 }

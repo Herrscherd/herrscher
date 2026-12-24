@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -21,7 +21,7 @@ func TestAttachOneShotTapsRecordsTheUsageOfTheSeed(t *testing.T) {
 	}}
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
 
-	attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-a"}, runtime)
+	attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 7, Out: 3, Cost: 0.02}})
 
 	if owner != "seed-a" || len(recorded) != 1 || recorded[0].In != 7 {
@@ -29,25 +29,10 @@ func TestAttachOneShotTapsRecordsTheUsageOfTheSeed(t *testing.T) {
 	}
 }
 
-func TestUsageRangeAndAccountRefuseEmptyValues(t *testing.T) {
-	if _, err := usageRange(contracts.Input{Args: map[string]string{UsageParamRange: ""}}); !errors.Is(err, usage.ErrEmptyValue) {
-		t.Fatalf("empty range error = %v, want ErrEmptyValue", err)
-	}
-	if _, err := usageAccount(contracts.Input{Args: map[string]string{UsageParamAccount: ""}}); !errors.Is(err, usage.ErrEmptyValue) {
-		t.Fatalf("empty account error = %v, want ErrEmptyValue", err)
-	}
-	if rng, err := usageRange(contracts.Input{}); err != nil || rng != usage.DefaultRange() {
-		t.Fatalf("absent range = %v, %v; want the default range", rng, err)
-	}
-	if key, err := usageAccount(contracts.Input{}); err != nil || key != (usage.AccountKey{}) {
-		t.Fatalf("absent account = %+v, %v; want the zero key", key, err)
-	}
-}
-
 func TestProfileEnvFailureIsLoggedOncePerProfile(t *testing.T) {
 	logs := captureDefaultLog(t)
 
-	source := &usageSource{}
+	source := &usageAccounts{}
 	failure := errors.New("unreadable env")
 	source.reportProfileEnv("banyan", "work", failure)
 	source.reportProfileEnv("banyan", "work", failure)

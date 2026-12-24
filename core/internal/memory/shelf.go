@@ -30,6 +30,11 @@ type Listing struct {
 	Uncounted bool
 }
 
+// Truncated reports whether the catalogue holds more memories than the listing.
+func (l *Listing) Truncated() bool {
+	return len(l.Memories) < l.Total
+}
+
 // List returns at most limit memories of held with their recall counts. An unreadable ledger is logged and leaves the counts unknown.
 func (s *Shelf) List(ctx context.Context, held contracts.Memory, limit int) (Listing, error) {
 	nodes, err := held.Search(ctx, contracts.Query{Kinds: Kinds()})

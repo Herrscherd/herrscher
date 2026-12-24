@@ -100,7 +100,7 @@ func proposalViewOf(prop skilllibrary.Proposal) proposalView {
 	return view
 }
 
-func skillVisiblePermit(store *state.State, actor state.Actor) skilllibrary.Permit {
+func skillVisiblePermit(store *state.State, actor authz.Actor) skilllibrary.Permit {
 	return func(current skilllibrary.Skill) error {
 		return skillVisibleTo(store, actor, current.Owner())
 	}
@@ -179,7 +179,7 @@ func (v skillLibraryVerbs) proposals(ctx context.Context, input contracts.Input)
 	lib := skillLibraryOf(v.store)
 	var rows []proposalListRow
 	var unreadable []string
-	if raw := strings.TrimSpace(firstOperand(input)); raw != "" {
+	if raw := strings.TrimSpace(cli.FirstOperand("", input.Rest)); raw != "" {
 		skill, err := v.visibleSkill(ctx, raw)
 		if err != nil {
 			return contracts.Result{}, err

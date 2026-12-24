@@ -33,6 +33,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
 	"github.com/Herrscherd/herrscher/core/vault"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
@@ -104,7 +105,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	usageLeaf, err := usageNode(options.usage)
+	usageLeaf, err := usagecmd.Leaf(options.usage.Report)
 	if err != nil {
 		return err
 	}
@@ -112,7 +113,11 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	skillNode, err := skillFamilyNode(sessions.messages, options.live.Get, hostState, skillVerbs...)
+	activateLeaf, err := skillActivateLeaf(sessions.messages, options.live.Get, hostState)
+	if err != nil {
+		return err
+	}
+	skillNode, err := skillFamilyNode(sessions.messages, options.live.Get, hostState, append(skillVerbs, activateLeaf)...)
 	if err != nil {
 		return err
 	}
@@ -144,10 +149,6 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	projectNode, err := hdl.ProjectFamily()
-	if err != nil {
-		return err
-	}
 	setNode, err := hdl.SetFamily()
 	if err != nil {
 		return err
@@ -164,7 +165,7 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	return reg.MountNative(worktreeNode, projectNode, setNode, serviceNode, agentNode, forgeNode)
+	return reg.MountNative(worktreeNode, setNode, serviceNode, agentNode, forgeNode)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvaldesk.Desk, sessions *sessionTable) (hostDeps, error) {
@@ -303,17 +304,10 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountDeviceFamily(reg, sessions.messages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
 		return err
 	}
-	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {
+	if err := mountProjects(reg, projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}}); err != nil {
 		return err
 	}
-	return nil
-}
-
-func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State) error {
-	if err := mountPersonFamily(reg, personFamily{messages: sessions.messages, lang: options.live.Get, store: hostState}); err != nil {
-		return err
-	}
-	return mountOrgFamily(reg, orgFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: &sessions.relay, usage: options.usage})
+	return mountOrganisations(reg, organisationHost{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: &sessions.relay, ledger: options.ledger})
 }
 
 func mountContributedFamilies(messages *clitext.Messages, reg *cli.Registry, families []ContributedFamily) error {
@@ -353,7 +347,6 @@ func setAsideConnectorFamilies(messages *clitext.Messages, families []Contribute
 func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg := cli.NewRegistry(messages)
 	addListHelp(reg)
-	addProjectHelp(reg)
 	return reg
 }
 

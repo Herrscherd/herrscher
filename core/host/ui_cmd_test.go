@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -34,7 +35,7 @@ func uiTestProfiles(t *testing.T) *uiProfiles {
 		t.Fatal(err)
 	}
 	for _, person := range []string{"alex", "sam"} {
-		if err := store.AddPerson(state.Person{ID: person, Identities: []string{"chat:" + person}}); err != nil {
+		if err := store.AddPerson(organisation.Person{ID: person, Identities: []string{"chat:" + person}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -79,8 +80,8 @@ func TestTheLocalSocketKeepsTheProfileOfTheLocalPerson(t *testing.T) {
 	if _, err := profiles.set(WithLocalOperator(context.Background()), contracts.Input{Args: map[string]string{uiProfileParam: `[1]`}}); err != nil {
 		t.Fatalf("set = %v", err)
 	}
-	if got := uiPersonOf(profiles.store, authz.Principal{ID: authz.LocalPrincipal}); got != state.LocalPersonID {
-		t.Fatalf("the local socket is %q, want %q", got, state.LocalPersonID)
+	if got := uiPersonOf(profiles.store, authz.Principal{ID: authz.LocalPrincipal}); got != authz.LocalPersonID {
+		t.Fatalf("the local socket is %q, want %q", got, authz.LocalPersonID)
 	}
 	if got := uiProfileOf(WithLocalOperator(context.Background()), t, profiles); got != `[1]` {
 		t.Fatalf("the local socket reads %q, want its profile", got)
@@ -249,7 +250,7 @@ func TestUIContributionsLeaveOutAnActionOnTheFamilyOfAConnectorTheDaemonRefused(
 
 func TestTheLocalSocketLinkedToAPersonKeepsThatPersonsProfile(t *testing.T) {
 	dir := t.TempDir()
-	seeded, err := json.Marshal(&state.State{People: []state.Person{{ID: "sam", Identities: []string{"chat:sam", authz.LocalPrincipal}}}})
+	seeded, err := json.Marshal(&state.State{People: []organisation.Person{{ID: "sam", Identities: []string{"chat:sam", authz.LocalPrincipal}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

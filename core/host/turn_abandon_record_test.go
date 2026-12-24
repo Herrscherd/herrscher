@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -44,7 +45,7 @@ func refuseNotices(d *sessionDriver) {
 
 func TestTurnAbandonedWhileAwaitingWritesItsNoticeBeforeSettling(t *testing.T) {
 	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main"})
+	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	from := make(chan contracts.Event)
 	close(from)
 	d := abandonDriver(h, make(chan contracts.Event, 8), from)
@@ -62,7 +63,7 @@ func TestTurnAbandonedWhileAwaitingWritesItsNoticeBeforeSettling(t *testing.T) {
 
 func TestTurnAbandonedKeepsItsMarkWhenTheNoticeIsRefused(t *testing.T) {
 	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main"})
+	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	from := make(chan contracts.Event)
 	close(from)
 	d := abandonDriver(h, make(chan contracts.Event, 8), from)
@@ -81,7 +82,7 @@ func TestTurnAbandonedKeepsItsMarkWhenTheNoticeIsRefused(t *testing.T) {
 
 func TestTurnAbandonedWhenTheBridgeCannotBeReachedWritesItsNotice(t *testing.T) {
 	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main"})
+	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	d := abandonDriver(h, make(chan contracts.Event), make(chan contracts.Event))
 	close(d.hangup)
 	event, guard := startTurn(t, d)
@@ -98,7 +99,7 @@ func TestTurnAbandonedWhenTheBridgeCannotBeReachedWritesItsNotice(t *testing.T) 
 
 func TestTurnAbandonedByHostStopLeavesItsMarkForTheNextStart(t *testing.T) {
 	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main"})
+	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	d := abandonDriver(h, make(chan contracts.Event), make(chan contracts.Event))

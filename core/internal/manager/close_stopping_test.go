@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	bridge "github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -14,7 +15,7 @@ func TestACloseRefusedWhileTheBridgeIsStillStoppingKeepsTheWorktree(t *testing.T
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "busy", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "busy", ChannelID: "42", Type: "text", Worktree: "/wt/x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sup.stopErrs = []error{bridge.ErrStillStopping}

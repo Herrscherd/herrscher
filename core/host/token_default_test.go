@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func noLiveConnections() (map[string]bool, error) {
@@ -27,7 +27,7 @@ func TestTokenDefaultHoldsOnlyForADefaultWithAStoredToken(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			fx := isolateTokenTest(t)
-			if err := fx.store.AddDeclaredConnection(tc.connID, tc.vendor, state.LocalPersonID, tc.makeDefault, noLiveConnections); err != nil {
+			if err := fx.store.AddDeclaredConnection(tc.connID, tc.vendor, authz.LocalPersonID, tc.makeDefault, noLiveConnections); err != nil {
 				t.Fatal(err)
 			}
 			if tc.withToken {
@@ -35,7 +35,7 @@ func TestTokenDefaultHoldsOnlyForADefaultWithAStoredToken(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if got := tokenDefaultOf(fx.store)(t.Context(), state.LocalPersonID, tc.vendor); got != tc.want {
+			if got := tokenDefaultOf(fx.store)(t.Context(), authz.LocalPersonID, tc.vendor); got != tc.want {
 				t.Fatalf("tokenDefaultOf = %v, want %v", got, tc.want)
 			}
 		})

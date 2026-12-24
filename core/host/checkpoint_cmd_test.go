@@ -16,12 +16,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
-
-	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const frameFile = "frame.go"
@@ -69,7 +69,7 @@ func checkpointState(t *testing.T, worktree string) *state.State {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "chan-" + name, Worktree: worktree}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "chan-" + name, Worktree: worktree}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -240,7 +240,7 @@ func (f *fakeForkHost) RestartWithResume(name, token string) error {
 func (f *fakeForkHost) CreateCoordinated(ctx context.Context, spec contracts.CreateSession, _, _ string) (contracts.Result, error) {
 	dir := filepath.Join(f.t.TempDir(), spec.Name)
 	gitIn(ctx, f.t, f.repo, "worktree", "add", "-q", dir, "-b", spec.Name, spec.Base)
-	if err := f.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: spec.Name, ChannelID: "chan-" + spec.Name, Worktree: dir}, nil); err != nil {
+	if err := f.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: spec.Name, ChannelID: "chan-" + spec.Name, Worktree: dir}, nil); err != nil {
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(spec.Name), nil

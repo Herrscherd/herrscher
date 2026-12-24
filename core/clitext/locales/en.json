@@ -15138,6 +15138,81 @@
     "other": "herrscher: name the member to remove"
   },
   {
+    "id": "cli.help.cmd.skill.activate",
+    "description": "Help of the command skill activate",
+    "other": "make a library skill active or inactive for an agent or for sessions without agent"
+  },
+  {
+    "id": "cli.state.err.skill_name_missing",
+    "description": "Message of the state failure ErrNoSkillName, rendered at the operator boundary",
+    "other": "a skill activation names the skill it activates"
+  },
+  {
+    "id": "cli.state.err.skill_condition_invalid",
+    "description": "Message of the state failure ErrSkillCondition, rendered at the operator boundary",
+    "other": "a skill condition is a relative path inside the session directory, with optional glob wildcards"
+  },
+  {
+    "id": "cli.help.param.skill.name",
+    "description": "Help of the skill name of skill activate",
+    "other": "the library skill to activate or deactivate"
+  },
+  {
+    "id": "cli.help.param.skill.agent",
+    "description": "Help of the --agent flag of skill activate",
+    "other": "change the set of the named agent"
+  },
+  {
+    "id": "cli.help.param.skill.default",
+    "description": "Help of the --default flag of skill activate",
+    "other": "change the set used by sessions without agent"
+  },
+  {
+    "id": "cli.help.param.skill.when",
+    "description": "Help of the --when flag of skill activate",
+    "other": "activate the skill only when this relative path exists in the session directory, glob wildcards allowed"
+  },
+  {
+    "id": "cli.help.param.skill.off",
+    "description": "Help of the --off flag of skill activate",
+    "other": "deactivate the skill instead of activating it"
+  },
+  {
+    "id": "cli.skill.on.agent",
+    "description": "Reply of skill activate --agent",
+    "other": "skill {{.Name}} is active for agent {{.Agent}}"
+  },
+  {
+    "id": "cli.skill.on.agent_when",
+    "description": "Reply of skill activate --agent with --when",
+    "other": "skill {{.Name}} is active for agent {{.Agent}} when {{.When}} exists"
+  },
+  {
+    "id": "cli.skill.off.agent",
+    "description": "Reply of skill activate --agent --off",
+    "other": "skill {{.Name}} is inactive for agent {{.Agent}}"
+  },
+  {
+    "id": "cli.skill.off.agent_empty",
+    "description": "Reply of skill activate --agent --off when the agent's own set is left empty",
+    "other": "skill {{.Name}} is inactive for agent {{.Agent}}; that agent now has its own empty set and no longer inherits from its parent session"
+  },
+  {
+    "id": "cli.skill.on.default",
+    "description": "Reply of skill activate --default",
+    "other": "skill {{.Name}} is active for sessions without agent"
+  },
+  {
+    "id": "cli.skill.on.default_when",
+    "description": "Reply of skill activate --default with --when",
+    "other": "skill {{.Name}} is active for sessions without agent when {{.When}} exists"
+  },
+  {
+    "id": "cli.skill.off.default",
+    "description": "Reply of skill activate --default --off",
+    "other": "skill {{.Name}} is inactive for sessions without agent"
+  },
+  {
     "id": "cli.help.cmd.skill.show",
     "description": "Help of the command skill show",
     "other": "show a skill of the library: its header, description, other files and body"
@@ -15486,5 +15561,20 @@
     "id": "cli.org.skill_unreadable_hidden",
     "description": "cli.org.skill_unreadable_hidden",
     "other": "herrscher: {{.Name}} may still hold a skill whose record is unreadable, so its last member cannot leave until the daemon's owner repairs or removes it"
+  },
+  {
+    "id": "cli.skill.error.scope",
+    "description": "Refusal of skill activate naming neither or both of --agent and --default",
+    "other": "choose one scope: --agent or --default"
+  },
+  {
+    "id": "cli.skill.error.when_off",
+    "description": "Refusal of skill activate --off with --when",
+    "other": "--when conditions an activation, not a deactivation: drop --when or --off"
+  },
+  {
+    "id": "cli.skill.error.condition",
+    "description": "Refusal of a --when value that is not a relative path",
+    "other": "{{.When}} is not a relative path inside the session directory, with optional glob wildcards"
   }
 ]

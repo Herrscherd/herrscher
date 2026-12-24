@@ -1,7 +1,6 @@
 package host
 
 import (
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -14,38 +13,20 @@ func projectCountsByAccount(sessions []state.Session, profiles []accounts.Profil
 			defaults[profile.Vendor] = profile.Name
 		}
 	}
-	projectsByAccount := make(map[usage.AccountKey]map[string]struct{})
+	return usage.CountProjects(projectAttachments(sessions), defaults)
+}
+
+func projectAttachments(sessions []state.Session) []usage.Attachment {
+	attachments := make([]usage.Attachment, len(sessions))
 	for index := range sessions {
 		sess := &sessions[index]
-		if sess.Archived || sess.MemoryProject == "" {
-			continue
+		attachments[index] = usage.Attachment{
+			Vendor:    sess.Vendor,
+			Account:   sess.Account,
+			ProjectID: sess.MemoryProjectID,
+			Project:   sess.MemoryProject,
+			Archived:  sess.Archived,
 		}
-		key := sessionUsageAccount(sess.Vendor, sess.Account, defaults)
-		if projectsByAccount[key] == nil {
-			projectsByAccount[key] = make(map[string]struct{})
-		}
-		projectsByAccount[key][projectIdentity(sess)] = struct{}{}
 	}
-	counts := make(map[usage.AccountKey]int, len(projectsByAccount))
-	for key, projects := range projectsByAccount {
-		counts[key] = len(projects)
-	}
-	return counts
-}
-
-func sessionUsageAccount(vendor, account string, defaults map[string]string) usage.AccountKey {
-	switch account {
-	case "":
-		return usage.AccountKey{Vendor: vendor, Account: defaults[vendor]}
-	case string(contracts.NativeProfile):
-		return usage.AccountKey{Vendor: vendor}
-	}
-	return usage.AccountKey{Vendor: vendor, Account: account}
-}
-
-func projectIdentity(sess *state.Session) string {
-	if sess.MemoryProjectID != "" {
-		return sess.MemoryProjectID
-	}
-	return sess.MemoryProject
+	return attachments
 }

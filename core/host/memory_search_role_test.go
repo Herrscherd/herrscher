@@ -11,22 +11,24 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func governedProjectWithStrayViewer(t *testing.T) *state.State {
 	t.Helper()
 	st := authzState(t, nil, map[string]string{"chat:2": "viewer", "chat:3": "viewer"})
-	if err := st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("shop", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "sam", projects.RoleAdmin, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("shop", "person-chat:2", state.ProjectRoleRead, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "person-chat:2", projects.RoleRead, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Name: "lead", Project: "shop", Repo: "api", Person: "person-chat:2"}, nil); err != nil {

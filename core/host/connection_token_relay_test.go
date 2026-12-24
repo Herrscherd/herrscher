@@ -12,8 +12,9 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
 
@@ -62,7 +63,7 @@ func registerTokenKind(t *testing.T, upstream string) {
 
 func relaySession(t *testing.T, fx tokenFixture, proxy *keyproxy.Proxy) (map[string]string, func()) {
 	t.Helper()
-	env, release, err := relaySessionAs(t, fx, proxy, state.LocalPersonID)
+	env, release, err := relaySessionAs(t, fx, proxy, authz.LocalPersonID)
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -179,7 +180,7 @@ func TestRawConnectionTokenIsRefusedToAPersonItIsNotSharedWith(t *testing.T) {
 
 func shareRelayConnection(t *testing.T, fx tokenFixture, level contracts.Level) BackendRequest {
 	t.Helper()
-	if err := fx.store.AddPerson(state.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
+	if err := fx.store.AddPerson(organisation.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
 		t.Fatal(err)
 	}
 	putShareTest(t, fx.store, relayConnection, level)

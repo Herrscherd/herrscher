@@ -13,6 +13,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -26,11 +28,11 @@ func movableSessionState(t *testing.T) string {
 		t.Fatal(err)
 	}
 	for _, project := range []string{"shop", "lib"} {
-		if err := store.AddProject(state.Project{Name: project, Repos: []string{"api"}}); err != nil {
+		if err := store.AddProject(projects.Project{Name: project, Repos: []string{"api"}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: backendfixture.Kind, Worktree: t.TempDir(), Project: "shop", Repo: "api", Archived: true}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Vendor: backendfixture.Kind, Worktree: t.TempDir(), Project: "shop", Repo: "api", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return statePath

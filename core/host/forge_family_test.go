@@ -9,9 +9,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -36,7 +36,7 @@ func forgeFixture(t *testing.T) *state.State {
 	if err := st.SetWorkspace(workspace); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProject(state.Project{Name: "work", Repos: []string{"work"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "work", Repos: []string{"work"}}); err != nil {
 		t.Fatal(err)
 	}
 	return st

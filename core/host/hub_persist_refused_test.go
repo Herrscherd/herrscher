@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestAFailedPersistLeavesNoSessionLiveAndHaltsItsBridge(t *testing.T) {
 	h := newTestHub(t)
 	name := "unsaved-" + newTurnID()
-	sess := state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "only"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "only"}
 	var launched atomic.Bool
 	h.startBridge = func(state.Session, time.Duration) error {
 		launched.Store(true)

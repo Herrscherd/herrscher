@@ -3,6 +3,8 @@ package state
 import (
 	"errors"
 	"fmt"
+
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 // ErrAccountChanged reports an account change refused because the session changed while the change was being decided.
@@ -100,7 +102,7 @@ func (s *State) requireProjectPinLocked(sess Session, project string) error {
 	if !ok {
 		return nil
 	}
-	return s.requireRoleAtLocked(idx, sessionActorLocked(sess), ProjectRoleWrite)
+	return s.requireRoleAtLocked(idx, sessionActorLocked(sess), projects.RoleWrite)
 }
 
 // SetPausedReason records why a session halted; the zero reason clears it, resuming the session.

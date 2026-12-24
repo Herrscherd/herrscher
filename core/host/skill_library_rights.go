@@ -1,11 +1,14 @@
 package host
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
-func skillVisibleTo(store *state.State, actor state.Actor, owner skilllibrary.Owner) error {
+func skillVisibleTo(store *state.State, actor authz.Actor, owner skilllibrary.Owner) error {
 	if !actor.Linked() {
 		return skilllibrary.ErrUnknownSkill
 	}
@@ -17,9 +20,9 @@ func skillVisibleTo(store *state.State, actor state.Actor, owner skilllibrary.Ow
 		if !ok {
 			return skilllibrary.ErrUnknownSkill
 		}
-		return hiddenUnless(store.RequireProjectRole(name, actor, state.ProjectRoleRead) == nil)
+		return hiddenUnless(store.RequireProjectRole(name, actor, projects.RoleRead) == nil)
 	case skilllibrary.OwnerOrg:
-		return hiddenUnless(store.RequireOrgRole(owner.ID(), actor.Person, state.OrgRoleMember) == nil)
+		return hiddenUnless(store.RequireOrgRole(owner.ID(), actor.Person, organisation.RoleMember) == nil)
 	}
 	return skilllibrary.ErrUnknownSkill
 }
@@ -31,7 +34,7 @@ func hiddenUnless(allowed bool) error {
 	return skilllibrary.ErrUnknownSkill
 }
 
-func skillWritableBy(store *state.State, actor state.Actor, owner skilllibrary.Owner) error {
+func skillWritableBy(store *state.State, actor authz.Actor, owner skilllibrary.Owner) error {
 	if !actor.Linked() {
 		return skilllibrary.ErrDenied
 	}
@@ -43,9 +46,9 @@ func skillWritableBy(store *state.State, actor state.Actor, owner skilllibrary.O
 		if !ok {
 			return skilllibrary.ErrDenied
 		}
-		return deniedUnless(store.RequireProjectRole(name, actor, state.ProjectRoleWrite) == nil)
+		return deniedUnless(store.RequireProjectRole(name, actor, projects.RoleWrite) == nil)
 	case skilllibrary.OwnerOrg:
-		return deniedUnless(store.RequireOrgRole(owner.ID(), actor.Person, state.OrgRoleAdmin) == nil)
+		return deniedUnless(store.RequireOrgRole(owner.ID(), actor.Person, organisation.RoleAdmin) == nil)
 	}
 	return skilllibrary.ErrDenied
 }
@@ -57,7 +60,7 @@ func deniedUnless(allowed bool) error {
 	return skilllibrary.ErrDenied
 }
 
-func skillPermit(store *state.State, actor state.Actor, target *skilllibrary.Owner) skilllibrary.Permit {
+func skillPermit(store *state.State, actor authz.Actor, target *skilllibrary.Owner) skilllibrary.Permit {
 	return func(current skilllibrary.Skill) error {
 		if err := skillVisibleTo(store, actor, current.Owner()); err != nil {
 			return err
@@ -72,7 +75,7 @@ func skillPermit(store *state.State, actor state.Actor, target *skilllibrary.Own
 	}
 }
 
-func skillCreatePermit(store *state.State, actor state.Actor) skilllibrary.Permit {
+func skillCreatePermit(store *state.State, actor authz.Actor) skilllibrary.Permit {
 	return func(target skilllibrary.Skill) error {
 		return skillWritableBy(store, actor, target.Owner())
 	}

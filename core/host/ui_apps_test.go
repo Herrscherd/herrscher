@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -38,7 +39,7 @@ func uiTestPeople(t *testing.T, dir string) *state.State {
 		t.Fatal(err)
 	}
 	for _, person := range []string{"alex", "sam"} {
-		if err := store.AddPerson(state.Person{ID: person, Identities: []string{"chat:" + person}}); err != nil {
+		if err := store.AddPerson(organisation.Person{ID: person, Identities: []string{"chat:" + person}}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -244,14 +245,14 @@ func (d moveDeps) checkWriter(ctx context.Context, sess state.Session) error {
 	if err != nil {
 		return err
 	}
-	return projectRoleFault(d.store.RequireSessionProjectRole(sess.Name, actor, state.ProjectRoleWrite))
+	return projectRoleFault(d.store.RequireSessionProjectRole(sess.Name, actor, projects.RoleWrite))
 }
 
 func projectRoleFault(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, state.ErrProjectRole), errors.Is(err, state.ErrProjectNotMember):
+	case errors.Is(err, projects.ErrRole), errors.Is(err, projects.ErrNotMember):
 		return fmt.Errorf("%w: %w", errProjectRoleTooLow, err)
 	}
 	return err
@@ -279,7 +280,7 @@ func destinationHostName(destination string) string {
 }
 
 func projectHostFault(err error) error {
-	if errors.Is(err, state.ErrProjectHostUnknown) {
+	if errors.Is(err, projects.ErrHostUnknown) {
 		return fmt.Errorf("%w: %w", errProjectHostDenied, err)
 	}
 	return err
@@ -601,7 +602,7 @@ func (p hostPlacer) moveEndAt(hostName string, side moveSide) (moveEnd, error) {
 	if err != nil {
 		return nil, err
 	}
-	repo := manager.RepoFor(host.Workspace, side.project)
+	repo := projects.RepoDirectory(host.Workspace, side.project)
 	end := sessionmove.RemoteWorktree{
 		Run:      transport,
 		Bin:      host.Bin,
@@ -624,7 +625,7 @@ func (p hostPlacer) moveEndAt(hostName string, side moveSide) (moveEnd, error) {
 }
 
 func (p hostPlacer) localMoveEnd(side moveSide) sessionmove.LocalWorktree {
-	repo := manager.RepoFor(p.st.WorkspaceRoot(), side.project)
+	repo := projects.RepoDirectory(p.st.WorkspaceRoot(), side.project)
 	end := sessionmove.LocalWorktree{
 		Dir:     side.dir,
 		Home:    side.home,
@@ -645,13 +646,13 @@ func (p hostPlacer) localMoveEnd(side moveSide) sessionmove.LocalWorktree {
 
 func (p hostPlacer) sessionDirOn(hostName, project, name string) (string, error) {
 	if hostName == "" {
-		return p.local.Path(manager.RepoFor(p.st.WorkspaceRoot(), project), name), nil
+		return p.local.Path(projects.RepoDirectory(p.st.WorkspaceRoot(), project), name), nil
 	}
 	host, remote, err := p.resolve(hostName)
 	if err != nil {
 		return "", err
 	}
-	return remote.Path(manager.RepoFor(host.Workspace, project), name), nil
+	return remote.Path(projects.RepoDirectory(host.Workspace, project), name), nil
 }
 
 func createAt(ctx context.Context, want string, create func(context.Context) (string, error)) error {

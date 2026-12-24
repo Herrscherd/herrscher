@@ -85,6 +85,54 @@ func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testi
 	}
 }
 
+func TestSkillsHiddenReaderKeepsTheSkillsHiddenWhenTheLibraryBecomesUnreadable(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	libraryDir := skillLibraryRoot(statePath)
+	createHostLibrarySkill(t, libraryDir, "pdf-fill")
+	st := state.NewState(statePath)
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	reader := SkillsHiddenReader(statePath, t.TempDir(), "lead")
+	hidden, err := reader()
+	if err != nil || !hidden["pdf-fill"] {
+		t.Fatalf("first turn hidden = %v, err = %v; want pdf-fill hidden", hidden, err)
+	}
+
+	if err := os.RemoveAll(libraryDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(libraryDir, []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	hidden, err = reader()
+	if err == nil || hidden != nil {
+		t.Fatalf("unreadable library hidden = %v, err = %v; want no set and an error", hidden, err)
+	}
+}
+
+func TestSkillsHiddenReaderHidesARecordItCannotReadAndKeepsTheOthers(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	libraryDir := skillLibraryRoot(statePath)
+	createHostLibrarySkill(t, libraryDir, "pdf-fill")
+	createHostLibrarySkill(t, libraryDir, "web")
+	recordPath := filepath.Join(libraryDir, "web", "skill.json")
+	if err := os.Remove(recordPath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(recordPath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	st := state.NewState(statePath)
+	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	hidden, err := SkillsHiddenReader(statePath, t.TempDir(), "lead")()
+	if err == nil || !hidden["web"] || !hidden["pdf-fill"] {
+		t.Fatalf("hidden = %v, err = %v; want web hidden with its error and pdf-fill hidden too", hidden, err)
+	}
+}
+
 func TestSkillsHiddenReaderReturnsNoSetWhenTheStateIsUnreadable(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	if err := os.WriteFile(statePath, []byte("{broken"), 0o600); err != nil {

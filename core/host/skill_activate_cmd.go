@@ -39,6 +39,9 @@ func SkillsHiddenReader(statePath, dir, session string) bridge.HiddenReader {
 		}
 		found, _ := live.FindSession(session)
 		standings, err := skilllibrary.Standings(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir)
+		if standings == nil {
+			return nil, err
+		}
 		return skilllibrary.Hidden(standings), err
 	}
 }

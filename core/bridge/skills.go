@@ -119,15 +119,16 @@ func (n skillNotices) ExpansionCut(name, path string) string {
 }
 
 type skillSession struct {
-	backend      contracts.Backend
-	dir          string
-	budget       BudgetReader
-	hidden       HiddenReader
-	log          *slog.Logger
-	messages     *bridgeMessages
-	engine       *skills.Engine
-	warned       string
-	hiddenWarned string
+	backend       contracts.Backend
+	dir           string
+	budget        BudgetReader
+	hidden        HiddenReader
+	log           *slog.Logger
+	messages      *bridgeMessages
+	engine        *skills.Engine
+	warned        string
+	hiddenWarned  string
+	hiddenApplied bool
 }
 
 func newSkillSession(log *slog.Logger, backend contracts.Backend, dir string, budget BudgetReader) *skillSession {
@@ -181,6 +182,7 @@ func (s *skillSession) applyHidden() {
 	hidden, err := s.hidden()
 	if hidden != nil {
 		s.engine.SetHidden(hidden)
+		s.hiddenApplied = true
 	}
 	if err == nil {
 		s.hiddenWarned = ""
@@ -188,8 +190,15 @@ func (s *skillSession) applyHidden() {
 	}
 	if msg := err.Error(); msg != s.hiddenWarned {
 		s.hiddenWarned = msg
-		s.log.Warn("skill activation unreadable; previous skills kept", "err", err)
+		s.log.Warn(s.hiddenUnreadableText(), "err", err)
 	}
+}
+
+func (s *skillSession) hiddenUnreadableText() string {
+	if s.hiddenApplied {
+		return "skill activation unreadable; previous skills kept"
+	}
+	return "skill activation unreadable; no activation in force"
 }
 
 func (s *skillSession) unreadable(err error) error {

@@ -278,9 +278,12 @@ The set in force for a session follows these rules:
 - a session without an agent uses the default set;
 - when none of these gives a set, no library skill is active in the session.
 
-A library skill that is not active for a session is hidden from it, even when a copy with the
-same name sits in one of the skill roots. A skill that does not come from the library is not
-affected by the sets.
+The sets apply to the backends that the host serves through its own engine: every backend
+without a native loader, such as codex, cursor and antigravity. On those, a library skill that
+is not active for a session is hidden from it, even when a copy with the same name sits in one
+of the skill roots. A backend that loads skills natively (claude) reads its own skill
+directories and receives nothing from the host, so the sets have no effect on it. A skill that
+does not come from the library is not affected by the sets.
 
 The condition of an activation is a relative path inside the session directory, cleaned before
 it is kept, with the wildcards of `path.Match` allowed (`docs/*.md`). The skill is active only
@@ -290,9 +293,10 @@ It is evaluated on every turn through a root confined to the session directory, 
 pointing outside never matches.
 
 The sets and the library are read on every turn, so a change applies from the next turn on.
-When the state cannot be read, the set in force stays and a warning is logged. When one record
-of the library cannot be read, that skill is hidden and reported, and the other skills keep
-working. A problem with the library as a whole hides nothing and is reported the same way.
+When the state or the library directory cannot be read, the set in force stays and a warning is
+logged; when no set has been read yet in the session, the warning says that no activation is in
+force and nothing is hidden. When one record of the library cannot be read, that skill is hidden
+and reported, and the other skills keep working.
 
 The agent and the parent of a session are read from the state for each turn, by the session's
 name. A session that is not in the state gets the default set. Deleting or renaming an agent

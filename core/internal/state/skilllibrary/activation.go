@@ -28,28 +28,32 @@ type Standing struct {
 	Current Version
 }
 
-// Standings returns the standing of every skill of the library for a session whose skill directory is dir, sorted by name. A skill whose record cannot be read is listed as ReasonUnreadable and its error is joined into the returned error; the readable standings are returned with it, so a broken record never hides the others.
+// Standings returns the standing of every skill of the library for a session whose skill directory is dir, sorted by name. A skill whose record cannot be read is listed as ReasonUnreadable and its error is joined into the returned error; the readable standings are returned with it, so a broken record never hides the others. A library that cannot be listed returns no standings at all, so the caller keeps the set it already has.
 func Standings(lib *Library, uses []state.SkillActivation, dir string) ([]Standing, error) {
-	skills, listErr := lib.List()
+	listed, listErr := lib.scan()
+	if listErr != nil {
+		return nil, listErr
+	}
 	conditions := conditionsByName(uses)
 	probe := newConditionProbe(dir)
-	standings := make([]Standing, 0, len(skills))
-	var probeErrs []error
-	for _, skill := range skills {
+	standings := make([]Standing, 0, len(listed.skills)+len(listed.failures))
+	var errs []error
+	for _, skill := range listed.skills {
 		standing, err := standingOf(skill, conditions, probe)
 		if err != nil {
-			probeErrs = append(probeErrs, err)
+			errs = append(errs, err)
 		}
 		standings = append(standings, standing)
 	}
-	probeErrs = append(probeErrs, probe.close())
-	for _, name := range corruptNames(listErr) {
-		standings = append(standings, Standing{Name: name, Reason: ReasonUnreadable})
+	for _, failure := range listed.failures {
+		standings = append(standings, Standing{Name: failure.name, Reason: ReasonUnreadable})
+		errs = append(errs, failure.err)
 	}
+	errs = append(errs, probe.close())
 	slices.SortFunc(standings, func(first, second Standing) int {
 		return cmp.Compare(first.Name, second.Name)
 	})
-	return standings, errors.Join(listErr, errors.Join(probeErrs...))
+	return standings, errors.Join(errs...)
 }
 
 // Hidden returns the names of the skills that must not load in a session: every skill of the library whose standing is not active.
@@ -133,29 +137,4 @@ func (p *conditionProbe) close() error {
 		return nil
 	}
 	return p.root.Close()
-}
-
-func corruptNames(err error) []string {
-	var names []string
-	var walk func(error)
-	walk = func(current error) {
-		if current == nil {
-			return
-		}
-		var many interface{ Unwrap() []error }
-		if errors.As(current, &many) {
-			for _, inner := range many.Unwrap() {
-				walk(inner)
-			}
-			return
-		}
-		var corrupt *CorruptError
-		if errors.As(current, &corrupt) {
-			names = append(names, corrupt.Skill)
-			return
-		}
-		walk(errors.Unwrap(current))
-	}
-	walk(err)
-	return names
 }

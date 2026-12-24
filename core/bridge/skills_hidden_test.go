@@ -1,13 +1,16 @@
 package bridge
 
 import (
+	"bytes"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -61,6 +64,32 @@ func TestSkillSessionAppliesTheSetEvenWhenALibraryRecordIsCorrupt(t *testing.T) 
 
 	if containsText(session.engine.Menu("", newSkillNotices(i18n.English, newBridgeMessages(testLogger()))), "web") {
 		t.Fatal("a corrupt record is hidden and reported, the other skills keep working")
+	}
+}
+
+func TestSkillSessionLogsPreviousSkillsKeptOnlyWhenASetWasInForce(t *testing.T) {
+	repo := t.TempDir()
+	writeBridgeSkill(t, repo, "web", "BROWSE")
+	var logs bytes.Buffer
+	reads := 0
+	session := newHiddenSkillSession(obs.NewLogger(&logs, slog.LevelDebug), nil, repo, nil, func() (map[string]bool, error) {
+		reads++
+		if reads == 2 {
+			return map[string]bool{"web": true}, nil
+		}
+		return nil, errors.New("state unreadable")
+	})
+	session.engine = skills.NewEngine([]string{repo})
+
+	session.applyHidden()
+	if strings.Contains(logs.String(), "previous skills kept") || !strings.Contains(logs.String(), "no activation in force") {
+		t.Fatalf("first unreadable read logged %q, want no activation in force and no previous skills kept", logs.String())
+	}
+	session.applyHidden()
+	logs.Reset()
+	session.applyHidden()
+	if !strings.Contains(logs.String(), "previous skills kept") {
+		t.Fatalf("unreadable read after a set was applied logged %q, want previous skills kept", logs.String())
 	}
 }
 

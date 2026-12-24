@@ -27,8 +27,33 @@ func Open(dir string, now func() time.Time) *Library {
 
 // List returns the skills that can be read, sorted by name, and joins a CorruptError for each record that cannot be read. It returns nothing when the library directory does not exist yet.
 func (l *Library) List() ([]Skill, error) {
-	var found []Skill
-	var recordErrs []error
+	listed, err := l.scan()
+	if err != nil {
+		return nil, err
+	}
+	return listed.skills, listed.recordErr()
+}
+
+type recordFailure struct {
+	name string
+	err  error
+}
+
+type listing struct {
+	skills   []Skill
+	failures []recordFailure
+}
+
+func (s listing) recordErr() error {
+	errs := make([]error, 0, len(s.failures))
+	for _, failure := range s.failures {
+		errs = append(errs, failure.err)
+	}
+	return errors.Join(errs...)
+}
+
+func (l *Library) scan() (listing, error) {
+	var listed listing
 	err := withRoot(l.dir, func(root *os.Root) error {
 		entries, err := fs.ReadDir(root.FS(), ".")
 		if err != nil {
@@ -39,21 +64,20 @@ func (l *Library) List() ([]Skill, error) {
 				continue
 			}
 			rec, loadErr := loadRecord(root, entry.Name())
-			if errors.Is(loadErr, ErrUnknownSkill) {
-				continue
+			switch {
+			case errors.Is(loadErr, ErrUnknownSkill):
+			case loadErr != nil:
+				listed.failures = append(listed.failures, recordFailure{name: entry.Name(), err: loadErr})
+			default:
+				listed.skills = append(listed.skills, rec.skill())
 			}
-			if loadErr != nil {
-				recordErrs = append(recordErrs, loadErr)
-				continue
-			}
-			found = append(found, rec.skill())
 		}
 		return nil
 	})
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return listing{}, nil
 	}
-	return found, errors.Join(err, errors.Join(recordErrs...))
+	return listed, err
 }
 
 func isSkillEntry(entry fs.DirEntry) bool {

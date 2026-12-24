@@ -17,6 +17,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
@@ -137,8 +138,8 @@ type Session struct {
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
 	PullRequestAuthor       string                     `json:"pullRequestAuthor,omitempty"`
-	AgentReview             *AgentReview               `json:"agentReview,omitempty"`
-	PullRequestReviewers    PullRequestReviewers       `json:"pullRequestReviewers,omitzero"`
+	AgentReview             *forge.AgentReview         `json:"agentReview,omitempty"`
+	PullRequestReviewers    forge.PullRequestReviewers `json:"pullRequestReviewers,omitzero"`
 	CINudgePullRequest      int                        `json:"ciNudgePullRequest,omitempty"`
 	CINudgeAttempts         int                        `json:"ciNudgeAttempts,omitempty"`
 	CINudgeHead             string                     `json:"ciNudgeHead,omitempty"`

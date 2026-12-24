@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -55,7 +56,7 @@ func TestStatusAnswersFromTheWatchersValueOnlyWithinThirtySeconds(t *testing.T) 
 		t.Run(c.name, func(t *testing.T) {
 			dir := prFixtureRepo(t)
 			st := prState(t, dir, "")
-			if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+			if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 				t.Fatal(err)
 			}
 			clock := &prWatchTestClock{now: time.Unix(0, 0)}

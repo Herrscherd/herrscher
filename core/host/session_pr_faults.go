@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -141,18 +142,18 @@ type plainTextError string
 func (c plainTextError) Error() string { return string(c) }
 
 func isGitFailedWithOutput(err error, _ prFacts) bool {
-	failed, ok := errors.AsType[prGitFailedError](err)
-	return ok && failed.output != ""
+	failed, ok := errors.AsType[checkout.FailedError](err)
+	return ok && failed.Output != ""
 }
 
 func gitFailedOutputCause(err error) error {
-	failed, _ := errors.AsType[prGitFailedError](err)
-	return lineError{plainTextError(failed.output)}
+	failed, _ := errors.AsType[checkout.FailedError](err)
+	return lineError{plainTextError(failed.Output)}
 }
 
 func gitExitedParams(_ sessionPRs, _ i18n.Language, err error, _ prFacts) (clitext.Params, error) {
-	failed, _ := errors.AsType[prGitFailedError](err)
-	return clitext.Params{clitext.ParamCode: failed.code}, nil
+	failed, _ := errors.AsType[checkout.FailedError](err)
+	return clitext.Params{clitext.ParamCode: failed.Code}, nil
 }
 
 func deadlineExceeded(err error, _ prFacts) bool {
@@ -188,6 +189,6 @@ func sessionPRFaults() []prFault {
 		{matches: whenNumbered(whenType[*contracts.ForgeMergeRefusedError]()), key: clitext.SessionPRMergeRefused, params: mergeRefusedParams},
 		{matches: whenNumbered(whenErr(contracts.ErrForgeWriteRefused)), key: clitext.SessionPRWriteRefused, params: numberParams},
 		{matches: isGitFailedWithOutput, key: clitext.SessionPRGitFailed, params: noParams, cause: gitFailedOutputCause},
-		{matches: whenType[prGitFailedError](), key: clitext.SessionPRGitExited, params: gitExitedParams},
+		{matches: whenType[checkout.FailedError](), key: clitext.SessionPRGitExited, params: gitExitedParams},
 	}
 }

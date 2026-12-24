@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -41,7 +42,7 @@ func prRegistryWithBlockingGate(t *testing.T, st *state.State) *cli.Registry {
 func TestPRStatusGivesUpWhenItsLocalWorkStaysBlocked(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistryWithBlockingGate(t, st)
@@ -64,7 +65,7 @@ func assertRetryLater(t *testing.T, err error) {
 func TestPRShowGivesUpWhenItsLocalWorkStaysBlocked(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistryWithBlockingGate(t, st)

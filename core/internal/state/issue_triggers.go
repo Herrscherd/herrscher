@@ -6,6 +6,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 const maxTakenIssues = 200
@@ -238,21 +240,11 @@ func (s *State) SessionNamed(name string) bool {
 	return false
 }
 
-// IssueClaim is an issue that a session opened, with its task boxes as last read when Read is set.
-type IssueClaim struct {
-	Repo    string
-	Number  int
-	Session string
-	Read    bool
-	Checked int
-	Total   int
-}
-
 // IssueClaimOf returns the most recent issue claim that session took, if any.
-func (s *State) IssueClaimOf(session string) (IssueClaim, bool) {
+func (s *State) IssueClaimOf(session string) (forge.IssueClaim, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var latest IssueClaim
+	var latest forge.IssueClaim
 	var latestAt time.Time
 	found := false
 	for _, record := range s.IssueTriggers {
@@ -267,10 +259,10 @@ func (s *State) IssueClaimOf(session string) (IssueClaim, bool) {
 }
 
 // IssueClaims returns every issue claim of every repository.
-func (s *State) IssueClaims() []IssueClaim {
+func (s *State) IssueClaims() []forge.IssueClaim {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var claims []IssueClaim
+	var claims []forge.IssueClaim
 	for _, record := range s.IssueTriggers {
 		for _, taken := range record.Taken {
 			claims = append(claims, claimOf(record.Repo, taken))
@@ -279,6 +271,6 @@ func (s *State) IssueClaims() []IssueClaim {
 	return claims
 }
 
-func claimOf(repo string, taken TakenIssue) IssueClaim {
-	return IssueClaim{Repo: repo, Number: taken.Number, Session: taken.Session, Read: taken.Read, Checked: taken.Checked, Total: taken.Total}
+func claimOf(repo string, taken TakenIssue) forge.IssueClaim {
+	return forge.IssueClaim{Repo: repo, Number: taken.Number, Session: taken.Session, Read: taken.Read, Checked: taken.Checked, Total: taken.Total}
 }

@@ -8,6 +8,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 func TestAdvanceIssueWatchOnlyMovesFromTheExpectedWatch(t *testing.T) {
@@ -96,7 +98,7 @@ func TestIssueClaimsListsEveryTakenIssue(t *testing.T) {
 		t.Fatal(err)
 	}
 	claims := store.IssueClaims()
-	want := []IssueClaim{
+	want := []forge.IssueClaim{
 		{Repo: "Herrscherd/herrscher", Number: 3, Session: "issue-a-3"},
 		{Repo: "Herrscherd/other", Number: 4, Session: "issue-b-4"},
 	}

@@ -1,4 +1,4 @@
-// Package boundedbuf collects the head of a command's output and drains the rest.
+// Package boundedbuf bounds the output of a command: its head or its last lines.
 package boundedbuf
 
 import "unicode/utf8"

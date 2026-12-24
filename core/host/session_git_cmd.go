@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -140,7 +141,7 @@ func sessionBaseWith(sess state.Session, resolve func() (string, error)) (string
 
 func upstreamOf(ctx context.Context, dir, branch string) (string, error) {
 	ref := "refs/remotes/" + originRemote + "/" + branch
-	out, err := prGit(ctx, dir, nil, "for-each-ref", "--format=%(refname)", ref)
+	out, err := checkout.Git(ctx, dir, nil, "for-each-ref", "--format=%(refname)", ref)
 	if err != nil {
 		return "", gitReadError(err)
 	}
@@ -151,7 +152,7 @@ func upstreamOf(ctx context.Context, dir, branch string) (string, error) {
 }
 
 func countCommits(ctx context.Context, dir, commitRange string) (int, error) {
-	out, err := prGit(ctx, dir, nil, "rev-list", "--count", gitenv.EndOfOptions, commitRange)
+	out, err := checkout.Git(ctx, dir, nil, "rev-list", "--count", gitenv.EndOfOptions, commitRange)
 	if err != nil {
 		return 0, gitReadError(err)
 	}
@@ -163,7 +164,7 @@ func countCommits(ctx context.Context, dir, commitRange string) (int, error) {
 }
 
 func unpushedCommits(ctx context.Context, dir, commitRange string) ([]gitCommitView, error) {
-	out, err := prGit(ctx, dir, nil, "log", "--max-count="+strconv.Itoa(gitLogLimit), gitLogFormat, gitenv.EndOfOptions, commitRange)
+	out, err := checkout.Git(ctx, dir, nil, "log", "--max-count="+strconv.Itoa(gitLogLimit), gitLogFormat, gitenv.EndOfOptions, commitRange)
 	if err != nil {
 		return nil, gitReadError(err)
 	}

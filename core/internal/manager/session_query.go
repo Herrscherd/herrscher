@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -29,7 +30,7 @@ func previousAgentRows(agents []state.ClosedAgent) []protocol.SessionPreviousAge
 	return views
 }
 
-func sessionPullRequestView(record state.PullRequestRecord) *protocol.SessionPullRequest {
+func sessionPullRequestView(record forge.PullRequestRecord) *protocol.SessionPullRequest {
 	view := &protocol.SessionPullRequest{Number: record.Number, State: protocol.SessionPullRequestState(clitext.PullRequestStateID(record.State)), Draft: record.Draft, URL: record.URL}
 	if record.Checks != contracts.ChecksUnknown {
 		view.Checks = protocol.SessionChecks(record.Checks.String())
@@ -37,7 +38,7 @@ func sessionPullRequestView(record state.PullRequestRecord) *protocol.SessionPul
 	return view
 }
 
-func sessionIssueView(claim state.IssueClaim) *protocol.SessionIssue {
+func sessionIssueView(claim forge.IssueClaim) *protocol.SessionIssue {
 	if !claim.Read {
 		return nil
 	}

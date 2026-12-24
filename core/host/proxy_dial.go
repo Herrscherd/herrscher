@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/internal/boundedbuf"
 )
 
 const (
@@ -26,7 +27,7 @@ type ProxyConn struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
 	stdout io.ReadCloser
-	stderr *boundedBuffer
+	stderr *boundedbuf.Tail
 	cancel context.CancelFunc
 	killed *atomic.Bool
 }
@@ -57,7 +58,7 @@ func DialProxy(ctx context.Context, target, bin string, channel ProxyChannel) (*
 		cancel()
 		return nil, err
 	}
-	stderr := newBoundedBuffer(proxyStderrLimit)
+	stderr := boundedbuf.NewTail(proxyStderrLimit)
 	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
 		cancel()

@@ -9,8 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 type reviewersForge struct {
@@ -75,7 +74,7 @@ func mustCommit(t *testing.T, sha, title, author string) contracts.PullRequestCo
 
 func TestPRReviewersListsTheForgeReviewersInOrder(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &reviewersForge{
@@ -106,7 +105,7 @@ func TestPRReviewersListsTheForgeReviewersInOrder(t *testing.T) {
 
 func TestPRReviewersMarksAStaleApprovalInTextAndJSON(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &reviewersForge{
@@ -137,7 +136,7 @@ func TestPRReviewersMarksAStaleApprovalInTextAndJSON(t *testing.T) {
 
 func TestPRReviewersSaysUnknownWhenTheForgeDoesNotList(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistry(t, st, prForgeOpener(&fakePRForge{pullRequest: prNumbered(t)}))
@@ -160,7 +159,7 @@ func TestPRReviewersSaysUnknownWhenTheForgeDoesNotList(t *testing.T) {
 
 func TestPRReviewersFailureShowsNoList(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &reviewersForge{fakePRForge: &fakePRForge{pullRequest: prNumbered(t)}, err: errors.New("forge down")}
@@ -174,7 +173,7 @@ func TestPRReviewersFailureShowsNoList(t *testing.T) {
 
 func TestPRCommitsPassesThePageAndLimitThrough(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &commitsForge{
@@ -200,7 +199,7 @@ func TestPRCommitsPassesThePageAndLimitThrough(t *testing.T) {
 
 func TestPRCommitsJSONCarriesTheNextPage(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &commitsForge{
@@ -227,7 +226,7 @@ func TestPRCommitsJSONCarriesTheNextPage(t *testing.T) {
 
 func TestPRCommitsFailureShowsNoPartialList(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &commitsForge{fakePRForge: &fakePRForge{pullRequest: prNumbered(t)}, err: errors.New("forge down")}
@@ -241,7 +240,7 @@ func TestPRCommitsFailureShowsNoPartialList(t *testing.T) {
 
 func TestPRCommitsRefusesANonNumericLimit(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &commitsForge{fakePRForge: &fakePRForge{pullRequest: prNumbered(t)}}
@@ -257,7 +256,7 @@ func TestPRCommitsRefusesANonNumericLimit(t *testing.T) {
 
 func TestPRCommitsSaysUnsupportedWhenTheForgeCannotList(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistry(t, st, prForgeOpener(&fakePRForge{pullRequest: prNumbered(t)}))
@@ -269,10 +268,10 @@ func TestPRCommitsSaysUnsupportedWhenTheForgeCannotList(t *testing.T) {
 
 func TestPRReviewersSnapshotIsReadOnlyForTheSameRevision(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1"}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequestReviewers("alpha", state.PullRequestReviewers{Revision: "r1", Known: true}); err != nil {
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "r1", Known: true}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &reviewersForge{fakePRForge: &fakePRForge{}}
@@ -288,10 +287,10 @@ func TestPRReviewersSnapshotIsReadOnlyForTheSameRevision(t *testing.T) {
 
 func TestPRReviewersReadAgainOnANewRevision(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1"}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequestReviewers("alpha", state.PullRequestReviewers{Revision: "r1", Known: true}); err != nil {
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "r1", Known: true}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &reviewersForge{fakePRForge: &fakePRForge{}, reviewers: []contracts.PullRequestReviewer{mustReviewer(t, "bo", contracts.ReviewerChangesRequested)}}
@@ -310,7 +309,7 @@ func TestPRReviewersReadAgainOnANewRevision(t *testing.T) {
 
 func TestPRReviewersFailureIsStoredAsUnknown(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1"}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1"}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &reviewersForge{fakePRForge: &fakePRForge{}, err: errors.New("forge down")}
@@ -329,13 +328,13 @@ func TestPRReviewersFailureIsStoredAsUnknown(t *testing.T) {
 
 func TestPRReviewersSurviveAPullRequestRefresh(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1"}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequestReviewers("alpha", state.PullRequestReviewers{Revision: "r1", Known: true, Reviewers: []state.PullRequestReviewer{{Account: "ana", State: contracts.ReviewerApproved}}}); err != nil {
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "r1", Known: true, Reviewers: []forge.PullRequestReviewer{{Account: "ana", State: contracts.ReviewerApproved}}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RefreshPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1", Draft: true}); err != nil {
+	if err := st.RefreshPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, Revision: "r1", Draft: true}); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("alpha")

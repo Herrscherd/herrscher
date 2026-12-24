@@ -10,7 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 type prReviewerView struct {
@@ -89,12 +89,12 @@ func reviewersView(reviewers []contracts.PullRequestReviewer) prReviewersView {
 	return view
 }
 
-func (p sessionPRs) observeReviewers(ctx context.Context, forge contracts.Forge, pull contracts.PullRequest, names ...string) {
+func (p sessionPRs) observeReviewers(ctx context.Context, remote contracts.Forge, pull contracts.PullRequest, names ...string) {
 	stale := p.staleReviewers(names, pull.Revision)
 	if len(stale) == 0 {
 		return
 	}
-	snapshot := readReviewers(ctx, forge, pull)
+	snapshot := readReviewers(ctx, remote, pull)
 	for _, name := range stale {
 		if err := p.store.RecordPullRequestReviewers(name, snapshot); err != nil {
 			slog.Warn("session pull request reviewers not saved", "session", name, "err", err)
@@ -113,9 +113,9 @@ func (p sessionPRs) staleReviewers(names []string, revision contracts.Revision) 
 	return stale
 }
 
-func readReviewers(ctx context.Context, forge contracts.Forge, pull contracts.PullRequest) state.PullRequestReviewers {
-	unknown := state.PullRequestReviewers{Revision: pull.Revision}
-	lister, ok := forge.(contracts.PullRequestReviewerLister)
+func readReviewers(ctx context.Context, remote contracts.Forge, pull contracts.PullRequest) forge.PullRequestReviewers {
+	unknown := forge.PullRequestReviewers{Revision: pull.Revision}
+	lister, ok := remote.(contracts.PullRequestReviewerLister)
 	if !ok {
 		return unknown
 	}
@@ -128,13 +128,13 @@ func readReviewers(ctx context.Context, forge contracts.Forge, pull contracts.Pu
 		}
 		return unknown
 	}
-	return state.PullRequestReviewers{Revision: pull.Revision, Known: true, Reviewers: stateReviewers(reviewers)}
+	return forge.PullRequestReviewers{Revision: pull.Revision, Known: true, Reviewers: stateReviewers(reviewers)}
 }
 
-func stateReviewers(reviewers []contracts.PullRequestReviewer) []state.PullRequestReviewer {
-	out := make([]state.PullRequestReviewer, 0, len(reviewers))
+func stateReviewers(reviewers []contracts.PullRequestReviewer) []forge.PullRequestReviewer {
+	out := make([]forge.PullRequestReviewer, 0, len(reviewers))
 	for _, reviewer := range reviewers {
-		out = append(out, state.PullRequestReviewer{Account: reviewer.Account(), State: reviewer.State(), Stale: reviewer.Stale()})
+		out = append(out, forge.PullRequestReviewer{Account: reviewer.Account(), State: reviewer.State(), Stale: reviewer.Stale()})
 	}
 	return out
 }

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -56,12 +55,4 @@ func currentBranch(ctx context.Context, dir string) (string, error) {
 
 func gitFailure(sentinel, err error) error {
 	return fmt.Errorf("%w: %w", sentinel, err)
-}
-
-func gitExitCode(err error) (int, bool) {
-	var exited *exec.ExitError
-	if errors.As(err, &exited) {
-		return exited.ExitCode(), true
-	}
-	return 0, false
 }

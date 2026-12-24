@@ -11,13 +11,14 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestEndRecordedBeforeBindIsAnnouncedOnceWhenTheWatcherStarts(t *testing.T) {
 	st := openedSessionState(t)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	notices := &sessionNotices{}
 	if err := (sessionPRs{store: st, notices: notices}).recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
@@ -44,7 +45,7 @@ func TestEndRecordedBeforeBindIsAnnouncedOnceWhenTheWatcherStarts(t *testing.T) 
 
 func TestEndRecordedBeforeProcessStartIsNotAnnouncedAtStartup(t *testing.T) {
 	st := openedSessionState(t)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := st.RefreshPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +93,7 @@ func TestEndAnnouncementRacingTheSocketBindIsSentOnce(t *testing.T) {
 	const announcers = 4
 	const rounds = 200
 	st := openedSessionState(t)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	notices := &sessionNotices{}
 	prs := sessionPRs{store: st, notices: notices}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
@@ -127,7 +128,7 @@ func openedSessionState(t *testing.T) *state.State {
 	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err = st.RecordPullRequest(testSession, state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err = st.RecordPullRequest(testSession, forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	return st

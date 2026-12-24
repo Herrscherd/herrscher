@@ -39,7 +39,7 @@ type racingStore struct {
 	calls  int
 }
 
-func (r *racingStore) CompareAndSetReviewPosition(name string, prev, next state.ReviewPosition) (bool, error) {
+func (r *racingStore) CompareAndSetReviewPosition(name string, prev, next reviewloop.Position) (bool, error) {
 	r.calls++
 	if r.calls == r.at {
 		r.before()
@@ -54,7 +54,7 @@ type casStore struct {
 	err     error
 }
 
-func (s casStore) CompareAndSetReviewPosition(string, state.ReviewPosition, state.ReviewPosition) (bool, error) {
+func (s casStore) CompareAndSetReviewPosition(string, reviewloop.Position, reviewloop.Position) (bool, error) {
 	return s.claimed, s.err
 }
 

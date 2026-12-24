@@ -1,29 +1,12 @@
-package host
+package accesscmd_test
 
 import (
-	"context"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func roleRegistryIn(t *testing.T, lang i18n.Language) *cli.Registry {
-	t.Helper()
-	st, err := state.LoadState(t.TempDir() + "/state.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountRoleFamily(reg, roleFamily{messages: clitext.NewMessages(), lang: fixedLanguage(lang), store: st, reg: reg}); err != nil {
-		t.Fatal(err)
-	}
-	return reg
-}
-
-func TestGrantRefusalsReadInTheOperatorLanguage(t *testing.T) {
+func TestRoleRefusalsReadInTheOperatorLanguage(t *testing.T) {
 	cases := []struct {
 		name string
 		lang i18n.Language
@@ -32,17 +15,22 @@ func TestGrantRefusalsReadInTheOperatorLanguage(t *testing.T) {
 	}{
 		{"unknown role in English", i18n.English, []string{"role", "grant", "--principal", "chat:1", "--role", "archduke"}, `unknown role "archduke": grant one of member, operator, owner or viewer`},
 		{"unknown role in French", i18n.French, []string{"role", "grant", "--principal", "chat:1", "--role", "archduke"}, `rôle inconnu : "archduke", accordez l'un de member, operator, owner ou viewer`},
+		{"nobody named in English", i18n.English, []string{"role", "grant", "--role", "viewer"}, "name a principal: a refusal spells it, e.g. chat:1234"},
+		{"nobody named in French", i18n.French, []string{"role", "grant", "--role", "viewer"}, "nommez un principal : un refus l'écrit, par ex. chat:1234"},
+		{"group without a role in French", i18n.French, []string{"role", "map", "remove", "--group", "crew"}, `crew n'est associé à aucun rôle`},
 		{"no role in English", i18n.English, []string{"role", "grant", "--principal", "chat:1"}, "name a role: one of member, operator, owner or viewer"},
 		{"no role in French", i18n.French, []string{"role", "grant", "--principal", "chat:1"}, "nommez un rôle : l'un de member, operator, owner ou viewer"},
 		{"session role in English", i18n.English, []string{"role", "grant", "--principal", "session:revue", "--role", "owner"}, "`session:revue` is a session: it is `agent`, and the one role it can be granted is `steward`"},
 		{"session role in French", i18n.French, []string{"role", "grant", "--principal", "session:revue", "--role", "owner"}, "`session:revue` est une session : elle est `agent`, et le seul rôle qu'on peut lui accorder est `steward`"},
+		{"nothing to revoke in English", i18n.English, []string{"role", "revoke", "chat:9"}, "chat:9 holds no role"},
+		{"nothing to revoke in French", i18n.French, []string{"role", "revoke", "chat:9"}, "chat:9 n'a aucun rôle"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			reg := roleRegistryIn(t, tc.lang)
-			_, err := reg.Dispatch(context.Background(), tc.args)
+			reg, _ := roleRegistryIn(t, tc.lang)
+			_, err := reg.Dispatch(t.Context(), tc.args)
 			if err == nil {
-				t.Fatal("the grant must be refused")
+				t.Fatal("the change must be refused")
 			}
 			if err.Error() != tc.want {
 				t.Fatalf("refusal = %q, want %q", err.Error(), tc.want)

@@ -37,9 +37,6 @@ var (
 	errHostNameMissing             = localized.NewSentinel(clitext.HostFaultHostNameMissing, "a host needs a name")
 	errLocalHostReserved           = localized.NewSentinel(clitext.HostFaultLocalHostReserved, "`local` is this machine and always exists: it cannot be registered")
 	errNoMemoryPlugin              = localized.NewSentinel(clitext.HostFaultNoMemoryPlugin, "memory: no memory plugin registered")
-	errPrincipalMissing            = localized.NewSentinel(clitext.HostFaultPrincipalMissing, "name a principal (see `role list`)")
-	errPrincipalExample            = localized.NewSentinel(clitext.HostFaultPrincipalExample, "name a principal: a refusal spells it, e.g. chat:1234")
-	errLocalPrincipalRole          = localized.NewSentinel(clitext.HostFaultLocalPrincipalRole, "`"+authz.LocalPrincipal+"` is the daemon's own socket, and opening it already needs the daemon's uid: it is always `owner`")
 	errSourceNotSet                = localized.NewSentinel(clitext.HostFaultSourceNotSet, "no source set; run /set source <path> first")
 	errWorktreeSubcommand          = localized.NewSentinel(clitext.HostFaultWorktreeSubcommand, "worktree: want one of create, pre-existing, remove, materialize")
 	errWorktreeMaterializeRequired = localized.NewSentinel(clitext.HostFaultWorktreeMaterializeRequired, "worktree materialize: --worktree is required")
@@ -157,7 +154,6 @@ func (e *unknownModeError) Error() string {
 var (
 	errScopedAnswerRole = localized.NewSentinel(clitext.FaultScopedAnswerRole, "a standing answer, with --always or --session, needs the owner or the operator role")
 	errHumanAnswerRole  = localized.NewSentinel(clitext.FaultHumanAnswerRole, "a request about herrscher's devices or roles is answered by the owner only")
-	errRoleNeedsLocal   = localized.NewSentinel(clitext.FaultRoleNeedsLocal, "the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`")
 )
 
 type approvalPersonError struct {
@@ -465,65 +461,6 @@ func workerModelKey(reason agent.WorkerModelsReason) (clitext.Key, bool) {
 		return clitext.WorkerModelsDuplicateRole, true
 	}
 	return "", false
-}
-
-type noRoleError struct {
-	Principal string
-}
-
-func (e *noRoleError) Error() string {
-	return e.Principal + " holds no role"
-}
-
-type roleRefusal interface {
-	error
-	refusalKey() clitext.Key
-	refusalParams(lang i18n.Language) clitext.Params
-}
-
-func englishRefusal(refusal roleRefusal) string {
-	text, err := clitext.Text(i18n.English, refusal.refusalKey(), refusal.refusalParams(i18n.English))
-	if err != nil {
-		return err.Error()
-	}
-	return text
-}
-
-type sessionRoleError struct {
-	Principal string
-}
-
-func (e *sessionRoleError) Error() string { return englishRefusal(e) }
-
-func (e *sessionRoleError) refusalKey() clitext.Key { return clitext.AuthzRoleGrantSession }
-
-func (e *sessionRoleError) refusalParams(_ i18n.Language) clitext.Params {
-	return clitext.Params{clitext.ParamPrincipal: fmt.Sprintf("%#q", e.Principal)}
-}
-
-type roleRequiredError struct {
-	Grantable []string
-}
-
-func (e *roleRequiredError) Error() string { return englishRefusal(e) }
-
-func (e *roleRequiredError) refusalKey() clitext.Key { return clitext.AuthzRoleGrantRequired }
-
-func (e *roleRequiredError) refusalParams(lang i18n.Language) clitext.Params {
-	return clitext.Params{clitext.ParamChoices: clitext.Choices(e.Grantable).Text(lang)}
-}
-
-type unknownRoleError struct {
-	Role      string
-	Grantable []string
-}
-
-func (e *unknownRoleError) Error() string { return englishRefusal(e) }
-
-func (e *unknownRoleError) refusalKey() clitext.Key { return clitext.AuthzRoleGrantUnknown }
-
-func (e *unknownRoleError) refusalParams(lang i18n.Language) clitext.Params {
-	return clitext.Params{clitext.ParamName: e.Role, clitext.ParamChoices: clitext.Choices(e.Grantable).Text(lang)}
 }
 
 type scheduleExistsError struct {

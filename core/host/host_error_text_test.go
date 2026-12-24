@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 )
 
 func TestEveryDeclaredHostErrorHasItsTextInEveryLanguage(t *testing.T) {
@@ -63,7 +64,7 @@ func TestRegistryCommandErrorsAreWrittenInTheHostLanguage(t *testing.T) {
 	if want := "nommez un principal (voir `role list`)"; err == nil || err.Error() != want {
 		t.Fatalf("role revoke error = %v, want %q", err, want)
 	}
-	if !errors.Is(err, errPrincipalMissing) {
+	if !errors.Is(err, accesscmd.ErrPrincipalMissing) {
 		t.Fatal("the localized registry error lost its sentinel")
 	}
 }

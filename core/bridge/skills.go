@@ -190,15 +190,16 @@ func (s *skillSession) applyHidden() {
 	}
 	if msg := err.Error(); msg != s.hiddenWarned {
 		s.hiddenWarned = msg
-		s.log.Warn(s.hiddenUnreadableText(), "err", err)
+		s.warnHiddenUnreadable(err)
 	}
 }
 
-func (s *skillSession) hiddenUnreadableText() string {
+func (s *skillSession) warnHiddenUnreadable(err error) {
 	if s.hiddenApplied {
-		return "skill activation unreadable; previous skills kept"
+		s.log.Warn("skill activation unreadable; previous skills kept", "err", err)
+		return
 	}
-	return "skill activation unreadable; no activation in force"
+	s.log.Warn("skill activation unreadable; no activation in force", "err", err)
 }
 
 func (s *skillSession) unreadable(err error) error {

@@ -99,10 +99,10 @@ func TestSkillsHiddenReaderKeepsTheSkillsHiddenWhenTheLibraryBecomesUnreadable(t
 		t.Fatalf("first turn hidden = %v, err = %v; want pdf-fill hidden", hidden, err)
 	}
 
-	if err := os.RemoveAll(libraryDir); err != nil {
+	if err = os.RemoveAll(libraryDir); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(libraryDir, []byte("not a directory"), 0o600); err != nil {
+	if err = os.WriteFile(libraryDir, []byte("not a directory"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	hidden, err = reader()

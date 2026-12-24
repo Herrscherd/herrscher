@@ -103,7 +103,7 @@ func (a skillActivator) activate(input contracts.Input) (skillActivationReport, 
 			return skillActivationReport{}, &UnknownError{Kind: kindAgent, Name: agentName}
 		}
 	}
-	if !(off && a.inSet(agentName, name)) {
+	if !off || !a.inSet(agentName, name) {
 		if err := a.checkLibrary(name); err != nil {
 			return skillActivationReport{}, err
 		}

@@ -19,6 +19,7 @@ const (
 	failedRunURL  = "https://forge.example.test/acme/widget/actions/runs/1"
 	failedJob     = 9
 	commitSHASize = 40
+	threadLine    = 4
 )
 
 // Repo returns the repository URL names.
@@ -106,7 +107,7 @@ func Member(login string) contracts.ForgeActor {
 
 // Thread returns the review thread t1, open on main.go, with comments.
 func Thread(comments ...contracts.ReviewComment) contracts.ReviewThread {
-	return contracts.ReviewThread{ID: "t1", Path: "main.go", Line: 4, Comments: comments}
+	return contracts.ReviewThread{ID: "t1", Path: "main.go", Line: threadLine, Comments: comments}
 }
 
 // OwnerThread returns Thread with one comment of the owner that asks to rename something.

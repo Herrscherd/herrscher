@@ -162,21 +162,21 @@ func (f *Fake) CommentOnIssue(context.Context, contracts.IssueRef, string) error
 }
 
 // PageAt returns the page of pages that cursor names, with the cursor of the next one.
-func PageAt[T any](pages [][]T, cursor contracts.PageCursor) contracts.Page[T] {
+func PageAt[item any](pages [][]item, cursor contracts.PageCursor) contracts.Page[item] {
 	index := 0
 	if cursor != "" {
 		parsed, err := strconv.Atoi(string(cursor))
 		if err != nil {
-			return contracts.Page[T]{}
+			return contracts.Page[item]{}
 		}
 		index = parsed
 	}
 	if index >= len(pages) {
-		return contracts.Page[T]{}
+		return contracts.Page[item]{}
 	}
 	var next contracts.PageCursor
 	if index+1 < len(pages) {
 		next = contracts.PageCursor(strconv.Itoa(index + 1))
 	}
-	return contracts.Page[T]{Items: pages[index], Next: next}
+	return contracts.Page[item]{Items: pages[index], Next: next}
 }

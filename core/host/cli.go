@@ -25,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/service"
 )
 
@@ -112,20 +113,16 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
+	return reg.MountNative(configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
-func mountNative(reg *cli.Registry, nodes ...contracts.TreeNode) error {
-	for _, node := range nodes {
-		if err := reg.Mount(contracts.Native(), node); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, instID string) error {
-	worktreeNode, err := worktreeFamilyNode(messages, options.languageSource(), hostState, worktrees, instID, operatorLogger(options.Warnings))
+func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer) error {
+	inventory := worktree.NewInventory(worktree.InventoryNeeds{
+		Workspaces: recordedWorkspaces{store: hostState},
+		Checkouts:  worktrees,
+		Log:        operatorLogger(options.Warnings),
+	})
+	worktreeNode, err := worktreecmd.Family(inventory, messages, options.languageSource())
 	if err != nil {
 		return err
 	}
@@ -149,7 +146,7 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, worktreeNode, projectNode, setNode, serviceNode, agentNode, forgeNode)
+	return reg.MountNative(worktreeNode, projectNode, setNode, serviceNode, agentNode, forgeNode)
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
@@ -157,7 +154,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.cliMessages, instID)
 	upCfg, cfgErr := service.DefaultConfig(sessions.cliMessages)
-	logCleanup(cfgErr)
+	obs.LogCleanup(cfgErr)
 	updater := serviceUpdater{cfg: upCfg, st: hostState, messages: sessions.cliMessages, lang: options.languageSource()}
 	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
 	mcpMeasurer := mcpweight.NewMeasurer(mcpweight.InheritOnly(mcpregistry.ProbeEnvironment()...))
@@ -188,7 +185,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, managerReads...)
-	err = errors.Join(mountTerminalFamilies(reg, daemonTerminalRuns()), mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees, instID))
+	err = errors.Join(mountTerminalFamilies(reg, daemonTerminalRuns()), mountStateFamilies(reg, hdl, sessions.cliMessages, options, hostState, worktrees))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -507,7 +504,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 
 	self, execErr := os.Executable()
-	logCleanup(execErr)
+	obs.LogCleanup(execErr)
 	sup := supervisor.NewSupervisor(ctx, self, options.Runtime, messages.sshVersion)
 	sup.SetStatePath(options.StatePath)
 	sup.SetBridgeEnv(append(GatewayEnvPairs(), AnnounceKeyEnvPairs()...))
@@ -536,7 +533,7 @@ func NewRegistry(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 	}
 	wireGatewayHandler(deps.handler, gws, terminal)
 	if instanceUnset {
-		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: renderText(cliMessages, lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
+		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: cliMessages.Line(lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime), options.OwnsState)
 	return reg, nil
@@ -597,7 +594,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if err != nil {
 		return err
 	}
-	if err := mountNative(reg, attach); err != nil {
+	if err := reg.MountNative(attach); err != nil {
 		return err
 	}
 	var failures []error
@@ -643,7 +640,7 @@ func warnPluginRefusal(out io.Writer, messages *hostMessages, cliMessages *clite
 		warnHostError(out, messages, cliMessages, lang, err)
 		return
 	}
-	logWriteFailure(fmt.Fprintln(warningWriter(out), refused.render(messages, i18n.Resolve(lang()))))
+	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), refused.render(messages, i18n.Resolve(lang()))))
 }
 
 func isPluginRefusal(err error) bool {

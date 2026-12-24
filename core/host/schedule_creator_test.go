@@ -14,7 +14,7 @@ import (
 )
 
 func withPrincipal(principal authz.Principal) context.Context {
-	return context.WithValue(context.Background(), corePrincipalKey{}, principal)
+	return authz.WithPrincipal(context.Background(), principal)
 }
 
 func nightlyBy(t *testing.T, st *state.State) {

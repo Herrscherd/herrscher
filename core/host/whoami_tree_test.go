@@ -30,7 +30,7 @@ func TestASessionAndAStewardRunTheMountedWhoamiLeaf(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
 	for _, session := range []string{"revue", "lead"} {
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), session), []string{"whoami"}); err != nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"whoami"}); err != nil {
 			t.Fatalf("session %q was refused whoami through the hub: %v", session, err)
 		}
 	}

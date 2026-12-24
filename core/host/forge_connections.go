@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 )
@@ -73,7 +74,7 @@ func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string,
 	if err != nil {
 		return "", err
 	}
-	caller, err := connectorCallerOf(verbs.store, principalOf(ctx))
+	caller, err := connectorCallerOf(verbs.store, authz.PrincipalFrom(ctx))
 	if err != nil {
 		return "", err
 	}

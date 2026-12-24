@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type clientDispatcher struct {
@@ -28,8 +30,8 @@ func TestDispatchLiveCommandRoundTrips(t *testing.T) {
 		t.Fatalf("listenCommandSocket: %v", err)
 	}
 	t.Cleanup(func() {
-		logCleanup(ln.Close())
-		logCleanup(os.Remove(path))
+		obs.LogCleanup(ln.Close())
+		obs.LogCleanup(os.Remove(path))
 	})
 
 	disp := &clientDispatcher{out: "worker created"}

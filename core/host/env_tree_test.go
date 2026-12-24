@@ -19,7 +19,7 @@ func mountEnvFamily(t *testing.T, reg *cli.Registry, envFile string, notices *no
 	if err != nil {
 		t.Fatalf("the env family refused to build: %v", err)
 	}
-	if err := mountNative(reg, node); err != nil {
+	if err := reg.MountNative(node); err != nil {
 		t.Fatalf("the env family refused to mount: %v", err)
 	}
 }
@@ -82,7 +82,7 @@ func TestASessionAndAStewardPutAnEnvWriteToTheOperator(t *testing.T) {
 			name   string
 			holder authz.Holder
 		}{{"revue", authz.Agent()}, {"lead", authz.Steward()}} {
-			if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), session.name), h, args); !typed || kind != authz.RefusalSessionAlone {
+			if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session.name)), h, args); !typed || kind != authz.RefusalSessionAlone {
 				t.Fatalf("session %q running %v: refusal = %v, want session-alone", session.name, args[:2], kind)
 			}
 			request := authz.RequestOf(reg.Index().Verb(args[:2]))
@@ -99,7 +99,7 @@ func TestASessionReadsEnvAndRequestsAVariableWithoutAnAnnouncedRun(t *testing.T)
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
 	for _, session := range []string{"revue", "lead"} {
-		ctx := withSessionPrincipal(context.Background(), session)
+		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
 		if _, err := h.authorize(ctx, envGet()); err != nil {
 			t.Fatalf("session %q was refused env get through the hub: %v", session, err)
 		}
@@ -124,7 +124,7 @@ func TestASessionRunningAnAnnouncedMountedWriteIsAdmittedUnderItsName(t *testing
 	if _, mounted := reg.Index().Mounted(record[:2]); !mounted {
 		t.Fatal("memory record is not a mounted leaf, the test proves nothing about mounted writes")
 	}
-	admitted, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), record)
+	admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), record)
 	if err != nil {
 		t.Fatalf("the session was refused memory record through the hub: %v", err)
 	}

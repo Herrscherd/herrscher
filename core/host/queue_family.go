@@ -51,7 +51,7 @@ func mountQueueFamily(reg *cli.Registry, family queueFamily) error {
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func (f queueFamily) node() (contracts.FamilyNode, error) {
@@ -134,10 +134,10 @@ func (l queueListing) MarshalJSON() ([]byte, error) {
 
 func (l queueListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(l.views) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.QueueListEmpty, clitext.Params{clitext.ParamName: l.name}), nil
+		return cliMessages.For(lang).Text(clitext.QueueListEmpty, clitext.Params{clitext.ParamName: l.name}), nil
 	}
 	rows := make([]string, 0, len(l.views))
-	translator := replyText(cliMessages, lang)
+	translator := cliMessages.For(lang)
 	for _, view := range l.views {
 		rows = append(rows, translator.Text(clitext.QueueListRow, clitext.Params{
 			clitext.ParamID:           view.ID,
@@ -165,7 +165,7 @@ func (f queueFamily) dropRun(ctx context.Context, input contracts.Input) (contra
 	if err := driver.dropMessage(ctx, messageID); err != nil {
 		return contracts.Result{}, f.refusal(err, messageID)
 	}
-	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueDropped, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
+	return cli.Data(f.cliMessages.For(f.lang()).Text(clitext.QueueDropped, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
 }
 
 func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -190,7 +190,7 @@ func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contra
 	} else if err := driver.editQueued(messageID, text); err != nil {
 		return contracts.Result{}, f.refusal(err, messageID)
 	}
-	return cli.Data(replyText(f.cliMessages, f.lang()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
+	return cli.Data(f.cliMessages.For(f.lang()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
 }
 
 func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, messageID, child, rest string) error {
@@ -223,11 +223,11 @@ func (f queueFamily) refusal(err error, messageID string) error {
 	lang := f.lang()
 	switch {
 	case errors.Is(err, errQueueGuaranteedDrop):
-		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueGuaranteedDrop, nil), cause: err}
+		return localizedHostError{text: f.cliMessages.Line(lang, clitext.HostFaultQueueGuaranteedDrop, nil), cause: err}
 	case errors.Is(err, errQueueKeptNotSaved):
-		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueKeptNotSaved, nil), cause: err}
+		return localizedHostError{text: f.cliMessages.Line(lang, clitext.HostFaultQueueKeptNotSaved, nil), cause: err}
 	case errors.Is(err, errQueueNotWaiting):
-		return localizedHostError{text: renderText(f.cliMessages, lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: messageID}), cause: err}
+		return localizedHostError{text: f.cliMessages.Line(lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: messageID}), cause: err}
 	}
 	return err
 }

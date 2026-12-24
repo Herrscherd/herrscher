@@ -121,7 +121,7 @@ func skillApproveHub(t *testing.T, st *state.State) *hub {
 	if err != nil {
 		t.Fatalf("skillFamilyNode: %v", err)
 	}
-	if err := mountNative(reg, skills); err != nil {
+	if err := reg.MountNative(skills); err != nil {
 		t.Fatalf("mount skill family: %v", err)
 	}
 	approve := contracts.Family(mustName(t, "skill"), contracts.RoleOperator, contracts.Leaf(mustName(t, "approve"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection))
@@ -134,7 +134,7 @@ func skillApproveHub(t *testing.T, st *state.State) *hub {
 func TestAPluginSkillApproveIsRefusedToAStewardSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "steward"})
 	h := skillApproveHub(t, st)
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"skill", "approve"}); err == nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"skill", "approve"}); err == nil {
 		t.Fatal("a plugin skill approve ran for a steward session")
 	}
 }
@@ -142,7 +142,7 @@ func TestAPluginSkillApproveIsRefusedToAStewardSession(t *testing.T) {
 func TestAPluginSkillApproveIsRefusedToAnAgentSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	h := skillApproveHub(t, st)
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"skill", "approve"}); err == nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"skill", "approve"}); err == nil {
 		t.Fatal("a plugin skill approve ran for an agent session")
 	}
 }
@@ -150,7 +150,7 @@ func TestAPluginSkillApproveIsRefusedToAnAgentSession(t *testing.T) {
 func TestAPluginSkillApproveIsAdmittedToAnOperator(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "operator"})
 	h := skillApproveHub(t, st)
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:1"})
+	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
 	if _, err := h.authorize(ctx, []string{"skill", "approve"}); err != nil {
 		t.Fatalf("an operator was refused a plugin skill approve: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestAMemoryAdminLeafWithAccessIsRefusedToASession(t *testing.T) {
 	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
 	h := memoryKindHub(t, st, sync)
 	for _, session := range []string{"revue", "agent"} {
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), session), []string{"memory", "sync"}); err == nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"memory", "sync"}); err == nil {
 			t.Fatalf("a memory admin leaf ran for the session %s", session)
 		}
 	}
@@ -191,7 +191,7 @@ func TestAMemoryLeafWithAccessIsAdmittedToAnOperator(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "operator"})
 	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
 	h := memoryKindHub(t, st, sync)
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:1"})
+	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
 	if _, err := h.authorize(ctx, []string{"memory", "sync"}); err != nil {
 		t.Fatalf("an operator was refused a memory leaf with an Access: %v", err)
 	}
@@ -267,7 +267,7 @@ func TestAGatewayVerbDeclaringItsAccessRunsForAStewardAndAnAgent(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "agent"}}, map[string]string{"session:revue": "steward"})
 	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 	for _, session := range []string{"revue", "agent"} {
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), session), []string{"alpha", "channel", "post"}); err != nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"alpha", "channel", "post"}); err != nil {
 			t.Fatalf("%s was refused the declared gateway verb: %v", session, err)
 		}
 	}

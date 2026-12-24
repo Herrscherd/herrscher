@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -226,7 +227,7 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	if err := d.checkDestination(destination, sess); err != nil {
 		return "", err
 	}
-	if principalOf(ctx).Session == name {
+	if authz.PrincipalFrom(ctx).Session == name {
 		if !d.runs.claimDeferred(name) {
 			return "", errMovePending
 		}
@@ -240,7 +241,7 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 }
 
 func (d moveDeps) checkWriter(ctx context.Context, sess state.Session) error {
-	actor, err := d.store.ActorOfPrincipal(principalOf(ctx).ID)
+	actor, err := d.store.ActorOfPrincipal(authz.PrincipalFrom(ctx).ID)
 	if err != nil {
 		return err
 	}
@@ -345,7 +346,7 @@ func (d moveDeps) reportDeferred(ctx context.Context, name, destination string, 
 	lang := namedSessionLanguage(d.store, name, d.lang())
 	d.store.Log().Warn("session move deferred to the end of its turn failed", "session", name, "host", host, "err", err)
 	reason := localizeHostError(d.messages, d.cliMessages, lang, err).Error()
-	notice := replyText(d.cliMessages, lang).Text(clitext.SessionMoveDeferredFailed, clitext.Params{
+	notice := d.cliMessages.For(lang).Text(clitext.SessionMoveDeferredFailed, clitext.Params{
 		clitext.ParamName: name,
 		clitext.ParamHost: host,
 	}) + d.cliMessages.CauseDetail(i18n.Resolve(lang), localized.CauseError(reason))
@@ -356,7 +357,7 @@ func (d moveDeps) reportDeferred(ctx context.Context, name, destination string, 
 
 func (d moveDeps) deferredReply(name, destination string) string {
 	lang := namedSessionLanguage(d.store, name, d.lang())
-	return replyText(d.cliMessages, lang).Text(clitext.SessionMoveDeferred, clitext.Params{
+	return d.cliMessages.For(lang).Text(clitext.SessionMoveDeferred, clitext.Params{
 		clitext.ParamName: name,
 		clitext.ParamHost: hostLabel(destination),
 	})
@@ -670,7 +671,7 @@ func createAt(ctx context.Context, want string, create func(context.Context) (st
 
 func (d moveDeps) reply(name, destination string, outcome sessionmove.Outcome, sess state.Session) string {
 	lang := namedSessionLanguage(d.store, sess.Name, d.lang())
-	text := replyText(d.cliMessages, lang)
+	text := d.cliMessages.For(lang)
 	host := hostLabel(destination)
 	var key clitext.Key = clitext.SessionMoved
 	if !outcome.Resumed {

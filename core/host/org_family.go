@@ -26,7 +26,7 @@ func mountOrgFamily(reg *cli.Registry, family orgFamily) error {
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func (f orgFamily) node() (contracts.FamilyNode, error) {

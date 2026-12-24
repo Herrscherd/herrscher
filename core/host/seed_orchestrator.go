@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,10 +17,10 @@ func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agen
 		return
 	}
 	if project != "" {
-		logCleanup(provisioner.EnsureProject(ctx, contracts.ProjectKey(project), project))
+		obs.LogCleanup(provisioner.EnsureProject(ctx, contracts.ProjectKey(project), project))
 	}
 	if agent != "" {
-		logCleanup(provisioner.EnsureAgent(ctx, contracts.AgentKey(agent), agent))
+		obs.LogCleanup(provisioner.EnsureAgent(ctx, contracts.AgentKey(agent), agent))
 	}
 }
 
@@ -82,6 +83,6 @@ func NewLocalOrchestrator(ctx context.Context, log *slog.Logger, plugin contract
 
 func closeMemory(mem contracts.Memory) {
 	if mem != nil {
-		logCleanup(mem.Close())
+		obs.LogCleanup(mem.Close())
 	}
 }

@@ -12,13 +12,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestCloseWriteSideRefusesAConnectionThatCannotEndItsWrites(t *testing.T) {
 	client, server := net.Pipe()
 	t.Cleanup(func() {
-		logCleanup(client.Close())
-		logCleanup(server.Close())
+		obs.LogCleanup(client.Close())
+		obs.LogCleanup(server.Close())
 	})
 	if err := closeWriteSide(client); !errors.Is(err, errProxyNoHalfClose) {
 		t.Fatalf("closeWriteSide error = %v, want errProxyNoHalfClose", err)

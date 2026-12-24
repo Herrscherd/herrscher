@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -72,8 +73,10 @@ func TestBackstageAdmissionFollowsTheRealRules(t *testing.T) {
 			entries: []string{"w1 entry"},
 		},
 		{
-			name:    "agent outside the subtree reads nothing of the parent",
-			ctx:     func(ctx context.Context) context.Context { return withSessionPrincipal(ctx, "release") },
+			name: "agent outside the subtree reads nothing of the parent",
+			ctx: func(ctx context.Context) context.Context {
+				return authz.WithPrincipal(ctx, authz.SessionPrincipal("release"))
+			},
 			target:  "revue",
 			hidden:  true,
 			entries: nil,
@@ -146,7 +149,7 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	sessions.register("w1", d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
 
-	if err := sendToSession(withSessionPrincipal(context.Background(), "lead"), sessions, input); err != nil {
+	if err := sendToSession(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), sessions, input); err != nil {
 		t.Fatalf("send from a session: %v", err)
 	}
 	item, ok := d.queue.take()

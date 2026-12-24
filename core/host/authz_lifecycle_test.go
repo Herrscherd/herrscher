@@ -22,7 +22,7 @@ func TestAnAgentsSessionEndOfADelegateWaitsForTheOperator(t *testing.T) {
 		h.desk = hubDesk(st, approvalTab, sessionTab)
 		results := make(chan error, 1)
 		go func() {
-			_, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), []string{"session", "end", "--name", "worker"})
+			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "end", "--name", "worker"})
 			results <- err
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
@@ -72,7 +72,7 @@ func TestEndAndCloseAreDecidedAlikeForTheOperatorAndAStewardOnItsSubtree(t *test
 func TestAnAgentsSessionCreateIsRefusedWithItsReason(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}}, nil)
 	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
-	_, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), []string{"session", "create", "--name", "fresh"})
+	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "create", "--name", "fresh"})
 	refusal, typed := errors.AsType[*accessDeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalSessionCreate {
 		t.Fatalf("an agent's session create: err = %v, want a session create refusal", err)
@@ -86,5 +86,5 @@ func callerContext(session string) context.Context {
 	if session == "" {
 		return context.Background()
 	}
-	return withSessionPrincipal(context.Background(), session)
+	return authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
 }

@@ -105,7 +105,7 @@ func (h *hub) actsAsDeclaredOwner(principal authz.Principal) bool {
 }
 
 func (h *hub) answersPlainChoice(principal authz.Principal, args []string) bool {
-	if principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal || strings.HasPrefix(principal.ID, authz.DevicePrefix) || strings.HasPrefix(principal.ID, unverifiedPrefix) {
+	if principal.ID == "" || principal.Session != "" || principal.ID == authz.LocalPrincipal || strings.HasPrefix(principal.ID, authz.DevicePrefix) || principal.OnlyClaimed() {
 		return false
 	}
 	path, input, ok := h.reg.Index().Resolve(args)

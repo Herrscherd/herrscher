@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 )
 
 const disabledValue = "false"
@@ -1157,13 +1159,9 @@ func sshDefault() string {
 		return "ssh"
 	}
 	if program, ok := os.LookupEnv("GIT_SSH"); ok {
-		return shellQuote(program)
+		return shellquote.Quote(program)
 	}
 	return "ssh"
-}
-
-func shellQuote(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 func lastSegment(lower string) string {

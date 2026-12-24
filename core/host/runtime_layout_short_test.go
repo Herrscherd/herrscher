@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
@@ -61,5 +62,5 @@ func TestTheShortRootHoldsASocketUnderALongTMPDIR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bind under a %d byte TMPDIR: %v", len(long), err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 }

@@ -19,7 +19,7 @@ func mountMCPFamily(reg *cli.Registry, registry mcpRegistry, weigh, header cli.R
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func mcpFamilyNode(registry mcpRegistry, weigh, header cli.Runner) (contracts.FamilyNode, error) {

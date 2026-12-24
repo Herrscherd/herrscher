@@ -25,10 +25,6 @@ import (
 
 var errNoPendingChoice = localized.NewSentinel(clitext.HostFaultNoPendingChoice, "has no pending choice")
 
-func replyText(cliMessages *clitext.Messages, lang i18n.Language) *clitext.Translator {
-	return cliMessages.For(i18n.Resolve(lang))
-}
-
 func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language) i18n.Language {
 	sess, ok := st.FindSession(name)
 	if !ok {
@@ -164,7 +160,7 @@ func messageOrigin(ctx context.Context, sessions *sessionTable, requested string
 	if requested == "" {
 		return contracts.Conversation{}, nil
 	}
-	if principalOf(ctx).ID != authz.LocalPrincipal {
+	if authz.PrincipalFrom(ctx).ID != authz.LocalPrincipal {
 		return contracts.Conversation{}, errSessionOriginForged
 	}
 	if !sessions.knownOrigin(requested) {
@@ -197,7 +193,7 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	if err != nil {
 		return err
 	}
-	from := principalOf(ctx).Session
+	from := authz.PrincipalFrom(ctx).Session
 	author := input.Get("author")
 	sent := exchange{}
 	switch {
@@ -233,7 +229,7 @@ func sessionPickLeaf(names func(string) contracts.Name, cliMessages *clitext.Mes
 			if err := answerAccessPick(ctx, store, sessions, value); err != nil {
 				return contracts.Result{}, err
 			}
-			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
+			return contracts.DataResult(cliMessages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		if approvalPickMalformed(value) {
 			return contracts.Result{}, nameRefusal(sessions.messages, errApprovalPickMalformed, msgApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
@@ -246,7 +242,7 @@ func sessionPickLeaf(names func(string) contracts.Name, cliMessages *clitext.Mes
 			return contracts.Result{}, err
 		}
 		if handled || sessions.pick(name, value) {
-			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
+			return contracts.DataResult(cliMessages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		return contracts.Result{}, &choiceRefusedError{Name: name}
 	}).Answers(true).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
@@ -259,7 +255,7 @@ func sessionInterruptVerb(name func(string) contracts.Name, cliMessages *clitext
 		if !sessions.Interrupt(input.Get(paramName)) {
 			return contracts.Result{}, &noTurnInFlightError{Session: input.Get(paramName)}
 		}
-		return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
+		return contracts.DataResult(cliMessages.For(lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
 	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
@@ -322,7 +318,7 @@ func mergedCompactNotice(cliMessages *clitext.Messages, lang i18n.Language, name
 	if instruction != "" {
 		key = clitext.SessionCompactMergedReplaced
 	}
-	return replyText(cliMessages, lang).Text(key, clitext.Params{clitext.ParamName: name})
+	return cliMessages.For(lang).Text(key, clitext.Params{clitext.ParamName: name})
 }
 
 func sessionSetCompactLeaf(name func(string) contracts.Name, messages *hostMessages, store *state.State) contracts.LeafNode {
@@ -380,9 +376,9 @@ func setSessionLang(cliMessages *clitext.Messages, store *state.State, operator 
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
 	if reset {
-		return replyText(cliMessages, operator).Text(clitext.HostSessionLangReset, clitext.Params{clitext.ParamName: name, clitext.ParamLang: i18n.Resolve(operator).String()}), nil
+		return cliMessages.For(operator).Text(clitext.HostSessionLangReset, clitext.Params{clitext.ParamName: name, clitext.ParamLang: i18n.Resolve(operator).String()}), nil
 	}
-	return replyText(cliMessages, choice).Text(clitext.HostSessionLangSet, clitext.Params{clitext.ParamName: name, clitext.ParamLang: choice.String()}), nil
+	return cliMessages.For(choice).Text(clitext.HostSessionLangSet, clitext.Params{clitext.ParamName: name, clitext.ParamLang: choice.String()}), nil
 }
 
 func parseSessionLangChoice(raw string) (i18n.Language, bool, error) {

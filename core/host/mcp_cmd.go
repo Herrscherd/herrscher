@@ -86,7 +86,7 @@ func mcpProfileNote(cliMessages *clitext.Messages, lang i18n.Language, selection
 	if selection.Role == "" {
 		return ""
 	}
-	text := replyText(cliMessages, lang)
+	text := cliMessages.For(lang)
 	if !selection.Applied {
 		return "\n" + text.Text(clitext.ToolWeightNoProfile, clitext.Params{clitext.ParamRole: selection.Role})
 	}
@@ -132,7 +132,7 @@ func mcpWeighed(results []mcpweight.Result, servers []agent.MCPServer) []mcpweig
 }
 
 func renderMCPWeight(cliMessages *clitext.Messages, lang i18n.Language, agentName string, results []mcpweight.Result) string {
-	text := replyText(cliMessages, lang)
+	text := cliMessages.For(lang)
 	if len(results) == 0 {
 		return text.Text(clitext.ToolWeightNone, nil)
 	}

@@ -1,0 +1,38 @@
+package worktree
+
+import "strconv"
+
+// Refusal says why an [Inventory] will not do what it was asked.
+type Refusal string
+
+// Refusals of an [Inventory].
+const (
+	RefusedProject         Refusal = "no such project in the workspace"
+	RefusedProjectFolder   Refusal = "the project folder is not a git repository"
+	RefusedRepository      Refusal = "not a git repository of the workspace"
+	RefusedOutside         Refusal = "the repository is outside the workspace"
+	RefusedBranchName      Refusal = "not a valid branch name"
+	RefusedUnknownBranch   Refusal = "not a local branch"
+	RefusedCheckedOut      Refusal = "the branch is checked out"
+	RefusedNotMerged       Refusal = "the branch is not merged"
+	RefusedMoved           Refusal = "the branch moved before its deletion"
+	RefusedNoBase          Refusal = "the repository has no default branch"
+	RefusedStaleBase       Refusal = "the default branch of the repository is stale"
+	RefusedPartialReview   Refusal = "the review does not hold every branch"
+	RefusedUnconfirmedPlan Refusal = "the review changed since it was read"
+)
+
+// RefusedError is a [Refusal] and what it is about: a project, a repository or a branch, or the fingerprint to confirm
+// for [RefusedUnconfirmedPlan].
+type RefusedError struct {
+	Refusal Refusal
+	Subject string
+}
+
+func (e *RefusedError) Error() string {
+	return strconv.Quote(e.Subject) + ": " + string(e.Refusal)
+}
+
+func refuse(refusal Refusal, subject string) error {
+	return &RefusedError{Refusal: refusal, Subject: subject}
+}

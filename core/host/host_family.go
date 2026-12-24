@@ -43,7 +43,7 @@ func mountHostFamily(reg *cli.Registry, family hostFamily) error {
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func (f hostFamily) node() (contracts.FamilyNode, error) {

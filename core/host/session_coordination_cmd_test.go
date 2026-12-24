@@ -60,7 +60,7 @@ func newCoordinationHarness(t *testing.T, coord contracts.Coordinator, sessions 
 
 func (h coordinationHarness) ctx(t *testing.T) context.Context {
 	t.Helper()
-	return context.WithValue(t.Context(), corePrincipalKey{}, authz.SessionPrincipal("lead"))
+	return authz.WithPrincipal(t.Context(), authz.SessionPrincipal("lead"))
 }
 
 func coordinationRegistry(t *testing.T, coord contracts.Coordinator) (*cli.Registry, context.Context) {
@@ -522,7 +522,7 @@ func (r *refusingMergeCoord) Merge(context.Context, contracts.MergeRequest) (str
 func TestSessionCoordinationRefusesAHumanMemberWithoutASession(t *testing.T) {
 	rc := &recordingCoord{}
 	reg, _ := coordinationRegistry(t, rc)
-	ctx := context.WithValue(t.Context(), corePrincipalKey{}, authz.DevicePrincipal("member"))
+	ctx := authz.WithPrincipal(t.Context(), authz.DevicePrincipal("member"))
 	_, err := reg.Run(ctx, []string{nsSession, verbMerge}, contracts.Input{Args: map[string]string{paramWorker: "w"}})
 	if !errors.Is(err, errCoordinationNoCaller) {
 		t.Fatalf("err = %v, want errCoordinationNoCaller", err)
@@ -546,7 +546,7 @@ func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
 	if err := mountSessionFamily(h.reg, sessionCoordinationLeaves(testSessionLeafNames(), h.messages, h.cliMessages, nil, fixedLanguageSource(i18n.English), (&coordinationNotices{}).notices(), h.warnings, &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}}, &ctxMutex{})...); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.WithValue(WithLocalOperator(context.Background()), corePrincipalKey{}, authz.SessionPrincipal("lead"))
+	ctx := authz.WithPrincipal(WithLocalOperator(context.Background()), authz.SessionPrincipal("lead"))
 
 	done := make(chan struct{})
 	var err error

@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -212,7 +213,7 @@ func discardIncoming(ctx context.Context, run hostRunner, incoming string, cause
 
 func sweepStaleIncoming(ctx context.Context, run hostRunner, binDir string) {
 	_, err := capture(ctx, run, "find", binDir, "-maxdepth", "1", "-name", incomingPrefix+"*", "-mmin", "+"+strconv.Itoa(incomingStaleMinutes), "-delete")
-	logCleanup(err)
+	obs.LogCleanup(err)
 }
 
 func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, run hostRunner, host state.Host, src string) (state.Host, error) {
@@ -233,7 +234,7 @@ func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *cli
 	if err != nil {
 		return host, err
 	}
-	defer func() { logCleanup(os.RemoveAll(stage)) }()
+	defer func() { obs.LogCleanup(os.RemoveAll(stage)) }()
 	staged := filepath.Join(stage, "herrscher")
 	if buildErr := service.BuildFor(ctx, cliMessages, clitext.CallerLanguage(ctx, lang), src, staged, target.goos, target.goarch); buildErr != nil {
 		return host, buildErr

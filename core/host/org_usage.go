@@ -123,7 +123,7 @@ func orgUsageOf(org string, records []usage.Record, owned map[string]bool, membe
 }
 
 func orgUsageText(report orgUsageReport, cliMessages *clitext.Messages, lang i18n.Language) string {
-	reply := replyText(cliMessages, lang)
+	reply := cliMessages.For(lang)
 	lines := make([]string, 0, len(report.Connections)+len(report.Members))
 	for _, row := range report.Connections {
 		lines = append(lines, reply.Text(clitext.HostOrgUsageConnection, orgUsageParams(row, lang, clitext.ParamConnection, row.Key)))

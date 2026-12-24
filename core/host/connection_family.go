@@ -29,7 +29,7 @@ func mountConnectionFamily(reg *cli.Registry, family connectionFamily) error {
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func (f connectionFamily) node() (contracts.FamilyNode, error) {

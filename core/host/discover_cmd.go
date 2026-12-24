@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/discovery"
+	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -66,7 +67,7 @@ func (d hostDiscovery) MarshalJSON() ([]byte, error) {
 }
 
 func (d hostDiscovery) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
-	return formatDiscovery(replyText(cliMessages, lang), d.report, d.tailnetProbed), nil
+	return formatDiscovery(cliMessages.For(lang), d.report, d.tailnetProbed), nil
 }
 
 func sshConfigPath() string {
@@ -167,14 +168,7 @@ func addCommand(candidate discovery.Candidate) (string, bool) {
 	} else if !isHostToken(target) {
 		return "", false
 	}
-	return fmt.Sprintf("herrscher host add %s --ssh %s --workspace %s", shellWord(name), shellWord(target), addHintWorkspace), true
-}
-
-func shellWord(text string) string {
-	if strings.ContainsAny(text, "[]") {
-		return "'" + text + "'"
-	}
-	return text
+	return fmt.Sprintf("herrscher host add %s --ssh %s --workspace %s", shellquote.Word(name), shellquote.Word(target), addHintWorkspace), true
 }
 
 func isHostToken(text string) bool {

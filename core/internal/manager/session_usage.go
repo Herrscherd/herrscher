@@ -3,6 +3,8 @@ package manager
 import (
 	"context"
 
+	"github.com/Herrscherd/herrscher-contracts/protocol"
+
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -43,12 +45,12 @@ func cohortTotals(target state.Session, all []state.Session,
 	return sessionUsage{cost: counted.Cost, tokens: counted.Tokens}
 }
 
-func usageView(tally transcripts.Tally) *usageJSON {
+func usageView(tally transcripts.Tally) *protocol.SessionUsage {
 	if tally.Entries == 0 {
 		return nil
 	}
 	spent := tally.Assistant
-	return &usageJSON{
+	return &protocol.SessionUsage{
 		StartedAt:   tally.StartedAt,
 		Turns:       spent.Turns,
 		Cost:        spent.Cost,
@@ -63,7 +65,7 @@ func usageView(tally transcripts.Tally) *usageJSON {
 	}
 }
 
-func (h *Handler) attachUsage(ctx context.Context, row *sessionJSON) {
+func (h *Handler) attachUsage(ctx context.Context, row *protocol.SessionRow) {
 	tally, complete := h.folds.TallyWithin(ctx, state.TranscriptPath(h.partDir, row.Name))
 	row.LaunchedAt = tally.StartedAt
 	if !complete {

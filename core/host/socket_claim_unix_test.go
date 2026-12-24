@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,14 +25,14 @@ func TestEnsureSocketFreeRefusesASocketAnotherDaemonServes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 	go func() {
 		for {
 			conn, acceptErr := listener.Accept()
 			if acceptErr != nil {
 				return
 			}
-			logCleanup(conn.Close())
+			obs.LogCleanup(conn.Close())
 		}
 	}()
 
@@ -61,7 +62,7 @@ func TestCreatingACommandSocketReplacesADeadFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("openSocket over a dead file: %v", err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 	if !socketAnswers(context.Background(), newHostMessages(), layout, path) {
 		t.Fatal("the socket created over a dead file does not answer")
 	}
@@ -76,14 +77,14 @@ func TestADaemonRefusesAnInstanceAnotherDaemonServes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 	go func() {
 		for {
 			conn, acceptErr := listener.Accept()
 			if acceptErr != nil {
 				return
 			}
-			logCleanup(conn.Close())
+			obs.LogCleanup(conn.Close())
 		}
 	}()
 	if err := refuseTakenInstance(context.Background(), newHostMessages(), layout, "t1"); !errors.Is(err, errSocketTaken) {
@@ -148,7 +149,7 @@ func TestReleaseLeavesASocketANewerListenerBoundAtThePath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newer listen over the older socket: %v", err)
 	}
-	t.Cleanup(func() { logCleanup(newer.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(newer.Close()) })
 	cancel()
 	select {
 	case <-released:
@@ -308,14 +309,14 @@ func answeringListener(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 	go func() {
 		for {
 			conn, acceptErr := listener.Accept()
 			if acceptErr != nil {
 				return
 			}
-			logCleanup(conn.Close())
+			obs.LogCleanup(conn.Close())
 		}
 	}()
 }

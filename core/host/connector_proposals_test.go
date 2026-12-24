@@ -236,7 +236,7 @@ func TestAReadOnlyDeviceIsRefusedOnInviteWriteKeepAndIgnore(t *testing.T) {
 	if _, err := rig.store.SetRole("device:laptop", "viewer", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withIdentityPrincipal(t.Context(), authz.DevicePrincipal("laptop"))
+	ctx := authz.WithPrincipal(t.Context(), authz.DevicePrincipal("laptop"))
 	if _, err := rig.hub.Dispatch(ctx, []string{deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC"}); err == nil {
 		t.Fatal("a read-only device read the agenda with no connection granting it to it, want a refusal")
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type memoryListener struct {
@@ -65,14 +66,14 @@ func TestTheSessionEntryPointRefusesAnUnansweredBridgeQuestionAtItsDeskBound(t *
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		listener := newMemoryListener()
-		defer closeRead(listener)
+		defer obs.CloseRead(listener)
 		startSessionEntry(ctx, desk, control.Serve(ctx, listener))
 
 		bridge, err := listener.dial()
 		if err != nil {
 			t.Fatalf("dial: %v", err)
 		}
-		defer closeRead(bridge)
+		defer obs.CloseRead(bridge)
 		req := contracts.ApprovalRequest{ID: "req-entry", Tool: "Bash", Subject: "git push"}
 		sendBridgeQuestion(t, bridge, req)
 
@@ -111,7 +112,7 @@ func sendBridgeQuestion(t *testing.T, bridge net.Conn, req contracts.ApprovalReq
 func scanBridgeAnswers(bridge net.Conn) <-chan contracts.ApprovalAnswer {
 	answers := make(chan contracts.ApprovalAnswer, 1)
 	go func() {
-		logCleanup(control.ScanEvents(bridge, func(event contracts.Event) error {
+		obs.LogCleanup(control.ScanEvents(bridge, func(event contracts.Event) error {
 			var answer contracts.ApprovalAnswer
 			if event.T == eventwire.ApprovalAnswerMessage && json.Unmarshal([]byte(event.Value), &answer) == nil {
 				answers <- answer

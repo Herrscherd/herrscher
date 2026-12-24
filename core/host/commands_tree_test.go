@@ -30,7 +30,7 @@ func TestASessionAndAStewardRunTheMountedCommandsLeaf(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
 	for _, session := range []string{"revue", "lead"} {
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), session), []string{commandsName}); err != nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{commandsName}); err != nil {
 			t.Fatalf("session %q was refused commands through the hub: %v", session, err)
 		}
 	}

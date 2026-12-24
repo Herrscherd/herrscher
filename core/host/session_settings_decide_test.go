@@ -43,7 +43,7 @@ func sessionSettingsHub(t *testing.T) *hub {
 
 func sessionSettingsContext(who string) context.Context {
 	if strings.HasPrefix(who, "session:") {
-		return withSessionPrincipal(context.Background(), strings.TrimPrefix(who, "session:"))
+		return authz.WithPrincipal(context.Background(), authz.SessionPrincipal(strings.TrimPrefix(who, "session:")))
 	}
 	return contracts.WithPrincipal(context.Background(), who)
 }

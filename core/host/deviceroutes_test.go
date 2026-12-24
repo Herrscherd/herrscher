@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
@@ -128,7 +129,7 @@ func TestATailnetRouteThatCannotBindIsNotAnnounced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(busy.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(busy.Close()) })
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: port}}
 	listeners, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, newFakeTailscaled().client(t))
 	if err == nil {

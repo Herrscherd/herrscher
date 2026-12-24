@@ -78,7 +78,7 @@ func TestASessionAndAStewardRunTheSetupCheckAndThePluginList(t *testing.T) {
 	h, _ := sessionAndSteward(t)
 	for _, args := range hostVerbReads() {
 		for _, session := range []string{"revue", "lead"} {
-			if _, err := h.authorize(withSessionPrincipal(context.Background(), session), args); err != nil {
+			if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), args); err != nil {
 				t.Fatalf("session %q was refused %v through the hub: %v", session, args, err)
 			}
 		}
@@ -88,7 +88,7 @@ func TestASessionAndAStewardRunTheSetupCheckAndThePluginList(t *testing.T) {
 func TestASessionIsNeverAdmittedToTheTerminalOnlyVerbs(t *testing.T) {
 	h, _ := sessionAndSteward(t)
 	for _, args := range [][]string{{nsSetup, verbRun}, {nsPlugin, verbPin, "example.test/acme/beta"}, {nsPlugin, verbUnpin, "example.test/acme/beta"}} {
-		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalNeverForSession {
+		if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, args); !typed || kind != authz.RefusalNeverForSession {
 			t.Fatalf("a session running %v: refusal = %v, want never-for-session", args[:2], kind)
 		}
 	}
@@ -97,7 +97,7 @@ func TestASessionIsNeverAdmittedToTheTerminalOnlyVerbs(t *testing.T) {
 func TestASessionPutsAPluginChangeToTheOperatorWhileAStewardRunsItAnnounced(t *testing.T) {
 	h, reg := sessionAndSteward(t)
 	for _, args := range pluginChanges() {
-		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {
+		if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, args); !typed || kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)
 		}
 		request := authz.RequestOf(reg.Index().Verb(args[:2]))
@@ -105,7 +105,7 @@ func TestASessionPutsAPluginChangeToTheOperatorWhileAStewardRunsItAnnounced(t *t
 		if !authz.Escalable(request, authz.Agent()) {
 			t.Fatalf("a session's %v is not put to the operator", args[:2])
 		}
-		admitted, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), args)
+		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
@@ -168,7 +168,9 @@ func TestTheDaemonRefusesTheHostFlagForASessionAndAnOperator(t *testing.T) {
 	reg := productionRegistry(t)
 	h := authzHubOver(t, authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"chat:2": "operator"}), reg)
 	host := contracts.Input{Args: map[string]string{HostFlagParam: "example.test/acme/host"}}
-	session := func(ctx context.Context) context.Context { return withSessionPrincipal(ctx, "revue") }
+	session := func(ctx context.Context) context.Context {
+		return authz.WithPrincipal(ctx, authz.SessionPrincipal("revue"))
+	}
 	operator := func(ctx context.Context) context.Context { return contracts.WithPrincipal(ctx, "chat:2") }
 	cases := []struct {
 		principal func(context.Context) context.Context

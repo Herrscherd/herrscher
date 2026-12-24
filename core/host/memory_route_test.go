@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type routeMem struct {
@@ -79,7 +80,7 @@ func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(first)
+	defer obs.CloseRead(first)
 	if got, ok := first.(*routeMem); !ok || got != mem {
 		t.Fatalf("the default memory is %T, want the memory plugin the route is registered on", first)
 	}

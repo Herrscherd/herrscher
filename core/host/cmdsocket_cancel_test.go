@@ -8,6 +8,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestDispatchLiveCommandReturnsWhenItsContextIsCancelled(t *testing.T) {
@@ -17,7 +19,7 @@ func TestDispatchLiveCommandReturnsWhenItsContextIsCancelled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -31,7 +33,7 @@ func TestDispatchLiveCommandReturnsWhenItsContextIsCancelled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(conn.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(conn.Close()) })
 
 	cancel()
 	select {
@@ -50,7 +52,7 @@ func TestDispatchLiveCommandReportsCancellationBeforeDial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

@@ -12,7 +12,7 @@ import (
 func assertAnnouncedToItsSession(t *testing.T, args []string) {
 	t.Helper()
 	h := coordHubLinked(t, "sam", "operator", args[:2])
-	ctx := withSessionPrincipal(context.Background(), "revue")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
 	adm, err := judgedByTheTree(ctx, t, h, args)
 	if err != nil {
 		t.Fatalf("%v was refused for the agent of its own session: %v", args, err)
@@ -28,7 +28,7 @@ func assertAnnouncedToItsSession(t *testing.T, args []string) {
 func assertNeverAdmittedDirectlyForItsAgent(t *testing.T, args []string) {
 	t.Helper()
 	h := coordHubLinked(t, "sam", "operator", args[:2])
-	ctx := withSessionPrincipal(context.Background(), "revue")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
 	refusedOrAsked(ctx, t, h, args)
 }
 
@@ -63,7 +63,7 @@ func TestAnUnfollowOfTheAgentsOwnSessionIsNeverAdmittedDirectly(t *testing.T) {
 func TestAStewardOfLeadWritesIntoItsWorkerSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHub(t, st, []string{"session", "send"})
-	ctx := withSessionPrincipal(context.Background(), "lead")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	if err := admittedWithoutAQuestion(ctx, t, h, []string{"session", "send", "--name", "worker", "--text", "bonjour"}); err != nil {
 		t.Fatalf("a steward was refused a write into its worker session: %v", err)
 	}
@@ -72,7 +72,7 @@ func TestAStewardOfLeadWritesIntoItsWorkerSession(t *testing.T) {
 func TestAStewardOfLeadCannotWriteIntoASessionOutsideItsSubtree(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHub(t, st, []string{"session", "send"})
-	ctx := withSessionPrincipal(context.Background(), "lead")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	refusedOrAsked(ctx, t, h, []string{"session", "send", "--name", "release", "--text", "bonjour"})
 }
 

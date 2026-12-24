@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -31,8 +32,8 @@ func serveOneCommand(t *testing.T, layout RuntimeLayout, instance string, disp d
 		}
 	})
 	t.Cleanup(func() {
-		logCleanup(ln.Close())
-		logCleanup(os.Remove(path))
+		obs.LogCleanup(ln.Close())
+		obs.LogCleanup(os.Remove(path))
 	})
 	go func() {
 		conn, err := ln.Accept()

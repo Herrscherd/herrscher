@@ -50,7 +50,7 @@ func forgeRegistry(t *testing.T, st *state.State, client contracts.Forge) *cli.R
 		t.Fatal(err)
 	}
 	reg := newRegistry(clitext.NewMessages())
-	if err := mountNative(reg, node); err != nil {
+	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
 	return reg

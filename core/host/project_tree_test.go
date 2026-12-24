@@ -111,16 +111,16 @@ func TestASessionListsTheMountedProjectsAndNeverRunsAnotherProjectVerb(t *testin
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
 	list := []string{"project", "list"}
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), list); err != nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), list); err != nil {
 		t.Fatalf("a session was refused project list through the hub: %v", err)
 	}
-	if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "lead"), h, list); !typed || kind != authz.RefusalNeverForSession {
+	if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), h, list); !typed || kind != authz.RefusalNeverForSession {
 		t.Fatalf("a steward listing the projects: refusal = %v, want never-for-session", kind)
 	}
 	others := append(append([][]string{projectReads()[1], projectJoin()}, projectMemberWrites()...), projectOperatorWrites()...)
 	for _, args := range others {
 		for _, session := range []string{"revue", "lead"} {
-			if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), session), h, args); !typed || kind != authz.RefusalNeverForSession {
+			if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), h, args); !typed || kind != authz.RefusalNeverForSession {
 				t.Fatalf("session %q running %v: refusal = %v, want never-for-session", session, args[:2], kind)
 			}
 		}

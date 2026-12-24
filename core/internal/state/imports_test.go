@@ -15,7 +15,6 @@ func TestStateImportsNoPresentationPackage(t *testing.T) {
 	forbidden := []string{
 		"github.com/Herrscherd/herrscher/core/clitext",
 		"github.com/Herrscherd/herrscher/core/localized",
-		"github.com/Herrscherd/herrscher/core/msgcat",
 	}
 	err := filepath.WalkDir(".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {

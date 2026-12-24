@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -207,7 +208,7 @@ type socketReader struct {
 func subscribeToSocket(t *testing.T, es *eventSocket, cursor *EventCursor) *socketReader {
 	t.Helper()
 	server, client := net.Pipe()
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	es.add(server)
 	if cursor != nil {
 		line, err := json.Marshal(cursor)
@@ -223,7 +224,7 @@ func subscribeToSocket(t *testing.T, es *eventSocket, cursor *EventCursor) *sock
 
 func (r *socketReader) next() wireEvent {
 	r.t.Helper()
-	logCleanup(r.conn.SetReadDeadline(time.Now().Add(5 * time.Second)))
+	obs.LogCleanup(r.conn.SetReadDeadline(time.Now().Add(5 * time.Second)))
 	if !r.scanner.Scan() {
 		r.t.Fatalf("socket closed: %v", r.scanner.Err())
 	}
@@ -300,7 +301,7 @@ func TestEventSocketAnswersACursorItCouldNotReadWithItsErrorCode(t *testing.T) {
 			es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
 			defer es.closeAll()
 			server, client := net.Pipe()
-			t.Cleanup(func() { logCleanup(client.Close()) })
+			t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 			es.add(server)
 			if _, err := client.Write([]byte(tc.line)); err != nil {
 				t.Fatal(err)
@@ -329,7 +330,7 @@ func TestEventSocketReplaysACursorEndedByTheEndOfTheStream(t *testing.T) {
 	seen := es.journal.record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "missed"})
 	server, client := net.Pipe()
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	es.add(endedConn{Conn: server, in: strings.NewReader(strings.TrimSuffix(cursorLine(t, EventCursor{Session: "a", Since: since(seen.Seq)}), "\n"))})
 	reader := &socketReader{t: t, conn: client, scanner: bufio.NewScanner(client)}
 	if got := reader.read(2); !sameTexts(got, "status:missed", "caught_up:running") {
@@ -345,7 +346,7 @@ func subscribeWithLateCursor(t *testing.T, es *eventSocket, cursor EventCursor) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	logCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
+	obs.LogCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
 	if _, err := reader.conn.Write(append(line, '\n')); err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +430,7 @@ func cursorLine(t *testing.T, cursor EventCursor) string {
 func sendLateLine(t *testing.T, reader *socketReader, line string) {
 	t.Helper()
 	time.Sleep(cursorWait * 2)
-	logCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
+	obs.LogCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
 	if _, err := reader.conn.Write([]byte(line)); err != nil {
 		t.Fatal(err)
 	}

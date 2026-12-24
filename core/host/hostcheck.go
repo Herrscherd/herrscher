@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -18,11 +19,11 @@ func warnCatalog(out io.Writer, cliMessages *clitext.Messages, lang languageSour
 	if err != nil {
 		text = err.Error()
 	}
-	logWriteFailure(fmt.Fprintln(warningWriter(out), text))
+	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), text))
 }
 
 func warnHostError(out io.Writer, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, err error) {
-	logWriteFailure(fmt.Fprintln(warningWriter(out), localizeHostError(messages, cliMessages, lang(), err).Error()))
+	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), localizeHostError(messages, cliMessages, lang(), err).Error()))
 }
 
 type hostProbe struct {

@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -41,9 +42,9 @@ func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
 	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
 
 	d.activeTurnID = "turn-7"
-	logCleanup(d.recordEntry("assistant", "", exchange{}, "hi", "hi", 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "hi", "hi", 0, turnUsage{}))
 	d.activeTurnID = ""
-	logCleanup(d.recordEntry("notice", "", exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("notice", "", exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
 
 	if len(got) != 2 {
 		t.Fatalf("want 2 entries, got %d", len(got))

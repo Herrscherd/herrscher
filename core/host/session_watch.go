@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"slices"
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -35,24 +34,11 @@ func ParseSessionFollow(messages *clitext.Messages, args []string) (contracts.In
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	input, err := parseFamilyLeaf(messages, nsSession, verbWatch, sessionWatchLeaf(name, parseOnlyRun), args)
+	input, err := cli.ParseLeaf(messages, nsSession, verbWatch, sessionWatchLeaf(name, cli.ParseOnly), args)
 	if len(input.Rest) > 0 && input.Rest[0] == input.Get(paramName) {
 		input.Rest = input.Rest[1:]
 	}
 	return input, err
-}
-
-func parseFamilyLeaf(messages *clitext.Messages, family, verb string, leaf contracts.LeafNode, args []string) (contracts.Input, error) {
-	name, err := contracts.ParseName(family)
-	if err != nil {
-		return contracts.Input{}, err
-	}
-	_, input, err := cli.ParseNode(messages, contracts.Family(name, contracts.RoleViewer, leaf), slices.Concat([]string{family, verb}, args))
-	return input, err
-}
-
-func parseOnlyRun(context.Context, contracts.Input) (contracts.Result, error) {
-	return contracts.Result{}, nil
 }
 
 var errSessionWatchLocalOnly = localized.NewSentinel(clitext.HostFaultSessionWatchLocalOnly, "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")

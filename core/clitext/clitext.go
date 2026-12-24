@@ -575,9 +575,14 @@ func For(lang i18n.Language) *Translator {
 // at the end.
 type Translator = localized.Translator
 
-// For returns a translator that renders in lang.
+// For returns a translator that renders in lang, or in English when lang is not one herrscher speaks.
 func (m *Messages) For(lang i18n.Language) *Translator {
-	return m.catalogue.For(lang)
+	return m.catalogue.For(i18n.Resolve(lang))
+}
+
+// Line renders key in lang as one terminal line whose text params are escaped, or returns the key itself when it cannot be rendered.
+func (m *Messages) Line(lang i18n.Language, key Key, params Params) string {
+	return m.For(lang).Text(key, Printable(params))
 }
 
 func mergeDeclared(groups ...map[Key][]string) map[Key][]string {

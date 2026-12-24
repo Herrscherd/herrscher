@@ -43,7 +43,6 @@ var (
 	errSourceNotSet                = localized.NewSentinel(clitext.HostFaultSourceNotSet, "no source set; run /set source <path> first")
 	errWorktreeSubcommand          = localized.NewSentinel(clitext.HostFaultWorktreeSubcommand, "worktree: want one of create, pre-existing, remove, materialize")
 	errWorktreeMaterializeRequired = localized.NewSentinel(clitext.HostFaultWorktreeMaterializeRequired, "worktree materialize: --worktree is required")
-	errWorktreeSessionsRead        = localized.NewSentinel(clitext.HostFaultWorktreeSessionsRead, "worktree: cannot read the sessions directory")
 	errSeedTimeout                 = localized.NewSentinel(clitext.HostFaultSeedTimeout, "seed timeout")
 	errSeedArchivedSession         = localized.NewSentinel(clitext.HostFaultSeedArchivedSession, "seed refused: the session is archived")
 	errSeedRefusedBudget           = localized.NewSentinel(clitext.HostFaultSeedRefusedBudget, "seed refused: the budget ceiling is reached, the seed did not run")

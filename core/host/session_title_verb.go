@@ -31,7 +31,7 @@ func setSessionTitle(cliMessages *clitext.Messages, store *state.State, operator
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
 	if title.String() == "" {
-		return replyText(cliMessages, operator).Text(clitext.HostSessionTitleReset, clitext.Params{clitext.ParamName: name}), nil
+		return cliMessages.For(operator).Text(clitext.HostSessionTitleReset, clitext.Params{clitext.ParamName: name}), nil
 	}
-	return replyText(cliMessages, operator).Text(clitext.HostSessionTitleSet, clitext.Params{clitext.ParamName: name, clitext.ParamTitle: title.String()}), nil
+	return cliMessages.For(operator).Text(clitext.HostSessionTitleSet, clitext.Params{clitext.ParamName: name, clitext.ParamTitle: title.String()}), nil
 }

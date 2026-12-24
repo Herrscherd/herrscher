@@ -30,6 +30,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/service"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const (
@@ -112,7 +113,7 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 	repo := provisioned.Workspace + "/app"
 	t.Cleanup(func() {
 		_, rmErr := capture(context.Background(), runnerForTest(t, provisioned), "rm", "-rf", repo)
-		logCleanup(rmErr)
+		obs.LogCleanup(rmErr)
 	})
 	assertProjectEnsuredTwice(ctx, t, p, repo)
 
@@ -121,7 +122,7 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := createE2EWorktree(ctx, t, wt, repo)
-	defer func() { logCleanup(wt.RemoveAt(ctx, repo, path, true)) }()
+	defer func() { obs.LogCleanup(wt.RemoveAt(ctx, repo, path, true)) }()
 
 	assertE2EMaterialized(ctx, t, p, st, provisioned, path)
 	removeE2EWorktree(ctx, t, wt, provisioned, repo, path)
@@ -280,7 +281,7 @@ func reportRemoteRuntimeDirLeft(ctx context.Context, t *testing.T, target, dir s
 	}
 	left, lsErr := capture(ctx, runner.SSH{Target: target}, "ls", "-A", dir)
 	if lsErr != nil {
-		logCleanup(rmErr)
+		obs.LogCleanup(rmErr)
 		return
 	}
 	t.Errorf("the remote runtime dir %s was not removed (%v); entries left: %q", dir, rmErr, strings.Fields(left))
@@ -334,7 +335,7 @@ func TestE2ERemoteCommandSocketForward(t *testing.T) {
 	removeRemoteSocketOnExit(t, target, remote)
 	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
 	if prep := run.ClearForwards(ctx); prep != nil {
-		logCleanup(prep.Run())
+		obs.LogCleanup(prep.Run())
 	}
 	remoteState, err := capture(ctx, runnerForTest(t, provisioned), "mktemp", "-d")
 	if err != nil {
@@ -380,7 +381,7 @@ func TestE2ETwoSessionsReachTheDaemonAtOnce(t *testing.T) {
 		removeRemoteSocketOnExit(t, target, remote)
 		run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
 		if prep := run.ClearForwards(ctx); prep != nil {
-			logCleanup(prep.Run())
+			obs.LogCleanup(prep.Run())
 		}
 		holdForward(ctx, t, run, remote)
 	}
@@ -419,7 +420,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	removeRemoteSocketOnExit(t, target, remote)
 	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
 	if prep := run.ClearForwards(ctx); prep != nil {
-		logCleanup(prep.Run())
+		obs.LogCleanup(prep.Run())
 	}
 	holdForward(ctx, t, run, remote)
 
@@ -456,7 +457,7 @@ func remoteProxyWithInstance(ctx context.Context, t *testing.T, target, bin stri
 		t.Fatalf("write the remote proxy wrapper: %v", err)
 	}
 	dir := strings.TrimSpace(out)
-	t.Cleanup(func() { _, rmErr := capture(context.WithoutCancel(ctx), run, "rm", "-rf", dir); logCleanup(rmErr) })
+	t.Cleanup(func() { _, rmErr := capture(context.WithoutCancel(ctx), run, "rm", "-rf", dir); obs.LogCleanup(rmErr) })
 	return dir + "/herrscher"
 }
 
@@ -485,12 +486,12 @@ func holdForward(ctx context.Context, t *testing.T, run runner.SSH, remote strin
 			}
 		}
 	}()
-	guard := time.AfterFunc(forwardConfirmTimeout, func() { logCleanup(held.Process.Kill()) })
+	guard := time.AfterFunc(forwardConfirmTimeout, func() { obs.LogCleanup(held.Process.Kill()) })
 	t.Cleanup(func() {
 		guard.Stop()
-		logCleanup(held.Process.Kill())
+		obs.LogCleanup(held.Process.Kill())
 		<-drained
-		logCleanup(held.Wait())
+		obs.LogCleanup(held.Wait())
 	})
 	select {
 	case <-confirmed:
@@ -517,7 +518,7 @@ func remoteWorkspace(ctx context.Context, t *testing.T, target string) string {
 		t.Fatalf("make a remote workspace: %v", err)
 	}
 	ws := strings.TrimSpace(out)
-	t.Cleanup(func() { _, rmErr := capture(context.WithoutCancel(ctx), run, "rm", "-rf", ws); logCleanup(rmErr) })
+	t.Cleanup(func() { _, rmErr := capture(context.WithoutCancel(ctx), run, "rm", "-rf", ws); obs.LogCleanup(rmErr) })
 	return ws
 }
 
@@ -554,7 +555,7 @@ func removeRemoteSocketOnExit(t *testing.T, target, path string) {
 	t.Helper()
 	t.Cleanup(func() {
 		_, err := capture(context.Background(), runner.SSH{Target: target}, remoteSocketRemovalArgv(path)...)
-		logCleanup(err)
+		obs.LogCleanup(err)
 	})
 }
 
@@ -585,7 +586,7 @@ func TestE2EEphemeralRunnerLeavesNoSocketBehind(t *testing.T) {
 
 	sup := e2eSupervisor(ctx, t, layout, instID, state.Host{Name: e2eHostName, SSH: target, Bin: bin, BinSHA256: digest})
 	sup.Start(e2eSession(work, "true"))
-	t.Cleanup(func() { logCleanup(sup.Stop(e2eSessionName)) })
+	t.Cleanup(func() { obs.LogCleanup(sup.Stop(e2eSessionName)) })
 	awaitRemote(t, "the run to end", func() bool { return remotePathPresent(ctx, t, bare, marker) })
 	awaitRemote(t, "the supervisor's post-run cleanup to remove the orphan socket", func() bool {
 		return !remotePathPresent(ctx, t, bare, orphan)

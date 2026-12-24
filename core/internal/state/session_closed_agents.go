@@ -15,6 +15,11 @@ const (
 	AgentOpen        AgentStatus = "open"
 )
 
+// AgentStatuses lists every status a closed sub-agent can carry.
+func AgentStatuses() []AgentStatus {
+	return []AgentStatus{AgentReplied, AgentInterrupted, AgentOpen}
+}
+
 // ClosedAgent is what a parent session keeps of a sub-agent once that sub-agent is closed.
 type ClosedAgent struct {
 	Name       string      `json:"name"`

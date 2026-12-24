@@ -13,7 +13,7 @@ import (
 )
 
 func scheduleWithArgs(st *state.State, principal authz.Principal, args map[string]string) error {
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, principal)
+	ctx := authz.WithPrincipal(context.Background(), principal)
 	_, err := addSchedule(ctx, clitext.NewMessages(), i18n.English, st, singleAgent{name: "known"}, contracts.Input{Args: args}, time.Now())
 	return err
 }

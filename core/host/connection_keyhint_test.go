@@ -112,13 +112,13 @@ func operatorKeyHintCtx() context.Context {
 
 func principalKeyHintCtx(id string) func() context.Context {
 	return func() context.Context {
-		return context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: id})
+		return authz.WithPrincipal(context.Background(), authz.Principal{ID: id})
 	}
 }
 
 func sessionKeyHintCtx(session string) func() context.Context {
 	return func() context.Context {
-		return context.WithValue(context.Background(), corePrincipalKey{}, authz.SessionPrincipal(session))
+		return authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
 	}
 }
 

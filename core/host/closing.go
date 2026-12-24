@@ -9,25 +9,8 @@ import (
 	"sync"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
-
-func closeRead(closer io.Closer) {
-	logCleanup(closer.Close())
-}
-
-func logCleanup(err error) {
-	logCleanupWith(slog.Default(), err)
-}
-
-func logCleanupWith(logger *slog.Logger, err error) {
-	if err != nil {
-		logger.Debug("cleanup failed", "err", err)
-	}
-}
-
-func logWriteFailure(_ int, err error) {
-	logCleanup(err)
-}
 
 type bilanSum struct {
 	lost        int
@@ -50,7 +33,7 @@ type boundedLog struct {
 }
 
 func (l *boundedLog) logWriteFailure(_ int, err error) {
-	logCleanupWith(l.logger, err)
+	obs.LogCleanupTo(l.logger, err)
 }
 
 func (l *boundedLog) addBilan(lost, unconfirmed int, write func(logger *slog.Logger, lost, unconfirmed int)) {
@@ -144,7 +127,7 @@ func warningWriter(writer io.Writer) io.Writer {
 }
 
 func warnTo(messages *hostMessages, w io.Writer, lang i18n.Language, key messageKey, params map[string]any) {
-	logWriteFailure(fmt.Fprintln(warningWriter(w), messages.text(lang, key, params)))
+	obs.LogWriteFailure(fmt.Fprintln(warningWriter(w), messages.text(lang, key, params)))
 }
 
 func warnLive(messages *hostMessages, w io.Writer, lang languageSource, key messageKey, params map[string]any) {

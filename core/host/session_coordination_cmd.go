@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -125,7 +126,7 @@ func coordinationPartialFanOut(messages *hostMessages, lang i18n.Language, launc
 }
 
 func (d coordinationVerbDeps) call(ctx context.Context, handle func(coord contracts.Coordinator, from string) (string, error)) (string, error) {
-	from := principalOf(ctx).Session
+	from := authz.PrincipalFrom(ctx).Session
 	if from == "" {
 		return "", errCoordinationNoCaller
 	}

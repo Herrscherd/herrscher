@@ -14,7 +14,7 @@ import (
 )
 
 func asPrincipal(ctx context.Context, principal authz.Principal) context.Context {
-	return context.WithValue(ctx, corePrincipalKey{}, principal)
+	return authz.WithPrincipal(ctx, principal)
 }
 
 func TestAViewerGetsNoTokenForACoveredRepository(t *testing.T) {

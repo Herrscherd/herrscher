@@ -59,7 +59,7 @@ func mountVaultFamily(reg *cli.Registry, cliMessages *clitext.Messages, lang lan
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func (v vaultFamily) node() (contracts.FamilyNode, error) {
@@ -137,7 +137,7 @@ func ParseVaultExport(messages *clitext.Messages, args []string) (contracts.Inpu
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	return parseFamilyLeaf(messages, nsVault, VaultVerbExport, vaultExportLeaf(name, parseOnlyRun), args)
+	return cli.ParseLeaf(messages, nsVault, VaultVerbExport, vaultExportLeaf(name, cli.ParseOnly), args)
 }
 
 func (v vaultFamily) exportRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {

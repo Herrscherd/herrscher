@@ -86,7 +86,7 @@ func (h *hub) accessRefused(ctx context.Context, session string, err error) erro
 }
 
 func (h *hub) chatRefusal(ctx context.Context, session string, key messageKey, cause error) error {
-	principal := principalOf(ctx).ID
+	principal := authz.PrincipalFrom(ctx).ID
 	lang := h.sessionLanguageSource(session)()
 	reason, renderErr := accessRefusalText(h.messages, lang, key)
 	if renderErr != nil {

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -117,7 +118,7 @@ func TestAnOwnerLinkedToAlexFollowsSamsSession(t *testing.T) {
 
 func TestAnAgentOfSamsSessionWritesIntoItself(t *testing.T) {
 	h := coordHubLinked(t, "sam", "operator", []string{"session", "send"})
-	ctx := withSessionPrincipal(context.Background(), "revue")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
 	if err := admittedWithoutAQuestion(ctx, t, h, []string{"session", "send", "--name", "revue", "--text", "bonjour"}); err != nil {
 		t.Fatalf("an agent was refused a write into its own session: %v", err)
 	}
@@ -125,6 +126,6 @@ func TestAnAgentOfSamsSessionWritesIntoItself(t *testing.T) {
 
 func TestAnAgentOfSamsSessionCannotFollowASession(t *testing.T) {
 	h := coordHubLinked(t, "sam", "operator", []string{"session", "follow"})
-	ctx := withSessionPrincipal(context.Background(), "revue")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
 	refusedOrAsked(ctx, t, h, []string{"session", "follow", "--name", "revue", "--gateway", followProbeKind})
 }

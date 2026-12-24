@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestSubscribeDaemonEventsStreamsTaggedEvents(t *testing.T) {
@@ -19,7 +20,7 @@ func TestSubscribeDaemonEventsStreamsTaggedEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(ln)
+	defer obs.CloseRead(ln)
 	go serveDaemonEventLines(ln)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -37,7 +38,7 @@ func serveDaemonEventLines(ln net.Listener) {
 	if acceptErr != nil {
 		return
 	}
-	defer closeRead(c)
+	defer obs.CloseRead(c)
 	events := []DaemonEvent{
 		{Session: "alpha", Event: contracts.Event{T: eventwire.EventReply, Text: "hello"}},
 		{Session: "beta", Event: contracts.Event{T: eventwire.EventStatus, Text: "working"}},
@@ -45,16 +46,16 @@ func serveDaemonEventLines(ln net.Listener) {
 	for i := range events {
 		writeDaemonEventLine(c, events[i])
 	}
-	logWriteFailure(c.Write([]byte("{not json\n")))
+	obs.LogWriteFailure(c.Write([]byte("{not json\n")))
 	writeDaemonEventLine(c, DaemonEvent{Session: "alpha", Event: contracts.Event{T: eventwire.EventReply, Text: "still here", Done: true}})
 	_, readErr := io.Copy(io.Discard, c)
-	logCleanup(readErr)
+	obs.LogCleanup(readErr)
 }
 
 func writeDaemonEventLine(w io.Writer, e DaemonEvent) {
 	line, marshalErr := marshalWireEvent(wireEvent{Event: e.Event, Session: e.Session, Seq: e.Seq})
-	logCleanup(marshalErr)
-	logWriteFailure(w.Write(line))
+	obs.LogCleanup(marshalErr)
+	obs.LogWriteFailure(w.Write(line))
 }
 
 func collectDaemonEvents(ctx context.Context, t *testing.T, stream <-chan DaemonEvent, n int) []DaemonEvent {
@@ -98,7 +99,7 @@ func TestSubscribeDaemonEventsClosesWhenTheDaemonGoesAway(t *testing.T) {
 		if acceptErr != nil {
 			return
 		}
-		closeRead(c)
+		obs.CloseRead(c)
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

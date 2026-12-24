@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -83,7 +84,7 @@ func TestASecondServeOnATakenInstanceReportsTheInstanceBeforeBindingDevices(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(taken)
+	defer obs.CloseRead(taken)
 	configPath := filepath.Join(t.TempDir(), "config.json")
 	if writeErr := os.WriteFile(configPath, []byte(`{"deviceListen": "`+taken.Addr().String()+`"}`), 0o600); writeErr != nil {
 		t.Fatal(writeErr)
@@ -102,7 +103,7 @@ func TestAStartThatFailsAtItsDeviceListenerReleasesTheInstanceItClaimed(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(taken)
+	defer obs.CloseRead(taken)
 	configPath := filepath.Join(t.TempDir(), "config.json")
 	if writeErr := os.WriteFile(configPath, []byte(`{"deviceListen": "`+taken.Addr().String()+`"}`), 0o600); writeErr != nil {
 		t.Fatal(writeErr)

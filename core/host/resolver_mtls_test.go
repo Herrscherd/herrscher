@@ -26,6 +26,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
@@ -106,7 +107,7 @@ func startMTLSMemoryPlugin(t *testing.T, serverCreds credentials.TransportCreden
 	}
 	gs := grpc.NewServer(grpc.Creds(serverCreds))
 	serveSkeleton(t, gs, func(r *transport.PluginRouter) error { return transport.RegisterMemorySkeleton(r, recordingMem{}) })
-	go func() { logCleanup(gs.Serve(lis)) }()
+	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 
 	nc, err := nats.Connect(srv.ClientURL())
@@ -124,7 +125,7 @@ func startMTLSMemoryPlugin(t *testing.T, serverCreds credentials.TransportCreden
 	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
-			logCleanup(transport.Announce(nc, ann, key))
+			obs.LogCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
@@ -225,7 +226,7 @@ func writePEM(t *testing.T, path, typ string, der []byte) {
 	if err != nil {
 		t.Fatalf("create %s: %v", path, err)
 	}
-	defer closeRead(f)
+	defer obs.CloseRead(f)
 	if err := pem.Encode(f, &pem.Block{Type: typ, Bytes: der}); err != nil {
 		t.Fatalf("encode %s: %v", path, err)
 	}

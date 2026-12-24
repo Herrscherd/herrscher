@@ -146,7 +146,6 @@ const (
 	HostFaultSourceNotSet                 = "cli.host.fault.source_not_set"
 	HostFaultWorktreeSubcommand           = "cli.host.fault.worktree_subcommand"
 	HostFaultWorktreeMaterializeRequired  = "cli.host.fault.worktree_materialize_required"
-	HostFaultWorktreeSessionsRead         = "cli.host.fault.worktree_sessions_read"
 	HostFaultSeedTimeout                  = "cli.host.fault.seed_timeout"
 	HostFaultSeedArchivedSession          = "cli.host.fault.seed_archived_session"
 	HostFaultSeedRefusedBudget            = "cli.host.fault.seed_refused_budget"
@@ -350,7 +349,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultSourceNotSet:                 nil,
 		HostFaultWorktreeSubcommand:           nil,
 		HostFaultWorktreeMaterializeRequired:  nil,
-		HostFaultWorktreeSessionsRead:         nil,
 		HostFaultSeedTimeout:                  nil,
 		HostFaultSeedArchivedSession:          nil,
 		HostFaultSeedRefusedBudget:            nil,

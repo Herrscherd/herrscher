@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
@@ -25,7 +26,7 @@ func serveProxyDaemon(t *testing.T, path string, handle func(net.Conn)) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { closeRead(listener) })
+	t.Cleanup(func() { obs.CloseRead(listener) })
 	go func() {
 		for {
 			conn, acceptErr := listener.Accept()
@@ -33,7 +34,7 @@ func serveProxyDaemon(t *testing.T, path string, handle func(net.Conn)) {
 				return
 			}
 			go func() {
-				defer closeRead(conn)
+				defer obs.CloseRead(conn)
 				handle(conn)
 			}()
 		}
@@ -66,7 +67,7 @@ func TestProxyCommandCarriesOneRequestAndItsAnswer(t *testing.T) {
 		}
 		answer := `{"ok":"listed"}` + "\n"
 		_, writeErr := io.WriteString(conn, answer)
-		logCleanup(writeErr)
+		obs.LogCleanup(writeErr)
 	})
 	request := `{"argv":["session","list"],"lang":"en"}` + "\n"
 	var answer strings.Builder
@@ -84,9 +85,9 @@ func TestProxyEventsStreamUntilTheDaemonCloses(t *testing.T) {
 	layout := testRuntime(t)
 	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), streamEventsAfterCursor)
 	stdin, stdinWriter := io.Pipe()
-	t.Cleanup(func() { logCleanup(stdinWriter.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(stdinWriter.Close()) })
 	stdout, stdoutWriter := io.Pipe()
-	t.Cleanup(func() { logCleanup(stdoutWriter.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(stdoutWriter.Close()) })
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
 	done := make(chan error, 1)
@@ -117,7 +118,7 @@ func streamEventsAfterCursor(conn net.Conn) {
 		}
 	}
 	_, drainErr := io.Copy(io.Discard, reader)
-	logCleanup(drainErr)
+	obs.LogCleanup(drainErr)
 }
 
 func expectLines(t *testing.T, lines *bufio.Reader, want ...string) {
@@ -159,10 +160,10 @@ func TestProxyStopsWhenItsContextEnds(t *testing.T) {
 	layout := testRuntime(t)
 	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), func(conn net.Conn) {
 		_, drainErr := io.Copy(io.Discard, conn)
-		logCleanup(drainErr)
+		obs.LogCleanup(drainErr)
 	})
 	stdin, stdinWriter := io.Pipe()
-	t.Cleanup(func() { logCleanup(stdinWriter.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(stdinWriter.Close()) })
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
@@ -190,10 +191,10 @@ func TestProxyRelaysTheWholeRequestWhenStdinEndsFirst(t *testing.T) {
 		}
 		received <- string(body)
 		_, writeErr := io.WriteString(conn, `{"session":"a","seq":1}`+"\n")
-		logCleanup(writeErr)
+		obs.LogCleanup(writeErr)
 	})
 	stdin, stdinWriter := io.Pipe()
-	t.Cleanup(func() { logCleanup(stdinWriter.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(stdinWriter.Close()) })
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
 	done := make(chan error, 1)

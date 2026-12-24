@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 type capturingDispatcher struct {
@@ -18,7 +19,7 @@ type capturingDispatcher struct {
 }
 
 func (c *capturingDispatcher) Dispatch(ctx context.Context, _ []string) (string, error) {
-	c.token = callerTokenFrom(ctx)
+	c.token = authz.CallerToken(ctx)
 	return "ok", nil
 }
 
@@ -48,7 +49,7 @@ func approveAskWithToken(t *testing.T, sessionTab *sessionTable, token, session 
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	ctx := context.Background()
 	if token != "" {
-		ctx = withCallerToken(ctx, token)
+		ctx = authz.WithCallerToken(ctx, token)
 	}
 	return dispatchText(ctx, reg, []string{"approve", "ask", "--session", session, "--tool", "Bash", "--subject", "ls -la"})
 }
@@ -115,7 +116,7 @@ func TestApproveAskAcceptsItsOwnSessionsToken(t *testing.T) {
 	if _, err := reg.Dispatch(ctx, []string{"approve", "rule", "allow Bash(ls*)"}); err != nil {
 		t.Fatalf("approve rule: %v", err)
 	}
-	ctx = withCallerToken(ctx, sessionTab.issueToken("s1"))
+	ctx = authz.WithCallerToken(ctx, sessionTab.issueToken("s1"))
 	out, err := dispatchText(ctx, reg, []string{"approve", "ask", "--session", "s1", "--tool", "Bash", "--subject", "ls -la"})
 	if err != nil {
 		t.Fatalf("approve ask with its own token: %v", err)

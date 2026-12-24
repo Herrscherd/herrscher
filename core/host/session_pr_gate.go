@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -39,7 +40,7 @@ func openForgeSession(ctx context.Context, forgeHost contracts.ForgeHost, creden
 }
 
 func (p sessionPRs) grant(ctx context.Context, language i18n.Language, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error) {
-	caller, err := connectorCallerOf(p.store, principalOf(ctx))
+	caller, err := connectorCallerOf(p.store, authz.PrincipalFrom(ctx))
 	if err != nil {
 		return nil, p.failure(language, err)
 	}

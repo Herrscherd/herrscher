@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -27,8 +28,8 @@ func TestHubScrollbackAndResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := state.TranscriptPath(partDir, "seam")
-	logCleanup(state.AppendTranscript(discardLogger(), p, state.TranscriptEntry{Ts: "t1", Role: "user", Text: "hi"}))
-	logCleanup(state.AppendTranscript(discardLogger(), p, state.TranscriptEntry{Ts: "t2", Role: "assistant", Text: "yo"}))
+	obs.LogCleanup(state.AppendTranscript(discardLogger(), p, state.TranscriptEntry{Ts: "t1", Role: "user", Text: "hi"}))
+	obs.LogCleanup(state.AppendTranscript(discardLogger(), p, state.TranscriptEntry{Ts: "t2", Role: "assistant", Text: "yo"}))
 
 	lines := h.Scrollback("seam")
 	if len(lines) != 2 || lines[0].Role != "user" || lines[1].Text != "yo" {
@@ -47,7 +48,7 @@ func TestHubScrollbackAndResume(t *testing.T) {
 	if err := h.Resume("seam"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(sup.Stop("seam")) })
+	t.Cleanup(func() { obs.LogCleanup(sup.Stop("seam")) })
 	got, _ := st.FindSession("seam")
 	if got.Archived {
 		t.Fatalf("resume should unarchive")

@@ -61,14 +61,14 @@ func (l modelsListing) MarshalJSON() ([]byte, error) {
 func (l modelsListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
 	entries, logins := l.entries, l.logins
 	if len(entries) == 0 && len(logins) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostModelsNone, nil), nil
+		return cliMessages.For(lang).Text(clitext.HostModelsNone, nil), nil
 	}
 	var builder strings.Builder
 	for idx := range entries {
 		entry := &entries[idx]
 		fmt.Fprintf(&builder, "%-32s %-24s %-8s %s\n", entry.ID, entry.Label, entry.Route, entry.Vendor)
 		if entry.Hidden {
-			builder.WriteString(replyText(cliMessages, lang).Text(clitext.HostModelsHidden, nil) + "\n")
+			builder.WriteString(cliMessages.For(lang).Text(clitext.HostModelsHidden, nil) + "\n")
 		}
 	}
 	for _, login := range logins {
@@ -79,7 +79,7 @@ func (l modelsListing) RenderText(cliMessages *clitext.Messages, lang i18n.Langu
 
 func modelsRefreshText(cliMessages *clitext.Messages, lang i18n.Language, outcomes []discoveryOutcome) string {
 	if len(outcomes) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostModelsRefreshNone, nil)
+		return cliMessages.For(lang).Text(clitext.HostModelsRefreshNone, nil)
 	}
 	var builder strings.Builder
 	for _, outcome := range outcomes {
@@ -93,21 +93,21 @@ func writeVendorLine(builder *strings.Builder, vendor, text string) {
 }
 
 func signedOutText(cliMessages *clitext.Messages, lang i18n.Language, command string) string {
-	return replyText(cliMessages, lang).Text(clitext.HostModelsSignedOut, clitext.Params{clitext.ParamCommand: command})
+	return cliMessages.For(lang).Text(clitext.HostModelsSignedOut, clitext.Params{clitext.ParamCommand: command})
 }
 
 func outcomeSummary(cliMessages *clitext.Messages, lang i18n.Language, outcome discoveryOutcome) string {
 	switch {
 	case outcome.Refreshed:
-		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscovered, clitext.Params{clitext.ParamCount: outcome.Count})
+		return cliMessages.For(lang).Text(clitext.HostModelsDiscovered, clitext.Params{clitext.ParamCount: outcome.Count})
 	case outcome.SignedOut && outcome.Login != "":
 		return signedOutText(cliMessages, lang, outcome.Login)
 	case outcome.SignedOut:
-		return replyText(cliMessages, lang).Text(clitext.HostModelsSignedOutBare, nil)
+		return cliMessages.For(lang).Text(clitext.HostModelsSignedOutBare, nil)
 	case outcome.Kept:
-		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryKept, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
+		return cliMessages.For(lang).Text(clitext.HostModelsDiscoveryKept, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
 	default:
-		return replyText(cliMessages, lang).Text(clitext.HostModelsDiscoveryFailed, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
+		return cliMessages.For(lang).Text(clitext.HostModelsDiscoveryFailed, nil) + cliMessages.CauseDetail(i18n.Resolve(lang), outcome.Err)
 	}
 }
 

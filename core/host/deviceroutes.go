@@ -93,7 +93,7 @@ func routesNode(announced servedRoutes) (contracts.LeafNode, error) {
 }
 
 func (r servedRoutes) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
-	text := replyText(cliMessages, lang)
+	text := cliMessages.For(lang)
 	if len(r.Routes) == 0 {
 		return text.Text(clitext.HostRouteNone, nil), nil
 	}

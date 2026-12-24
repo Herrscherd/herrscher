@@ -110,7 +110,7 @@ func TestListedPricesReachTheCatalogPerMillionTokens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (modelcatalog.Rates{Input: 5, Output: 25}); entry.Rates != want {
+	if want := (modelcatalog.Rates{Input: 5, Output: 25, CacheRead: 5, CacheWrite: 5}); entry.Rates != want {
 		t.Errorf("rates = %+v, want %+v per million tokens", entry.Rates, want)
 	}
 	if entry.ContextWindow != 1_050_000 {

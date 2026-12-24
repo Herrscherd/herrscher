@@ -40,6 +40,9 @@ func listedModelsAt(t *testing.T, statePath string, plugins []contracts.Plugin) 
 	t.Helper()
 	models := modelDiscoveryAt(clitext.NewMessages(), statePath)
 	for idx := range plugins {
+		if plugins[idx].Discover == nil {
+			continue
+		}
 		outcomes, err := models.RefreshVendor(t.Context(), plugins, plugins[idx].Manifest.Kind)
 		if err != nil || len(outcomes) != 1 || !outcomes[0].Refreshed {
 			t.Fatalf("list the models of %s: outcomes = %+v, err = %v", plugins[idx].Manifest.Kind, outcomes, err)

@@ -465,13 +465,14 @@ func authModeOf(kind string, getenv func(string) string) usage.AuthMode {
 }
 
 func limitReader(plugin contracts.Plugin, getenv func(string) string, models *modelcatalog.Discovery) contracts.LimitReader {
+	backends := contracts.Default.Backends()
 	return func(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 		cfg, err := contracts.Resolve(plugin.Manifest.Config, getenv)
 		if err != nil {
 			return contracts.LimitReport{}, err
 		}
 		access.Config = cfg
-		return plugin.Limits(ctx, models.ProbeAccess(contracts.Default.Backends(), plugin.Manifest.Kind, access))
+		return plugin.Limits(ctx, models.ProbeAccess(backends, plugin.Manifest.Kind, access))
 	}
 }
 

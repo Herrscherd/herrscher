@@ -263,8 +263,9 @@ func backendProbe(plugin contracts.Plugin, check health.Check, env map[string]st
 
 func backendRun(plugin contracts.Plugin, account contracts.ProfileName, env map[string]string, models *modelcatalog.Discovery) runFunc {
 	if plugin.Probe != nil {
+		backends := contracts.Default.Backends()
 		probe := func(ctx context.Context, access contracts.ProbeAccess) contracts.ProbeReport {
-			return plugin.Probe(ctx, models.ProbeAccess(contracts.Default.Backends(), plugin.Manifest.Kind, access))
+			return plugin.Probe(ctx, models.ProbeAccess(backends, plugin.Manifest.Kind, access))
 		}
 		return pluginProbeRun(plugin.Manifest.Config, probe, account, envGetter(env))
 	}

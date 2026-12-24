@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -60,7 +61,7 @@ func sessionPushVerb(name func(string) contracts.Name, messages *clitext.Message
 		}
 		b, err := json.Marshal(view)
 		return contracts.DataResult(string(b)), err
-	}).Bound(sessionRemoteLimit).Access(sessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
+	}).Bound(sessionRemoteLimit).Access(authz.SessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func sessionPushFailures() []failureCause {

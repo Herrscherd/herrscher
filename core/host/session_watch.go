@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -59,7 +60,7 @@ func sessionWatchRun(messages *clitext.Messages, store *state.State, journal *ev
 }
 
 func watchLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-	return contracts.Leaf(path, contracts.EffectRead, run).Access(sessionResource).Identified(true).Announced(false).SessionParam(paramName).
+	return contracts.Leaf(path, contracts.EffectRead, run).Access(authz.SessionResource).Identified(true).Announced(false).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramSince, clitext.CmdParamSessionWatchSince, false).
 		ValueParam(paramHistory, clitext.CmdParamSessionWatchHistory, false).

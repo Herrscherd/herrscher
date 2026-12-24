@@ -18,6 +18,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -87,7 +88,7 @@ func revertVerb(name func(string) contracts.Name, messages *clitext.Messages, la
 		}
 		b, err := json.Marshal(view)
 		return contracts.DataResult(string(b)), err
-	}).Access(sessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramRevertPath, clitext.CmdParamSessionRevertPath, true).ValueParam(paramRevertHash, clitext.CmdParamSessionRevertHash, true)
+	}).Access(authz.SessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramRevertPath, clitext.CmdParamSessionRevertPath, true).ValueParam(paramRevertHash, clitext.CmdParamSessionRevertHash, true)
 }
 
 func sessionRevertFailures() []failureCause {

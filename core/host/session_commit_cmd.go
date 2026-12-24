@@ -13,6 +13,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -55,7 +56,7 @@ func sessionCommitVerb(name func(string) contracts.Name, messages *clitext.Messa
 		}
 		b, err := json.Marshal(view)
 		return contracts.DataResult(string(b)), err
-	}).Bound(sessionGitLimit).Access(sessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramCommitMessage, clitext.CmdParamSessionCommitMessage, true).Param(paramCommitAll, clitext.CmdParamSessionCommitAll, false)
+	}).Bound(sessionGitLimit).Access(authz.SessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramCommitMessage, clitext.CmdParamSessionCommitMessage, true).Param(paramCommitAll, clitext.CmdParamSessionCommitAll, false)
 }
 
 func sessionCommitFailures() []failureCause {

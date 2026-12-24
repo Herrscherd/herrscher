@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 )
 
@@ -29,7 +30,7 @@ func (c commands) end(name naming) contracts.LeafNode {
 			return contracts.Result{}, err
 		}
 		return cli.Data(c.endedText(asked, ended))
-	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).Unnamed(true)
+	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).Unnamed(true)
 }
 
 func (c commands) closeSession(ctx context.Context, session string) error {

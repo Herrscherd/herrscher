@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
@@ -65,7 +66,7 @@ func (c commands) issue(name naming) contracts.LeafNode {
 }
 
 func (c commands) openIssue(name naming) contracts.LeafNode {
-	return c.onIssues(name(verbIssueOpen), contracts.EffectSend, c.recordIssue).Access(sessionResource).
+	return c.onIssues(name(verbIssueOpen), contracts.EffectSend, c.recordIssue).Access(authz.SessionResource).
 		ValueParam(paramTitle, clitext.CmdParamSessionIssueTitle, true).
 		ValueParam(paramBody, clitext.CmdParamSessionIssueBody, false).
 		ValueParam(paramLabels, clitext.CmdParamSessionIssueLabels, false)
@@ -78,7 +79,7 @@ func (c commands) commentIssue(name naming) contracts.LeafNode {
 			return contracts.Result{}, err
 		}
 		return cli.Data(c.numbered(asked.language, clitext.SessionIssueCommented, number))
-	}).Access(sessionResource).
+	}).Access(authz.SessionResource).
 		ValueParam(paramNumber, clitext.CmdParamSessionIssueNumber, true).
 		ValueParam(paramBody, clitext.CmdParamSessionIssueBody, true)
 }

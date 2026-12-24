@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -22,7 +23,7 @@ var (
 
 func sessionAdoptSalonVerb(name func(string) contracts.Name, store *state.State, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name("adopt-salon"), contracts.EffectWrite, adoptSalonRun(store, sessions)).
-		Role(contracts.RoleOperator).Access(sessionResource).Reach(contracts.UIReachAll()).
+		Role(contracts.RoleOperator).Access(authz.SessionResource).Reach(contracts.UIReachAll()).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
 		ValueParam(paramSalon, clitext.CmdParamSessionAdoptSalon, true).

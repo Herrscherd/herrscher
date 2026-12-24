@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 )
@@ -23,8 +24,6 @@ const (
 	groupPull  = "pr"
 	groupIssue = "issue"
 )
-
-const sessionResource = contracts.Resource("session")
 
 const (
 	paramName  = "name"
@@ -145,7 +144,7 @@ func (c commands) readPull(name contracts.Name, run runner) contracts.LeafNode {
 }
 
 func (c commands) writePull(name contracts.Name, run runner) contracts.LeafNode {
-	return c.onPull(name, contracts.EffectSend, run).Sessions(contracts.SessionAll).Access(sessionResource)
+	return c.onPull(name, contracts.EffectSend, run).Sessions(contracts.SessionAll).Access(authz.SessionResource)
 }
 
 func (c commands) decidePull(name contracts.Name, effect contracts.Effect, run runner) contracts.LeafNode {
@@ -153,7 +152,7 @@ func (c commands) decidePull(name contracts.Name, effect contracts.Effect, run r
 		Role(contracts.RoleOperator).
 		Stewards(contracts.SessionAsks).
 		Reach(contracts.UIReachAll()).
-		Access(sessionResource)
+		Access(authz.SessionResource)
 }
 
 func (c commands) say(language i18n.Language, key clitext.Key, params clitext.Params) (string, error) {

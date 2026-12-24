@@ -21,8 +21,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 )
 
-const sessionResource = contracts.Resource(nsSession)
-
 type repositoryGate interface {
 	ForgeCredentials(ctx context.Context, caller connectors.Caller, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error)
 }

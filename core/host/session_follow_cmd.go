@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -63,7 +64,7 @@ func sessionFollowLeaf(name func(string) contracts.Name, store *state.State, ses
 			return contracts.Result{}, err
 		}
 		return sessions.follow(ctx, store, req, lang)
-	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(sessionResource).SessionParam(paramName).AcrossPersons(true).
+	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(authz.SessionResource).SessionParam(paramName).AcrossPersons(true).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true).
 		ValueParam(paramFollowMode, clitext.CmdParamSessionFollowMode, false).
@@ -94,7 +95,7 @@ func sessionUnfollowLeaf(name func(string) contracts.Name, store *state.State, s
 		live := sessions.Rebind(store, name)
 		warning := sessions.archiveSalons(ctx, map[string]string{kind: opened[kind]}, lang())
 		return followReply(store, name, followResult{Session: name, Gateway: kind, Warning: warning}, live)
-	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(sessionResource).SessionParam(paramName).AcrossPersons(true).
+	}).Role(contracts.RoleOperator).Reach(contracts.UIReachAll()).Access(authz.SessionResource).SessionParam(paramName).AcrossPersons(true).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramGateway, clitext.CmdParamSessionFollowGateway, true)
 }

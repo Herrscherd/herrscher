@@ -521,7 +521,5 @@ func testConnectorHost(t *testing.T, name, secret string) *connectorHost {
 	}
 	fake := connectorstest.New(t, testForgeKind)
 	fake.UseKeyedHost("forge.example.test")
-	return &connectorHost{families: map[string]*connectorVerbs{
-		testForgeKind: {service: connectors.NewService(catalog, fake.Connector())},
-	}}
+	return hostOfService(connectors.NewService(catalog, fake.Connector()))
 }

@@ -649,13 +649,9 @@ func goldenRenderLines(t *testing.T) []string {
 func goldenConnectorSubjectLines(t *testing.T) []string {
 	t.Helper()
 	connector := connectorstest.New(t, "alpha").Connector()
-	verbs := newConnectorVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
-	node, err := verbs.node()
-	if err != nil {
-		return []string{"connector-subject\terr=" + goldenErrorType(err)}
-	}
+	family := openConnectorFamily(t, testLanguage(), state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err = reg.Mount(contracts.Native(), node); err != nil {
+	if err := reg.Mount(contracts.Native(), family.commands.Node()); err != nil {
 		return []string{"connector-subject\terr=" + goldenErrorType(err)}
 	}
 	specs, err := reg.Specs(i18n.English)
@@ -669,7 +665,7 @@ func goldenConnectorSubjectLines(t *testing.T) []string {
 		for _, param := range spec.Params {
 			args[param.Name] = "golden-value"
 		}
-		subject, ok := verbs.subject(spec.Path, contracts.Input{Args: args})
+		subject, ok := family.commands.Subject(spec.Path, contracts.Input{Args: args})
 		lines = append(lines, fmt.Sprintf("connector-subject\t%s\tok=%t\t%s", strings.Join(spec.Path, " "), ok, subject))
 	}
 	return lines

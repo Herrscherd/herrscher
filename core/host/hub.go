@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -99,7 +100,7 @@ type hub struct {
 	persists         *persistWrites
 	checkpoints      checkpointTaker
 	seedBackend      func(context.Context, state.Session) (contracts.Backend, error)
-	models           *ModelDiscovery
+	models           *modelcatalog.Discovery
 
 	approvals    *approvalTable
 	sessions     *sessionTable
@@ -459,10 +460,10 @@ func (h *hub) Close(ctx context.Context, name string, force bool) (contracts.Res
 func (h *hub) Sessions() []contracts.SessionInfo {
 	ctx, cancel := context.WithTimeout(context.Background(), worktree.SessionsBranchBudget)
 	defer cancel()
-	return sessionInfos(ctx, h.st, h.partDir, h.folds, h.branches, h.sessions.compaction, modelTermsFor(h.models))
+	return sessionInfos(ctx, h.st, h.partDir, h.folds, h.branches, h.sessions.compaction, knownTermsOfSessions(h.models))
 }
 
-func sessionInfos(ctx context.Context, store *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy compactionPolicy, terms func(state.Session) modelTerms) []contracts.SessionInfo {
+func sessionInfos(ctx context.Context, store *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy compactionPolicy, terms func(state.Session) modelcatalog.Terms) []contracts.SessionInfo {
 	sessions := store.SnapshotSessions()
 	out := make([]contracts.SessionInfo, 0, len(sessions))
 	bases := newRepoBases()
@@ -492,7 +493,7 @@ func sessionInfos(ctx context.Context, store *state.State, partDir string, folds
 			ContextTokens:      sum.ContextTokens,
 			Dir:                sessionDir(live),
 			AutoCompactPercent: policy.percentFor(live),
-			ContextWindow:      policy.limits.LimitFor(live.Vendor, terms(live).window),
+			ContextWindow:      policy.limits.LimitFor(live.Vendor, terms(live).Window),
 			Language:           knownSessionLanguage(live),
 			PullRequest:        sessionPullRequest(live),
 			Issue:              sessionIssue(store, live.Name),

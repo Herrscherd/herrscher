@@ -42,7 +42,7 @@ func (d *sessionDriver) recordCompaction(ctx context.Context, stats []contracts.
 	}
 	when := time.Now().UTC()
 	passage := strconv.FormatInt(when.UnixNano(), 36)
-	model := d.modelNow().model
+	model := d.modelNow().Model
 	records := make([]usage.Record, 0, len(stats))
 	for index := range stats {
 		if _, err := stats[index].Outcome.MarshalText(); err != nil {

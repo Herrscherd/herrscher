@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
@@ -62,13 +61,8 @@ func operatorThrough(table *sessionTable) *noticeSlot {
 	return slot
 }
 
-func noticeVerbs(ledger *operatorPostLedger) *connectorVerbs {
-	return &connectorVerbs{
-		family: noticeRunFamily,
-		hosts:  clitext.NewMessages(),
-		lang:   func() i18n.Language { return i18n.English },
-		ledger: ledger,
-	}
+func noticeVerbs(ledger *operatorPostLedger) *connectorFamily {
+	return remindingFamily(ledger, nil)
 }
 
 type fakeRemover struct{}
@@ -150,7 +144,7 @@ func TestAPostedReminderIsNotWithdrawnAtRestart(t *testing.T) {
 	ledger := newOperatorPostLedger(t.TempDir())
 	verbs := noticeVerbs(ledger)
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	posted, err := verbs.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "family-b", []string{"alpha"}, notice, nil)
+	posted, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice)
 	if err != nil || !posted {
 		t.Fatalf("deliverNotice = %v, %v, want a landed reminder", posted, err)
 	}
@@ -167,7 +161,7 @@ func TestAReminderReturnedWithAnErrorLeavesNoMessageAcrossPeriods(t *testing.T) 
 	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
 	slot := operatorThrough(sessionOwning(gateway))
 	for range 3 {
-		posted, err := verbs.deliverNotice(t.Context(), slot, "family-b", []string{"alpha"}, contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}, nil)
+		posted, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
 		if posted || err == nil {
 			t.Fatalf("deliverNotice = %v, %v, want an unconfirmed reminder each period", posted, err)
 		}
@@ -185,7 +179,7 @@ func TestAReminderWhoseWithdrawalIsRefusedLeavesAtMostOneMessage(t *testing.T) {
 	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
 	slot := operatorThrough(sessionOwning(gateway))
 	for range 3 {
-		posted, err := verbs.deliverNotice(t.Context(), slot, "family-b", []string{"alpha"}, contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}, nil)
+		posted, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"})
 		if posted || err == nil {
 			t.Fatalf("deliverNotice = %v, %v, want an unconfirmed reminder each period", posted, err)
 		}
@@ -203,12 +197,12 @@ func TestAReminderWhoseWithdrawalSucceedsLaterIsRepostedOnce(t *testing.T) {
 	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
 	slot := operatorThrough(sessionOwning(gateway))
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	if _, err := verbs.deliverNotice(t.Context(), slot, "family-b", []string{"alpha"}, notice, nil); err == nil {
+	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", notice); err == nil {
 		t.Fatal("first period: want the unconfirmed post reported")
 	}
 	gateway.refuseWithdraw = false
 	retryPeriod(verbs, slot)
-	if _, err := verbs.deliverNotice(t.Context(), slot, "family-b", []string{"alpha"}, notice, nil); err == nil {
+	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", notice); err == nil {
 		t.Fatal("second period: want the unconfirmed post reported")
 	}
 	if gateway.calls != 2 {
@@ -217,7 +211,7 @@ func TestAReminderWhoseWithdrawalSucceedsLaterIsRepostedOnce(t *testing.T) {
 	if visible := gateway.calls - len(gateway.withdrawn); visible != 0 {
 		t.Fatalf("%d messages visible at the end, want none", visible)
 	}
-	if retained := verbs.retained.pending(noticeKey{instance: "family-b", id: "notice-1"}); retained {
+	if retained := verbs.reminders.Pending(connectors.ReminderKey{Instance: "family-b", NoticeID: "notice-1"}); retained {
 		t.Fatal("a withdrawal confirmed later is still pending in memory, want it dropped")
 	}
 }
@@ -227,7 +221,7 @@ func TestAReminderWhoseWithdrawalIsRefusedIsWithdrawnAtRestart(t *testing.T) {
 	dir := t.TempDir()
 	verbs := noticeVerbs(newOperatorPostLedger(dir))
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	if _, err := verbs.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "family-b", []string{"alpha"}, notice, nil); err == nil {
+	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err == nil {
 		t.Fatal("deliverNotice: want the unconfirmed post reported")
 	}
 	restarted := newOperatorPostLedger(dir)
@@ -249,17 +243,16 @@ func TestAReminderWhoseWithdrawalIsRefusedIsWithdrawnAtRestart(t *testing.T) {
 func TestAReminderWhoseInstanceIsRemovedDropsItsPendingWithdrawal(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post"), refuseWithdraw: true}
 	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
-	verbs.remover = fakeRemover{}
 	slot := operatorThrough(sessionOwning(gateway))
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	if _, err := verbs.deliverNotice(t.Context(), slot, "family-b", []string{"alpha"}, notice, nil); err == nil {
+	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", notice); err == nil {
 		t.Fatal("deliverNotice: want the unconfirmed post reported")
 	}
 	gateway.refuseWithdraw = false
-	if _, err := verbs.remove(t.Context(), contracts.Input{Rest: []string{"family-b"}}); err != nil {
+	if _, err := connectors.NewRetirement(fakeRemover{}, verbs.reminders, func(string) {}).Retire(t.Context(), "family-b"); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
-	if retained := verbs.retained.pending(noticeKey{instance: "family-b", id: "notice-1"}); retained {
+	if retained := verbs.reminders.Pending(connectors.ReminderKey{Instance: "family-b", NoticeID: "notice-1"}); retained {
 		t.Fatal("the instance was removed: its pending withdrawal is still kept in memory")
 	}
 	if !slices.Equal(gateway.withdrawn, []contracts.MessageID{"message-1"}) {
@@ -273,12 +266,12 @@ func TestAReminderWhoseNoticeVanishesIsWithdrawnAtTheNextPeriod(t *testing.T) {
 	verbs := noticeVerbs(ledger)
 	slot := operatorThrough(sessionOwning(gateway))
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	if _, err := verbs.deliverNotice(t.Context(), slot, "family-b", []string{"alpha"}, notice, nil); err == nil {
+	if _, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(slot, []string{"alpha"}, nil), "family-b", notice); err == nil {
 		t.Fatal("deliverNotice: want the unconfirmed post reported")
 	}
 	gateway.refuseWithdraw = false
-	verbs.retained.retryAll(t.Context())
-	if retained := verbs.retained.pending(noticeKey{instance: "family-b", id: "notice-1"}); retained {
+	verbs.reminders.Retry(t.Context())
+	if retained := verbs.reminders.Pending(connectors.ReminderKey{Instance: "family-b", NoticeID: "notice-1"}); retained {
 		t.Fatal("the notice is gone and its withdrawal was confirmed: the entry is still kept in memory")
 	}
 	if !slices.Equal(gateway.withdrawn, []contracts.MessageID{"message-1"}) {
@@ -294,15 +287,15 @@ func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWi
 	dir := t.TempDir()
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	before := noticeVerbs(newOperatorPostLedger(dir))
-	if _, err := before.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "family-b", []string{"alpha"}, notice, nil); err == nil {
+	if _, err := before.reminders.Deliver(t.Context(), before.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err == nil {
 		t.Fatal("first run: want the unconfirmed post reported")
 	}
 	after := noticeVerbs(newOperatorPostLedger(dir))
-	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), func() []Deps { return []Deps{{Gateway: gateway}} }, nil, nil)
-	if !after.retained.pending(noticeKey{instance: "family-b", id: "notice-1"}) {
+	hostOfFamily(noticeRunFamily, after).withdrawLeft(t.Context(), func() []Deps { return []Deps{{Gateway: gateway}} }, nil, nil)
+	if !after.reminders.Pending(connectors.ReminderKey{Instance: "family-b", NoticeID: "notice-1"}) {
 		t.Fatal("restart: the refused withdrawal is not kept as pending for its notice")
 	}
-	if _, err := after.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "family-b", []string{"alpha"}, notice, nil); !errors.Is(err, errNoticeWithdrawPending) {
+	if _, err := after.reminders.Deliver(t.Context(), after.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); !errors.Is(err, connectors.ErrWithdrawPending) {
 		t.Fatalf("deliverNotice after restart = %v, want the pending withdrawal refusal", err)
 	}
 	if gateway.calls != 1 {
@@ -311,7 +304,7 @@ func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWi
 	gateway.refuseWithdraw = false
 	gateway.err = nil
 	retryPeriod(after, operatorThrough(sessionOwning(gateway)))
-	if posted, err := after.deliverNotice(t.Context(), operatorThrough(sessionOwning(gateway)), "family-b", []string{"alpha"}, notice, nil); err != nil || !posted {
+	if posted, err := after.reminders.Deliver(t.Context(), after.noticeBoard(operatorThrough(sessionOwning(gateway)), []string{"alpha"}, nil), "family-b", notice); err != nil || !posted {
 		t.Fatalf("deliverNotice once withdrawn = %v, %v, want one repost", posted, err)
 	}
 	if gateway.calls != 2 {
@@ -320,28 +313,20 @@ func TestAReminderWhoseWithdrawalIsRefusedAcrossARestartIsNotRepostedUntilItIsWi
 	if !slices.Equal(gateway.withdrawn, []contracts.MessageID{"message-1"}) {
 		t.Fatalf("withdrawn %v, want the refused message withdrawn", gateway.withdrawn)
 	}
-	if records, err := after.ledger.load(); err != nil || len(records) != 0 {
+	if records, err := after.operator.ledger.load(); err != nil || len(records) != 0 {
 		t.Fatalf("ledger = %v, %v, want no entry left", records, err)
 	}
 }
 
-func TestASignInLinkReturnedWithAnErrorRefusesWithItsOwnCause(t *testing.T) {
+func TestASignInLinkTheGatewayDidNotConfirmIsUnconfirmedAndCanBeWithdrawn(t *testing.T) {
 	gateway := &privateErrorGateway{id: "message-1", err: errors.New("the gateway refused the post")}
-	verbs := noticeVerbs(newOperatorPostLedger(t.TempDir()))
-	verbs.notices = operatorThrough(sessionOwning(gateway))
-	instance := connectors.Instance{Name: "bravo", Kind: "keyed"}
-	err := verbs.runLinked(t.Context(), "alpha", instance, func(signInCtx context.Context, link func(notice contracts.Notice)) error {
-		link(connectorSignInNotice("bravo", instance, "https://example.test/sign-in"))
-		<-signInCtx.Done()
-		return signInCtx.Err()
-	})
-	if !errors.Is(err, errLinkUnconfirmed) {
-		t.Fatalf("runLinked = %v, want the unconfirmed sign in refusal", err)
+	operator := remindingFamily(newOperatorPostLedger(t.TempDir()), operatorThrough(sessionOwning(gateway))).operator
+	link := connectors.SignInLink{Instance: connectors.Instance{Name: "bravo", Kind: "keyed"}, URL: "https://example.test/sign-in"}
+	withdraw, err := operator.SendLink(t.Context(), "alpha", link)
+	if !errors.Is(err, errLinkUnconfirmed) || errors.Is(err, connectors.ErrSignInNowhere) {
+		t.Fatalf("SendLink = %v, want the unconfirmed post and no claim that no session reads the operator", err)
 	}
-	if errors.Is(err, errConnectorSignInNowhere) {
-		t.Fatalf("runLinked = %v, the refusal must not claim that no session reads the operator", err)
-	}
-	if !slices.Contains(gateway.withdrawn, "message-1") {
-		t.Fatalf("withdrawn %v, want the link withdrawn with the refused sign in", gateway.withdrawn)
+	if !withdraw(t.Context()) || !slices.Contains(gateway.withdrawn, "message-1") {
+		t.Fatalf("withdrawn %v, want the link withdrawn", gateway.withdrawn)
 	}
 }

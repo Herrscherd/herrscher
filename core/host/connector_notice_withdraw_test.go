@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
 type withdrawingGateway struct {
@@ -29,20 +30,20 @@ func (g *withdrawingGateway) WithdrawForOperator(_ context.Context, _ contracts.
 	return g.err
 }
 
-func postedNoticeVerbs(t *testing.T, notice noticeKey) (*connectorVerbs, *operatorPostLedger) {
+func postedNoticeVerbs(t *testing.T, notice connectors.ReminderKey) (*connectorFamily, *operatorPostLedger) {
 	t.Helper()
 	ledger := newOperatorPostLedger(t.TempDir())
-	record := operatorPostRecord{Gateway: "chat", Conversation: "conv-1", Message: "message-1", Token: "token-1", Instance: notice.instance, NoticeID: notice.id}
+	record := operatorPostRecord{Gateway: "chat", Conversation: "conv-1", Message: "message-1", Token: "token-1", Instance: notice.Instance, NoticeID: notice.NoticeID}
 	if err := ledger.change(func(records []operatorPostRecord) []operatorPostRecord { return append(records, record) }); err != nil {
 		t.Fatalf("change: %v", err)
 	}
-	return &connectorVerbs{ledger: ledger}, ledger
+	return remindingFamily(ledger, nil), ledger
 }
 
-func deliverWithdrawal(t *testing.T, verbs *connectorVerbs, gateway *withdrawingGateway, id string) bool {
+func deliverWithdrawal(t *testing.T, verbs *connectorFamily, gateway *withdrawingGateway, id string) bool {
 	t.Helper()
 	gateways := func() []Deps { return []Deps{{Gateway: gateway}} }
-	delivered, err := verbs.deliverNotice(t.Context(), &noticeSlot{}, "charlie", nil, contracts.OperatorNotice{ID: id, Withdraw: true}, gateways)
+	delivered, err := verbs.reminders.Deliver(t.Context(), verbs.noticeBoard(&noticeSlot{}, nil, gateways), "charlie", contracts.OperatorNotice{ID: id, Withdraw: true})
 	if err != nil {
 		t.Fatalf("deliverNotice withdrawal: %v", err)
 	}
@@ -50,7 +51,7 @@ func deliverWithdrawal(t *testing.T, verbs *connectorVerbs, gateway *withdrawing
 }
 
 func TestAWithdrawalNoticeWithdrawsThePostedMessageUnderItsID(t *testing.T) {
-	key := noticeKey{instance: "charlie", id: "notice-1"}
+	key := connectors.ReminderKey{Instance: "charlie", NoticeID: "notice-1"}
 	verbs, ledger := postedNoticeVerbs(t, key)
 	gateway := &withdrawingGateway{}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-1") {
@@ -66,7 +67,7 @@ func TestAWithdrawalNoticeWithdrawsThePostedMessageUnderItsID(t *testing.T) {
 }
 
 func TestAWithdrawalNoticeAlreadyAbsentIsAcknowledged(t *testing.T) {
-	key := noticeKey{instance: "charlie", id: "notice-1"}
+	key := connectors.ReminderKey{Instance: "charlie", NoticeID: "notice-1"}
 	verbs, ledger := postedNoticeVerbs(t, key)
 	gateway := &withdrawingGateway{err: contracts.ErrMessageAbsent}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-1") {
@@ -82,7 +83,7 @@ func TestAWithdrawalNoticeAlreadyAbsentIsAcknowledged(t *testing.T) {
 }
 
 func TestAWithdrawalNoticeWithNothingPostedIsAcknowledgedWithoutAGatewayCall(t *testing.T) {
-	verbs := &connectorVerbs{ledger: newOperatorPostLedger(t.TempDir())}
+	verbs := remindingFamily(newOperatorPostLedger(t.TempDir()), nil)
 	gateway := &withdrawingGateway{}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-9") {
 		t.Fatal("a withdrawal of an unknown notice was not acknowledged")
@@ -93,13 +94,13 @@ func TestAWithdrawalNoticeWithNothingPostedIsAcknowledgedWithoutAGatewayCall(t *
 }
 
 func TestARefusedWithdrawalNoticeIsKeptPendingAndNotAcknowledged(t *testing.T) {
-	key := noticeKey{instance: "charlie", id: "notice-1"}
+	key := connectors.ReminderKey{Instance: "charlie", NoticeID: "notice-1"}
 	verbs, ledger := postedNoticeVerbs(t, key)
 	gateway := &withdrawingGateway{err: errors.New("the gateway refused the withdrawal")}
 	if deliverWithdrawal(t, verbs, gateway, "notice-1") {
 		t.Fatal("a refused withdrawal was acknowledged")
 	}
-	if !verbs.retained.pending(key) {
+	if !verbs.reminders.Pending(key) {
 		t.Fatal("a refused withdrawal was not kept pending")
 	}
 	records, err := ledger.load()

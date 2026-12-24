@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -40,7 +41,7 @@ func bindSessionConnection(messages *clitext.Messages, store *state.State, catal
 	return sess, nil
 }
 
-func boundSeedBackend(messages *clitext.Messages, store *state.State, catalog connectionCatalog, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, sessions *sessionTable, keeper *mcpregistry.Keeper) func(context.Context, state.Session) (contracts.Backend, error) {
+func boundSeedBackend(messages *clitext.Messages, store *state.State, catalog connectionCatalog, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, sessions *sessionTable, keeper *mcpregistry.Keeper) func(context.Context, state.Session) (contracts.Backend, error) {
 	return func(seedCtx context.Context, sess state.Session) (contracts.Backend, error) {
 		bound, err := bindSessionConnection(messages, store, catalog, sess, time.Now())
 		if err != nil {

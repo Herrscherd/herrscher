@@ -15,67 +15,107 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-type connectorHost struct {
-	families map[string]*connectorVerbs
+type connectorFamily struct {
+	name      string
+	service   connectors.Service
+	commands  *connectorcmd.Commands
+	operator  connectorOperator
+	reminders *connectors.Reminders
 }
 
-func newConnectorHost(hosts *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, declared []*contracts.Connector) *connectorHost {
-	host := &connectorHost{families: make(map[string]*connectorVerbs, len(declared))}
+type connectorHost struct {
+	families map[string]*connectorFamily
+}
+
+func connectorServices(partDir string, store *state.State, declared []*contracts.Connector) []connectors.Service {
+	services := make([]connectors.Service, 0, len(declared))
 	for _, connector := range declared {
-		verbs := newConnectorVerbs(hosts, lang, store, partDir, notices, connector)
-		verbs.bindPeers(declared)
-		host.families[connector.Family()] = verbs
+		services = append(services, connectorService(partDir, store, connector).WithPeerFamilies(declared))
+	}
+	return services
+}
+
+func newConnectorHost(messages *clitext.Messages, lang languageSource, store *state.State, notices *noticeSlot, services []connectors.Service) *connectorHost {
+	host := &connectorHost{families: make(map[string]*connectorFamily, len(services))}
+	for index := range services {
+		name := services[index].Connector().Family()
+		family, err := newConnectorFamily(messages, lang, store, notices, services[index])
+		if err != nil {
+			slog.Warn("a connector plugin was refused", "family", name, "err", err)
+			continue
+		}
+		host.families[name] = family
 	}
 	return host
+}
+
+func newConnectorFamily(messages *clitext.Messages, lang languageSource, store *state.State, notices *noticeSlot, service connectors.Service) (*connectorFamily, error) {
+	name := service.Connector().Family()
+	operator := connectorOperator{family: name, notices: notices, ledger: newOperatorPostLedger(service.Catalog().Dir()), messages: messages}
+	reminders := connectors.NewReminders()
+	commands, err := connectorcmd.New(connectorcmd.Needs{
+		Service:    service,
+		Enrolment:  connectors.NewEnrolment(service, operator, connectorOwnership{family: name, store: store}),
+		Retirement: connectors.NewRetirement(service, reminders, func(instance string) { operator.reminderStuck(sessionNames(store), instance) }),
+		Callers:    connectorCallers{store: store},
+		Reconnect:  operator.reconnect,
+		Messages:   messages,
+		Language:   lang,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &connectorFamily{name: name, service: service, commands: commands, operator: operator, reminders: reminders}, nil
 }
 
 func (c *connectorHost) register(reg *cli.Registry) {
 	if c == nil {
 		return
 	}
-	for _, family := range slices.Sorted(maps.Keys(c.families)) {
-		if err := c.registerFamily(reg, c.families[family]); err != nil {
-			slog.Warn("a connector plugin was refused", "family", family, "err", err)
-			delete(c.families, family)
+	for _, name := range slices.Sorted(maps.Keys(c.families)) {
+		if err := reg.Mount(contracts.Native(), c.families[name].commands.Node()); err != nil {
+			slog.Warn("a connector plugin was refused", "family", name, "err", err)
+			delete(c.families, name)
+			continue
 		}
+		reg.MarkCatalogFamily(name)
 	}
 }
 
-func (c *connectorHost) registerFamily(reg *cli.Registry, verbs *connectorVerbs) error {
-	node, err := verbs.node()
-	if err != nil {
-		return err
-	}
-	if err := reg.Mount(contracts.Native(), node); err != nil {
-		return err
-	}
-	reg.MarkCatalogFamily(verbs.family)
-	return nil
-}
-
-func (c *connectorHost) of(path []string) (*connectorVerbs, bool) {
+func (c *connectorHost) commandsOf(path []string) (*connectorcmd.Commands, bool) {
 	if c == nil || len(path) == 0 {
 		return nil, false
 	}
-	verbs, ok := c.families[path[0]]
-	if !ok {
+	family, ok := c.families[path[0]]
+	if !ok || !family.commands.Owns(path) {
 		return nil, false
 	}
-	_, operation := verbs.operationOf(path)
-	_, hosted := verbs.hostVerb(path)
-	return verbs, operation || hosted
+	return family.commands, true
 }
 
 func (c *connectorHost) subject(path []string, input contracts.Input) (string, bool) {
-	verbs, ok := c.of(path)
+	commands, ok := c.commandsOf(path)
 	if !ok {
 		return "", false
 	}
-	return verbs.subject(path, input)
+	return commands.Subject(path, input)
+}
+
+func (c *connectorHost) guard(ctx context.Context, session string, path []string, input contracts.Input, args []string) (bool, error) {
+	commands, ok := c.commandsOf(path)
+	if !ok {
+		return false, nil
+	}
+	err := commands.Guard(ctx, session, path, input, args)
+	if refused, proposeOnly := errors.AsType[*connectorcmd.ProposeOnlyError](err); proposeOnly {
+		return true, &accessDeniedError{Reason: refused.Reason}
+	}
+	return true, err
 }
 
 func (c *connectorHost) runSyncs(ctx context.Context, log *slog.Logger) {
@@ -83,10 +123,10 @@ func (c *connectorHost) runSyncs(ctx context.Context, log *slog.Logger) {
 		return
 	}
 	var running sync.WaitGroup
-	for _, verbs := range c.families {
+	for _, family := range c.families {
 		running.Go(func() {
-			verbs.service.RunSyncs(ctx, func(instance string, err error) {
-				log.Warn("connector sync failed", "family", verbs.family, "instance", instance, "err", err)
+			family.service.RunSyncs(ctx, func(instance string, err error) {
+				log.Warn("connector sync failed", "family", family.name, "instance", instance, "err", err)
 			})
 		})
 	}
@@ -123,18 +163,17 @@ func (c *connectorHost) withdrawLeft(ctx context.Context, gateways func() []Deps
 	if c == nil {
 		return
 	}
-	for _, verbs := range c.families {
-		family := verbs.family
-		restored, err := verbs.ledger.withdrawLeft(ctx, gateways(), func() {
+	for _, family := range c.families {
+		restored, err := family.operator.ledger.withdrawLeft(ctx, gateways(), func() {
 			if undrawn != nil {
-				undrawn(family)
+				undrawn(family.name)
 			}
 		})
 		if err != nil && unreadable != nil {
-			unreadable(family)
+			unreadable(family.name)
 		}
 		for idx := range restored {
-			verbs.retained.keep(noticeKey{instance: restored[idx].Instance, id: restored[idx].NoticeID}, verbs.ledger.withdrawRecord(gateways, restored[idx]))
+			family.reminders.Retain(connectors.ReminderKey{Instance: restored[idx].Instance, NoticeID: restored[idx].NoticeID}, family.operator.ledger.withdrawRecord(gateways, restored[idx]))
 		}
 	}
 }

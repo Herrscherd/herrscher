@@ -25,8 +25,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -84,7 +86,8 @@ type Options struct {
 	usage           *usageSource
 	workspaces      agent.Workspaces
 	pluginWrites    pluginWrites
-	Models          *ModelDiscovery
+	Models          *modelcatalog.Discovery
+	Prices          *usage.PriceSource
 	DefaultCmd      string
 	HealthAddr      string
 	StatusChannel   string

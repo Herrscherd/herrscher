@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 func profileRoot(t *testing.T, names ...string) (string, accounts.Store) {
@@ -112,7 +113,7 @@ func TestGatewayRouteGoesThroughTheProxyWhenEnabled(t *testing.T) {
 	getenv := func(name string) string {
 		return map[string]string{EnvGatewayURL: "https://gw.example/arbor", EnvGatewayToken: "nbx-secret-token"}[name]
 	}
-	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
+	entry := modelcatalog.Entry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
 	env, _, err := spawnEnvVia(clitext.NewMessages(), entry, getenv, keys, relayOwner{})
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
@@ -134,7 +135,7 @@ func TestGatewayRouteWithoutProxyKeepsTheGatewayPair(t *testing.T) {
 	getenv := func(name string) string {
 		return map[string]string{EnvGatewayURL: "https://gw.example/arbor", EnvGatewayToken: "nbx-secret-token"}[name]
 	}
-	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
+	entry := modelcatalog.Entry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
 	env, _, err := spawnEnvVia(clitext.NewMessages(), entry, getenv, nil, relayOwner{})
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)

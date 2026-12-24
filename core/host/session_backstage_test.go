@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 type backstageGateway struct {
@@ -33,7 +34,7 @@ func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
 	var tapped []contracts.Event
 	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
-	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
+	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 
 	sender := handoffSender{delegated: true, exchange: exchange{from: "lead", genre: state.GenreConsigne}}
 	if _, _, ok := d.prepareTurn(context.Background(), queued{ev: handoffEvent("cherche le bug", sender), exchange: sender.exchange}); !ok {
@@ -59,7 +60,7 @@ func TestOperatorMessageStillReachesGateways(t *testing.T) {
 	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	d.sink.Transcript = func(state.TranscriptEntry) error { return nil }
-	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
+	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 
 	if _, _, ok := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "bonjour"}}); !ok {
 		t.Fatal("prepareTurn refused the message")

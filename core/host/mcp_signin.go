@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/deadline"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -90,20 +92,6 @@ type signInNotice interface {
 	tell(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context)
 }
 
-func runWithin(ctx context.Context, run func()) bool {
-	finished := make(chan struct{})
-	go func() {
-		defer close(finished)
-		run()
-	}()
-	select {
-	case <-finished:
-		return true
-	case <-ctx.Done():
-		return false
-	}
-}
-
 type operatorSignInNotice struct {
 	table  *sessionTable
 	ledger *operatorPostLedger
@@ -123,7 +111,7 @@ func (n operatorSignInNotice) post(ctx context.Context, session string, notice c
 	}()
 	return func(withdrawCtx context.Context) bool {
 		var withdrawn bool
-		return runWithin(withdrawCtx, func() { withdrawn = (<-posted)(withdrawCtx) }) && withdrawn
+		return deadline.Within(withdrawCtx, func() { withdrawn = (<-posted)(withdrawCtx) }) && withdrawn
 	}
 }
 
@@ -166,7 +154,7 @@ func (d *sessionDriver) awaitSignIns(ctx context.Context) signInOutcome {
 	owner := sessionPerson(d.signInStore, d.name)
 	var withdrawals []func(context.Context) bool
 	defer func() {
-		withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), operatorWithdrawWait)
+		withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), connectors.WithdrawWait)
 		defer cancel()
 		for _, withdraw := range withdrawals {
 			withdraw(withdrawCtx)

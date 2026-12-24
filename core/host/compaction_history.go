@@ -91,7 +91,7 @@ func (d *sessionDriver) historyAnswer(request, frame contracts.Event, accept fun
 		return accept(frame)
 	}
 	if historywire.CodeOf(frame) == historywire.FailureNoEditor {
-		d.compaction.warnNoHistoryPort(d.modelNow().vendor)
+		d.compaction.warnNoHistoryPort(d.modelNow().Vendor)
 	}
 	return true, historywire.DecodeFailure(frame)
 }

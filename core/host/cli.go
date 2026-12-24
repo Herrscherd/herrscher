@@ -27,6 +27,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
+	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -107,7 +109,14 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	modelsNode, err := modelsFamilyNode(sessions.messages, options.live.Get)
+	modelsNode, err := modelcmd.Family(modelcmd.Needs{
+		Messages: sessions.messages,
+		Lang:     options.live.Get,
+		DiscoveryAt: func(statePath string) *modelcatalog.Discovery {
+			return BridgeModelDiscovery(sessions.messages, statePath)
+		},
+		RefreshLimit: modelsRefreshLimit,
+	})
 	if err != nil {
 		return err
 	}
@@ -152,7 +161,7 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
-	options = withOperatorLanguage(options)
+	options = withOperatorLanguage(options).withModels(sessions.messages)
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.messages, instID)
 	upCfg, cfgErr := service.DefaultConfig(sessions.messages)
@@ -161,7 +170,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
 	mcpMeasurer := mcpweight.NewMeasurer(mcpweight.InheritOnly(mcpregistry.ProbeEnvironment()...))
 	applyUserBudget(agents)
-	models := options.modelDiscovery(sessions.messages)
+	models := options.Models
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
 	sessions.keeper = keeper
@@ -251,7 +260,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	hdl.SetForges(forgeCloner{forges: hosted})
+	hdl.SetForges(forgeCloner{forges: hosted, store: hostState})
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
 	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
@@ -339,7 +348,7 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	return reg
 }
 
-func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *ModelDiscovery, mcpSource manager.MCPSourceOf) *manager.Handler {
+func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *modelcatalog.Discovery, mcpSource manager.MCPSourceOf) *manager.Handler {
 	options = withOperatorLanguage(options)
 	launch := func(vendor, modelID, cmd string) (string, error) {
 		return launchListedVendor(ctx, models, vendor, modelID, cmd)
@@ -352,7 +361,7 @@ func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Dep
 	return hdl
 }
 
-func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *ModelDiscovery, workspaces agent.Workspaces) {
+func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer, hdl *manager.Handler, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instID string, worktrees *worktree.Worktreer, sessions *sessionTable, models *modelcatalog.Discovery, workspaces agent.Workspaces) {
 	hdl.SetSeeder(sessions.attemptSeeder())
 	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
@@ -363,17 +372,17 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	})
 	hdl.SetSessionClaim(sessions.claimTurnSlot)
 	hdl.SetSessionStart(sessions.beginStart)
-	hdl.SetGatewayOnly(func() bool { return ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
-	hdl.SetDefaultModel(envx.Getenv(EnvDefaultModel))
-	hdl.SetVendorDefaultModel(func(vendor string) string { return envx.Getenv(VendorDefaultModelEnv(vendor)) })
+	hdl.SetGatewayOnly(func() bool { return modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly })
+	hdl.SetDefaultModel(envx.Getenv(modelcatalog.EnvDefaultModel))
+	hdl.SetVendorDefaultModel(func(vendor string) string { return envx.Getenv(modelcatalog.VendorDefaultModelEnv(vendor)) })
 	hdl.SetModelValidator(func(vendor, modelID string) error {
-		return validateModelChoice(ctx, models, vendor, modelID)
+		return models.CheckChoice(ctx, contracts.Default.Backends(), vendor, modelID)
 	})
 	hdl.SetModelOwner(func(modelID string) (string, error) {
-		return modelVendor(ctx, models, modelID)
+		return models.VendorOf(ctx, contracts.Default.Backends(), modelID)
 	})
 	hdl.SetEffortValidator(func(cmd, modelID, effort string) error {
-		return validateEffortChoice(ctx, models, cmd, modelID, effort)
+		return models.CheckEffort(ctx, contracts.Default.Backends(), cmd, modelID, effort)
 	})
 	hdl.SetGateResolver(GateFor)
 	if sessions != nil {
@@ -395,12 +404,12 @@ func (t persistTracker) Begin() func() {
 	return t.persists.begin()
 }
 
-func launchListedVendor(ctx context.Context, models *ModelDiscovery, vendor, modelID, cmd string) (string, error) {
-	models.ensureListedFor(ctx, contracts.Default.Backends(), modelID)
+func launchListedVendor(ctx context.Context, models *modelcatalog.Discovery, vendor, modelID, cmd string) (string, error) {
+	models.EnsureListedFor(ctx, contracts.Default.Backends(), modelID)
 	return launchVendor(models, vendor, modelID, cmd)
 }
 
-func launchVendor(models *ModelDiscovery, vendor, modelID, cmd string) (string, error) {
+func launchVendor(models *modelcatalog.Discovery, vendor, modelID, cmd string) (string, error) {
 	plugins := contracts.Default.Backends()
 	chosen, _, err := chooseVendor(vendor, cmd, modelID, plugins, models)
 	if err != nil {
@@ -414,49 +423,6 @@ func launchVendor(models *ModelDiscovery, vendor, modelID, cmd string) (string, 
 		return "", err
 	}
 	return plugin.Manifest.Kind, nil
-}
-
-func validateModelChoice(ctx context.Context, models *ModelDiscovery, vendor, modelID string) error {
-	models.ensureListedFor(ctx, contracts.Default.Backends(), modelID)
-	entry, err := LookupModel(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
-	if err != nil {
-		return err
-	}
-	if vendor != "" && vendor != entry.Vendor {
-		return &modelBackendMismatchError{Model: modelID, Owner: entry.Vendor, Requested: vendor}
-	}
-	return nil
-}
-
-func modelVendor(ctx context.Context, models *ModelDiscovery, modelID string) (string, error) {
-	models.ensureListedFor(ctx, contracts.Default.Backends(), modelID)
-	entry, err := LookupModel(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), modelID)
-	if err != nil {
-		return "", err
-	}
-	return entry.Vendor, nil
-}
-
-func validateEffortChoice(ctx context.Context, models *ModelDiscovery, cmd, modelID, effort string) error {
-	models.ensureListedFor(ctx, contracts.Default.Backends(), modelID)
-	return validateEffortWith(contracts.Default.Backends(), ResolvePolicy(envx.Getenv), models.Sources(), cmd, modelID, effort)
-}
-
-func validateEffortWith(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, cmd, modelID, effort string) error {
-	if invocationFlag(cmd, "--effort") != "" {
-		return &effortAlreadySetError{}
-	}
-	if modelID == "" {
-		return &effortNeedsModelError{Effort: effort}
-	}
-	entry, err := LookupModel(plugins, policy, sources, modelID)
-	if err != nil {
-		return err
-	}
-	if !slices.Contains(entry.Efforts, effort) {
-		return &unsupportedEffortError{Model: modelID, Effort: effort, Offered: entry.Efforts}
-	}
-	return nil
 }
 
 func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *state.State, instID string, sessions *sessionTable) {
@@ -541,7 +507,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	}
 	wireGatewayHandler(deps.handler, gws, terminal)
 	if instanceUnset {
-		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: messages.Line(lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
+		refuseSessionWritesWithoutInstance(reg, cli.Phrase(messages.Line(lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), unset))
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime), options.OwnsState)
 	return reg, nil
@@ -579,7 +545,7 @@ func memoryKindAllowed(kind contracts.NodeKind) bool {
 }
 
 func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, seedCoord *coordinatorSlot, commands []contracts.Command) error {
-	repo, err := sessionRepoCommands(sessions.messages, options.live.Get, hostState, filepath.Dir(options.StatePath), sessions, options.modelDiscovery(sessions.messages))
+	repo, err := sessionRepoCommands(sessions.messages, options.live.Get, hostState, filepath.Dir(options.StatePath), sessions, options.Models)
 	if err != nil {
 		return err
 	}
@@ -615,7 +581,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
-	hosted := newConnectorHost(sessions.messages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(pluginFamilies(reg), sessions.messages))
+	hosted := newConnectorHost(sessions.messages, options.live.Get, hostState, notices, connectorServices(partDir, hostState, options.hostedConnectors(pluginFamilies(reg), sessions.messages)))
 	hosted.register(reg)
 	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
 	sessions.liveness = catalog.liveness(sessions.messages)

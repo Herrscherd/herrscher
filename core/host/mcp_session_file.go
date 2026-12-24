@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 	"github.com/Herrscherd/herrscher/internal/localname"
 )
@@ -42,9 +43,9 @@ func (config sessionMCPConfig) into(env map[string]string) map[string]string {
 	return withPath
 }
 
-func seedKind(ctx context.Context, models *ModelDiscovery, sess state.Session) (string, error) {
+func seedKind(ctx context.Context, models *modelcatalog.Discovery, sess state.Session) (string, error) {
 	plugins := contracts.Default.Backends()
-	models.ensureListedFor(ctx, plugins, sess.ModelID)
+	models.EnsureListedFor(ctx, plugins, sess.ModelID)
 	desired, _, err := chooseVendor(sess.Vendor, sess.Cmd, sess.ModelID, plugins, models)
 	if err != nil || desired != "" {
 		return desired, err

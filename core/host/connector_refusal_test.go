@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -64,7 +63,7 @@ func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), taken); err != nil {
 		t.Fatal(err)
 	}
-	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), connectorstest.New(t, "beta").Connector()})
+	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), nil, &noticeSlot{}, connectorServices(t.TempDir(), nil, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), connectorstest.New(t, "beta").Connector()}))
 	hosted.register(reg)
 	if want := []string{"beta"}; !slices.Equal(hosted.familyNames(), want) {
 		t.Fatalf("families = %v, want the clashing connector dropped and %v kept", hosted.familyNames(), want)

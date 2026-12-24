@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -131,7 +132,7 @@ func (forked forkedCheckpoint) RenderText(_ *clitext.Messages, _ i18n.Language) 
 	return forked.Name, nil
 }
 
-func rewindVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery) contracts.LeafNode {
+func rewindVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, sessionStore *state.State, sessions *sessionTable, models *modelcatalog.Discovery) contracts.LeafNode {
 	return contracts.Leaf(name(verbRewind), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		ctx, cancel := context.WithTimeout(ctx, sessionGitLimit)
 		defer cancel()
@@ -139,7 +140,7 @@ func rewindVerb(name func(string) contracts.Name, messages *clitext.Messages, la
 	}).Bound(sessionGitLimit).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true)
 }
 
-func rewindSession(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sessionStore *state.State, sessions *sessionTable, models *ModelDiscovery, input contracts.Input) (string, error) {
+func rewindSession(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sessionStore *state.State, sessions *sessionTable, models *modelcatalog.Discovery, input contracts.Input) (string, error) {
 	sess, position, err := checkpointTarget(messages, sessionStore, input)
 	if err != nil {
 		return "", err
@@ -240,7 +241,7 @@ func (h *hub) forkSession(ctx context.Context, input contracts.Input) (contracts
 	return forkCheckpoint(ctx, h.messages, h, h.st, &h.sessions.checkpoints, h.models, input)
 }
 
-func forkCheckpoint(ctx context.Context, messages *clitext.Messages, host forkHost, sessionStore *state.State, checkpoints *checkpoint.Store, models *ModelDiscovery, input contracts.Input) (contracts.Result, error) {
+func forkCheckpoint(ctx context.Context, messages *clitext.Messages, host forkHost, sessionStore *state.State, checkpoints *checkpoint.Store, models *modelcatalog.Discovery, input contracts.Input) (contracts.Result, error) {
 	source, err := checkpointSession(sessionStore, input.Get(paramName))
 	if err != nil {
 		return contracts.Result{}, err
@@ -327,7 +328,7 @@ func conversationRestorable(entry checkpoint.Entry) bool {
 	return entry.Conversation != "" && entry.Conversation != noConversation
 }
 
-func conversationStore(models *ModelDiscovery, sess state.Session) (conversation.Store, error) {
+func conversationStore(models *modelcatalog.Discovery, sess state.Session) (conversation.Store, error) {
 	kind := sess.Vendor
 	if kind == "" {
 		launched, err := launchVendor(models, "", sess.ModelID, sess.Cmd)
@@ -340,7 +341,7 @@ func conversationStore(models *ModelDiscovery, sess state.Session) (conversation
 	return conversation.Store{Backend: kind, Home: home}, err
 }
 
-func conversationPosition(models *ModelDiscovery, sess state.Session) string {
+func conversationPosition(models *modelcatalog.Discovery, sess state.Session) string {
 	store, err := conversationStore(models, sess)
 	if err != nil {
 		return noConversation
@@ -352,7 +353,7 @@ func conversationPosition(models *ModelDiscovery, sess state.Session) string {
 	return position
 }
 
-func forkConversation(models *ModelDiscovery, source state.Session, entry checkpoint.Entry, target state.Session) (string, error) {
+func forkConversation(models *modelcatalog.Discovery, source state.Session, entry checkpoint.Entry, target state.Session) (string, error) {
 	if !conversationRestorable(entry) {
 		return "", errConversationRestore
 	}

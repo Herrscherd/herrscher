@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 func backstageRulesHub(t *testing.T) (*hub, string) {
@@ -159,7 +160,7 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	d.sink.Transcript = func(state.TranscriptEntry) error { return nil }
 	var tapped []contracts.Event
 	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
-	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
+	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 	if _, _, ok := d.prepareTurn(context.Background(), item); !ok {
 		t.Fatal("prepareTurn refused the session message")
 	}

@@ -12,13 +12,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 type sessionReadSource struct {
 	store    *state.State
 	partDir  string
 	sessions *sessionTable
-	models   *ModelDiscovery
+	models   *modelcatalog.Discovery
 	folds    *transcripts.Cache
 	branches worktree.BranchReader
 	overview overviewSource
@@ -46,7 +47,7 @@ func sessionInfoLeaf(name contracts.Name, src sessionReadSource) contracts.LeafN
 	return contracts.Leaf(name, contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		budgeted, cancel := context.WithTimeout(ctx, worktree.SessionsBranchBudget)
 		defer cancel()
-		b, err := json.Marshal(sessionInfos(budgeted, src.store, src.partDir, src.folds, src.branches, src.sessions.compaction, modelTermsFor(src.models)))
+		b, err := json.Marshal(sessionInfos(budgeted, src.store, src.partDir, src.folds, src.branches, src.sessions.compaction, knownTermsOfSessions(src.models)))
 		return contracts.DataResult(string(b)), err
 	}).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll)
 }

@@ -85,6 +85,7 @@ func table() []shelf {
 			"core/historywire",
 			"core/identity",
 			"core/internal/authz",
+			"core/internal/deadline",
 			"core/internal/gitref",
 			"core/internal/instanceid",
 			"core/internal/metrics",
@@ -116,6 +117,7 @@ func table() []shelf {
 		{placement{layer: domain, context: "access"}, []string{"core/internal/approval"}},
 		{placement{layer: domain, context: "agent"}, []string{"core/internal/agent", "core/skills"}},
 		{placement{layer: domain, context: "connection"}, []string{"core/accounts", "core/connectors", "core/internal/connlog", "core/keyproxy"}},
+		{placement{layer: commands, context: "connection"}, []string{"core/connectors/connectorcmd"}},
 		{placement{layer: domain, context: "daemon"}, []string{"core/health", "core/internal/health", "core/otelexport", "core/service"}},
 		{placement{layer: domain, context: "device"}, []string{"core/discovery", "core/internal/devices", "core/internal/tailscale"}},
 		{placement{layer: domain, context: "forge"}, []string{
@@ -153,6 +155,8 @@ func table() []shelf {
 		{placement{layer: domain, context: "worktree"}, []string{"core/internal/sessiondiff", "core/internal/worktree"}},
 		{placement{layer: commands, context: "worktree"}, []string{"core/internal/worktree/worktreecmd"}},
 		{placement{layer: commands, context: "mcp"}, []string{"core/internal/mcp/mcpcmd"}},
+		{placement{layer: domain, context: "model"}, []string{"core/modelcatalog"}},
+		{placement{layer: commands, context: "model"}, []string{"core/modelcatalog/modelcmd"}},
 		{placement{layer: storage}, []string{
 			"core/internal/state",
 			"core/internal/state/skilllibrary",

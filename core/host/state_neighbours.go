@@ -6,6 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -20,7 +21,7 @@ func stateNeighbours(statePath string) []string {
 		filepath.Dir(state.ParticipantsPath(partDir, "x")),
 		usageDir(partDir),
 		filepath.Dir(rtk.CondensedDir(partDir, "x")),
-		filepath.Join(partDir, discoveryCacheName),
+		filepath.Join(partDir, modelcatalog.CacheName),
 		filepath.Join(partDir, filepath.Base(config.DefaultPath())),
 	}
 	if root, err := outbox.Root(statePath); err == nil {

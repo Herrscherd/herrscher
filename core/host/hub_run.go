@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
@@ -81,7 +82,7 @@ func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers
 
 func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr error) error {
 	if text, ok := storedInstanceText(messages, lang, serveErr); ok {
-		return localizedHostError{text: text, cause: serveErr}
+		return cli.Phrase(text, serveErr)
 	}
 	if settings, ok := errors.AsType[compactorSettingsError](serveErr); ok {
 		return localizeCompactorSettings(messages, lang, settings)
@@ -92,7 +93,7 @@ func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr
 func localizeCompactorSettings(messages *clitext.Messages, lang i18n.Language, settings compactorSettingsError) error {
 	notice := cli.Localize(messages, settings, lang).Error()
 	text := messages.CausedText(lang, localized.CauseError(notice), clitext.CompactionStackNamed, map[string]any{clitext.ParamName: settings.stage})
-	return localizedHostError{text: text, cause: settings}
+	return cli.Phrase(text, settings)
 }
 
 func (options Options) gatewayResolver(gws []Deps) func() []Deps {
@@ -243,9 +244,9 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		return err
 	}
 	options.health = &healthSource{}
-	options.Models = options.modelDiscovery(messages)
+	options = options.withModels(messages)
 	options.usage = newUsageSource(messages, partDir, log)
-	options.usage.prices, options.usage.models = options.Models.prices, options.Models
+	options.usage.prices, options.usage.models = options.Prices, options.Models
 	options.usage.projectSessions = store.SnapshotSessions
 	options.usage.defaultVendor = defaultModelVendor(options.DefaultCmd, options.Models)
 	options.usage.linkedPerson = store.LinkedPersonName
@@ -338,7 +339,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
 	resolveGateways := options.gatewayResolver(gws)
-	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
+	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, connectors.WithdrawWait)
 	deps.connectors.withdrawLeft(withdrawCtx, resolveGateways, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())

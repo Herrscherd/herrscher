@@ -51,12 +51,10 @@ type hostDiscovery struct {
 	tailnetProbed bool
 }
 
-// MarshalJSON returns the report of the discovery.
 func (d hostDiscovery) MarshalJSON() ([]byte, error) {
 	return json.Marshal(d.report)
 }
 
-// RenderText returns each machine found with the command that adds it.
 func (d hostDiscovery) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	return formatDiscovery(messages.For(lang), d.report, d.tailnetProbed), nil
 }

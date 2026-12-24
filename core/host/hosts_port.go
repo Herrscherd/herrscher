@@ -187,7 +187,7 @@ func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, er
 		return nil, err
 	}
 	if host.KeyChanged != "" {
-		return nil, fmt.Errorf("%w: host %q, pinned %s, now %s", errHostKeyChanged, name, host.HostKey, host.KeyChanged)
+		return nil, withDetail(errHostKeyChanged, fmt.Sprintf("host %q, pinned %s, now %s", name, host.HostKey, host.KeyChanged))
 	}
 	if verifyErr := p.verifyBinary(ctx, host, transport); verifyErr != nil {
 		return nil, verifyErr
@@ -199,7 +199,7 @@ func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, er
 	}
 	slot, err := p.st.ReserveHostSlot(name, host.MaxSessions)
 	if errors.Is(err, fleet.ErrFull) {
-		return nil, fmt.Errorf("%w: host %q holds its %d sessions", fleet.ErrFull, name, host.MaxSessions)
+		return nil, withDetail(fleet.ErrFull, fmt.Sprintf("host %q holds its %d sessions", name, host.MaxSessions))
 	}
 	return slot, err
 }
@@ -377,10 +377,10 @@ func checkProject(host fleet.Host, project string) error {
 		return nil
 	}
 	if project == "" {
-		return fmt.Errorf("%w: host %q", errProjectMissing, host.Name)
+		return withDetail(errProjectMissing, fmt.Sprintf("host %q", host.Name))
 	}
 	if !slices.Contains(host.Projects, project) {
-		return fmt.Errorf("%w: %q on host %q", errProjectNotAllowed, project, host.Name)
+		return withDetail(errProjectNotAllowed, fmt.Sprintf("%q on host %q", project, host.Name))
 	}
 	return nil
 }

@@ -20,12 +20,10 @@ type hostListing struct {
 	running []int
 }
 
-// MarshalJSON returns the records of the hosts, as the store keeps them.
 func (l hostListing) MarshalJSON() ([]byte, error) {
 	return json.Marshal(l.hosts)
 }
 
-// RenderText returns three lines for each host, after the one of this machine.
 func (l hostListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	text := messages.For(lang)
 	lines := []string{text.Text(clitext.HostLocalRow, nil)}
@@ -100,7 +98,7 @@ func viewOf(messages *clitext.Messages, lang i18n.Language, report *fleet.Report
 }
 
 func notesOf(messages *clitext.Messages, lang i18n.Language, report *fleet.Report) []string {
-	notes := make([]string, 0, len(report.Findings)+2)
+	notes := make([]string, 0, len(report.Findings))
 	for _, finding := range report.Findings {
 		notes = append(notes, findingText(messages, lang, finding))
 	}
@@ -118,7 +116,6 @@ func findingText(messages *clitext.Messages, lang i18n.Language, finding fleet.F
 	return finding.Cause.Error()
 }
 
-// RenderText returns one line for each thing the check looked at, then its notes.
 func (v *reportView) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	text := messages.For(lang)
 	line := func(key clitext.Key, value string) string {

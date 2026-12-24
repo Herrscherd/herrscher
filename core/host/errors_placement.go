@@ -14,3 +14,20 @@ var (
 	errProjectHostDenied = localized.NewSentinel(clitext.HostFaultProjectHost, "the destination is not a host of the session's project")
 	errHostUnreachable   = localized.NewSentinel(clitext.HostFaultUnreachable, "the host cannot be reached over ssh")
 )
+
+type hostDetailError struct {
+	cause  error
+	detail string
+}
+
+func (e *hostDetailError) Error() string {
+	return e.cause.Error() + ": " + e.detail
+}
+
+func (e *hostDetailError) Unwrap() error {
+	return e.cause
+}
+
+func withDetail(cause error, detail string) error {
+	return &hostDetailError{cause: cause, detail: detail}
+}

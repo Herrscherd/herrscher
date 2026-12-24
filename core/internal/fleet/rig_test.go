@@ -59,8 +59,6 @@ func prints(ctx context.Context, text string) *exec.Cmd {
 	return exec.CommandContext(ctx, "printf", "%s", text)
 }
 
-func answering(ctx context.Context, _ []string) *exec.Cmd { return succeeds(ctx) }
-
 func onSteps(answer func(context.Context) *exec.Cmd, steps ...string) scripted {
 	return func(ctx context.Context, argv []string) *exec.Cmd {
 		if slices.Contains(steps, argv[0]) {

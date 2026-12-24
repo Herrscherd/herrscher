@@ -44,7 +44,6 @@ func newAddOutcome(name, target string) *addOutcome {
 	}
 }
 
-// RenderText returns the sentence that follows an add that went through, or the key to confirm.
 func (o *addOutcome) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	if !o.Registered {
 		return presentedKey(messages, lang, o.Host, o.key), nil
@@ -134,12 +133,12 @@ func refusedKey(err error, host contracts.Arg, input contracts.Input) error {
 
 func (c commands) interrupted(outcome *addOutcome, err error) error {
 	step, _ := outcome.Current()
-	at := func(messages *clitext.Messages, lang i18n.Language) string { return stoppedAt(messages, step, lang) }
+	stepText := func(messages *clitext.Messages, lang i18n.Language) string { return stoppedAt(messages, step, lang) }
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		return &stoppedError{cause: err, key: clitext.AddDeadline, params: clitext.Params{clitext.ParamLimit: c.addLimit().String()}, detail: at}
+		return &stoppedError{cause: err, key: clitext.AddDeadline, params: clitext.Params{clitext.ParamLimit: c.addLimit().String()}, detail: stepText}
 	case errors.Is(err, context.Canceled):
-		return &stoppedError{cause: err, key: clitext.AddCancelled, detail: at}
+		return &stoppedError{cause: err, key: clitext.AddCancelled, detail: stepText}
 	}
 	return err
 }

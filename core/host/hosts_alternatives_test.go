@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -244,7 +243,7 @@ func TestOffersBuildWithoutContactingAnyHost(t *testing.T) {
 func TestAlternativesRenderInFrenchAndEnglish(t *testing.T) {
 	err := &AlternativesError{
 		messages: clitext.NewMessages(),
-		cause:    fmt.Errorf("%w: host %q holds its 1 sessions", fleet.ErrFull, "full"),
+		cause:    withDetail(fleet.ErrFull, `host "full" holds its 1 sessions`),
 		session:  "demo",
 		project:  "app",
 		offers:   []PlacementOffer{{Name: "local", Unlimited: true}, {Name: "spare", Free: 2}},

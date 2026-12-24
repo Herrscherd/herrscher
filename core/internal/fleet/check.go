@@ -253,11 +253,11 @@ func readDigest(ctx context.Context, run Runner, bin string) string {
 	if bin == "" {
 		return ""
 	}
-	printed, err := Capture(ctx, run, runner.BinaryDigestArgv(bin)...)
+	answered, err := Capture(ctx, run, runner.BinaryDigestArgv(bin)...)
 	if err != nil {
 		return ""
 	}
-	digest, err := runner.ParseDigest(printed)
+	digest, err := runner.ParseDigest(answered)
 	if err != nil {
 		return ""
 	}
@@ -265,11 +265,11 @@ func readDigest(ctx context.Context, run Runner, bin string) string {
 }
 
 func readLoad(ctx context.Context, run Runner) *float64 {
-	printed, err := Capture(ctx, run, runner.LoadArgv()...)
+	answered, err := Capture(ctx, run, runner.LoadArgv()...)
 	if err != nil {
 		return nil
 	}
-	load, err := runner.ParseLoad(printed)
+	load, err := runner.ParseLoad(answered)
 	if err != nil {
 		return nil
 	}
@@ -277,11 +277,11 @@ func readLoad(ctx context.Context, run Runner) *float64 {
 }
 
 func readResources(ctx context.Context, run Runner) (*runner.Resources, error) {
-	printed, err := Capture(ctx, run, runner.ResourcesArgv()...)
+	answered, err := Capture(ctx, run, runner.ResourcesArgv()...)
 	if err != nil {
 		return nil, err
 	}
-	resources, err := runner.ParseResources(printed)
+	resources, err := runner.ParseResources(answered)
 	if err != nil {
 		return nil, err
 	}

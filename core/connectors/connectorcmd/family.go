@@ -13,12 +13,16 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
+// Verbs the host names when it points the operator to the command that settles a question.
+const (
+	VerbAdd   = "add"
+	VerbGrant = "grant"
+)
+
 const (
 	verbList      = "list"
 	verbLog       = "log"
-	VerbGrant     = "grant"
 	verbRemove    = "remove"
-	VerbAdd       = "add"
 	verbUsage     = "usage"
 	verbPrune     = "prune"
 	verbPropose   = "propose"
@@ -89,7 +93,7 @@ func (c *Commands) Owns(path []string) bool {
 }
 
 func (c *Commands) build() (contracts.FamilyNode, error) {
-	tree := &treeBuilder{own: make(map[string]bool)}
+	tree := newTreeBuilder()
 	leaves := []contracts.Command{
 		tree.ownLeaf(verbList, contracts.EffectRead, gateRead(), c.list),
 		tree.ownLeaf(verbLog, contracts.EffectRead, gateRead(), c.log).

@@ -7,7 +7,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -46,21 +45,4 @@ func commandsFrom(t *testing.T, needs Needs) *Commands {
 func commandsOf(t *testing.T, lang i18n.Language, connector *contracts.Connector) *Commands {
 	t.Helper()
 	return commandsFrom(t, needsOf(t, lang, connector))
-}
-
-func operatorContext(t *testing.T) context.Context {
-	t.Helper()
-	return authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal})
-}
-
-func rendered(t *testing.T, result contracts.Result, err error) string {
-	t.Helper()
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, err := cli.Render(clitext.NewMessages(), result, nil, false, i18n.English)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
 }

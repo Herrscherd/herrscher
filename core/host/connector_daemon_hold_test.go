@@ -38,16 +38,18 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 	family := openConnectorFamily(t, testLanguage(), store, partDir, notices, fake.Connector())
 	held, release := fake.Hold()
 	t.Cleanup(release)
-	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
+	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindLinked}
 	daemon := make(chan error, 1)
 	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("session"))
-	form := contracts.Input{Args: map[string]string{paramName: "box", connectorcmd.ParamKind: connectorstest.KindTyped, "username": "alice"}}
+	form := contracts.Input{Args: map[string]string{paramName: "box", connectorcmd.ParamKind: connectorstest.KindLinked}}
 	go func() {
 		_, addErr := family.run(ctx, verbAdd, form)
 		daemon <- addErr
 	}()
 	select {
 	case <-held:
+	case early := <-daemon:
+		t.Fatalf("the daemon sign in ended before its hold: %v", early)
 	case <-time.After(10 * time.Second):
 		t.Fatal("the daemon sign in did not reach its hold")
 	}

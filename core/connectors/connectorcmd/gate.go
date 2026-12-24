@@ -55,6 +55,10 @@ type treeBuilder struct {
 	own      map[string]bool
 }
 
+func newTreeBuilder() *treeBuilder {
+	return &treeBuilder{own: make(map[string]bool)}
+}
+
 func (t *treeBuilder) name(text string) contracts.Name {
 	return cli.TreeName(text, &t.failures)
 }

@@ -157,7 +157,7 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 }
 
 func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
-	options = withOperatorLanguage(options)
+	options = withOperatorLanguage(options).withModels(sessions.messages)
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.messages, instID)
 	upCfg, cfgErr := service.DefaultConfig(sessions.messages)
@@ -166,7 +166,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
 	mcpMeasurer := mcpweight.NewMeasurer(mcpweight.InheritOnly(mcpregistry.ProbeEnvironment()...))
 	applyUserBudget(agents)
-	models := options.withModels(sessions.messages).Models
+	models := options.Models
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
 	sessions.keeper = keeper
@@ -541,7 +541,7 @@ func memoryKindAllowed(kind contracts.NodeKind) bool {
 }
 
 func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, seedCoord *coordinatorSlot, commands []contracts.Command) error {
-	repo, err := sessionRepoCommands(sessions.messages, options.live.Get, hostState, filepath.Dir(options.StatePath), sessions, options.withModels(sessions.messages).Models)
+	repo, err := sessionRepoCommands(sessions.messages, options.live.Get, hostState, filepath.Dir(options.StatePath), sessions, options.Models)
 	if err != nil {
 		return err
 	}

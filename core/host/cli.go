@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 type hostDeps struct {
@@ -73,7 +74,8 @@ func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, 
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
 	edits := newEditLock()
-	if err := mountVaultFamily(reg, sessions.messages, options.live.Get, consoleSecrets()); err != nil {
+	vaultNode, err := vaultcmd.Family(vaultcmd.Needs{Messages: sessions.messages, Language: options.live.Get, Console: vaultcmd.StandardConsole()})
+	if err != nil {
 		return err
 	}
 	configNode, err := configFamilyNode(sessions.messages, options.live.Get, func() string { return configPathOr(options.ConfigPath) }, edits)
@@ -127,7 +129,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return reg.MountNative(configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
+	return reg.MountNative(vaultNode, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
 func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer) error {
@@ -588,7 +590,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (*connectorHost, error) {
 	hosted := newConnectorHost(sessions.messages, options.live.Get, hostState, notices, connectorServices(partDir, hostState, options.hostedConnectors(pluginFamilies(reg), sessions.messages)))
 	hosted.register(reg)
-	if err := mountConnectionFamily(reg, connectionFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, directory: directory, relay: &sessions.relay, access: access, secrets: consoleSecrets(), tokens: storedTokens()}); err != nil {
+	if err := mountConnectionFamily(reg, connectionFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, directory: directory, relay: &sessions.relay, access: access, secrets: vaultcmd.StandardConsole(), tokens: storedTokens()}); err != nil {
 		return nil, err
 	}
 	return hosted, nil

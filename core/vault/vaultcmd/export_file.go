@@ -1,4 +1,4 @@
-package host
+package vaultcmd
 
 import (
 	"context"
@@ -16,16 +16,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
-// VaultVerbExport is the verb of the vault export command.
-const VaultVerbExport = "export"
+const exportFileMode = fs.FileMode(0o600)
 
-// ExportVaultFile writes the armored export to the file named by --out on this machine. It refuses an existing path before the daemon is asked, and reports handled false when no daemon answers so that the caller can report it.
-func ExportVaultFile(ctx context.Context, messages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, bool, error), input contracts.Input) (string, bool, error) {
-	out, given := input.Lookup(VaultParamOut)
+// ExportFile writes the armored export to the file named by --out on this machine. It refuses an existing path before the daemon is asked, and reports handled false when no daemon answers so that the caller can report it.
+func ExportFile(ctx context.Context, messages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, bool, error), input contracts.Input) (string, bool, error) {
+	out, given := input.Lookup(ParamOut)
 	if !given {
 		return "", false, nil
 	}
-	recipient := input.Get(VaultParamTo)
+	recipient := input.Get(ParamTo)
 	if _, parseErr := vault.ParseExportRecipient(recipient); parseErr != nil {
 		return "", true, parseErr
 	}
@@ -39,7 +38,7 @@ func ExportVaultFile(ctx context.Context, messages *clitext.Messages, lang i18n.
 	if existErr := refuseExistingExport(path); existErr != nil {
 		return "", true, existErr
 	}
-	argv := append([]string{nsVault, VaultVerbExport}, cli.FlagArg(VaultParamTo, recipient)...)
+	argv := append([]string{FamilyName, VerbExport}, cli.FlagArg(ParamTo, recipient)...)
 	armored, answered, forwardErr := forward(ctx, argv)
 	if !answered {
 		return "", false, nil

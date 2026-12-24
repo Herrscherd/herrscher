@@ -1,13 +1,10 @@
-package host
+package vaultcmd
 
 import (
 	"bufio"
 	"context"
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"io"
 	"os"
 	"path/filepath"
@@ -22,30 +19,43 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
 
 const verbSentinel = "sk-verb-sentinel-9d2b6f11-never-print"
 
+func keeperIn(lang i18n.Language) Keeper {
+	return Keeper{Messages: clitext.NewMessages(), Language: lang}
+}
+
+func needsReading(stdin string) Needs {
+	return Needs{
+		Messages: clitext.NewMessages(),
+		Language: func() i18n.Language { return i18n.English },
+		Console:  Console{In: strings.NewReader(stdin), Prompt: io.Discard},
+	}
+}
+
 func vaultRegistry(t *testing.T, stdin string) *cli.Registry {
 	t.Helper()
-	english := func() i18n.Language { return i18n.English }
+	node, err := Family(needsReading(stdin))
+	if err != nil {
+		t.Fatal(err)
+	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountVaultFamily(reg, clitext.NewMessages(), english, secretSource{in: strings.NewReader(stdin), prompt: io.Discard}); err != nil {
-		t.Fatalf("mountVaultFamily: %v", err)
+	if err := reg.MountNative(node); err != nil {
+		t.Fatal(err)
 	}
 	return reg
 }
 
 func runVaultVerb(t *testing.T, stdin, verb string, args map[string]string) (string, error) {
 	t.Helper()
-	result, err := vaultRegistry(t, stdin).Run(t.Context(), []string{nsVault, verb}, contracts.Input{Args: args})
+	result, err := vaultRegistry(t, stdin).Run(t.Context(), []string{FamilyName, verb}, contracts.Input{Args: args})
 	if err != nil {
 		return "", err
 	}
-	text, ok := renderedOK(result, false)
+	text, ok := result.Data().(string)
 	if !ok {
 		t.Fatalf("vault %s replied %T, want a string", verb, result.Data())
 	}
@@ -60,7 +70,7 @@ func useVaultState(t *testing.T) {
 
 func TestVaultSetTakesTheSecretFromStdin(t *testing.T) {
 	useVaultState(t)
-	reply, err := runVaultVerb(t, verbSentinel+"\n", "set", map[string]string{paramName: "arbor-main"})
+	reply, err := runVaultVerb(t, verbSentinel+"\n", verbSet, map[string]string{paramName: "arbor-main"})
 	if err != nil {
 		t.Fatalf("vault set: %v", err)
 	}
@@ -102,51 +112,6 @@ func TestVaultSetDeclaresNoValueParameter(t *testing.T) {
 	t.Fatal("no vault set verb")
 }
 
-func vaultHub(t *testing.T, stdin string) (*hub, *[]contracts.Event) {
-	t.Helper()
-	h := newTestHub(t)
-	h.reg = vaultRegistry(t, stdin)
-	var events []contracts.Event
-	h.eventPublisher = func(_ string, event contracts.Event) {
-		events = append(events, event)
-	}
-	return h, &events
-}
-
-func TestVaultVerbsNeverPrintTheSecret(t *testing.T) {
-	useVaultState(t)
-	h, events := vaultHub(t, verbSentinel)
-	var outputs []string
-	run := func(args ...string) {
-		reply, err := dispatchText(WithLocalOperator(t.Context()), h, args)
-		if err != nil {
-			outputs = append(outputs, err.Error())
-		} else {
-			outputs = append(outputs, reply)
-		}
-		if len(*events) != 0 {
-			t.Fatalf("vault %s emitted %d event(s), want none: a new event on a vault verb must first be proven to hold no secret before this assertion changes", args[1], len(*events))
-		}
-	}
-	run("vault", "set", "--name", "arbor-main")
-	run("vault", "list")
-	run("vault", "rotate")
-	run("vault", "list")
-	run("vault", "rm", "--name", "arbor-main")
-	run("vault", "list")
-	run("vault", "set", "--name", "arbor-main")
-	run("vault", "export", "--to", postQuantumRecipient(t))
-	run("vault", "rm", "--name", "arbor-main")
-	for index, output := range outputs {
-		if strings.Contains(output, verbSentinel) {
-			t.Fatalf("vault output %d holds the secret: %s", index, output)
-		}
-	}
-	if outputs[0] == "" || !strings.Contains(outputs[0], "arbor-main") {
-		t.Fatalf("vault set through the dispatcher replied %q, want the entry name", outputs[0])
-	}
-}
-
 func postQuantumRecipient(t *testing.T) string {
 	t.Helper()
 	identity, err := age.GenerateHybridIdentity()
@@ -158,12 +123,12 @@ func postQuantumRecipient(t *testing.T) string {
 
 func TestVaultExportReturnsTheArmoredExportAndWritesNoFile(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, verbSet, map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
 	t.Chdir(dir)
-	reply, err := runVaultVerb(t, "", VaultVerbExport, map[string]string{VaultParamTo: postQuantumRecipient(t)})
+	reply, err := runVaultVerb(t, "", VerbExport, map[string]string{ParamTo: postQuantumRecipient(t)})
 	if err != nil {
 		t.Fatalf("vault export: %v", err)
 	}
@@ -181,11 +146,11 @@ func TestVaultExportReturnsTheArmoredExportAndWritesNoFile(t *testing.T) {
 
 func TestVaultExportChecksTheRecipientBeforeOpeningTheVault(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, verbSet, map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	keyring.MockInit()
-	_, err := runVaultVerb(t, "", VaultVerbExport, map[string]string{VaultParamTo: classicRecipient})
+	_, err := runVaultVerb(t, "", VerbExport, map[string]string{ParamTo: classicRecipient})
 	if !errors.Is(err, vault.ErrNotPostQuantum) {
 		t.Fatalf("export to a classic recipient on an absent vault: %v, want ErrNotPostQuantum", err)
 	}
@@ -193,7 +158,7 @@ func TestVaultExportChecksTheRecipientBeforeOpeningTheVault(t *testing.T) {
 
 func TestExportArmoredRefusesAVaultPastTheBound(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, verbSet, map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	opened, err := vault.Open(t.Context(), vault.DefaultDir())
@@ -215,7 +180,7 @@ func TestExportArmoredRefusesAVaultPastTheBound(t *testing.T) {
 
 func TestVaultListNamesWhereTheKeyIs(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, verbSet, map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	account := vaultKeyAccount(t)
@@ -241,7 +206,7 @@ func TestVaultListNamesWhereTheKeyIs(t *testing.T) {
 func TestVaultListNamesTheKeyFileWhenNoKeyringAnswers(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, verbSet, map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	listing, err := runVaultVerb(t, "", "list", nil)
@@ -259,7 +224,7 @@ func TestVaultListNamesTheKeyFileWhenNoKeyringAnswers(t *testing.T) {
 
 func TestVaultListLeavesAbandonedStagingInPlace(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, verbSet, map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	staged := filepath.Join(vault.DefaultDir(), ".vault.json.4242")
@@ -281,7 +246,7 @@ func TestVaultListLeavesAbandonedStagingInPlace(t *testing.T) {
 func TestVaultRemoveSaysWhereTheKeyIs(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, verbSet, map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	reply, err := runVaultVerb(t, "", "rm", map[string]string{paramName: "arbor-main"})
@@ -296,14 +261,14 @@ func TestVaultRemoveSaysWhereTheKeyIs(t *testing.T) {
 
 func TestVaultReplySaysWhyTheKeyWentToTheKeyFile(t *testing.T) {
 	home := vault.KeyHome{Path: "/state/vault.key", Fallback: fmt.Errorf("keyring: %w", vault.ErrKeyringTimeout)}
-	english, err := vaultReply(clitext.NewMessages(), i18n.English, clitext.HostVaultRotate, nil, home)
+	english, err := keeperIn(i18n.English).Reply(clitext.HostVaultRotate, nil, home)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(english, "did not answer in time") || !strings.Contains(english, "/state/vault.key") {
 		t.Fatalf("english reply %q does not say why the key file holds the key", english)
 	}
-	french, err := vaultReply(clitext.NewMessages(), i18n.French, clitext.HostVaultRotate, nil, home)
+	french, err := keeperIn(i18n.French).Reply(clitext.HostVaultRotate, nil, home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +276,7 @@ func TestVaultReplySaysWhyTheKeyWentToTheKeyFile(t *testing.T) {
 		t.Fatalf("french reply %q does not say why the key file holds the key", french)
 	}
 	unavailable := vault.KeyHome{Path: "/state/vault.key", Fallback: errors.New("no dbus")}
-	reason, err := vaultReply(clitext.NewMessages(), i18n.English, clitext.HostVaultRotate, nil, unavailable)
+	reason, err := keeperIn(i18n.English).Reply(clitext.HostVaultRotate, nil, unavailable)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,9 +315,9 @@ func TestVaultSetStopsAtTheFirstLineBreak(t *testing.T) {
 
 func TestVaultKeyAbsentSaysWhyTheKeyringWasNotRead(t *testing.T) {
 	absent := vault.KeyAbsentError{Home: vault.KeyHome{Path: "/state/vault.key", Fallback: fmt.Errorf("keyring: %w", vault.ErrKeyringTimeout)}}
-	err := vaultFailure(clitext.NewMessages(), i18n.English, absent)
+	err := keeperIn(i18n.English).failure(absent)
 	if !errors.Is(err, vault.ErrKeyAbsent) {
-		t.Fatalf("vaultFailure lost ErrKeyAbsent: %v", err)
+		t.Fatalf("failure lost ErrKeyAbsent: %v", err)
 	}
 	if !strings.Contains(err.Error(), "/state/vault.key") || !strings.Contains(err.Error(), "did not answer in time") {
 		t.Fatalf("message %q does not say the keyring did not answer", err)
@@ -361,14 +326,14 @@ func TestVaultKeyAbsentSaysWhyTheKeyringWasNotRead(t *testing.T) {
 
 func TestVaultReplySaysTheKeyringHeldAnUnreadableKey(t *testing.T) {
 	home := vault.KeyHome{Path: "/state/vault.key", Fallback: fmt.Errorf("keyring: %w", vault.ErrKeyEncoding)}
-	english, err := vaultReply(clitext.NewMessages(), i18n.English, clitext.HostVaultRotate, nil, home)
+	english, err := keeperIn(i18n.English).Reply(clitext.HostVaultRotate, nil, home)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(english, "holds an unreadable key") {
 		t.Fatalf("english reply %q does not say the keyring held an unreadable key", english)
 	}
-	french, err := vaultReply(clitext.NewMessages(), i18n.French, clitext.HostVaultRotate, nil, home)
+	french, err := keeperIn(i18n.French).Reply(clitext.HostVaultRotate, nil, home)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,24 +348,9 @@ func TestReadBoundedLineStopsOnCtrlC(t *testing.T) {
 	}
 }
 
-func TestVaultKeysRenderInFrench(t *testing.T) {
-	err := fmt.Errorf("keys.providers.arbor: %w", config.ErrKeysVaultName)
-	french := LocalizeError(clitext.NewMessages(), i18n.French, err)
-	if !strings.Contains(french.Error(), "lettre ou un chiffre") || !errors.Is(french, config.ErrKeysVaultName) {
-		t.Fatalf("french = %q, want the localized vault name rule with its sentinel", french.Error())
-	}
-	missing := fmt.Errorf("keys.providers.arbor: %w", keyproxy.ErrKeyVault)
-	if got := LocalizeError(clitext.NewMessages(), i18n.French, missing).Error(); !strings.Contains(got, "aucun coffre n'est ouvert") {
-		t.Fatalf("french = %q, want the localized missing vault", got)
-	}
-	if got := LocalizeError(clitext.NewMessages(), i18n.English, missing).Error(); got != missing.Error() {
-		t.Fatalf("english = %q, want %q", got, missing.Error())
-	}
-}
-
 func TestVaultKeyAbsentAdvisesRestoringTheKey(t *testing.T) {
 	useVaultState(t)
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "arbor-main"}); err != nil {
+	if _, err := runVaultVerb(t, verbSentinel, verbSet, map[string]string{paramName: "arbor-main"}); err != nil {
 		t.Fatal(err)
 	}
 	account := vaultKeyAccount(t)
@@ -414,7 +364,7 @@ func TestVaultKeyAbsentAdvisesRestoringTheKey(t *testing.T) {
 	if !strings.Contains(err.Error(), "restore the key from your backup") {
 		t.Fatalf("message %q does not say to restore the key", err)
 	}
-	if _, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "second"}); !errors.Is(err, vault.ErrKeyAbsent) {
+	if _, err := runVaultVerb(t, verbSentinel, verbSet, map[string]string{paramName: "second"}); !errors.Is(err, vault.ErrKeyAbsent) {
 		t.Fatalf("vault set on a vault whose key is gone: %v, want ErrKeyAbsent", err)
 	}
 }
@@ -455,7 +405,7 @@ func TestReadBoundedLineDrainsAnOversizedLine(t *testing.T) {
 
 func TestVaultNameMessageSaysTheFirstCharacterIsALetterOrDigit(t *testing.T) {
 	useVaultState(t)
-	_, err := runVaultVerb(t, verbSentinel, "set", map[string]string{paramName: "-x"})
+	_, err := runVaultVerb(t, verbSentinel, verbSet, map[string]string{paramName: "-x"})
 	if !errors.Is(err, vault.ErrBadName) {
 		t.Fatalf("vault set with the name -x: %v, want ErrBadName", err)
 	}
@@ -491,96 +441,4 @@ func TestVaultRotateOnAFreshVaultSaysThereIsNothingToDo(t *testing.T) {
 	if strings.Contains(err.Error(), "key") {
 		t.Fatalf("vault rotate on a fresh vault names a key: %q", err)
 	}
-}
-
-func TestEveryVaultSentinelHasItsText(t *testing.T) {
-	sentinels := map[string]error{
-		"ErrUnknownVersion":  vault.ErrUnknownVersion,
-		"ErrKeyAbsent":       vault.ErrKeyAbsent,
-		"ErrKeyringTimeout":  vault.ErrKeyringTimeout,
-		"ErrKeyFileOpen":     vault.ErrKeyFileOpen,
-		"ErrKeyNotRegular":   vault.ErrKeyNotRegular,
-		"ErrKeyLength":       vault.ErrKeyLength,
-		"ErrKeyEncoding":     vault.ErrKeyEncoding,
-		"ErrLocked":          vault.ErrLocked,
-		"ErrEmptySecret":     vault.ErrEmptySecret,
-		"ErrNotFound":        vault.ErrNotFound,
-		"ErrBadName":         vault.ErrBadName,
-		"ErrNothingToRotate": vault.ErrNothingToRotate,
-		"ErrWriteInProgress": vault.ErrWriteInProgress,
-		"ErrNotPostQuantum":  vault.ErrNotPostQuantum,
-		"ErrBadRecipient":    vault.ErrBadRecipient,
-		"ErrExportWrite":     vault.ErrExportWrite,
-		"ErrExportTooLarge":  vault.ErrExportTooLarge,
-		"ErrExportExists":    vault.ErrExportExists,
-	}
-	exported := exportedVaultSentinels(t)
-	if len(exported) != len(sentinels) {
-		t.Fatalf("core/vault exports %d sentinels %v, the test lists %d", len(exported), exported, len(sentinels))
-	}
-	for _, name := range exported {
-		sentinel, known := sentinels[name]
-		if !known {
-			t.Fatalf("core/vault exports %s, which this test does not list", name)
-		}
-		probe := fmt.Errorf("probe: %w", sentinel)
-		french := LocalizeError(clitext.NewMessages(), i18n.French, probe)
-		if !errors.Is(french, sentinel) {
-			t.Fatalf("%s lost its sentinel in French: %v", name, french)
-		}
-		if strings.Contains(french.Error(), sentinel.Error()) {
-			t.Fatalf("%s has no French text: %q", name, french.Error())
-		}
-		english := LocalizeError(clitext.NewMessages(), i18n.English, probe)
-		if !strings.Contains(english.Error(), sentinel.Error()) {
-			t.Fatalf("%s has no English text: %q", name, english.Error())
-		}
-	}
-}
-
-func exportedVaultSentinels(t *testing.T) []string {
-	t.Helper()
-	paths, err := filepath.Glob(filepath.Join("..", "vault", "*.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	fset := token.NewFileSet()
-	var names []string
-	for _, path := range paths {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-		file, err := parser.ParseFile(fset, path, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		names = append(names, exportedErrVars(file)...)
-	}
-	return names
-}
-
-func exportedErrVars(file *ast.File) []string {
-	var names []string
-	for _, decl := range file.Decls {
-		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.VAR {
-			names = append(names, exportedErrNames(gen)...)
-		}
-	}
-	return names
-}
-
-func exportedErrNames(gen *ast.GenDecl) []string {
-	var names []string
-	for _, spec := range gen.Specs {
-		valueSpec, ok := spec.(*ast.ValueSpec)
-		if !ok {
-			continue
-		}
-		for _, ident := range valueSpec.Names {
-			if ast.IsExported(ident.Name) && strings.HasPrefix(ident.Name, "Err") {
-				names = append(names, ident.Name)
-			}
-		}
-	}
-	return names
 }

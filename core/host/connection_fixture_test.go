@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 const (
@@ -70,7 +71,7 @@ func connectionTestRegistry(t *testing.T, store *state.State, catalog connection
 		directory: catalog.over(store),
 		relay:     relay,
 		access:    access,
-		secrets:   consoleSecrets(),
+		secrets:   vaultcmd.StandardConsole(),
 		tokens:    storedTokens(),
 	}
 	if err := mountConnectionFamily(reg, family); err != nil {

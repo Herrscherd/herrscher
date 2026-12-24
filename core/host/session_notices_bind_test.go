@@ -12,7 +12,7 @@ import (
 
 func TestNoticeEmittedBeforeBindReachesTheSocketOnBind(t *testing.T) {
 	notices := &sessionNotices{}
-	notices.notice(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
+	notices.Announce(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
 
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)
@@ -29,7 +29,7 @@ func TestNoticesEmittedWhileBindingAreDeliveredOnce(t *testing.T) {
 	for range emitters {
 		emitting.Go(func() {
 			<-start
-			notices.notice(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
+			notices.Announce(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
 		})
 	}
 	close(start)
@@ -45,7 +45,7 @@ func TestNoticesHeldBeforeBindReplayInEmissionOrder(t *testing.T) {
 	codes := []contracts.Code{contracts.CodeAccountFallback, contracts.CodeConnectorReconnect, contracts.CodeSessionPRMerged}
 	notices := &sessionNotices{}
 	for _, code := range codes {
-		notices.notice(testSession, contracts.Notice{Code: code})
+		notices.Announce(testSession, contracts.Notice{Code: code})
 	}
 
 	recorder := &socketRecorder{}
@@ -75,7 +75,7 @@ func TestNoticesHeldBeyondTheLimitAreCountedAndReportedOnceAtBind(t *testing.T) 
 
 	notices := &sessionNotices{}
 	for range pendingNoticeLimit + extra {
-		notices.notice(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
+		notices.Announce(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
 	}
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)

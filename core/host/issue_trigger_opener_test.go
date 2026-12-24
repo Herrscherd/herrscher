@@ -9,17 +9,18 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 )
 
 func issueTriggerForges(t *testing.T, agents map[string]connectors.Access) *connectorHost {
 	t.Helper()
 	registerOnlyForgePlugin(t, testForgePlugin(nil))
-	catalog := connectors.Open(t.TempDir(), testForgeKind)
+	catalog := connectors.Open(t.TempDir(), sessionforgetest.ForgeKind)
 	instance := connectors.Instance{Name: "forge", Kind: connectorstest.KindKeyed, Folders: []string{"herrscherd/herrscher"}, Agents: agents}
 	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": "gh-forge"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	fake := connectorstest.New(t, testForgeKind)
+	fake := connectorstest.New(t, sessionforgetest.ForgeKind)
 	fake.UseKeyedHost("forge.example.test")
 	return hostOfService(connectors.NewService(catalog, fake.Connector()))
 }

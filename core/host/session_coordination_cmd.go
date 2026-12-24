@@ -189,7 +189,7 @@ func sessionDelegateLeaf(name func(string) contracts.Name, deps coordinationVerb
 			}))
 			return deps.text(from, clitext.CoordinationRouted, map[string]any{clitext.ParamAgent: agent, clitext.ParamSession: target}), nil
 		}))
-	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(authz.SessionResource).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false).
@@ -213,7 +213,7 @@ func sessionFanoutLeaf(name func(string) contracts.Name, deps coordinationVerbDe
 			}
 			return deps.report(from, deps.text(from, clitext.CoordinationLaunched, map[string]any{"Count": len(spawned), "Workers": strings.Join(spawned, ", ")})), nil
 		}))
-	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(authz.SessionResource).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false)
 }
@@ -230,7 +230,7 @@ func sessionRouteLeaf(name func(string) contracts.Name, deps coordinationVerbDep
 			}
 			return deps.report(from, deps.text(from, clitext.CoordinationRouted, map[string]any{clitext.ParamAgent: agent, clitext.ParamSession: session})), nil
 		}))
-	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(authz.SessionResource).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
 		ValueParam(paramRole, clitext.CmdParamSessionCoordRole, false)
 }
@@ -248,7 +248,7 @@ func sessionSealLeaf(name func(string) contracts.Name, deps coordinationVerbDeps
 			}
 			return deps.report(from, deps.text(from, clitext.CoordinationSealed, map[string]any{"Node": expected})), nil
 		}))
-	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(authz.SessionResource).
 		Param(paramExpect, clitext.CmdParamSessionCoordExpected, true)
 }
 
@@ -268,7 +268,7 @@ func sessionMergeLeaf(name func(string) contracts.Name, deps coordinationVerbDep
 			}
 			return deps.report(from, deps.text(from, clitext.CoordinationMerged, map[string]any{"Lead": lead})), nil
 		}))
-	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(authz.SessionResource).
 		Param(paramWorker, clitext.CmdParamSessionCoordWorker, true)
 }
 
@@ -290,7 +290,7 @@ func sessionDoneLeaf(name func(string) contracts.Name, deps coordinationVerbDeps
 			}))
 			return delivered, nil
 		}))
-	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(authz.SessionResource).
 		Param(paramSummary, clitext.CmdParamSessionCoordSummary, true)
 }
 
@@ -307,7 +307,7 @@ func sessionRelayLeaf(name func(string) contracts.Name, deps coordinationVerbDep
 			}
 			return deps.text(from, clitext.CoordinationRouted, map[string]any{clitext.ParamAgent: agent, clitext.ParamSession: session}), nil
 		}))
-	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
+	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(authz.SessionResource).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true)
 }

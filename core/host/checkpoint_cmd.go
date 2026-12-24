@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -137,7 +138,7 @@ func rewindVerb(name func(string) contracts.Name, messages *clitext.Messages, la
 		ctx, cancel := context.WithTimeout(ctx, sessionGitLimit)
 		defer cancel()
 		return cli.Data(rewindSession(ctx, messages, lang(), sessionStore, sessions, models, input))
-	}).Bound(sessionGitLimit).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true)
+	}).Bound(sessionGitLimit).Access(authz.SessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramWhat, clitext.CmdParamSessionRewindWhat, true)
 }
 
 func rewindSession(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sessionStore *state.State, sessions *sessionTable, models *modelcatalog.Discovery, input contracts.Input) (string, error) {
@@ -216,7 +217,7 @@ func undoVerb(name func(string) contracts.Name, messages *clitext.Messages, lang
 			return contracts.Result{}, err
 		}
 		return contracts.DataResult(messages.For(namedSessionLanguage(sessionStore, sess.Name, lang())).Text(clitext.HostCheckpointUndone, clitext.Params{clitext.ParamName: sess.Name})), nil
-	}).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
+	}).Access(authz.SessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 func forkVerb(name func(string) contracts.Name) contracts.LeafNode {
@@ -228,7 +229,7 @@ func forkVerb(name func(string) contracts.Name) contracts.LeafNode {
 		ctx, cancel := context.WithTimeout(ctx, sessionSpawnLimit)
 		defer cancel()
 		return fork(ctx, input)
-	}).Bound(sessionSpawnLimit).Reconciled(false).Access(sessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionForkName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramForkAs, clitext.CmdParamSessionForkAs, false)
+	}).Bound(sessionSpawnLimit).Reconciled(false).Access(authz.SessionResource).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionForkName, true).ValueParam(paramTo, clitext.CmdParamSessionRewindTo, true).ValueParam(paramForkAs, clitext.CmdParamSessionForkAs, false)
 }
 
 type forkHost interface {

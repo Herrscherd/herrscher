@@ -199,7 +199,7 @@ type supervisorRestarter interface {
 func sessionMoveVerb(name func(string) contracts.Name, deps moveDeps) contracts.LeafNode {
 	return contracts.Leaf(name(verbMove), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(deps.run(ctx, input))
-	}).Bound(moveWaitLimit+moveRunLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionMoveName, true).Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false)
+	}).Bound(moveWaitLimit+moveRunLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionMoveName, true).Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false)
 }
 
 func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error) {

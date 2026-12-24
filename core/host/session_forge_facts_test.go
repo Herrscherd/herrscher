@@ -45,8 +45,8 @@ func assertForgeLeafFacts(t *testing.T, reg *cli.Registry, texts clitext.HostTex
 	if facts.Daemon != contracts.DaemonIfRunning {
 		t.Fatalf("%v runs with daemon %v, want the daemon if it runs", words, facts.Daemon)
 	}
-	if facts.Bound != sessionPRForgeLimit {
-		t.Fatalf("%v is bounded by %v, want %v", words, facts.Bound, sessionPRForgeLimit)
+	if facts.Bound != forgeLimit {
+		t.Fatalf("%v is bounded by %v, want %v", words, facts.Bound, forgeLimit)
 	}
 	if !facts.Announced {
 		t.Fatalf("%v is not announced, want announced by default", words)

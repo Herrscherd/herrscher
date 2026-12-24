@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -55,7 +56,7 @@ func TestSessionGitRefusesAnInferredBaseWhenOriginHeadIsStale(t *testing.T) {
 func TestSessionChangesRefusesAnInferredBaseWhenOriginHeadIsStale(t *testing.T) {
 	dir := changesFixtureRepo(t)
 	markOriginHeadStale(t, dir)
-	st := prState(t, dir, "")
+	st := sessionforgetest.State(t, dir, "")
 
 	_, err := runChanges(t, changesRegistry(t, st), "--name=alpha", "--json")
 	assertBaseStaleRefusal(t, err, "alpha")

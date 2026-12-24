@@ -55,7 +55,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 	want := map[string]time.Duration{
 		"session shell":    approval.MaxWait + shellTimeout,
 		"session move":     moveWaitLimit + moveRunLimit,
-		"session pr open":  sessionPRForgeLimit,
+		"session pr open":  forgeLimit,
 		"host check":       hostCheckLimit,
 		"whoami":           contracts.DefaultBound,
 		"approve ask":      hookDeskBound(),

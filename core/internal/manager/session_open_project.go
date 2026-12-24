@@ -29,7 +29,7 @@ type openProjectRequest struct {
 func (h *Handler) SessionOpenProjectLeaf() (contracts.LeafNode, error) {
 	var failures []error
 	leaf := contracts.Leaf(cli.TreeName("open-project", &failures), contracts.EffectWrite, h.sessionOpenProjectRun).
-		Bound(CloneTimeout+supervisorGrace).Role(contracts.RoleOperator).Access(contracts.Resource("session")).
+		Bound(CloneTimeout+supervisorGrace).Role(contracts.RoleOperator).Access(authz.SessionResource).
 		Sessions(contracts.SessionOwn).Stewards(contracts.SessionOwn).Unnamed(true).SessionParam(nameParam).
 		Param(nameParam, clitext.CmdParamSessionOpenProjectName, true).
 		Param(projectParam, clitext.CmdParamSessionSetProjectProject, true).

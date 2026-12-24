@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -422,7 +423,7 @@ func (failingForge) Repositories(context.Context, contracts.PageRequest) (contra
 
 func testForgePlugin(fake contracts.Forge) contracts.Plugin {
 	return contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: testForgeKind, Category: contracts.CategoryForge},
+		Manifest: contracts.Manifest{Kind: sessionforgetest.ForgeKind, Category: contracts.CategoryForge},
 		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
 			return fake, nil
 		},
@@ -516,12 +517,12 @@ func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 
 func testConnectorHost(t *testing.T, name, secret string) *connectorHost {
 	t.Helper()
-	catalog := connectors.Open(t.TempDir(), testForgeKind)
+	catalog := connectors.Open(t.TempDir(), sessionforgetest.ForgeKind)
 	instance := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}
 	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": secret}, "secret"); err != nil {
 		t.Fatalf("Add(%s): %v", name, err)
 	}
-	fake := connectorstest.New(t, testForgeKind)
+	fake := connectorstest.New(t, sessionforgetest.ForgeKind)
 	fake.UseKeyedHost("forge.example.test")
 	return hostOfService(connectors.NewService(catalog, fake.Connector()))
 }

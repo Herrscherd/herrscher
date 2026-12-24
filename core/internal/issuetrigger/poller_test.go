@@ -1,4 +1,4 @@
-package issuetrigger
+package issuetrigger_test
 
 import (
 	"bytes"
@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,7 +16,10 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -176,12 +180,13 @@ type harness struct {
 	creator    *recordingCreator
 	seeded     []string
 	clock      time.Time
-	target     Target
-	poller     *Poller
+	target     issuetrigger.Target
+	poller     *issuetrigger.Poller
 	store      *state.State
 	refuses    int
 	delivered  []string
-	notified   []string
+	announced  []contracts.Notice
+	logs       bytes.Buffer
 	breakSaves bool
 	duringSeed func()
 	seedMu     sync.Mutex
@@ -203,11 +208,11 @@ func newHarness(t *testing.T, conditional bool) *harness {
 		forge:   &fakeForge{mentions: make(map[int]string), conditional: conditional},
 		creator: &recordingCreator{},
 		clock:   epoch(),
-		target: Target{
+		target: issuetrigger.Target{
 			Repo:    repo,
 			Agent:   "builder",
 			Period:  time.Minute,
-			Filters: []Filter{LabelFilter("ready"), MentionFilter(alice)},
+			Filters: []issuetrigger.Filter{issuetrigger.LabelFilter("ready"), issuetrigger.MentionFilter(alice)},
 		},
 	}
 	h.store = state.NewState(h.path)
@@ -216,16 +221,16 @@ func newHarness(t *testing.T, conditional bool) *harness {
 	return h
 }
 
-func (h *harness) newPoller(store *state.State) *Poller {
+func (h *harness) newPoller(store *state.State) *issuetrigger.Poller {
 	var forgeClient contracts.Forge = h.forge
 	if h.forge.conditional {
 		forgeClient = &conditionalForge{h.forge}
 	}
-	open := func(context.Context, Target) (contracts.Forge, error) { return forgeClient, nil }
+	open := func(context.Context, issuetrigger.Target) (contracts.Forge, error) { return forgeClient, nil }
 	seed := func(session, task string) bool {
 		h.seedMu.Lock()
 		defer h.seedMu.Unlock()
-		h.seeded = append(h.seeded, session+"|"+task)
+		h.seeded = append(h.seeded, session+"|"+workIn(task))
 		if h.duringSeed != nil {
 			h.duringSeed()
 		}
@@ -241,17 +246,31 @@ func (h *harness) newPoller(store *state.State) *Poller {
 			h.refuses--
 			return false
 		}
-		h.delivered = append(h.delivered, session+"|"+task)
+		h.delivered = append(h.delivered, session+"|"+workIn(task))
 		return true
 	}
-	task := func(_ contracts.ForgeRepoRef, issue contracts.Issue) string {
-		return "work on #" + strconv.Itoa(issue.Ref.Number())
-	}
-	poller := NewPoller(store, open, h.creator, seed, task, func() time.Time { return h.clock })
-	poller.SetNotifier(func(repo string, number, failures int) {
-		h.notified = append(h.notified, repo+"#"+strconv.Itoa(number)+"x"+strconv.Itoa(failures))
+	return issuetrigger.NewPoller(issuetrigger.Needs{
+		Store:    store,
+		Open:     open,
+		Sessions: h.creator,
+		Seed:     seed,
+		Messages: clitext.NewMessages(),
+		Language: func() i18n.Language { return i18n.English },
+		Now:      func() time.Time { return h.clock },
+		Announce: func(notice contracts.Notice) { h.announced = append(h.announced, notice) },
+		Log:      slog.New(slog.NewTextHandler(&h.logs, nil)),
+		Targets:  []issuetrigger.Target{h.target},
 	})
-	return poller
+}
+
+var issueNumber = regexp.MustCompile(`issue (#\d+)`)
+
+func workIn(task string) string {
+	found := issueNumber.FindStringSubmatch(task)
+	if found == nil {
+		return task
+	}
+	return "work on " + found[1]
 }
 
 func (h *harness) issue(number int, updated time.Duration, association contracts.AuthorAssociation, labels ...string) contracts.Issue {
@@ -275,7 +294,7 @@ func (h *harness) issue(number int, updated time.Duration, association contracts
 
 func (h *harness) poll(t *testing.T) error {
 	t.Helper()
-	return h.poller.Poll(context.Background(), h.target)
+	return h.poller.Read(context.Background(), h.target)
 }
 
 func (h *harness) start() {
@@ -399,11 +418,11 @@ func TestConcurrentTicksOpenOneSession(t *testing.T) {
 	h.clock = epoch().Add(2 * time.Minute)
 	other := h.newPoller(h.store)
 	var wg sync.WaitGroup
-	for _, poller := range []*Poller{h.poller, other} {
+	for _, poller := range []*issuetrigger.Poller{h.poller, other} {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := poller.Poll(context.Background(), h.target); err != nil {
+			if err := poller.Read(context.Background(), h.target); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -511,11 +530,11 @@ func TestAnEvictedIssueReopensOnlyAfterItsSessionIsRemoved(t *testing.T) {
 	}
 	repo := h.target.Repo.String()
 	for number := 100; number < 400; number++ {
-		if _, err := h.store.ClaimIssue(repo, number, SessionName(h.target.Repo, number)); err != nil {
+		if _, err := h.store.ClaimIssue(repo, number, issuetrigger.SessionName(h.target.Repo, number)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := h.store.RemoveSession(SessionName(h.target.Repo, 1)); err != nil {
+	if _, err := h.store.RemoveSession(issuetrigger.SessionName(h.target.Repo, 1)); err != nil {
 		t.Fatal(err)
 	}
 	h.forge.touch(1, 5*time.Minute)
@@ -538,7 +557,7 @@ func TestAnEvictedIssueUpdatedAgainDoesNotReopen(t *testing.T) {
 	}
 	repo := h.target.Repo.String()
 	for number := 100; number < 400; number++ {
-		if _, err := h.store.ClaimIssue(repo, number, SessionName(h.target.Repo, number)); err != nil {
+		if _, err := h.store.ClaimIssue(repo, number, issuetrigger.SessionName(h.target.Repo, number)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -557,8 +576,8 @@ func TestSessionNameFitsTheSessionNameRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := SessionName(repo, 123456)
-	if len(name) > maxSessionName {
+	name := issuetrigger.SessionName(repo, 123456)
+	if len(name) > issuetrigger.MaxSessionName {
 		t.Fatalf("name %q is %d characters", name, len(name))
 	}
 	if name[len(name)-7:] != "-123456" {
@@ -624,21 +643,25 @@ func TestARepeatedlyRefusedTaskStopsOpeningSessionsAndNotifiesOnce(t *testing.T)
 			t.Fatal(err)
 		}
 	}
-	if h.creator.count() != maxSeedFailures {
-		t.Fatalf("sessions opened = %d, want exactly %d: a permanently refused task must not be recreated on every tick", h.creator.count(), maxSeedFailures)
+	if h.creator.count() != issuetrigger.MaxSeedFailures {
+		t.Fatalf("sessions opened = %d, want exactly %d: a permanently refused task must not be recreated on every tick", h.creator.count(), issuetrigger.MaxSeedFailures)
 	}
-	if len(h.creator.closed) != maxSeedFailures {
+	if len(h.creator.closed) != issuetrigger.MaxSeedFailures {
 		t.Fatalf("sessions closed = %d, want each refused session closed once", len(h.creator.closed))
 	}
-	if len(h.notified) != 1 || h.notified[0] != "github.com/Herrscherd/herrscher#19x3" {
-		t.Fatalf("operator notified %v, want the issue once after %d refusals", h.notified, maxSeedFailures)
+	if len(h.announced) != 1 {
+		t.Fatalf("operator notified %v, want the issue once after %d refusals", h.announced, issuetrigger.MaxSeedFailures)
+	}
+	issue, refusals := h.announced[0].Args[0].Value(), h.announced[0].Args[1].Value()
+	if issue != "github.com/Herrscherd/herrscher#19" || refusals != issuetrigger.MaxSeedFailures {
+		t.Fatalf("operator notified of %v refused %v times, want issue 19 refused %d times", issue, refusals, issuetrigger.MaxSeedFailures)
 	}
 }
 
 func TestASessionThatAlreadyBearsTheIssueNameIsNeverClosed(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
-	if err := h.store.AddSessionInSlot(state.Session{Name: SessionName(h.target.Repo, 20)}, nil); err != nil {
+	if err := h.store.AddSessionInSlot(state.Session{Name: issuetrigger.SessionName(h.target.Repo, 20)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.forge.add(h.issue(20, time.Minute, contracts.AssociationMember, "ready"))
@@ -691,7 +714,7 @@ func TestASessionOfAnotherContextBearingTheIssueNameReceivesNoTask(t *testing.T)
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.store.AddSessionInSlot(state.Session{Name: SessionName(h.target.Repo, 25)}, nil); err != nil {
+	if err := h.store.AddSessionInSlot(state.Session{Name: issuetrigger.SessionName(h.target.Repo, 25)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.clock = epoch().Add(4 * time.Minute)
@@ -723,8 +746,8 @@ func TestAFailedRecreateKeepsTheRefusalCountAndStopsAtTheBound(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if h.creator.count() != maxSeedFailures {
-		t.Fatalf("sessions opened = %d, want exactly %d: a failed recreate must not reset the refusals", h.creator.count(), maxSeedFailures)
+	if h.creator.count() != issuetrigger.MaxSeedFailures {
+		t.Fatalf("sessions opened = %d, want exactly %d: a failed recreate must not reset the refusals", h.creator.count(), issuetrigger.MaxSeedFailures)
 	}
 }
 
@@ -755,10 +778,10 @@ func TestSettledIssuesDoNotUseUpTheListingLimit(t *testing.T) {
 	h.start()
 	repo := h.target.Repo.String()
 	for _, number := range []int{28, 29, 30} {
-		if _, err := h.store.ClaimIssue(repo, number, SessionName(h.target.Repo, number)); err != nil {
+		if _, err := h.store.ClaimIssue(repo, number, issuetrigger.SessionName(h.target.Repo, number)); err != nil {
 			t.Fatal(err)
 		}
-		for range maxSeedFailures {
+		for range issuetrigger.MaxSeedFailures {
 			if _, err := h.store.FailIssueSeed(repo, number); err != nil {
 				t.Fatal(err)
 			}
@@ -804,8 +827,8 @@ func TestARefusedIssueListedTwiceStaysWithinTheBound(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if h.creator.count() != maxSeedFailures {
-		t.Fatalf("sessions opened = %d, want exactly %d: a duplicate listing must not add refusals", h.creator.count(), maxSeedFailures)
+	if h.creator.count() != issuetrigger.MaxSeedFailures {
+		t.Fatalf("sessions opened = %d, want exactly %d: a duplicate listing must not add refusals", h.creator.count(), issuetrigger.MaxSeedFailures)
 	}
 }
 
@@ -882,12 +905,10 @@ func TestARestartDoesNotHandTheTaskToASameNamedSessionOfAnotherContext(t *testin
 }
 
 func TestAnEntryWithoutIdentityIsNeitherDeliveredNorBoundNorReopened(t *testing.T) {
-	var logs bytes.Buffer
 	h := newHarness(t, false)
 	h.start()
-	h.poller.SetLogger(slog.New(slog.NewTextHandler(&logs, nil)))
 	repo := h.target.Repo.String()
-	name := SessionName(h.target.Repo, 55)
+	name := issuetrigger.SessionName(h.target.Repo, 55)
 	if _, err := h.store.ClaimIssue(repo, 55, name); err != nil {
 		t.Fatal(err)
 	}
@@ -912,8 +933,8 @@ func TestAnEntryWithoutIdentityIsNeitherDeliveredNorBoundNorReopened(t *testing.
 	if got := restored.IssueTriggerRepo(repo).Taken[0].Incarnation; got != "" {
 		t.Fatalf("persisted identity = %q, want none: the entry must not be bound", got)
 	}
-	if !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), "no recorded identity") {
-		t.Fatalf("log = %q, want a warning that the entry has no recorded identity", logs.String())
+	if !strings.Contains(h.logs.String(), "level=WARN") || !strings.Contains(h.logs.String(), "no recorded identity") {
+		t.Fatalf("log = %q, want a warning that the entry has no recorded identity", h.logs.String())
 	}
 }
 
@@ -923,7 +944,7 @@ func TestAnOfferAndAPollOnTheSameIssueDeliverOnce(t *testing.T) {
 	issue := h.issue(56, time.Minute, contracts.AssociationMember, "ready")
 	h.forge.add(issue)
 	h.clock = epoch().Add(2 * time.Minute)
-	open, err := h.poller.Offer(h.target, issue, nil)
+	open, err := h.poller.Offer(h.target.Repo, issue, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -951,7 +972,7 @@ func TestAPollDuringTheDeliveryOfAnOfferDoesNotDeliverAgain(t *testing.T) {
 	issue := h.issue(57, time.Minute, contracts.AssociationMember, "ready")
 	h.forge.add(issue)
 	h.clock = epoch().Add(2 * time.Minute)
-	open, err := h.poller.Offer(h.target, issue, nil)
+	open, err := h.poller.Offer(h.target.Repo, issue, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -978,7 +999,7 @@ func TestIdentityLessNamedEntriesDoNotUseUpTheBudget(t *testing.T) {
 	h.start()
 	repo := h.target.Repo.String()
 	for _, number := range []int{60, 61, 62} {
-		name := SessionName(h.target.Repo, number)
+		name := issuetrigger.SessionName(h.target.Repo, number)
 		if _, err := h.store.ClaimIssue(repo, number, name); err != nil {
 			t.Fatal(err)
 		}
@@ -992,7 +1013,7 @@ func TestIdentityLessNamedEntriesDoNotUseUpTheBudget(t *testing.T) {
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
 	}
-	if len(h.delivered) != 1 || h.delivered[0] != SessionName(h.target.Repo, 64)+"|work on #64" {
+	if len(h.delivered) != 1 || h.delivered[0] != issuetrigger.SessionName(h.target.Repo, 64)+"|work on #64" {
 		t.Fatalf("delivered %v: the identity-less entries took the budget, issue 64 was not opened", h.delivered)
 	}
 }
@@ -1002,7 +1023,7 @@ func TestMismatchedIdentitiesDoNotUseUpTheBudget(t *testing.T) {
 	h.start()
 	repo := h.target.Repo.String()
 	for _, number := range []int{70, 71, 72} {
-		name := SessionName(h.target.Repo, number)
+		name := issuetrigger.SessionName(h.target.Repo, number)
 		if _, err := h.store.ClaimIssue(repo, number, name); err != nil {
 			t.Fatal(err)
 		}
@@ -1019,7 +1040,7 @@ func TestMismatchedIdentitiesDoNotUseUpTheBudget(t *testing.T) {
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
 	}
-	if len(h.delivered) != 1 || h.delivered[0] != SessionName(h.target.Repo, 74)+"|work on #74" {
+	if len(h.delivered) != 1 || h.delivered[0] != issuetrigger.SessionName(h.target.Repo, 74)+"|work on #74" {
 		t.Fatalf("delivered %v: the mismatched entries took the budget, issue 74 was not opened once", h.delivered)
 	}
 }
@@ -1030,7 +1051,7 @@ func TestAFailedOfferReleasesItsMarkAndTheNextPollRetriesIt(t *testing.T) {
 	issue := h.issue(81, time.Minute, contracts.AssociationMember, "ready")
 	h.forge.add(issue)
 	h.clock = epoch().Add(2 * time.Minute)
-	open, err := h.poller.Offer(h.target, issue, nil)
+	open, err := h.poller.Offer(h.target.Repo, issue, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1038,10 +1059,7 @@ func TestAFailedOfferReleasesItsMarkAndTheNextPollRetriesIt(t *testing.T) {
 	if err := open(context.Background()); !errors.Is(err, errCreate) {
 		t.Fatalf("open error = %v, want the create error", err)
 	}
-	h.poller.mu.Lock()
-	marks := len(h.poller.offering)
-	h.poller.mu.Unlock()
-	if marks != 0 {
+	if marks := h.poller.OffersUnderWay(); marks != 0 {
 		t.Fatalf("offering marks = %d after a failed open, want none", marks)
 	}
 	h.clock = epoch().Add(4 * time.Minute)
@@ -1061,10 +1079,7 @@ func TestAPollHoldsTheLockWhileItDecidesAndDelivers(t *testing.T) {
 	lockFree := false
 	h.duringSeed = func() {
 		h.duringSeed = nil
-		if h.poller.mu.TryLock() {
-			h.poller.mu.Unlock()
-			lockFree = true
-		}
+		lockFree = !h.poller.Deciding()
 	}
 	if err := h.poll(t); err != nil {
 		t.Fatal(err)
@@ -1084,7 +1099,7 @@ func TestAnOfferInFlightDuringAPollIsRetriedWhenItFails(t *testing.T) {
 	h.forge.add(issue)
 	h.forge.add(h.issue(92, 90*time.Second, contracts.AssociationMember, "ready"))
 	h.clock = epoch().Add(2 * time.Minute)
-	open, err := h.poller.Offer(h.target, issue, nil)
+	open, err := h.poller.Offer(h.target.Repo, issue, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1111,7 +1126,7 @@ func TestAnOfferStoppedByShutdownReleasesItsMarkAndIsReadAgain(t *testing.T) {
 	issue := h.issue(93, time.Minute, contracts.AssociationMember, "ready")
 	h.forge.add(issue)
 	h.clock = epoch().Add(2 * time.Minute)
-	open, err := h.poller.Offer(h.target, issue, nil)
+	open, err := h.poller.Offer(h.target.Repo, issue, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1124,8 +1139,8 @@ func TestAnOfferStoppedByShutdownReleasesItsMarkAndIsReadAgain(t *testing.T) {
 	if err := open(shutdown); err == nil {
 		t.Fatal("open should fail once the shutdown context is cancelled")
 	}
-	if len(h.poller.offering) != 0 {
-		t.Fatalf("the offer mark survived the shutdown: %v", h.poller.offering)
+	if marks := h.poller.OffersUnderWay(); marks != 0 {
+		t.Fatalf("offering marks = %d after the shutdown, want none", marks)
 	}
 	h.assertWatchBefore(issue)
 	if err := h.poll(t); err != nil {

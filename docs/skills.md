@@ -430,7 +430,8 @@ decided once, by accepting it or refusing it.
   repeat the current content is refused too.
 - A skill holds at most 20 open proposals, and an author at most 5 open proposals on it.
 - A skill keeps the 20 proposals decided last. Deciding a proposal removes the ones decided earlier
-  beyond that count. A proposal number is never reused, so a removed number reads as unknown
+  beyond that count, in the order the decisions were made. The proposal with the highest number is
+  kept as well, even when it was decided long ago. A proposal number is never reused, so a removed number reads as unknown
   (`no proposal <id> on <name>`), exactly like a number never given.
 - A note or a reason holds at most 2 KiB. A longer one is refused by every write that takes a note:
   `create`, `edit`, `revert`, `propose` and `refuse`.

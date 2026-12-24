@@ -1,11 +1,16 @@
 package skilllibrary
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
+	"path"
 	"slices"
+	"strconv"
+	"strings"
 )
 
 // MaxNoteBytes bounds a note, a version note or a refusal reason; MaxDecidedProposals bounds the decided proposals kept per skill.
@@ -40,6 +45,20 @@ func (e *PartialAcceptanceError) Unwrap() error {
 	return e.Err
 }
 
+const retiredPrefix = ".retired-"
+
+func nextDecision(root *os.Root, name string) (int, error) {
+	ids, err := proposalIDs(root, name)
+	if err != nil {
+		return 0, err
+	}
+	decided := decidedProposals(root, name, ids)
+	if len(decided) == 0 {
+		return 1, nil
+	}
+	return decided[len(decided)-1].Decision + 1, nil
+}
+
 func retireDecided(root *os.Root, name string) {
 	ids, err := proposalIDs(root, name)
 	if err != nil {
@@ -47,8 +66,26 @@ func retireDecided(root *os.Root, name string) {
 		return
 	}
 	for _, proposalID := range retiredIDs(decidedProposals(root, name, ids), slices.Max(ids)) {
-		if err := root.RemoveAll(proposalPath(name, proposalID)); err != nil {
+		hidden := path.Join(proposalsOf(name), retiredPrefix+strconv.Itoa(proposalID))
+		if err := root.Rename(proposalPath(name, proposalID), hidden); err != nil {
 			slog.Warn("skill proposals: retirement failed", "skill", name, "proposal", proposalID, "err", err)
+		}
+	}
+	sweepRetired(root, name)
+}
+
+func sweepRetired(root *os.Root, name string) {
+	entries, err := fs.ReadDir(root.FS(), proposalsOf(name))
+	if err != nil {
+		slog.Warn("skill proposals: retired proposals not removed", "skill", name, "err", err)
+		return
+	}
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), retiredPrefix) {
+			continue
+		}
+		if err := root.RemoveAll(path.Join(proposalsOf(name), entry.Name())); err != nil {
+			slog.Warn("skill proposals: retired proposal not removed", "skill", name, "entry", entry.Name(), "err", err)
 		}
 	}
 }
@@ -62,7 +99,7 @@ func decidedProposals(root *os.Root, name string, ids []int) []Proposal {
 		}
 	}
 	slices.SortStableFunc(decided, func(first, second Proposal) int {
-		return first.DecidedAt.Compare(second.DecidedAt)
+		return cmp.Compare(first.Decision, second.Decision)
 	})
 	return decided
 }

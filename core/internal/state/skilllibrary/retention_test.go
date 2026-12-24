@@ -81,27 +81,107 @@ func TestTheHighestNumberIsNeverRetired(t *testing.T) {
 	}
 }
 
-func TestAFailedRetirementDoesNotFailTheDecision(t *testing.T) {
+func TestTheProposalJustDecidedIsKeptWhateverTheClockSays(t *testing.T) {
+	for name, step := range map[string]time.Duration{"backwards": -time.Hour, "stopped": 0} {
+		t.Run(name, func(t *testing.T) {
+			acceptTheOldestAfterNewerRefusals(t, step)
+		})
+	}
+}
+
+func acceptTheOldestAfterNewerRefusals(t *testing.T, step time.Duration) {
+	t.Helper()
+	clock := time.Date(2030, time.January, 1, 0, 0, 0, 0, time.UTC)
+	lib := Open(t.TempDir(), func() time.Time {
+		clock = clock.Add(step)
+		return clock
+	})
+	by := mustAuthor(t)
+	if _, _, err := lib.Create(t.Context(), personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
+		t.Fatal(err)
+	}
+	old := proposeText(t, lib, by, OriginAgent, "old")
+	for i := range MaxDecidedProposals {
+		refuseText(t, lib, by, fmt.Sprintf("newer%d", i))
+	}
+	skill, _, err := lib.Accept(t.Context(), "demo", old.ID, 0, by, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, err := lib.Proposal("demo", old.ID)
+	if err != nil {
+		t.Fatalf("the proposal version %d cites was retired at once: %v", skill.Current().Number, err)
+	}
+	if kept.Version != skill.Current().Number {
+		t.Fatalf("version = %d, want %d", kept.Version, skill.Current().Number)
+	}
+	if _, err := lib.Proposal("demo", old.ID+1); !errors.Is(err, ErrUnknownProposal) {
+		t.Fatalf("the proposal decided first = %v, want ErrUnknownProposal", err)
+	}
+}
+
+func TestAListingDuringRetirementsReportsNothingUnreadable(t *testing.T) {
+	lib, _, by := seededProposalLibrary(t)
+	stop := make(chan struct{})
+	faults := make(chan error, 1)
+	go func() {
+		defer close(faults)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			if _, err := lib.Proposals("demo"); err != nil {
+				faults <- err
+				return
+			}
+		}
+	}()
+	for i := range 3 * MaxDecidedProposals {
+		refuseText(t, lib, by, fmt.Sprintf("text%d", i))
+	}
+	close(stop)
+	if err := <-faults; err != nil {
+		t.Fatalf("a listing during retirements reported %v", err)
+	}
+}
+
+func TestAProposalDirectoryWithoutItsRecordStaysReported(t *testing.T) {
+	lib, dir, by := seededProposalLibrary(t)
+	prop := proposeText(t, lib, by, OriginAgent, "text")
+	if err := os.Remove(filepath.Join(dir, "demo", "proposals", "1", proposalRecordFile)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := lib.Proposals("demo")
+	var unreadable *UnreadableProposalError
+	if !errors.As(err, &unreadable) || unreadable.ID != prop.ID {
+		t.Fatalf("listing = %v, want proposal %d reported unreadable", err, prop.ID)
+	}
+}
+
+func TestAFailedRemovalDoesNotFailTheDecisionAndIsFinishedByTheNext(t *testing.T) {
 	lib, dir, by := seededProposalLibrary(t)
 	for i := range MaxDecidedProposals {
 		refuseText(t, lib, by, fmt.Sprintf("old%d", i))
 	}
-	stuck := filepath.Join(dir, "demo", "proposals", "1")
-	if err := os.Chmod(stuck, 0o500); err != nil {
+	proposals := filepath.Join(dir, "demo", "proposals")
+	if err := os.Chmod(filepath.Join(proposals, "1"), 0o500); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := os.Chmod(stuck, 0o700); err != nil {
-			t.Error(err)
-		}
-	})
-	late := proposeText(t, lib, by, OriginAgent, "late")
-	refused, err := lib.Refuse(t.Context(), "demo", late.ID, by, "late reason", nil)
-	if err != nil {
-		t.Fatalf("refuse with an unremovable old proposal: %v", err)
+	if late := refuseText(t, lib, by, "late"); late.Status != StatusRefused {
+		t.Fatalf("refuse left the proposal %q, want refused", late.Status)
 	}
-	if refused.Status != StatusRefused {
-		t.Fatalf("refuse left the proposal %q, want refused", refused.Status)
+	if _, err := lib.Proposals("demo"); err != nil {
+		t.Fatalf("listing after a failed removal: %v", err)
+	}
+	hidden := filepath.Join(proposals, retiredPrefix+"1")
+	if err := os.Chmod(hidden, 0o700); err != nil {
+		t.Fatalf("the retired proposal was not set aside: %v", err)
+	}
+	refuseText(t, lib, by, "next")
+	if _, err := os.Lstat(hidden); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the retired proposal = %v, want it removed by the next decision", err)
 	}
 }
 

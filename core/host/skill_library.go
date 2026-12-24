@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -21,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -59,10 +61,10 @@ func skillActorOf(ctx context.Context, store *state.State) authz.Actor {
 func skillWriterOf(ctx context.Context, messages *clitext.Messages, store *state.State) (authz.Actor, error) {
 	actor, err := actorOfPrincipal(store, authz.PrincipalFrom(ctx))
 	if err != nil {
-		return authz.Actor{}, messages.Failure(i18n.English, err, clitext.HostFaultSkillNoPerson, nil)
+		return authz.Actor{}, skillFailure(messages, err, clitext.HostFaultSkillNoPerson, nil)
 	}
 	if err := actor.RequireLinked(); err != nil {
-		return authz.Actor{}, messages.Failure(i18n.English, err, clitext.HostFaultSkillNoPerson, nil)
+		return authz.Actor{}, skillFailure(messages, err, clitext.HostFaultSkillNoPerson, nil)
 	}
 	return actor, nil
 }
@@ -82,11 +84,11 @@ func skillOwnerOf(messages *clitext.Messages, store *state.State, actor authz.Ac
 	if name, ok := strings.CutPrefix(text, skillOwnerOrgWord); ok {
 		return ownerOrInvalid(messages, skilllibrary.OwnerOrg, name)
 	}
-	return skilllibrary.Owner{}, messages.Failure(i18n.English, nil, clitext.HostFaultSkillOwnerBad, nil)
+	return skilllibrary.Owner{}, skillFailure(messages, nil, clitext.HostFaultSkillOwnerBad, nil)
 }
 
 func projectOwnerOf(messages *clitext.Messages, store *state.State, actor authz.Actor, name string) (skilllibrary.Owner, error) {
-	unknown := messages.Failure(i18n.English, nil, clitext.HostFaultSkillOwnerNone, clitext.Params{clitext.ParamName: name})
+	unknown := skillFailure(messages, nil, clitext.HostFaultSkillOwnerNone, clitext.Params{clitext.ParamName: name})
 	project, found := store.FindProject(name)
 	if !found {
 		return skilllibrary.Owner{}, unknown
@@ -119,18 +121,18 @@ func leaveOrgHoldingSkills(ctx context.Context, messages *clitext.Messages, stor
 
 func orgSkillsError(messages *clitext.Messages, local bool, org string, held skilllibrary.Holdings, cause error) error {
 	if held.Owned() || len(held.Unreadable()) == 0 {
-		return messages.Failure(i18n.English, cause, clitext.OrgOwnsSkills, clitext.Params{clitext.ParamName: org})
+		return skillFailure(messages, cause, clitext.OrgOwnsSkills, clitext.Params{clitext.ParamName: org})
 	}
 	if !local {
-		return messages.Failure(i18n.English, cause, clitext.OrgSkillUnreadableHidden, clitext.Params{clitext.ParamName: org})
+		return skillFailure(messages, cause, clitext.OrgSkillUnreadableHidden, clitext.Params{clitext.ParamName: org})
 	}
-	return messages.Failure(i18n.English, cause, clitext.OrgSkillUnreadable, clitext.Params{clitext.ParamName: org, clitext.ParamSkills: strings.Join(held.Unreadable(), ", ")})
+	return skillFailure(messages, cause, clitext.OrgSkillUnreadable, clitext.Params{clitext.ParamName: org, clitext.ParamSkills: strings.Join(held.Unreadable(), ", ")})
 }
 
 func ownerOrInvalid(messages *clitext.Messages, kind skilllibrary.OwnerKind, id string) (skilllibrary.Owner, error) {
 	owner, err := skilllibrary.NewOwner(kind, id)
 	if err != nil {
-		return skilllibrary.Owner{}, messages.Failure(i18n.English, err, clitext.HostFaultSkillOwnerBad, nil)
+		return skilllibrary.Owner{}, skillFailure(messages, err, clitext.HostFaultSkillOwnerBad, nil)
 	}
 	return owner, nil
 }
@@ -209,22 +211,26 @@ func (bodyDir) Close() error { return nil }
 func skillContentOf(ctx context.Context, messages *clitext.Messages, actor authz.Actor, in contracts.Input) (fs.FS, func() error, error) {
 	body, from := in.Get(skillParamBody), in.Get(skillParamFrom)
 	if (body == "") == (from == "") {
-		return nil, nil, messages.Failure(i18n.English, nil, clitext.HostFaultSkillContent, nil)
+		return nil, nil, skillFailure(messages, nil, clitext.HostFaultSkillContent, nil)
 	}
 	if body != "" {
 		return bodyFS(body), func() error { return nil }, nil
 	}
 	if authz.PrincipalFrom(ctx).Session != "" {
-		return nil, nil, messages.Failure(i18n.English, nil, clitext.HostFaultSkillFromSession, nil)
+		return nil, nil, skillFailure(messages, nil, clitext.HostFaultSkillFromSession, nil)
 	}
 	if !actor.IsLocal() {
-		return nil, nil, messages.Failure(i18n.English, nil, clitext.HostFaultSkillFromLocal, nil)
+		return nil, nil, skillFailure(messages, nil, clitext.HostFaultSkillFromLocal, nil)
 	}
 	root, err := os.OpenRoot(from)
 	if err != nil {
-		return nil, nil, messages.Failure(i18n.English, err, clitext.HostFaultSkillFromRead, clitext.Params{clitext.ParamName: from})
+		return nil, nil, skillFailure(messages, err, clitext.HostFaultSkillFromRead, clitext.Params{clitext.ParamName: from})
 	}
 	return root.FS(), root.Close, nil
+}
+
+func skillFailure(messages *clitext.Messages, cause error, key clitext.Key, params clitext.Params) error {
+	return messages.Failure(i18n.English, cause, key, clitext.Printable(params))
 }
 
 func skillLibraryError(messages *clitext.Messages, local bool, name string, version int, err error) error {
@@ -238,39 +244,48 @@ func skillLibraryError(messages *clitext.Messages, local bool, name string, vers
 	case err == nil:
 		return nil
 	case errors.Is(err, skilllibrary.ErrUnknownSkill):
-		return messages.Failure(i18n.English, skilllibrary.ErrUnknownSkill, clitext.HostFaultSkillUnknown, clitext.Params{clitext.ParamName: name})
+		return skillFailure(messages, skilllibrary.ErrUnknownSkill, clitext.HostFaultSkillUnknown, clitext.Params{clitext.ParamName: name})
 	case errors.Is(err, skilllibrary.ErrSkillExists):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillExists, clitext.Params{clitext.ParamName: name})
+		return skillFailure(messages, err, clitext.HostFaultSkillExists, clitext.Params{clitext.ParamName: name})
 	case errors.Is(err, skilllibrary.ErrDenied):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillDenied, clitext.Params{clitext.ParamName: name})
+		return skillFailure(messages, err, clitext.HostFaultSkillDenied, clitext.Params{clitext.ParamName: name})
 	case errors.Is(err, skilllibrary.ErrReadOnly):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillReadOnly, clitext.Params{clitext.ParamName: name})
+		return skillFailure(messages, err, clitext.HostFaultSkillReadOnly, clitext.Params{clitext.ParamName: name})
 	case errors.Is(err, skilllibrary.ErrSameContent):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillUnchanged, clitext.Params{clitext.ParamName: name})
+		return skillFailure(messages, err, clitext.HostFaultSkillUnchanged, clitext.Params{clitext.ParamName: name})
 	case errors.As(err, &moved):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillMoved, clitext.Params{clitext.ParamName: name, clitext.ParamCurrent: moved.Current, clitext.ParamExpected: moved.Expected})
+		return skillFailure(messages, err, clitext.HostFaultSkillMoved, clitext.Params{clitext.ParamName: name, clitext.ParamCurrent: moved.Current, clitext.ParamExpected: moved.Expected})
 	case errors.Is(err, skilllibrary.ErrUnknownVersion):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillVersion, clitext.Params{clitext.ParamName: name, clitext.ParamVersion: version})
+		return skillFailure(messages, err, clitext.HostFaultSkillVersion, clitext.Params{clitext.ParamName: name, clitext.ParamVersion: version})
 	case errors.Is(err, skilllibrary.ErrInvalidName):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillNameInvalid, nil)
+		return skillFailure(messages, err, clitext.HostFaultSkillNameInvalid, nil)
 	case errors.Is(err, skilllibrary.ErrInvalidOwner):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillOwnerBad, nil)
+		return skillFailure(messages, err, clitext.HostFaultSkillOwnerBad, nil)
 	case errors.Is(err, skilllibrary.ErrNoteTooLong):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillNoteTooLong, clitext.Params{clitext.ParamLimit: skilllibrary.MaxNoteBytes})
+		return skillFailure(messages, err, clitext.HostFaultSkillNoteTooLong, clitext.Params{clitext.ParamLimit: skilllibrary.MaxNoteBytes})
 	case errors.As(err, &limit):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillLimit, nil)
+		return skillFailure(messages, err, clitext.HostFaultSkillLimit, nil)
 	case errors.Is(err, skills.ErrRefused), errors.Is(err, skilllibrary.ErrSymlink), errors.Is(err, skilllibrary.ErrNotRegular), errors.Is(err, skilllibrary.ErrNoSkillFile):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillRefused, clitext.Params{clitext.ParamName: name})
+		return skillFailure(messages, err, clitext.HostFaultSkillRefused, clitext.Params{clitext.ParamName: name})
 	case errors.As(err, &corrupt):
-		return messages.Failure(i18n.English, err, clitext.HostFaultSkillCorrupt, clitext.Params{clitext.ParamName: name})
+		return skillFailure(messages, err, clitext.HostFaultSkillCorrupt, clitext.Params{clitext.ParamName: name})
 	}
-	return err
+	return skillStorageError(messages, name, err)
+}
+
+func skillStorageError(messages *clitext.Messages, name string, err error) error {
+	var worded *localized.Error
+	if errors.As(err, &worded) {
+		return err
+	}
+	slog.Error("the skill library failed", "skill", name, "cause", err)
+	return skillFailure(messages, err, clitext.HostFaultSkillStorage, nil)
 }
 
 func parseSkillVersion(messages *clitext.Messages, raw string) (int, error) {
 	number, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || number < 1 {
-		return 0, messages.Failure(i18n.English, err, clitext.HostFaultSkillNumber, clitext.Params{clitext.ParamName: raw})
+		return 0, skillFailure(messages, err, clitext.HostFaultSkillNumber, clitext.Params{clitext.ParamName: raw})
 	}
 	return number, nil
 }
@@ -278,7 +293,7 @@ func parseSkillVersion(messages *clitext.Messages, raw string) (int, error) {
 func skillNameOf(messages *clitext.Messages, in contracts.Input) (string, error) {
 	name := cli.FirstOperand("", in.Rest)
 	if name == "" {
-		return "", messages.Failure(i18n.English, nil, clitext.HostFaultSkillNameMissing, nil)
+		return "", skillFailure(messages, nil, clitext.HostFaultSkillNameMissing, nil)
 	}
 	return name, nil
 }

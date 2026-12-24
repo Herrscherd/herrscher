@@ -145,12 +145,12 @@ func (v skillLibraryVerbs) visibleSkill(ctx context.Context, name string) (skill
 
 func (v skillLibraryVerbs) proposalIDOf(input contracts.Input) (int, error) {
 	if len(input.Rest) < 2 || strings.TrimSpace(input.Rest[1]) == "" {
-		return 0, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillProposalMissingID, nil)
+		return 0, skillFailure(v.messages, nil, clitext.HostFaultSkillProposalMissingID, nil)
 	}
 	raw := strings.TrimSpace(input.Rest[1])
 	proposalID, err := strconv.Atoi(raw)
 	if err != nil || proposalID < 1 {
-		return 0, v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalNumber, clitext.Params{clitext.ParamName: raw})
+		return 0, skillFailure(v.messages, err, clitext.HostFaultSkillProposalNumber, clitext.Params{clitext.ParamName: raw})
 	}
 	return proposalID, nil
 }
@@ -160,14 +160,14 @@ func (v skillLibraryVerbs) proposalFailure(ctx context.Context, name string, pro
 	var partial *skilllibrary.PartialAcceptanceError
 	switch {
 	case errors.Is(err, skilllibrary.ErrUnknownProposal):
-		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalUnknown, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID})
+		return skillFailure(v.messages, err, clitext.HostFaultSkillProposalUnknown, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID})
 	case errors.Is(err, skilllibrary.ErrProposalClosed):
-		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalClosed, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID})
+		return skillFailure(v.messages, err, clitext.HostFaultSkillProposalClosed, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID})
 	case errors.Is(err, skilllibrary.ErrTooManyProposals):
-		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalLimit, nil)
+		return skillFailure(v.messages, err, clitext.HostFaultSkillProposalLimit, nil)
 	case errors.As(err, &partial):
 		slog.Error("skill acceptance left the proposal open", "skill", name, "proposal", proposalID, "version", partial.Version, "cause", partial.Err)
-		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillAcceptedOpen, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID, clitext.ParamVersion: partial.Version})
+		return skillFailure(v.messages, err, clitext.HostFaultSkillAcceptedOpen, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID, clitext.ParamVersion: partial.Version})
 	}
 	return skillLibraryError(v.messages, local, name, 0, err)
 }
@@ -208,7 +208,10 @@ func (v skillLibraryVerbs) proposals(ctx context.Context, input contracts.Input)
 		}
 		listing = v.openProposalsOf(lib, skill.Name())
 	} else {
-		listing = v.proposalsOfVisibleSkills(ctx, lib)
+		var err error
+		if listing, err = v.proposalsOfVisibleSkills(ctx, lib); err != nil {
+			return contracts.Result{}, err
+		}
 	}
 	if !skillActorOf(ctx, v.store).IsLocal() {
 		logProposalFaults(listing.Unreadable)
@@ -220,13 +223,17 @@ func (v skillLibraryVerbs) proposals(ctx context.Context, input contracts.Input)
 	}), nil
 }
 
-func (v skillLibraryVerbs) proposalsOfVisibleSkills(ctx context.Context, lib *skilllibrary.Library) proposalListView {
+func (v skillLibraryVerbs) proposalsOfVisibleSkills(ctx context.Context, lib *skilllibrary.Library) (proposalListView, error) {
 	listing, listErr := lib.List()
+	unreadable := corruptSkillNames(listErr)
+	if listErr != nil && len(unreadable) == 0 {
+		return proposalListView{}, skillStorageError(v.messages, "", listErr)
+	}
 	if listErr != nil {
 		slog.Warn("skill proposals: the library listing is incomplete", "err", listErr)
 	}
 	var view proposalListView
-	for _, name := range corruptSkillNames(listErr) {
+	for _, name := range unreadable {
 		view.Unreadable = append(view.Unreadable, proposalFault{Name: name, Cause: listErr})
 	}
 	actor := skillActorOf(ctx, v.store)
@@ -241,7 +248,7 @@ func (v skillLibraryVerbs) proposalsOfVisibleSkills(ctx context.Context, lib *sk
 		}
 		view.merge(found)
 	}
-	return view
+	return view, nil
 }
 
 func (v skillLibraryVerbs) openProposalsOf(lib *skilllibrary.Library, name string) proposalListView {
@@ -356,7 +363,7 @@ func (v skillLibraryVerbs) proposal(ctx context.Context, input contracts.Input) 
 func (v skillLibraryVerbs) proposalFile(ctx context.Context, lib *skilllibrary.Library, name string, proposalID int, file string) (contracts.Result, error) {
 	view, err := proposalFileOf(lib, name, proposalID, file)
 	if errors.Is(err, errNoProposalFile) {
-		return contracts.Result{}, v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalFile, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID, clitext.ParamFile: file})
+		return contracts.Result{}, skillFailure(v.messages, err, clitext.HostFaultSkillProposalFile, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID, clitext.ParamFile: file})
 	}
 	if err != nil {
 		return contracts.Result{}, v.proposalFailure(ctx, name, proposalID, err)

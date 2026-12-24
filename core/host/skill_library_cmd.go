@@ -134,7 +134,7 @@ func (v skillLibraryVerbs) show(ctx context.Context, input contracts.Input) (con
 	defer func() { obs.LogCleanup(content.Close()) }()
 	view, err := v.skillViewOf(skill, content.FS())
 	if err != nil {
-		return contracts.Result{}, err
+		return contracts.Result{}, v.failure(ctx, name, 0, err)
 	}
 	lang := v.lang()
 	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
@@ -345,7 +345,7 @@ func (v skillLibraryVerbs) revert(ctx context.Context, input contracts.Input) (c
 	}
 	raw := input.Get(skillParamTo)
 	if strings.TrimSpace(raw) == "" {
-		return contracts.Result{}, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillToMissing, nil)
+		return contracts.Result{}, skillFailure(v.messages, nil, clitext.HostFaultSkillToMissing, nil)
 	}
 	target, err := parseSkillVersion(v.messages, raw)
 	if err != nil {

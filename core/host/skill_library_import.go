@@ -49,7 +49,7 @@ func (v skillLibraryVerbs) importSkill(ctx context.Context, input contracts.Inpu
 		return contracts.Result{}, err
 	}
 	if !actor.IsLocal() {
-		return contracts.Result{}, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillFromLocal, nil)
+		return contracts.Result{}, skillFailure(v.messages, nil, clitext.HostFaultSkillFromLocal, nil)
 	}
 	name := cli.FirstOperand("", input.Rest)
 	from := strings.TrimSpace(input.Get(skillParamFrom))
@@ -183,7 +183,7 @@ func (v skillLibraryVerbs) importNamed(ctx context.Context, actor authz.Actor, n
 	}
 	root, err := os.OpenRoot(candidate.Dir)
 	if err != nil {
-		return contracts.Result{}, v.messages.Failure(i18n.English, err, clitext.HostFaultSkillFromRead, clitext.Params{clitext.ParamName: candidate.Dir})
+		return contracts.Result{}, skillFailure(v.messages, err, clitext.HostFaultSkillFromRead, clitext.Params{clitext.ParamName: candidate.Dir})
 	}
 	result, err := v.createImported(ctx, actor, name, owner, root.FS(), input)
 	if closeErr := root.Close(); err == nil && closeErr != nil {
@@ -207,7 +207,7 @@ func (v skillLibraryVerbs) createImported(ctx context.Context, actor authz.Actor
 }
 
 func (v skillLibraryVerbs) fromRefusal(from string, cause error) error {
-	return v.messages.Failure(i18n.English, cause, clitext.HostFaultSkillFromRead, clitext.Params{clitext.ParamName: from})
+	return skillFailure(v.messages, cause, clitext.HostFaultSkillFromRead, clitext.Params{clitext.ParamName: from})
 }
 
 func (v skillLibraryVerbs) importCandidateNamed(name, from string) (importCandidate, error) {
@@ -220,11 +220,11 @@ func (v skillLibraryVerbs) importCandidateNamed(name, from string) (importCandid
 	matches = slices.DeleteFunc(matches, func(candidate importCandidate) bool { return candidate.Name != name })
 	switch len(matches) {
 	case 0:
-		return importCandidate{}, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillImportNotFound, clitext.Params{clitext.ParamName: name})
+		return importCandidate{}, skillFailure(v.messages, nil, clitext.HostFaultSkillImportNotFound, clitext.Params{clitext.ParamName: name})
 	case 1:
 		return matches[0], nil
 	}
-	return importCandidate{}, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillImportAmbiguous, clitext.Params{clitext.ParamName: name})
+	return importCandidate{}, skillFailure(v.messages, nil, clitext.HostFaultSkillImportAmbiguous, clitext.Params{clitext.ParamName: name})
 }
 
 func importRoots(from string, fromOnly bool) []string {

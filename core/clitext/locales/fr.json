@@ -15723,6 +15723,11 @@
     "other": "la version {{.Version}} de {{.Name}} est active, la proposition {{.ID}} reste ouverte : `skill refuse {{.Name}} {{.ID}}` la clôt"
   },
   {
+    "id": "cli.host.fault.skill_storage",
+    "description": "Message of a system error on the skill library, whose cause goes to the log only",
+    "other": "la bibliothèque de skills n'a pas pu être lue ou écrite ; la cause est dans le journal du daemon"
+  },
+  {
     "id": "cli.host.fault.skill_note_too_long",
     "description": "cli.host.fault.skill_note_too_long",
     "other": "une note ou une raison tient en {{.Limit}} octets au plus"

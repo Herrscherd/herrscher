@@ -19,7 +19,7 @@ const skillParamAs = "as"
 func (v skillLibraryVerbs) promote(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	key := cli.FirstOperand("", input.Rest)
 	if key == "" {
-		return contracts.Result{}, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillKeyMissing, nil)
+		return contracts.Result{}, skillFailure(v.messages, nil, clitext.HostFaultSkillKeyMissing, nil)
 	}
 	actor, err := skillWriterOf(ctx, v.messages, v.store)
 	if err != nil {
@@ -49,7 +49,7 @@ func (v skillLibraryVerbs) promoteFrom(ctx context.Context, mem contracts.Memory
 	}
 	body, ok := bridge.RenderSkill(name, node)
 	if !ok {
-		return contracts.Result{}, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillPromoteInactive, clitext.Params{clitext.ParamKey: key})
+		return contracts.Result{}, skillFailure(v.messages, nil, clitext.HostFaultSkillPromoteInactive, clitext.Params{clitext.ParamKey: key})
 	}
 	author, err := skilllibrary.NewAuthor(actor.Person)
 	if err != nil {
@@ -68,21 +68,21 @@ func (v skillLibraryVerbs) unreadableKey(actor authz.Actor, key string, cause er
 	params := clitext.Params{clitext.ParamKey: key}
 	if !actor.IsLocal() {
 		slog.Default().Warn("the memory gave no entry for the key to promote", "key", key, "err", cause)
-		return v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillKeyUnknown, params)
+		return skillFailure(v.messages, nil, clitext.HostFaultSkillKeyUnknown, params)
 	}
-	return v.messages.CausedFailure(i18n.English, cause, clitext.HostFaultSkillKeyUnknown, params)
+	return v.messages.CausedFailure(i18n.English, cause, clitext.HostFaultSkillKeyUnknown, clitext.Printable(params))
 }
 
 func (v skillLibraryVerbs) promotable(node contracts.Node, key, name string) error {
 	switch {
 	case node.Kind != contracts.KindSkill:
-		return v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillPromoteNotSkill, clitext.Params{clitext.ParamKey: key})
+		return skillFailure(v.messages, nil, clitext.HostFaultSkillPromoteNotSkill, clitext.Params{clitext.ParamKey: key})
 	case node.Meta[contracts.MetaState] == contracts.StateArchived:
-		return v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillPromoteArchived, clitext.Params{clitext.ParamKey: key})
+		return skillFailure(v.messages, nil, clitext.HostFaultSkillPromoteArchived, clitext.Params{clitext.ParamKey: key})
 	case strings.TrimSpace(node.Body) == "":
-		return v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillPromoteEmpty, clitext.Params{clitext.ParamKey: key})
+		return skillFailure(v.messages, nil, clitext.HostFaultSkillPromoteEmpty, clitext.Params{clitext.ParamKey: key})
 	case !bridge.UsableSkillName(name):
-		return v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillPromoteName, clitext.Params{clitext.ParamName: name})
+		return skillFailure(v.messages, nil, clitext.HostFaultSkillPromoteName, clitext.Params{clitext.ParamName: name})
 	}
 	return nil
 }

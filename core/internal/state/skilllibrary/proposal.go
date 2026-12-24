@@ -64,6 +64,7 @@ type Proposal struct {
 	Status    ProposalStatus `json:"status"`
 	Decider   *Author        `json:"decider,omitempty"`
 	DecidedAt time.Time      `json:"decided_at,omitzero"`
+	Decision  int            `json:"decision,omitempty"`
 	Reason    string         `json:"reason,omitempty"`
 	Version   int            `json:"version,omitempty"`
 }
@@ -78,11 +79,11 @@ func (p Proposal) check(proposalID int) error {
 			return errProposalShape
 		}
 	case StatusAccepted:
-		if p.Decider == nil || p.Version < 1 {
+		if p.Decider == nil || p.Decision < 1 || p.Version < 1 {
 			return errProposalShape
 		}
 	case StatusRefused:
-		if p.Decider == nil {
+		if p.Decider == nil || p.Decision < 1 {
 			return errProposalShape
 		}
 	}
@@ -182,6 +183,11 @@ func nextProposalID(root *os.Root, name string) (int, error) {
 	return ids[len(ids)-1] + 1, nil
 }
 
+func proposalGone(root *os.Root, name string, proposalID int) bool {
+	_, err := root.Lstat(proposalPath(name, proposalID))
+	return errors.Is(err, fs.ErrNotExist)
+}
+
 func readProposals(root *os.Root, name string) ([]Proposal, []error) {
 	ids, err := proposalIDs(root, name)
 	if err != nil {
@@ -191,6 +197,9 @@ func readProposals(root *os.Root, name string) ([]Proposal, []error) {
 	var unreadable []error
 	for _, proposalID := range ids {
 		prop, loadErr := loadProposal(root, name, proposalID)
+		if loadErr != nil && proposalGone(root, name, proposalID) {
+			continue
+		}
 		if loadErr != nil {
 			unreadable = append(unreadable, &UnreadableProposalError{Skill: name, ID: proposalID, Err: loadErr})
 			continue
@@ -371,6 +380,9 @@ func (l *Library) OpenProposal(name string, proposalID int) (*Content, error) {
 
 func openProposalContent(root *os.Root, name string, proposalID int) (*os.Root, error) {
 	dir, err := root.OpenRoot(proposalContentDir(name, proposalID))
+	if err != nil && proposalGone(root, name, proposalID) {
+		return nil, fmt.Errorf("%s proposal %d: %w", name, proposalID, ErrUnknownProposal)
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, &CorruptError{Skill: name, Err: fmt.Errorf("proposal %d: %w", proposalID, ErrMissingContent)}
 	}
@@ -401,7 +413,7 @@ func (l *Library) acceptChange(ctx context.Context, name string, proposalID, exp
 		if refusal := permitAcceptance(rec, name, permit); refusal != nil {
 			return refusal
 		}
-		prop, err := openProposal(root, name, proposalID)
+		prop, err := proposalToDecide(root, name, proposalID)
 		if err != nil {
 			return err
 		}
@@ -504,7 +516,7 @@ func (l *Library) refuseChange(name string, proposalID int, refuser Author, reas
 		if refusal := permit.allow(rec.skill()); refusal != nil {
 			return refusal
 		}
-		prop, err := openProposal(root, name, proposalID)
+		prop, err := proposalToDecide(root, name, proposalID)
 		if err != nil {
 			return err
 		}
@@ -518,7 +530,7 @@ func (l *Library) refuseChange(name string, proposalID int, refuser Author, reas
 	}
 }
 
-func openProposal(root *os.Root, name string, proposalID int) (Proposal, error) {
+func proposalToDecide(root *os.Root, name string, proposalID int) (Proposal, error) {
 	prop, err := loadProposal(root, name, proposalID)
 	if err != nil {
 		return Proposal{}, err
@@ -526,5 +538,6 @@ func openProposal(root *os.Root, name string, proposalID int) (Proposal, error) 
 	if prop.Status != StatusOpen {
 		return Proposal{}, fmt.Errorf("%s proposal %d: %w", name, proposalID, ErrProposalClosed)
 	}
-	return prop, nil
+	prop.Decision, err = nextDecision(root, name)
+	return prop, err
 }

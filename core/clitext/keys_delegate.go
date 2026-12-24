@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the refusals of a delegation.
 const (
 	DelegateEmptySlashRole   = "cli.delegate.empty_slash_role"
 	DelegateModelMismatch    = "cli.delegate.model_mismatch"

@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the approval prompt, of its outcomes and of its warnings.
 const (
 	ApprovalDenialWithoutReason = "cli.approval.denial_without_reason"
 	ApprovalDenied              = "cli.approval.denied"

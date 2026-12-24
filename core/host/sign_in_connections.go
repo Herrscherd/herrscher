@@ -31,10 +31,10 @@ type SignInConnections struct {
 }
 
 // TerminalSignIns lists the interactive sign ins of every connector this terminal can run.
-func TerminalSignIns() []SignInConnections {
+func TerminalSignIns(messages *clitext.Messages) []SignInConnections {
 	var signIns []SignInConnections
 	for _, connector := range TerminalConnectors() {
-		if sign, err := NewSignInConnections(DefaultStatePath(), connector); err == nil {
+		if sign, err := NewSignInConnections(messages, DefaultStatePath(), connector); err == nil {
 			signIns = append(signIns, sign)
 		}
 	}
@@ -42,8 +42,8 @@ func TerminalSignIns() []SignInConnections {
 }
 
 // TerminalSignIn returns the interactive sign in of the connector family, or ErrSignInConnectorMissing.
-func TerminalSignIn(family string) (SignInConnections, error) {
-	signIns := TerminalSignIns()
+func TerminalSignIn(messages *clitext.Messages, family string) (SignInConnections, error) {
+	signIns := TerminalSignIns(messages)
 	for index := range signIns {
 		if signIns[index].Family() == family {
 			return signIns[index], nil
@@ -53,7 +53,7 @@ func TerminalSignIn(family string) (SignInConnections, error) {
 }
 
 // NewSignInConnections binds the interactive sign in of a connector to the state file at statePath.
-func NewSignInConnections(statePath string, connector *contracts.Connector) (SignInConnections, error) {
+func NewSignInConnections(messages *clitext.Messages, statePath string, connector *contracts.Connector) (SignInConnections, error) {
 	kinds := connector.Kinds()
 	index := slices.IndexFunc(kinds, func(kind contracts.ConnectorKind) bool {
 		return kind.SignIn == contracts.SignInInteractive && kind.HostSetting != ""
@@ -61,7 +61,7 @@ func NewSignInConnections(statePath string, connector *contracts.Connector) (Sig
 	if index < 0 {
 		return SignInConnections{}, errSignInKindMissing
 	}
-	return SignInConnections{messages: clitext.NewMessages(), statePath: statePath, connector: connector, kind: kinds[index]}, nil
+	return SignInConnections{messages: messages, statePath: statePath, connector: connector, kind: kinds[index]}, nil
 }
 
 // Family returns the connector family of the sign in.

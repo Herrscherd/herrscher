@@ -80,7 +80,7 @@ func (o *addOutcome) stop(err error, messages *clitext.Messages, lang i18n.Langu
 	return cli.Stopped(err, o.stoppedResult())
 }
 
-func interruptedAdd(messages *clitext.Messages, outcome *addOutcome, err error) error {
+func interruptedAdd(outcome *addOutcome, err error) error {
 	step, _ := outcome.Current()
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
@@ -186,7 +186,7 @@ func runAddSteps(ctx context.Context, messages *clitext.Messages, lang languageS
 	}
 	outcome.Pass(addStepProvision)
 	provisioned.KnownHosts = final
-	if err := registerAdded(messages, hostState, provisioned, pin); err != nil {
+	if err := registerAdded(hostState, provisioned, pin); err != nil {
 		return err
 	}
 	outcome.Pass(addStepRegister)
@@ -204,7 +204,7 @@ func reachFailure(ctx context.Context, err error) error {
 	return unreachableRefusalError{cause: err}
 }
 
-func registerAdded(messages *clitext.Messages, hostState *state.State, host state.Host, pin *atomicfile.Staged) error {
+func registerAdded(hostState *state.State, host state.Host, pin *atomicfile.Staged) error {
 	if err := hostState.AddHost(host); err != nil {
 		return abandonPin(pin, registerRefusal(host.Name, err))
 	}

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
@@ -13,7 +14,7 @@ func TestRosterProjectsAgents(t *testing.T) {
 	if _, err := st.Create(agent.CreateSpec{Name: "cedar", Backend: "cedar", Tags: []string{"refactor", "tests"}}); err != nil {
 		t.Fatalf("seed agent: %v", err)
 	}
-	got := NewRoster(root).Agents()
+	got := NewRoster(clitext.NewMessages(), root).Agents()
 	if len(got) != 1 {
 		t.Fatalf("want 1 agent, got %d (%+v)", len(got), got)
 	}
@@ -24,7 +25,7 @@ func TestRosterProjectsAgents(t *testing.T) {
 }
 
 func TestRosterEmptyWhenNoRoot(t *testing.T) {
-	got := NewRoster(filepath.Join(t.TempDir(), "absent")).Agents()
+	got := NewRoster(clitext.NewMessages(), filepath.Join(t.TempDir(), "absent")).Agents()
 	if len(got) != 0 {
 		t.Fatalf("missing root must yield empty roster, got %+v", got)
 	}

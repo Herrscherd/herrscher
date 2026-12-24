@@ -12,6 +12,6 @@ import (
 func proxyTerminalRun(layout host.RuntimeLayout, messages *clitext.Messages, channel host.ProxyChannel) host.TerminalRun {
 	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 		lang := clitext.ClientLanguage()
-		return contracts.Result{}, host.LocalizeError(messages, lang, host.RunProxy(ctx, layout, host.DefaultStatePath(), configuredInstanceID(), channel, os.Stdin, os.Stdout))
+		return contracts.Result{}, host.LocalizeError(messages, lang, host.RunProxy(ctx, messages, layout, host.DefaultStatePath(), configuredInstanceID(), channel, os.Stdin, os.Stdout))
 	}
 }

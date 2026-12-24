@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the outcomes of an outbound message.
 const (
 	OutboundElsewhere = "cli.outbound.elsewhere"
 	OutboundFailed    = "cli.outbound.failed"

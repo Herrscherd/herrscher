@@ -31,7 +31,7 @@ func testLanguage() languageSource {
 
 func TestWarningFollowsALiveLanguageChange(t *testing.T) {
 	live := newOperatorLanguage(i18n.English)
-	params := map[string]any{clitext.ParamName: "digest", clitext.ParamDetail: "boom"}
+	params := map[string]any{clitext.ParamName: "digest"}
 	var printed bytes.Buffer
 	warnLive(clitext.NewMessages(), &printed, live.Get, clitext.WarnSessionStart, params)
 	english := printed.String()
@@ -340,7 +340,7 @@ func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(&printed))
 	h.language = live.Get
 	h.reconcile(context.Background())
-	params := map[string]any{clitext.ParamName: "revue", clitext.ParamDetail: errNoRuntimeLayout}
+	params := map[string]any{clitext.ParamName: "revue"}
 	want := clitext.NewMessages().For(i18n.English).Text(clitext.WarnSessionStart, params)
 	french := clitext.NewMessages().For(i18n.French).Text(clitext.WarnSessionStart, params)
 	if want == french {

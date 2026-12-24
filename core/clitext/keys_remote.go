@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the failures of a remote session.
 const (
 	RemoteAccountUnsupported    = "cli.remote.account_unsupported"
 	RemoteExtractArchive        = "cli.remote.extract_archive"

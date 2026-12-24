@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the messages of a daemon that starts, resumes and stops.
 const (
 	DaemonAttachments    = "cli.daemon.attachments"
 	DaemonEventsSocket   = "cli.daemon.events_socket"

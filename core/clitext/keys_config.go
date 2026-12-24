@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the fallbacks of an unreadable configuration.
 const (
 	WarnConfigFallbackAsk   = "cli.warn.config_fallback_ask"
 	WarnConfigFallbackOff   = "cli.warn.config_fallback_off"

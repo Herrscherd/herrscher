@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the fanout failures.
 const (
 	FanoutWrap = "cli.fanout.wrap"
 )

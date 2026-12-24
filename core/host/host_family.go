@@ -98,7 +98,7 @@ func (f hostFamily) node() (contracts.FamilyNode, error) {
 
 func (f hostFamily) addRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	outcome, err := addHost(ctx, f.messages, f.lang, f.warn, f.layout, f.sshVersion, f.store, input)
-	err = interruptedAdd(f.messages, &outcome, err)
+	err = interruptedAdd(&outcome, err)
 	if err != nil {
 		return contracts.Result{}, outcome.stop(err, f.messages, f.lang())
 	}

@@ -25,8 +25,8 @@ func DefaultAgentsRoot() string {
 }
 
 // NewRoster builds a RosterProvider over the agent homes under root.
-func NewRoster(root string) contracts.RosterProvider {
-	return storeRoster{store: agent.NewStore(root), messages: clitext.NewMessages()}
+func NewRoster(messages *clitext.Messages, root string) contracts.RosterProvider {
+	return storeRoster{store: agent.NewStore(root), messages: messages}
 }
 
 func (r storeRoster) Agents() []contracts.AgentInfo {

@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the checkpoint messages.
 const (
 	CheckpointIndex        = "cli.checkpoint.index"
 	CheckpointRewindResume = "cli.checkpoint.rewind_resume"

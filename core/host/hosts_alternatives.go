@@ -118,6 +118,7 @@ func (e *AlternativesError) Project() string {
 	return e.project
 }
 
+// Phrase returns the refusal with the hosts that can take the session, each with the command that starts it there.
 func (e *AlternativesError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	if len(e.offers) == 0 {
 		return messages.CausedText(lang, e.cause, clitext.HostsAlternativesNone, nil)
@@ -130,17 +131,16 @@ func (e *AlternativesError) Phrase(messages *clitext.Messages, lang i18n.Languag
 }
 
 func (e *AlternativesError) offerText(messages *clitext.Messages, lang i18n.Language, offer PlacementOffer) string {
-	var commandKey clitext.Key = clitext.HostsOfferCommand
-	if e.project != "" {
-		commandKey = clitext.HostsOfferCommandProject
-	}
-	command := messages.For(lang).Text(commandKey, map[string]any{
-		clitext.ParamSession: e.session,
-		clitext.ParamHost:    offer.Name,
-		clitext.ParamProject: e.project,
-	})
+	command := e.offerCommand(messages.For(lang), offer.Name)
 	if offer.Unlimited {
 		return messages.For(lang).Text(clitext.HostsOfferUnlimited, map[string]any{clitext.ParamCommand: command})
 	}
 	return messages.For(lang).Text(clitext.HostsOfferFree, map[string]any{clitext.ParamCommand: command, clitext.ParamCount: offer.Free})
+}
+
+func (e *AlternativesError) offerCommand(text *clitext.Translator, host string) string {
+	if e.project == "" {
+		return text.Text(clitext.HostsOfferCommand, clitext.Params{clitext.ParamSession: e.session, clitext.ParamHost: host})
+	}
+	return text.Text(clitext.HostsOfferCommandProject, clitext.Params{clitext.ParamSession: e.session, clitext.ParamHost: host, clitext.ParamProject: e.project})
 }

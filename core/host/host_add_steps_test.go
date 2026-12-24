@@ -272,7 +272,7 @@ func TestRegisterAddedRecordsTheHostAndPinsItUnderItsName(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	pin := stagePin(t, st, "build1 ssh-ed25519 AAAA")
 	final := st.KnownHostsFile("build1")
-	if err := registerAdded(clitext.NewMessages(), st, state.Host{Name: "build1", SSH: "me@build1", KnownHosts: pin.Path()}, pin); err != nil {
+	if err := registerAdded(st, state.Host{Name: "build1", SSH: "me@build1", KnownHosts: pin.Path()}, pin); err != nil {
 		t.Fatalf("registering a new host: %v", err)
 	}
 	if _, ok := st.FindHost("build1"); !ok {
@@ -296,7 +296,7 @@ func TestCommitHostLeavesTheRegisteredHostsPinAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	pin := stagePin(t, st, "second pin")
-	err := registerAdded(clitext.NewMessages(), st, state.Host{Name: "build1", SSH: "me@second", KnownHosts: pin.Path()}, pin)
+	err := registerAdded(st, state.Host{Name: "build1", SSH: "me@second", KnownHosts: pin.Path()}, pin)
 	if code := contracts.NoticeOf(err).Code; code != contracts.CodeHostExists {
 		t.Fatalf("a name taken by another registration must answer %v, got %v (err: %v)", contracts.CodeHostExists, code, err)
 	}
@@ -313,10 +313,10 @@ func TestTwoAddsStagedTogetherKeepTheFirstRegisteredPin(t *testing.T) {
 	first := stagePin(t, st, "first pin")
 	second := stagePin(t, st, "second pin")
 	final := st.KnownHostsFile("build1")
-	if err := registerAdded(clitext.NewMessages(), st, state.Host{Name: "build1", SSH: "me@first", KnownHosts: first.Path()}, first); err != nil {
+	if err := registerAdded(st, state.Host{Name: "build1", SSH: "me@first", KnownHosts: first.Path()}, first); err != nil {
 		t.Fatalf("the first add must register: %v", err)
 	}
-	err := registerAdded(clitext.NewMessages(), st, state.Host{Name: "build1", SSH: "me@second", KnownHosts: second.Path()}, second)
+	err := registerAdded(st, state.Host{Name: "build1", SSH: "me@second", KnownHosts: second.Path()}, second)
 	if code := contracts.NoticeOf(err).Code; code != contracts.CodeHostExists {
 		t.Fatalf("the second add of the name must answer %v, got %v (err: %v)", contracts.CodeHostExists, code, err)
 	}
@@ -330,7 +330,7 @@ func TestRegisterAddedKeepsTheFinalPinWhenTheRegistryCannotSave(t *testing.T) {
 		return errors.New("no space left on device")
 	})
 	pin := stagePin(t, st, "new pin")
-	err := registerAdded(clitext.NewMessages(), st, state.Host{Name: "build1", SSH: "me@build1", KnownHosts: pin.Path()}, pin)
+	err := registerAdded(st, state.Host{Name: "build1", SSH: "me@build1", KnownHosts: pin.Path()}, pin)
 	if code := contracts.NoticeOf(err).Code; code != contracts.CodeHostRegisterFailed {
 		t.Fatalf("code = %v, want %v (err: %v)", code, contracts.CodeHostRegisterFailed, err)
 	}
@@ -345,7 +345,7 @@ func TestRegisterAddedAnswersAnExistingNameAsHostExists(t *testing.T) {
 		t.Fatal(err)
 	}
 	pin := stagePin(t, st, "second pin")
-	err := registerAdded(clitext.NewMessages(), st, state.Host{Name: "build1", SSH: "me@second", KnownHosts: pin.Path()}, pin)
+	err := registerAdded(st, state.Host{Name: "build1", SSH: "me@second", KnownHosts: pin.Path()}, pin)
 	if code := contracts.NoticeOf(err).Code; code != contracts.CodeHostExists {
 		t.Fatalf("code = %v, want %v (err: %v)", code, contracts.CodeHostExists, err)
 	}
@@ -369,7 +369,7 @@ func TestRegisterAddedSaysWhenItsCleanupFails(t *testing.T) {
 			t.Errorf("restoring the directory mode: %v", chmodErr)
 		}
 	})
-	err := registerAdded(clitext.NewMessages(), st, state.Host{Name: "build1", SSH: "me@second", KnownHosts: pin.Path()}, pin)
+	err := registerAdded(st, state.Host{Name: "build1", SSH: "me@second", KnownHosts: pin.Path()}, pin)
 	if code := contracts.NoticeOf(err).Code; code != contracts.CodeHostExists {
 		t.Fatalf("the refusal must keep its code %v, got %v (err: %v)", contracts.CodeHostExists, code, err)
 	}

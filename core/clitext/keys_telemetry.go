@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the telemetry failures.
 const (
 	TelemetryDisabledByConfig    = "cli.telemetry.disabled_by_config"
 	TelemetryEndpointInvalid     = "cli.telemetry.endpoint_invalid"

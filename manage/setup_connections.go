@@ -285,8 +285,8 @@ func (model *setupModel) connectionRows() []setupRow {
 	)
 }
 
-func liveForgeLink() forgeLink {
-	connections, err := host.TerminalSignIn(forgeport.Family())
+func liveForgeLink(messages *clitext.Messages) forgeLink {
+	connections, err := host.TerminalSignIn(messages, forgeport.Family())
 	if err != nil {
 		return nil
 	}

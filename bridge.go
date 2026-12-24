@@ -115,7 +115,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		Channel:          *channel,
 		Log:              log,
 		HubSocket:        *hubSocket,
-		Roster:           host.NewRoster(rosterRoot),
+		Roster:           host.NewRoster(messages, rosterRoot),
 		Capabilities:     os.Getenv(host.EnvCapabilities),
 		SelfToolsBytes:   selfToolsBytes(),
 		ContextDelta:     contextDelta,

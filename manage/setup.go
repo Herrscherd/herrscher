@@ -152,7 +152,7 @@ func liveDeps(messages *clitext.Messages, available setupModules, hostDir string
 	deps := setupDeps{
 		modules:     available,
 		prober:      liveProber(),
-		forge:       liveForgeLink(),
+		forge:       liveForgeLink(messages),
 		login:       execLogin,
 		catalog:     liveCatalog(models),
 		relist:      liveRelist(models),

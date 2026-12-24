@@ -318,6 +318,9 @@ func (n checkNotes) text(key clitext.Key, params clitext.Params) string {
 }
 
 func (n checkNotes) caused(key clitext.Key, cause error) string {
+	if errors.Is(cause, errStepTimedOut) {
+		cause = errStepTimedOut
+	}
 	return n.text(key, nil) + n.messages.CauseDetail(n.lang, cause)
 }
 
@@ -392,7 +395,7 @@ func checkWorkspace(ctx context.Context, run hostRunner, host state.Host, notes 
 	}
 	if _, err := capture(ctx, run, "test", "-d", host.Workspace); err != nil {
 		if errors.Is(err, errStepTimedOut) {
-			return checkStep{unknown: true, notes: []string{notes.caused(clitext.HostCheckWorkspaceTimeout, errStepTimedOut)}}
+			return checkStep{unknown: true, notes: []string{notes.caused(clitext.HostCheckWorkspaceTimeout, err)}}
 		}
 		return checkStep{notes: []string{notes.text(clitext.HostCheckWorkspaceMissing, clitext.Params{clitext.ParamPath: host.Workspace})}}
 	}
@@ -402,7 +405,7 @@ func checkWorkspace(ctx context.Context, run hostRunner, host state.Host, notes 
 func checkGit(ctx context.Context, run hostRunner, notes checkNotes) checkStep {
 	if _, err := capture(ctx, run, "git", "--version"); err != nil {
 		if errors.Is(err, errStepTimedOut) {
-			return checkStep{unknown: true, notes: []string{notes.caused(clitext.HostCheckGitTimeout, errStepTimedOut)}}
+			return checkStep{unknown: true, notes: []string{notes.caused(clitext.HostCheckGitTimeout, err)}}
 		}
 		return checkStep{notes: []string{notes.text(clitext.HostCheckGitMissing, nil)}}
 	}

@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the refusals of an unsafe runtime directory.
 const (
 	RuntimeUnsafeDir             = "cli.runtime.unsafe_dir"
 	RuntimeUnsafeDirForeignOwner = "cli.runtime.unsafe_dir.foreign_owner"

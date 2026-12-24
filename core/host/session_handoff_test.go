@@ -658,7 +658,7 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, nsSession), contracts.RoleOperator, create)); err != nil {
 		t.Fatal(err)
 	}
-	leaf := sessionHandoffCmd(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(contracts.Input) error { return nil })
+	leaf := sessionHandoffCmd(testSessionLeafNames(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(contracts.Input) error { return nil })
 	cmd := sessionLeafFor(verbHandoff, leaf)
 	args := map[string]string{paramName: "alpha", paramTo: "beta", "vendor": backendfixture.Kind}
 	if _, err := plain(cmd.Run(WithLocalOperator(context.Background()), contracts.Input{Args: args})); err != nil {

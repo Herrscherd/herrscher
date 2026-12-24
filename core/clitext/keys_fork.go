@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the outcomes of a fork.
 const (
 	ForkCheckpointNotApplied = "cli.fork.checkpoint_not_applied"
 	ForkFailed               = "cli.fork.failed"

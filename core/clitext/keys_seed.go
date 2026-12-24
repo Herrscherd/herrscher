@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the refusals and the notices of a seed.
 const (
 	SeedConsolidate     = "cli.seed.consolidate"
 	SeedLateEvent       = "cli.seed.late_event"

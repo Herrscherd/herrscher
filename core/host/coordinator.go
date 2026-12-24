@@ -725,7 +725,7 @@ func (c *coordinator) routeAsRole(ctx context.Context, from state.Session, roste
 	}
 	session, err := c.spawn(ctx, from, chosen, req.Task, plan)
 	if err != nil {
-		return "", "", c.messages.CausedFailure(i18n.English, err, clitext.RouteWrap, plan.params(chosen, req.Role))
+		return "", "", c.messages.CausedFailure(i18n.English, err, clitext.RouteWrap, nil)
 	}
 	return chosen, session, nil
 }

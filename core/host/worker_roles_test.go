@@ -434,7 +434,7 @@ type rosterWithCauses interface {
 
 func rosterAt(t *testing.T, root string) rosterWithCauses {
 	t.Helper()
-	roster, ok := NewRoster(root).(rosterWithCauses)
+	roster, ok := NewRoster(clitext.NewMessages(), root).(rosterWithCauses)
 	if !ok {
 		t.Fatal("roster does not expose worker roles with their causes")
 	}

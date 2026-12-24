@@ -1295,7 +1295,7 @@ func TestDelegateUnknownRoleRefusedBeforeCreating(t *testing.T) {
 		if cr.spec.Name != "" || len(seeded) != 0 {
 			t.Fatalf("refused role must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
 		}
-		if !strings.Contains(err.Error(), `role "research" is not configured for agent "scripter"`) {
+		if !strings.Contains(err.Error(), "role research is not configured for agent scripter") {
 			t.Fatalf("English error does not name the role: %v", err)
 		}
 		if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "le rôle research n'est pas configuré pour l'agent scripter") {

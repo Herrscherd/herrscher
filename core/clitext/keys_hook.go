@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the failures of the approval hook.
 const (
 	HookAnswerUnreadable         = "cli.hook.answer_unreadable"
 	HookApprovalAnswerInvalid    = "cli.hook.approval_answer_invalid"

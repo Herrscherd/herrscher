@@ -52,13 +52,13 @@ func (m *Messages) ownText(lang i18n.Language, err error) (string, bool) {
 
 func (m *Messages) branchesText(lang i18n.Language, text string, branches []error) (string, bool) {
 	translated := false
-	written, rest := "", text
+	var written strings.Builder
+	rest := text
 	for _, branch := range branches {
 		local, found := m.ErrorText(lang, branch)
 		if !found {
 			continue
 		}
-		translated = true
 		original := fmt.Sprint(branch)
 		start := strings.Index(rest, original)
 		if len(branches) == 1 {
@@ -67,10 +67,13 @@ func (m *Messages) branchesText(lang i18n.Language, text string, branches []erro
 		if start < 0 {
 			continue
 		}
-		written += rest[:start] + local
+		translated = true
+		written.WriteString(rest[:start])
+		written.WriteString(local)
 		rest = rest[start+len(original):]
 	}
-	return written + rest, translated
+	written.WriteString(rest)
+	return written.String(), translated
 }
 
 func branchesOf(err error) []error {

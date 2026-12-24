@@ -29,7 +29,7 @@ type connectOptions struct {
 func connectTerminalRun(messages *clitext.Messages, verb, sub string) host.TerminalRun {
 	path := []string{verb, sub}
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return contracts.Result{}, connectRun(ctx, messages, clitext.ClientLanguage(), host.TerminalSignIns(), path, input, os.Stdout)
+		return contracts.Result{}, connectRun(ctx, messages, clitext.ClientLanguage(), host.TerminalSignIns(messages), path, input, os.Stdout)
 	}
 }
 
@@ -125,7 +125,7 @@ func signInFamilies(signIns []host.SignInConnections) string {
 }
 
 func connectUsage(messages *clitext.Messages, lang i18n.Language) error {
-	text, err := messages.Text(lang, clitext.ConnectUsage, clitext.Params{clitext.ParamForge: signInFamilies(host.TerminalSignIns())})
+	text, err := messages.Text(lang, clitext.ConnectUsage, clitext.Params{clitext.ParamForge: signInFamilies(host.TerminalSignIns(messages))})
 	if err != nil {
 		return err
 	}

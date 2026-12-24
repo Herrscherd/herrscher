@@ -148,7 +148,7 @@ func TestDelegateAsRoleRefusesARequestedModelThatIsNotTheMappedOne(t *testing.T)
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused model must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, `model "gum-big" is not the one mapped to role "research" of agent "scripter", which is "gum-mini"`) {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "model gum-big is not the one mapped to role research of agent scripter, which is gum-mini") {
 		t.Fatalf("English error does not name both models: %q", got)
 	}
 	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "n'est pas celui mappé au rôle") || !strings.Contains(got, "gum-big") || !strings.Contains(got, "gum-mini") {
@@ -236,7 +236,7 @@ func TestRouteAsRoleWithoutDeclaringAgentCreatesNothing(t *testing.T) {
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused route must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, `no agent declares role "research" and matches the task`) {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "no agent declares role research and matches the task") {
 		t.Fatalf("English error = %q", got)
 	}
 	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "aucun agent ne déclare le rôle") || !strings.Contains(got, "research") {
@@ -416,7 +416,7 @@ func TestDelegateAndFanOutRefuseAnEmptyRoleAfterTheSlashBeforeCreatingAnything(t
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused requests must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorText(clitext.NewMessages(), i18n.English, delegateErr); !strings.Contains(got, "no role follows it") {
+	if got := errorText(clitext.NewMessages(), i18n.English, delegateErr); !strings.Contains(got, "names no role after the slash") {
 		t.Fatalf("English error does not explain the empty slash role: %q", got)
 	}
 	if got := errorText(clitext.NewMessages(), i18n.French, delegateErr); !strings.Contains(got, "ne désigne aucun rôle après le slash") {
@@ -458,7 +458,7 @@ func TestDelegateRefusesAModelWithoutARoleBeforeCreatingAnything(t *testing.T) {
 	if len(cr.specs) != 0 || len(seeded) != 0 {
 		t.Fatalf("refused delegation must create nothing: specs %d seeded %v", len(cr.specs), seeded)
 	}
-	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "\"gum-mini\" needs a worker role") || !strings.Contains(got, "scripter/<role>") {
+	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "gum-mini needs a worker role") || !strings.Contains(got, "scripter/<role>") {
 		t.Fatalf("English error = %q", got)
 	}
 	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "gum-mini demande un rôle de worker") || !strings.Contains(got, "scripter/<rôle>") {
@@ -551,7 +551,7 @@ func TestRosterAgentsListsOneRowPerReadableRole(t *testing.T) {
 	}
 
 	var rows []contracts.AgentInfo
-	for _, row := range NewRoster(root).Agents() {
+	for _, row := range NewRoster(clitext.NewMessages(), root).Agents() {
 		if row.Name == "scripter" || row.Name == "broken" {
 			rows = append(rows, row)
 		}

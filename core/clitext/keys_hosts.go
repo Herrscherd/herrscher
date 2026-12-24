@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the alternatives offered when a host is full.
 const (
 	HostsAlternatives        = "cli.hosts.alternatives"
 	HostsAlternativesNone    = "cli.hosts.alternatives_none"

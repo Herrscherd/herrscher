@@ -114,7 +114,7 @@ func sessionBrief(store *state.State, sessions *sessionTable, lang languageSourc
 	}
 }
 
-func sessionHandoffCmd(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, reg *cli.Registry, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(contracts.Input) error) contracts.LeafNode {
+func sessionHandoffCmd(name func(string) contracts.Name, lang languageSource, reg *cli.Registry, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(contracts.Input) error) contracts.LeafNode {
 	return sessionHandoffLeaf(name, handoffDeps{
 		messages: sessions.messages,
 		lang:     lang,

@@ -3,6 +3,7 @@ package clitext
 // CmdParamCondenseFilter is the help key of the --filter flag of condense.
 const CmdParamCondenseFilter = "cli.help.param.condense.filter"
 
+// Keys of the condense messages.
 const (
 	CondenseFailed    = "cli.condense.failed"
 	CondenseMarker    = "cli.condense.marker"

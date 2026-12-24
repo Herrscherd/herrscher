@@ -188,7 +188,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	brief := sessionBrief(hostState, sessions, options.live.Get, options.Runtime, instID, seedCoord, models, localUsageLedger(partDir, hostState, sessions.messages, options.Warnings, operatorLogger(options.Warnings)))
 	var handoffFailures []error
-	handoff := sessionHandoffCmd(sessionLeafNames(&handoffFailures), sessions.messages, options.live.Get, reg, hostState, sessions, brief, hdl.PreflightAccount)
+	handoff := sessionHandoffCmd(sessionLeafNames(&handoffFailures), options.live.Get, reg, hostState, sessions, brief, hdl.PreflightAccount)
 	err = errors.Join(handoffFailures...)
 	if err != nil {
 		return hostDeps{}, err
@@ -514,7 +514,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
 	terminal := newTerminalChannelAdmin()
 	reg := newRegistry(messages)
-	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, reg, newApprovalTable(options.Warnings, reg).withLedger(hostState).withMessages(messages, options.languageSource()), newSessionTable(messages, options.live.Get, hostState))
+	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, reg, newApprovalTable(messages, options.languageSource(), options.Warnings, reg).withLedger(hostState), newSessionTable(messages, options.live.Get, hostState))
 	if err != nil {
 		return nil, err
 	}

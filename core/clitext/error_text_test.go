@@ -41,7 +41,7 @@ func TestErrorTextTranslatesInPlace(t *testing.T) {
 		{name: "joined with a plain error", err: errors.Join(inner, errors.New("close")), french: loadStateFrench + "boom\nclose", translated: true},
 		{name: "joined with a typed nil", err: errors.Join(fmt.Errorf("a: %w", inner), typedNil), french: "a: " + loadStateFrench + "boom\n<nil>", translated: true},
 		{name: "after a typed nil in a nested join", err: errors.Join(errors.New("a"), errors.Join(typedNil, inner)), french: "a\n<nil>\n" + loadStateFrench + "boom", translated: true},
-		{name: "wrapper that hides its cause", err: outerWithoutCauseTextError{cause: inner}, french: "outer", translated: true},
+		{name: "wrapper that hides its cause", err: outerWithoutCauseTextError{cause: inner}, french: "outer"},
 		{name: "plain", err: errors.New("plain"), french: "plain"},
 		{name: "typed nil", err: typedNil, french: "<nil>"},
 		{name: "nil", err: nil, french: ""},

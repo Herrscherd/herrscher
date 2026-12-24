@@ -36,11 +36,15 @@ type parkedDrop struct {
 	key  clitext.Key
 }
 
-func parkedRefusalKey(reason state.PauseReason) clitext.Key {
+func (d *sessionDriver) parkedRefusalText(reason state.PauseReason) string {
 	if reason == state.PausedDayCost {
-		return clitext.TurnBudgetRefusedParkedDay
+		return d.hostText(clitext.TurnBudgetRefusedParkedDay, nil)
 	}
-	return clitext.TurnBudgetRefusedParked
+	return d.hostText(clitext.TurnBudgetRefusedParked, d.pauseParams(reason))
+}
+
+func (d *sessionDriver) pauseParams(reason state.PauseReason) clitext.Params {
+	return clitext.Params{clitext.ParamReason: d.hostText(pauseReasonLabel(reason), nil)}
 }
 
 func (d *sessionDriver) parkRefused(item queued, reason state.PauseReason) bool {
@@ -331,23 +335,23 @@ func (item queued) unparked() queued {
 	return item
 }
 
-func (d *sessionDriver) keepRefused(item queued, reason state.PauseReason) (clitext.Key, bool) {
+func (d *sessionDriver) keepRefused(item queued, reason state.PauseReason) (string, bool) {
 	if d.parkRefused(item, reason) {
-		return parkedRefusalKey(reason), true
+		return d.parkedRefusalText(reason), true
 	}
 	if d.settleParked(item) {
-		return clitext.TurnBudgetRefused, false
+		return d.hostText(clitext.TurnBudgetRefused, d.pauseParams(reason)), false
 	}
-	return clitext.TurnParkStoreFailed, true
+	return d.hostText(clitext.TurnParkStoreFailed, nil), true
 }
 
 func (d *sessionDriver) refuseTurn(ctx context.Context, item queued, reason state.PauseReason) {
 	d.emitPaused(ctx, reason)
-	key, kept := d.keepRefused(item, reason)
+	text, kept := d.keepRefused(item, reason)
 	if isOrchestratedTurn(item.ev) {
 		d.failAwaitedReply(item.ev.TurnID, errSeedRefusedBudget)
 	}
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(key, map[string]any{clitext.ParamReason: d.hostText(pauseReasonLabel(reason), nil)})})
+	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: text})
 	if !kept {
 		d.abandonItem(ctx, item)
 	}

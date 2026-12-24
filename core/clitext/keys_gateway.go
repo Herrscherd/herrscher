@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the gateway model proxy.
 const (
 	GatewayBaseURL  = "cli.gateway.base_url"
 	GatewayKeyProxy = "cli.gateway.key_proxy"

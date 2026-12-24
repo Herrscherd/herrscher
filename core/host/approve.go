@@ -15,7 +15,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -124,14 +123,13 @@ type approvalTable struct {
 	reg           *cli.Registry
 }
 
-func newApprovalTable(warn io.Writer, reg *cli.Registry) *approvalTable {
-	messages := clitext.NewMessages()
+func newApprovalTable(messages *clitext.Messages, lang languageSource, warn io.Writer, reg *cli.Registry) *approvalTable {
 	return &approvalTable{
 		m:        make(map[string]*pendingApproval),
 		judge:    registryRiskJudge(messages),
 		warn:     warningWriter(warn),
 		messages: messages,
-		lang:     fixedLanguageSource(i18n.English),
+		lang:     lang,
 		reg:      reg,
 	}
 }
@@ -158,16 +156,6 @@ func (t *approvalTable) countGrant(answer approvalAnswer) {
 	if err := t.ledger.RecordApproval(time.Now()); err != nil {
 		warnTo(t.messages, t.warn, t.lang(), clitext.ApprovalLedgerFailed, map[string]any{"Error": err.Error()})
 	}
-}
-
-func (t *approvalTable) withMessages(messages *clitext.Messages, lang languageSource) *approvalTable {
-	t.messages = messages
-	t.lang = lang
-	return t
-}
-
-func (t *approvalTable) text(key clitext.Key, params map[string]any) string {
-	return t.messages.For(t.lang()).Text(key, params)
 }
 
 type denial struct {
@@ -206,9 +194,7 @@ func (t *approvalTable) rated(ctx context.Context, sessions *sessionTable, sessi
 		return fallback
 	}
 	if err != nil {
-		params := displayedRequestParams(req)
-		params["Detail"] = err
-		warnTo(t.messages, t.warn, t.lang(), clitext.ApprovalSmartRateFailed, params)
+		warnToCaused(t.messages, t.warn, t.lang(), err, clitext.ApprovalSmartRateFailed, displayedRequestParams(req))
 		return fallback
 	}
 	sessions.setVerdict(session, req, risk)

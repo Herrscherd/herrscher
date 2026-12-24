@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the refusals of a report.
 const (
 	ReportRefused = "cli.report.refused"
 	ReportWrap    = "cli.report.wrap"

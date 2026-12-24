@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the access prompt and of the refusals an identity reads.
 const (
 	AccessPrompt                  = "cli.access.prompt"
 	AccessRefusalGeneric          = "cli.access.refusal.generic"

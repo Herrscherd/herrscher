@@ -5,7 +5,7 @@ exec herrscher approve rule 'ask Bash(git push*)'
 exec herrscher session seed --name first --task 'push the branch' &seed&
 waitapproval APPROVAL
 exec herrscher approve deny $APPROVAL --reason 'not today'
-waitlog 'result toolu_\d+ denied: herrscher: the operator refused: not today'
+waitlog 'result toolu_\d+ denied: herrscher: .* was denied by the operator: not today'
 wait seed
 kill -INT daemon
 wait daemon

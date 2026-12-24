@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the notices of a turn the driver refuses, keeps or drops.
 const (
 	TurnBudgetRefused          = "cli.turn.budget_refused"
 	TurnBudgetRefusedParked    = "cli.turn.budget_refused_parked"

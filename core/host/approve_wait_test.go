@@ -7,12 +7,11 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 func TestAnUnansweredApprovalGivesItsDenialInTheOperatorsLanguage(t *testing.T) {
-	table := newApprovalTableWithNoMountedLeaf(io.Discard).withMessages(clitext.NewMessages(), fixedLanguageSource(i18n.French))
+	table := newApprovalTableIn(fixedLanguageSource(i18n.French), io.Discard)
 	pending := &pendingApproval{req: approval.Request{Tool: "Bash", Subject: "git push"}, answer: make(chan approvalVerdict, 1)}
 	_, cause := table.awaitVerdict(context.Background(), pending, 50*time.Millisecond, nil)
 	reason := table.denialText(cause, describeRequest(pending.req))
@@ -23,7 +22,7 @@ func TestAnUnansweredApprovalGivesItsDenialInTheOperatorsLanguage(t *testing.T) 
 }
 
 func TestAnUnansweredApprovalWaitIsWrittenForAHuman(t *testing.T) {
-	table := newApprovalTableWithNoMountedLeaf(io.Discard).withMessages(clitext.NewMessages(), fixedLanguageSource(i18n.French))
+	table := newApprovalTableIn(fixedLanguageSource(i18n.French), io.Discard)
 	pending := &pendingApproval{req: approval.Request{Tool: "Bash", Subject: "git push"}, answer: make(chan approvalVerdict, 1)}
 	_, cause := table.awaitVerdict(context.Background(), pending, 1100*time.Millisecond, nil)
 	reason := table.denialText(cause, describeRequest(pending.req))
@@ -63,7 +62,7 @@ func TestAWaitIsWrittenForAHuman(t *testing.T) {
 }
 
 func TestACancelledApprovalWaitGivesItsDenialInTheOperatorsLanguage(t *testing.T) {
-	table := newApprovalTableWithNoMountedLeaf(io.Discard).withMessages(clitext.NewMessages(), fixedLanguageSource(i18n.French))
+	table := newApprovalTableIn(fixedLanguageSource(i18n.French), io.Discard)
 	pending := &pendingApproval{req: approval.Request{Tool: "Bash", Subject: "git push"}, answer: make(chan approvalVerdict, 1)}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

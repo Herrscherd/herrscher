@@ -23,7 +23,7 @@ func deviceSignInConnector(t *testing.T) *contracts.Connector {
 
 func TestTheLoginCommandTheScreenShowsIsACommandOfTheConnectorTree(t *testing.T) {
 	connector := deviceSignInConnector(t)
-	sign, err := NewSignInConnections(t.TempDir()+"/state.json", connector)
+	sign, err := NewSignInConnections(clitext.NewMessages(), t.TempDir()+"/state.json", connector)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestTheSettingsAForgeScreenShowsLeaveOutSecretsAndSignInOnlyOnes(t *testing
 }
 
 func TestAForgeWithoutAConnectionIsNotConnected(t *testing.T) {
-	sign, err := NewSignInConnections(t.TempDir()+"/state.json", deviceSignInConnector(t))
+	sign, err := NewSignInConnections(clitext.NewMessages(), t.TempDir()+"/state.json", deviceSignInConnector(t))
 	if err != nil {
 		t.Fatal(err)
 	}

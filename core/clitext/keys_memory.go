@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the memory failures.
 const (
 	MemoryWrap = "cli.memory.wrap"
 )

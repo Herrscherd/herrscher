@@ -17,7 +17,7 @@ import (
 )
 
 func frenchApprovalTable() *approvalTable {
-	return newApprovalTableWithNoMountedLeaf(io.Discard).withMessages(clitext.NewMessages(), fixedLanguageSource(i18n.French))
+	return newApprovalTableIn(fixedLanguageSource(i18n.French), io.Discard)
 }
 
 func expectRefusal(t *testing.T, got askResult, want string) {
@@ -98,7 +98,7 @@ func (failingRules) AddApprovalRuleFrom(string, string) error {
 }
 
 func frenchApprovalTableWriting(buf *bytes.Buffer) *approvalTable {
-	return newApprovalTableWithNoMountedLeaf(buf).withMessages(clitext.NewMessages(), fixedLanguageSource(i18n.French))
+	return newApprovalTableIn(fixedLanguageSource(i18n.French), buf)
 }
 
 func expectWarning(t *testing.T, buf *bytes.Buffer, want string) {

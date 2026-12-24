@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the failures of the model cache.
 const (
 	ModelsCacheDecode  = "cli.models.cache_decode"
 	ModelsCacheDir     = "cli.models.cache_dir"

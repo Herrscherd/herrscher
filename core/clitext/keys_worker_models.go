@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the faults of a worker models file.
 const (
 	WorkerModelsDuplicateRole          = "cli.worker_models.duplicate_role"
 	WorkerModelsInvalidModel           = "cli.worker_models.invalid_model"

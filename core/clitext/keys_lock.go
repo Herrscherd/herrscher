@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the runtime lock failures.
 const (
 	LockDir    = "cli.lock.dir"
 	LockState  = "cli.lock.state"

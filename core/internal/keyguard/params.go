@@ -164,9 +164,9 @@ func (c paramsCheck) typesOf(exprs []ast.Expr) []types.Type {
 
 func (c paramsCheck) neighbours(exprs []ast.Expr, wanted []types.Type) []message {
 	var found []message
-	for i := 0; i+1 < min(len(exprs), len(wanted)); i++ {
-		if c.isKey(wanted[i]) && isParams(wanted[i+1]) {
-			found = append(found, message{key: exprs[i], params: exprs[i+1]})
+	for index := 0; index+1 < min(len(exprs), len(wanted)); index++ {
+		if c.isKey(wanted[index]) && isParams(wanted[index+1]) {
+			found = append(found, message{key: exprs[index], params: exprs[index+1]})
 		}
 	}
 	return found

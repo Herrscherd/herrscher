@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the handoff messages.
 const (
 	HandoffAccountInherited = "cli.handoff.account_inherited"
 	HandoffBriefFrom        = "cli.handoff.brief_from"

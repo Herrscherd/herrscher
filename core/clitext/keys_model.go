@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the refusals of a model or of an effort.
 const (
 	ModelBackendMismatch   = "cli.model.backend_mismatch"
 	ModelEffortNeedsModel  = "cli.model.effort_needs_model"

@@ -17,6 +17,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -77,7 +78,7 @@ func runSSHStandIn() int {
 	if err != nil {
 		return 5
 	}
-	if err := RunProxy(context.Background(), layout, "", proxyTestInstance, channel, os.Stdin, os.Stdout); err != nil {
+	if err := RunProxy(context.Background(), clitext.NewMessages(), layout, "", proxyTestInstance, channel, os.Stdin, os.Stdout); err != nil {
 		_, writeErr := os.Stderr.WriteString(err.Error() + "\n")
 		obs.LogCleanup(writeErr)
 		return 1

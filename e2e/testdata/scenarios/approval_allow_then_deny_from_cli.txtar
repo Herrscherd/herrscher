@@ -9,7 +9,7 @@ waitlog 'result toolu_\d+ allowed'
 exec herrscher session send --name first --text 'push again'
 waitapproval APPROVAL
 exec herrscher approve deny $APPROVAL --reason 'not today'
-waitlog 'result toolu_\d+ denied: herrscher: the operator refused: not today'
+waitlog 'result toolu_\d+ denied: herrscher: .* was denied by the operator: not today'
 ! grep 'failed:' $VENDORTEST_LOG
 kill -INT daemon
 wait daemon

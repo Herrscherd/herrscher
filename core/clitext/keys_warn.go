@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the warnings the daemon writes to the operator.
 const (
 	WarnApprovalsFile             = "cli.warn.approvals_file"
 	WarnApprovalsStateRule        = "cli.warn.approvals_state_rule"

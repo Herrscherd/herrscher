@@ -249,6 +249,7 @@ func (e *RemoteResolveError) Error() string {
 	return e.Phrase(e.messages, i18n.English)
 }
 
+// Phrase returns how the remote lookup failed, after how many attempts and how long, then its cause.
 func (e *RemoteResolveError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	return messages.For(lang).Text(clitext.RemoteUnavailable, map[string]any{
 		"Category": string(e.Category),

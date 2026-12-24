@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the messages exchanged between coordinated sessions.
 const (
 	CoordinationCreate              = "cli.coordination.create"
 	CoordinationDelegateRefused     = "cli.coordination.delegate_refused"

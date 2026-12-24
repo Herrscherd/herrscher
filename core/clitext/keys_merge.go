@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the merge refusals.
 const (
 	MergeRefused = "cli.merge.refused"
 	MergeWrap    = "cli.merge.wrap"

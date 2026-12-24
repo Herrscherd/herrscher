@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the provisioning failures.
 const (
 	ProvisionSmoke    = "cli.provision.smoke"
 	ProvisionDeadline = "cli.provision.deadline"

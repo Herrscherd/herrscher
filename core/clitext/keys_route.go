@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the refusals of a route.
 const (
 	RouteNoRoleAgent = "cli.route.no_role_agent"
 	RouteWrap        = "cli.route.wrap"

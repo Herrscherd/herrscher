@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the warnings of the approve command.
 const (
 	ApproveAskUnauthenticated = "cli.approve.ask_unauthenticated"
 	ApproveWaitTruncated      = "cli.approve.wait_truncated"

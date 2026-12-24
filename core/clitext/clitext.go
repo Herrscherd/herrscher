@@ -498,7 +498,7 @@ func (m *Messages) Err() error {
 // Text renders key in lang with params. It refuses an undeclared key, and params
 // that do not name exactly the fields the key declares.
 func (m *Messages) Text(lang i18n.Language, key Key, params Params) (string, error) {
-	return m.catalogue.Text(lang, key, params)
+	return m.catalogue.Text(i18n.Resolve(lang), key, params)
 }
 
 // Failure returns an error that reads as key rendered in lang with params, and
@@ -513,7 +513,7 @@ func (m *Messages) Failure(lang i18n.Language, cause error, key Key, params Para
 
 // CausedText returns key rendered in lang, followed by the detail of cause when there is one.
 func (m *Messages) CausedText(lang i18n.Language, cause error, key Key, params Params) string {
-	return m.For(lang).Text(key, params) + m.CauseDetail(i18n.Resolve(lang), cause)
+	return m.For(lang).Text(key, params) + m.CauseDetail(lang, cause)
 }
 
 // CausedFailure returns an error that reads as key rendered in lang, followed by the detail of cause, and that wraps cause.

@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the replies to a message addressed to a child session.
 const (
 	MentionAmbiguous = "cli.mention.ambiguous"
 	MentionEmpty     = "cli.mention.empty"

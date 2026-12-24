@@ -67,115 +67,82 @@ not installed returns nothing, and the daemon says which plugin declined and why
 
 ## Declaring the resource and the level of a verb
 
-A contributed verb says what it touches through its name. The table in
-`herrscher-contracts` (`AccessOf`) maps each declared verb to the resource it
-reaches and the level it asks for:
+No table lists the verbs. Each one carries its own access where it is declared:
+the resource it touches, and the level its effect implies. An effect `read` asks
+for the level read, `write` for write, `send` for send and `admin` for admin, so
+a level never disagrees with what the verb does.
 
-| Resource   | Level | Verbs                                                        |
-|------------|-------|--------------------------------------------------------------|
-| folder     | read  | `drive ls`, `drive read`                                     |
-| folder     | write | `drive write`                                                |
-| mailbox    | read  | `mail ls`, `mail labels`, `mail read`                        |
-| mailbox    | write | `mail draft`                                                 |
-| mailbox    | send  | `mail send`                                                  |
-| connection | read  | `calendar calendars`, `calendar events`, `calendar free`, `channel read` |
-| connection | write | `calendar create`, `message delete`, `message edit`, `message react`, `message unreact` |
-| connection | send  | `channel post`, `message reply`                              |
-| connection | admin | `calendar invite`                                            |
+A resource is a name. The contracts give two, `ResourceConnection` and
+`ResourceFolder`, and a plugin names its own when neither fits, as the mail
+connector does for its mailbox.
 
-The level `admin` is the operator's alone: a session never runs it, whatever its
-role, as the connector effect `admin` says. A declared level always matches the
-effect of its connector operation, and a test in the root package fails when they
-differ.
+### A verb of a gateway
 
-The host declares its own verbs the same way: `session create` reaches its session
-at the `write` level, and `session send`, `session pr reply`, `session pr ready`,
-`session pr resolve`, `session pr comment-line` and `session issue comment` reach
-theirs at the `send` level. The level a role reaches is fixed in
-the table of `core/internal/authz`: a role that does not reach the declared level
-is refused, with the level and the role it holds named. That table only refuses.
-It never grants a verb that the role lists refuse, a declared resource never
-opens another resource, and a role missing from it is refused.
+A gateway returns nodes of the command tree, and each leaf names its resource,
+on itself or on the group that holds it:
 
-A verb outside this table is undeclared. An undeclared verb of a gateway runs for
-the owner alone: `operator`, `member`, `viewer`, `agent` and `steward` are refused
-it, and a session cannot put it to the operator either. The refusal says the verb
-declares no resource or level. The compiled-in connectors declare every
-operation: `TestEveryCompiledConnectorOperationIsDeclaredInTheAccessTable` in
-`plugins_access_test.go` fails on one that is missing. Then the connector class
-(read, write, send or admin) and the grant on the instance decide who runs it.
-An operation the table does not hold is decided the same way, so an undeclared
-read runs for a member under a read grant and is refused under none:
-`TestAnUndeclaredConnectorReadIsBoundedByTheInstanceGrant` proves it.
+```go
+contracts.Group(name("channel"),
+	contracts.Leaf(name("post"), contracts.EffectSend, g.postChannel).
+		Access(contracts.ResourceConnection).
+		Help("discord.help.channel_post").
+		Param("id", "discord.param.channel_id", true).
+		Param("text", "discord.param.text", true),
+)
+```
+
+A contributed verb that names no resource is refused at startup with
+`ErrPluginAccess`, one that asks for a role below operator with `ErrPluginRole`,
+and one that sets a property only the host decides with `ErrPluginProperty`. At
+each call the host checks the role of the caller, the level that role reaches
+and what the node allows a session. An `admin` verb never runs for a session.
+The properties a node sets or inherits are in [the command tree](design/command-tree.md).
+
+### A verb of a connector
+
+A connector sets `Resource` and `Effect` on its `OperationSpec`, and
+`OperationSpec.Access` gives the two together. The contracts refuse an operation
+without a resource with `ErrMissingResource`.
+
+`connectors.Service.Admit` then compares the level with the grant the agent holds
+on the instance. A missing level is refused with the level and the instance named,
+before any question reaches the operator. A read-only device holds no grant, so
+it reads nothing from an instance.
 
 A grant is set per instance, never per folder: every folder of an instance gets
 the same level for an agent, so a folder that needs another level is another
-instance. The drive tests in `drive_access_test.go` use one instance per grant.
-
-A read-only device (a `viewer`) that holds no grant on an instance gets no read
-from it: the read is refused, as a member under no grant is refused.
-
-For a verb of a connector, `connectors.Service.Admit` checks the level the verb
-declares against the grant the agent holds on the instance: a read needs a read
-grant, a write needs a write grant, a send needs a send grant, and admin is the
-operator's alone. A missing level is refused with the level and the instance
-named, before any question reaches the operator.
-
-A subject that holds the send grant on an instance sends without asking per call, the
-steward included: the grant is the operator's consent to the sends of that instance.
-A write grant never passes a send, and only the operator runs an admin verb.
-
-For a verb of a gateway, the declared level is informative until a grant store
-exists for gateways: only the role rule decides who runs it.
-
-
-A new verb, one the table does not hold yet, is added to `herrscher-contracts`
-first, with its resource and level, and a test that fails until it is there. Until
-then the daemon refuses it to every role but the owner.
+instance. What each level lets an agent do is in [Connectors](#connectors).
 
 ### Worked example: a connector verb that writes into a folder
 
 Say a drive connector adds `drive rename`, which renames a file inside a folder
 and therefore needs the write level on that folder.
 
-1. Declare the verb in `herrscher-contracts`, in `AccessOf` (`access.go`):
+1. Declare the operation in the connector's own module, beside the others:
 
    ```go
-   case "drive rename":
-       return Access{ResourceFolder, LevelWrite}, true
+   contracts.NewOperation(contracts.OperationSpec{
+       Name:     "rename",
+       Help:     "rclonedrive.op.rename",
+       Resource: contracts.ResourceFolder,
+       Effect:   contracts.EffectWrite,
+       Params:   []contracts.OperationParam{remote, from, to},
+   }, rename)
    ```
 
-   The connector operation must carry the `write` effect, which
-   `TestTheDeclaredLevelOfEveryConnectorOperationMatchesItsEffect` in
-   `plugins_access_test.go` checks.
+   `remote` has the role `ParamTarget`, `from` and `to` the role
+   `ParamScopedPath`: the host checks both paths inside the folders the instance
+   exposes.
 
-2. Pin the released contracts version in herrscher, then write the refusal
-   test in `core/host`. It goes through the same dispatch as a live call, so the
-   role rule, the declared level and the instance grant are all decided before
-   the connector runs:
+2. Release the module and bump it in herrscher. Nothing else changes there: the
+   verb, its access, the question to the operator and the journal come from the
+   declaration.
 
-   ```go
-   func TestDriveRenameNeedsWriteOnTheFolder(t *testing.T) {
-       rig := newDriveRig(t, connectors.Instance{
-           Name:    "gdrive",
-           Kind:    connectorstest.KindLinked,
-           Folders: []string{"Neublox"},
-           Agents:  map[string]connectors.Access{"karamon": connectors.AccessRead},
-       })
-       rig.fake.Put(t, "gdrive", "Neublox/a.md", "x")
-
-       if _, err := rig.dispatch(t, "drive", "rename", "gdrive", "Neublox/a.md", "Neublox/b.md"); err == nil {
-           t.Fatal("a rename by an agent that only reads the folder ran")
-       }
-       if got := rig.fake.Get(t, "gdrive", "Neublox/a.md"); got != "x" {
-           t.Fatalf("the file changed to %q", got)
-       }
-   }
-   ```
-
-   The acceptance half is the same test with `connectors.AccessWrite` in place
-   of `connectors.AccessRead`: the rename runs and the file is gone from its old
-   name.
+The host proves the rule once, for every connector, with a connector made for
+the tests: `core/host/record_access_test.go` checks that an agent below the write
+or the send grant is refused before any question, and
+`core/host/connector_access_test.go` that every declared operation admits at the
+level of its effect. A new connector or a new verb needs no copy of these tests.
 
 ## Declaring the setup
 
@@ -493,7 +460,7 @@ func init() {
 		Connector: contracts.NewConnector("notes",
 			[]contracts.ConnectorKind{{Name: "memory", Help: "notes.kind.memory"}},
 			openNotes,
-			contracts.NewOperation(contracts.OperationSpec{Name: "get", Help: "notes.op.get", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, key}}, getNote),
+			contracts.NewOperation(contracts.OperationSpec{Name: "get", Help: "notes.op.get", Resource: "book", Effect: contracts.EffectRead, Params: []contracts.OperationParam{target, key}}, getNote),
 		),
 	})
 }

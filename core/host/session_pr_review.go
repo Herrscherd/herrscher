@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -54,7 +55,7 @@ type prReviewView struct {
 	Stale   bool      `json:"stale"`
 }
 
-func reviewViewOf(review *state.AgentReview, head string) *prReviewView {
+func reviewViewOf(review *forge.AgentReview, head string) *prReviewView {
 	if review == nil {
 		return nil
 	}
@@ -69,9 +70,9 @@ func reviewViewOf(review *state.AgentReview, head string) *prReviewView {
 	}
 }
 
-func reviewHoldsUser(record state.PullRequestRecord) bool {
+func reviewHoldsUser(record forge.PullRequestRecord) bool {
 	review := record.Review
-	return review != nil && review.Commit == record.HeadSHA && (review.State == state.AgentReviewRunning || review.State == state.AgentReviewChanges)
+	return review != nil && review.Commit == record.HeadSHA && (review.State == forge.AgentReviewRunning || review.State == forge.AgentReviewChanges)
 }
 
 func (p sessionPRs) reviewLeaf(name func(string) contracts.Name) contracts.LeafNode {
@@ -135,15 +136,15 @@ func (p sessionPRs) requestReview(ctx context.Context, input contracts.Input) (c
 	}
 	spawnCtx, cancelSpawn := context.WithTimeout(ctx, sessionSpawnLimit)
 	defer cancelSpawn()
-	var review *state.AgentReview
+	var review *forge.AgentReview
 	record := func(reviewer string) error {
-		next := &state.AgentReview{
+		next := &forge.AgentReview{
 			PullRequest: number,
 			Session:     reviewer,
 			Incarnation: p.store.SessionIncarnation(reviewer),
 			Agent:       agent,
 			Commit:      head,
-			State:       state.AgentReviewRunning,
+			State:       forge.AgentReviewRunning,
 			At:          time.Now(),
 		}
 		if saveErr := p.store.SetAgentReview(name, next); saveErr != nil {
@@ -167,10 +168,10 @@ func (p sessionPRs) requestReview(ctx context.Context, input contracts.Input) (c
 
 func (p sessionPRs) reviewRunningOn(sess state.Session, head string) bool {
 	running := p.store.SettleAgentReview(sess.PullRequestRecord().Review)
-	return running != nil && running.State == state.AgentReviewRunning && running.Commit == head
+	return running != nil && running.State == forge.AgentReviewRunning && running.Commit == head
 }
 
-func (p sessionPRs) failReview(name string, review *state.AgentReview) error {
+func (p sessionPRs) failReview(name string, review *forge.AgentReview) error {
 	if review == nil {
 		return nil
 	}
@@ -190,10 +191,10 @@ func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (c
 		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictNoReview, errSessionPRVerdictNoReview.key, clitext.Params{clitext.ParamName: escapeLine(reviewer)})
 	}
 	number := review.PullRequest
-	if review.State == state.AgentReviewFailed {
+	if review.State == forge.AgentReviewFailed {
 		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictFailed, errSessionPRVerdictFailed.key, clitext.Params{clitext.ParamNumber: number})
 	}
-	if review.State != state.AgentReviewRunning {
+	if review.State != forge.AgentReviewRunning {
 		return contracts.Result{}, p.messages.Failure(language, errSessionPRVerdictDecided, errSessionPRVerdictDecided.key, clitext.Params{clitext.ParamNumber: number})
 	}
 	head := strings.TrimSpace(input.Get(paramHead))
@@ -225,7 +226,7 @@ func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (c
 	return cli.Data(p.messages.Text(language, clitext.SessionPRVerdictRecorded, clitext.Params{clitext.ParamNumber: number, clitext.ParamState: word}))
 }
 
-func (p sessionPRs) reviewGivenBy(reviewer string) (string, *state.AgentReview) {
+func (p sessionPRs) reviewGivenBy(reviewer string) (string, *forge.AgentReview) {
 	sessions := p.store.SnapshotSessions()
 	for idx := range sessions {
 		review := p.store.SettleAgentReview(sessions[idx].AgentReview)
@@ -247,7 +248,7 @@ func (p sessionPRs) recordingCoordinator() (recordingCoordinator, error) {
 	return coord, nil
 }
 
-func (p sessionPRs) reviewText(language i18n.Language, review *state.AgentReview, head string) (string, error) {
+func (p sessionPRs) reviewText(language i18n.Language, review *forge.AgentReview, head string) (string, error) {
 	if review == nil {
 		return "", nil
 	}
@@ -269,7 +270,7 @@ func (p sessionPRs) reviewText(language i18n.Language, review *state.AgentReview
 	return text + "\n" + stale, nil
 }
 
-func (p sessionPRs) reviewLineText(language i18n.Language, word string, review *state.AgentReview) (string, error) {
+func (p sessionPRs) reviewLineText(language i18n.Language, word string, review *forge.AgentReview) (string, error) {
 	if review.Summary == "" {
 		return p.messages.Text(language, clitext.SessionPRReviewLine, clitext.Params{clitext.ParamState: word, clitext.ParamHead: review.Commit})
 	}
@@ -280,30 +281,30 @@ func (p sessionPRs) reviewLineText(language i18n.Language, word string, review *
 	})
 }
 
-func (p sessionPRs) reviewStateWord(language i18n.Language, review state.AgentReviewState) (string, error) {
+func (p sessionPRs) reviewStateWord(language i18n.Language, review forge.AgentReviewState) (string, error) {
 	return p.messages.Text(language, reviewStateKey(review), nil)
 }
 
-func reviewStateKey(review state.AgentReviewState) clitext.Key {
+func reviewStateKey(review forge.AgentReviewState) clitext.Key {
 	switch review {
-	case state.AgentReviewApproved:
+	case forge.AgentReviewApproved:
 		return clitext.SessionPRReviewStateApproved
-	case state.AgentReviewChanges:
+	case forge.AgentReviewChanges:
 		return clitext.SessionPRReviewStateChanges
-	case state.AgentReviewFailed:
+	case forge.AgentReviewFailed:
 		return clitext.SessionPRReviewStateFailed
-	case state.AgentReviewRunning:
+	case forge.AgentReviewRunning:
 		return clitext.SessionPRReviewStateRunning
 	}
 	return clitext.SessionPRReviewStateFailed
 }
 
-func parseAgentVerdict(word string) (state.AgentReviewState, bool) {
+func parseAgentVerdict(word string) (forge.AgentReviewState, bool) {
 	switch word {
 	case agentVerdictApprove:
-		return state.AgentReviewApproved, true
+		return forge.AgentReviewApproved, true
 	case agentVerdictChanges:
-		return state.AgentReviewChanges, true
+		return forge.AgentReviewChanges, true
 	}
 	return 0, false
 }
@@ -313,7 +314,7 @@ func isUnknownAgent(err error) bool {
 	return errors.As(err, &unknown) && unknown.Kind == kindAgent
 }
 
-func (p sessionPRs) recordOf(sess state.Session) state.PullRequestRecord {
+func (p sessionPRs) recordOf(sess state.Session) forge.PullRequestRecord {
 	record := sess.PullRequestRecord()
 	record.Review = p.store.SettleAgentReview(record.Review)
 	return record

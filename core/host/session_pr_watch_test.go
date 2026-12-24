@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -343,7 +344,7 @@ func TestMemberJoiningAGroupWhoseFirstReadWasNotModifiedGetsTheMergedState(t *te
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	if err := st.RefreshPullRequest("beta", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, URL: "u", Revision: "r1"}); err != nil {
+	if err := st.RefreshPullRequest("beta", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, URL: "u", Revision: "r1"}); err != nil {
 		t.Fatal(err)
 	}
 	client := &unchangedSinceForge{unchangedSince: "r1", current: contracts.PullRequest{State: contracts.PullRequestMerged, URL: "u", Revision: "r2"}}

@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/ciloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -86,7 +87,7 @@ func TestAFailedRefundTellsAHumanAndStopsTheLoop(t *testing.T) {
 func TestTheAttemptIsRecordedBeforeTheMessageLeaves(t *testing.T) {
 	h := newCIHarness(t)
 	h.failingWithJob()
-	var during state.CINudge
+	var during ciloop.Nudge
 	h.loop.seed = func(_, _ string) bool {
 		during = h.nudge()
 		return true

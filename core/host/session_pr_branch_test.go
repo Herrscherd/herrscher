@@ -11,14 +11,14 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 func TestSessionEndReportsADetachedHeadAsDetached(t *testing.T) {
 	dir := prFixtureRepo(t)
 	gitIn(t.Context(), t, dir, "checkout", "-q", "--detach")
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	want := endText(t, clitext.SessionEndDetached, clitext.Params{clitext.ParamName: "alpha"})
@@ -30,7 +30,7 @@ func TestSessionEndReportsADetachedHeadAsDetached(t *testing.T) {
 func TestBranchResolutionReportsAnExpiredContextAsTheTimeout(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, end := expiredContext(t.Context())
@@ -48,7 +48,7 @@ func TestBranchResolutionReportsAnExpiredContextAsTheTimeout(t *testing.T) {
 func TestBranchResolutionReportsACanceledContextAsTheCancellation(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -77,7 +77,7 @@ func TestBranchResolutionReportsAHeadPointingAtAMissingCommitAsAGitFailure(t *te
 		t.Fatal(err)
 	}
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	p := endPRs(t, st, nil)

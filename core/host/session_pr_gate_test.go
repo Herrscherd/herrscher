@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -83,7 +84,7 @@ func TestPRVerbsAskTheGateForTheEffectTheyNeed(t *testing.T) {
 			dir := prFixtureRepo(t)
 			st := prState(t, dir, "")
 			if tc.recorded {
-				if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
+				if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -129,7 +130,7 @@ func TestPRVerbsRefusedWithoutACoveringConnection(t *testing.T) {
 		t.Run(verb, func(t *testing.T) {
 			dir := prFixtureRepo(t)
 			st := prState(t, dir, "")
-			if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+			if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 				t.Fatal(err)
 			}
 			opened := 0
@@ -148,7 +149,7 @@ func TestPRVerbsRefusedWithoutACoveringConnection(t *testing.T) {
 func TestPRVerbsRefuseAnotherRepository(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	opened := 0
@@ -166,7 +167,7 @@ func TestPRVerbsMatchTheRepositoryCaseInsensitively(t *testing.T) {
 	dir := prFixtureRepo(t)
 	gitIn(t.Context(), t, dir, "remote", "set-url", originRemote, "https://forge.example.test/ACME/Widget.git")
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	opened := 0
@@ -183,7 +184,7 @@ func TestPRVerbsMatchTheRepositoryCaseInsensitively(t *testing.T) {
 func TestPRVerbsRefuseAFolderThatEscapesItsRepository(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	opened := 0

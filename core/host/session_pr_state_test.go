@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -25,7 +26,7 @@ func TestPROpenRecordsTheWholePullRequest(t *testing.T) {
 		t.Fatalf("open: %v", err)
 	}
 	sess, _ := st.FindSession("alpha")
-	want := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}
+	want := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}
 	if got := sess.PullRequestRecord(); got != want {
 		t.Fatalf("recorded pull request = %+v, want %+v", got, want)
 	}
@@ -34,7 +35,7 @@ func TestPROpenRecordsTheWholePullRequest(t *testing.T) {
 func TestPRStatusRefreshesTheRecordedState(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: "https://forge.example.test/acme/widget/pull/1"}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: "https://forge.example.test/acme/widget/pull/1"}); err != nil {
 		t.Fatal(err)
 	}
 	merged := prNumbered(t)
@@ -46,7 +47,7 @@ func TestPRStatusRefreshesTheRecordedState(t *testing.T) {
 		t.Fatalf("status: %v", err)
 	}
 	sess, _ := st.FindSession("alpha")
-	want := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged, Draft: false, URL: prTestURL}
+	want := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged, Draft: false, URL: prTestURL}
 	if got := sess.PullRequestRecord(); got != want {
 		t.Fatalf("refreshed pull request = %+v, want %+v", got, want)
 	}
@@ -57,7 +58,7 @@ func TestSessionInfoCarriesAKnownPullRequest(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}); err != nil {
 		t.Fatal(err)
 	}
 

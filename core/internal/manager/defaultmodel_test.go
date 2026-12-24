@@ -119,7 +119,7 @@ func TestAnAgentModelBeatsTheVendorAndGlobalDefaults(t *testing.T) {
 		}
 		return ""
 	})
-	profile, err := h.agents.Create(agent.CreateSpec{Name: "bob", Backend: "banyan"})
+	profile, err := storeOf(t, h).Create(agent.CreateSpec{Name: "bob", Backend: "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +181,7 @@ func TestTheVendorDefaultIsSkippedForAnotherVendor(t *testing.T) {
 func TestAnExplicitModelBeatsTheAgentModel(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	ownedModels(h, map[string]string{"gw-banyan-opal-5": "banyan", "gw-banyan-hazel-5": "banyan"})
-	profile, err := h.agents.Create(agent.CreateSpec{Name: "bob", Backend: "banyan"})
+	profile, err := storeOf(t, h).Create(agent.CreateSpec{Name: "bob", Backend: "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}

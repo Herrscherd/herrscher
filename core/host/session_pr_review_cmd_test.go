@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -106,7 +107,7 @@ func requireRedirectRefused(t *testing.T, verb reviewVerb, setup func(t *testing
 	setup(t, dir, bare, decoy)
 	trace := traceGit(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
 		t.Fatal(err)
 	}
 	gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}

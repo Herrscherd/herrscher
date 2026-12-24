@@ -6,8 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 func wireShape(t *testing.T, value any) string {
@@ -86,7 +85,7 @@ func TestCheckViewWireShape(t *testing.T) {
 func TestPRChecksJSONCarriesTheTimingOfEachCheck(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	started := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)

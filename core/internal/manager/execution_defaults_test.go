@@ -26,7 +26,7 @@ func TestSessionAgentCostCapOutranksTheDaemonDefault(t *testing.T) {
 	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, SessionCost: 4}); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.agents.SetSessionCostBudget("rin", 3); err != nil {
+	if err := storeOf(t, h).SetSessionCostBudget("rin", 3); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {

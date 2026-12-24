@@ -194,17 +194,3 @@ func TestStoreBudgetsRoundTrip(t *testing.T) {
 		t.Fatalf("skills budget = %+v, %v", skills, err)
 	}
 }
-
-func TestParseAccountFallbackReadsInheritAndRefusesOthers(t *testing.T) {
-	cases := map[string]Switch{"": SwitchInherit, "inherit": SwitchInherit, "on": SwitchOn}
-	for text, want := range cases {
-		got, err := ParseAccountFallback(text)
-		if err != nil || got != want {
-			t.Fatalf("ParseAccountFallback(%q) = %v, %v; want %v", text, got, err, want)
-		}
-	}
-	var profileErr *ProfileValueError
-	if _, err := ParseAccountFallback("maybe"); !errors.As(err, &profileErr) {
-		t.Fatalf("ParseAccountFallback(maybe) = %v, want ProfileValueError", err)
-	}
-}

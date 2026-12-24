@@ -17,6 +17,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -56,7 +57,7 @@ type prFileView struct {
 	Line    int    `json:"line"`
 }
 
-func awaitsUser(record state.PullRequestRecord, reviewers state.PullRequestReviewers) bool {
+func awaitsUser(record forge.PullRequestRecord, reviewers forge.PullRequestReviewers) bool {
 	if reviewHoldsUser(record) {
 		return false
 	}
@@ -81,7 +82,7 @@ func (p sessionPRs) inbox(ctx context.Context, _ contracts.Input) (contracts.Res
 	return cli.JSONText(views), nil
 }
 
-func inboxViewOf(sess state.Session, record state.PullRequestRecord) prInboxView {
+func inboxViewOf(sess state.Session, record forge.PullRequestRecord) prInboxView {
 	return prInboxView{
 		Host:         hostOfSession(sess),
 		Session:      sess.Name,

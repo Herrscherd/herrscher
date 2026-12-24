@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -81,10 +82,10 @@ func localHasBranch(t *testing.T, dir string) bool {
 func TestPRAnnouncesAMergedPullRequestOnceAcrossARestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := endState(t, path, t.TempDir())
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 
 	var first noticeRecorder
 	firstNotices := &sessionNotices{}
@@ -123,13 +124,13 @@ func TestPRAnnouncesAMergedPullRequestOnceAcrossARestart(t *testing.T) {
 
 func TestPRAnnouncesAClosedPullRequestWithItsOwnText(t *testing.T) {
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), t.TempDir())
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	var rec noticeRecorder
 	notices := &sessionNotices{}
 	notices.bind(rec.publish)
-	if err := endPRs(t, st, notices).recordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestClosed}); err != nil {
+	if err := endPRs(t, st, notices).recordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestClosed}); err != nil {
 		t.Fatal(err)
 	}
 	want := endText(t, clitext.SessionPREndedClosed, clitext.Params{clitext.ParamName: "alpha", clitext.ParamNumber: prTestNumber})
@@ -140,13 +141,13 @@ func TestPRAnnouncesAClosedPullRequestWithItsOwnText(t *testing.T) {
 
 func TestPRDoesNotAnnounceAnOpenPullRequest(t *testing.T) {
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), t.TempDir())
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	var rec noticeRecorder
 	notices := &sessionNotices{}
 	notices.bind(rec.publish)
-	if err := endPRs(t, st, notices).recordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true}); err != nil {
+	if err := endPRs(t, st, notices).recordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true}); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.events) != 0 {
@@ -178,7 +179,7 @@ func TestSessionEndRefusesASessionWithoutPullRequest(t *testing.T) {
 func TestSessionEndRefusesAnOpenPullRequest(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	endRefusal(t, st, errSessionEndOpen)
@@ -187,7 +188,7 @@ func TestSessionEndRefusesAnOpenPullRequest(t *testing.T) {
 func TestSessionEndRefusesUncommittedChanges(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	writeFrame(t, dir, "dirty\n")
@@ -197,7 +198,7 @@ func TestSessionEndRefusesUncommittedChanges(t *testing.T) {
 func TestSessionEndRefusesCommitsNotPushed(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	commitFrame(t, dir, "v3\n")
@@ -207,7 +208,7 @@ func TestSessionEndRefusesCommitsNotPushed(t *testing.T) {
 func TestSessionEndClosesAndDeletesTheMergedBranches(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	gitIn(t.Context(), t, dir, "checkout", "-q", "master")
@@ -245,7 +246,7 @@ func TestSessionEndClosesAndDeletesTheMergedBranches(t *testing.T) {
 func TestSessionEndKeepsTheRemoteBranchOfAClosedPullRequest(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestClosed}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestClosed}); err != nil {
 		t.Fatal(err)
 	}
 	closer := func(ctx context.Context, _ string) error {
@@ -274,10 +275,10 @@ func TestSessionEndKeepsTheRemoteBranchOfAClosedPullRequest(t *testing.T) {
 func TestPRDoesNotClaimAnEndWithoutAPublisher(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := endState(t, path, t.TempDir())
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := endPRs(t, st, &sessionNotices{}).recordPullRequest("alpha", merged); err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +306,7 @@ func mergedFeatureFixture(t *testing.T) (string, *state.State, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged, HeadSHA: head}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged, HeadSHA: head}); err != nil {
 		t.Fatal(err)
 	}
 	gitIn(t.Context(), t, dir, "checkout", "-q", "master")
@@ -470,7 +471,7 @@ func TestSessionEndKeepsTheBranchCheckedOutInAWorktree(t *testing.T) {
 	worktree := filepath.Join(t.TempDir(), "wt")
 	gitIn(t.Context(), t, dir, "worktree", "add", "-q", worktree, "feat")
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), worktree)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged, HeadSHA: head}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged, HeadSHA: head}); err != nil {
 		t.Fatal(err)
 	}
 	pushPullRequestHead(t, dir, head)

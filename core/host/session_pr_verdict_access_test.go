@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -51,7 +52,7 @@ func TestTheReviewerGivesItsVerdictOnItsOwnSessionThroughTheAccessDecision(t *te
 		t.Fatalf("the reviewer's verdict was not recorded: %v", err)
 	}
 	review := sessionReview(t, prs)
-	if review.State != state.AgentReviewApproved || review.Summary != "rien à signaler" {
+	if review.State != forge.AgentReviewApproved || review.Summary != "rien à signaler" {
 		t.Fatalf("review on the author's session = %+v, want approved with its summary", review)
 	}
 }

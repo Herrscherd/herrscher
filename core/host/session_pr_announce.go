@@ -9,11 +9,11 @@ import (
 	"sync"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const pendingNoticeLimit = 256
@@ -142,7 +142,7 @@ func (n *sessionNotices) notice(session string, notice contracts.Notice) {
 	n.emit(session, contracts.Event{T: eventwire.EventNotice, Notice: &notice})
 }
 
-func (p sessionPRs) recordPullRequest(name string, record state.PullRequestRecord) error {
+func (p sessionPRs) recordPullRequest(name string, record forge.PullRequestRecord) error {
 	if err := p.store.RefreshPullRequest(name, record); err != nil {
 		return err
 	}
@@ -164,7 +164,7 @@ func (p sessionPRs) announceHeldEnd(ctx context.Context, name string) error {
 	return nil
 }
 
-func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
+func (p sessionPRs) announceEnd(name string, record forge.PullRequestRecord) {
 	err := p.claimAndAnnounceEnd(name, record)
 	if err == nil {
 		return
@@ -176,7 +176,7 @@ func (p sessionPRs) announceEnd(name string, record state.PullRequestRecord) {
 	slog.Warn("session pull request end not recorded and dropped, the held ends are full", "session", name, "limit", pendingNoticeLimit, "err", err)
 }
 
-func (p sessionPRs) claimAndAnnounceEnd(name string, record state.PullRequestRecord) error {
+func (p sessionPRs) claimAndAnnounceEnd(name string, record forge.PullRequestRecord) error {
 	if !record.Ended() || p.notices.holdEndUntilBound(name) {
 		return nil
 	}

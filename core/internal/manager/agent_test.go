@@ -3,7 +3,6 @@ package manager
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,115 +10,10 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-func TestAgentListJSON(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	if _, err := h.agentCreateRun(context.Background(),
-		args("name", "Roblox Dev", "soul", "PERSONA", "backend", "cedar", "tags", "role:scripter luau")); err != nil {
-		t.Fatalf("create: %v", err)
-	}
-	out, err := plainJSON(h.agentListRun(context.Background(), contracts.Input{JSON: true}))
-	if err != nil {
-		t.Fatalf("list: %v", err)
-	}
-	var got []struct {
-		Name    string   `json:"name"`
-		Tags    []string `json:"tags"`
-		Backend string   `json:"backend"`
-		Soul    string   `json:"soul"`
-	}
-	if err := json.Unmarshal([]byte(out), &got); err != nil {
-		t.Fatalf("unmarshal %q: %v", out, err)
-	}
-	if len(got) != 1 || got[0].Name != "roblox-dev" || got[0].Backend != "cedar" || got[0].Soul != "PERSONA" {
-		t.Fatalf("unexpected: %+v", got)
-	}
-	found := false
-	for _, tag := range got[0].Tags {
-		if tag == "role:scripter" {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("role:scripter tag missing: %+v", got[0].Tags)
-	}
-}
-
-func TestAgentShowJSON(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	if _, err := h.agentCreateRun(context.Background(),
-		args("name", "reviewer", "soul", "You review diffs.", "tags", "role:reviewer")); err != nil {
-		t.Fatalf("create: %v", err)
-	}
-	out, err := plainJSON(h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": "reviewer"}, JSON: true}))
-	if err != nil {
-		t.Fatalf("show: %v", err)
-	}
-	var got struct {
-		Name string `json:"name"`
-		Soul string `json:"soul"`
-	}
-	if err := json.Unmarshal([]byte(out), &got); err != nil {
-		t.Fatalf("unmarshal %q: %v", out, err)
-	}
-	if got.Name != "reviewer" || !strings.Contains(got.Soul, "review diffs") {
-		t.Fatalf("unexpected: %+v", got)
-	}
-	if _, err := h.agentShowRun(context.Background(), contracts.Input{Args: map[string]string{"name": "nope"}}); err == nil {
-		t.Fatal("expected error for unknown agent")
-	}
-}
-
-func TestAgentCreateAndList(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-
-	out, err := plain(h.agentListRun(context.Background(), args()))
-	if err != nil || !strings.Contains(out, "No agents") {
-		t.Fatalf("empty list: out=%q err=%v", out, err)
-	}
-
-	if _, err = h.agentCreateRun(context.Background(), args("name", "Roblox Dev", "soul", "PERSONA", "backend", "cedar", "cmd", "cedar --model gum-5.6")); err != nil {
-		t.Fatal(err)
-	}
-	if a, ok := h.agents.Get("roblox-dev"); !ok || a.Backend != "cedar" || a.Cmd != "cedar --model gum-5.6" {
-		t.Fatalf("agent should exist under slug roblox-dev")
-	}
-
-	out, err = plain(h.agentListRun(context.Background(), args()))
-	if err != nil || !strings.Contains(out, "roblox-dev") {
-		t.Fatalf("list should mention agent: out=%q err=%v", out, err)
-	}
-}
-
-func TestAgentCreateRefusesTheRemovedMCPParameter(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	_, err := h.agentCreateRun(context.Background(), args("name", "roblox", "mcp", "neublox serve"))
-	if !errors.Is(err, ErrAgentMCPRemoved) {
-		t.Fatalf("agent create --mcp = %v, want ErrAgentMCPRemoved", err)
-	}
-	if _, ok := h.agents.Get("roblox"); ok {
-		t.Fatal("a refused agent create must not create the agent")
-	}
-}
-
-func TestAgentCreateRejectsBadName(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	if _, err := h.agentCreateRun(context.Background(), args("name", "🙂")); err == nil {
-		t.Fatal("expected rejection of unusable name")
-	}
-}
-
-func TestAgentCreateMissingName(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	if _, err := h.agentCreateRun(context.Background(), args()); err == nil {
-		t.Fatal("expected error when name missing")
-	}
-}
 
 func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	h, _, _, wt, _, st := newTestHandler(t, "")
@@ -128,7 +22,7 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "cedar"}); err != nil {
+	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "cedar"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddMCPServers([]mcp.Record{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Args: []string{"serve", "--project", "{{WORKTREE}}"}, Status: mcp.StatusPending}}); err != nil {
@@ -180,7 +74,7 @@ func TestSessionCreateInheritsAgentCmd(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "bob", Soul: "P", Backend: "cedar", Cmd: "cedar --model gum-5.6"}); err != nil {
+	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "bob", Soul: "P", Backend: "cedar", Cmd: "cedar --model gum-5.6"}); err != nil {
 		t.Fatalf("create agent: %v", err)
 	}
 
@@ -228,7 +122,7 @@ func TestSessionCreateAgentRefusesShared(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Backend: "banyan"}); err != nil {
+	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "roblox", Backend: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "roblox", "shared", "true")); err == nil {
@@ -242,7 +136,7 @@ func TestSessionCreateWithAgentOutsideGitGetsAScratchDirectory(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "banyan"}); err != nil {
+	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -281,7 +175,7 @@ func TestSessionCreateDoesNotRollBackAReusedScratchDirectory(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Backend: "banyan"}); err != nil {
+	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "roblox", Backend: "banyan"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "roblox")); err != nil {

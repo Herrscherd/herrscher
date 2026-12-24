@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 func TestRecordPullRequestRollsBackWhenSaveFails(t *testing.T) {
@@ -14,7 +15,7 @@ func TestRecordPullRequestRollsBackWhenSaveFails(t *testing.T) {
 	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	s.write = failEveryWrite
 
-	if err := s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}); !errors.Is(err, errInjectedSave) {
+	if err := s.RecordPullRequest("main", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}); !errors.Is(err, errInjectedSave) {
 		t.Fatalf("RecordPullRequest error = %v, want the save failure", err)
 	}
 	if got, _ := s.FindSession("main"); got.PullRequest != 0 {
@@ -30,9 +31,9 @@ func TestRecordPullRequestRollsBackWhenSaveFails(t *testing.T) {
 func TestRecordPullRequestRefusesASecondNumber(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
-	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}))
+	must(t, s.RecordPullRequest("main", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}))
 
-	if err := s.RecordPullRequest("main", PullRequestRecord{Number: 8, State: contracts.PullRequestOpen}); !errors.Is(err, ErrPullRequestRecorded) {
+	if err := s.RecordPullRequest("main", forge.PullRequestRecord{Number: 8, State: contracts.PullRequestOpen}); !errors.Is(err, ErrPullRequestRecorded) {
 		t.Fatalf("second RecordPullRequest error = %v, want ErrPullRequestRecorded", err)
 	}
 	if got, _ := s.FindSession("main"); got.PullRequest != 7 {

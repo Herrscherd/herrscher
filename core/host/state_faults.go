@@ -6,6 +6,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
@@ -74,7 +75,7 @@ func stateFaults() []stateFault {
 		{state.ErrPullRequestMismatch, clitext.StateFaultPullRequestMismatch},
 		{state.ErrInstanceIDRecorded, clitext.StateFaultInstanceIDRecorded},
 		{state.ErrScheduleExists, clitext.StateFaultScheduleExists},
-		{state.ErrAgentReviewState, clitext.StateFaultAgentReviewState},
+		{forge.ErrAgentReviewState, clitext.StateFaultAgentReviewState},
 		{mcp.ErrServerExists, clitext.StateFaultMCPServerExists},
 		{mcp.ErrUnknownServer, clitext.StateFaultUnknownMCPServer},
 		{mcp.ErrInvalidTool, clitext.StateFaultInvalidMCPTool},

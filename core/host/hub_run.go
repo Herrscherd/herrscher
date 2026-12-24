@@ -287,6 +287,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		return outboxErr
 	}
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
+	options.gatewayKinds = kindsOf(gws)
 	terminal := newTerminalChannelAdmin()
 	options.pluginWrites = settings.pluginWrites.policy
 	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, store.Home, terminal)}, options, store, sup, instID, options.ContributedFamilies, reg, approvals, sessions)

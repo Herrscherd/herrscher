@@ -9,7 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/tasklist"
 )
 
@@ -47,7 +47,7 @@ func (w *prWatcher) readIssueTasks(ctx context.Context) {
 	}
 }
 
-func (w *prWatcher) dueIssueRead(now time.Time, claim state.IssueClaim) bool {
+func (w *prWatcher) dueIssueRead(now time.Time, claim forge.IssueClaim) bool {
 	last, read := w.issueReads[issueTaskKeyOf(claim)]
 	if read && now.Sub(last) < issueTasksEvery {
 		return false
@@ -55,7 +55,7 @@ func (w *prWatcher) dueIssueRead(now time.Time, claim state.IssueClaim) bool {
 	return w.liveSession(claim.Session)
 }
 
-func (w *prWatcher) readIssueTaskOrHold(ctx context.Context, now time.Time, claim state.IssueClaim) bool {
+func (w *prWatcher) readIssueTaskOrHold(ctx context.Context, now time.Time, claim forge.IssueClaim) bool {
 	err := w.readIssueTask(ctx, claim)
 	if err == nil {
 		return true
@@ -70,7 +70,7 @@ func (w *prWatcher) readIssueTaskOrHold(ctx context.Context, now time.Time, clai
 	return true
 }
 
-func (w *prWatcher) forgetIssueReads(claims []state.IssueClaim) {
+func (w *prWatcher) forgetIssueReads(claims []forge.IssueClaim) {
 	live := make(map[issueTaskKey]bool, len(claims))
 	for _, claim := range claims {
 		live[issueTaskKeyOf(claim)] = true
@@ -85,7 +85,7 @@ func (w *prWatcher) holdIssueReads(now, reset time.Time) {
 	w.limit.Hold(reset)
 }
 
-func issueTaskKeyOf(claim state.IssueClaim) issueTaskKey {
+func issueTaskKeyOf(claim forge.IssueClaim) issueTaskKey {
 	return issueTaskKey{repo: claim.Repo, number: claim.Number, session: claim.Session}
 }
 
@@ -94,7 +94,7 @@ func (w *prWatcher) liveSession(name string) bool {
 	return ok && !sess.Archived
 }
 
-func (w *prWatcher) readIssueTask(ctx context.Context, claim state.IssueClaim) error {
+func (w *prWatcher) readIssueTask(ctx context.Context, claim forge.IssueClaim) error {
 	ctx, cancel := context.WithTimeout(ctx, sessionPRForgeLimit)
 	defer cancel()
 	target, err := w.prs.issueTarget(ctx, claim.Session, contracts.EffectRead)

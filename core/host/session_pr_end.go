@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
@@ -30,7 +29,7 @@ var (
 
 type sessionEndTarget struct {
 	language   i18n.Language
-	record     state.PullRequestRecord
+	record     forge.PullRequestRecord
 	branch     string
 	head       string
 	common     string
@@ -121,7 +120,7 @@ func (p sessionPRs) endTarget(ctx context.Context, name string) (sessionEndTarge
 	return sessionEndTarget{language: language, record: record, branch: branch, head: head, common: common, env: env, headMerged: headMerged}, nil
 }
 
-func mergedAtHead(record state.PullRequestRecord, head string) bool {
+func mergedAtHead(record forge.PullRequestRecord, head string) bool {
 	return record.State == contracts.PullRequestMerged && head == record.HeadSHA
 }
 

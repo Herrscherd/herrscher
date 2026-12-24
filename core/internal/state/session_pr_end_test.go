@@ -5,12 +5,13 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 func TestClaimPullRequestEndWaitsForAnEndedPullRequest(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
-	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}))
+	must(t, s.RecordPullRequest("main", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}))
 
 	claimed, err := s.ClaimPullRequestEnd("main")
 	must(t, err)
@@ -23,7 +24,7 @@ func TestClaimPullRequestEndAnnouncesOncePerPullRequestAcrossReload(t *testing.T
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
 	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
-	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestMerged}))
+	must(t, s.RecordPullRequest("main", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestMerged}))
 
 	first, err := s.ClaimPullRequestEnd("main")
 	must(t, err)
@@ -48,7 +49,7 @@ func TestClaimPullRequestEndAnnouncesOncePerPullRequestAcrossReload(t *testing.T
 func TestClaimPullRequestEndRollsBackWhenSaveFails(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
-	must(t, s.RecordPullRequest("main", PullRequestRecord{Number: 7, State: contracts.PullRequestMerged}))
+	must(t, s.RecordPullRequest("main", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestMerged}))
 	s.write = failEveryWrite
 
 	if _, err := s.ClaimPullRequestEnd("main"); err == nil {

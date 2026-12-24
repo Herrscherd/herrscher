@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -128,7 +129,7 @@ func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (
 	if !ok {
 		return contracts.Result{}, h.failure(clitext.HostErrMissingTo, nil, ErrMissingTo)
 	}
-	target := slugify(raw)
+	target := slug.Of(raw)
 	if target == "" || !sessionNameRe.MatchString(target) {
 		return contracts.Result{}, &cli.InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
 	}

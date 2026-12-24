@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -284,8 +285,8 @@ func (w *prWatcher) join(ctx context.Context, key prGroupKey, name string, targe
 	return group, nil
 }
 
-func feedOf(forge contracts.Forge) contracts.PullRequestFeed {
-	feed, ok := forge.(contracts.PullRequestFeed)
+func feedOf(remote contracts.Forge) contracts.PullRequestFeed {
+	feed, ok := remote.(contracts.PullRequestFeed)
 	if !ok {
 		return nil
 	}
@@ -444,7 +445,7 @@ func (w *prWatcher) saveMember(ctx context.Context, name string, number int, pul
 		return err
 	}
 	defer release()
-	record := state.NewPullRequestRecord(number, pull)
+	record := forge.NewPullRequestRecord(number, pull)
 	if err := w.prs.recordPullRequest(name, record); err != nil {
 		slog.Warn("session pull request state not saved", "session", name, "err", err)
 		return err

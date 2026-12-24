@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/openconn"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -55,7 +57,7 @@ func dispatchLiveCommand(ctx context.Context, messages *clitext.Messages, layout
 		return dialFailure(ctx, messages, err, path)
 	}
 	defer obs.CloseRead(conn)
-	stopClose := closeOnDone(ctx, conn)
+	stopClose := openconn.CloseOnDone(ctx, conn)
 	defer stopClose()
 	if deadline, ok := ctx.Deadline(); ok {
 		obs.LogCleanup(conn.SetDeadline(deadline))
@@ -184,35 +186,6 @@ func socketAnswers(ctx context.Context, messages *clitext.Messages, layout runti
 	return true
 }
 
-type openConns struct {
-	mu    sync.Mutex
-	conns map[net.Conn]struct{}
-}
-
-func newOpenConns() *openConns {
-	return &openConns{conns: make(map[net.Conn]struct{})}
-}
-
-func (o *openConns) add(conn net.Conn) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.conns[conn] = struct{}{}
-}
-
-func (o *openConns) remove(conn net.Conn) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	delete(o.conns, conn)
-}
-
-func (o *openConns) closeAll() {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	for conn := range o.conns {
-		obs.CloseRead(conn)
-	}
-}
-
 func releaseCommandSockets(acc, commands io.Closer, cancel context.CancelFunc, stopped <-chan struct{}) {
 	obs.LogCleanup(acc.Close())
 	obs.LogCleanup(commands.Close())
@@ -230,7 +203,7 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 	releasedCh := make(chan struct{})
 	accepting := make(chan struct{})
 	var handlers commandHandlers
-	conns := newOpenConns()
+	conns := openconn.NewSet()
 	go func() {
 		defer close(accepting)
 		for {
@@ -238,11 +211,11 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 			if err != nil {
 				return
 			}
-			conns.add(conn)
+			conns.Add(conn)
 			handlers.add()
 			go func() {
 				defer handlers.done()
-				defer conns.remove(conn)
+				defer conns.Remove(conn)
 				handleCommandConn(ctx, conn, disp, readTimeout)
 			}()
 		}
@@ -253,7 +226,7 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 		<-accepting
 		close(stoppedCh)
 		if !handlers.joinWithin(joinBudget) {
-			conns.closeAll()
+			conns.CloseAll()
 			onOverrun(joinBudget)
 		}
 		close(releasedCh)
@@ -385,18 +358,5 @@ func watchHangUp(ctx context.Context, conn net.Conn, reader *bufio.Reader, disp 
 		obs.LogCleanup(conn.SetReadDeadline(time.Now()))
 		<-watched
 		cancel()
-	}
-}
-
-func closeOnDone(ctx context.Context, conn net.Conn) func() {
-	closed := make(chan struct{})
-	stopAfter := context.AfterFunc(ctx, func() {
-		defer close(closed)
-		obs.LogCleanup(conn.Close())
-	})
-	return func() {
-		if !stopAfter() {
-			<-closed
-		}
 	}
 }

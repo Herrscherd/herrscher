@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/openconn"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 
@@ -325,7 +327,7 @@ func (d *deviceListener) serve(ctx context.Context, hubCore *hub) <-chan struct{
 	released := make(chan struct{})
 	accepting := make(chan struct{})
 	var handlers sync.WaitGroup
-	conns := newOpenConns()
+	conns := openconn.NewSet()
 	go func() {
 		defer close(accepting)
 		for {
@@ -338,11 +340,11 @@ func (d *deviceListener) serve(ctx context.Context, hubCore *hub) <-chan struct{
 				obs.LogCleanup(conn.Close())
 				continue
 			}
-			conns.add(conn)
+			conns.Add(conn)
 			handlers.Add(1)
 			go func() {
 				defer handlers.Done()
-				defer conns.remove(conn)
+				defer conns.Remove(conn)
 				d.handle(ctx, conn, release)
 			}()
 		}
@@ -351,7 +353,7 @@ func (d *deviceListener) serve(ctx context.Context, hubCore *hub) <-chan struct{
 		<-ctx.Done()
 		obs.CloseRead(d.listener)
 		<-accepting
-		conns.closeAll()
+		conns.CloseAll()
 		handlers.Wait()
 		close(released)
 	}()

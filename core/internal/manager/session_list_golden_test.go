@@ -98,6 +98,7 @@ func TestSessionWhoJSONMatchesTheGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	schematest.Validate(t, "SessionRow", []byte(out))
 	compareGolden(t, "session_who.golden.json", out)
 }
 

@@ -74,19 +74,19 @@ func TestMutationsOnePerExtension(t *testing.T) {
 		"help text of a command": {
 			directory: "manage",
 			file:      "mutant.go",
-			source:    "package manage\n\nvar mutant = contracts.New(\"upload\", \"retry\").Help(\"Start the upload again\")\n",
+			source:    "package manage\n\nvar mutant = contracts.Leaf(\"upload\", contracts.EffectWrite, nil).Help(\"Start the upload again\")\n",
 			want:      "Start the upload again",
 		},
 		"help text of a param": {
 			directory: "manage",
 			file:      "mutant.go",
-			source:    "package manage\n\nvar mutant = contracts.New(\"upload\").Param(\"name\", \"Name of the upload to retry\", true)\n",
+			source:    "package manage\n\nvar mutant = contracts.Leaf(\"upload\", contracts.EffectWrite, nil).Param(\"name\", \"Name of the upload to retry\", true)\n",
 			want:      "Name of the upload to retry",
 		},
 		"help text of a value param": {
 			directory: "manage",
 			file:      "mutant.go",
-			source:    "package manage\n\nvar mutant = contracts.New(\"upload\").ValueParam(\"name\", \"Name of the upload to retry\", true)\n",
+			source:    "package manage\n\nvar mutant = contracts.Leaf(\"upload\", contracts.EffectWrite, nil).ValueParam(\"name\", \"Name of the upload to retry\", true)\n",
 			want:      "Name of the upload to retry",
 		},
 		"core host scope": {

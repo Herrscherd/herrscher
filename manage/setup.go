@@ -3,13 +3,15 @@ package manage
 import (
 	"context"
 	"errors"
-	"flag"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -48,65 +50,39 @@ func sectionList(available setupModules) string {
 	return clitext.Pipes(names)
 }
 
-// SetupCmd configures the host. On a terminal it opens the interactive setup:
+// SetupRun configures the host. On a terminal it opens the interactive setup:
 // it picks the modules, configures each of them (signing in where one
 // asks for it), writes the settings and, on a source host, rewrites plugins.go and
 // rebuilds. An optional section name opens that screen directly; an existing
-// settings file opens the dashboard. With --yes or a stack flag it composes the
+// settings file opens the dashboard. With --yes or a stack parameter it composes the
 // stack without prompting, which is the path for scripts.
-func SetupCmd(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) int {
-	if len(args) > 0 && args[0] == setupCheckVerb {
-		return setupCheckCmd(ctx, messages, hostMessages, args[1:])
-	}
-	if len(args) > 0 && args[0] == setupScreenVerb {
-		return setupScreenCmd(ctx, messages, args[1:])
-	}
+func SetupRun(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, input contracts.Input) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	terminal := isTerminal(os.Stdin) && isTerminal(os.Stdout)
-	return errwriter.Finish(setupHost(ctx, messages, hostMessages, availableModules(), out, errOut, terminal, args), out, errOut)
+	return errwriter.Finish(setupHost(ctx, messages, hostMessages, availableModules(), out, errOut, terminal, input), out, errOut)
 }
 
-func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, args []string) int {
-	flags := flag.NewFlagSet("setup", flag.ContinueOnError)
-	usageFlags(flags, messages, clitext.SetupUsage, clitext.Params{clitext.ParamName: sectionList(available)})
-	hostDir := flags.String("host", "", msg(messages, clitext.ManageFlagHost, nil))
-	noBuild := flags.Bool("no-build", false, msg(messages, clitext.ManageFlagSetupNoBuild, nil))
-	noTrial := flags.Bool("no-trial", false, msg(messages, clitext.ManageFlagSetupNoTrial, nil))
-	list := flags.Bool("list", false, msg(messages, clitext.ManageFlagList, nil))
-	yes := flags.Bool("yes", false, msg(messages, clitext.ManageFlagSetupYes, nil))
-	kinds := make(map[string]*string, len(categories()))
-	for _, cat := range categories() {
-		kinds[cat] = flags.String(cat, available.recommendedKind(cat), msg(messages, clitext.ManageFlagCategory, clitext.Params{clitext.ParamCategory: cat}))
-	}
-	var extras multiFlag
-	flags.Var(&extras, "with", msg(messages, clitext.ManageFlagWith, nil))
-	if err := flags.Parse(args); err != nil {
-		return parseExit(err)
-	}
-
-	if *list {
+func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, input contracts.Input) int {
+	if input.Bool(host.ListParam) {
 		writeCatalog(messages, out, available)
 		return 0
 	}
-	if *hostDir != "" {
-		if _, err := resolveHost(messages, *hostDir); err != nil {
+	hostDir := input.Get(host.HostFlagParam)
+	if hostDir != "" {
+		if _, err := resolveHost(messages, hostDir); err != nil {
 			errOut.Println(err)
 			return exitUsage
 		}
 	}
-	stack := *yes || stackFlagsSet(flags)
-	if err := checkSetupMode(messages, flags, stack); err != nil {
+	stack := input.Bool(host.YesParam) || stackFlagsSet(input)
+	if err := checkSetupMode(messages, input, stack); err != nil {
 		errOut.Println(err)
 		return exitUsage
 	}
 	if stack {
-		choices := make(map[string]string, len(kinds))
-		for cat, kind := range kinds {
-			choices[cat] = *kind
-		}
-		return composeStack(ctx, messages, out, errOut, stackOptions{modules: available, hostDir: *hostDir, noBuild: *noBuild, noTrial: *noTrial, choices: choices, extras: extras})
+		return composeStack(ctx, messages, out, errOut, stackOptions{modules: available, hostDir: hostDir, noBuild: input.Bool(host.NoBuildParam), noTrial: input.Bool(host.NoTrialParam), choices: setupChoices(available, input), extras: withModules(input)})
 	}
-	screen, err := setupEntry(messages, available, flags.Args())
+	screen, err := setupEntry(messages, available, input.Rest)
 	if err != nil {
 		errOut.Println(err)
 		return exitUsage
@@ -115,25 +91,42 @@ func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		errOut.Println(failure(messages, errNeedsTerminal, clitext.SetupNeedsTerminal, nil))
 		return 1
 	}
-	deps := liveDeps(messages, hostMessages, available, *hostDir)
+	deps := liveDeps(messages, hostMessages, available, hostDir)
 	return runSetup(ctx, messages, errOut, deps, screen)
 }
 
-func checkSetupMode(messages *clitext.Messages, flags *flag.FlagSet, stack bool) error {
+func setupChoices(available setupModules, input contracts.Input) map[string]string {
+	choices := make(map[string]string, len(categories()))
+	for _, cat := range categories() {
+		choices[cat] = available.recommendedKind(cat)
+		if kind, given := input.Lookup(cat); given {
+			choices[cat] = kind
+		}
+	}
+	return choices
+}
+
+func withModules(input contracts.Input) []string {
+	var modules []string
+	for _, module := range strings.Split(input.Get(host.WithParam), ",") {
+		if module = strings.TrimSpace(module); module != "" {
+			modules = append(modules, module)
+		}
+	}
+	return modules
+}
+
+func checkSetupMode(messages *clitext.Messages, input contracts.Input, stack bool) error {
 	if stack {
-		if flags.NArg() > 0 {
-			return failure(messages, errStackTakesNoSection, clitext.SetupStackTakesNoSection, clitext.Params{clitext.ParamName: flags.Arg(0)})
+		if len(input.Rest) > 0 {
+			return failure(messages, errStackTakesNoSection, clitext.SetupStackTakesNoSection, clitext.Params{clitext.ParamName: input.Rest[0]})
 		}
 		return nil
 	}
-	var stackOnly string
-	flags.Visit(func(given *flag.Flag) {
-		if stackOnly == "" && (given.Name == "no-build" || given.Name == "no-trial") {
-			stackOnly = given.Name
+	for _, name := range []string{host.NoBuildParam, host.NoTrialParam} {
+		if _, given := input.Lookup(name); given {
+			return failure(messages, errStackFlagNeedsYes, clitext.SetupStackFlagNeedsYes, clitext.Params{clitext.ParamName: name})
 		}
-	})
-	if stackOnly != "" {
-		return failure(messages, errStackFlagNeedsYes, clitext.SetupStackFlagNeedsYes, clitext.Params{clitext.ParamName: stackOnly})
 	}
 	return nil
 }

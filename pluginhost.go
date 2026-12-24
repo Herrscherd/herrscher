@@ -139,7 +139,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 	}
 
 	host.CaptureAnnounceKey()
-	announceKey, err := announceKeyFromEnv(messages)
+	announceKey, err := announceKeyFromSecret(host.AnnounceKeySecret(), messages)
 	if err != nil {
 		return renderCaused(messages, lang, err, clitext.PluginHostFailed, clitext.Params{})
 	}

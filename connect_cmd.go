@@ -2,10 +2,8 @@ package main
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
-	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -17,54 +15,93 @@ import (
 )
 
 const (
-	connectVerb       = "connect"
-	connectSubStatus  = "status"
-	connectSubLogout  = "logout"
-	connectArgHost    = "--host"
-	connectArgFolders = "--folders"
+	connectVerb      = "connect"
+	connectSubLogin  = "login"
+	connectSubLogout = "logout"
+	connectSubStatus = "status"
 )
-
-var errConnectUsage = errors.New("connect usage")
 
 type connectOptions struct {
 	host    contracts.ForgeHost
 	folders []string
 }
 
-func runConnect(ctx context.Context, messages *clitext.Messages, args []string) error {
-	lang := clitext.ClientLanguage()
-	if len(args) == 0 {
-		return connectUsage(messages, lang)
+func connectTerminalRun(messages *clitext.Messages, verb, sub string) host.TerminalRun {
+	path := []string{verb, sub}
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		return contracts.Result{}, connectRun(ctx, messages, clitext.ClientLanguage(), host.TerminalSignIns(), path, input, os.Stdout)
 	}
-	return dispatchConnect(ctx, messages, lang, host.TerminalSignIns(), args, os.Stdout)
 }
 
-func dispatchConnect(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, args []string, output io.Writer) error {
-	if args[0] == connectSubStatus {
-		if len(args) != 1 {
-			return connectUsage(messages, lang)
-		}
+func connectRun(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, path []string, input contracts.Input, output io.Writer) error {
+	switch path[1] {
+	case connectSubStatus:
 		return connectStatus(ctx, messages, lang, signIns, output)
+	case connectSubLogin:
+		return connectLoginCmd(ctx, messages, lang, signIns, input, output)
+	case connectSubLogout:
+		return connectLogoutCmd(ctx, messages, lang, signIns, input, output)
 	}
-	sign, err := pickSignIn(signIns, args[0])
-	if err != nil {
-		return renderCaused(messages, lang, escapedError{err}, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: args[0]})
-	}
-	if len(args) > 1 && args[1] == connectSubLogout {
-		opts, parseErr := parseConnectArgs(messages, lang, sign, args[2:])
-		if parseErr != nil {
-			return parseErr
-		}
-		if len(opts.folders) > 0 {
-			return connectUsage(messages, lang)
-		}
-		return connectLogout(ctx, messages, lang, sign, opts.host, output)
-	}
-	opts, err := parseConnectArgs(messages, lang, sign, args[1:])
+	return connectUsage(messages, lang)
+}
+
+func connectLoginCmd(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, input contracts.Input, output io.Writer) error {
+	sign, err := connectProviderOf(messages, lang, signIns, input)
 	if err != nil {
 		return err
 	}
-	return connectSignIn(ctx, messages, lang, sign, opts, output)
+	forgeHost, err := connectHostOf(messages, lang, sign, input)
+	if err != nil {
+		return err
+	}
+	folders, err := connectFoldersOf(input)
+	if err != nil {
+		return err
+	}
+	return connectSignIn(ctx, messages, lang, sign, connectOptions{host: forgeHost, folders: folders}, output)
+}
+
+func connectLogoutCmd(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, input contracts.Input, output io.Writer) error {
+	sign, err := connectProviderOf(messages, lang, signIns, input)
+	if err != nil {
+		return err
+	}
+	forgeHost, err := connectHostOf(messages, lang, sign, input)
+	if err != nil {
+		return err
+	}
+	return connectLogout(ctx, messages, lang, sign, forgeHost, output)
+}
+
+func connectProviderOf(messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, input contracts.Input) (host.SignInConnections, error) {
+	if len(input.Rest) != 1 {
+		return host.SignInConnections{}, connectUsage(messages, lang)
+	}
+	sign, err := pickSignIn(signIns, input.Rest[0])
+	if err != nil {
+		return host.SignInConnections{}, renderCaused(messages, lang, escapedError{err}, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: input.Rest[0]})
+	}
+	return sign, nil
+}
+
+func connectHostOf(messages *clitext.Messages, lang i18n.Language, sign host.SignInConnections, input contracts.Input) (contracts.ForgeHost, error) {
+	value, given := input.Args[host.ConnectHostParam]
+	if !given {
+		return sign.DefaultHost()
+	}
+	parsed, err := contracts.ParseForgeHost(value)
+	if err != nil {
+		return contracts.ForgeHost{}, renderCaused(messages, lang, escapedError{err}, clitext.ConnectHostInvalid, nil)
+	}
+	return parsed, nil
+}
+
+func connectFoldersOf(input contracts.Input) ([]string, error) {
+	value, given := input.Args[host.ConnectFoldersParam]
+	if !given {
+		return nil, nil
+	}
+	return connectors.ParseFolders(value)
 }
 
 func pickSignIn(signIns []host.SignInConnections, family string) (host.SignInConnections, error) {
@@ -96,54 +133,6 @@ func connectUsage(messages *clitext.Messages, lang i18n.Language) error {
 		return err
 	}
 	return exitStatusError{code: exitUsage}
-}
-
-func defaultConnectOptions(sign host.SignInConnections) (connectOptions, error) {
-	parsed, err := sign.DefaultHost()
-	return connectOptions{host: parsed}, err
-}
-
-func parseConnectArgs(messages *clitext.Messages, lang i18n.Language, sign host.SignInConnections, args []string) (connectOptions, error) {
-	opts, err := defaultConnectOptions(sign)
-	if err != nil {
-		return opts, err
-	}
-	for index := 0; index < len(args); index++ {
-		last, err := applyConnectArg(messages, lang, &opts, args, index)
-		if err != nil {
-			return opts, err
-		}
-		index = last
-	}
-	return opts, nil
-}
-
-func applyConnectArg(messages *clitext.Messages, lang i18n.Language, opts *connectOptions, args []string, index int) (int, error) {
-	name, value, inline := strings.Cut(args[index], "=")
-	if name != connectArgHost && name != connectArgFolders {
-		return index, connectUsage(messages, lang)
-	}
-	if !inline {
-		if index+1 >= len(args) {
-			return index, renderError(messages, lang, errConnectUsage, clitext.FlagNeedsValue, clitext.Params{clitext.ParamCommand: connectVerb, clitext.ParamName: strings.TrimPrefix(name, "--")})
-		}
-		value = args[index+1]
-		index++
-	}
-	if name == connectArgFolders {
-		folders, err := connectors.ParseFolders(value)
-		if err != nil {
-			return index, err
-		}
-		opts.folders = folders
-		return index, nil
-	}
-	parsed, parseErr := contracts.ParseForgeHost(value)
-	if parseErr != nil {
-		return index, renderCaused(messages, lang, escapedError{parseErr}, clitext.ConnectHostInvalid, nil)
-	}
-	opts.host = parsed
-	return index, nil
 }
 
 func connectSignIn(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sign host.SignInConnections, opts connectOptions, output io.Writer) error {

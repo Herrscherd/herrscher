@@ -16,11 +16,11 @@ func TestEachHostVerbRunsItsChildWithTheArgvItsFlagsAsk(t *testing.T) {
 		input contracts.Input
 		want  []string
 	}{
-		{setupCheckVerb(), contracts.Input{Args: map[string]string{paramProbe: "true"}, JSON: true}, []string{"setup", "check", "--probe", "--json"}},
+		{setupCheckVerb(), contracts.Input{Args: map[string]string{ProbeParam: "true"}, JSON: true}, []string{"setup", "check", "--probe", "--json"}},
 		{setupCheckVerb(), contracts.Input{}, []string{"setup", "check"}},
 		{pluginListVerb(), contracts.Input{}, []string{"plugin", "list"}},
-		{pluginAddVerb(), contracts.Input{Args: map[string]string{paramModule: "example.org/acme"}}, []string{"plugin", "add", "--yes", "example.org/acme"}},
-		{pluginAddVerb(), contracts.Input{Args: map[string]string{paramNoBuild: "true"}, Rest: []string{"example.org/acme"}}, []string{"plugin", "add", "--yes", "--no-build", "example.org/acme"}},
+		{pluginAddVerb(), contracts.Input{Args: map[string]string{ModuleParam: "example.org/acme"}}, []string{"plugin", "add", "--yes", "example.org/acme"}},
+		{pluginAddVerb(), contracts.Input{Args: map[string]string{NoBuildParam: "true"}, Rest: []string{"example.org/acme"}}, []string{"plugin", "add", "--yes", "--no-build", "example.org/acme"}},
 		{pluginRemoveVerb(), contracts.Input{Rest: []string{"example.org/acme"}}, []string{"plugin", "remove", "--yes", "example.org/acme"}},
 	}
 	for _, tc := range cases {

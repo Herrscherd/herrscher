@@ -64,7 +64,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			row("herrscher --print \"<texte>\"", clitext.UsageStartPrint),
 			row("herrscher", clitext.UsageStartStatus),
 			row("herrscher version", clitext.UsageStartVersion),
-			row("herrscher setup", clitext.UsageStartSetup),
+			row("herrscher setup run", clitext.UsageStartSetup),
 		),
 		"",
 		group(
@@ -91,6 +91,7 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 			row("device     <pair|list|revoke|…>", clitext.UsageDeviceVerbs),
 			row("role       <list|show|grant|revoke>", clitext.UsageRoleVerbs),
 			row("approve    <list|allow|deny|rule|mode>", clitext.UsageApproveVerbs),
+			row("account    <list|add|remove|default>", clitext.UsageAccountVerbs),
 		),
 		"",
 		group(
@@ -129,8 +130,8 @@ func writeTopUsage(out io.Writer, messages *clitext.Messages, lang i18n.Language
 	tail := []string{
 		group(
 			clitext.UsageGroupSetup,
-			row("setup   check [--probe]", clitext.UsageSetupVerbs),
-			row("connect <provider|status>", clitext.UsageConnectVerbs),
+			row("setup   <run|check|screen>", clitext.UsageSetupVerbs),
+			row("connect <login|logout|status>", clitext.UsageConnectVerbs),
 			row("plugin  <list|add|remove|rm|pin|unpin>", clitext.UsagePluginVerbs),
 			row("update", clitext.UsageUpdate),
 			row("install", clitext.UsageInstall),

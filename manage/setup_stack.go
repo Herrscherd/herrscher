@@ -2,8 +2,6 @@ package manage
 
 import (
 	"context"
-	"flag"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,7 +9,10 @@ import (
 	"strconv"
 	"strings"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
 
@@ -27,11 +28,7 @@ var (
 const hostModule = "github.com/Herrscherd/herrscher"
 
 func categories() []string {
-	var names []string
-	for _, group := range setupCategories() {
-		names = append(names, group.category)
-	}
-	return names
+	return host.SetupCategoryNames()
 }
 
 type stackOptions struct {
@@ -172,14 +169,16 @@ func resolveStack(messages *clitext.Messages, available setupModules, choices ma
 	return modules, nil
 }
 
-func stackFlagsSet(flags *flag.FlagSet) bool {
-	set := false
-	flags.Visit(func(f *flag.Flag) {
-		if f.Name == "with" || slices.Contains(categories(), f.Name) {
-			set = true
+func stackFlagsSet(input contracts.Input) bool {
+	if _, given := input.Lookup(host.WithParam); given {
+		return true
+	}
+	for _, cat := range categories() {
+		if _, given := input.Lookup(cat); given {
+			return true
 		}
-	})
-	return set
+	}
+	return false
 }
 
 func envTarget() string {
@@ -265,12 +264,4 @@ func writeCatalog(messages *clitext.Messages, out *errwriter.Writer, available s
 			out.Printf("%-13s %-10s %s%s\n", cat, mod.Kind, mod.Path, def)
 		}
 	}
-}
-
-type multiFlag []string
-
-func (m *multiFlag) String() string { return fmt.Sprint([]string(*m)) }
-func (m *multiFlag) Set(v string) error {
-	*m = append(*m, v)
-	return nil
 }

@@ -53,9 +53,8 @@ func trustHost(ctx context.Context, messages *hostMessages, cliMessages *clitext
 	if err != nil {
 		return "", err
 	}
-	defer staged.Abort()
 	if commitErr := staged.Commit(); commitErr != nil {
-		return "", commitErr
+		return "", errors.Join(commitErr, staged.Abort())
 	}
 	if _, updateErr := store.UpdateHost(name, pinKey(key.Fingerprint, knownHosts)); updateErr != nil {
 		return "", hostLookupError(store, name, "trust", updateErr)

@@ -7,15 +7,14 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func TestPluginArgvNoBuildAcceptsBothSpellings(t *testing.T) {
+func TestPluginArgvNoBuildIsAParameter(t *testing.T) {
 	cases := []struct {
 		name string
 		args map[string]string
 		want bool
 	}{
-		{name: "the flag spelling", args: map[string]string{paramNoBuildFlag: "true"}, want: true},
-		{name: "the parameter spelling", args: map[string]string{paramNoBuild: "true"}, want: true},
-		{name: "neither spelling", args: make(map[string]string), want: false},
+		{name: "the parameter", args: map[string]string{NoBuildParam: "true"}, want: true},
+		{name: "absent", args: make(map[string]string), want: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

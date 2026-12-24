@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/route"
 )
 
 // RunWorktree is the machine-facing façade over the worktree manager. It exists
@@ -51,11 +52,11 @@ func RunWorktree(ctx context.Context, cliMessages *clitext.Messages, hostMessage
 }
 
 const (
-	worktreeSubCreate      = "create"
-	worktreeSubPreExisting = "pre-existing"
-	worktreeSubRemove      = "remove"
-	worktreeSubMove        = "move"
-	worktreeSubMaterialize = "materialize"
+	worktreeSubCreate      = route.WorktreeSubCreate
+	worktreeSubPreExisting = route.WorktreeSubPreExisting
+	worktreeSubRemove      = route.WorktreeSubRemove
+	worktreeSubMove        = route.WorktreeSubMove
+	worktreeSubMaterialize = route.WorktreeSubMaterialize
 )
 
 const (

@@ -16,7 +16,7 @@ func TestPathEntriesRefuseALastElementThatIsNotLocal(t *testing.T) {
 		"Stage": func() error {
 			staged, err := Stage(path, []byte("x"), 0o600)
 			if err == nil {
-				staged.Abort()
+				err = staged.Abort()
 			}
 			return err
 		},

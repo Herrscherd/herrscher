@@ -27,6 +27,27 @@ func TestCountProjectsCountsDistinctProjectsUnderTheAccountTheyRunOn(t *testing.
 	}
 }
 
+func TestCountProjectsKnowsAProjectByItsIDThenByItsName(t *testing.T) {
+	got := CountProjects([]Attachment{
+		{Vendor: "cedar", ProjectID: "p-1", Project: "alpha"},
+		{Vendor: "cedar", ProjectID: "p-1", Project: "renamed"},
+		{Vendor: "cedar", Project: "gamma"},
+	}, nil)
+	if want := map[AccountKey]int{{Vendor: "cedar"}: 2}; !maps.Equal(got, want) {
+		t.Fatalf("CountProjects = %+v, want %+v", got, want)
+	}
+}
+
+func TestCountProjectsSkipsArchivedAndProjectlessSessions(t *testing.T) {
+	got := CountProjects([]Attachment{
+		{Vendor: "cedar", Project: "alpha", Archived: true},
+		{Vendor: "cedar"},
+	}, nil)
+	if len(got) != 0 {
+		t.Fatalf("CountProjects = %+v, want no account", got)
+	}
+}
+
 func TestReportGivesEachAccountItsProjectCount(t *testing.T) {
 	reporter := limitedReporter(Needs{
 		Ledger: Ledger{Dir: t.TempDir(), Now: fakeAt},

@@ -55,7 +55,8 @@ func CommandHelpKey(path []string) Key {
 
 const commandHelpPrefix = "cli.help.cmd."
 
-var commandFamilies = sync.OnceValue(func() []string {
+// CommandFamilies names the families the host catalog documents, which is every native one: a command without its help text stops the host at start, and so does a catalog that cannot be read.
+func CommandFamilies() []string {
 	host, err := Locales()
 	if err != nil {
 		return nil
@@ -72,11 +73,6 @@ var commandFamilies = sync.OnceValue(func() []string {
 		}
 	}
 	return slices.Sorted(maps.Keys(families))
-})
-
-// CommandFamilies names the families the host catalog documents, which is every native one: a command without its help text stops the host at start, and so does a catalog that cannot be read.
-func CommandFamilies() []string {
-	return slices.Clone(commandFamilies())
 }
 
 // Params carries the named arguments of a message. Each entry fills the

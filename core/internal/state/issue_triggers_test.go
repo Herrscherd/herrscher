@@ -10,17 +10,18 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 )
 
 func TestAdvanceIssueWatchOnlyMovesFromTheExpectedWatch(t *testing.T) {
 	store := NewState(filepath.Join(t.TempDir(), "state.json"))
 	start := time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)
-	first := IssueWatch{Since: start}
-	moved, err := store.AdvanceIssueWatch("forge.example.test/a/b", "label:ready", IssueWatch{}, first)
+	first := issuetrigger.Watch{Since: start}
+	moved, err := store.AdvanceIssueWatch("forge.example.test/a/b", "label:ready", issuetrigger.Watch{}, first)
 	if err != nil || !moved {
 		t.Fatalf("first advance = %v, %v; want it to apply", moved, err)
 	}
-	stale, err := store.AdvanceIssueWatch("forge.example.test/a/b", "label:ready", IssueWatch{}, IssueWatch{Since: start.Add(time.Hour)})
+	stale, err := store.AdvanceIssueWatch("forge.example.test/a/b", "label:ready", issuetrigger.Watch{}, issuetrigger.Watch{Since: start.Add(time.Hour)})
 	if err != nil || stale {
 		t.Fatalf("advance from a stale watch = %v, %v; want refused", stale, err)
 	}

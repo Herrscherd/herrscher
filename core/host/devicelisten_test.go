@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+
 	"github.com/zalando/go-keyring"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -119,7 +121,7 @@ func (f deviceFixture) rig(addr string, listener *deviceListener) deviceRig {
 func listeningDevices() (bool, error) { return true, nil }
 
 type pairOutcome struct {
-	creds DeviceCredentials
+	creds devicelink.Credentials
 	err   error
 }
 
@@ -137,17 +139,17 @@ func (r deviceRig) openWindow(role string) (string, devices.PairingCode) {
 	return code, parsed
 }
 
-func (r deviceRig) pairAndApprove(role string) (DeviceCredentials, devices.PairingCode) {
+func (r deviceRig) pairAndApprove(role string) (devicelink.Credentials, devices.PairingCode) {
 	r.t.Helper()
 	return r.pairAndApproveWith(role, newDeviceKey(r.t))
 }
 
-func (r deviceRig) pairAndApproveWith(role string, key *ecdsa.PrivateKey) (DeviceCredentials, devices.PairingCode) {
+func (r deviceRig) pairAndApproveWith(role string, key *ecdsa.PrivateKey) (devicelink.Credentials, devices.PairingCode) {
 	r.t.Helper()
 	code, parsed := r.openWindow(role)
 	done := make(chan pairOutcome, 1)
 	go func() {
-		creds, err := PairDevice(r.t.Context(), r.addr, parsed, r.pin(), key)
+		creds, err := devicelink.Pair(r.t.Context(), r.addr, parsed, r.pin(), key)
 		done <- pairOutcome{creds: creds, err: err}
 	}()
 	waitForDevice(r.t, func() bool {
@@ -170,7 +172,7 @@ func (r deviceRig) pairAndApproveWith(role string, key *ecdsa.PrivateKey) (Devic
 	case <-time.After(deviceTestTimeout):
 		r.t.Fatal("the device did not receive its certificate after the approval")
 	}
-	return DeviceCredentials{}, devices.PairingCode{}
+	return devicelink.Credentials{}, devices.PairingCode{}
 }
 
 func (r deviceRig) pin() devices.AuthorityPin {
@@ -209,9 +211,9 @@ func okText(resp cmdResponse) string {
 	return *resp.Ok
 }
 
-func deviceCommand(t *testing.T, creds DeviceCredentials, addr string, argv ...string) cmdResponse {
+func deviceCommand(t *testing.T, creds devicelink.Credentials, addr string, argv ...string) cmdResponse {
 	t.Helper()
-	conn, err := DialDevice(t.Context(), addr, creds, DeviceChannelCommand)
+	conn, err := devicelink.Dial(t.Context(), addr, creds, devicelink.ChannelCommand)
 	if err != nil {
 		t.Fatalf("DialDevice: %v", err)
 	}
@@ -270,7 +272,7 @@ func TestAnUnpairedConnectionCanOnlyPair(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	conn := dialDaemon(t, rig.addr, rig.listener.authority.ClientPool())
 	defer obs.CloseRead(conn)
-	payload, err := json.Marshal(deviceHello{Channel: DeviceChannelCommand})
+	payload, err := json.Marshal(deviceHello{Channel: devicelink.ChannelCommand})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +313,7 @@ func TestAWrongPairingCodeIsRefusedAndCounted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := PairDevice(rig.t.Context(), rig.addr, wrong, rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+	if _, err := devicelink.Pair(rig.t.Context(), rig.addr, wrong, rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 		t.Fatalf("a wrong code = %v, want ErrWrongCode", err)
 	}
 	if rig.st.DeviceRegistry().Pairing.Failures != 1 {
@@ -322,7 +324,7 @@ func TestAWrongPairingCodeIsRefusedAndCounted(t *testing.T) {
 func TestACollectedCodeCannotBeReplayed(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	_, parsed := rig.pairAndApprove("viewer")
-	if _, err := PairDevice(rig.t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+	if _, err := devicelink.Pair(rig.t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 		t.Fatalf("a replayed code = %v, want ErrNoPairingWindow", err)
 	}
 }
@@ -346,7 +348,7 @@ func TestARevokedDeviceCannotConnectAgain(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	creds, _ := rig.pairAndApprove("viewer")
 	rig.revoke(rig.deviceID())
-	_, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelCommand)
+	_, err := devicelink.Dial(rig.t.Context(), rig.addr, creds, devicelink.ChannelCommand)
 	if !errors.Is(err, devices.ErrDeviceRevoked) {
 		t.Fatalf("a revoked device dialled = %v, want ErrDeviceRevoked", err)
 	}
@@ -355,7 +357,7 @@ func TestARevokedDeviceCannotConnectAgain(t *testing.T) {
 func TestARevokedDeviceIsCutOffWhileItsEventsAreOpen(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	creds, _ := rig.pairAndApprove("viewer")
-	conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelEvents)
+	conn, err := devicelink.Dial(rig.t.Context(), rig.addr, creds, devicelink.ChannelEvents)
 	if err != nil {
 		t.Fatalf("DialDevice events: %v", err)
 	}

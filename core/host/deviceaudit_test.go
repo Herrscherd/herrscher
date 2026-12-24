@@ -12,6 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -293,7 +297,7 @@ func TestATailnetCommandIsAuditedAsTailnet(t *testing.T) {
 		t.Fatalf("schedule list: %v", *resp.Err)
 	}
 	requireAuditLine(t, logged.String(), "route=tailnet", "verb=schedule", "subverb=list", "outcome=accepted")
-	if command := requireOneCommand(t, spans); command.Route != pairingRouteTailnet {
+	if command := requireOneCommand(t, spans); command.Route != devices.RouteTailnet {
 		t.Fatalf("route = %q, want tailnet", command.Route)
 	}
 }
@@ -308,7 +312,7 @@ func TestATailnetRefusalByRoleIsAuditedOnTheTailnetRoute(t *testing.T) {
 		t.Fatal("a viewer wrote a secret over the tailnet")
 	}
 	requireAuditLine(t, logged.String(), "route=tailnet", "role=viewer", "verb=env", "subverb=set", "outcome=refused_role")
-	if command := requireOneCommand(t, spans); command.Route != pairingRouteTailnet || command.Outcome != otelexport.CommandRefusedByRole {
+	if command := requireOneCommand(t, spans); command.Route != devices.RouteTailnet || command.Outcome != otelexport.CommandRefusedByRole {
 		t.Fatalf("exported %+v, want a tailnet refusal by role", command)
 	}
 }
@@ -338,7 +342,7 @@ func TestTheOutcomeOfAFailedCommandNamesItsKind(t *testing.T) {
 		want otelexport.CommandOutcome
 	}{
 		{name: "accepted", err: nil, want: otelexport.CommandAccepted},
-		{name: "no roles", err: errDeviceNeedsRoles, want: otelexport.CommandRefusedByRole},
+		{name: "no roles", err: devicescmd.ErrNeedsRoles, want: otelexport.CommandRefusedByRole},
 		{name: "role table", err: accesscmd.ErrNeedsLocal, want: otelexport.CommandRefusedByRole},
 		{name: "scoped answer", err: errScopedAnswerRole, want: otelexport.CommandRefusedByRole},
 		{name: "access denied", err: &accessDeniedError{Reason: "no"}, want: otelexport.CommandRefusedByRole},
@@ -356,9 +360,9 @@ func TestTheOutcomeOfAFailedCommandNamesItsKind(t *testing.T) {
 
 var errNeverCancelled = errors.New("the command was never cancelled")
 
-func rawDeviceCommand(t *testing.T, creds DeviceCredentials, addr string, payload []byte) cmdResponse {
+func rawDeviceCommand(t *testing.T, creds devicelink.Credentials, addr string, payload []byte) cmdResponse {
 	t.Helper()
-	conn, err := DialDevice(t.Context(), addr, creds, DeviceChannelCommand)
+	conn, err := devicelink.Dial(t.Context(), addr, creds, devicelink.ChannelCommand)
 	if err != nil {
 		t.Fatalf("DialDevice: %v", err)
 	}
@@ -388,7 +392,7 @@ func TestAMalformedRequestFromADeviceIsAuditedWithoutItsContent(t *testing.T) {
 		t.Fatalf("exported %d commands, want 2: %+v", len(commands), commands)
 	}
 	for _, command := range commands {
-		if command.Verb != unknownVerb || command.Outcome != otelexport.CommandErrored || command.Subverb != "" || command.Route != pairingRouteLocal {
+		if command.Verb != unknownVerb || command.Outcome != otelexport.CommandErrored || command.Subverb != "" || command.Route != devices.RouteLocal {
 			t.Fatalf("exported %+v, want an errored unknown verb on the local route", command)
 		}
 	}
@@ -421,7 +425,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 	if err := rig.reg.Mount(contracts.Native(), slow); err != nil {
 		t.Fatal(err)
 	}
-	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	conn, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand)
 	if err != nil {
 		t.Fatalf("DialDevice: %v", err)
 	}

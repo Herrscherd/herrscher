@@ -83,6 +83,20 @@ type TailnetNode struct {
 	Login    string `json:"login,omitempty"`
 }
 
+// RouteLocal and RouteTailnet name the route by which a device reaches the daemon.
+const (
+	RouteLocal   = "local"
+	RouteTailnet = "tailnet"
+)
+
+// RouteOf names the route of a device that comes from node, which is nil outside the tailnet.
+func RouteOf(node *TailnetNode) string {
+	if node != nil {
+		return RouteTailnet
+	}
+	return RouteLocal
+}
+
 // Device is one paired device as the daemon records it.
 type Device struct {
 	ID            DeviceID     `json:"id"`

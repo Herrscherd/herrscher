@@ -17,6 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -161,7 +163,7 @@ func newTailnetRigAt(t *testing.T, client tailscale.Client, every time.Duration,
 	return fixture.rig(route.listener.Addr().String(), route)
 }
 
-func pairOverTailnet(t *testing.T, rig deviceRig) (DeviceCredentials, devices.DeviceID) {
+func pairOverTailnet(t *testing.T, rig deviceRig) (devicelink.Credentials, devices.DeviceID) {
 	t.Helper()
 	creds, _ := rig.pairAndApprove("viewer")
 	return creds, rig.deviceID()
@@ -324,7 +326,7 @@ func TestAConnectionFromAnotherNodeIsRefusedWithAValidCertificate(t *testing.T) 
 	creds, _ := pairOverTailnet(t, rig)
 	before := deviceLastSeen(t, rig)
 	fake.setStableID("nNodeB")
-	_, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	_, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand)
 	if !errors.Is(err, devices.ErrTailnetNodeMismatch) {
 		t.Fatalf("got %v, want ErrTailnetNodeMismatch", err)
 	}
@@ -359,7 +361,7 @@ func TestAnUnknownPeerCannotPair(t *testing.T) {
 	rig := newTailnetRig(t, fake.client(t))
 	code, parsed := rig.openWindow("viewer")
 	fake.setWhois(true, false, false)
-	if _, err := PairDevice(t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t)); err == nil {
+	if _, err := devicelink.Pair(t.Context(), rig.addr, parsed, rig.pin(), newDeviceKey(t)); err == nil {
 		t.Fatalf("an unknown peer must not pair, pairing code %s", code)
 	}
 	if pending := rig.st.DeviceRegistry().Pairing; pending == nil || pending.Pending != nil {
@@ -450,7 +452,7 @@ func TestTheLocalRouteStillAdmitsADeviceThatPairedOutsideTheTailnet(t *testing.T
 	local := fixture.rig(listeners[0].listener.Addr().String(), listeners[0])
 	tailnet := fixture.rig(listeners[1].listener.Addr().String(), listeners[1])
 	creds, _ := local.pairAndApprove("viewer")
-	if _, err := DialDevice(t.Context(), tailnet.addr, creds, DeviceChannelCommand); !errors.Is(err, devices.ErrOutsideTailnet) {
+	if _, err := devicelink.Dial(t.Context(), tailnet.addr, creds, devicelink.ChannelCommand); !errors.Is(err, devices.ErrOutsideTailnet) {
 		t.Fatalf("the tailnet route must refuse a device paired outside it, got %v", err)
 	}
 	requireNoSchedules(t, deviceCommand(t, creds, local.addr, "schedule", "list"))
@@ -472,7 +474,7 @@ func TestTheLocalRouteAdmitsADeviceThatPairedOverTheTailnetOnItsCertificateAlone
 	creds, _ := tailnet.pairAndApprove("viewer")
 	fake.setStableID("nNodeB")
 	requireNoSchedules(t, deviceCommand(t, creds, local.addr, "schedule", "list"))
-	if _, err := DialDevice(t.Context(), tailnet.addr, creds, DeviceChannelCommand); !errors.Is(err, devices.ErrTailnetNodeMismatch) {
+	if _, err := devicelink.Dial(t.Context(), tailnet.addr, creds, devicelink.ChannelCommand); !errors.Is(err, devices.ErrTailnetNodeMismatch) {
 		t.Fatalf("the tailnet route must still pin the node, got %v", err)
 	}
 }
@@ -481,7 +483,7 @@ func TestAnOpenTailnetConnectionKeepsAnsweringWhileItsNodeStaysOnTheTailnet(t *t
 	fake := newFakeTailscaled()
 	rig := newTailnetRigEvery(t, fake.client(t), 5*time.Millisecond)
 	creds, _ := pairOverTailnet(t, rig)
-	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	conn, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -494,7 +496,7 @@ func TestAnOpenTailnetConnectionIsClosedWhenItsNodeLeavesTheTailnet(t *testing.T
 	fake := newFakeTailscaled()
 	rig := newTailnetRigEvery(t, fake.client(t), 5*time.Millisecond)
 	creds, _ := pairOverTailnet(t, rig)
-	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	conn, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -507,7 +509,7 @@ func TestAnOpenTailnetConnectionIsClosedWhenItsNodeIsReplaced(t *testing.T) {
 	fake := newFakeTailscaled()
 	rig := newTailnetRigEvery(t, fake.client(t), 5*time.Millisecond)
 	creds, _ := pairOverTailnet(t, rig)
-	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	conn, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -520,7 +522,7 @@ func TestAWhoisFailureClosesAnOpenTailnetConnection(t *testing.T) {
 	fake := newFakeTailscaled()
 	rig := newTailnetRigEvery(t, fake.client(t), 5*time.Millisecond)
 	creds, _ := pairOverTailnet(t, rig)
-	conn, err := DialDevice(t.Context(), rig.addr, creds, DeviceChannelCommand)
+	conn, err := devicelink.Dial(t.Context(), rig.addr, creds, devicelink.ChannelCommand)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -588,7 +590,7 @@ func TestARenewalOverTheTailnetFromThePinnedNodeSucceeds(t *testing.T) {
 	creds, _ := rig.pairAndApprove("viewer")
 	renewalNow(clock)
 
-	renewed, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t))
+	renewed, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t))
 	if err != nil {
 		t.Fatalf("renew over the tailnet from the pinned node: %v", err)
 	}
@@ -604,7 +606,7 @@ func TestARenewalFromAnotherTailnetNodeIsRefusedAndChangesNothing(t *testing.T) 
 	before := deviceRecord(t, rig)
 	fake.setStableID("nNodeC")
 
-	if _, err := RenewDevice(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrTailnetNodeMismatch) {
+	if _, err := devicelink.Renew(t.Context(), rig.addr, rig.pin(), creds, newDeviceKey(t)); !errors.Is(err, devices.ErrTailnetNodeMismatch) {
 		t.Fatalf("renew from another node = %v, want ErrTailnetNodeMismatch", err)
 	}
 	if after := deviceRecord(t, rig); after.Serial != before.Serial {

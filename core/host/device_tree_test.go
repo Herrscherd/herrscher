@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -115,8 +117,8 @@ func TestUntilARoleTableExistsOnlyTheLocalOperatorRunsADeviceLeaf(t *testing.T) 
 			ctx = contracts.WithPrincipal(ctx, caller.principal)
 		}
 		for _, leaf := range deviceLeaves() {
-			if _, err := h.authorize(ctx, leaf.args); !errors.Is(err, errDeviceNeedsRoles) {
-				t.Fatalf("%s running %v without a role table: err = %v, want errDeviceNeedsRoles", caller.name, leaf.path, err)
+			if _, err := h.authorize(ctx, leaf.args); !errors.Is(err, devicescmd.ErrNeedsRoles) {
+				t.Fatalf("%s running %v without a role table: err = %v, want devicescmd.ErrNeedsRoles", caller.name, leaf.path, err)
 			}
 			if _, err := h.authorize(WithLocalOperator(context.Background()), leaf.args); err != nil {
 				t.Fatalf("the local operator was refused %v without a role table: %v", leaf.path, err)

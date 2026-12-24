@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -369,7 +371,7 @@ func goldenCallers(h *hub, messages *clitext.Messages) []goldenCaller {
 	lang := languageSource(func() i18n.Language { return i18n.English })
 	session := asSession{disp: h, session: goldenSessionName, lang: lang, messages: messages}
 	operator := asOperator{disp: h, lang: lang, messages: messages}
-	device := asDevice{hub: h, who: deviceIdentity{principal: authz.Principal{ID: "golden-human"}}, lang: lang, messages: messages}
+	device := asDevice{hub: h, who: devicelink.Identity{principal: authz.Principal{ID: "golden-human"}}, lang: lang, messages: messages}
 	return []goldenCaller{
 		{name: "session", call: func(ctx context.Context, args []string) error {
 			_, err := session.Dispatch(ctx, args)

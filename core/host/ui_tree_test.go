@@ -7,6 +7,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -48,7 +51,7 @@ func TestTheDeviceAuditKeepsTheVerbOfAMountedLeafGivenArgumentsItCannotParse(t *
 	if _, err := reg.Dispatch(context.Background(), args); err == nil {
 		t.Fatal("the arguments parse, the test proves nothing about unparseable arguments")
 	}
-	call, err := h.beginDeviceCall(deviceIdentity{principal: authz.Principal{ID: "chat:2"}, route: pairingRouteLocal}, args)
+	call, err := h.beginDeviceCall(devicelink.Identity{principal: authz.Principal{ID: "chat:2"}, route: devices.RouteLocal}, args)
 	if err != nil {
 		t.Fatalf("beginDeviceCall: %v", err)
 	}

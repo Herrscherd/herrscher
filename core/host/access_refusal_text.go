@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+
 	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -22,7 +24,7 @@ import (
 var errAccessRefusalTextUnavailable = localized.NewSentinel(clitext.HostFaultAccessRefusalTextUnavailable, "access refusal text is empty or absent")
 
 func needsRoleRefusals() []error {
-	return []error{errScopedAnswerRole, errDeviceNeedsRoles, organisationcmd.ErrPersonNeedsOperator, connectioncmd.ErrNeedsOperator}
+	return []error{errScopedAnswerRole, devicescmd.ErrNeedsRoles, organisationcmd.ErrPersonNeedsOperator, connectioncmd.ErrNeedsOperator}
 }
 
 func ownerOrLocalRefusals() []error {

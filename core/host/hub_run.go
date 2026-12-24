@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
@@ -130,7 +131,7 @@ type hubSettings struct {
 	stablePrefix bool
 	compaction   compactionPolicy
 	issueTargets []issuetrigger.Target
-	routes       deviceRoutes
+	devicePlan   devicelink.Plan
 	pluginWrites pluginWritesSetting
 	ignored      []config.IgnoredValue
 }
@@ -174,7 +175,7 @@ func hubSettingsBeforeState(ctx context.Context, messages *clitext.Messages, opt
 	if settings.issueTargets, err = checkedIssueTriggerTargets(messages, cfg.IssueTriggers); err != nil {
 		return hubSettings{}, err
 	}
-	if settings.routes, err = resolveDeviceRoutes(ctx, messages, cfg, tailnet, tailnetStartupTimeout); err != nil {
+	if settings.devicePlan, err = devicelink.Resolve(ctx, messages, deviceSettings(cfg), tailnet); err != nil {
 		return hubSettings{}, err
 	}
 	return settings, nil
@@ -225,14 +226,13 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return err
 	}
-	devicesListeners, err := listenOnDeviceRoutes(ctx, messages, cfg, store, settings.routes, tailnet)
+	deviceDoors, err := devicelink.Open(ctx, messages, settings.devicePlan, store, time.Now)
 	if err != nil {
 		return err
 	}
-	defer closeDeviceListeners(devicesListeners)
-	options.announced = announceDeviceRoutes(devicesListeners)
-	dnssd := newAnnouncer(store, cfg, devicesListeners, startMulticastAnnouncement)
-	options.announcer = dnssd
+	defer deviceDoors.Close()
+	options.deviceRoutes = deviceDoors.Routes()
+	options.announcer = deviceDoors.Announcer()
 
 	self, execErr := os.Executable()
 	obs.LogCleanup(execErr)
@@ -398,8 +398,8 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return err
 	}
-	devicesReleased := serveDeviceListeners(ctx, devicesListeners, runningHub)
-	announceStopped := dnssd.run(ctx)
+	devicesReleased := deviceDoors.Serve(ctx, deviceChannels{hub: runningHub})
+	announceStopped := deviceDoors.Announcer().Run(ctx)
 	liveStopped := make(chan struct{})
 	go func() {
 		defer close(liveStopped)

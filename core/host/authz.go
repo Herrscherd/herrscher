@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -437,7 +439,7 @@ func listedForCaller(ctx context.Context, store *state.State, session string) bo
 
 type asDevice struct {
 	hub      *hub
-	who      deviceIdentity
+	who      devicelink.Identity
 	lang     languageSource
 	messages *clitext.Messages
 }
@@ -448,13 +450,13 @@ func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
 	var res contracts.Result
 	call, err := a.hub.beginDeviceCall(a.who, args)
 	if err == nil {
-		res, err = a.hub.Dispatch(authz.WithPrincipal(ctx, a.who.principal), args)
+		res, err = a.hub.Dispatch(authz.WithPrincipal(ctx, a.who.Principal), args)
 	}
 	a.hub.endDeviceCall(ctx, call, err)
 	return cli.Render(a.messages, res, err, a.hub.WantsJSON(args), a.lang())
 }
 
-func (h *hub) deviceCommands(who deviceIdentity) asDevice {
+func (h *hub) deviceCommands(who devicelink.Identity) asDevice {
 	return asDevice{hub: h, who: who, lang: h.textLanguage(), messages: h.messages}
 }
 

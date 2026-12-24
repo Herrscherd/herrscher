@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -127,6 +129,6 @@ func pairWithin(t *testing.T, rig deviceRig, code devices.PairingCode, key *ecds
 	t.Helper()
 	ctx, cancel := context.WithTimeout(rig.t.Context(), deviceTestTimeout)
 	defer cancel()
-	_, err := PairDevice(ctx, rig.addr, code, rig.pin(), key)
+	_, err := devicelink.Pair(ctx, rig.addr, code, rig.pin(), key)
 	return err
 }

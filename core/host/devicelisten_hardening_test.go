@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -45,7 +47,7 @@ func TestPairingRefusesADaemonWhoseAuthorityIsNotPinned(t *testing.T) {
 		received <- n
 		obs.LogCleanup(copyErr)
 	})
-	_, err := PairDevice(rig.t.Context(), addr, parsed, rig.pin(), newDeviceKey(t))
+	_, err := devicelink.Pair(rig.t.Context(), addr, parsed, rig.pin(), newDeviceKey(t))
 	if !errors.Is(err, devices.ErrAuthorityPinMismatch) {
 		t.Fatalf("an impostor daemon = %v, want ErrAuthorityPinMismatch", err)
 	}
@@ -77,7 +79,7 @@ func TestPairingRefusesACertificateNotSignedByThePinnedAuthority(t *testing.T) {
 		}
 		writeDeviceReply(conn, deviceReply{Status: deviceStatusIssued, Certificate: forged.Raw, Authority: pinned.AuthorityCertificate().Raw})
 	})
-	_, err = PairDevice(rig.t.Context(), addr, parsed, devices.PinOf(pinned.AuthorityCertificate()), newDeviceKey(t))
+	_, err = devicelink.Pair(rig.t.Context(), addr, parsed, devices.PinOf(pinned.AuthorityCertificate()), newDeviceKey(t))
 	if !errors.Is(err, devices.ErrUntrustedCertificate) {
 		t.Fatalf("a certificate from another authority = %v, want ErrUntrustedCertificate", err)
 	}
@@ -159,15 +161,15 @@ func TestAPairingCodeIsCountedAgainstTheBurstBudgetAndRefillsSlowly(t *testing.T
 	var offset atomic.Int64
 	rig := newDeviceRig(t, func() time.Time { return base.Add(time.Duration(offset.Load())) })
 	for range pairingBurst {
-		if _, err := PairDevice(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+		if _, err := devicelink.Pair(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 			t.Fatalf("an attempt within the burst = %v, want the generic refusal", err)
 		}
 	}
-	if _, err := PairDevice(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrPairingThrottled) {
+	if _, err := devicelink.Pair(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrPairingThrottled) {
 		t.Fatalf("an attempt past the burst = %v, want ErrPairingThrottled", err)
 	}
 	offset.Store(int64(pairingRefillEvery))
-	if _, err := PairDevice(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
+	if _, err := devicelink.Pair(rig.t.Context(), rig.addr, randomPairingCode(t), rig.pin(), newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
 		t.Fatalf("an attempt after one refill = %v, want the generic refusal", err)
 	}
 }
@@ -221,7 +223,7 @@ func TestAPartialCommandLineDoesNotStopTheListener(t *testing.T) {
 func TestARevokedDeviceIsCutWhileItsCommandConnectionIsOpen(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	creds, _ := rig.pairAndApprove("viewer")
-	conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelCommand)
+	conn, err := devicelink.Dial(rig.t.Context(), rig.addr, creds, devicelink.ChannelCommand)
 	if err != nil {
 		t.Fatalf("DialDevice command: %v", err)
 	}
@@ -290,7 +292,7 @@ func TestTLS12IsRefused(t *testing.T) {
 func TestARevokedDeviceEventSubscriberIsReleased(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	creds, _ := rig.pairAndApprove("viewer")
-	conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelEvents)
+	conn, err := devicelink.Dial(rig.t.Context(), rig.addr, creds, devicelink.ChannelEvents)
 	if err != nil {
 		t.Fatalf("DialDevice events: %v", err)
 	}
@@ -305,7 +307,7 @@ func TestAHungUpDeviceChannelReleasesItsGoroutines(t *testing.T) {
 	creds, _ := rig.pairAndApprove("viewer")
 	baseline := runtime.NumGoroutine()
 	for range 3 {
-		conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelEvents)
+		conn, err := devicelink.Dial(rig.t.Context(), rig.addr, creds, devicelink.ChannelEvents)
 		if err != nil {
 			t.Fatalf("DialDevice events: %v", err)
 		}
@@ -321,7 +323,7 @@ func TestACommandClientThatHangsUpReleasesItsGoroutines(t *testing.T) {
 	creds, _ := rig.pairAndApprove("viewer")
 	baseline := runtime.NumGoroutine()
 	for range 3 {
-		conn, err := DialDevice(rig.t.Context(), rig.addr, creds, DeviceChannelCommand)
+		conn, err := devicelink.Dial(rig.t.Context(), rig.addr, creds, devicelink.ChannelCommand)
 		if err != nil {
 			t.Fatalf("DialDevice command: %v", err)
 		}

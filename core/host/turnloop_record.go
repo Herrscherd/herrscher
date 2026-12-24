@@ -68,7 +68,7 @@ func (d *sessionDriver) recordUsage(ctx context.Context, event contracts.Event) 
 	if d.sink.Usage == nil {
 		return
 	}
-	records, err := withToolOutputs(usageRecords(d.name, time.Now().UTC(), d.modelNow().model, event), d.calls.Calls())
+	records, err := withToolOutputs(usageRecords(d.name, time.Now().UTC(), d.modelNow().Model, event), d.calls.Calls())
 	if err != nil {
 		d.noticeLog.Warn("usage tool outputs not recorded", "err", err)
 	}

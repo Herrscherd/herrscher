@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -21,7 +22,7 @@ import (
 type sessionIdentity struct {
 	incarnation string
 	agent       string
-	terms       func() modelTerms
+	terms       func() modelcatalog.Terms
 	language    func() i18n.Language
 	operator    languageSource
 	levels      map[string]string

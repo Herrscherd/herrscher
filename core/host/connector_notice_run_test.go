@@ -51,10 +51,11 @@ func runNoticeHost(t *testing.T, notices *noticeSlot, sessions []string, acknowl
 		t.Fatalf("Add: %v", err)
 	}
 	verbs := &connectorVerbs{
-		family:  noticeRunFamily,
-		service: connectors.NewService(catalog, fake.Connector()),
-		hosts:   clitext.NewMessages(),
-		lang:    func() i18n.Language { return i18n.English },
+		reminders: connectors.NewReminders(),
+		family:    noticeRunFamily,
+		service:   connectors.NewService(catalog, fake.Connector()),
+		hosts:     clitext.NewMessages(),
+		lang:      func() i18n.Language { return i18n.English },
 	}
 	host := &connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: verbs}}
 	ctx, stop := context.WithCancel(t.Context())

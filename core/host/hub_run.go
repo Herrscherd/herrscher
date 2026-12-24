@@ -243,9 +243,9 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		return err
 	}
 	options.health = &healthSource{}
-	options.Models = options.modelDiscovery(messages)
+	options = options.withModels(messages)
 	options.usage = newUsageSource(messages, partDir, log)
-	options.usage.prices, options.usage.models = options.Models.prices, options.Models
+	options.usage.prices, options.usage.models = options.Prices, options.Models
 	options.usage.projectSessions = store.SnapshotSessions
 	options.usage.defaultVendor = defaultModelVendor(options.DefaultCmd, options.Models)
 	options.usage.linkedPerson = store.LinkedPersonName

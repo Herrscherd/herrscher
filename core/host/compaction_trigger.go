@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -17,25 +18,25 @@ func (d *sessionDriver) compactPercent() int {
 	return d.compaction.percent
 }
 
-func (d *sessionDriver) modelNow() modelTerms {
+func (d *sessionDriver) modelNow() modelcatalog.Terms {
 	if d.terms == nil {
-		return modelTerms{}
+		return modelcatalog.Terms{}
 	}
 	return d.terms()
 }
 
 func (d *sessionDriver) contextLimit() int {
 	now := d.modelNow()
-	return d.compaction.limits.LimitFor(now.vendor, now.window)
+	return d.compaction.limits.LimitFor(now.Vendor, now.Window)
 }
 
 func (d *sessionDriver) compactSupported() bool {
-	return d.compaction.supports(d.modelNow().vendor)
+	return d.compaction.supports(d.modelNow().Vendor)
 }
 
 func (d *sessionDriver) compactStages(names []string, notes stageNotes) ([]contracts.CompactStage, error) {
 	if !d.compactSupported() {
-		return nil, unsupportedCompaction(d.name, d.modelNow().vendor)
+		return nil, unsupportedCompaction(d.name, d.modelNow().Vendor)
 	}
 	stages := make([]contracts.CompactStage, 0, len(names))
 	for _, name := range names {
@@ -49,7 +50,7 @@ func (d *sessionDriver) compactStages(names []string, notes stageNotes) ([]contr
 }
 
 func (d *sessionDriver) sessionHistory() contracts.HistoryEditor {
-	if !d.compaction.editsHistory(d.modelNow().vendor) {
+	if !d.compaction.editsHistory(d.modelNow().Vendor) {
 		return nil
 	}
 	return bridgeHistory{driver: d}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	coltracepb "go.opentelemetry.io/proto/otlp/collector/trace/v1"
 	commonpb "go.opentelemetry.io/proto/otlp/common/v1"
@@ -104,7 +105,7 @@ func flushTelemetry(t *testing.T, exporter otelexport.Exporter) {
 	}
 }
 
-func telemetryDriver(exporter otelexport.Exporter, terms func() modelTerms) *sessionDriver {
+func telemetryDriver(exporter otelexport.Exporter, terms func() modelcatalog.Terms) *sessionDriver {
 	return &sessionDriver{
 		messages:  clitext.NewMessages(),
 		persists:  newPersistWrites(),
@@ -116,8 +117,8 @@ func telemetryDriver(exporter otelexport.Exporter, terms func() modelTerms) *ses
 	}
 }
 
-func banyanTerms() modelTerms {
-	return modelTerms{vendor: backendfixture.Kind, model: "banyan-x"}
+func banyanTerms() modelcatalog.Terms {
+	return modelcatalog.Terms{Vendor: backendfixture.Kind, Model: "banyan-x"}
 }
 
 func TestCompletedTurnIsExportedWithUsageAndTools(t *testing.T) {
@@ -205,7 +206,7 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 		{backendfixture.Kind, backendfixture.Telemetry},
 		{"undeclaredvendor", "undeclaredvendor"},
 	} {
-		d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: tc.vendor} })
+		d := telemetryDriver(exporter, func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: tc.vendor} })
 		d.turnSpan = d.openTurnSpan()
 		d.abandon(context.Background(), contracts.Event{T: eventwire.EventInput})
 	}
@@ -229,7 +230,7 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 func TestModelIsReadWhenTheTurnStarts(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
 	model := "banyan-before"
-	d := telemetryDriver(exporter, func() modelTerms { return modelTerms{vendor: backendfixture.Kind, model: model} })
+	d := telemetryDriver(exporter, func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind, Model: model} })
 	d.turnSpan = d.openTurnSpan()
 	model = "banyan-after"
 	d.abandon(context.Background(), contracts.Event{T: eventwire.EventInput})

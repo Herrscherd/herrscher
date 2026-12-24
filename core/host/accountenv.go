@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
@@ -201,7 +202,7 @@ func resumingUnder(sessions []state.Session, vendor string) []string {
 
 const neubloxKeyName = "neublox"
 
-func spawnEnvVia(messages *clitext.Messages, entry CatalogEntry, getenv func(string) string, keys *keyproxy.Proxy, owner relayOwner) (map[string]string, func(), error) {
+func spawnEnvVia(messages *clitext.Messages, entry modelcatalog.Entry, getenv func(string) string, keys *keyproxy.Proxy, owner relayOwner) (map[string]string, func(), error) {
 	if entry.Route != contracts.RouteGateway || keys == nil {
 		env, err := spawnEnvFor(messages, entry, getenv)
 		return env, noRelease, err

@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -42,7 +43,7 @@ type oneShotSeedRuntime struct {
 	resume          func(session, token string)
 	timeout         time.Duration
 	backend         func(context.Context, state.Session) (contracts.Backend, error)
-	models          *ModelDiscovery
+	models          *modelcatalog.Discovery
 	sessions        *sessionTable
 	desk            *approvalDesk
 	localRun        bool
@@ -158,8 +159,8 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	defer gate.shut()
 	runtime.sessions.attachCompaction(driver, sess.Name)
 	runtime.sessions.attachTelemetry(driver)
-	terms := modelTermsFor(runtime.models)
-	driver.terms = func() modelTerms { return terms(sess) }
+	terms := knownTermsOfSessions(runtime.models)
+	driver.terms = func() modelcatalog.Terms { return terms(sess) }
 	pumpCtx, pumpCancel := context.WithCancel(seedCtx)
 	defer pumpCancel()
 	pumpDone := make(chan struct{})

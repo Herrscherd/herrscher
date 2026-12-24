@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 var errNoPendingChoice = localized.NewSentinel(clitext.HostFaultNoPendingChoice, "has no pending choice")
@@ -33,7 +34,7 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 	return sessionLanguage(sess, i18n.Resolve(operator))
 }
 
-func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *ModelDiscovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
+func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
 	seen := newSeenTable(time.Now())
 	branches := worktree.NewWorktreer(messages, instID)
 	var failures []error
@@ -80,7 +81,7 @@ func localUsageLedger(partDir string, store *state.State, messages *clitext.Mess
 	return usageLedger{partDir: partDir, current: store, messages: messages, warnings: warnings, log: log}
 }
 
-func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *ModelDiscovery, ledger usageLedger) contracts.LeafNode {
+func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *state.State, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, ledger usageLedger) contracts.LeafNode {
 	return contracts.Leaf(name(verbSeed), contracts.EffectSend, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		cmdCtx, cancel := context.WithTimeout(cmdCtx, seedLimit)
 		defer cancel()
@@ -109,7 +110,7 @@ func (o seedOutcome) RenderText(_ *clitext.Messages, _ i18n.Language) (string, e
 	return o.text, nil
 }
 
-func runSeedVerb(ctx context.Context, messages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *ModelDiscovery, ledger usageLedger) (seedOutcome, error) {
+func runSeedVerb(ctx context.Context, messages *clitext.Messages, newOneShot func() *persistWrites, input contracts.Input, store *state.State, layout RuntimeLayout, instID string, coord contracts.Coordinator, models *modelcatalog.Discovery, ledger usageLedger) (seedOutcome, error) {
 	rawTurnID, supplied := input.Lookup("turn-id")
 	turnID, err := resolveTurnID(rawTurnID, supplied)
 	if err != nil {
@@ -282,7 +283,7 @@ func compactSession(ctx context.Context, messages *clitext.Messages, lang i18n.L
 		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
 	}
 	if !driver.compactSupported() {
-		return "", unsupportedCompaction(name, driver.modelNow().vendor)
+		return "", unsupportedCompaction(name, driver.modelNow().Vendor)
 	}
 	origin, err := messageOrigin(ctx, sessions, input.Get("origin"))
 	if err != nil {

@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 const quietWindow = 150 * time.Millisecond
@@ -119,7 +120,7 @@ func newConfiguredCompactFixture(t *testing.T, vendor string, policy compactionP
 	raw := make(chan contracts.Event, 16)
 	bridgeIn := make(chan contracts.Event, 16)
 	f.driver = newSessionDriver(clitext.NewMessages(), "s1", nil, raw, bridgeIn, io.Discard)
-	f.driver.terms = func() modelTerms { return modelTerms{vendor: vendor} }
+	f.driver.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: vendor} }
 	f.driver.compaction = policy
 	f.driver.emitTap = f.tap
 	configure(f.driver)
@@ -580,7 +581,7 @@ func TestSessionInfosCarryTheResolvedWindowPerVendor(t *testing.T) {
 	}
 	policy := compactPolicy(50)
 	policy.limits = contextwindow.NewLimits("", map[string]int{"otherkind": 400_000})
-	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, policy, modelTermsFor(nil))
+	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, policy, knownTermsOfSessions(nil))
 	byName := make(map[string]contracts.SessionInfo, len(infos))
 	for _, info := range infos {
 		byName[info.Name] = info
@@ -611,11 +612,11 @@ func TestSessionInfosUseTheResolvedModelWindow(t *testing.T) {
 	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "banyanLong", ChannelID: "c3", Vendor: backendfixture.Kind, ModelID: "banyan-long"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	terms := func(session state.Session) modelTerms {
+	terms := func(session state.Session) modelcatalog.Terms {
 		if session.ModelID == "banyan-long" {
-			return modelTerms{window: 1_000_000}
+			return modelcatalog.Terms{Window: 1_000_000}
 		}
-		return modelTerms{}
+		return modelcatalog.Terms{}
 	}
 	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(50), terms)
 	if len(infos) != 1 || infos[0].ContextWindow != 1_000_000 {

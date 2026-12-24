@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -128,7 +129,7 @@ func TestNativeSpawnEnvironmentCarriesNoGatewayVariables(t *testing.T) {
 	t.Setenv(EnvGatewayToken, "tok")
 	CaptureGatewayCreds()
 
-	spawnEnv, err := spawnEnvFor(clitext.NewMessages(), CatalogEntry{
+	spawnEnv, err := spawnEnvFor(clitext.NewMessages(), modelcatalog.Entry{
 		Vendor:    backendfixture.Kind,
 		ModelSpec: contracts.ModelSpec{ID: "m", Label: "M", Arg: "m", Route: contracts.RouteNative},
 	}, os.Getenv)
@@ -176,7 +177,7 @@ func TestLoadGatewayCredsAcceptsFullConfig(t *testing.T) {
 }
 
 func TestBackendRequestNativeInjectsNothing(t *testing.T) {
-	env, err := spawnEnvFor(clitext.NewMessages(), CatalogEntry{
+	env, err := spawnEnvFor(clitext.NewMessages(), modelcatalog.Entry{
 		Vendor:    backendfixture.Kind,
 		ModelSpec: contracts.ModelSpec{ID: "m", Label: "M", Arg: "m", Route: contracts.RouteNative},
 	}, func(string) string { return "" })
@@ -189,7 +190,7 @@ func TestBackendRequestNativeInjectsNothing(t *testing.T) {
 }
 
 func TestBackendRequestGatewayWithoutCredsFails(t *testing.T) {
-	_, err := spawnEnvFor(clitext.NewMessages(), CatalogEntry{
+	_, err := spawnEnvFor(clitext.NewMessages(), modelcatalog.Entry{
 		Vendor:    backendfixture.Kind,
 		ModelSpec: contracts.ModelSpec{ID: "g", Label: "G", Arg: "g", Route: contracts.RouteGateway},
 	}, func(string) string { return "" })

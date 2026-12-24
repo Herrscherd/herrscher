@@ -18,7 +18,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 type fakeShell struct {
@@ -85,8 +85,8 @@ func testProber(shell *fakeShell) setupProber {
 	return setupProber{run: shell.run, client: &http.Client{Transport: roundTrip(fixtureSite)}}
 }
 
-func fakeCatalog(context.Context, contracts.RoutePolicy) ([]host.CatalogEntry, error) {
-	return []host.CatalogEntry{
+func fakeCatalog(context.Context, contracts.RoutePolicy) ([]modelcatalog.Entry, error) {
+	return []modelcatalog.Entry{
 		{ModelSpec: contracts.ModelSpec{ID: "banyan-large", Label: "Large"}, Vendor: kindBanyan},
 		{ModelSpec: contracts.ModelSpec{ID: "pine-build", Label: "Pine"}, Vendor: kindPine},
 		{ModelSpec: contracts.ModelSpec{ID: "acacia-fast", Label: "Acacia"}, Vendor: kindAcacia},
@@ -579,7 +579,7 @@ func TestSetupEntry(t *testing.T) {
 
 func TestViewEscapesCatalogText(t *testing.T) {
 	harness := newHarness(t, nil, screenRoute, nil)
-	harness.model.route.entries = []host.CatalogEntry{{ModelSpec: contracts.ModelSpec{ID: "evil\x1b]0;pwn\a", Label: "x"}, Vendor: kindBanyan}}
+	harness.model.route.entries = []modelcatalog.Entry{{ModelSpec: contracts.ModelSpec{ID: "evil\x1b]0;pwn\a", Label: "x"}, Vendor: kindBanyan}}
 	view := harness.model.View()
 	if strings.Contains(view, "\x1b]0;pwn") || strings.Contains(view, "\a") {
 		t.Fatalf("view leaks raw control sequences: %q", view)

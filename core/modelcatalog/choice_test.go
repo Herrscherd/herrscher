@@ -1,4 +1,4 @@
-package host
+package modelcatalog
 
 import (
 	"errors"
@@ -19,12 +19,11 @@ func effortPlugins() []contracts.Plugin {
 }
 
 func TestEffortMustBeOneTheModelOffers(t *testing.T) {
-	plugins := effortPlugins()
-	if err := validateEffortWith(plugins, contracts.PolicyAll, servedSources(t, effortPlugins()), "alpha", "a-thinks", "high"); err != nil {
+	if err := listedModels(t, effortPlugins()).CheckEffort(t.Context(), effortPlugins(), "alpha", "a-thinks", "high"); err != nil {
 		t.Fatalf("an offered effort must pass: %v", err)
 	}
-	err := validateEffortWith(plugins, contracts.PolicyAll, servedSources(t, effortPlugins()), "alpha", "a-thinks", "max")
-	var unsupported *unsupportedEffortError
+	err := listedModels(t, effortPlugins()).CheckEffort(t.Context(), effortPlugins(), "alpha", "a-thinks", "max")
+	var unsupported *UnsupportedEffortError
 	if !errors.As(err, &unsupported) {
 		t.Fatalf("an effort the model does not offer must be refused, got %v", err)
 	}
@@ -34,24 +33,24 @@ func TestEffortMustBeOneTheModelOffers(t *testing.T) {
 }
 
 func TestEffortRefusedOnAModelWithNoEffortLevel(t *testing.T) {
-	err := validateEffortWith(effortPlugins(), contracts.PolicyAll, servedSources(t, effortPlugins()), "alpha", "a-plain", "low")
-	var unsupported *unsupportedEffortError
+	err := listedModels(t, effortPlugins()).CheckEffort(t.Context(), effortPlugins(), "alpha", "a-plain", "low")
+	var unsupported *UnsupportedEffortError
 	if !errors.As(err, &unsupported) || len(unsupported.Offered) != 0 {
 		t.Fatalf("a model with no efforts must refuse --effort, got %v", err)
 	}
 }
 
 func TestEffortNeedsAModelToBeChecked(t *testing.T) {
-	err := validateEffortWith(effortPlugins(), contracts.PolicyAll, servedSources(t, effortPlugins()), "", "", "high")
-	var needs *effortNeedsModelError
+	err := listedModels(t, effortPlugins()).CheckEffort(t.Context(), effortPlugins(), "", "", "high")
+	var needs *EffortNeedsModelError
 	if !errors.As(err, &needs) {
 		t.Fatalf("an effort with no model must be refused, got %v", err)
 	}
 }
 
 func TestEffortRefusedWhenTheCommandAlreadySetsOne(t *testing.T) {
-	err := validateEffortWith(effortPlugins(), contracts.PolicyAll, servedSources(t, effortPlugins()), "tool --effort low", "a-thinks", "high")
-	var set *effortAlreadySetError
+	err := listedModels(t, effortPlugins()).CheckEffort(t.Context(), effortPlugins(), "tool --effort low", "a-thinks", "high")
+	var set *EffortAlreadySetError
 	if !errors.As(err, &set) {
 		t.Fatalf("an effort on a command that already sets one must be refused, got %v", err)
 	}
@@ -60,10 +59,10 @@ func TestEffortRefusedWhenTheCommandAlreadySetsOne(t *testing.T) {
 func TestEffortErrorsAreLocalizedInBothLanguages(t *testing.T) {
 	messages := clitext.NewMessages()
 	cases := []error{
-		&unsupportedEffortError{Model: "a-thinks", Effort: "max", Offered: []string{"low", "high"}},
-		&unsupportedEffortError{Model: "a-plain", Effort: "low"},
-		&effortNeedsModelError{Effort: "high"},
-		&effortAlreadySetError{},
+		&UnsupportedEffortError{Model: "a-thinks", Effort: "max", Offered: []string{"low", "high"}},
+		&UnsupportedEffortError{Model: "a-plain", Effort: "low"},
+		&EffortNeedsModelError{Effort: "high"},
+		&EffortAlreadySetError{},
 	}
 	for _, err := range cases {
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
@@ -71,5 +70,19 @@ func TestEffortErrorsAreLocalizedInBothLanguages(t *testing.T) {
 				t.Fatalf("%T renders %q in %v, want a localized text", err, text, lang)
 			}
 		}
+	}
+}
+
+func TestAChoiceNamesTheBackendThatServesTheModel(t *testing.T) {
+	models := listedModels(t, effortPlugins())
+	if owner, err := models.VendorOf(t.Context(), effortPlugins(), "a-plain"); err != nil || owner != "alpha" {
+		t.Fatalf("owner = %q %v, want alpha", owner, err)
+	}
+	if err := models.CheckChoice(t.Context(), effortPlugins(), "", "a-plain"); err != nil {
+		t.Fatalf("choice without a vendor: %v", err)
+	}
+	mismatch, ok := errors.AsType[*BackendMismatchError](models.CheckChoice(t.Context(), effortPlugins(), "beta", "a-plain"))
+	if !ok || mismatch.Owner != "alpha" || mismatch.Requested != "beta" {
+		t.Fatalf("mismatch = %+v, want a-plain owned by alpha and asked to beta", mismatch)
 	}
 }

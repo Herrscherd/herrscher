@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
@@ -215,7 +216,10 @@ func modelReload(messages *clitext.Messages) func(context.Context, string) strin
 		if err != nil {
 			slog.Warn("models listed after the sign-in were not saved", "vendor", vendor, "err", err)
 		}
-		return refreshed.Text(messages, clitext.ClientLanguage())
+		if len(refreshed) == 0 {
+			return ""
+		}
+		return modelcmd.RefreshText(messages, clitext.ClientLanguage(), refreshed)
 	}
 }
 

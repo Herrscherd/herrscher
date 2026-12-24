@@ -153,6 +153,8 @@ func table() []shelf {
 		{placement{layer: domain, context: "worktree"}, []string{"core/internal/sessiondiff", "core/internal/worktree"}},
 		{placement{layer: commands, context: "worktree"}, []string{"core/internal/worktree/worktreecmd"}},
 		{placement{layer: commands, context: "mcp"}, []string{"core/internal/mcp/mcpcmd"}},
+		{placement{layer: domain, context: "model"}, []string{"core/modelcatalog"}},
+		{placement{layer: commands, context: "model"}, []string{"core/modelcatalog/modelcmd"}},
 		{placement{layer: storage}, []string{
 			"core/internal/state",
 			"core/internal/state/skilllibrary",

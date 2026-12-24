@@ -99,7 +99,7 @@ func connectorService(partDir string, store *state.State, connector *contracts.C
 	if store == nil {
 		return service
 	}
-	return service.Tracking(stateDirectory{store: store})
+	return service.Tracking(stateDirectory{store: store}).Planned(scheduleAgenda{store: store})
 }
 
 type stateDirectory struct {
@@ -134,10 +134,7 @@ type connectorVerbs struct {
 	notices   *noticeSlot
 	signIns   *sync.Mutex
 	ledger    *operatorPostLedger
-	pending   *proposalLedger
-	decisions *sync.Mutex
-	claimed   map[string]struct{}
-	retained  retainedWithdrawals
+	reminders *connectors.Reminders
 }
 
 func newConnectorVerbs(hosts *clitext.Messages, lang languageSource, store *state.State, partDir string, notices *noticeSlot, connector *contracts.Connector) *connectorVerbs {
@@ -145,7 +142,7 @@ func newConnectorVerbs(hosts *clitext.Messages, lang languageSource, store *stat
 	return &connectorVerbs{
 		family: connector.Family(), service: service, remover: service, store: store, hosts: hosts, lang: lang, notices: notices,
 		signIns: &sync.Mutex{}, ledger: newOperatorPostLedger(service.Catalog().Dir()),
-		pending: newProposalLedger(service.Catalog().Dir()), decisions: &sync.Mutex{}, claimed: make(map[string]struct{}),
+		reminders: connectors.NewReminders(),
 	}
 }
 
@@ -347,7 +344,6 @@ func (v *connectorVerbs) runOperation(ctx context.Context, spec contracts.Operat
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	request = v.withOccupations(spec, request)
 	caller, err := v.caller(ctx)
 	if err != nil {
 		return contracts.Result{}, err
@@ -715,8 +711,8 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 		}
 		return contracts.Result{}, v.localizedFailure(ctx, err)
 	}
-	for _, key := range v.retained.dropInstance(ctx, instance) {
-		v.warnStuck(v.notices, sessionNames(v.store), key)
+	for range v.reminders.Forget(ctx, instance) {
+		v.warnStuck(v.notices, sessionNames(v.store), instance)
 	}
 	var key clitext.Key = clitext.HostConnectorRemoved
 	if outcome == connectors.RevocationNotConfirmed {

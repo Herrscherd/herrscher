@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -29,20 +30,20 @@ const switchingPrices = `{
 	"small": {"input_cost_per_token": 0.000001, "output_cost_per_token": 0.000005, "max_input_tokens": 200000}
 }`
 
-func switchingModels(t *testing.T) *ModelDiscovery {
+func switchingModels(t *testing.T) *modelcatalog.Discovery {
 	t.Helper()
-	models := listedModels(t, switchingPlugins())
-	writePrices(t, models, switchingPrices)
-	return models
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	writePrices(t, statePath, switchingPrices)
+	return listedModelsAt(t, statePath, switchingPlugins())
 }
 
 func TestSessionWithoutAModelTakesTheWindowOfTheDefaultOne(t *testing.T) {
 	registerPlugins(t, switchingPlugins())
-	terms := modelTermsFor(switchingModels(t))
-	if got := terms(state.Session{Vendor: "alpha"}).window; got != 1_050_000 {
+	terms := knownTermsOfSessions(switchingModels(t))
+	if got := terms(state.Session{Vendor: "alpha"}).Window; got != 1_050_000 {
 		t.Fatalf("window = %d, want the 1050000 of the default model", got)
 	}
-	if got := terms(state.Session{Vendor: "beta"}).window; got != 0 {
+	if got := terms(state.Session{Vendor: "beta"}).Window; got != 0 {
 		t.Fatalf("window of a backend with no known model = %d, want 0", got)
 	}
 }
@@ -65,7 +66,7 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 	if got := d.contextLimit(); got != 1_050_000 {
 		t.Fatalf("contextLimit on big = %d, want 1050000", got)
 	}
-	if got := d.modelNow().rates.input; got != 5 {
+	if got := d.modelNow().Rates.Input; got != 5 {
 		t.Fatalf("input price on big = %v, want 5", got)
 	}
 
@@ -75,7 +76,7 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 	if got := d.contextLimit(); got != 200_000 {
 		t.Fatalf("contextLimit after switch to small = %d, want 200000: compaction would fire at the old window", got)
 	}
-	if got := d.modelNow().rates.input; got != 1 {
+	if got := d.modelNow().Rates.Input; got != 1 {
 		t.Fatalf("input price after switch to small = %v, want 1", got)
 	}
 
@@ -115,7 +116,7 @@ func TestUnofferedModelWarnsOnceForTheSession(t *testing.T) {
 			t.Fatalf("warning lacks %q: %s", want, logs.String())
 		}
 	}
-	if got := d.modelNow().vendor; got != "alpha" {
+	if got := d.modelNow().Vendor; got != "alpha" {
 		t.Fatalf("vendor after the unoffered model = %q, want the session vendor alpha", got)
 	}
 }

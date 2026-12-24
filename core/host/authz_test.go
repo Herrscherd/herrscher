@@ -652,7 +652,7 @@ func declaredSessionHub(t *testing.T, st *state.State) *hub {
 		verb   string
 		effect contracts.Effect
 	}{{"send", contracts.EffectSend}, {"close", contracts.EffectAdmin}} {
-		leaf := contracts.Leaf(mustName(t, spec.verb), spec.effect, testVerbRun).Help(clitext.CmdParamHealthDeep).ValueParam("name", clitext.CmdParamSessionName, false).Access(sessionResource)
+		leaf := contracts.Leaf(mustName(t, spec.verb), spec.effect, testVerbRun).Help(clitext.CmdParamHealthDeep).ValueParam("name", clitext.CmdParamSessionName, false).Access(authz.SessionResource)
 		sessionLeaves = append(sessionLeaves, leaf)
 	}
 	if err := mountSessionFamily(reg, sessionLeaves...); err != nil {

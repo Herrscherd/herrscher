@@ -11,15 +11,6 @@ import (
 // ErrAccountChanged reports an account change refused because the session changed while the change was being decided.
 var ErrAccountChanged = errors.New("the session changed while its account was being set, so nothing was recorded: rerun the command")
 
-// ErrPullRequestRecorded reports a session that already holds a pull request.
-var ErrPullRequestRecorded = errors.New("session already has a pull request")
-
-// ErrPullRequestOpening reports a session whose pull request another open is still creating.
-var ErrPullRequestOpening = errors.New("session pull request is already being opened")
-
-// ErrPullRequestMismatch reports a refresh of a pull request other than the one the session records.
-var ErrPullRequestMismatch = errors.New("session records another pull request")
-
 // SetResumeToken records the backend resume token for the named session,
 // persisting only when it changes. Turns report the same id, so this avoids
 // rewriting state.json every turn. A missing session or an unchanged token is a
@@ -345,7 +336,7 @@ func (s *State) SetSessionTitle(name string, title SessionTitle) (bool, error) {
 }
 
 // RecordPullRequest stores the pull request a session opened, all its fields at once. A session
-// that already records a pull request is refused with [ErrPullRequestRecorded].
+// that already records a pull request is refused with [forge.ErrPullRequestRecorded].
 func (s *State) RecordPullRequest(name string, record forge.PullRequestRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -354,14 +345,14 @@ func (s *State) RecordPullRequest(name string, record forge.PullRequestRecord) e
 		return fmt.Errorf("%w: %q", errNoSession, name)
 	}
 	if recorded := s.Sessions[idx].PullRequest; recorded != 0 {
-		return fmt.Errorf("%w: %d", ErrPullRequestRecorded, recorded)
+		return fmt.Errorf("%w: %d", forge.ErrPullRequestRecorded, recorded)
 	}
 	return s.writePullRequestLocked(idx, record)
 }
 
 // RefreshPullRequest replaces the state, draft flag and URL of the pull request a session
 // records, after the forge was read again. A record for another number is refused with
-// [ErrPullRequestMismatch].
+// [forge.ErrPullRequestMismatch].
 func (s *State) RefreshPullRequest(name string, record forge.PullRequestRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -370,7 +361,7 @@ func (s *State) RefreshPullRequest(name string, record forge.PullRequestRecord) 
 		return fmt.Errorf("%w: %q", errNoSession, name)
 	}
 	if recorded := s.Sessions[idx].PullRequest; recorded != record.Number {
-		return fmt.Errorf("%w: %d", ErrPullRequestMismatch, recorded)
+		return fmt.Errorf("%w: %d", forge.ErrPullRequestMismatch, recorded)
 	}
 	return s.writePullRequestLocked(idx, record)
 }
@@ -425,7 +416,7 @@ func (s *State) ReservePullRequest(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.openingPR[name] {
-		return ErrPullRequestOpening
+		return forge.ErrPullRequestOpening
 	}
 	if s.openingPR == nil {
 		s.openingPR = make(map[string]bool)

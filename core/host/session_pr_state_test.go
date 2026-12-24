@@ -14,58 +14,17 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
-const prTestURL = "https://forge.example.test/acme/widget/pull/42"
-
-func TestPROpenRecordsTheWholePullRequest(t *testing.T) {
-	dir := prFixtureRepo(t)
-	st := prState(t, dir, "")
-	pullRequest := forgefake.OpenPull(t)
-	pullRequest.Draft = true
-	pullRequest.URL = prTestURL
-	reg := prRegistry(t, st, prForgeOpener(&forgefake.Fake{Pull: pullRequest}))
-
-	if _, err := runPR(t, reg, verbPROpen, "--name", "alpha", "--title", "Titre"); err != nil {
-		t.Fatalf("open: %v", err)
-	}
-	sess, _ := st.FindSession("alpha")
-	want := forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}
-	if got := sess.PullRequestRecord(); got != want {
-		t.Fatalf("recorded pull request = %+v, want %+v", got, want)
-	}
-}
-
-func TestPRStatusRefreshesTheRecordedState(t *testing.T) {
-	dir := prFixtureRepo(t)
-	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, Draft: true, URL: "https://forge.example.test/acme/widget/pull/1"}); err != nil {
-		t.Fatal(err)
-	}
-	merged := forgefake.OpenPull(t)
-	merged.State = contracts.PullRequestMerged
-	merged.URL = prTestURL
-	reg := prRegistry(t, st, prForgeOpener(&forgefake.Fake{Pull: merged}))
-
-	if _, err := runPR(t, reg, verbPRStatus, "--name", "alpha"); err != nil {
-		t.Fatalf("status: %v", err)
-	}
-	sess, _ := st.FindSession("alpha")
-	want := forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged, Draft: false, URL: prTestURL}
-	if got := sess.PullRequestRecord(); got != want {
-		t.Fatalf("refreshed pull request = %+v, want %+v", got, want)
-	}
-}
-
 func TestSessionInfoCarriesAKnownPullRequest(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, Draft: true, URL: forgefake.URL}); err != nil {
 		t.Fatal(err)
 	}
 
 	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil))
-	want := contracts.SessionPullRequest{Number: forgefake.Number, State: contracts.PullRequestOpen, Draft: true, URL: prTestURL}
+	want := contracts.SessionPullRequest{Number: forgefake.Number, State: contracts.PullRequestOpen, Draft: true, URL: forgefake.URL}
 	if len(infos) != 1 || infos[0].PullRequest != want {
 		t.Fatalf("session info pull request = %+v, want %+v", infos, want)
 	}

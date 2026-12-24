@@ -15,6 +15,9 @@ import (
 	"github.com/Herrscherd/herrscher/internal/boundedbuf"
 )
 
+// OriginRemote names the remote a session pushes to and opens its pull request at.
+const OriginRemote = "origin"
+
 const stderrLimit = 4 << 10
 
 // Runner runs git with args in dir, adding env to the environment, and returns its trimmed output.

@@ -19,7 +19,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -62,7 +64,7 @@ func refOnBare(t *testing.T, bare, branch string) string {
 func newWipBranch(t *testing.T, work string) {
 	t.Helper()
 	gitIn(t.Context(), t, work, "checkout", "-q", "-b", "wip")
-	commitFrame(t, work, "wip\n")
+	sessionforgetest.Commit(t, work, "wip\n")
 }
 
 func TestSessionPushSetsUpstreamOnFirstPushAndCountsWhatItSends(t *testing.T) {
@@ -74,7 +76,7 @@ func TestSessionPushSetsUpstreamOnFirstPushAndCountsWhatItSends(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Branch != "wip" || first.Upstream != originRemote+"/wip" || first.Pushed != 2 {
+	if first.Branch != "wip" || first.Upstream != checkout.OriginRemote+"/wip" || first.Pushed != 2 {
 		t.Fatalf("first push = %+v, want wip, origin/wip, 2 commits (feat and wip are ahead of main)", first)
 	}
 	if branchOnBare(t, bare, "wip") == "" {
@@ -92,7 +94,7 @@ func TestSessionPushSetsUpstreamOnFirstPushAndCountsWhatItSends(t *testing.T) {
 func TestSessionPushNeverPushesTheBaseBranch(t *testing.T) {
 	work, bare := gitFixture(t)
 	gitIn(t.Context(), t, work, "checkout", "-q", "main")
-	commitFrame(t, work, "on main\n")
+	sessionforgetest.Commit(t, work, "on main\n")
 
 	_, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work}))
 	if err == nil {
@@ -115,10 +117,10 @@ func TestSessionPushRefusesARejectedFastForwardWithoutForcing(t *testing.T) {
 	other := filepath.Join(filepath.Dir(bare), "other")
 	gitIn(t.Context(), t, filepath.Dir(bare), "clone", "-q", bare, other)
 	gitIn(t.Context(), t, other, "checkout", "-q", "wip")
-	commitFrame(t, other, "remote side\n")
-	gitIn(t.Context(), t, other, "push", "-q", originRemote, "wip")
+	sessionforgetest.Commit(t, other, "remote side\n")
+	gitIn(t.Context(), t, other, "push", "-q", checkout.OriginRemote, "wip")
 	remoteBefore := branchOnBare(t, bare, "wip")
-	commitFrame(t, work, "local side\n")
+	sessionforgetest.Commit(t, work, "local side\n")
 
 	_, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work}))
 	if err == nil {
@@ -134,7 +136,7 @@ func TestSessionPushRefusesARejectedFastForwardWithoutForcing(t *testing.T) {
 
 func TestSessionPushRefusesWithoutAnOriginRemote(t *testing.T) {
 	work, _ := gitFixture(t)
-	gitIn(t.Context(), t, work, "remote", "remove", originRemote)
+	gitIn(t.Context(), t, work, "remote", "remove", checkout.OriginRemote)
 
 	_, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work}))
 	if err == nil {
@@ -152,7 +154,7 @@ func TestSessionPushRefusesARedirectedOriginAndSendsNothing(t *testing.T) {
 	}{
 		{"pushurl", func(t *testing.T, work, _, decoy string) {
 			t.Helper()
-			gitIn(t.Context(), t, work, "config", "remote."+originRemote+".pushurl", decoy)
+			gitIn(t.Context(), t, work, "config", "remote."+checkout.OriginRemote+".pushurl", decoy)
 		}},
 		{"insteadOf", func(t *testing.T, work, bare, decoy string) {
 			t.Helper()
@@ -187,8 +189,8 @@ func TestSessionPushRefusesARedirectedOriginAndSendsNothing(t *testing.T) {
 
 func TestSessionPushCountsFromTheRemoteHeadWithoutATrackingRef(t *testing.T) {
 	work, _ := gitFixture(t)
-	commitFrame(t, work, "local\n")
-	gitIn(t.Context(), t, work, "update-ref", "-d", "refs/remotes/"+originRemote+"/feat")
+	sessionforgetest.Commit(t, work, "local\n")
+	gitIn(t.Context(), t, work, "update-ref", "-d", "refs/remotes/"+checkout.OriginRemote+"/feat")
 
 	view, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work}))
 	if err != nil {
@@ -219,7 +221,7 @@ func TestSessionPushRefusesRemoteUnauthenticatedWithALocalizedError(t *testing.T
 		w.WriteHeader(http.StatusUnauthorized)
 	}))
 	defer server.Close()
-	gitIn(t.Context(), t, work, "remote", "set-url", originRemote, server.URL+"/repo.git")
+	gitIn(t.Context(), t, work, "remote", "set-url", checkout.OriginRemote, server.URL+"/repo.git")
 	newWipBranch(t, work)
 
 	_, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work}))
@@ -249,7 +251,7 @@ func TestSessionPushProtectsTheDefaultBranchesWhateverTheRegisteredBase(t *testi
 				gitIn(t.Context(), t, work, "branch", tc.base, "main")
 			}
 			gitIn(t.Context(), t, work, "checkout", "-q", "-B", tc.branch)
-			commitFrame(t, work, "on "+tc.branch+"\n")
+			sessionforgetest.Commit(t, work, "on "+tc.branch+"\n")
 			before := refOnBare(t, bare, tc.branch)
 
 			_, err := runSessionPush(t, alphaGitState(t, state.Session{Dir: work, Base: tc.base}))

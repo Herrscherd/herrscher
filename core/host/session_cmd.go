@@ -79,7 +79,7 @@ func sessionSeenLeaf(name func(string) contracts.Name, seen *seenTable) contract
 	return contracts.Leaf(name(verbSeen), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		seen.mark(input.Get(paramName), time.Now())
 		return contracts.Result{}, nil
-	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true)
 }
 
@@ -96,7 +96,7 @@ func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *s
 			return contracts.Result{}, err
 		}
 		return contracts.DataResult(outcome), nil
-	}).Bound(seedLimit).Reconciled(false).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	}).Bound(seedLimit).Reconciled(false).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("task", clitext.CmdParamSessionSeedTask, true).
 		ValueParam("turn-id", clitext.CmdParamSessionSeedTurnID, false).
@@ -151,7 +151,7 @@ func sessionSendLeaf(name func(string) contracts.Name, sessions *sessionTable) c
 }
 
 func sessionSendLeafRunning(name func(string) contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-	return contracts.Leaf(name(verbSend), contracts.EffectSend, run).Bound(seedMaxTurnTimeout).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	return contracts.Leaf(name(verbSend), contracts.EffectSend, run).Bound(seedMaxTurnTimeout).Sessions(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("text", clitext.CmdParamSessionSendText, true).
 		Param("author", clitext.CmdParamSessionSendAuthor, false).
@@ -252,7 +252,7 @@ func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messag
 			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		return contracts.Result{}, &choiceRefusedError{Name: name}
-	}).Answers(true).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Answers(true).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam("value", clitext.CmdParamSessionPickValue, true)
 }
@@ -263,7 +263,7 @@ func sessionInterruptVerb(name func(string) contracts.Name, messages *clitext.Me
 			return contracts.Result{}, &noTurnInFlightError{Session: input.Get(paramName)}
 		}
 		return contracts.DataResult(messages.For(lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
-	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
+	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(authz.SessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 const (
@@ -277,7 +277,7 @@ const verbCompact = "compact"
 func sessionCompactVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name(verbCompact), contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		return cli.Data(compactSession(ctx, messages, lang(), store, sessions, in))
-	}).Bound(historyCallTimeout+compactionCallTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param("instruction", clitext.CmdParamSessionCompactInstruction, false).Param("origin", clitext.CmdParamSessionSendOrigin, false)
+	}).Bound(historyCallTimeout+compactionCallTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param("instruction", clitext.CmdParamSessionCompactInstruction, false).Param("origin", clitext.CmdParamSessionSendOrigin, false)
 }
 
 func compactSession(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
@@ -340,7 +340,7 @@ func sessionSetCompactLeaf(name func(string) contracts.Name, messages *clitext.M
 			return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: target}
 		}
 		return contracts.Result{}, nil
-	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("percent", clitext.CmdParamSessionSetCompactPercent, false)
 }
@@ -362,7 +362,7 @@ func applyCompactPercent(messages *clitext.Messages, store *state.State, name, r
 func sessionLangLeaf(name func(string) contracts.Name, messages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
 	return contracts.Leaf(name("lang"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(setSessionLang(messages, store, operator(), input.Get(paramName), input.Get(paramLang)))
-	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramLang, clitext.CmdParamSessionLangLang, true)
 }

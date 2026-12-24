@@ -7015,6 +7015,11 @@
     "other": "limite de requêtes de la forge atteinte, réinitialisée à {{.Reset}}"
   },
   {
+    "id": "cli.session.pr.reset_unknown",
+    "description": "Stands for the reset time of the forge rate limit when the forge does not give it",
+    "other": "heure inconnue"
+  },
+  {
     "id": "cli.session.pr.timed_out",
     "description": "Error: the forge did not answer within the time limit, the pull request may or may not exist",
     "other": "la forge n'a pas répondu à temps : lancer session pr status pour voir si la pull request existe"

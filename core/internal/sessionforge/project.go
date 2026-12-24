@@ -1,0 +1,53 @@
+package sessionforge
+
+import (
+	"context"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/forge"
+)
+
+// PullList is a listing of open pull requests. Truncated tells that there are more.
+type PullList struct {
+	Items     []contracts.PullRequestSummary
+	Truncated bool
+}
+
+// ProjectIssues lists the open issues of the repository whose clone is at dir.
+func (d *Desk) ProjectIssues(ctx context.Context, dir string) (IssueList, error) {
+	ctx, cancel := d.bounded(ctx)
+	defer cancel()
+	tracker, err := d.projectOrigin(ctx, dir)
+	if err != nil {
+		return IssueList{}, err
+	}
+	return tracker.issues(ctx, IssueFilter{})
+}
+
+// ProjectPulls lists the open pull requests of the repository whose clone is at dir.
+func (d *Desk) ProjectPulls(ctx context.Context, dir string) (PullList, error) {
+	ctx, cancel := d.bounded(ctx)
+	defer cancel()
+	tracker, err := d.projectOrigin(ctx, dir)
+	if err != nil {
+		return PullList{}, err
+	}
+	lister, ok := tracker.forge.(contracts.PullRequestLister)
+	if !ok {
+		return PullList{}, ErrPullsUnsupported
+	}
+	pulls, truncated, err := forge.CollectUpTo(ctx, defaultIssues, keepEveryPull, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
+		return lister.OpenPullRequests(ctx, tracker.repo, page)
+	})
+	if err != nil {
+		return PullList{}, err
+	}
+	return PullList{Items: pulls, Truncated: truncated}, nil
+}
+
+func (d *Desk) projectOrigin(ctx context.Context, dir string) (origin, error) {
+	return d.origin(ctx, workTree{git: d.needs.Git, dir: dir}, contracts.EffectRead)
+}
+
+func keepEveryPull(contracts.PullRequestSummary) bool { return true }

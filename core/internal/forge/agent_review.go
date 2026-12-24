@@ -62,6 +62,11 @@ func (s AgentReviewState) word() (string, bool) {
 	return "", false
 }
 
+// Decides reports whether the state is the verdict of a reviewer.
+func (s AgentReviewState) Decides() bool {
+	return s == AgentReviewApproved || s == AgentReviewChanges
+}
+
 // AgentReview is the review an agent made of a session's pull request at one commit.
 type AgentReview struct {
 	PullRequest int              `json:"pullRequest"`
@@ -72,4 +77,66 @@ type AgentReview struct {
 	State       AgentReviewState `json:"state"`
 	Summary     string           `json:"summary,omitempty"`
 	At          time.Time        `json:"at"`
+}
+
+// Running reports whether the reviewer still works on the review. No review runs when there is none.
+func (r *AgentReview) Running() bool {
+	return r != nil && r.State == AgentReviewRunning
+}
+
+// RunningOn reports whether the reviewer still works on that commit.
+func (r *AgentReview) RunningOn(commit string) bool {
+	return r.Running() && r.Commit == commit
+}
+
+// RunningBy reports whether the review is still in the hands of that incarnation of the reviewer.
+func (r *AgentReview) RunningBy(reviewer, incarnation string) bool {
+	return r.Running() && r.Session == reviewer && r.Incarnation == incarnation
+}
+
+// HoldsBack reports whether the review keeps the pull request from its merge at that head: the
+// reviewer still reads this commit, or asked to change it.
+func (r *AgentReview) HoldsBack(head string) bool {
+	return r.RunningOn(head) || (r != nil && r.State == AgentReviewChanges && r.Commit == head)
+}
+
+// Stale reports whether the pull request moved on since the reviewed commit.
+func (r *AgentReview) Stale(head string) bool {
+	return r.Commit != head
+}
+
+// Reviewer is what the session that holds a review has become.
+type Reviewer struct {
+	Session     string
+	Incarnation string
+	Archived    bool
+	Live        bool
+}
+
+// Settled returns the review as it stands now, a running one whose reviewer is gone, replaced,
+// archived or no longer live becoming failed.
+func (r *AgentReview) Settled(reviewer Reviewer) *AgentReview {
+	if !r.Running() {
+		return r
+	}
+	if r.RunningBy(reviewer.Session, reviewer.Incarnation) && !reviewer.Archived && reviewer.Live {
+		return r
+	}
+	return r.Failed()
+}
+
+// Failed returns the review as it stands once its reviewer can no longer give a verdict.
+func (r *AgentReview) Failed() *AgentReview {
+	failed := *r
+	failed.State = AgentReviewFailed
+	return &failed
+}
+
+// Decided returns the review with the verdict of its reviewer.
+func (r *AgentReview) Decided(verdict AgentReviewState, summary string, decidedAt time.Time) *AgentReview {
+	decided := *r
+	decided.State = verdict
+	decided.Summary = summary
+	decided.At = decidedAt
+	return &decided
 }

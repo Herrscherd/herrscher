@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -57,9 +58,9 @@ func issueTriggerTask(messages *clitext.Messages, lang languageSource) func(cont
 	return func(_ contracts.ForgeRepoRef, issue contracts.Issue) string {
 		return messages.For(lang()).Text(clitext.ServeIssueTask, map[string]any{
 			"Number": issue.Ref.Number(),
-			"Title":  neutralizeTags(escapeLine(issue.Title)),
-			"URL":    neutralizeTags(escapeLine(issue.URL)),
-			"Body":   neutralizeTags(escapeLines(issue.Body)),
+			"Title":  clitext.WithoutTags(termpaint.Escape(issue.Title).String()),
+			"URL":    clitext.WithoutTags(termpaint.Escape(issue.URL).String()),
+			"Body":   clitext.WithoutTags(termpaint.EscapeLines(issue.Body).String()),
 		})
 	}
 }

@@ -16,15 +16,21 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func faultSources() map[string]string {
-	return map[string]string{
-		"state":        "../internal/state/*.go",
-		"mcp":          "../internal/mcp/record.go",
-		"connection":   "../internal/connection/*.go",
-		"forge":        "../internal/forge/agent_review.go",
-		"organisation": "../internal/organisation/errors.go",
-		"projects":     "../internal/projects/errors.go",
-		"authz":        "../internal/authz/actor.go",
+type faultSource struct {
+	pkg     string
+	pattern string
+}
+
+func faultSources() []faultSource {
+	return []faultSource{
+		{pkg: "state", pattern: "../internal/state/*.go"},
+		{pkg: "mcp", pattern: "../internal/mcp/record.go"},
+		{pkg: "connection", pattern: "../internal/connection/*.go"},
+		{pkg: "forge", pattern: "../internal/forge/agent_review.go"},
+		{pkg: "forge", pattern: "../internal/forge/pull_request.go"},
+		{pkg: "organisation", pattern: "../internal/organisation/errors.go"},
+		{pkg: "projects", pattern: "../internal/projects/errors.go"},
+		{pkg: "authz", pattern: "../internal/authz/actor.go"},
 	}
 }
 
@@ -55,10 +61,10 @@ func TestEveryStateFaultRendersInFrench(t *testing.T) {
 func exportedSentinels(t *testing.T) []string {
 	t.Helper()
 	var names []string
-	for pkg, pattern := range faultSources() {
-		for _, path := range sourceFilesMatching(t, pattern) {
+	for _, source := range faultSources() {
+		for _, path := range sourceFilesMatching(t, source.pattern) {
 			for _, name := range sentinelNamesIn(t, path) {
-				names = append(names, pkg+"."+name)
+				names = append(names, source.pkg+"."+name)
 			}
 		}
 	}

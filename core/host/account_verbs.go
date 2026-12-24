@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -140,7 +141,7 @@ func remoteAccountFault(err error) error {
 func sessionSetAccountLeaf(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, ends accountEndOf) contracts.LeafNode {
 	return contracts.Leaf(name("set-account"), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(setSessionAccount(ctx, messages, lang(), store, sessions.claimTurnSlot, ends, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))
-	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramProfile, clitext.CmdParamSessionSetAccountProfile, false).
 		Param(paramFresh, clitext.CmdParamSessionSetAccountFresh, false)

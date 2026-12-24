@@ -90,7 +90,7 @@ func (r gatewayNotices) Wait() {
 }
 
 func (r gatewayNotices) Notify(ctx context.Context, session string, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
-	r.socket.notice(session, notice)
+	r.socket.Announce(session, notice)
 	if r.quiet.holds(notice, false) {
 		return
 	}

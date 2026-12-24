@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 	"github.com/Herrscherd/herrscher/internal/boundedbuf"
 )
 
@@ -84,7 +85,7 @@ func (c *ProxyConn) CloseWrite() error {
 
 // Stderr is the tail of the remote proxy's standard error, at most proxyStderrLimit bytes with control bytes written as Go escapes like \x1b, readable while ssh runs.
 func (c *ProxyConn) Stderr() string {
-	return tailWithin(escapeLines(c.stderr.String()), proxyStderrLimit)
+	return tailWithin(termpaint.EscapeLines(c.stderr.String()).String(), proxyStderrLimit)
 }
 
 func tailWithin(text string, limit int) string {

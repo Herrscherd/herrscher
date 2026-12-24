@@ -27,11 +27,11 @@ const (
 )
 
 var (
-	errSessionGitRemote   = sessionPRError{clitext.SessionGitRemote}
-	errSessionGitNoDir    = sessionPRError{clitext.SessionGitNoDir}
-	errSessionGitGone     = sessionPRError{clitext.SessionGitGone}
-	errSessionGitDetached = sessionPRError{clitext.SessionGitDetached}
-	errSessionGitRead     = sessionPRError{clitext.SessionGitRead}
+	errSessionGitRemote   = sessionRefusalError{clitext.SessionGitRemote}
+	errSessionGitNoDir    = sessionRefusalError{clitext.SessionGitNoDir}
+	errSessionGitGone     = sessionRefusalError{clitext.SessionGitGone}
+	errSessionGitDetached = sessionRefusalError{clitext.SessionGitDetached}
+	errSessionGitRead     = sessionRefusalError{clitext.SessionGitRead}
 )
 
 type sessionGitView struct {
@@ -140,7 +140,7 @@ func sessionBaseWith(sess state.Session, resolve func() (string, error)) (string
 }
 
 func upstreamOf(ctx context.Context, dir, branch string) (string, error) {
-	ref := "refs/remotes/" + originRemote + "/" + branch
+	ref := "refs/remotes/" + checkout.OriginRemote + "/" + branch
 	out, err := checkout.Git(ctx, dir, nil, "for-each-ref", "--format=%(refname)", ref)
 	if err != nil {
 		return "", gitReadError(err)
@@ -148,7 +148,7 @@ func upstreamOf(ctx context.Context, dir, branch string) (string, error) {
 	if !slices.Contains(strings.Split(out, "\n"), ref) {
 		return "", nil
 	}
-	return originRemote + "/" + branch, nil
+	return checkout.OriginRemote + "/" + branch, nil
 }
 
 func countCommits(ctx context.Context, dir, commitRange string) (int, error) {

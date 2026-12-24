@@ -1,25 +1,16 @@
 package host
 
 import (
+	"context"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-func reviewAccessHub(t *testing.T, st *state.State, coord contracts.Coordinator) (*hub, sessionPRs) {
-	t.Helper()
-	prs := reviewPRs(t, st, reviewFake(t), coord)
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountForgeAndVerbs(reg, prs); err != nil {
-		t.Fatal(err)
-	}
-	return authzHubOver(t, st, reg), prs
-}
 
 func addChildSession(t *testing.T, st *state.State, name string) {
 	t.Helper()
@@ -29,15 +20,24 @@ func addChildSession(t *testing.T, st *state.State, name string) {
 }
 
 func TestTheReviewerGivesItsVerdictOnItsOwnSessionThroughTheAccessDecision(t *testing.T) {
-	st := verdictSession(t, verdictRecordedHead)
-	addReviewerSession(t, st)
+	st := reviewedState(t)
 	addChildSession(t, st, "other")
-	h, prs := reviewAccessHub(t, st, &reviewDelegate{reviewer: reviewerSession})
+	pull := forgefake.OpenPull(t)
+	head, err := contracts.ParseCommitSHA(reviewedHead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pull.HeadSHA = head
+	needs := sessionforgetest.Needs(st, &forgefake.Fake{Pull: pull})
+	needs.Delegate = func(_ context.Context, _ contracts.DelegateRequest, beforeSeed func(string) error) (string, error) {
+		return reviewerSession, beforeSeed(reviewerSession)
+	}
+	h := authzHubOver(t, st, deskRegistry(t, st, needs))
 	request := []string{"session", "pr", "review", "--name", "alpha", "--agent", "reviewer"}
 	if _, err := h.Dispatch(WithLocalOperator(t.Context()), request); err != nil {
 		t.Fatalf("the review request was refused: %v", err)
 	}
-	verdict := []string{"session", "pr", "verdict", "--name", reviewerSession, "--verdict", agentVerdictApprove, "--head", verdictRecordedHead, "--summary", "rien à signaler"}
+	verdict := []string{"session", "pr", "verdict", "--name", reviewerSession, "--verdict", "approve", "--head", reviewedHead, "--summary", "rien à signaler"}
 	for _, caller := range []string{"alpha", "other"} {
 		kind, refused := hubRefusal(authz.WithPrincipal(t.Context(), authz.SessionPrincipal(caller)), h, verdict)
 		if !refused || kind != authz.RefusalAttachOther {
@@ -51,8 +51,8 @@ func TestTheReviewerGivesItsVerdictOnItsOwnSessionThroughTheAccessDecision(t *te
 	if _, err := h.Dispatch(ctx, verdict); err != nil {
 		t.Fatalf("the reviewer's verdict was not recorded: %v", err)
 	}
-	review := sessionReview(t, prs)
-	if review.State != forge.AgentReviewApproved || review.Summary != "rien à signaler" {
+	review := requireReviewState(t, st, forge.AgentReviewApproved)
+	if review.Summary != "rien à signaler" {
 		t.Fatalf("review on the author's session = %+v, want approved with its summary", review)
 	}
 }

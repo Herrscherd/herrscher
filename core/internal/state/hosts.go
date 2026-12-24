@@ -147,6 +147,19 @@ func (s *State) SessionsOn(name string) int {
 	return s.liveSessionsOnLocked(name)
 }
 
+// SessionsPlacedOn returns the names of the sessions placed on host name, archived ones included.
+func (s *State) SessionsPlacedOn(name string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var names []string
+	for idx := range s.Sessions {
+		if s.Sessions[idx].Host == name {
+			names = append(names, s.Sessions[idx].Name)
+		}
+	}
+	return names
+}
+
 func (s *State) liveSessionsOnLocked(name string) int {
 	count := 0
 	for idx := range s.Sessions {

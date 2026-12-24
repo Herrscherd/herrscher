@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -24,11 +23,11 @@ const (
 )
 
 func allowFlagArgument(args []string) bool {
-	return approval.HasPrefixWord(args, "--allow-")
+	return cli.HasPrefixWord(args, "--allow-")
 }
 
 func hostKeyArgument(args []string) bool {
-	return approval.HasFlag(args, "--host-key")
+	return cli.HasFlag(args, "--host-key")
 }
 
 type hostFamily struct {

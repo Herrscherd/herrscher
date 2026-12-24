@@ -35,3 +35,29 @@ func NewPrice(amount, currency string) (*Price, error) {
 	}
 	return &Price{Amount: amount, Currency: currency}, nil
 }
+
+func (c PriceChange) apply(host *Host) error {
+	var amount, currency string
+	if host.HourlyPrice != nil {
+		amount, currency = host.HourlyPrice.Amount, host.HourlyPrice.Currency
+	}
+	if c.Amount != nil {
+		amount = *c.Amount
+	}
+	if c.Currency != nil {
+		currency = *c.Currency
+	}
+	if amount == "" && c.Currency != nil {
+		return ErrCurrencyAlone
+	}
+	if amount == "" {
+		host.HourlyPrice = nil
+		return nil
+	}
+	price, err := NewPrice(amount, currency)
+	if err != nil {
+		return err
+	}
+	host.HourlyPrice = price
+	return nil
+}

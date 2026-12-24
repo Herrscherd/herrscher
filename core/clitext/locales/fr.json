@@ -12458,21 +12458,6 @@
     "other": "l'agent {{.Name}} a des jetons de bot sur une passerelle : retirez-les avant de le renommer ou de le supprimer."
   },
   {
-    "id": "cli.host.err.agent_invalid_name",
-    "description": "Reply of a host command, the agent name is not a usable slug, Name names the agent",
-    "other": "nom d'agent invalide : {{.Name}}"
-  },
-  {
-    "id": "cli.host.err.agent_exists",
-    "description": "Reply of a host command, an agent with that name already exists, Name names the agent",
-    "other": "l'agent {{.Name}} existe déjà"
-  },
-  {
-    "id": "cli.host.err.agent_not_found",
-    "description": "Reply of a host command, no agent with that name, Name names the agent",
-    "other": "aucun agent {{.Name}}"
-  },
-  {
     "id": "cli.host.err.agent_skills_budget_read",
     "description": "Reply of a host command, the skills budget of the agent cannot be read, Name names the agent",
     "other": "impossible de lire le budget des compétences de l'agent {{.Name}}"

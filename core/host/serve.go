@@ -87,6 +87,7 @@ type Options struct {
 	usage           *usage.Reporter
 	ledger          usage.Ledger
 	workspaces      agent.Workspaces
+	gatewayKinds    []string
 	pluginWrites    config.PluginWrites
 	Models          *modelcatalog.Discovery
 	Prices          *usage.PriceSource

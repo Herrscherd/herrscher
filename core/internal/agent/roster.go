@@ -1,0 +1,187 @@
+package agent
+
+import (
+	"log/slog"
+	"maps"
+	"slices"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+// RosterNeeds is everything a Roster is built from. Gateways names the running gateways, KnowsHost says whether sessions can run on a host, FallbackVendor names the vendor that serves a fallback model and refuses a model no vendor has, and SessionsOf names the sessions that run an agent. Voices may be nil.
+type RosterNeeds struct {
+	Store          *Store
+	Voices         *Directory
+	Gateways       func() []string
+	KnowsHost      func(host string) bool
+	FallbackVendor func(modelID string) (string, error)
+	SessionsOf     func(agent string) []string
+	Log            *slog.Logger
+}
+
+// Roster is the set of agents an operator manages. It names every agent by its slug.
+type Roster struct {
+	needs RosterNeeds
+}
+
+// NewRoster returns the roster built from needs.
+func NewRoster(needs RosterNeeds) *Roster {
+	return &Roster{needs: needs}
+}
+
+// Listed is one agent of a listing. SoulErr is why its persona cannot be read, in which case Soul is empty.
+type Listed struct {
+	Agent   Agent
+	Soul    string
+	SoulErr error
+	Default bool
+}
+
+// Profile is everything the roster knows of one agent. Tokens says, for each gateway, whether the agent has its own bot there.
+type Profile struct {
+	Agent    Agent
+	Soul     string
+	Reply    contracts.ReplyRule
+	Channels []Channel
+	Tokens   map[string]bool
+	Memory   MemoryBudget
+	Skills   SkillsBudget
+	Default  bool
+}
+
+// Create adds the agent spec declares.
+func (r *Roster) Create(spec CreateSpec) (Agent, error) {
+	return r.needs.Store.Create(spec)
+}
+
+// List returns every agent. An agent whose persona cannot be read stays in the list, with the reason.
+func (r *Roster) List() ([]Listed, error) {
+	agents, err := r.needs.Store.List()
+	if err != nil {
+		return nil, err
+	}
+	defaultName := r.defaultName()
+	listed := make([]Listed, 0, len(agents))
+	for index := range agents {
+		name := agents[index].Name
+		soul, soulErr := r.needs.Store.Soul(name)
+		listed = append(listed, Listed{Agent: agents[index], Soul: soul, SoulErr: soulErr, Default: name == defaultName})
+	}
+	return listed, nil
+}
+
+// Profile returns the profile of the agent called name.
+func (r *Roster) Profile(name string) (Profile, error) {
+	current, found := r.needs.Store.Get(name)
+	if !found {
+		return Profile{}, &NotFoundError{Name: name}
+	}
+	soul, err := r.needs.Store.Soul(name)
+	if err != nil {
+		return Profile{}, &UnreadableError{Part: PartSoul, Name: name, Err: err}
+	}
+	profile := Profile{Agent: current, Soul: soul, Tokens: r.tokens(name), Default: r.defaultName() == name}
+	if err := r.readVoice(name, &profile); err != nil {
+		return Profile{}, &UnreadableError{Part: PartVoice, Name: name, Err: err}
+	}
+	return profile, nil
+}
+
+func (r *Roster) readVoice(name string, profile *Profile) error {
+	var err error
+	if profile.Reply, err = r.needs.Store.Reply(name); err != nil {
+		return err
+	}
+	if profile.Channels, err = r.needs.Store.Channels(name); err != nil {
+		return err
+	}
+	if profile.Memory, err = r.needs.Store.MemoryBudget(name); err != nil {
+		return err
+	}
+	profile.Skills, err = r.needs.Store.SkillsBudget(name)
+	return err
+}
+
+// SetSoul replaces the persona of an agent.
+func (r *Roster) SetSoul(name, soul string) error {
+	return r.needs.Store.SetSoul(name, soul)
+}
+
+// SetReply changes when an agent answers, and where when channels names at least one conversation. The change holds at once for the agent's next message.
+func (r *Roster) SetReply(name string, rule contracts.ReplyRule, channels []Channel) error {
+	defer r.needs.Voices.InvalidateVoices()
+	if len(channels) == 0 {
+		return r.needs.Store.SetReply(name, rule)
+	}
+	return r.needs.Store.SetReplyWithChannels(name, rule, channels)
+}
+
+// Rename gives an agent a new name. An agent that has its own bot on a gateway keeps its name, since the bot token is filed under it.
+func (r *Roster) Rename(name, newName string) error {
+	if err := r.refuseWithBot(name); err != nil {
+		return err
+	}
+	return r.needs.Store.Rename(name, newName)
+}
+
+// Delete removes an agent and returns, in order, the sessions that keep its name. An agent that has its own bot on a gateway is not removed.
+func (r *Roster) Delete(name string) ([]string, error) {
+	if err := r.refuseWithBot(name); err != nil {
+		return nil, err
+	}
+	linked := slices.Sorted(slices.Values(r.needs.SessionsOf(name)))
+	if err := r.needs.Store.Delete(name); err != nil {
+		return nil, err
+	}
+	return linked, nil
+}
+
+// SetDefault makes an agent the one a session runs when it names none. An empty name leaves no default.
+func (r *Roster) SetDefault(name string) error {
+	return r.needs.Store.SetDefault(name)
+}
+
+func (r *Roster) defaultName() string {
+	return DefaultInUse(r.needs.Store, r.needs.Log)
+}
+
+func (r *Roster) tokens(name string) map[string]bool {
+	tokens := make(map[string]bool)
+	for _, gateway := range r.needs.Gateways() {
+		tokens[gateway] = r.needs.Voices.HasToken(gateway, name)
+	}
+	for _, gateway := range r.needs.Voices.HeldGateways(name) {
+		tokens[gateway] = true
+	}
+	return tokens
+}
+
+func (r *Roster) refuseWithBot(name string) error {
+	if slices.Contains(slices.Collect(maps.Values(r.tokens(name))), true) {
+		return &HasBotError{Name: name}
+	}
+	return nil
+}
+
+// DefaultSource is what DefaultInUse reads.
+type DefaultSource interface {
+	Default() (string, error)
+	Get(name string) (Agent, bool)
+}
+
+// DefaultInUse returns the name of the default agent, or nothing when source has none. A default that cannot be read, or that names an agent that no longer exists, counts as none and is logged.
+func DefaultInUse(source DefaultSource, log *slog.Logger) string {
+	name, err := source.Default()
+	if err != nil {
+		log.Warn("default agent ignored, its file cannot be read", "err", err)
+		return ""
+	}
+	if name == "" {
+		return ""
+	}
+	if _, found := source.Get(name); !found {
+		log.Warn("default agent ignored, the agent it names does not exist", "agent", name)
+		return ""
+	}
+	return name
+}

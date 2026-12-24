@@ -1,6 +1,10 @@
 package modelcatalog
 
-import "math"
+import (
+	"math"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
 
 const (
 	tokensPerPriceUnit = 1_000_000
@@ -43,4 +47,17 @@ func (r Rates) Cost(tokens Tokens) float64 {
 		total += float64(category.count) * category.price
 	}
 	return total / tokensPerPriceUnit
+}
+
+// CostOfTurn is what the event says the turn cost, or an estimate at these rates when the backend reports none.
+func (r Rates) CostOfTurn(event contracts.Event) float64 {
+	if event.Cost > 0 {
+		return event.Cost
+	}
+	return r.Cost(Tokens{
+		UncachedInput: event.TokensIn,
+		Output:        event.Tokens,
+		CacheRead:     event.CacheRead,
+		CacheWrite:    event.CacheCreate,
+	})
 }

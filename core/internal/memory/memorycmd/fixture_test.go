@@ -54,6 +54,7 @@ func (*plainMemory) Close() error { return nil }
 
 type fullMemory struct {
 	plainMemory
+
 	place   contracts.Location
 	deleted string
 }
@@ -69,8 +70,6 @@ type heldLedger struct {
 	counts memory.Counts
 	down   bool
 }
-
-func (*heldLedger) Path() string { return ledgerPath }
 
 func (l *heldLedger) Read() (memory.Counts, error) {
 	if l.down {
@@ -107,9 +106,12 @@ func newRig(t *testing.T, held contracts.Memory, change ...func(*memorycmd.Needs
 		},
 		MayRead:  open,
 		MayWrite: open,
-		Ledger:   built.ledger,
-		Now:      func() time.Time { return time.Date(2026, 12, 22, 9, 30, 0, 0, time.UTC) },
-		Log:      slog.New(slog.DiscardHandler),
+		Shelf: memory.NewShelf(memory.Needs{
+			Ledger: built.ledger,
+			Now:    func() time.Time { return time.Date(2026, 12, 22, 9, 30, 0, 0, time.UTC) },
+			Log:    slog.New(slog.DiscardHandler),
+		}),
+		LedgerPath: ledgerPath,
 	}
 	for _, apply := range change {
 		apply(&needs)

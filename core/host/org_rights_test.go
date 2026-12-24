@@ -68,7 +68,7 @@ func TestMovingAConnectionEndsItsLeases(t *testing.T) {
 	store := orgTestStore(t)
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
-	grantAs(t, proxy, reviewAna)
+	grantAna(t, proxy)
 	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, relay, shareTestConnection, state.OrgOwner(orgTestName)); err != nil {
 		t.Fatalf("move: %v", err)
 	}

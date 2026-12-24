@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 type fakeCreator struct {
@@ -1328,14 +1329,14 @@ func TestDelegateRoleSpawnFailureNamesRoleAndModelInBothLanguages(t *testing.T) 
 
 func TestModelErrorsRenderInFrench(t *testing.T) {
 	messages := clitext.NewMessages()
-	mismatch := &modelBackendMismatchError{Model: "gum-mini", Owner: "cedar", Requested: "banyan"}
+	mismatch := &modelcatalog.BackendMismatchError{Model: "gum-mini", Owner: "cedar", Requested: "banyan"}
 	if got := errorText(messages, i18n.French, mismatch); !strings.Contains(got, "le modèle « gum-mini » appartient au backend « cedar »") {
 		t.Fatalf("French mismatch error = %q", got)
 	}
 	if got := errorText(messages, i18n.English, mismatch); got != mismatch.Error() {
 		t.Fatalf("English mismatch error = %q, want %q", got, mismatch.Error())
 	}
-	unknown := &unknownModelError{Model: "nope", Policy: "gateway-only"}
+	unknown := &modelcatalog.UnknownModelError{Model: "nope", Policy: "gateway-only"}
 	if got := errorText(messages, i18n.French, unknown); !strings.Contains(got, "modèle inconnu « nope »") {
 		t.Fatalf("French unknown model error = %q", got)
 	}

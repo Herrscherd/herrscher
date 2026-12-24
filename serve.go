@@ -96,7 +96,8 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	if err != nil {
 		return err
 	}
-	models := host.ModelDiscoveryFor(messages, *parsed.state)
+	prices := host.PriceSourceFor(*parsed.state)
+	models := host.ModelDiscoveryFor(messages, *parsed.state, prices)
 	instance := host.FirstIDSetting(host.IDSetting{Value: *parsed.instance, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))
 	owner := ownerIDSetting(cfg)
 	home := homeRef(cfg)
@@ -122,6 +123,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		Language:         langs.Operator,
 		DefaultLanguage:  langs.Default,
 		Models:           models,
+		Prices:           prices,
 		DefaultCmd:       defaultCmd,
 		HealthAddr:       *parsed.healthAddr,
 		StatusChannel:    *parsed.statusChannel,

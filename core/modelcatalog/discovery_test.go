@@ -1,4 +1,4 @@
-package host
+package modelcatalog
 
 import (
 	"context"
@@ -13,11 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/envx"
 )
 
 var errVendorDown = errors.New("vendor down")
@@ -35,15 +32,15 @@ func liveAnswer(models ...contracts.ModelSpec) contracts.ModelDiscoverer {
 	}
 }
 
-func cacheWith(fetchedAt time.Time, models ...cachedModel) discoveryCache {
-	return discoveryCache{Vendors: map[string]vendorDiscovery{"alpha": {FetchedAt: fetchedAt, Models: models}}}
+func cacheWith(fetchedAt time.Time, models ...cachedModel) snapshot {
+	return snapshot{Vendors: map[string]vendorDiscovery{"alpha": {FetchedAt: fetchedAt, Models: models}}}
 }
 
 func TestDiscoveredModelPassesItsArgThrough(t *testing.T) {
 	cache := cacheWith(time.Now(), cachedModel{ID: "a-live", Label: "A live", Arg: "live-arg", Route: "native"})
-	entry, err := LookupModel(fakePlugins(), contracts.PolicyAll, Sources{discovered: cache}, "a-live")
+	entry, err := Lookup(fakePlugins(), contracts.PolicyAll, Sources{discovered: cache}, "a-live")
 	if err != nil {
-		t.Fatalf("LookupModel: %v", err)
+		t.Fatalf("Lookup: %v", err)
 	}
 	if entry.Arg != "live-arg" {
 		t.Fatalf("Arg = %q, want live-arg", entry.Arg)
@@ -53,7 +50,7 @@ func TestDiscoveredModelPassesItsArgThrough(t *testing.T) {
 func TestHiddenModelIsDroppedFromCatalog(t *testing.T) {
 	sources := servedSources(t, fakePlugins())
 	sources.hidden = map[string]bool{"a-native": true}
-	got := vendorsByModel(Catalog(fakePlugins(), contracts.PolicyAll, sources))
+	got := vendorsByModel(Offered(fakePlugins(), contracts.PolicyAll, sources))
 	if !maps.Equal(got, map[string]string{"a-gw": "alpha", "b-native": "beta"}) {
 		t.Fatalf("catalog = %v, want every served model but the hidden a-native", got)
 	}
@@ -61,11 +58,11 @@ func TestHiddenModelIsDroppedFromCatalog(t *testing.T) {
 
 func TestPersistedModelGoneAtResumeIsNotFound(t *testing.T) {
 	cache := cacheWith(time.Now(), cachedModel{ID: "a-gone", Label: "gone", Arg: "gone", Route: "native"})
-	if _, err := LookupModel(fakePlugins(), contracts.PolicyAll, Sources{}, "a-gone"); err == nil {
-		t.Fatal("LookupModel found a-gone without a cache entry")
+	if _, err := Lookup(fakePlugins(), contracts.PolicyAll, Sources{}, "a-gone"); err == nil {
+		t.Fatal("Lookup found a-gone without a cache entry")
 	}
-	if _, err := LookupModel(fakePlugins(), contracts.PolicyAll, Sources{discovered: cache}, "a-gone"); err != nil {
-		t.Fatalf("LookupModel lost a-gone with its cache entry: %v", err)
+	if _, err := Lookup(fakePlugins(), contracts.PolicyAll, Sources{discovered: cache}, "a-gone"); err != nil {
+		t.Fatalf("Lookup lost a-gone with its cache entry: %v", err)
 	}
 }
 
@@ -77,7 +74,7 @@ func TestFreshCacheIsNotRefreshedWithoutForce(t *testing.T) {
 	})
 	settings := discoverySettings{ttl: time.Hour, timeout: time.Second}
 	cache := cacheWith(time.Now(), cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"})
-	_, outcomes := refreshDiscovery(context.Background(), plugins, cache, settings, time.Now(), false)
+	_, outcomes := discoveryIn(t.TempDir()).askStale(context.Background(), plugins, cache, settings, time.Now(), false)
 	if called || len(outcomes) != 0 {
 		t.Fatalf("fresh cache refreshed: called=%v outcomes=%+v", called, outcomes)
 	}
@@ -88,7 +85,7 @@ func TestExpiredCacheIsRefreshed(t *testing.T) {
 	settings := discoverySettings{ttl: time.Hour, timeout: time.Second}
 	now := time.Now()
 	cache := cacheWith(now.Add(-2*time.Hour), cachedModel{ID: "a-old", Label: "A old", Arg: "old", Route: "native"})
-	next, outcomes := refreshDiscovery(context.Background(), plugins, cache, settings, now, false)
+	next, outcomes := discoveryIn(t.TempDir()).askStale(context.Background(), plugins, cache, settings, now, false)
 	if len(outcomes) != 1 || !outcomes[0].Refreshed {
 		t.Fatalf("expired cache not refreshed: %+v", outcomes)
 	}
@@ -110,7 +107,7 @@ func TestFailedDiscoveryKeepsLastKnownList(t *testing.T) {
 	})
 	settings := discoverySettings{ttl: time.Hour, timeout: time.Second}
 	cache := cacheWith(time.Now().Add(-2*time.Hour), cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"})
-	next, outcomes := refreshDiscovery(context.Background(), plugins, cache, settings, time.Now(), false)
+	next, outcomes := discoveryIn(t.TempDir()).askStale(context.Background(), plugins, cache, settings, time.Now(), false)
 	if len(outcomes) != 1 || outcomes[0].Refreshed || !outcomes[0].Kept {
 		t.Fatalf("failure outcome = %+v, want kept and not refreshed", outcomes)
 	}
@@ -129,7 +126,7 @@ func TestSilentVendorDoesNotBlockPastItsDeadline(t *testing.T) {
 	settings := discoverySettings{ttl: time.Hour, timeout: 10 * time.Millisecond}
 	cache := cacheWith(time.Now().Add(-2*time.Hour), cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"})
 	started := time.Now()
-	next, outcomes := refreshDiscovery(context.Background(), plugins, cache, settings, time.Now(), false)
+	next, outcomes := discoveryIn(t.TempDir()).askStale(context.Background(), plugins, cache, settings, time.Now(), false)
 	if elapsed := time.Since(started); elapsed > 5*time.Second {
 		t.Fatalf("silent vendor blocked refresh for %v", elapsed)
 	}
@@ -209,12 +206,12 @@ func TestSourcesReadTheCacheBesideTheStateFile(t *testing.T) {
 		cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"},
 		cachedModel{ID: "a-native", Label: "A native", Arg: "an", Route: "native"},
 	)
-	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(dir, discoveryCacheName), cache); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(dir, CacheName), cache); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(envModelsHidden, "a-native")
-	sources := ModelDiscoveryFor(clitext.NewMessages(), filepath.Join(dir, "state.json")).Sources()
-	got := Catalog(fakePlugins(), contracts.PolicyAll, sources)
+	sources := discoveryIn(dir).Sources()
+	got := Offered(fakePlugins(), contracts.PolicyAll, sources)
 	ids := make(map[string]bool)
 	for _, entry := range got {
 		ids[entry.ID] = true
@@ -227,7 +224,7 @@ func TestSourcesReadTheCacheBesideTheStateFile(t *testing.T) {
 func TestHiddenModelStillResumes(t *testing.T) {
 	sources := servedSources(t, fakePlugins())
 	sources.hidden = map[string]bool{"a-native": true}
-	if _, err := LookupModel(fakePlugins(), contracts.PolicyAll, sources, "a-native"); err != nil {
+	if _, err := Lookup(fakePlugins(), contracts.PolicyAll, sources, "a-native"); err != nil {
 		t.Fatalf("hidden model a-native no longer resumes: %v", err)
 	}
 }
@@ -237,22 +234,20 @@ func TestFutureFetchedAtIsStale(t *testing.T) {
 	settings := discoverySettings{ttl: time.Hour, timeout: time.Second}
 	now := time.Now()
 	cache := cacheWith(now.Add(time.Hour), cachedModel{ID: "a-old", Label: "A old", Arg: "old", Route: "native"})
-	_, outcomes := refreshDiscovery(context.Background(), plugins, cache, settings, now, false)
+	_, outcomes := discoveryIn(t.TempDir()).askStale(context.Background(), plugins, cache, settings, now, false)
 	if len(outcomes) != 1 || !outcomes[0].Refreshed {
 		t.Fatalf("cache dated in the future was not refreshed: %+v", outcomes)
 	}
 }
 
 func TestGatewayOnlyNeverCallsNativeDiscovery(t *testing.T) {
-	t.Setenv(EnvGatewayURL, "")
-	t.Setenv(EnvGatewayToken, "")
 	called := false
 	plugins := discoveringPlugins(func(context.Context, contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		called = true
 		return nil, nil
 	})
 	settings := discoverySettings{ttl: time.Hour, timeout: time.Second, policy: contracts.PolicyGatewayOnly}
-	_, outcomes := refreshDiscovery(context.Background(), plugins, cacheWith(time.Now().Add(-2*time.Hour)), settings, time.Now(), true)
+	_, outcomes := discoveryIn(t.TempDir()).askStale(context.Background(), plugins, cacheWith(time.Now().Add(-2*time.Hour)), settings, time.Now(), true)
 	if called || len(outcomes) != 0 {
 		t.Fatalf("gateway-only policy called native discovery: called=%v outcomes=%+v", called, outcomes)
 	}
@@ -262,7 +257,7 @@ func TestInvalidAnswerKeepsPreviousCache(t *testing.T) {
 	plugins := discoveringPlugins(liveAnswer(contracts.ModelSpec{ID: "", Label: "broken", Arg: "broken", Route: contracts.RouteNative}))
 	settings := discoverySettings{ttl: time.Hour, timeout: time.Second}
 	cache := cacheWith(time.Now().Add(-2*time.Hour), cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"})
-	next, outcomes := refreshDiscovery(context.Background(), plugins, cache, settings, time.Now(), false)
+	next, outcomes := discoveryIn(t.TempDir()).askStale(context.Background(), plugins, cache, settings, time.Now(), false)
 	if len(outcomes) != 1 || outcomes[0].Refreshed || !outcomes[0].Kept {
 		t.Fatalf("invalid answer outcome = %+v, want kept and not refreshed", outcomes)
 	}
@@ -274,16 +269,16 @@ func TestInvalidAnswerKeepsPreviousCache(t *testing.T) {
 func TestPersistRefreshedKeepsVendorsWrittenByOthers(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "models-discovered.json")
 	now := time.Now()
-	onDisk := discoveryCache{Vendors: map[string]vendorDiscovery{
+	onDisk := snapshot{Vendors: map[string]vendorDiscovery{
 		"beta": {FetchedAt: now, Models: []cachedModel{{ID: "b-live", Label: "B live", Arg: "live", Route: "native"}}},
 	}}
 	if err := saveDiscoveryCache(clitext.NewMessages(), path, onDisk); err != nil {
 		t.Fatal(err)
 	}
-	next := discoveryCache{Vendors: map[string]vendorDiscovery{
+	next := snapshot{Vendors: map[string]vendorDiscovery{
 		"alpha": {FetchedAt: now, Models: []cachedModel{{ID: "a-new", Label: "A new", Arg: "new", Route: "native"}}},
 	}}
-	if err := persistRefreshed(t.Context(), clitext.NewMessages(), path, next, []discoveryOutcome{{Vendor: "alpha", Refreshed: true}}); err != nil {
+	if err := persistRefreshed(t.Context(), clitext.NewMessages(), path, next, []Outcome{{Vendor: "alpha", Refreshed: true}}); err != nil {
 		t.Fatalf("persistRefreshed: %v", err)
 	}
 	got, err := loadDiscoveryCache(clitext.NewMessages(), path)
@@ -297,30 +292,24 @@ func TestPersistRefreshedKeepsVendorsWrittenByOthers(t *testing.T) {
 
 func TestGatewayRoutesDroppedWithoutCredentials(t *testing.T) {
 	stateDir := t.TempDir()
-	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
-	t.Setenv(EnvGatewayURL, "")
-	t.Setenv(EnvGatewayToken, "")
 	cache := cacheWith(
 		time.Now(),
 		cachedModel{ID: "a-via-gw", Label: "via gw", Arg: "gw", Route: "gateway"},
 		cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"},
 	)
-	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(stateDir, discoveryCacheName), cache); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(stateDir, CacheName), cache); err != nil {
 		t.Fatal(err)
 	}
-	if ids := catalogIDs(t); ids["a-via-gw"] || !ids["a-live"] {
+	if ids := catalogIDs(discoveryIn(stateDir)); ids["a-via-gw"] || !ids["a-live"] {
 		t.Fatalf("without gateway credentials, catalog = %v, want a-live and no a-via-gw", ids)
 	}
-	t.Setenv(EnvGatewayURL, "https://gateway.example")
-	t.Setenv(EnvGatewayToken, "token")
-	if ids := catalogIDs(t); !ids["a-via-gw"] {
+	if ids := catalogIDs(discoveryIn(stateDir, throughGateway)); !ids["a-via-gw"] {
 		t.Fatalf("with gateway credentials, catalog = %v, want a-via-gw", ids)
 	}
 }
 
-func catalogIDs(t *testing.T) map[string]bool {
-	t.Helper()
-	got := Catalog(fakePlugins(), contracts.PolicyAll, DefaultModelDiscovery(clitext.NewMessages()).Sources())
+func catalogIDs(models *Discovery) map[string]bool {
+	got := Offered(fakePlugins(), contracts.PolicyAll, models.Sources())
 	ids := make(map[string]bool)
 	for idx := range got {
 		ids[got[idx].ID] = true
@@ -329,30 +318,26 @@ func catalogIDs(t *testing.T) map[string]bool {
 }
 
 func TestDiscoveryAccessCarriesTheHostRoutePolicy(t *testing.T) {
-	t.Setenv(EnvGatewayURL, "https://gateway.example")
-	t.Setenv(EnvGatewayToken, "token")
 	var seen contracts.RoutePolicy
 	plugins := discoveringPlugins(func(_ context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		seen = access.Policy
 		return nil, nil
 	})
 	settings := discoverySettings{ttl: time.Hour, timeout: time.Second, policy: contracts.PolicyGatewayOnly}
-	refreshDiscovery(context.Background(), plugins, cacheWith(time.Now().Add(-2*time.Hour)), settings, time.Now(), true)
+	discoveryIn(t.TempDir(), throughGateway).askStale(context.Background(), plugins, cacheWith(time.Now().Add(-2*time.Hour)), settings, time.Now(), true)
 	if seen != contracts.PolicyGatewayOnly {
 		t.Fatalf("discovery access policy = %q, want the host gateway-only policy", seen)
 	}
 }
 
 func TestGatewayOnlyDiscoversThroughTheGatewayWhenCredentialsExist(t *testing.T) {
-	t.Setenv(EnvGatewayURL, "https://gateway.example")
-	t.Setenv(EnvGatewayToken, "token")
 	var viaGateway string
 	plugins := discoveringPlugins(func(_ context.Context, access contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		viaGateway = access.Gateway.BaseURL()
 		return nil, nil
 	})
 	settings := discoverySettings{ttl: time.Hour, timeout: time.Second, policy: contracts.PolicyGatewayOnly}
-	_, outcomes := refreshDiscovery(context.Background(), plugins, cacheWith(time.Now().Add(-2*time.Hour)), settings, time.Now(), true)
+	_, outcomes := discoveryIn(t.TempDir(), throughGateway).askStale(context.Background(), plugins, cacheWith(time.Now().Add(-2*time.Hour)), settings, time.Now(), true)
 	if len(outcomes) != 1 || viaGateway != "https://gateway.example" {
 		t.Fatalf("gateway-only with credentials: outcomes=%+v gateway=%q, want one discovery through the gateway", outcomes, viaGateway)
 	}
@@ -360,7 +345,7 @@ func TestGatewayOnlyDiscoversThroughTheGatewayWhenCredentialsExist(t *testing.T)
 
 func TestSaveDiscoveryCacheCreatesItsDirectoryPrivately(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "state", "nested")
-	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(dir, discoveryCacheName), cacheWith(time.Now())); err != nil {
+	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(dir, CacheName), cacheWith(time.Now())); err != nil {
 		t.Fatalf("saveDiscoveryCache into a missing directory: %v", err)
 	}
 	if runtime.GOOS == "windows" {
@@ -375,56 +360,9 @@ func TestSaveDiscoveryCacheCreatesItsDirectoryPrivately(t *testing.T) {
 	}
 }
 
-func TestModelDiscoveryPutsTheCacheBesideTheDaemonState(t *testing.T) {
-	t.Setenv("HERRSCHER_STATE_DIR", "")
-	state := filepath.Join(t.TempDir(), "elsewhere", "state.json")
-	path := ModelDiscoveryFor(clitext.NewMessages(), state).cachePath()
-	if want := filepath.Join(filepath.Dir(state), discoveryCacheName); path != want {
-		t.Fatalf("cache path = %s, want %s beside the --state file", path, want)
-	}
-}
-
-func TestModelDiscoveryForLeavesTheEnvironmentAlone(t *testing.T) {
-	t.Setenv("HERRSCHER_STATE_DIR", "")
-	_ = ModelDiscoveryFor(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
-	if inherited := os.Getenv("HERRSCHER_STATE_DIR"); inherited != "" {
-		t.Fatalf("ModelDiscoveryFor exported HERRSCHER_STATE_DIR=%q to child processes", inherited)
-	}
-}
-
-func modelsVerb(t *testing.T, verb string) mountedCommand {
-	t.Helper()
-	node, err := modelsFamilyNode(clitext.NewMessages(), fixedLanguage(i18n.English))
-	if err != nil {
-		t.Fatal(err)
-	}
-	reg := newRegistry(clitext.NewMessages())
-	if err := reg.MountNative(node); err != nil {
-		t.Fatal(err)
-	}
-	return mountedLeaf(t, reg, []string{modelsFamily, verb})
-}
-
-func TestModelsListFollowsTheStateFlag(t *testing.T) {
-	registerPlugins(t, fakePlugins())
-	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	dir := t.TempDir()
-	cache := cacheWith(time.Now(), cachedModel{ID: "alpha-state-live", Label: "state live", Arg: "sl", Route: "native"})
-	if err := saveDiscoveryCache(clitext.NewMessages(), discoveryCacheIn(dir), cache); err != nil {
-		t.Fatal(err)
-	}
-	out, err := plain(modelsVerb(t, "list").Run(context.Background(), contracts.Input{Args: map[string]string{"state": filepath.Join(dir, "state.json")}}))
-	if err != nil {
-		t.Fatalf("models list --state: %v", err)
-	}
-	if !strings.Contains(out, "alpha-state-live") {
-		t.Fatalf("models list --state ignored the state file's cache:\n%s", out)
-	}
-}
-
-func clashingCache() discoveryCache {
+func clashingCache() snapshot {
 	shared := cachedModel{ID: "shared", Label: "shared", Arg: "shared", Route: "native"}
-	return discoveryCache{Vendors: map[string]vendorDiscovery{
+	return snapshot{Vendors: map[string]vendorDiscovery{
 		"alpha": {FetchedAt: time.Now(), Models: []cachedModel{shared}},
 		"beta":  {FetchedAt: time.Now(), Models: []cachedModel{shared}},
 	}}
@@ -432,13 +370,13 @@ func clashingCache() discoveryCache {
 
 func TestClashWarnsOncePerCacheAcrossLoads(t *testing.T) {
 	logs := captureDefaultLog(t)
-	path := discoveryCacheIn(t.TempDir())
+	path := filepath.Join(t.TempDir(), CacheName)
 	if err := saveDiscoveryCache(clitext.NewMessages(), path, clashingCache()); err != nil {
 		t.Fatal(err)
 	}
-	models := ModelDiscoveryFor(clitext.NewMessages(), filepath.Join(filepath.Dir(path), "state.json"))
+	models := discoveryIn(filepath.Dir(path))
 	for range 5 {
-		Catalog(fakePlugins(), contracts.PolicyAll, models.Sources())
+		Offered(fakePlugins(), contracts.PolicyAll, models.Sources())
 	}
 	if count := strings.Count(logs.String(), "discovered model ID is served by another backend"); count != 1 {
 		t.Fatalf("clash warnings over 5 loads of one cache = %d, want 1\n%s", count, logs.String())
@@ -449,23 +387,10 @@ func TestClashWarnsOncePerIDPerCacheLoad(t *testing.T) {
 	logs := captureDefaultLog(t)
 	sources := Sources{discovered: clashingCache(), notices: newOnceNotices()}
 	for range 5 {
-		Catalog(fakePlugins(), contracts.PolicyAll, sources)
+		Offered(fakePlugins(), contracts.PolicyAll, sources)
 	}
 	if count := strings.Count(logs.String(), "discovered model ID is served by another backend"); count != 1 {
 		t.Fatalf("clash warnings over 5 catalog builds = %d, want 1\n%s", count, logs.String())
-	}
-}
-
-func TestChooseVendorHonoursAHiddenRoutePolicy(t *testing.T) {
-	models := listedModels(t, fakePlugins())
-	if _, _, err := chooseVendor("", "", "a-native", fakePlugins(), models); err != nil {
-		t.Fatalf("a-native does not resolve without a policy, the test proves nothing: %v", err)
-	}
-	t.Setenv(EnvRoutePolicy, string(contracts.PolicyGatewayOnly))
-	restore := envx.Hide([]string{EnvRoutePolicy})
-	defer restore()
-	if _, _, err := chooseVendor("", "", "a-native", fakePlugins(), models); err == nil {
-		t.Fatal("a native model resolved under a gateway-only policy that is only hidden from the process environment")
 	}
 }
 
@@ -481,7 +406,7 @@ func TestConcurrentPersistKeepsEveryWriterVendor(t *testing.T) {
 			go func(vendor string) {
 				defer group.Done()
 				<-start
-				errs <- persistRefreshed(t.Context(), clitext.NewMessages(), path, oneVendorCache(vendor), []discoveryOutcome{{Vendor: vendor, Refreshed: true}})
+				errs <- persistRefreshed(t.Context(), clitext.NewMessages(), path, oneVendorCache(vendor), []Outcome{{Vendor: vendor, Refreshed: true}})
 			}(vendor)
 		}
 		close(start)
@@ -502,21 +427,19 @@ func TestConcurrentPersistKeepsEveryWriterVendor(t *testing.T) {
 	}
 }
 
-func oneVendorCache(vendor string) discoveryCache {
-	return discoveryCache{Vendors: map[string]vendorDiscovery{
+func oneVendorCache(vendor string) snapshot {
+	return snapshot{Vendors: map[string]vendorDiscovery{
 		vendor: {FetchedAt: time.Now(), Models: []cachedModel{{ID: vendor + "-live", Label: vendor, Arg: "live", Route: "native"}}},
 	}}
 }
 
 func TestGatewayOnlyDropsNativeAnswersOfABackendThatIgnoresThePolicy(t *testing.T) {
-	t.Setenv(EnvGatewayURL, "https://gateway.example")
-	t.Setenv(EnvGatewayToken, "token")
 	plugins := discoveringPlugins(liveAnswer(
 		contracts.ModelSpec{ID: "leaked-native", Label: "Leaked", Arg: "leaked", Route: contracts.RouteNative},
 		contracts.ModelSpec{ID: "via-gateway", Label: "Via", Arg: "via", Route: contracts.RouteGateway},
 	))
 	settings := discoverySettings{ttl: time.Hour, timeout: time.Second, policy: contracts.PolicyGatewayOnly}
-	next, _ := refreshDiscovery(context.Background(), plugins, cacheWith(time.Now().Add(-2*time.Hour)), settings, time.Now(), true)
+	next, _ := discoveryIn(t.TempDir(), throughGateway).askStale(context.Background(), plugins, cacheWith(time.Now().Add(-2*time.Hour)), settings, time.Now(), true)
 	ids := make(map[string]bool)
 	for _, model := range next.Vendors["alpha"].Models {
 		ids[model.ID] = true
@@ -524,23 +447,6 @@ func TestGatewayOnlyDropsNativeAnswersOfABackendThatIgnoresThePolicy(t *testing.
 	if ids["leaked-native"] || !ids["via-gateway"] {
 		t.Fatalf("gateway-only cache = %v, want via-gateway and no leaked-native", ids)
 	}
-}
-
-func TestBridgeModelDiscoveryReadsTheCacheBesideItsStateFile(t *testing.T) {
-	stateDir := t.TempDir()
-	cache := cacheWith(time.Now(), cachedModel{ID: "a-live", Label: "A live", Arg: "live", Route: "native"})
-	if err := saveDiscoveryCache(clitext.NewMessages(), filepath.Join(stateDir, discoveryCacheName), cache); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	sources := BridgeModelDiscovery(clitext.NewMessages(), filepath.Join(stateDir, "state.json")).Sources()
-	got := Catalog(fakePlugins(), contracts.PolicyAll, sources)
-	for _, entry := range got {
-		if entry.ID == "a-live" {
-			return
-		}
-	}
-	t.Fatal("bridge catalog lacks a-live: it did not read the cache beside --state")
 }
 
 func pluginsWithRetiredModel() []contracts.Plugin {
@@ -554,12 +460,12 @@ func pluginsWithRetiredModel() []contracts.Plugin {
 func TestModelHiddenBySpecLeavesSelectorButResolves(t *testing.T) {
 	plugins := pluginsWithRetiredModel()
 	sources := servedSources(t, plugins)
-	for _, entry := range Catalog(plugins, contracts.PolicyAll, sources) {
+	for _, entry := range Offered(plugins, contracts.PolicyAll, sources) {
 		if entry.ID == "a-retired" {
 			t.Fatal("spec-hidden model a-retired is still offered by the selector")
 		}
 	}
-	entry, err := LookupModel(plugins, contracts.PolicyAll, sources, "a-retired")
+	entry, err := Lookup(plugins, contracts.PolicyAll, sources, "a-retired")
 	if err != nil {
 		t.Fatalf("hidden model a-retired no longer resolves: %v", err)
 	}
@@ -572,9 +478,9 @@ func TestResolvingAHiddenModelWarnsWithoutSwitching(t *testing.T) {
 	logs := captureDefaultLog(t)
 	sources := servedSources(t, pluginsWithRetiredModel())
 	sources.hidden = map[string]bool{"a-visible": true}
-	entry, err := LookupModel(pluginsWithRetiredModel(), contracts.PolicyAll, sources, "a-visible")
+	entry, err := Lookup(pluginsWithRetiredModel(), contracts.PolicyAll, sources, "a-visible")
 	if err != nil {
-		t.Fatalf("LookupModel: %v", err)
+		t.Fatalf("Lookup: %v", err)
 	}
 	if entry.ID != "a-visible" {
 		t.Fatalf("resolved %q, want the requested a-visible", entry.ID)
@@ -586,8 +492,8 @@ func TestResolvingAHiddenModelWarnsWithoutSwitching(t *testing.T) {
 
 func TestResolvingAVisibleModelDoesNotWarn(t *testing.T) {
 	logs := captureDefaultLog(t)
-	if _, err := LookupModel(pluginsWithRetiredModel(), contracts.PolicyAll, servedSources(t, pluginsWithRetiredModel()), "a-visible"); err != nil {
-		t.Fatalf("LookupModel: %v", err)
+	if _, err := Lookup(pluginsWithRetiredModel(), contracts.PolicyAll, servedSources(t, pluginsWithRetiredModel()), "a-visible"); err != nil {
+		t.Fatalf("Lookup: %v", err)
 	}
 	if strings.Contains(logs.String(), "hidden from the selector") {
 		t.Fatalf("visible model produced a hidden warning: %s", logs.String())
@@ -617,15 +523,6 @@ func TestToCachedKeepsContextWindowAndHidden(t *testing.T) {
 	}
 }
 
-func TestModelsListTextFollowsTheLanguage(t *testing.T) {
-	if got := modelsListText(t, clitext.NewMessages(), i18n.French, nil, nil); got != "aucun modèle proposé avec la politique de routage actuelle" {
-		t.Fatalf("modelsListText(clitext.NewMessages(), fr, none) = %q", got)
-	}
-	if got := modelsListText(t, clitext.NewMessages(), i18n.English, nil, nil); got != "no models offered under the current route policy" {
-		t.Fatalf("modelsListText(clitext.NewMessages(), en, none) = %q", got)
-	}
-}
-
-func saveDiscoveryCache(messages *clitext.Messages, path string, cache discoveryCache) error {
-	return updateDiscoveryCache(context.Background(), messages, path, func(discoveryCache) discoveryCache { return cache })
+func saveDiscoveryCache(messages *clitext.Messages, path string, cache snapshot) error {
+	return updateDiscoveryCache(context.Background(), messages, path, func(snapshot) snapshot { return cache })
 }

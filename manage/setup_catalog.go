@@ -15,12 +15,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/language"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 const (
 	envLanguage     = language.EnvVar
-	envPolicy       = host.EnvRoutePolicy
-	envModel        = host.EnvDefaultModel
+	envPolicy       = modelcatalog.EnvRoutePolicy
+	envModel        = modelcatalog.EnvDefaultModel
 	envGatewayURL   = host.EnvGatewayURL
 	envGatewayToken = host.EnvGatewayToken
 )

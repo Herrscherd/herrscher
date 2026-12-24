@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 func TestMeasureReportsCanceledBeforeStartAsCanceled(t *testing.T) {
@@ -19,7 +19,7 @@ func TestMeasureReportsCanceledBeforeStartAsCanceled(t *testing.T) {
 }
 
 func TestMeasureReportsMissingCommandWithoutClosingTwice(t *testing.T) {
-	result := Measure(context.Background(), agent.MCPServer{Name: "gone", Command: missingCommand}, DefaultTimeout)
+	result := Measure(context.Background(), mcp.Server{Name: "gone", Command: missingCommand}, DefaultTimeout)
 	if result.Cause != CauseStart {
 		t.Fatalf("Measure = %+v, want a start failure", result)
 	}
@@ -32,7 +32,7 @@ func TestMeasureReportsMissingCommandWithoutClosingTwice(t *testing.T) {
 }
 
 func TestMeasureAllReportsBlockedServersAsBudgetExceededWithinTheBudget(t *testing.T) {
-	servers := make([]agent.MCPServer, 0, 6)
+	servers := make([]mcp.Server, 0, 6)
 	for range 6 {
 		servers = append(servers, fakeServer("silent"))
 	}
@@ -54,7 +54,7 @@ func TestMeasureAllReportsBlockedServersAsBudgetExceededWithinTheBudget(t *testi
 }
 
 func TestMeasureAllReleasesTheSlotOfEveryExitedServer(t *testing.T) {
-	servers := make([]agent.MCPServer, 0, 3*Concurrency)
+	servers := make([]mcp.Server, 0, 3*Concurrency)
 	for range 3 * Concurrency {
 		servers = append(servers, fakeServer("exit"))
 	}
@@ -62,14 +62,14 @@ func TestMeasureAllReleasesTheSlotOfEveryExitedServer(t *testing.T) {
 }
 
 func TestMeasureAllReleasesTheSlotOfEveryServerThatFailsToStart(t *testing.T) {
-	servers := make([]agent.MCPServer, 0, 3*Concurrency)
+	servers := make([]mcp.Server, 0, 3*Concurrency)
 	for range 3 * Concurrency {
-		servers = append(servers, agent.MCPServer{Name: "gone", Command: missingCommand})
+		servers = append(servers, mcp.Server{Name: "gone", Command: missingCommand})
 	}
 	assertEveryServerEndsWithCause(t, servers, CauseStart)
 }
 
-func assertEveryServerEndsWithCause(t *testing.T, servers []agent.MCPServer, want Cause) {
+func assertEveryServerEndsWithCause(t *testing.T, servers []mcp.Server, want Cause) {
 	t.Helper()
 	const budget = 20 * time.Second
 	started := time.Now()
@@ -86,7 +86,7 @@ func assertEveryServerEndsWithCause(t *testing.T, servers []agent.MCPServer, wan
 }
 
 func TestMeasureAllReportsInTheOrderGiven(t *testing.T) {
-	servers := []agent.MCPServer{fakeServer("two-pages"), fakeServer("rejecting"), fakeServer("exit"), fakeServer("garbage")}
+	servers := []mcp.Server{fakeServer("two-pages"), fakeServer("rejecting"), fakeServer("exit"), fakeServer("garbage")}
 	results := NewMeasurer().MeasureAll(context.Background(), servers, DefaultBudget)
 	wantCauses := []Cause{"", CauseRejected, CauseExited, CauseProtocol}
 	for index := range results {
@@ -105,7 +105,7 @@ func TestMeasureAllReportsInTheOrderGiven(t *testing.T) {
 func TestMeasureAllReportsEveryServerCanceledWhenTheParentIsCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	servers := []agent.MCPServer{fakeServer("two-pages"), fakeServer("silent"), fakeServer("two-pages")}
+	servers := []mcp.Server{fakeServer("two-pages"), fakeServer("silent"), fakeServer("two-pages")}
 	for index, result := range NewMeasurer().MeasureAll(ctx, servers, DefaultBudget) {
 		if result.Measured || result.Cause != CauseCanceled {
 			t.Fatalf("result %d = %+v, want canceled, not a start failure", index, result)

@@ -14,8 +14,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -64,7 +65,7 @@ func runMCP(t *testing.T, cmds map[string]mountedCommand, verb string, args map[
 }
 
 func fakeProbe(stderr string, measured bool) mcpProbe {
-	return func(context.Context, agent.MCPServer) mcpweight.Result {
+	return func(context.Context, mcp.Server) mcpweight.Result {
 		if measured {
 			return mcpweight.Result{Name: "docs", Transport: "stdio", Measured: true}
 		}
@@ -198,7 +199,7 @@ func TestMCPRestartMarksAConnectedServer(t *testing.T) {
 	if _, err := runMCP(t, cmds, verbMCPRestart, map[string]string{paramName: "docs"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.FindMCPServer("docs"); got.Status != state.MCPConnected || got.Cause != "" || got.Journal != "" {
+	if got, _ := store.FindMCPServer("docs"); got.Status != mcp.StatusConnected || got.Cause != "" || got.Journal != "" {
 		t.Fatalf("server = %+v, want connected with no failure left over", got)
 	}
 }
@@ -345,7 +346,7 @@ func TestMCPRemoveForgetsTheVaultEntries(t *testing.T) {
 	if len(store.SnapshotMCPServers()) != 0 {
 		t.Fatal("remove must drop the server from the registry")
 	}
-	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err == nil {
+	if _, err := mcpregistry.Resolve(context.Background(), mcp.Record{Name: "docs", EnvKeys: []string{"TOKEN"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err == nil {
 		t.Fatal("remove must leave no value of the server in the vault")
 	}
 }
@@ -364,10 +365,10 @@ func TestMCPRemoveErasesTheVaultEntriesOfAServerTheRegistryNoLongerHolds(t *test
 	if _, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"}); err != nil {
 		t.Fatalf("remove of a server the registry no longer holds, with its vault entry left: %v", err)
 	}
-	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err == nil {
+	if _, err := mcpregistry.Resolve(context.Background(), mcp.Record{Name: "docs", EnvKeys: []string{"TOKEN"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err == nil {
 		t.Fatal("remove must erase the vault entry of the server the registry no longer holds")
 	}
-	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "notes", EnvKeys: []string{"KEY"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err != nil {
+	if _, err := mcpregistry.Resolve(context.Background(), mcp.Record{Name: "notes", EnvKeys: []string{"KEY"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err != nil {
 		t.Fatalf("remove of docs must keep the vault entry of notes: %v", err)
 	}
 }
@@ -398,7 +399,7 @@ func TestMCPRemoveRetriedAfterTheVaultFailedErasesTheEntries(t *testing.T) {
 	if _, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "docs"}); err != nil {
 		t.Fatalf("the retry of remove must succeed once it erases the entries: %v", err)
 	}
-	if _, err := mcpregistry.Resolve(context.Background(), state.MCPServer{Name: "docs", EnvKeys: []string{"TOKEN"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err == nil {
+	if _, err := mcpregistry.Resolve(context.Background(), mcp.Record{Name: "docs", EnvKeys: []string{"TOKEN"}}, mcpregistry.NewKeeper(vault.DefaultDir())); err == nil {
 		t.Fatal("the retry must leave no vault entry of the server")
 	}
 }
@@ -409,7 +410,7 @@ func TestMCPRemoveOfAnUnknownServerIsRefusedWhenNeitherTheRegistryNorTheVaultHol
 		t.Fatal(err)
 	}
 	_, err := runMCP(t, cmds, verbMCPRemove, map[string]string{paramName: "ghost"})
-	if !errors.Is(err, state.ErrUnknownMCPServer) {
+	if !errors.Is(err, mcp.ErrUnknownServer) {
 		t.Fatalf("remove of a name the registry and the vault do not hold = %v, want an unknown server", err)
 	}
 }
@@ -429,7 +430,7 @@ func TestMCPDisableKeepsTheServerOutOfListedAsDisabled(t *testing.T) {
 	if !strings.Contains(list, "disabled") {
 		t.Fatalf("list = %q, want the server shown as disabled", list)
 	}
-	if got, _ := store.FindMCPServer("docs"); got.Status != state.MCPDisabled {
+	if got, _ := store.FindMCPServer("docs"); got.Status != mcp.StatusDisabled {
 		t.Fatalf("status = %q, want disabled", got.Status)
 	}
 	if _, err := runMCP(t, cmds, verbMCPRestart, map[string]string{paramName: "docs"}); err == nil {
@@ -438,7 +439,7 @@ func TestMCPDisableKeepsTheServerOutOfListedAsDisabled(t *testing.T) {
 	if _, err := runMCP(t, cmds, verbMCPEnable, map[string]string{paramName: "docs"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := store.FindMCPServer("docs"); got.Status != state.MCPPending {
+	if got, _ := store.FindMCPServer("docs"); got.Status != mcp.StatusPending {
 		t.Fatalf("status after enable = %q, want pending", got.Status)
 	}
 }

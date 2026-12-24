@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -68,7 +69,7 @@ func TestMCPListJSONCarriesEachServer(t *testing.T) {
 	if err != nil {
 		t.Fatalf("mcp list --json render: %v", err)
 	}
-	var got []state.MCPServer
+	var got []mcp.Record
 	if err := json.Unmarshal([]byte(text), &got); err != nil {
 		t.Fatalf("unmarshal %q: %v", text, err)
 	}

@@ -1,4 +1,4 @@
-package agent
+package redact
 
 import (
 	"encoding/json"
@@ -36,8 +36,8 @@ func (e *PayloadDecodeError) Error() string {
 	return "invalid JSON payload"
 }
 
-// RedactJSONError reduces a JSON decode error to a PayloadDecodeError that keeps only its category and offset.
-func RedactJSONError(err error) error {
+// JSONError reduces a JSON decode error to a PayloadDecodeError that keeps only its category and offset.
+func JSONError(err error) error {
 	if err == nil {
 		return nil
 	}

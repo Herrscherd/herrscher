@@ -11,6 +11,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -91,11 +92,11 @@ func TestAHeldOutcomeLeavesTheOtherServersOfTheRegistryAlone(t *testing.T) {
 		t.Fatalf("Save: %v", err)
 	}
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	local := state.MCPServer{Name: "local", Transport: "stdio", Command: "local-mcp", Status: state.MCPConnected}
-	if err := store.AddMCPServers([]state.MCPServer{oauthRecordAt(provider.URL + "/token"), local}); err != nil {
+	local := mcp.Record{Name: "local", Transport: "stdio", Command: "local-mcp", Status: mcp.StatusConnected}
+	if err := store.AddMCPServers([]mcp.Record{oauthRecordAt(provider.URL + "/token"), local}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
-	servers, err := Servers(t.Context(), store, NewKeeperWithClient(dir, providerClient(provider)), Scope{})
+	servers, err := NewCatalog(store, NewKeeperWithClient(dir, providerClient(provider))).Servers(t.Context(), Scope{})
 	if err != nil {
 		t.Fatalf("Servers = %v, want the local server kept", err)
 	}

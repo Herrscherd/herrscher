@@ -4,17 +4,17 @@ import (
 	"path/filepath"
 
 	"github.com/Herrscherd/herrscher/core/declaration"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
-func parseMCPImport(from string, raw []byte) ([]agent.MCPServer, error) {
+func parseMCPImport(from string, raw []byte) ([]mcp.Server, error) {
 	format, ok := declaration.MCPConfig(filepath.Ext(from))
 	if !ok {
-		return agent.ParseMCPServers(raw)
+		return mcp.ParseServers(raw)
 	}
 	document, err := format.Decode(raw)
 	if err != nil {
 		return nil, err
 	}
-	return agent.ParseMCPServers(document)
+	return mcp.ParseServers(document)
 }

@@ -10,7 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -67,11 +67,11 @@ func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpre
 	if err := os.RemoveAll(dir); err != nil {
 		return sessionMCPConfig{}, err
 	}
-	servers, err := mcpregistry.Servers(ctx, store, keeper, mcpregistry.Scope{Agent: sess.Agent, Parent: sess.Parent, Session: sess.Name})
+	servers, err := mcpregistry.NewCatalog(store, keeper).Servers(ctx, mcpregistry.Scope{Agent: sess.Agent, Parent: sess.Parent, Session: sess.Name})
 	if err != nil {
 		return sessionMCPConfig{}, err
 	}
-	body, err := agent.SessionMCPConfig(servers, agent.SelfBin())
+	body, err := agent.SessionMCPConfig(provisionedServers(servers), agent.SelfBin())
 	if err != nil || body == nil {
 		return sessionMCPConfig{}, err
 	}

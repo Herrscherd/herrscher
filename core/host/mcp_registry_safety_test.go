@@ -12,8 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/vault"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -185,7 +185,7 @@ func TestMCPJournalNeverKeepsAFragmentOfASecretAcrossTheCut(t *testing.T) {
 }
 
 func TestMCPWeighedMasksEachServerStderr(t *testing.T) {
-	servers := []agent.MCPServer{{Name: "docs", Command: "docs-bin", Env: map[string]string{"TOKEN": journalSecret}}}
+	servers := []mcp.Server{{Name: "docs", Command: "docs-bin", Env: map[string]string{"TOKEN": journalSecret}}}
 	results := mcpWeighed([]mcpweight.Result{{Name: "docs", Stderr: "boom " + journalSecret}}, servers)
 	if strings.Contains(results[0].Stderr, journalSecret) || !strings.Contains(results[0].Stderr, mcpRedacted) {
 		t.Fatalf("the weight of a server shows its secret: %q", results[0].Stderr)
@@ -299,7 +299,7 @@ func TestMCPJournalMasksASecretStraddlingTheStderrWindow(t *testing.T) {
 	if len(window) != mcpweight.StderrTailBytes {
 		t.Fatalf("the window holds %d bytes, want the %d of the cut", len(window), mcpweight.StderrTailBytes)
 	}
-	var stored state.MCPServer
+	var stored mcp.Record
 	recordProbe(&stored, mcpweight.Result{Stderr: window}, map[string]string{"TOKEN": journalSecret})
 	if want := "last " + mcpRedacted; stored.Journal != want {
 		t.Fatalf("the journal = %q, want %q", stored.Journal, want)

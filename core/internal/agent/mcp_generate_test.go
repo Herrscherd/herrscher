@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
@@ -59,68 +58,6 @@ func TestMaterializeRegeneratesAFileNoOneEdited(t *testing.T) {
 	}
 	if err := (Workspaces{}).Materialize(t.Context(), a, wt, testHerrscherBin); err != nil {
 		t.Fatalf("a second generation of untouched files must succeed: %v", err)
-	}
-}
-
-func TestValidMCPName(t *testing.T) {
-	cases := map[string]bool{
-		"docs":                        true,
-		"docs-2_b":                    true,
-		"9lives":                      true,
-		"":                            false,
-		"-docs":                       false,
-		"_docs":                       false,
-		"my.server":                   false,
-		"with space":                  false,
-		"slash/name":                  false,
-		"ünïcode":                     false,
-		"a" + strings.Repeat("b", 32): false,
-		"a" + strings.Repeat("b", 31): true,
-	}
-	for name, want := range cases {
-		if got := ValidMCPName(name); got != want {
-			t.Errorf("ValidMCPName(%q) = %v, want %v", name, got, want)
-		}
-	}
-}
-
-func TestCheckMCPEnvKeyRefusesEachBadName(t *testing.T) {
-	cases := []struct {
-		name   string
-		key    string
-		reason MCPEnvKeyReason
-	}{
-		{name: "empty", key: "", reason: MCPEnvKeyEmpty},
-		{name: "equal sign", key: "A=B", reason: MCPEnvKeyEquals},
-		{name: "NUL", key: "A\x00B", reason: MCPEnvKeyNUL},
-		{name: "line feed", key: "A\nB", reason: MCPEnvKeyNewline},
-		{name: "carriage return", key: "A\rB", reason: MCPEnvKeyNewline},
-		{name: "space the vault refuses", key: "A B", reason: MCPEnvKeyVault},
-		{name: "too long for a vault name", key: strings.Repeat("K", 60), reason: MCPEnvKeyVault},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			err := CheckMCPEnvKey("docs", tc.key)
-			keyErr, ok := errors.AsType[*InvalidMCPEnvKeyError](err)
-			if !ok || keyErr.Reason != tc.reason {
-				t.Fatalf("CheckMCPEnvKey = %v, want reason %q", err, tc.reason)
-			}
-		})
-	}
-	if err := CheckMCPEnvKey("docs", "API_TOKEN"); err != nil {
-		t.Fatalf("a plain name must pass: %v", err)
-	}
-}
-
-func TestParseMCPServersRefusesAnInvalidNameOrEnvKey(t *testing.T) {
-	if _, err := ParseMCPServers([]byte(`{"mcpServers":{"my.server":{"command":"x"}}}`)); !errors.Is(err, error(&InvalidMCPNameError{Name: "my.server"})) {
-		if _, ok := errors.AsType[*InvalidMCPNameError](err); !ok {
-			t.Fatalf("ParseMCPServers = %v, want InvalidMCPNameError", err)
-		}
-	}
-	_, err := ParseMCPServers([]byte(`{"mcpServers":{"docs":{"command":"x","env":{"A=B":"v"}}}}`))
-	if _, ok := errors.AsType[*InvalidMCPEnvKeyError](err); !ok {
-		t.Fatalf("ParseMCPServers = %v, want InvalidMCPEnvKeyError", err)
 	}
 }
 

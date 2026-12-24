@@ -15,7 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/gitenv"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 // DefaultTimeout bounds the whole exchange with one server, from its start to its last answer.
@@ -110,7 +110,7 @@ func fail(cause Cause, err error) error {
 }
 
 // Describe reports a server without starting it: a stdio server is listed as not started, any other transport as not stdio.
-func Describe(server agent.MCPServer) Result {
+func Describe(server mcp.Server) Result {
 	result := Result{Name: server.Name, Transport: server.Transport(), Cause: CauseNotStdio}
 	if server.Stdio() {
 		result.Cause = CauseNotStarted
@@ -119,7 +119,7 @@ func Describe(server agent.MCPServer) Result {
 }
 
 // Withheld describes a server the agent does not load, Cause saying why: it is disabled or the agent does not use it.
-func Withheld(server agent.MCPServer, cause Cause) Result {
+func Withheld(server mcp.Server, cause Cause) Result {
 	return Result{Name: server.Name, Transport: server.Transport(), Cause: cause}
 }
 
@@ -160,7 +160,7 @@ func (cfg settings) base() []string {
 }
 
 // Measure starts a stdio server in a scratch directory, lists its tools across every page and reports their count and size. Any other transport is reported as not measured, and a failure is reported with its cause, never dropped.
-func Measure(ctx context.Context, server agent.MCPServer, timeout time.Duration, opts ...Option) Result {
+func Measure(ctx context.Context, server mcp.Server, timeout time.Duration, opts ...Option) Result {
 	if !server.Stdio() {
 		return Describe(server)
 	}
@@ -193,12 +193,12 @@ func NewMeasurer(opts ...Option) *Measurer {
 }
 
 // Probe measures one server under the measurer's slots and options, as MeasureAll does.
-func (m *Measurer) Probe(ctx context.Context, server agent.MCPServer) Result {
+func (m *Measurer) Probe(ctx context.Context, server mcp.Server) Result {
 	return m.measureInTurn(ctx, server)
 }
 
 // MeasureAll measures the servers within one budget, each stdio server only once it holds one of the measurer's slots, and the results keep the order of the servers given. A server the budget or the caller cuts short while it waits for a slot is reported with its cause, and every server gets a Result.
-func (m *Measurer) MeasureAll(ctx context.Context, servers []agent.MCPServer, budget time.Duration) []Result {
+func (m *Measurer) MeasureAll(ctx context.Context, servers []mcp.Server, budget time.Duration) []Result {
 	budgetCtx, cancel := context.WithTimeoutCause(ctx, budget, errBudgetExceeded)
 	defer cancel()
 	results := make([]Result, len(servers))
@@ -212,7 +212,7 @@ func (m *Measurer) MeasureAll(ctx context.Context, servers []agent.MCPServer, bu
 	return results
 }
 
-func (m *Measurer) measureInTurn(ctx context.Context, server agent.MCPServer) Result {
+func (m *Measurer) measureInTurn(ctx context.Context, server mcp.Server) Result {
 	if !server.Stdio() {
 		return Describe(server)
 	}
@@ -270,7 +270,7 @@ type outcome struct {
 	stop   error
 }
 
-func serve(ctx context.Context, server agent.MCPServer, timeout time.Duration, cfg settings) outcome {
+func serve(ctx context.Context, server mcp.Server, timeout time.Duration, cfg settings) outcome {
 	dir, err := os.MkdirTemp("", scratchPattern)
 	if err != nil {
 		return outcome{err: fail(CauseStart, err)}

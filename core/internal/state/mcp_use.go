@@ -3,6 +3,8 @@ package state
 import (
 	"fmt"
 	"slices"
+
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 )
 
 const maxMCPParentDepth = 64
@@ -84,7 +86,7 @@ func withName(names []string, name string) []string {
 }
 
 func (s *State) registeredLocked(name string) bool {
-	return slices.ContainsFunc(s.MCPServers, func(server MCPServer) bool { return server.Name == name })
+	return slices.ContainsFunc(s.MCPServers, func(server mcp.Record) bool { return server.Name == name })
 }
 
 // SetMCPAgentUse adds server to the set of agent agentName, or removes it.
@@ -92,7 +94,7 @@ func (s *State) SetMCPAgentUse(agentName, server string, use bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.registeredLocked(server) {
-		return fmt.Errorf("%w: %q", ErrUnknownMCPServer, server)
+		return fmt.Errorf("%w: %q", mcp.ErrUnknownServer, server)
 	}
 	previous := s.snapshotMCPUse()
 	if s.MCPAgentUse == nil {
@@ -119,7 +121,7 @@ func (s *State) SetMCPDefaultUse(server string, use bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.registeredLocked(server) {
-		return fmt.Errorf("%w: %q", ErrUnknownMCPServer, server)
+		return fmt.Errorf("%w: %q", mcp.ErrUnknownServer, server)
 	}
 	previous := s.snapshotMCPUse()
 	if use {
@@ -139,7 +141,7 @@ func (s *State) SetSessionMCPCut(session, server string, cut bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.registeredLocked(server) {
-		return fmt.Errorf("%w: %q", ErrUnknownMCPServer, server)
+		return fmt.Errorf("%w: %q", mcp.ErrUnknownServer, server)
 	}
 	idx, found := s.sessionIndexLocked(session)
 	if !found {
@@ -189,18 +191,11 @@ func (s *State) MCPUseSnapshot() (map[string][]string, []string) {
 	return cloneAgentUse(s.MCPAgentUse), slices.Clone(s.MCPDefaultUse)
 }
 
-// MCPListing is the registry with the sets that decide its use, read together.
-type MCPListing struct {
-	Servers  []MCPServer
-	AgentUse map[string][]string
-	Defaults []string
-}
-
 // MCPListingSnapshot returns the registry sorted by name with the agents' sets and the default set, all read under one lock so a listing never mixes two states.
-func (s *State) MCPListingSnapshot() MCPListing {
+func (s *State) MCPListingSnapshot() mcp.Listing {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return MCPListing{
+	return mcp.Listing{
 		Servers:  s.sortedMCPServersLocked(),
 		AgentUse: cloneAgentUse(s.MCPAgentUse),
 		Defaults: slices.Clone(s.MCPDefaultUse),

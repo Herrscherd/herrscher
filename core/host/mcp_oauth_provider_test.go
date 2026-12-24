@@ -13,9 +13,9 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -96,17 +96,17 @@ func oauthProviderServing(t *testing.T, accepted string) (*httptest.Server, *ato
 	return server, tokenCalls
 }
 
-func oauthServerAt(provider *httptest.Server) state.MCPServer {
+func oauthServerAt(provider *httptest.Server) mcp.Record {
 	return oauthServerOn(provider.URL)
 }
 
-func oauthServerOn(base string) state.MCPServer {
-	return state.MCPServer{
+func oauthServerOn(base string) mcp.Record {
+	return mcp.Record{
 		Name:      oauthTestServer,
 		Transport: "http",
 		URL:       base + "/mcp",
-		Status:    state.MCPConnected,
-		OAuth: &state.MCPOAuth{
+		Status:    mcp.StatusConnected,
+		OAuth: &mcp.OAuth{
 			AuthURL:  base + "/authorize",
 			TokenURL: base + "/token",
 			ClientID: "client-1",
@@ -125,10 +125,10 @@ func restartAgainstProvider(t *testing.T, client *http.Client, probed *[]string)
 	}
 	path := filepath.Join(t.TempDir(), "state.json")
 	store := state.NewState(path)
-	if err := store.AddMCPServers([]state.MCPServer{oauthServerOn(oauthBubbleBase)}); err != nil {
+	if err := store.AddMCPServers([]mcp.Record{oauthServerOn(oauthBubbleBase)}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
-	probe := func(_ context.Context, server agent.MCPServer) mcpweight.Result {
+	probe := func(_ context.Context, server mcp.Server) mcpweight.Result {
 		if probed != nil {
 			*probed = append(*probed, server.Headers["Authorization"])
 		}
@@ -170,7 +170,7 @@ func TestRestartRenewsARefusedTokenOnceAndProbesWithTheRenewedOne(t *testing.T) 
 		if got := tokenCalls.Load(); got != 1 {
 			t.Fatalf("%d token renewals, want one", got)
 		}
-		if record, _ := store.FindMCPServer(oauthTestServer); record.Status != state.MCPConnected {
+		if record, _ := store.FindMCPServer(oauthTestServer); record.Status != mcp.StatusConnected {
 			t.Fatalf("status after the accepted restart = %q, want connected", record.Status)
 		}
 	})

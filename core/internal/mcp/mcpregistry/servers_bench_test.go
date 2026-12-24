@@ -11,6 +11,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -29,7 +30,7 @@ func BenchmarkServersOAuthProbes(b *testing.B) {
 	keyring.MockInitWithError(errors.New("no secret service in this benchmark"))
 	dir := b.TempDir()
 	store := state.NewState(filepath.Join(b.TempDir(), "state.json"))
-	var records []state.MCPServer
+	var records []mcp.Record
 	for i := range benchServers {
 		name := fmt.Sprintf("s%d", i)
 		record := oauthRecord(name)
@@ -51,7 +52,7 @@ func BenchmarkServersOAuthProbes(b *testing.B) {
 	keeper := NewKeeperWithClient(dir, providerClient(provider))
 	b.ResetTimer()
 	for range b.N {
-		servers, err := Servers(b.Context(), store, keeper, Scope{})
+		servers, err := NewCatalog(store, keeper).Servers(b.Context(), Scope{})
 		if err != nil {
 			b.Fatal(err)
 		}

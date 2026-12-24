@@ -14,7 +14,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -56,7 +56,7 @@ func probeRegistry(t *testing.T, provider *probeProvider) (*state.State, *Keeper
 	keyring.MockInitWithError(errors.New("no secret service in this test"))
 	dir := t.TempDir()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	var records []state.MCPServer
+	var records []mcp.Record
 	for i := range probedServers {
 		name := fmt.Sprintf("s%d", i)
 		record := oauthRecord(name)
@@ -78,15 +78,15 @@ func probeRegistry(t *testing.T, provider *probeProvider) (*state.State, *Keeper
 	return store, NewKeeperWithClient(dir, providerClient(provider.server))
 }
 
-func serversWithin(t *testing.T, store *state.State, keeper *Keeper) []agent.MCPServer {
+func serversWithin(t *testing.T, store *state.State, keeper *Keeper) []mcp.Server {
 	t.Helper()
 	type result struct {
-		servers []agent.MCPServer
+		servers []mcp.Server
 		err     error
 	}
 	done := make(chan result, 1)
 	go func() {
-		servers, err := Servers(t.Context(), store, keeper, Scope{})
+		servers, err := NewCatalog(store, keeper).Servers(t.Context(), Scope{})
 		done <- result{servers, err}
 	}()
 	select {
@@ -110,12 +110,12 @@ func TestServersProbesFourServersAtOnceAndNoFifth(t *testing.T) {
 	t.Cleanup(closeRelease)
 
 	type result struct {
-		servers []agent.MCPServer
+		servers []mcp.Server
 		err     error
 	}
 	done := make(chan result, 1)
 	go func() {
-		servers, err := Servers(t.Context(), store, keeper, Scope{})
+		servers, err := NewCatalog(store, keeper).Servers(t.Context(), Scope{})
 		done <- result{servers, err}
 	}()
 	for range 4 {

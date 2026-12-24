@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -130,7 +131,7 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "cedar"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddMCPServers([]state.MCPServer{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Args: []string{"serve", "--project", "{{WORKTREE}}"}, Status: state.MCPPending}}); err != nil {
+	if err := st.AddMCPServers([]mcp.Record{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Args: []string{"serve", "--project", "{{WORKTREE}}"}, Status: mcp.StatusPending}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetMCPAgentUse("roblox", "neublox", true); err != nil {
@@ -141,15 +142,15 @@ func TestSessionCreateWithAgentMaterializes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	mcp, err := os.ReadFile(filepath.Join(worktreeDir, backendfixture.WorkspaceFile))
+	provisioned, err := os.ReadFile(filepath.Join(worktreeDir, backendfixture.WorkspaceFile))
 	if err != nil {
 		t.Fatalf("read .mcp.json: %v", err)
 	}
-	if !strings.Contains(string(mcp), worktreeDir) || strings.Contains(string(mcp), "{{WORKTREE}}") {
-		t.Fatalf(".mcp.json not substituted:\n%s", mcp)
+	if !strings.Contains(string(provisioned), worktreeDir) || strings.Contains(string(provisioned), "{{WORKTREE}}") {
+		t.Fatalf(".mcp.json not substituted:\n%s", provisioned)
 	}
-	if !strings.Contains(string(mcp), `"neublox"`) {
-		t.Fatalf(".mcp.json missing neublox:\n%s", mcp)
+	if !strings.Contains(string(provisioned), `"neublox"`) {
+		t.Fatalf(".mcp.json missing neublox:\n%s", provisioned)
 	}
 
 	settings, err := os.ReadFile(filepath.Join(worktreeDir, backendfixture.WorkspaceFile))

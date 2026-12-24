@@ -12,17 +12,17 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 )
 
 func TestMCPWeightNamesDisabledAndUnusedServersWithTheirOwnCause(t *testing.T) {
 	const command = "/nonexistent/herrscher-mcp-cmd-test"
 	store := weightRegistry(
 		t,
-		state.MCPServer{Name: "used", Transport: transportStdio, Command: command, Status: state.MCPPending},
-		state.MCPServer{Name: "idle", Transport: transportStdio, Command: command, Status: state.MCPPending},
-		state.MCPServer{Name: "off", Transport: transportStdio, Command: command, Status: state.MCPDisabled},
+		mcp.Record{Name: "used", Transport: transportStdio, Command: command, Status: mcp.StatusPending},
+		mcp.Record{Name: "idle", Transport: transportStdio, Command: command, Status: mcp.StatusPending},
+		mcp.Record{Name: "off", Transport: transportStdio, Command: command, Status: mcp.StatusDisabled},
 	)
 	useFor(t, store, "withheld", "used", "off")
 	agents := singleAgent{name: "withheld", home: t.TempDir()}
@@ -86,8 +86,8 @@ func TestMCPImportOfATrackedFileIsATypedNotice(t *testing.T) {
 func TestMCPListEntriesExposeTheDefaultUseOfEachServer(t *testing.T) {
 	store := weightRegistry(
 		t,
-		state.MCPServer{Name: "shared", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: state.MCPPending},
-		state.MCPServer{Name: "private", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: state.MCPPending},
+		mcp.Record{Name: "shared", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: mcp.StatusPending},
+		mcp.Record{Name: "private", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: mcp.StatusPending},
 	)
 	if err := store.SetMCPDefaultUse("shared", true); err != nil {
 		t.Fatal(err)

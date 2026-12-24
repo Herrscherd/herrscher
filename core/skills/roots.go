@@ -23,11 +23,16 @@ func Roots(cwd string, extra []string) []string {
 // Installed returns the skills installed under the user's home directory, the
 // ones a backend loads outside any repository.
 func Installed() []Skill {
+	return Discover(InstalledRoots())
+}
+
+// InstalledRoots returns the directories under the user's home where skills are installed.
+func InstalledRoots() []string {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil
 	}
-	return Discover(under(home, declaration.SkillsDirs()))
+	return under(home, declaration.SkillsDirs())
 }
 
 func under(base string, dirs []string) []string {

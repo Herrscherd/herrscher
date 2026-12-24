@@ -26,6 +26,8 @@ const (
 	skillVerbEdit     = "edit"
 	skillVerbRevert   = "revert"
 	skillVerbShare    = "share"
+	skillVerbImport   = "import"
+	skillVerbPromote  = "promote"
 )
 
 type skillLibraryVerbs struct {
@@ -56,6 +58,14 @@ func skillLibraryCommands(messages *clitext.Messages, lang languageSource, store
 			ValueParam(skillParamNote, clitext.CmdParamSkillNote, false),
 		contracts.Leaf(name(skillVerbShare), contracts.EffectWrite, verbs.share).Role(contracts.RoleMember).Access(skillResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
 			ValueParam(skillParamOwner, clitext.CmdParamSkillOwner, true),
+		contracts.Leaf(name(skillVerbImport), contracts.EffectWrite, verbs.importSkill).Role(contracts.RoleMember).Access(skillResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+			ValueParam(skillParamOwner, clitext.CmdParamSkillOwner, false).
+			ValueParam(skillParamNote, clitext.CmdParamSkillNote, false).
+			ValueParam(skillParamFrom, clitext.CmdParamSkillFrom, false),
+		contracts.Leaf(name(skillVerbPromote), contracts.EffectWrite, verbs.promote).Role(contracts.RoleMember).Access(skillResource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+			ValueParam(skillParamOwner, clitext.CmdParamSkillOwner, false).
+			ValueParam(skillParamNote, clitext.CmdParamSkillNote, false).
+			ValueParam(skillParamAs, clitext.CmdParamSkillAs, false),
 	}
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)

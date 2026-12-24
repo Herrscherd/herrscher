@@ -56,7 +56,7 @@ func projectSkills(log *slog.Logger, root string, nodes []contracts.Node) {
 	}
 	kept := make(map[string]bool, len(nodes))
 	for _, node := range nodes {
-		body, ok := renderSkill(node)
+		body, ok := RenderSkill(skillName(node), node)
 		if !ok {
 			continue
 		}
@@ -105,12 +105,16 @@ func pruneProjection(log *slog.Logger, root string, keep func(name string) bool)
 
 // IsProjectedSkill reports whether a learned skill is written to a session's projection: an active skill with a body and a name a folder can carry.
 func IsProjectedSkill(node contracts.Node) bool {
-	if node.Kind != contracts.KindSkill || !isLiveSkillState(node.Meta[contracts.MetaState]) {
-		return false
-	}
-	name := skillName(node)
-	return strings.TrimSpace(node.Body) != "" && name != "" && name != "." && name != ".." &&
-		!strings.ContainsRune(name, '\\') && !strings.ContainsFunc(name, unsafeInName)
+	return isProjectableBody(node) && UsableSkillName(skillName(node))
+}
+
+// UsableSkillName reports whether name can be the folder and the name of a skill on disk.
+func UsableSkillName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`) && !strings.ContainsFunc(name, unsafeInName)
+}
+
+func isProjectableBody(node contracts.Node) bool {
+	return node.Kind == contracts.KindSkill && isLiveSkillState(node.Meta[contracts.MetaState]) && strings.TrimSpace(node.Body) != ""
 }
 
 func isLiveSkillState(state string) bool {
@@ -121,13 +125,14 @@ func skillName(node contracts.Node) string {
 	return node.Key[strings.LastIndex(node.Key, "/")+1:]
 }
 
-func renderSkill(node contracts.Node) (string, bool) {
-	if !IsProjectedSkill(node) {
+// RenderSkill returns the SKILL.md of a learned skill published under name, the one rendering shared by the projection and the promotion to the library.
+func RenderSkill(name string, node contracts.Node) (string, bool) {
+	if !isProjectableBody(node) || !UsableSkillName(name) {
 		return "", false
 	}
 	var out strings.Builder
 	out.WriteString("---\nname: ")
-	out.WriteString(skillName(node))
+	out.WriteString(name)
 	out.WriteString("\ndescription: ")
 	out.WriteString(skills.NormalizeDescription(node.Title))
 	out.WriteString("\n---\n")

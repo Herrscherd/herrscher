@@ -300,8 +300,9 @@ Advisory, never blocking:
 ## Verbs of the library: rights, visibility and `--from`
 
 The library is reached through the `skill` family: `skill show`, `skill versions`,
-`skill create`, `skill edit`, `skill revert` and `skill share`. `skill list` also shows the
-library rows the caller may see, beside the skills agents wrote for themselves.
+`skill create`, `skill edit`, `skill revert`, `skill share`, `skill import` and `skill promote`.
+`skill list` also shows the library rows the caller may see, beside the skills agents wrote for
+themselves.
 
 Owners are a person, a project or an organisation. `--owner` takes `me` (the caller, the
 default on create), `project:<name>` or `org:<name>`. A skill owned by a person is visible to
@@ -317,8 +318,9 @@ library rows are always listed in full.
 Rights, checked under the library lock on the record as it is at the moment of the write:
 
 - Read (`show`, `versions`, `list`): the owner, any project reader, any organisation member.
-- Write (`create`, `edit`, `revert`): the owner, any project member with the write role, any
-  organisation admin.
+- Write (`create`, `edit`, `revert`, `import`, `promote`): the owner, any project member with the
+  write role, any organisation admin. `import` and `promote` create a new skill, so they need the
+  write right on the owner they name.
 - Share (`share`): the write right on the current owner and on the target owner. A share
   into an organisation needs an admin there; a share out of it needs the same admin right.
 - A plugin skill is read-only for everyone. A session never writes into the library.
@@ -336,6 +338,49 @@ reads the daemon's disk, so only the local principal may use it: a linked person
 `--from` is refused. The folder is opened as a root, and a symbolic link that leaves it is
 refused rather than copied. `--expect <n>` on `edit` refuses the write when the current
 version is not `n`. Without `--expect`, `edit` and `revert` both read the current version just before their write and are refused if another write lands in between, so a concurrent write is never overwritten silently. `revert` takes no `--expect`. `share` reads no version: it only checks the rights and the owner, at the moment of the write.
+
+## Importing and promoting: `skill import` and `skill promote`
+
+`skill import` brings a skill that already sits on the poste into the library, with the source
+`imported`. The poste roots are the user's installed skill folders and the `skills.roots` of the
+config. `--from <dossier>` adds one more folder, whose sub-folders are candidates. `import` is
+local-operator only: a linked person is refused, as with `--from` on `create`. Neither verb is
+open to a session.
+
+Without a name, `skill import` lists the candidates and writes nothing. Each row gives the name,
+the root and a state:
+
+- `absente de la bibliothèque`: no library skill has this name, so an import would create one.
+- `identique`: the folder matches the current version of the library skill.
+- `ancienne version`: the folder matches an older version of it.
+- `divergée`: the folder matches no version. It is never written over.
+- `nom déjà pris`: the library has a skill with this name that the caller cannot see, or whose
+  record is damaged. Nothing about its owner, versions or content is disclosed.
+- `illisible`, with the reason: a symbolic link, a special file, an oversize folder, a missing
+  `SKILL.md`, or content the checks refuse. The row stays listed and does not block the others.
+
+A skill delivered by a plugin is marked as such, found through the `.herrscher-shipped.json`
+manifest of its root. A plugin skill is read-only, but importing it copies it: the library copy is
+then the poste's own skill.
+
+With a name, `skill import <nom>` imports that folder through the same write as `create`, so the
+checks run and their findings are shown. A name found in several roots is refused as ambiguous,
+and `--from` chooses the folder. A name already taken is refused: an import never adds a version.
+The source folder is opened read-only and is never modified, moved or deleted, and the answer says
+so.
+
+`skill promote <clé>` copies a learned memory skill into the library, with the source `learned`.
+The memory key is read with the memory verbs' rule: a linked person may read it, and a key that
+cannot be read is reported as unknown. The skill is rendered as its `SKILL.md` by the same
+function as the projection of learned skills. The name is the last part of the key, or the value
+of `--as`. A skill is refused, with its reason, when it is not a skill, when it is archived or not
+active, when its body is empty, or when its name cannot be a folder. The memory is not modified.
+`--owner` and `--note` work as on `create`.
+
+A learned skill and its promoted version are both active. Until the library copies are projected
+into the sessions (a later step of the skill library), a learned skill of the same name shadows the
+library copy, because the learned roots come before the home roots and the first root of a name
+wins.
 
 ## Related
 

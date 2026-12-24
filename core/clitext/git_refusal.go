@@ -1,68 +1,58 @@
 package clitext
 
 import (
-	"errors"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 type gitRefusal struct {
-	refusal error
-	key     Key
-	params  Params
-	detail  error
+	key    Key
+	params Params
+	detail error
+}
+
+func gitRefusalAt(err error) (gitRefusal, bool) {
+	switch typed := any(err).(type) {
+	case gitenv.UploadPackRefusalError:
+		return gitRefusal{key: GitUploadPackRefused, params: Params{ParamKey: typed.Key}}, true
+	case gitenv.ConfigRefusalError:
+		return gitRefusal{key: GitConfigRefused, params: Params{ParamKey: typed.Key}}, true
+	case gitenv.RecursionRefusalError:
+		return gitRefusal{key: GitRecursionRefused, params: Params{ParamOption: typed.Option}}, true
+	case gitenv.CommandConfigRefusalError:
+		return gitRefusal{key: GitCommandConfigRefused, params: Params{ParamVerb: typed.Verb, ParamKey: typed.Key}}, true
+	case gitenv.ProgramOptionRefusalError:
+		return gitRefusal{key: GitProgramOptionRefused, params: Params{ParamOption: typed.Option}}, true
+	case gitenv.OriginRefusalError:
+		return gitRefusal{key: GitOriginRefused, params: Params{ParamOrigin: typed.Origin}}, true
+	case gitenv.UnknownGlobalOptionError:
+		return gitRefusal{key: GitGlobalOptionRefused, params: Params{ParamOption: typed.Option}}, true
+	case gitenv.GlobalRedirectRefusalError:
+		return gitRefusal{key: GitRedirectRefused, params: Params{ParamOption: typed.Option}}, true
+	case gitenv.UnknownVerbError:
+		return gitRefusal{key: GitVerbRefused, params: Params{ParamVerb: typed.Verb}}, true
+	case gitenv.EnvironmentConfigRefusalError:
+		return gitRefusal{key: GitEnvironmentRefused, params: Params{ParamKey: typed.Key}}, true
+	case gitenv.WorktreeRedirectError:
+		return gitRefusal{key: GitWorktreeRefused}, true
+	case gitenv.SettingsError:
+		return gitRefusal{key: GitSettingsUnreadable, detail: typed.Err}, true
+	}
+	return gitRefusal{}, false
 }
 
 func findGitRefusal(err error) (gitRefusal, bool) {
-	var uploadPack gitenv.UploadPackRefusalError
-	if errors.As(err, &uploadPack) {
-		return gitRefusal{refusal: uploadPack, key: GitUploadPackRefused, params: Params{ParamKey: uploadPack.Key}}, true
+	if err == nil {
+		return gitRefusal{}, false
 	}
-	var config gitenv.ConfigRefusalError
-	if errors.As(err, &config) {
-		return gitRefusal{refusal: config, key: GitConfigRefused, params: Params{ParamKey: config.Key}}, true
+	if refusal, found := gitRefusalAt(err); found {
+		return refusal, true
 	}
-	var recursion gitenv.RecursionRefusalError
-	if errors.As(err, &recursion) {
-		return gitRefusal{refusal: recursion, key: GitRecursionRefused, params: Params{ParamOption: recursion.Option}}, true
-	}
-	var commandConfig gitenv.CommandConfigRefusalError
-	if errors.As(err, &commandConfig) {
-		return gitRefusal{refusal: commandConfig, key: GitCommandConfigRefused, params: Params{ParamVerb: commandConfig.Verb, ParamKey: commandConfig.Key}}, true
-	}
-	var programOption gitenv.ProgramOptionRefusalError
-	if errors.As(err, &programOption) {
-		return gitRefusal{refusal: programOption, key: GitProgramOptionRefused, params: Params{ParamOption: programOption.Option}}, true
-	}
-	var origin gitenv.OriginRefusalError
-	if errors.As(err, &origin) {
-		return gitRefusal{refusal: origin, key: GitOriginRefused, params: Params{ParamOrigin: origin.Origin}}, true
-	}
-	var globalOption gitenv.UnknownGlobalOptionError
-	if errors.As(err, &globalOption) {
-		return gitRefusal{refusal: globalOption, key: GitGlobalOptionRefused, params: Params{ParamOption: globalOption.Option}}, true
-	}
-	var redirect gitenv.GlobalRedirectRefusalError
-	if errors.As(err, &redirect) {
-		return gitRefusal{refusal: redirect, key: GitRedirectRefused, params: Params{ParamOption: redirect.Option}}, true
-	}
-	var verb gitenv.UnknownVerbError
-	if errors.As(err, &verb) {
-		return gitRefusal{refusal: verb, key: GitVerbRefused, params: Params{ParamVerb: verb.Verb}}, true
-	}
-	var environment gitenv.EnvironmentConfigRefusalError
-	if errors.As(err, &environment) {
-		return gitRefusal{refusal: environment, key: GitEnvironmentRefused, params: Params{ParamKey: environment.Key}}, true
-	}
-	var worktree gitenv.WorktreeRedirectError
-	if errors.As(err, &worktree) {
-		return gitRefusal{refusal: worktree, key: GitWorktreeRefused}, true
-	}
-	var settings gitenv.SettingsError
-	if errors.As(err, &settings) {
-		return gitRefusal{refusal: settings, key: GitSettingsUnreadable, detail: settings.Err}, true
+	for _, branch := range branchesOf(err) {
+		if refusal, found := findGitRefusal(branch); found {
+			return refusal, true
+		}
 	}
 	return gitRefusal{}, false
 }
@@ -73,20 +63,16 @@ func IsGitRefusal(err error) bool {
 	return found
 }
 
-// GitRefusal returns the English and lang texts of the typed gitenv refusal in err, and false when it carries none or cannot be rendered.
-func (m *Messages) GitRefusal(lang i18n.Language, err error) (string, string, bool) {
-	found, ok := findGitRefusal(err)
-	if !ok {
-		return "", "", false
+func (m *Messages) gitRefusalText(lang i18n.Language, err error) (string, bool) {
+	refusal, found := gitRefusalAt(err)
+	if !found {
+		return "", false
 	}
-	local, textErr := m.Text(lang, found.key, found.params)
+	text, textErr := m.Text(lang, refusal.key, refusal.params)
 	if textErr != nil {
-		return "", "", false
+		return "", false
 	}
-	if found.detail != nil {
-		local += m.CauseDetail(lang, found.detail)
-	}
-	return found.refusal.Error(), local, true
+	return text + m.CauseDetail(lang, refusal.detail), true
 }
 
 // RefusalFailure reports whether err carries a typed gitenv refusal and returns its localized failure, wrapping err. A refusal whose text cannot be rendered returns that rendering error.

@@ -13,6 +13,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -43,7 +44,7 @@ type cmdRequest = protocol.CommandRequest
 
 type cmdResponse = protocol.CommandResponse
 
-func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string, argv []string) (string, bool, error) {
+func dispatchLiveCommand(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string, argv []string) (string, bool, error) {
 	if path == "" {
 		return "", false, nil
 	}
@@ -72,7 +73,7 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	}
 	var resp cmdResponse
 	if err := json.Unmarshal(line, &resp); err != nil {
-		return "", true, wrapHost(messages, err, msgCommandSocketDecode, nil)
+		return "", true, messages.CausedFailure(i18n.English, err, clitext.CommandSocketDecode, nil)
 	}
 	if resp.Protocol != protocol.Version {
 		return "", true, errProtocolMismatch
@@ -86,14 +87,14 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	return *resp.Ok, true, nil
 }
 
-func dialFailure(ctx context.Context, messages *hostMessages, err error, path string) (string, bool, error) {
+func dialFailure(ctx context.Context, messages *clitext.Messages, err error, path string) (string, bool, error) {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return "", true, ctxErr
 	}
 	if dialAbsent(err, path) {
-		return "", false, wrapHost(messages, errCommandSocketAbsent, msgCommandSocketAbsent, map[string]any{pathParam: path})
+		return "", false, messages.CausedFailure(i18n.English, errCommandSocketAbsent, clitext.CommandSocketAbsent, map[string]any{clitext.ParamVaultPath: path})
 	}
-	return "", true, wrapHost(messages, err, msgCommandSocketDial, map[string]any{pathParam: path, detailParam: err})
+	return "", true, messages.CausedFailure(i18n.English, err, clitext.CommandSocketDial, map[string]any{clitext.ParamVaultPath: path})
 }
 
 func commandFailure(resp cmdResponse) error {
@@ -125,7 +126,7 @@ func cancellationOr(ctx context.Context, err error) error {
 	return err
 }
 
-func openSocket(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string) (net.Listener, error) {
+func openSocket(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string) (net.Listener, error) {
 	if err := ensureSocketFree(ctx, messages, layout, path); err != nil {
 		return nil, err
 	}
@@ -136,9 +137,9 @@ var errSocketTaken = localized.NewSentinel(clitext.HostFaultSocketTaken, "anothe
 
 var errInstanceLocked = localized.NewSentinel(clitext.HostFaultInstanceLocked, "another daemon already holds the lock of this instance: stop it or pass --instance")
 
-func refuseTakenInstance(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, instID string) error {
+func refuseTakenInstance(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, instID string) error {
 	if path := answeringInstanceSocket(ctx, layout, instID); path != "" {
-		return wrapHost(messages, errSocketTaken, msgDaemonSocketTaken, map[string]any{pathParam: path})
+		return messages.CausedFailure(i18n.English, errSocketTaken, clitext.DaemonSocketTaken, map[string]any{clitext.ParamVaultPath: path})
 	}
 	return nil
 }
@@ -167,14 +168,14 @@ func dialWithin(ctx context.Context, path string) error {
 	return nil
 }
 
-func ensureSocketFree(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string) error {
+func ensureSocketFree(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string) error {
 	if socketAnswers(ctx, messages, layout, path) {
-		return wrapHost(messages, errSocketTaken, msgDaemonSocketTaken, map[string]any{pathParam: path})
+		return messages.CausedFailure(i18n.English, errSocketTaken, clitext.DaemonSocketTaken, map[string]any{clitext.ParamVaultPath: path})
 	}
 	return nil
 }
 
-func socketAnswers(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string) bool {
+func socketAnswers(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string) bool {
 	conn, err := dialCommandSocket(ctx, messages, layout, path)
 	if err != nil {
 		return false

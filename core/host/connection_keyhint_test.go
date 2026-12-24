@@ -35,7 +35,7 @@ func keyHintFixture(t *testing.T, owner string) tokenFixture {
 			t.Fatal(err)
 		}
 	}
-	live := fx.catalog.liveness(newHostMessages())
+	live := fx.catalog.liveness(clitext.NewMessages())
 	if err := fx.store.AddDeclaredConnection(keyHintConnection, backendfixture.Kind, owner, false, live); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func keyHintFixture(t *testing.T, owner string) tokenFixture {
 }
 
 func listKeyHintJSON(ctx context.Context, fx tokenFixture) (string, error) {
-	return listConnectionsRendered(ctx, newHostMessages(), clitext.NewMessages(), fx.store, fx.catalog, true)
+	return listConnectionsRendered(ctx, clitext.NewMessages(), fx.store, fx.catalog, true)
 }
 
 func TestConnectionListJSONCarriesAKeyHintNotTheKey(t *testing.T) {
@@ -177,7 +177,7 @@ func TestConnectionListTextDoesNotOpenTheVault(t *testing.T) {
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
-	family := connectionFamily{messages: newHostMessages(), store: fx.store, catalog: fx.catalog}
+	family := connectionFamily{messages: clitext.NewMessages(), store: fx.store, catalog: fx.catalog}
 	text, err := family.listRun(WithLocalOperator(t.Context()), contracts.Input{})
 	if err != nil {
 		t.Fatal(err)

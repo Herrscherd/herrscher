@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -45,7 +46,7 @@ func TestALeaseWhoseShareLevelDroppedBeforeItsGrantIsRefused(t *testing.T) {
 	upstream := contracts.UpstreamDeclaration{BaseURL: "https://upstream.example.test"}
 	decl := contracts.TokenDeclaration{Env: "TEST_TOKEN"}
 	gateway := contracts.GatewayEnv{BaseURLEnv: "TEST_BASE_URL"}
-	if _, _, err := relayedTokenEnv(newHostMessages(), req, held, decl, gateway, upstream, "token"); !errors.Is(err, errConnectionNotShared) {
+	if _, _, err := relayedTokenEnv(clitext.NewMessages(), req, held, decl, gateway, upstream, "token"); !errors.Is(err, errConnectionNotShared) {
 		t.Fatalf("token env err = %v, want errConnectionNotShared", err)
 	}
 	if left := proxy.RevokeConnection(shareTestConnection); left != 0 {

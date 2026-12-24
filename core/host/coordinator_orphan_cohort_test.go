@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -60,7 +61,7 @@ func newCohortWorld() *cohortWorld {
 		}
 		return true
 	}
-	world.coordinator = newCoordinator(newHostMessages(), growingCreator{sessions: world.sessions, wt: world.wt},
+	world.coordinator = newCoordinator(clitext.NewMessages(), growingCreator{sessions: world.sessions, wt: world.wt},
 		fakeAgents{known: map[string]bool{"scripter": true, "reviewer": true}}, world.wt, world.sessions, &fakeCloser{err: errCloseRefused}, seed)
 	return world
 }

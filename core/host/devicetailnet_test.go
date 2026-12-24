@@ -24,6 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const testTailnetName = "herrscher.tailnet.test"
@@ -141,12 +142,12 @@ func newTailnetRigAt(t *testing.T, client tailscale.Client, every time.Duration,
 	t.Helper()
 	fixture := newDeviceFixtureAt(t, clock)
 	ctx, cancel := context.WithCancel(t.Context())
-	server, err := loadDeviceServer(ctx, newHostMessages(), fixture.st, clock, tailnetTestAddresses().hosts())
+	server, err := loadDeviceServer(ctx, clitext.NewMessages(), fixture.st, clock, tailnetTestAddresses().hosts())
 	if err != nil {
 		cancel()
 		t.Fatal(err)
 	}
-	route, err := listenTailnet(ctx, newHostMessages(), server, tailnetTestAddresses(), 0, client)
+	route, err := listenTailnet(ctx, clitext.NewMessages(), server, tailnetTestAddresses(), 0, client)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -169,7 +170,7 @@ func pairOverTailnet(t *testing.T, rig deviceRig) (DeviceCredentials, devices.De
 func TestTheTailnetRouteIsOffByDefault(t *testing.T) {
 	var cfg config.Config
 	fixture := newDeviceFixture(t)
-	listeners, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, tailscale.Client{Socket: testSocketPath(t, "absent.sock")})
+	listeners, err := listenForDevices(t.Context(), clitext.NewMessages(), cfg, fixture.st, tailscale.Client{Socket: testSocketPath(t, "absent.sock")})
 	if err != nil || len(listeners) != 0 {
 		t.Fatalf("got %d listeners, %v; want none and no look at tailscaled", len(listeners), err)
 	}
@@ -179,7 +180,7 @@ func TestTheDaemonRefusesToStartWithoutTailscaled(t *testing.T) {
 	fixture := newDeviceFixture(t)
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
 	absent := tailscale.Client{Socket: testSocketPath(t, "absent.sock")}
-	_, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, absent)
+	_, err := listenForDevices(t.Context(), clitext.NewMessages(), cfg, fixture.st, absent)
 	if !errors.Is(err, tailscale.ErrUnavailable) {
 		t.Fatalf("got %v, want ErrUnavailable", err)
 	}
@@ -195,18 +196,18 @@ func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
 	go holdConnectionsSilently(listener)
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
 	started := time.Now()
-	_, err = resolveDeviceRoutes(t.Context(), newHostMessages(), cfg, tailscale.Client{Socket: socket}, 50*time.Millisecond)
+	_, err = resolveDeviceRoutes(t.Context(), clitext.NewMessages(), cfg, tailscale.Client{Socket: socket}, 50*time.Millisecond)
 	if !errors.Is(err, tailscale.ErrTimeout) || errors.Is(err, tailscale.ErrUnavailable) {
 		t.Fatalf("lookup on a silent tailscaled = %v, want ErrTimeout and not ErrUnavailable", err)
 	}
-	if wrapped, ok := errors.AsType[*hostWrapError](err); !ok || string(wrapped.Key()) != string(msgServeDeviceTailscale) {
+	if wrapped, ok := errors.AsType[*localized.Error](err); !ok || string(wrapped.Key()) != string(clitext.ServeDeviceTailscale) {
 		t.Fatalf("lookup on a silent tailscaled = %v, want the serve.device_tailscale remedy", err)
 	}
 	if waited := time.Since(started); waited > 5*time.Second {
 		t.Fatalf("lookup on a silent tailscaled took %v, want the deadline to cut it", waited)
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
+		text := LocalizeError(clitext.NewMessages(), lang, err).Error()
 		if !strings.Contains(text, "tailscale status") || !strings.Contains(text, "deviceTailscale") {
 			t.Errorf("%s text for a silent tailscaled = %q, want the timeout remedy", lang, text)
 		}
@@ -217,9 +218,9 @@ func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
 }
 
 func TestTheStartupTimeoutTextNamesTheStartupDeadline(t *testing.T) {
-	err := wrapHost(newHostMessages(), &tailscale.TimeoutError{After: tailnetStartupTimeout, Err: tailscale.ErrTimeout}, msgServeDeviceTailscale, nil)
+	err := clitext.NewMessages().CausedFailure(i18n.English, &tailscale.TimeoutError{After: tailnetStartupTimeout, Err: tailscale.ErrTimeout}, clitext.ServeDeviceTailscale, nil)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
+		text := LocalizeError(clitext.NewMessages(), lang, err).Error()
 		if deadline := clitext.FormatDuration(lang, tailnetStartupTimeout); !strings.Contains(text, deadline) {
 			t.Errorf("%s startup timeout text = %q, want the startup deadline %q", lang, text, deadline)
 		}
@@ -257,7 +258,7 @@ func TestTheDaemonRefusesToStartWithoutATailnetAddress(t *testing.T) {
 	fake.setStatus(`{"Self":{"DNSName":"herrscher.tailnet.test.","TailscaleIPs":[]}}`)
 	fixture := newDeviceFixture(t)
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
-	_, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, fake.client(t))
+	_, err := listenForDevices(t.Context(), clitext.NewMessages(), cfg, fixture.st, fake.client(t))
 	if !errors.Is(err, tailscale.ErrNoAddress) {
 		t.Fatalf("got %v, want ErrNoAddress", err)
 	}
@@ -554,7 +555,7 @@ func listenOnAFreeTailnetPort(ctx context.Context, t *testing.T, store *state.St
 	for range attempts {
 		port := freeLocalPort(ctx, t)
 		cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: port}}
-		listeners, err := listenForDevices(ctx, newHostMessages(), cfg, store, client)
+		listeners, err := listenForDevices(ctx, clitext.NewMessages(), cfg, store, client)
 		if err == nil {
 			return listeners, port
 		}
@@ -611,7 +612,7 @@ func TestARenewalFromAnotherTailnetNodeIsRefusedAndChangesNothing(t *testing.T) 
 	}
 }
 
-func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, client tailscale.Client) ([]*deviceListener, error) {
+func listenForDevices(ctx context.Context, messages *clitext.Messages, cfg config.Config, store *state.State, client tailscale.Client) ([]*deviceListener, error) {
 	routes, err := resolveDeviceRoutes(ctx, messages, cfg, client, tailnetStartupTimeout)
 	if err != nil {
 		return nil, err

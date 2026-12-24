@@ -524,6 +524,10 @@ func (c lineError) Error() string {
 	return escapeLine(c.err.Error())
 }
 
+func (c lineError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return escapeLine(errorText(messages, lang, c.err))
+}
+
 func (c lineError) Unwrap() error {
 	return c.err
 }

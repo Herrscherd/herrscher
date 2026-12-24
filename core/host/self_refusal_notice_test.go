@@ -81,7 +81,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 				t.Helper()
 				return settleByOperator(t, approvals, sessions, "utilise make clean")
 			},
-			want: "l'opérateur a refusé : utilise make clean",
+			want: "session send a été refusé par l'opérateur : utilise make clean",
 		},
 	}
 }
@@ -90,7 +90,7 @@ func TestTheRefusedNoticeNamesOnlyTheVerbAndItsCause(t *testing.T) {
 	for _, tc := range refusedNoticeCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			approvals := frenchApprovalTable()
-			sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 			notice := selfToolsRefusedNotice(approvals, tc.cause(t, approvals, sessions), refusedVerb)
 			assertRefusedNotice(t, notice, tc.want)
 		})
@@ -99,7 +99,7 @@ func TestTheRefusedNoticeNamesOnlyTheVerbAndItsCause(t *testing.T) {
 
 func TestTheAgentStillGetsTheFullReasonWithItsSubject(t *testing.T) {
 	approvals := frenchApprovalTable()
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	subject := "sudo " + refusedSecret
 	pol := approval.Policy{{Decision: approval.Deny, Tool: "Bash", Pattern: "sudo*"}}
 	decision, cause := decideApproval(context.Background(), approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: subject}, pol, approval.ModeAsk, time.Minute, 0)
@@ -120,10 +120,10 @@ func assertRefusedNotice(t *testing.T, notice contracts.Notice, want string) {
 	if len(notice.Args) != 2 {
 		t.Fatalf("notice carries %d arguments, want the verb and the cause only", len(notice.Args))
 	}
-	if got := noticeArg(t, notice, subjectParam); got != refusedVerb {
+	if got := noticeArg(t, notice, clitext.ParamSubject); got != refusedVerb {
 		t.Fatalf("subject %q, want %q", got, refusedVerb)
 	}
-	if got := noticeArg(t, notice, detailParam); got != want {
+	if got := noticeArg(t, notice, clitext.ParamDetail); got != want {
 		t.Fatalf("detail %q, want %q", got, want)
 	}
 	for _, arg := range notice.Args {

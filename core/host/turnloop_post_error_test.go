@@ -64,10 +64,10 @@ func operatorThrough(table *sessionTable) *noticeSlot {
 
 func noticeVerbs(ledger *operatorPostLedger) *connectorVerbs {
 	return &connectorVerbs{
-		family:   noticeRunFamily,
-		messages: clitext.NewMessages(),
-		lang:     func() i18n.Language { return i18n.English },
-		ledger:   ledger,
+		family: noticeRunFamily,
+		hosts:  clitext.NewMessages(),
+		lang:   func() i18n.Language { return i18n.English },
+		ledger: ledger,
 	}
 }
 

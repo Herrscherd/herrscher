@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const secondTestForgeKind = "testforge2"
@@ -28,14 +29,14 @@ func TestTwoForgesRefuseTheIssueWebhookInsteadOfPickingOne(t *testing.T) {
 	registerTwoTestForges(t)
 	t.Setenv("HERRSCHER_"+envWebhookAddr, "127.0.0.1:0")
 	t.Setenv(envWebhookSecret, "two-forges-secret-0123456789")
-	cfg, err := issueWebhookSettings(newHostMessages())
+	cfg, err := issueWebhookSettings(clitext.NewMessages())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !cfg.Enabled() {
 		t.Fatal("issue webhook config not enabled: the test would pass without reaching the declaration check")
 	}
-	err = startIssueWebhook(context.Background(), newHostMessages(), cfg, nil, func(error) {}, &issueIntake{}, discardLogger())
+	err = startIssueWebhook(context.Background(), clitext.NewMessages(), cfg, nil, func(error) {}, &issueIntake{}, discardLogger())
 	if !errors.Is(err, errWebhookUndeclared) {
 		t.Fatalf("startIssueWebhook with two forges = %v, want errWebhookUndeclared: no forge is chosen by order", err)
 	}

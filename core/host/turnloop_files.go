@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/outbox"
@@ -62,7 +64,7 @@ func (d *sessionDriver) noticeNames(names []string) string {
 	labelled := make([]string, 0, len(names))
 	for _, name := range names {
 		if name == "" {
-			name = d.hostText(msgOutboundUnnamed, nil)
+			name = d.hostText(clitext.OutboundUnnamed, nil)
 		}
 		labelled = append(labelled, name)
 	}
@@ -79,7 +81,6 @@ func fileNames(files []contracts.OutboundFile) []string {
 
 const (
 	fileSendTimeout   = 2 * time.Minute
-	namesParam        = "Names"
 	filesPerSendBatch = 10
 	bytesPerSendBatch = 9 << 20
 	unmeasuredBytes   = bytesPerSendBatch + 1
@@ -100,7 +101,7 @@ func (d *sessionDriver) noticeUnsentFiles(ctx context.Context, index int, gatewa
 	if d.quiet.active() {
 		return
 	}
-	notice := d.hostText(msgOutboundFailed, map[string]any{namesParam: d.noticeNames(fileNames(files))})
+	notice := d.hostText(clitext.OutboundFailed, map[string]any{clitext.ParamNames: d.noticeNames(fileNames(files))})
 	d.emitToGateway(ctx, index, gateway, d.stamp(contracts.Event{T: eventwire.EventStatus, Text: notice}))
 }
 

@@ -491,7 +491,7 @@ func newAuthorityFor(t *testing.T, now time.Time) *devices.Authority {
 func listenBeside(t *testing.T, rig deviceRig, clock func() time.Time) string {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
-	server, err := loadDeviceServer(ctx, newHostMessages(), rig.st, clock, []string{"127.0.0.1"})
+	server, err := loadDeviceServer(ctx, clitext.NewMessages(), rig.st, clock, []string{"127.0.0.1"})
 	if err != nil {
 		cancel()
 		t.Fatal(err)

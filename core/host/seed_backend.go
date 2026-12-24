@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
@@ -44,7 +45,7 @@ type BackendRequest struct {
 	leases    *leaseMemo
 }
 
-func (req BackendRequest) remoteResolver(messages *hostMessages) (remoteBackendResolver, error) {
+func (req BackendRequest) remoteResolver(messages *clitext.Messages) (remoteBackendResolver, error) {
 	if req.resolver != nil {
 		return req.resolver, nil
 	}
@@ -59,8 +60,8 @@ type remoteBackendResolver interface {
 // wins when configured; otherwise the matching registered plugin is built
 // with the invocation, kind, working directory, and, if a ModelID is
 // supplied, the environment variables its route requires.
-func BuildBackendFor(ctx context.Context, owner *Messages, req BackendRequest) (contracts.Backend, error) {
-	return buildBackendFor(ctx, owner.owner, req)
+func BuildBackendFor(ctx context.Context, owner *clitext.Messages, req BackendRequest) (contracts.Backend, error) {
+	return buildBackendFor(ctx, owner, req)
 }
 
 func (req BackendRequest) backendPlugins() []contracts.Plugin {
@@ -70,7 +71,7 @@ func (req BackendRequest) backendPlugins() []contracts.Plugin {
 	return contracts.Default.Backends()
 }
 
-func buildBackendFor(ctx context.Context, messages *hostMessages, req BackendRequest) (contracts.Backend, error) {
+func buildBackendFor(ctx context.Context, messages *clitext.Messages, req BackendRequest) (contracts.Backend, error) {
 	backend, release, err := buildBackend(ctx, messages, req)
 	if err != nil {
 		return nil, err
@@ -85,7 +86,7 @@ func (req BackendRequest) withLeaseMemo() BackendRequest {
 	return req
 }
 
-func buildBackend(ctx context.Context, messages *hostMessages, req BackendRequest) (contracts.Backend, func(), error) {
+func buildBackend(ctx context.Context, messages *clitext.Messages, req BackendRequest) (contracts.Backend, func(), error) {
 	req = req.withLeaseMemo()
 	plugins := req.backendPlugins()
 	if req.ModelID == "" && ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly {
@@ -181,7 +182,7 @@ func chooseVendor(requested, cmd, modelID string, plugins []contracts.Plugin, mo
 	return vendor, entry, nil
 }
 
-func routeFor(messages *hostMessages, modelID string, entry CatalogEntry, keys *keyproxy.Proxy, owner relayOwner) (modelRoute, error) {
+func routeFor(messages *clitext.Messages, modelID string, entry CatalogEntry, keys *keyproxy.Proxy, owner relayOwner) (modelRoute, error) {
 	if modelID == "" {
 		return modelRoute{}, nil
 	}
@@ -192,7 +193,7 @@ func routeFor(messages *hostMessages, modelID string, entry CatalogEntry, keys *
 	return modelRoute{env: env, arg: entry.Arg, grant: release}, nil
 }
 
-func (req BackendRequest) remoteRefusal(messages *hostMessages, route modelRoute) error {
+func (req BackendRequest) remoteRefusal(messages *clitext.Messages, route modelRoute) error {
 	if len(route.env) > 0 {
 		return &gatewayEnvUnsupportedError{messages: messages, Model: req.ModelID}
 	}
@@ -200,11 +201,11 @@ func (req BackendRequest) remoteRefusal(messages *hostMessages, route modelRoute
 }
 
 // RemoteAccountRefusal refuses an account on a remote backend, which resolves accounts in its own store.
-func (req BackendRequest) RemoteAccountRefusal(owner *Messages) error {
-	return req.remoteAccountRefusal(owner.owner)
+func (req BackendRequest) RemoteAccountRefusal(owner *clitext.Messages) error {
+	return req.remoteAccountRefusal(owner)
 }
 
-func (req BackendRequest) remoteAccountRefusal(messages *hostMessages) error {
+func (req BackendRequest) remoteAccountRefusal(messages *clitext.Messages) error {
 	if req.Account != "" {
 		return &remoteAccountError{messages: messages, Account: req.Account}
 	}
@@ -249,7 +250,7 @@ func setIfPresent(settings map[string]string, key, value string) {
 	}
 }
 
-func newSeedBackendWithToken(ctx context.Context, messages *hostMessages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, shares *shareLedger) (contracts.Backend, error) {
+func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, shares *shareLedger) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{
 		Vendor:       sess.Vendor,

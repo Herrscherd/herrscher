@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -25,7 +26,7 @@ func (d *clientDispatcher) Dispatch(_ context.Context, argv []string) (string, e
 func TestDispatchLiveCommandRoundTrips(t *testing.T) {
 	layout := testRuntime(t)
 	path := CommandSocketPathIn(layout, fmt.Sprintf("client-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
-	ln, err := listenCommandSocket(t.Context(), newHostMessages(), layout, path)
+	ln, err := listenCommandSocket(t.Context(), clitext.NewMessages(), layout, path)
 	if err != nil {
 		t.Fatalf("listenCommandSocket: %v", err)
 	}
@@ -45,7 +46,7 @@ func TestDispatchLiveCommandRoundTrips(t *testing.T) {
 	}()
 
 	argv := []string{"session", "seed", "--name", "orchestrator", "--task", "read only"}
-	out, handled, err := dispatchLiveCommand(context.Background(), newHostMessages(), isolatedRuntimeDir(t), path, argv)
+	out, handled, err := dispatchLiveCommand(context.Background(), clitext.NewMessages(), isolatedRuntimeDir(t), path, argv)
 	if err != nil {
 		t.Fatalf("dispatchLiveCommand: %v", err)
 	}
@@ -66,7 +67,7 @@ func TestDispatchLiveCommandRoundTrips(t *testing.T) {
 func TestDispatchLiveCommandUnavailableFallsBack(t *testing.T) {
 	layout := testRuntime(t)
 	path := CommandSocketPathIn(layout, fmt.Sprintf("missing-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
-	out, handled, err := dispatchLiveCommand(context.Background(), newHostMessages(), layout, path, []string{"session", "seed"})
+	out, handled, err := dispatchLiveCommand(context.Background(), clitext.NewMessages(), layout, path, []string{"session", "seed"})
 	if !errors.Is(err, errCommandSocketAbsent) {
 		t.Fatalf("unavailable command socket error = %v, want errCommandSocketAbsent", err)
 	}

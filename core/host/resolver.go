@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/nats-io/nats.go"
 	"google.golang.org/grpc/credentials"
 
@@ -32,7 +34,7 @@ const (
 // (in-proc factory) or remote (gRPC proxy) per category. With a nil/empty
 // remote set every category resolves local; today's behaviour.
 type Resolver struct {
-	messages *hostMessages
+	messages *clitext.Messages
 
 	remote  map[contracts.Category]bool
 	NatsURL string
@@ -58,17 +60,17 @@ type Resolver struct {
 
 // NewResolver builds a Resolver for the categories in remote, reaching them over NATS at natsURL.
 // Its remote dials are plaintext and only reach loopback; production code uses NewResolverWithTLS.
-func NewResolver(owner *Messages, remote map[contracts.Category]bool, natsURL string) *Resolver {
-	return newResolver(owner.owner, remote, natsURL)
+func NewResolver(owner *clitext.Messages, remote map[contracts.Category]bool, natsURL string) *Resolver {
+	return newResolver(owner, remote, natsURL)
 }
 
 // NewResolverWithTLS builds a Resolver like NewResolver, with the mTLS settings of tlsCfg applied to every remote
 // dial. An empty tlsCfg keeps plaintext loopback; a partial one fails with *transport.TLSHalfConfiguredError.
-func NewResolverWithTLS(owner *Messages, remote map[contracts.Category]bool, natsURL string, tlsCfg transport.TLSConfig) (*Resolver, error) {
-	return newResolverWithTLS(owner.owner, remote, natsURL, tlsCfg)
+func NewResolverWithTLS(owner *clitext.Messages, remote map[contracts.Category]bool, natsURL string, tlsCfg transport.TLSConfig) (*Resolver, error) {
+	return newResolverWithTLS(owner, remote, natsURL, tlsCfg)
 }
 
-func newResolverWithTLS(messages *hostMessages, remote map[contracts.Category]bool, natsURL string, tlsCfg transport.TLSConfig) (*Resolver, error) {
+func newResolverWithTLS(messages *clitext.Messages, remote map[contracts.Category]bool, natsURL string, tlsCfg transport.TLSConfig) (*Resolver, error) {
 	resolver := newResolver(messages, remote, natsURL)
 	if !tlsCfg.Enabled() {
 		return resolver, nil
@@ -81,7 +83,7 @@ func newResolverWithTLS(messages *hostMessages, remote map[contracts.Category]bo
 	return resolver, nil
 }
 
-func newResolver(messages *hostMessages, remote map[contracts.Category]bool, natsURL string) *Resolver {
+func newResolver(messages *clitext.Messages, remote map[contracts.Category]bool, natsURL string) *Resolver {
 	resolver := &Resolver{
 		messages:       messages,
 		remote:         remote,
@@ -233,7 +235,7 @@ func (r *Resolver) Backend(ctx context.Context, plugins []contracts.Plugin, desi
 // the retry budget. It carries the category, attempts made, and elapsed time so
 // the caller can degrade cleanly; Unwrap exposes the last underlying error.
 type RemoteResolveError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Category contracts.Category
 	Attempts int
 	Elapsed  time.Duration
@@ -244,16 +246,16 @@ func (e *RemoteResolveError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *RemoteResolveError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgRemoteUnavailable, map[string]any{
-		"Category":  string(e.Category),
-		"Attempts":  e.Attempts,
-		"Elapsed":   e.Elapsed.String(),
-		detailParam: e.Err,
-	})
+// Phrase returns how the remote lookup failed, after how many attempts and how long, then its cause.
+func (e *RemoteResolveError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.RemoteUnavailable, map[string]any{
+		"Category": string(e.Category),
+		"Attempts": e.Attempts,
+		"Elapsed":  e.Elapsed.String(),
+	}) + messages.CauseDetail(lang, e.Err)
 }
 
 func (e *RemoteResolveError) Unwrap() error {

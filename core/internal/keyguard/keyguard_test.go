@@ -9,12 +9,23 @@ import (
 
 const fixturePkg = "github.com/Herrscherd/herrscher/core/internal/keyguard/testdata/fixture"
 
-func fixtureKeyTypes() []keyguard.KeyType {
-	return []keyguard.KeyType{{Package: fixturePkg, Name: "messageKey"}}
+const paramsPkg = "github.com/Herrscherd/herrscher/core/internal/keyguard/testdata/params"
+
+func fixtureSources(t *testing.T, dir string) *keyguard.Sources {
+	t.Helper()
+	sources, err := keyguard.Load(dir, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sources
 }
 
-func TestViolationsRefuseEachWayOfSpellingAKeyButNotDeclaredKeys(t *testing.T) {
-	found, err := keyguard.Violations("testdata/fixture", ".", fixtureKeyTypes(), nil)
+func fixtureKey() keyguard.KeyType {
+	return keyguard.KeyType{Package: fixturePkg, Name: "messageKey"}
+}
+
+func TestKeyViolationsRefuseEachWayOfSpellingAKeyButNotDeclaredKeys(t *testing.T) {
+	found, err := fixtureSources(t, "testdata/fixture").KeyViolations(fixtureKey(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,8 +43,8 @@ func TestViolationsRefuseEachWayOfSpellingAKeyButNotDeclaredKeys(t *testing.T) {
 	}
 }
 
-func TestViolationsAcceptARuntimeConversionInsideABoundaryOnly(t *testing.T) {
-	found, err := keyguard.Violations("testdata/fixture", ".", fixtureKeyTypes(), []string{fixturePkg + ".fromText"})
+func TestKeyViolationsAcceptARuntimeConversionInsideABoundaryOnly(t *testing.T) {
+	found, err := fixtureSources(t, "testdata/fixture").KeyViolations(fixtureKey(), []string{fixturePkg + ".fromText"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,16 +62,40 @@ func TestViolationsAcceptARuntimeConversionInsideABoundaryOnly(t *testing.T) {
 	}
 }
 
-func TestViolationsRefuseAMissingKeyType(t *testing.T) {
-	if _, err := keyguard.Violations("testdata/fixture", ".", []keyguard.KeyType{{Package: fixturePkg, Name: "absent"}}, nil); err == nil {
-		t.Fatal("Violations with an unknown key type = nil error, want one")
+func TestKeyViolationsRefuseAMissingKeyType(t *testing.T) {
+	if _, err := fixtureSources(t, "testdata/fixture").KeyViolations(keyguard.KeyType{Package: fixturePkg, Name: "absent"}, nil); err == nil {
+		t.Fatal("KeyViolations with an unknown key type = nil error, want one")
 	}
+}
+
+func TestParamViolationsRefuseEachMessageGivenOtherParameters(t *testing.T) {
+	key := keyguard.KeyType{Package: paramsPkg, Name: "messageKey"}
+	found, err := fixtureSources(t, "testdata/params").ParamViolations(key, []string{paramsPkg + ".denial"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wants := map[string]int{
+		"msgNamed declares the parameters [Name] and is given []":      3,
+		"msgPlain declares the parameters [] and is given [Name]":      1,
+		"msgNamed declares the parameters [Name] and is given [Other]": 1,
+		"bad.go": 5,
+	}
+	requireFindings(t, found, wants, 5)
+}
+
+func TestParamViolationsCheckALiteralThatNothingCompletes(t *testing.T) {
+	key := keyguard.KeyType{Package: paramsPkg, Name: "messageKey"}
+	found, err := fixtureSources(t, "testdata/params").ParamViolations(key, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireFindings(t, found, map[string]int{"good.go": 1}, 6)
 }
 
 func requireFindings(t *testing.T, found []string, wants map[string]int, total int) {
 	t.Helper()
 	if len(found) != total {
-		t.Fatalf("Violations = %d findings, want %d: %q", len(found), total, found)
+		t.Fatalf("%d findings, want %d: %q", len(found), total, found)
 	}
 	for fragment, want := range wants {
 		got := 0

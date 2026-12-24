@@ -42,7 +42,7 @@ func TestTelemetryRefusalNamesItsCause(t *testing.T) {
 			t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", tc.endpoint)
 			t.Setenv("OTEL_EXPORTER_OTLP_PROTOCOL", tc.protocol)
 			var logs bytes.Buffer
-			startTelemetry(context.Background(), newHostMessages(), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)), false)
+			startTelemetry(context.Background(), clitext.NewMessages(), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)), false)
 			if !strings.Contains(logs.String(), tc.want) {
 				t.Fatalf("log = %q, want the refusal %q", logs.String(), tc.want)
 			}
@@ -54,7 +54,7 @@ func TestTelemetryTurnedOffInConfigFileExportsNothing(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318")
 	cfg := loadConfigFile(t, `{"telemetry":{"enabled":false}}`)
 	var logs bytes.Buffer
-	telemetry, stop := startTelemetryForConfig(context.Background(), newHostMessages(), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)), cfg)
+	telemetry, stop := startTelemetryForConfig(context.Background(), clitext.NewMessages(), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)), cfg)
 	defer stop()
 	if telemetry.Enabled() {
 		t.Fatal("the exporter is on although the configuration turns telemetry off")
@@ -69,7 +69,7 @@ func TestTelemetryTurnedOffInConfigFileSkipsAnInvalidEndpoint(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "ftp://collector")
 	cfg := loadConfigFile(t, `{"telemetry":{"enabled":false}}`)
 	var logs bytes.Buffer
-	telemetry, stop := startTelemetryForConfig(context.Background(), newHostMessages(), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)), cfg)
+	telemetry, stop := startTelemetryForConfig(context.Background(), clitext.NewMessages(), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)), cfg)
 	defer stop()
 	if telemetry.Enabled() {
 		t.Fatal("the exporter is on although the configuration turns telemetry off")
@@ -94,7 +94,7 @@ func TestRunHubHonoursTheConfigFileTelemetrySwitch(t *testing.T) {
 	cancel()
 	var logs lockedBuffer
 
-	err := RunHub(ctx, clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Warnings: &logs})
+	err := RunHub(ctx, clitext.NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Warnings: &logs})
 
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("RunHub returned %v, want the cancellation of its run context", err)
@@ -111,7 +111,7 @@ func TestTelemetryWithoutConfigSwitchKeepsTheEnvironmentDecision(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318")
 	cfg := loadConfigFile(t, `{"telemetry":{}}`)
 	var logs bytes.Buffer
-	telemetry, stop := startTelemetryForConfig(context.Background(), newHostMessages(), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)), cfg)
+	telemetry, stop := startTelemetryForConfig(context.Background(), clitext.NewMessages(), i18n.English, slog.New(slog.NewTextHandler(&logs, nil)), cfg)
 	defer stop()
 	if !telemetry.Enabled() {
 		t.Fatalf("the exporter is off with a valid endpoint and no configuration switch, log = %q", logs.String())

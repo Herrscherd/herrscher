@@ -56,7 +56,7 @@ func (t orgUsageTally) rows() []orgUsageRow {
 	return rows
 }
 
-func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, source *usageSource, input contracts.Input) (contracts.Result, error) {
+func orgUsage(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, source *usageSource, input contracts.Input) (contracts.Result, error) {
 	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -89,7 +89,7 @@ func orgUsage(ctx context.Context, messages *hostMessages, cliMessages *clitext.
 	}
 	report := orgUsageOf(name, records, orgConnectionIDs(store, name), member, admin)
 	return cli.Rendered(report, func(*clitext.Messages, i18n.Language) (string, error) {
-		return orgUsageText(report, cliMessages, lang), nil
+		return orgUsageText(report, messages, lang), nil
 	}), nil
 }
 
@@ -122,8 +122,8 @@ func orgUsageOf(org string, records []usage.Record, owned map[string]bool, membe
 	return report
 }
 
-func orgUsageText(report orgUsageReport, cliMessages *clitext.Messages, lang i18n.Language) string {
-	reply := cliMessages.For(lang)
+func orgUsageText(report orgUsageReport, messages *clitext.Messages, lang i18n.Language) string {
+	reply := messages.For(lang)
 	lines := make([]string, 0, len(report.Connections)+len(report.Members))
 	for _, row := range report.Connections {
 		lines = append(lines, reply.Text(clitext.HostOrgUsageConnection, orgUsageParams(row, lang, clitext.ParamConnection, row.Key)))

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -12,7 +14,7 @@ import (
 )
 
 type gatewayEnvUnsupportedError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Model    string
 }
 
@@ -20,11 +22,11 @@ func (e *gatewayEnvUnsupportedError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *gatewayEnvUnsupportedError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgRemoteGatewayEnvUnsupported, map[string]any{modelParam: e.Model})
+func (e *gatewayEnvUnsupportedError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.RemoteGatewayEnvUnsupported, map[string]any{clitext.ParamModel: e.Model})
 }
 
 type hostNeedsSSHError struct {
@@ -82,14 +84,14 @@ func (e *hostNameRequiredError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(newHostMessages(), i18n.English)
+	return e.Phrase(clitext.NewMessages(), i18n.English)
 }
 
-func (e *hostNameRequiredError) render(messages *hostMessages, lang i18n.Language) string {
+func (e *hostNameRequiredError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	if e.Verb == "" {
-		return messages.text(lang, msgHostNameRequiredPlain, map[string]any{knownParam: e.Known})
+		return messages.For(lang).Text(clitext.HostNameRequiredPlain, map[string]any{clitext.ParamKnown: e.Known})
 	}
-	return messages.text(lang, msgHostNameRequired, map[string]any{"Verb": e.Verb, knownParam: e.Known})
+	return messages.For(lang).Text(clitext.HostNameRequired, map[string]any{"Verb": e.Verb, clitext.ParamKnown: e.Known})
 }
 
 type hostNotFoundError struct {
@@ -101,14 +103,14 @@ func (e *hostNotFoundError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(newHostMessages(), i18n.English)
+	return e.Phrase(clitext.NewMessages(), i18n.English)
 }
 
-func (e *hostNotFoundError) render(messages *hostMessages, lang i18n.Language) string {
+func (e *hostNotFoundError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	if e.Known == "" {
-		return messages.text(lang, msgHostNotFoundNone, map[string]any{nameParam: e.Name})
+		return messages.For(lang).Text(clitext.HostNotFoundNone, map[string]any{clitext.ParamName: e.Name})
 	}
-	return messages.text(lang, msgHostNotFound, map[string]any{nameParam: e.Name, knownParam: e.Known})
+	return messages.For(lang).Text(clitext.HostNotFound, map[string]any{clitext.ParamName: e.Name, clitext.ParamKnown: e.Known})
 }
 
 type hostCarriesError struct {
@@ -120,15 +122,15 @@ func (e *hostCarriesError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(newHostMessages(), i18n.English)
+	return e.Phrase(clitext.NewMessages(), i18n.English)
 }
 
-func (e *hostCarriesError) render(messages *hostMessages, lang i18n.Language) string {
+func (e *hostCarriesError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	commands := make([]string, 0, len(e.Sessions))
 	for _, session := range e.Sessions {
 		commands = append(commands, "  herrscher session close --name "+session)
 	}
-	return messages.text(lang, msgHostCarries, map[string]any{nameParam: e.Name, "Commands": strings.Join(commands, "\n")})
+	return messages.For(lang).Text(clitext.HostCarries, map[string]any{clitext.ParamName: e.Name, "Commands": strings.Join(commands, "\n")})
 }
 
 type hostVersionMismatchError struct {
@@ -238,7 +240,7 @@ func (e *remoteHomeUnresolvedError) Error() string {
 }
 
 type unsafeTarMemberError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Member   string
 	Root     string
 	cause    error
@@ -255,11 +257,11 @@ func (e *unsafeTarMemberError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *unsafeTarMemberError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgRemoteUnsafeMember, map[string]any{memberParam: e.Member, "Root": e.Root})
+func (e *unsafeTarMemberError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.RemoteUnsafeMember, map[string]any{clitext.ParamMember: e.Member, "Root": e.Root})
 }
 
 type noRemoteBackendError struct {
@@ -271,26 +273,26 @@ func (e *noRemoteBackendError) Error() string {
 }
 
 type instanceIDMismatchError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Have     string
 	Want     string
 	Sessions int
 
-	sourceKey messageKey
-	remedyKey messageKey
+	sourceKey clitext.Key
+	remedyKey clitext.Key
 }
 
 func (e *instanceIDMismatchError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Language) string {
-	key := msgServeInstanceIDMismatch
+func (e *instanceIDMismatchError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	var key clitext.Key = clitext.ServeInstanceIDMismatch
 	if e.Sessions == 0 {
-		key = msgServeInstanceIDMismatchUnused
+		key = clitext.ServeInstanceIDMismatchUnused
 	}
 	sourceKey := e.sourceKey
 	if sourceKey == "" {
@@ -300,17 +302,17 @@ func (e *instanceIDMismatchError) render(messages *hostMessages, lang i18n.Langu
 	if remedyKey == "" {
 		remedyKey = idRequest{}.remedyKey()
 	}
-	remedy := messages.text(lang, remedyKey, map[string]any{"Have": e.Have})
-	return messages.text(lang, key, map[string]any{"Have": e.Have, "Want": e.Want, sourceParam: messages.text(lang, sourceKey, nil), "Remedy": remedy})
+	remedy := messages.For(lang).Text(remedyKey, map[string]any{"Have": e.Have})
+	return messages.For(lang).Text(key, map[string]any{"Have": e.Have, "Want": e.Want, clitext.ParamSource: messages.For(lang).Text(sourceKey, nil), "Remedy": remedy})
 }
 
 type requestedInstanceInvalidError struct {
-	messages  *hostMessages
+	messages  *clitext.Messages
 	invalid   *instanceid.InvalidIDError
-	sourceKey messageKey
+	sourceKey clitext.Key
 }
 
-func requestedIDError(messages *hostMessages, ids idRequest, err error) error {
+func requestedIDError(messages *clitext.Messages, ids idRequest, err error) error {
 	invalid, ok := errors.AsType[*instanceid.InvalidIDError](err)
 	if !ok {
 		return err
@@ -322,23 +324,23 @@ func (e *requestedInstanceInvalidError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
 func (e *requestedInstanceInvalidError) Unwrap() error {
 	return e.invalid
 }
 
-func (e *requestedInstanceInvalidError) render(messages *hostMessages, lang i18n.Language) string {
-	source := messages.text(lang, e.sourceKey, nil)
+func (e *requestedInstanceInvalidError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	source := messages.For(lang).Text(e.sourceKey, nil)
 	if e.invalid.Owner {
-		return messages.text(lang, msgServeInstanceIDInvalidOwner, map[string]any{"Value": e.invalid.Value, "Derived": e.invalid.Derived, sourceParam: source})
+		return messages.For(lang).Text(clitext.ServeInstanceIDInvalidOwner, map[string]any{"Value": e.invalid.Value, "Derived": e.invalid.Derived, clitext.ParamSource: source})
 	}
-	return messages.text(lang, msgServeInstanceIDInvalid, map[string]any{"Value": e.invalid.Value, sourceParam: source})
+	return messages.For(lang).Text(clitext.ServeInstanceIDInvalid, map[string]any{"Value": e.invalid.Value, clitext.ParamSource: source})
 }
 
 type remoteAccountError struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	Account  string
 }
 
@@ -346,9 +348,9 @@ func (e *remoteAccountError) Error() string {
 	if e == nil {
 		return nilErrorText
 	}
-	return e.render(e.messages, i18n.English)
+	return e.Phrase(e.messages, i18n.English)
 }
 
-func (e *remoteAccountError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgRemoteAccountUnsupported, map[string]any{"Account": e.Account})
+func (e *remoteAccountError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.For(lang).Text(clitext.RemoteAccountUnsupported, map[string]any{"Account": e.Account})
 }

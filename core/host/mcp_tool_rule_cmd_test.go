@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -90,7 +91,7 @@ func TestMCPToolRulesReachSessionsWithoutAgent(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "plain", ChannelID: "c1", Approvals: "strict"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	pol, _ := sessionPolicy(newHostMessages(), testLanguage(), io.Discard, store, nil, "plain")
+	pol, _ := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, store, nil, "plain")
 	if d, _ := pol.Decide(approval.Request{Tool: "mcp__docs__write_file"}); d != approval.Deny {
 		t.Fatalf("decision = %v, want deny for a session without agent", d)
 	}

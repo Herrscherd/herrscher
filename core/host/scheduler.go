@@ -7,6 +7,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
@@ -202,14 +205,14 @@ func findSchedule(schedules []schedule.Schedule, name string) (schedule.Schedule
 	return schedule.Schedule{}, false
 }
 
-func schedulerSettings(messages *hostMessages) (func() time.Time, time.Duration, error) {
+func schedulerSettings(messages *clitext.Messages) (func() time.Time, time.Duration, error) {
 	clock, err := schedulerClock()
 	if err != nil {
-		return nil, 0, wrapHost(messages, err, msgServeSchedulerClock, nil)
+		return nil, 0, messages.CausedFailure(i18n.English, err, clitext.ServeSchedulerClock, nil)
 	}
 	tick, err := schedulerInterval()
 	if err != nil {
-		return nil, 0, wrapHost(messages, err, msgServeSchedulerTick, nil)
+		return nil, 0, messages.CausedFailure(i18n.English, err, clitext.ServeSchedulerTick, nil)
 	}
 	return clock, tick, nil
 }

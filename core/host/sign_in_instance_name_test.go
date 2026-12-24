@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
 
@@ -11,7 +12,7 @@ func TestHostsDifferingOnlyInADotOrADashGetDistinctInstanceNames(t *testing.T) {
 	fake := connectorstest.New(t, "forge")
 	fake.UseOAuth(contracts.OAuthEndpoint{AuthURL: "https://forge.example.org/login", TokenURL: "https://forge.example.org/token", ClientID: "app"})
 	fake.UseSignInPages(contracts.ConnectorPages{}, "forge.example.org")
-	sign, err := NewSignInConnections("", fake.Connector())
+	sign, err := NewSignInConnections(clitext.NewMessages(), "", fake.Connector())
 	if err != nil {
 		t.Fatal(err)
 	}

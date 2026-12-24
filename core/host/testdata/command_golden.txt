@@ -3904,28 +3904,28 @@ partial	wrapped-partial	"golden output"
 partial	no-output	""
 partial	plain	""
 partial	nil	""
-refusal	other-person	access.refusal.other_person	en	herrscher: this session belongs to someone else: ask the operator for access	err=-
-refusal	other-person	access.refusal.other_person	fr	herrscher : cette session appartient à quelqu'un d'autre : demandez l'accès à l'opérateur	err=-
-refusal	needs-role	access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
-refusal	needs-role	access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
-refusal	generic	access.refusal.generic	en	herrscher: this identity has no access to this session: ask the operator	err=-
-refusal	generic	access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
-refusal	reasoned	access.refusal.generic	en	herrscher: this identity has no access to this session: ask the operator	err=-
-refusal	reasoned	access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
-refusal	cli.host.fault.identity_unlinked	access.refusal.identity_unlinked	en	herrscher: this chat account is not linked to any herrscher person: ask the operator to link it	err=-
-refusal	cli.host.fault.identity_unlinked	access.refusal.identity_unlinked	fr	herrscher : ce compte de chat n'est lié à aucune personne herrscher : demandez à l'opérateur de le lier	err=-
-refusal	cli.host.fault.scoped_answer_role	access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
-refusal	cli.host.fault.scoped_answer_role	access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
-refusal	cli.host.fault.device_needs_roles	access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
-refusal	cli.host.fault.device_needs_roles	access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
-refusal	cli.host.fault.person_operator	access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
-refusal	cli.host.fault.person_operator	access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
-refusal	cli.host.fault.connection_operator	access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
-refusal	cli.host.fault.connection_operator	access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
-refusal	cli.host.fault.human_answer_role	access.refusal.generic	en	herrscher: this identity has no access to this session: ask the operator	err=-
-refusal	cli.host.fault.human_answer_role	access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
-refusal	cli.host.fault.role_needs_local	access.refusal.generic	en	herrscher: this identity has no access to this session: ask the operator	err=-
-refusal	cli.host.fault.role_needs_local	access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
+refusal	other-person	cli.access.refusal.other_person	en	herrscher: this session belongs to someone else: ask the operator for access	err=-
+refusal	other-person	cli.access.refusal.other_person	fr	herrscher : cette session appartient à quelqu'un d'autre : demandez l'accès à l'opérateur	err=-
+refusal	needs-role	cli.access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
+refusal	needs-role	cli.access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
+refusal	generic	cli.access.refusal.generic	en	herrscher: this identity has no access to this session: ask the operator	err=-
+refusal	generic	cli.access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
+refusal	reasoned	cli.access.refusal.generic	en	herrscher: this identity has no access to this session: ask the operator	err=-
+refusal	reasoned	cli.access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
+refusal	cli.host.fault.identity_unlinked	cli.access.refusal.identity_unlinked	en	herrscher: this chat account is not linked to any herrscher person: ask the operator to link it	err=-
+refusal	cli.host.fault.identity_unlinked	cli.access.refusal.identity_unlinked	fr	herrscher : ce compte de chat n'est lié à aucune personne herrscher : demandez à l'opérateur de le lier	err=-
+refusal	cli.host.fault.scoped_answer_role	cli.access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
+refusal	cli.host.fault.scoped_answer_role	cli.access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
+refusal	cli.host.fault.device_needs_roles	cli.access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
+refusal	cli.host.fault.device_needs_roles	cli.access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
+refusal	cli.host.fault.person_operator	cli.access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
+refusal	cli.host.fault.person_operator	cli.access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
+refusal	cli.host.fault.connection_operator	cli.access.refusal.needs_role	en	herrscher: this identity's role does not allow this action: ask the operator for a higher role	err=-
+refusal	cli.host.fault.connection_operator	cli.access.refusal.needs_role	fr	herrscher : le rôle de cette identité ne permet pas cette action : demandez à l'opérateur un rôle plus élevé	err=-
+refusal	cli.host.fault.human_answer_role	cli.access.refusal.generic	en	herrscher: this identity has no access to this session: ask the operator	err=-
+refusal	cli.host.fault.human_answer_role	cli.access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
+refusal	cli.host.fault.role_needs_local	cli.access.refusal.generic	en	herrscher: this identity has no access to this session: ask the operator	err=-
+refusal	cli.host.fault.role_needs_local	cli.access.refusal.generic	fr	herrscher : cette identité n'a pas accès à cette session : demandez à l'opérateur	err=-
 help	en	  account add: add an account of a vendor and log it in
 help	en	  account default: make an account the default one of its vendor
 help	en	  account list: list the accounts of each vendor, their login state and the default one

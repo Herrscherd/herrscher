@@ -11,8 +11,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -116,19 +118,18 @@ type approvalTable struct {
 	ledger        approvalLedger
 	notifications notificationSettings
 	warn          io.Writer
-	messages      *hostMessages
+	messages      *clitext.Messages
 	lang          languageSource
 	reg           *cli.Registry
 }
 
-func newApprovalTable(warn io.Writer, reg *cli.Registry) *approvalTable {
-	messages := newHostMessages()
+func newApprovalTable(messages *clitext.Messages, lang languageSource, warn io.Writer, reg *cli.Registry) *approvalTable {
 	return &approvalTable{
 		m:        make(map[string]*pendingApproval),
-		judge:    registryRiskJudge(messages.cliMessages),
+		judge:    registryRiskJudge(messages),
 		warn:     warningWriter(warn),
 		messages: messages,
-		lang:     fixedLanguageSource(i18n.English),
+		lang:     lang,
 		reg:      reg,
 	}
 }
@@ -153,23 +154,14 @@ func (t *approvalTable) countGrant(answer approvalAnswer) {
 		return
 	}
 	if err := t.ledger.RecordApproval(time.Now()); err != nil {
-		warnTo(t.messages, t.warn, t.lang(), msgApprovalLedgerFailed, map[string]any{"Error": err.Error()})
+		warnTo(t.messages, t.warn, t.lang(), clitext.ApprovalLedgerFailed, map[string]any{"Error": err.Error()})
 	}
 }
 
-func (t *approvalTable) withMessages(messages *hostMessages, lang languageSource) *approvalTable {
-	t.messages = messages
-	t.lang = lang
-	return t
-}
-
-func (t *approvalTable) text(key messageKey, params map[string]any) string {
-	return t.messages.text(t.lang(), key, params)
-}
-
 type denial struct {
-	key    messageKey
+	key    clitext.Key
 	params map[string]any
+	cause  error
 }
 
 func (d denial) refused() bool {
@@ -177,11 +169,11 @@ func (d denial) refused() bool {
 }
 
 func (t *approvalTable) denialText(cause denial, request string) string {
-	params := map[string]any{requestParam: request}
+	params := map[string]any{clitext.ParamRequest: request}
 	for name, value := range cause.params {
 		params[name] = value
 	}
-	return t.text(cause.key, params)
+	return t.messages.CausedText(t.lang(), cause.cause, cause.key, params)
 }
 
 func (t *approvalTable) warnf(format string, args ...any) {
@@ -193,18 +185,16 @@ func (t *approvalTable) rated(ctx context.Context, sessions *sessionTable, sessi
 		return risk.Decision()
 	}
 	if t.judge == nil {
-		warnTo(t.messages, t.warn, t.lang(), msgApprovalSmartNoModel, displayedRequestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), clitext.ApprovalSmartNoModel, displayedRequestParams(req))
 		return fallback
 	}
 	risk, err := t.judge(ctx, req)
 	if errors.Is(err, errNoRiskModel) {
-		warnTo(t.messages, t.warn, t.lang(), msgApprovalSmartNoModel, displayedRequestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), clitext.ApprovalSmartNoModel, displayedRequestParams(req))
 		return fallback
 	}
 	if err != nil {
-		params := displayedRequestParams(req)
-		params["Detail"] = err
-		warnTo(t.messages, t.warn, t.lang(), msgApprovalSmartRateFailed, params)
+		warnToCaused(t.messages, t.warn, t.lang(), err, clitext.ApprovalSmartRateFailed, displayedRequestParams(req))
 		return fallback
 	}
 	sessions.setVerdict(session, req, risk)
@@ -310,9 +300,9 @@ func (t *approvalTable) awaitVerdict(ctx context.Context, pending *pendingApprov
 			}
 			remind()
 		case <-expiry.C:
-			return approvalVerdict{closed: approvalExpired}, denial{key: msgApprovalTimeout, params: map[string]any{"Wait": humanWait(wait)}}
+			return approvalVerdict{closed: approvalExpired}, denial{key: clitext.ApprovalTimeout, params: map[string]any{"Wait": humanWait(wait)}}
 		case <-ctx.Done():
-			return approvalVerdict{closed: approvalEnded}, denial{key: msgApprovalEnded}
+			return approvalVerdict{closed: approvalEnded}, denial{key: clitext.ApprovalEnded}
 		}
 	}
 }
@@ -359,23 +349,23 @@ func closeApproval(approvals *approvalTable, pending *pendingApproval) (approval
 
 func modeDenial(mode approval.Mode) denial {
 	if mode == approval.ModePlan {
-		return denial{key: msgApprovalPlanMode}
+		return denial{key: clitext.ApprovalPlanMode}
 	}
-	return denial{key: msgApprovalPolicyDenied}
+	return denial{key: clitext.ApprovalPolicyDenied}
 }
 
 func operatorDenial(reason string) denial {
 	if reason == "" {
-		return denial{key: msgApprovalDenied}
+		return denial{key: clitext.ApprovalDenied}
 	}
-	return denial{key: msgApprovalOperatorRefused, params: map[string]any{detailParam: reason}}
+	return denial{key: clitext.ApprovalDenied, cause: localized.CauseError(reason)}
 }
 
 func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(), denial) {
 	approvals.mu.Lock()
 	defer approvals.mu.Unlock()
 	if len(approvals.m) >= maxPendingApprovals {
-		return nil, denial{key: msgApprovalFleetFull, params: map[string]any{"Limit": maxPendingApprovals}}
+		return nil, denial{key: clitext.ApprovalFleetFull, params: map[string]any{"Limit": maxPendingApprovals}}
 	}
 	mine := 0
 	for _, other := range approvals.m {
@@ -384,7 +374,7 @@ func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(
 		}
 	}
 	if mine >= maxPendingPerSession {
-		return nil, denial{key: msgApprovalSessionFull, params: map[string]any{"Session": pending.session, "Limit": maxPendingPerSession}}
+		return nil, denial{key: clitext.ApprovalSessionFull, params: map[string]any{"Session": pending.session, "Limit": maxPendingPerSession}}
 	}
 	approvals.m[pending.id] = pending
 	return func() {
@@ -395,7 +385,7 @@ func registerApproval(approvals *approvalTable, pending *pendingApproval) (func(
 }
 
 func (t *approvalTable) warnWaitTruncated(configured, bound time.Duration) {
-	warnTo(t.messages, t.warn, t.lang(), msgApproveWaitTruncated, map[string]any{waitParam: configured.String(), boundParam: bound.Round(time.Second).String()})
+	warnTo(t.messages, t.warn, t.lang(), clitext.ApproveWaitTruncated, map[string]any{clitext.ParamWait: configured.String(), clitext.ParamBound: bound.Round(time.Second).String()})
 }
 
 func (t *approvalTable) requestOf(approvalID string) (approval.Request, bool) {
@@ -440,7 +430,7 @@ func (t *approvalTable) remember(sessions *sessionTable, pending *pendingApprova
 		}
 		params := displayedRequestParams(pending.req)
 		params["Session"] = pending.session
-		warnTo(t.messages, t.warn, t.lang(), msgApprovalSessionNotRunning, params)
+		warnTo(t.messages, t.warn, t.lang(), clitext.ApprovalSessionNotRunning, params)
 	case scopeAlways:
 		t.addRule(pending.req)
 	case scopeOnce, scopeDeny:
@@ -449,20 +439,20 @@ func (t *approvalTable) remember(sessions *sessionTable, pending *pendingApprova
 
 func (t *approvalTable) addRule(req approval.Request) {
 	if hidesSubject(req) {
-		warnTo(t.messages, t.warn, t.lang(), msgApprovalSecretNotRuled, displayedRequestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), clitext.ApprovalSecretNotRuled, displayedRequestParams(req))
 		return
 	}
 	rule, ok := approval.RuleFor(req.Tool, req.Subject)
 	if !ok {
-		warnTo(t.messages, t.warn, t.lang(), msgApprovalNoExactSubject, displayedRequestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), clitext.ApprovalNoExactSubject, displayedRequestParams(req))
 		return
 	}
 	if t.rules == nil {
-		warnTo(t.messages, t.warn, t.lang(), msgApprovalNoRuleStore, displayedRequestParams(req))
+		warnTo(t.messages, t.warn, t.lang(), clitext.ApprovalNoRuleStore, displayedRequestParams(req))
 		return
 	}
 	if err := t.rules.AddApprovalRuleFrom(rule.String(), state.OriginAgreement); err != nil {
-		warnTo(t.messages, t.warn, t.lang(), msgApprovalRuleNotSaved, map[string]any{requestParam: displayedRequest(req), "Rule": rule.String(), "Detail": err})
+		warnToCaused(t.messages, t.warn, t.lang(), err, clitext.ApprovalRuleNotSaved, map[string]any{clitext.ParamRequest: displayedRequest(req), "Rule": rule.String()})
 	}
 }
 
@@ -607,11 +597,11 @@ func describeSubject(tool, subject string) string {
 }
 
 func requestParams(req approval.Request) map[string]any {
-	return map[string]any{requestParam: describeRequest(req)}
+	return map[string]any{clitext.ParamRequest: describeRequest(req)}
 }
 
 func displayedRequestParams(req approval.Request) map[string]any {
-	return map[string]any{requestParam: displayedRequest(req)}
+	return map[string]any{clitext.ParamRequest: displayedRequest(req)}
 }
 
 func clip(text string) string {

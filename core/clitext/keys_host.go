@@ -198,6 +198,11 @@ const (
 	HostFaultPersonIDInvalid        = "cli.host.fault.person_id_invalid"
 	HostFaultPersonIdentityBad      = "cli.host.fault.person_identity_invalid"
 	HostPersonLinked                = "cli.host.person.linked"
+	HostCarries                     = "cli.host.carries"
+	HostNameRequired                = "cli.host.name_required"
+	HostNameRequiredPlain           = "cli.host.name_required_plain"
+	HostNotFound                    = "cli.host.not_found"
+	HostNotFoundNone                = "cli.host.not_found_none"
 )
 
 func hostKeys() map[Key][]string {
@@ -394,5 +399,10 @@ func hostKeys() map[Key][]string {
 		HostErrReadSoul:                 nil,
 		HostErrAccountOfAgent:           {ParamAgent},
 		HostAgentListHeader:             nil,
+		HostCarries:                     {ParamCommands, ParamName},
+		HostNameRequired:                {ParamKnown, ParamVerb},
+		HostNameRequiredPlain:           {ParamKnown},
+		HostNotFound:                    {ParamKnown, ParamName},
+		HostNotFoundNone:                {ParamName},
 	}
 }

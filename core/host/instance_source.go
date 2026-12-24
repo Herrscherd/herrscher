@@ -1,5 +1,7 @@
 package host
 
+import "github.com/Herrscherd/herrscher/core/clitext"
+
 // IDSource names where a requested instance id or owner id came from, so a mismatch names the setting to change; the zero value means no setting gave one.
 type IDSource int
 
@@ -49,39 +51,39 @@ func (o Options) idRequest() idRequest {
 	return idRequest{instance: o.Instance, owner: o.Owner, instanceFlag: o.InstanceFlag}
 }
 
-func (r idRequest) remedyKey() messageKey {
+func (r idRequest) remedyKey() clitext.Key {
 	if r.instanceFlag {
-		return msgServeInstanceIDRemedyFlag
+		return clitext.ServeInstanceIDRemedyFlag
 	}
-	return msgServeInstanceIDRemedyEnv
+	return clitext.ServeInstanceIDRemedyEnv
 }
 
-func (r idRequest) requestKey() messageKey {
+func (r idRequest) requestKey() clitext.Key {
 	if r.instance.Value != "" {
 		return instanceSourceKey(r.instance.From)
 	}
 	return ownerSourceKey(r.owner.From)
 }
 
-func instanceSourceKey(from IDSource) messageKey {
+func instanceSourceKey(from IDSource) clitext.Key {
 	switch from {
 	case IDFromFlag:
-		return msgServeIDSourceInstanceFlag
+		return clitext.ServeIDSourceInstanceFlag
 	case IDFromEnv:
-		return msgServeIDSourceInstanceEnv
+		return clitext.ServeIDSourceInstanceEnv
 	case IDFromConfig:
-		return msgServeIDSourceInstanceConfig
+		return clitext.ServeIDSourceInstanceConfig
 	}
-	return msgServeIDSourceInstanceUnknown
+	return clitext.ServeIDSourceInstanceUnknown
 }
 
-func ownerSourceKey(from IDSource) messageKey {
+func ownerSourceKey(from IDSource) clitext.Key {
 	switch from {
 	case IDFromEnv:
-		return msgServeIDSourceOwnerEnv
+		return clitext.ServeIDSourceOwnerEnv
 	case IDFromConfig:
-		return msgServeIDSourceOwnerConfig
+		return clitext.ServeIDSourceOwnerConfig
 	case IDFromFlag:
 	}
-	return msgServeIDSourceOwnerUnknown
+	return clitext.ServeIDSourceOwnerUnknown
 }

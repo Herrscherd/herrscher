@@ -46,7 +46,7 @@ func signInModels(t *testing.T, cache discoveryCache) *ModelDiscovery {
 	t.Setenv(envModelsDiscover, "")
 	t.Setenv(EnvRoutePolicy, "")
 	t.Setenv("HOME", t.TempDir())
-	models := newModelDiscovery(newHostMessages(), filepath.Join(t.TempDir(), "state.json"))
+	models := newModelDiscovery(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
 	if err := saveDiscoveryCache(models.messages, models.cachePath(), cache); err != nil {
 		t.Fatal(err)
 	}
@@ -260,12 +260,12 @@ func TestSignedOutVendorsAreNamedWithTheirLoginCommand(t *testing.T) {
 	if got := sources.pendingLogins(plugins, contracts.PolicyGatewayOnly); len(got) != 0 {
 		t.Fatalf("logins under gateway-only = %+v, want none", got)
 	}
-	cliMessages := clitext.NewMessages()
+	messages := clitext.NewMessages()
 	want := "alpha        non connecté : lancez `alpha login`, puis `herrscher models refresh`"
-	if got := modelsListText(t, cliMessages, i18n.French, nil, logins); got != want {
+	if got := modelsListText(t, messages, i18n.French, nil, logins); got != want {
 		t.Fatalf("list = %q, want %q", got, want)
 	}
-	if got := modelsRefreshText(cliMessages, i18n.French, []discoveryOutcome{{Vendor: "alpha", Login: "alpha login", SignedOut: true, Err: contracts.ErrSignedOut}}); got != want {
+	if got := modelsRefreshText(messages, i18n.French, []discoveryOutcome{{Vendor: "alpha", Login: "alpha login", SignedOut: true, Err: contracts.ErrSignedOut}}); got != want {
 		t.Fatalf("refresh = %q, want %q", got, want)
 	}
 	_, err := LookupModel(plugins, contracts.PolicyAll, sources, "a-1")
@@ -274,7 +274,7 @@ func TestSignedOutVendorsAreNamedWithTheirLoginCommand(t *testing.T) {
 		t.Fatalf("err = %v, want unknownModelError", err)
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		if got := unknown.render(newHostMessages(), lang); !strings.Contains(got, "alpha (`alpha login`)") || strings.Contains(got, "beta") {
+		if got := unknown.Phrase(clitext.NewMessages(), lang); !strings.Contains(got, "alpha (`alpha login`)") || strings.Contains(got, "beta") {
 			t.Fatalf("%s error = %q, want alpha and its login", lang, got)
 		}
 	}

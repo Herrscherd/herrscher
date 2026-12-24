@@ -46,15 +46,15 @@ func terminalConnector(family string) (*contracts.Connector, bool) {
 	return nil, false
 }
 
-func runConnector(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, connector *contracts.Connector, args []string) error {
+func runConnector(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, connector *contracts.Connector, args []string) error {
 	inSession := os.Getenv(host.SessionCommandSocketVar) != ""
 	if len(args) > 0 && args[0] == connectorSubAdd && !inSession {
-		return runConnectorAdd(ctx, layout, messages, hostMessages, connector, args[1:])
+		return runConnectorAdd(ctx, layout, messages, connector, args[1:])
 	}
 	if !inSession {
 		args = absoluteLocalPaths(args, localParams(connector))
 	}
-	return runForwarded(ctx, layout, messages, hostMessages, connector.Family(), args)
+	return runForwarded(ctx, layout, messages, connector.Family(), args)
 }
 
 func localParams(connector *contracts.Connector) []string {
@@ -196,7 +196,7 @@ func (r *connectorAdd) instance() connectors.Instance {
 	return instance
 }
 
-func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, connector *contracts.Connector, args []string) error {
+func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, connector *contracts.Connector, args []string) error {
 	lang := clitext.ClientLanguage()
 	request, err := connectorAddFromArgs(messages, lang, connector, args)
 	if err != nil {
@@ -204,7 +204,7 @@ func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *c
 	}
 	service := host.ConnectorTerminalService(host.DefaultStatePath(), connector)
 	instance := request.instance()
-	err = host.ConnectorTerminalAdd(ctx, hostMessages, host.DefaultStatePath(), connector, request.name, func(commit host.ConnectorTerminalWrite) error {
+	err = host.ConnectorTerminalAdd(ctx, messages, host.DefaultStatePath(), connector, request.name, func(commit host.ConnectorTerminalWrite) error {
 		return connectInstance(ctx, messages, lang, service, request, instance, commit)
 	})
 	if err != nil {
@@ -218,7 +218,7 @@ func runConnectorAdd(ctx context.Context, layout host.RuntimeLayout, messages *c
 		return nil
 	}
 	connectorID := connector.Family() + ":" + instance.Name
-	if err := runForwarded(ctx, layout, messages, hostMessages, "connection", []string{"default", connectorID}); err != nil {
+	if err := runForwarded(ctx, layout, messages, "connection", []string{"default", connectorID}); err != nil {
 		return renderError(messages, lang, err, clitext.ConnectorDefaultNotSet, clitext.Params{clitext.ParamID: connectorID})
 	}
 	return nil

@@ -5,9 +5,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func forwarderFor(messages *hostMessages, layout RuntimeLayout) seedCommandForwarder {
+func forwarderFor(messages *clitext.Messages, layout RuntimeLayout) seedCommandForwarder {
 	return func(ctx context.Context, path string, argv []string) (string, bool, error) {
 		return dispatchToOperatorDaemon(ctx, messages, layout, path, argv)
 	}

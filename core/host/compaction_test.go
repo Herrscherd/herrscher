@@ -118,7 +118,7 @@ func newConfiguredCompactFixture(t *testing.T, vendor string, policy compactionP
 	f := &compactFixture{toBridge: make(chan contracts.Event, 16), from: make(chan contracts.Event, 16), seen: make(chan struct{}, 64)}
 	raw := make(chan contracts.Event, 16)
 	bridgeIn := make(chan contracts.Event, 16)
-	f.driver = newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, raw, bridgeIn, io.Discard)
+	f.driver = newSessionDriver(clitext.NewMessages(), "s1", nil, raw, bridgeIn, io.Discard)
 	f.driver.terms = func() modelTerms { return modelTerms{vendor: vendor} }
 	f.driver.compaction = policy
 	f.driver.emitTap = f.tap
@@ -143,7 +143,7 @@ func compactPolicy(percent int, names ...string) compactionPolicy {
 		names = []string{contracts.CompactStageBackend}
 	}
 	return compactionPolicy{
-		messages:       newHostMessages(),
+		messages:       clitext.NewMessages(),
 		percent:        percent,
 		names:          names,
 		plugins:        make(map[string]contracts.Compactor),
@@ -151,7 +151,7 @@ func compactPolicy(percent int, names ...string) compactionPolicy {
 		historyEditors: make(map[string]bool),
 		warnOnce:       &sync.Once{},
 		historyOnce:    &sync.Once{},
-		warn:           func(messageKey, map[string]any) {},
+		warn:           func(error, clitext.Key, map[string]any) {},
 	}
 }
 
@@ -404,7 +404,7 @@ func TestCompactionEventsCarryTokensOnlyWhenMeasured(t *testing.T) {
 func TestMergedRequestIsNotAcceptedWhenTheFirstEnqueueFails(t *testing.T) {
 	queue := newInputQueue(1)
 	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput}})
-	d := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond}
+	d := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond}
 	first := make(chan [2]bool, 1)
 	registered := make(chan struct{})
 	d.compactRegistered = func() { close(registered) }
@@ -467,7 +467,7 @@ func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
 func TestNoPortWarningIsWrittenOnce(t *testing.T) {
 	policy := compactPolicy(92)
 	var warned []string
-	policy.warn = func(key messageKey, _ map[string]any) { warned = append(warned, string(key)) }
+	policy.warn = func(_ error, key clitext.Key, _ map[string]any) { warned = append(warned, string(key)) }
 	policy.warnNoPort(backendfixture.Kind)
 	policy.warnNoPort(backendfixture.Kind)
 	if len(warned) != 1 {
@@ -477,7 +477,7 @@ func TestNoPortWarningIsWrittenOnce(t *testing.T) {
 
 func TestCompactStackRefusesDuplicateStages(t *testing.T) {
 	for _, names := range [][]string{{contracts.CompactStageBackend, contracts.CompactStageBackend}, {"stage", "stage"}} {
-		if _, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, names, nil); err == nil {
+		if _, err := newCompactionPolicy(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, nil, names, nil); err == nil {
 			t.Fatalf("newCompactionPolicy(%v) accepted a stage listed twice", names)
 		}
 	}
@@ -485,7 +485,7 @@ func TestCompactStackRefusesDuplicateStages(t *testing.T) {
 
 func TestInvalidContextLimitIsWarnedAboutOnce(t *testing.T) {
 	warnings := 0
-	warn := func(messageKey, map[string]any) { warnings++ }
+	warn := func(error, clitext.Key, map[string]any) { warnings++ }
 	warnInvalidContextLimit(warn, "many")
 	if warnings != 1 {
 		t.Fatalf("invalid HERRSCHER_CONTEXT_LIMIT wrote %d warnings, want 1", warnings)
@@ -513,7 +513,7 @@ func TestCompactionPolicyTakesCedarFromItsManifest(t *testing.T) {
 			return seedBackend{}, nil
 		},
 	})
-	policy, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, nil, nil)
+	policy, err := newCompactionPolicy(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
@@ -539,7 +539,7 @@ func TestContextLimitTableMovesTheAutomaticThreshold(t *testing.T) {
 
 func TestNewCompactionPolicyEnvWinsOverContextLimits(t *testing.T) {
 	t.Setenv(contextwindow.EnvVar(), "")
-	policy, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, nil, map[string]int{"otherkind": 400_000})
+	policy, err := newCompactionPolicy(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, nil, nil, map[string]int{"otherkind": 400_000})
 	if err != nil {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
@@ -547,7 +547,7 @@ func TestNewCompactionPolicyEnvWinsOverContextLimits(t *testing.T) {
 		t.Fatalf("Limit(cedar) = %d, want the table's 400000", got)
 	}
 	t.Setenv(contextwindow.EnvVar(), "12345")
-	policy, err = newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, nil, map[string]int{"otherkind": 400_000})
+	policy, err = newCompactionPolicy(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, nil, nil, map[string]int{"otherkind": 400_000})
 	if err != nil {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
@@ -558,7 +558,9 @@ func TestNewCompactionPolicyEnvWinsOverContextLimits(t *testing.T) {
 
 func TestUnknownContextLimitVendorIsWarnedAboutOnce(t *testing.T) {
 	var warned []string
-	warn := func(_ messageKey, params map[string]any) { warned = append(warned, fmt.Sprint(params[nameParam])) }
+	warn := func(_ error, _ clitext.Key, params map[string]any) {
+		warned = append(warned, fmt.Sprint(params[clitext.ParamName]))
+	}
 	warnUnknownContextLimits(warn, map[string]int{"otherkind": 400_000, "Testbackend": 300_000, "ghost": 1}, []string{"otherkind", backendfixture.Kind})
 	if len(warned) != 1 || warned[0] != "ghost" {
 		t.Fatalf("warnings = %q, want one line naming the unknown vendor ghost", warned)

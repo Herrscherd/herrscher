@@ -17,7 +17,7 @@ func forgeFixtureSignIn(t *testing.T) host.SignInConnections {
 	fake := connectorstest.New(t, "forgefix")
 	fake.UseOAuth(contracts.OAuthEndpoint{AuthURL: "https://auth.example.test/authorize", TokenURL: "https://auth.example.test/token", ClientID: "client"})
 	fake.UseSignInPages(contracts.ConnectorPages{Install: "https://forge.example.test/install"}, "forge.example.test")
-	sign, err := host.NewSignInConnections(t.TempDir()+"/state.json", fake.Connector())
+	sign, err := host.NewSignInConnections(clitext.NewMessages(), t.TempDir()+"/state.json", fake.Connector())
 	if err != nil {
 		t.Fatal(err)
 	}

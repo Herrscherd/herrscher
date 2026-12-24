@@ -169,9 +169,9 @@ type sessionDriver struct {
 	language          func() i18n.Language
 	operator          languageSource
 	warnings          io.Writer
-	messages          *hostMessages
-	cliMessages       *clitext.Messages
-	recalls           *memoryRecalls
+	messages          *clitext.Messages
+
+	recalls *memoryRecalls
 }
 
 type queued struct {
@@ -215,11 +215,10 @@ func (d *sessionDriver) bindLocked(gws []contracts.GatewaySet, levels, salons ma
 	d.reconcilePollersLocked(gws)
 }
 
-func newSessionDriver(messages *hostMessages, cliMessages *clitext.Messages, name string, gws []contracts.GatewaySet, toBridge chan<- contracts.Event, fromBridge <-chan contracts.Event, warnings io.Writer) *sessionDriver {
+func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.GatewaySet, toBridge chan<- contracts.Event, fromBridge <-chan contracts.Event, warnings io.Writer) *sessionDriver {
 	inbox := make(chan contracts.Event)
 	driver := &sessionDriver{
 		messages:     messages,
-		cliMessages:  cliMessages,
 		warnings:     warnings,
 		name:         name,
 		gateways:     gws,

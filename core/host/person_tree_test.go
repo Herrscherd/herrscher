@@ -17,7 +17,7 @@ import (
 
 func withPersonFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	family := personFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st}
+	family := personFamily{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st}
 	if err := mountPersonFamily(h.reg, family); err != nil {
 		t.Fatalf("mountPersonFamily: %v", err)
 	}
@@ -112,7 +112,8 @@ func TestARoleLessInstallAdmitsALinkedHumanOnAMountedLeafThatDeclaresNoRoleRefus
 func TestTheHostRefusesToStartWhenAMountedLeafDeclaresAnUnknownRoleRefusal(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	var failures []error
-	node := contracts.Family(cli.TreeName("acme", &failures), contracts.RoleOperator,
+	node := contracts.Family(
+		cli.TreeName("acme", &failures), contracts.RoleOperator,
 		contracts.Leaf(cli.TreeName("list", &failures), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.Result{}, nil
 		}),

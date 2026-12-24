@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/health"
@@ -51,9 +53,9 @@ func emitNilWarnings() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	consolidated := errors.New("probe-consolidate")
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 
-	warnTo(messages, nil, i18n.English, msgWarnHealthServer, map[string]any{detailParam: "probe-warnto"})
+	warnToCaused(messages, nil, i18n.English, errors.New("probe-warnto"), clitext.WarnHealthServer, nil)
 	newApprovalTableWithNoMountedLeaf(nil).warnf("approvals: probe-warnf\n")
 	newApprovalTableWithNoMountedLeaf(nil).warnWaitTruncated(agent.HookWait, HookAnswerWait())
 	serveHealth(ctx, "bad addr", health.NewHealth(time.Now()), messages, fixedLanguageSource(i18n.English), nil)

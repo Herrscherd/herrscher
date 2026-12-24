@@ -3,6 +3,8 @@ package host
 import (
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -16,7 +18,7 @@ func (h *hub) openTurnMark(session, turnID string) {
 	end := h.persists.begin()
 	defer end()
 	if err := h.st.SetInterruptedTurn(session, turnID); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionTurnMarkSet, map[string]any{nameParam: session, detailParam: err})
+		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionTurnMarkSet, map[string]any{clitext.ParamName: session})
 	}
 }
 
@@ -41,7 +43,7 @@ func (h *hub) markTurnFinished(session, turnID, token string) {
 	end := h.persists.begin()
 	defer end()
 	if err := h.st.SetFinishedTurnAndResumeToken(session, turnID, token); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionTurnMarkSet, map[string]any{nameParam: session, detailParam: err})
+		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionTurnMarkSet, map[string]any{clitext.ParamName: session})
 	}
 }
 
@@ -49,7 +51,7 @@ func (h *hub) failUnfinishedReview(reviewer state.Session) {
 	end := h.persists.begin()
 	defer end()
 	if _, err := h.st.FailAgentReviewBy(reviewer.Name, reviewer.Incarnation); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(reviewer.Name), msgWarnSessionReviewFailed, map[string]any{nameParam: reviewer.Name, detailParam: err})
+		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(reviewer.Name), err, clitext.WarnSessionReviewFailed, map[string]any{clitext.ParamName: reviewer.Name})
 	}
 }
 
@@ -57,7 +59,7 @@ func (h *hub) clearTurnMark(session, turnID string) {
 	end := h.persists.begin()
 	defer end()
 	if err := h.st.ClearTurnMark(session, turnID); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionTurnMarkClear, map[string]any{nameParam: session, detailParam: err})
+		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionTurnMarkClear, map[string]any{clitext.ParamName: session})
 	}
 }
 
@@ -90,7 +92,7 @@ func (h *hub) announceInterruptedTurn(sess state.Session) bool {
 	}
 	if err := h.appendTranscript(sess.Name, interruptedTurnEntry(sess.InterruptedTurn)); err != nil {
 		lang := h.sessionLanguageSource(sess.Name)
-		warnLive(h.messages, h.warnings, lang, msgWarnSessionTranscript, map[string]any{nameParam: sess.Name, detailParam: err})
+		warnLiveCaused(h.messages, h.warnings, lang, err, clitext.WarnSessionTranscript, map[string]any{clitext.ParamName: sess.Name})
 		return false
 	}
 	h.clearTurnMark(sess.Name, sess.InterruptedTurn)

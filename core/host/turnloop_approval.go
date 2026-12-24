@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
@@ -46,8 +48,8 @@ func (d *sessionDriver) setVerdict(req approval.Request, risk approval.Risk) {
 
 func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req approval.Request, deadline time.Time) {
 	opts := approvalChoices(approvalID, req)
-	prompt := d.hostText(msgApprovalPrompt, requestParams(req))
-	hint := d.hostText(msgApprovalHint, map[string]any{commandParam: "approve allow|deny " + approvalID, "Help": "approve allow --help"})
+	prompt := d.hostText(clitext.ApprovalPrompt, requestParams(req))
+	hint := d.hostText(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + approvalID, "Help": "approve allow --help"})
 	d.publishApproval(d.approvalEvents(approvalID, req, deadline, streamSubject(req)))
 	announcements := d.approvalEvents(approvalID, req, deadline, describeRequest(req))
 	d.eachGatewayFor(deliveryAgreement, func(_ int, gateway contracts.GatewaySet) {
@@ -151,7 +153,7 @@ func askApprovalOn(ctx context.Context, sessions *sessionTable, session, approva
 }
 
 func (d *sessionDriver) remindApproval(ctx context.Context, approvalID string) {
-	notice := contracts.Notice{Code: contracts.CodeApprovalReminder, Args: []contracts.Arg{contracts.Text(nameParam, d.name), contracts.Text(approvalParam, approvalID)}}
+	notice := contracts.Notice{Code: contracts.CodeApprovalReminder, Args: []contracts.Arg{contracts.Text(clitext.ParamName, d.name), contracts.Text("Approval", approvalID)}}
 	d.eachGatewayFor(deliveryAgreement, func(index int, gateway contracts.GatewaySet) {
 		if gateway.Gateway != nil {
 			d.enqueueNotice(ctx, index, gateway, notice, true)

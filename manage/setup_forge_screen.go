@@ -9,11 +9,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-func forgeSignIn(kind string) (host.SignInConnections, bool) {
+func forgeSignIn(messages *clitext.Messages, kind string) (host.SignInConnections, bool) {
 	if kind != forgeport.Family() {
 		return host.SignInConnections{}, false
 	}
-	sign, err := host.TerminalSignIn(kind)
+	sign, err := host.TerminalSignIn(messages, kind)
 	return sign, err == nil
 }
 
@@ -54,7 +54,7 @@ func screenReportOf(ctx context.Context, messages *clitext.Messages, kind string
 	if found && plugin.Setup != nil && plugin.Setup.Screen != nil {
 		return screenOf(messages, plugin, getenv), true, nil
 	}
-	if sign, isForge := forgeSignIn(kind); isForge {
+	if sign, isForge := forgeSignIn(messages, kind); isForge {
 		forgeHost, err := sign.DefaultHost()
 		if err != nil {
 			return screenReport{}, true, err

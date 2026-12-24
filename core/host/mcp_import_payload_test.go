@@ -15,7 +15,7 @@ func TestMCPImportLocalizesAPayloadParseErrorWithoutEchoingIt(t *testing.T) {
 	if err == nil {
 		t.Fatal("a file that is not JSON was accepted")
 	}
-	registry := mcpRegistry{cliMessages: clitext.NewMessages(), lang: testLanguage()}
+	registry := mcpRegistry{messages: clitext.NewMessages(), lang: testLanguage()}
 	failure := registry.importParseFailure(err, from).Error()
 	for _, marker := range []string{"Q", "TOKEN", "abc"} {
 		if strings.Contains(failure, marker) {

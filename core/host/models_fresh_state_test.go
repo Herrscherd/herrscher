@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -50,13 +51,13 @@ func TestTheFirstModelAskedForOnAFreshStateIsListedFirst(t *testing.T) {
 			return err
 		}},
 		"backend": {check: func(ctx context.Context, models *ModelDiscovery) error {
-			_, err := BuildBackendFor(ctx, NewMessages(), BackendRequest{ModelID: model.ID, Models: models})
+			_, err := BuildBackendFor(ctx, clitext.NewMessages(), BackendRequest{ModelID: model.ID, Models: models})
 			return err
 		}, want: errBackendReached},
 	}
 	for name, test := range checks {
 		t.Run(name, func(t *testing.T) {
-			models := newModelDiscovery(newHostMessages(), filepath.Join(t.TempDir(), "state.json"))
+			models := newModelDiscovery(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
 			if err := test.check(t.Context(), models); !errors.Is(err, test.want) {
 				t.Fatalf("error = %v, want %v", err, test.want)
 			}
@@ -73,7 +74,7 @@ func TestAFailedListingIsSharedThenRetried(t *testing.T) {
 			asked.Add(1)
 			return nil, errModelsOffline
 		})
-		models := newModelDiscovery(newHostMessages(), statePath)
+		models := newModelDiscovery(clitext.NewMessages(), statePath)
 		var callers sync.WaitGroup
 		for range 3 {
 			callers.Go(func() { models.ensureListedFor(t.Context(), plugins, "a-1") })
@@ -95,7 +96,7 @@ func TestACanceledListingDoesNotDelayTheNextOne(t *testing.T) {
 	plugins := discoveringPlugins(func(ctx context.Context, _ contracts.DiscoveryAccess) ([]contracts.ModelSpec, error) {
 		return []contracts.ModelSpec{nativeModel("a-1")}, ctx.Err()
 	})
-	models := newModelDiscovery(newHostMessages(), filepath.Join(t.TempDir(), "state.json"))
+	models := newModelDiscovery(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"))
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
 	models.ensureListedFor(canceled, plugins, "a-1")
@@ -114,7 +115,7 @@ func TestACanceledCallerDoesNotWaitForTheListing(t *testing.T) {
 			<-answer
 			return []contracts.ModelSpec{nativeModel("a-1")}, nil
 		})
-		models := newModelDiscovery(newHostMessages(), statePath)
+		models := newModelDiscovery(clitext.NewMessages(), statePath)
 		var callers sync.WaitGroup
 		callers.Go(func() { models.ensureListedFor(t.Context(), plugins, "a-1") })
 		synctest.Wait()

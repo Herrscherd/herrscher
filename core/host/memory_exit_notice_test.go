@@ -19,7 +19,7 @@ func exitOf(t *testing.T, script string) error {
 }
 
 func exitHub() *hub {
-	return &hub{cliMessages: clitext.NewMessages(), lang: i18n.English}
+	return &hub{messages: clitext.NewMessages(), lang: i18n.English}
 }
 
 func TestASigkillWithoutACeilingKeepsTheExitedNotice(t *testing.T) {

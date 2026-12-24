@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -22,7 +24,7 @@ func (h *hub) linkDeclaredOwner(principal authz.Principal) {
 		return
 	}
 	if _, err := h.st.LinkIdentities(state.LocalPersonID, []string{principal.ID}); err != nil {
-		warnLive(h.messages, h.warnings, h.textLanguage(), msgWarnOwnerLinkFailed, map[string]any{nameParam: principal.ID, detailParam: err})
+		warnLiveCaused(h.messages, h.warnings, h.textLanguage(), err, clitext.WarnOwnerLinkFailed, map[string]any{clitext.ParamName: principal.ID})
 	}
 }
 

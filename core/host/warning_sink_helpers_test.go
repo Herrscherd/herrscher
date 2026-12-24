@@ -15,21 +15,21 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func englishLostLine(messages *hostMessages) func(lost int) string {
+func englishLostLine(messages *clitext.Messages) func(lost int) string {
 	return func(lost int) string {
-		return messages.text(i18n.English, msgWarnWarningsDropped, map[string]any{countParam: lost})
+		return messages.For(i18n.English).Text(clitext.WarnWarningsDropped, map[string]any{clitext.ParamCount: lost})
 	}
 }
 
-func englishStillRunningLine(messages *hostMessages) string {
-	return messages.text(i18n.English, msgWarnWriteStillRunning, nil)
+func englishStillRunningLine(messages *clitext.Messages) string {
+	return messages.For(i18n.English).Text(clitext.WarnWriteStillRunning, nil)
 }
 
 func discardLogger() *slog.Logger {
 	return slog.New(slog.DiscardHandler)
 }
 
-func newTestWarningSink(t *testing.T, messages *hostMessages, out io.Writer, lostLine func(lost int) string, logger *slog.Logger, opts ...sinkOption) *warningSink {
+func newTestWarningSink(t *testing.T, messages *clitext.Messages, out io.Writer, lostLine func(lost int) string, logger *slog.Logger, opts ...sinkOption) *warningSink {
 	t.Helper()
 	sink := newWarningSink(messages, out, lostLine, logger, opts...)
 	t.Cleanup(func() {
@@ -49,7 +49,7 @@ func testHub(t *testing.T, h *hub) *hub {
 func testHubLogged(t *testing.T, h *hub, logger *slog.Logger) *hub {
 	t.Helper()
 	if h.sessions == nil {
-		h.sessions = newSessionTable(h.messages, clitext.NewMessages(), nil, nil)
+		h.sessions = newSessionTable(h.messages, nil, nil)
 	}
 	h.bindSessionState()
 	if h.warnBudget == 0 {
@@ -256,7 +256,7 @@ func notConfirmedLines(text string) []string {
 	return lines
 }
 
-func warnLinesOutsideBilan(messages *hostMessages, text string) []string {
+func warnLinesOutsideBilan(messages *clitext.Messages, text string) []string {
 	var lines []string
 	for _, line := range strings.Split(text, "\n") {
 		if strings.Contains(line, "level=WARN") && !strings.Contains(line, "not all confirmed") && !strings.Contains(line, englishStillRunningLine(messages)) {

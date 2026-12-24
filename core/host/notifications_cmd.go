@@ -30,17 +30,17 @@ type notificationsJSON struct {
 	RemindMax      string `json:"approval_remind_max"`
 }
 
-func approveQuietRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+func approveQuietRun(messages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		operator := lang()
 		if authz.PrincipalFrom(ctx).Session != "" {
-			return contracts.Result{}, localizedHostError{text: cliMessages.Line(operator, clitext.HostFaultQuietSession, nil)}
+			return contracts.Result{}, localizedHostError{text: messages.Line(operator, clitext.HostFaultQuietSession, nil)}
 		}
 		if !wantsNotificationChange(input) {
 			return contracts.DataResult(notificationsView{settings: store.Notifications()}), nil
 		}
 		next, err := store.ChangeNotifications(func(current state.Notifications) (state.Notifications, error) {
-			return notificationChange(cliMessages, operator, current, input)
+			return notificationChange(messages, operator, current, input)
 		})
 		if err != nil {
 			return contracts.Result{}, err
@@ -53,18 +53,18 @@ func wantsNotificationChange(input contracts.Input) bool {
 	return input.Get(flagFrom) != "" || input.Get(flagTo) != "" || input.Get(flagRemind) != ""
 }
 
-func notificationChange(cliMessages *clitext.Messages, lang i18n.Language, current state.Notifications, input contracts.Input) (state.Notifications, error) {
+func notificationChange(messages *clitext.Messages, lang i18n.Language, current state.Notifications, input contracts.Input) (state.Notifications, error) {
 	next := current
-	if err := applyQuiet(&next, cliMessages, lang, input.Get(flagFrom), input.Get(flagTo)); err != nil {
+	if err := applyQuiet(&next, messages, lang, input.Get(flagFrom), input.Get(flagTo)); err != nil {
 		return state.Notifications{}, err
 	}
-	if err := applyRemind(&next, cliMessages, lang, input.Get(flagRemind)); err != nil {
+	if err := applyRemind(&next, messages, lang, input.Get(flagRemind)); err != nil {
 		return state.Notifications{}, err
 	}
 	return next, nil
 }
 
-func applyQuiet(next *state.Notifications, cliMessages *clitext.Messages, lang i18n.Language, rawFrom, rawTo string) error {
+func applyQuiet(next *state.Notifications, messages *clitext.Messages, lang i18n.Language, rawFrom, rawTo string) error {
 	if rawFrom == "" && rawTo == "" {
 		return nil
 	}
@@ -73,39 +73,39 @@ func applyQuiet(next *state.Notifications, cliMessages *clitext.Messages, lang i
 		return nil
 	}
 	if rawFrom == "" || rawTo == "" {
-		return localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultQuietPair, nil)}
+		return localizedHostError{text: messages.Line(lang, clitext.HostFaultQuietPair, nil)}
 	}
-	start, err := parseQuietTime(cliMessages, lang, rawFrom)
+	start, err := parseQuietTime(messages, lang, rawFrom)
 	if err != nil {
 		return err
 	}
-	end, err := parseQuietTime(cliMessages, lang, rawTo)
+	end, err := parseQuietTime(messages, lang, rawTo)
 	if err != nil {
 		return err
 	}
 	if start == end {
-		return localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultQuietTime, clitext.Params{clitext.ParamValue: rawTo})}
+		return localizedHostError{text: messages.Line(lang, clitext.HostFaultQuietTime, clitext.Params{clitext.ParamValue: rawTo})}
 	}
 	next.Quiet = state.QuietHours{From: start, To: end, Set: true}
 	return nil
 }
 
-func parseQuietTime(cliMessages *clitext.Messages, lang i18n.Language, raw string) (state.ClockTime, error) {
+func parseQuietTime(messages *clitext.Messages, lang i18n.Language, raw string) (state.ClockTime, error) {
 	clock, err := state.ParseClockTime(raw)
 	if err != nil {
-		return 0, localizedHostError{text: cliMessages.Line(lang, clitext.HostFaultQuietTime, clitext.Params{clitext.ParamValue: raw}), cause: err}
+		return 0, localizedHostError{text: messages.Line(lang, clitext.HostFaultQuietTime, clitext.Params{clitext.ParamValue: raw}), cause: err}
 	}
 	return clock, nil
 }
 
-func applyRemind(next *state.Notifications, cliMessages *clitext.Messages, lang i18n.Language, raw string) error {
+func applyRemind(next *state.Notifications, messages *clitext.Messages, lang i18n.Language, raw string) error {
 	if raw == "" {
 		return nil
 	}
 	remind, err := time.ParseDuration(raw)
 	if err != nil || !state.ValidApprovalRemind(remind) {
 		return localizedHostError{
-			text: cliMessages.Line(lang, clitext.HostFaultQuietRemind, clitext.Params{
+			text: messages.Line(lang, clitext.HostFaultQuietRemind, clitext.Params{
 				clitext.ParamValue: raw,
 				clitext.ParamMax:   approvalWaitCeiling().String(),
 			}),
@@ -135,14 +135,14 @@ func (n notificationsView) MarshalJSON() ([]byte, error) {
 	})
 }
 
-func (n notificationsView) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+func (n notificationsView) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	settings := n.settings
 	remind := settings.Remind.String()
 	start, end := offWord, offWord
 	if settings.Quiet.Set {
 		start, end = settings.Quiet.From.String(), settings.Quiet.To.String()
 	}
-	return cliMessages.For(lang).Text(clitext.HostNotifications, clitext.Params{
+	return messages.For(lang).Text(clitext.HostNotifications, clitext.Params{
 		clitext.ParamFrom:   start,
 		clitext.ParamTo:     end,
 		clitext.ParamRemind: remind,

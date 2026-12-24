@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 )
 
@@ -26,7 +27,7 @@ func writeAgentContextDelta(t *testing.T, root, name, setting string) {
 
 func contextDeltaFor(t *testing.T, root, name, rawEnv string) bool {
 	t.Helper()
-	got := AgentContextDelta(NewMessages(), i18n.English, root, name, rawEnv)
+	got := AgentContextDelta(clitext.NewMessages(), i18n.English, root, name, rawEnv)
 	if got.Warning != "" {
 		t.Fatalf("AgentContextDelta(%q, env %q) warned %q", name, rawEnv, got.Warning)
 	}
@@ -70,11 +71,11 @@ func TestAgentContextDeltaReadsAnUnknownFileValueAsOffAndWarns(t *testing.T) {
 	root := t.TempDir()
 	writeAgentContextDelta(t, root, "eve", "maybe")
 	file := filepath.Join(root, "eve", "context-delta")
-	english := AgentContextDelta(NewMessages(), i18n.English, root, "eve", "1")
+	english := AgentContextDelta(clitext.NewMessages(), i18n.English, root, "eve", "1")
 	if english.On || !strings.Contains(english.Warning, "neither on nor off") || !strings.Contains(english.Warning, file) || !strings.Contains(english.Warning, `"maybe"`) {
 		t.Fatalf("AgentContextDelta = %+v, want off and a warning naming the file %q and the value", english, file)
 	}
-	french := AgentContextDelta(NewMessages(), i18n.French, root, "eve", "1")
+	french := AgentContextDelta(clitext.NewMessages(), i18n.French, root, "eve", "1")
 	if french.On || !strings.Contains(french.Warning, "ni on ni off") || !strings.Contains(french.Warning, file) {
 		t.Fatalf("AgentContextDelta in French = %+v, want off and the warning in French", french)
 	}
@@ -83,7 +84,7 @@ func TestAgentContextDeltaReadsAnUnknownFileValueAsOffAndWarns(t *testing.T) {
 func TestAgentContextDeltaCapsAnOversizedFileValueInItsWarning(t *testing.T) {
 	root := t.TempDir()
 	writeAgentContextDelta(t, root, "huge", strings.Repeat("x", 100000))
-	got := AgentContextDelta(NewMessages(), i18n.English, root, "huge", "")
+	got := AgentContextDelta(clitext.NewMessages(), i18n.English, root, "huge", "")
 	if got.On || len(got.Warning) > 1000 || !strings.Contains(got.Warning, "…") {
 		t.Fatalf("warning is %d bytes, want off and the value cut short", len(got.Warning))
 	}
@@ -92,7 +93,7 @@ func TestAgentContextDeltaCapsAnOversizedFileValueInItsWarning(t *testing.T) {
 func TestAgentContextDeltaReadsAnUnknownEnvValueAsOffWithoutAWarning(t *testing.T) {
 	root := t.TempDir()
 	writeAgentContextDelta(t, root, "fay", "")
-	if got := AgentContextDelta(NewMessages(), i18n.English, root, "fay", "maybe"); got.On || got.Warning != "" {
+	if got := AgentContextDelta(clitext.NewMessages(), i18n.English, root, "fay", "maybe"); got.On || got.Warning != "" {
 		t.Fatalf("AgentContextDelta with HERRSCHER_CONTEXT_DELTA maybe = %+v, want off, the daemon warns once at its start", got)
 	}
 }

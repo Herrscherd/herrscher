@@ -8,7 +8,6 @@ package clitext
 import (
 	"embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -133,7 +132,7 @@ func Locales() (fs.FS, error) {
 }
 
 func declaredKeys() map[Key][]string {
-	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), stepKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionPRReviewKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), condenseKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys(), coordinationKeys(), authzKeys(), notificationKeys(), inventoryKeys(), queueKeys())
+	return mergeDeclared(usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), stepKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionPRReviewKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), condenseKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys(), coordinationKeys(), authzKeys(), notificationKeys(), inventoryKeys(), queueKeys(), accessKeys(), addKeys(), approvalKeys(), approveKeys(), checkpointKeys(), commandKeys(), configKeys(), daemonCoordinationKeys(), daemonKeys(), delegateKeys(), fanoutKeys(), forkKeys(), gatewayKeys(), handoffKeys(), hookKeys(), hostsKeys(), lockKeys(), memoryKeys(), mentionKeys(), mergeKeys(), modelKeys(), modelsKeys(), outboundKeys(), personKeys(), provisionKeys(), remoteKeys(), reportKeys(), daemonRouteKeys(), runtimeKeys(), sealKeys(), seedKeys(), telemetryKeys(), turnKeys(), warnKeys(), workerModelsKeys())
 }
 
 var hostCatalog = sync.OnceValues(func() (*i18n.Catalog, error) {
@@ -386,6 +385,40 @@ const (
 	ParamSubcommands = "Subcommands"
 	ParamVerbs       = "Verbs"
 	ParamViews       = "Views"
+	ParamAttempts    = "Attempts"
+	ParamBound       = "Bound"
+	ParamCleanup     = "Cleanup"
+	ParamCommands    = "Commands"
+	ParamConflicts   = "Conflicts"
+	ParamDecision    = "Decision"
+	ParamDerived     = "Derived"
+	ParamEffort      = "Effort"
+	ParamEntry       = "Entry"
+	ParamError       = "Error"
+	ParamEvent       = "Event"
+	ParamExcerpt     = "Excerpt"
+	ParamExpected    = "Expected"
+	ParamFallback    = "Fallback"
+	ParamFamilies    = "Families"
+	ParamGot         = "Got"
+	ParamGrace       = "Grace"
+	ParamKnown       = "Known"
+	ParamLead        = "Lead"
+	ParamLogins      = "Logins"
+	ParamMapped      = "Mapped"
+	ParamNotice      = "Notice"
+	ParamOffered     = "Offered"
+	ParamOffers      = "Offers"
+	ParamParent      = "Parent"
+	ParamRaw         = "Raw"
+	ParamRefusal     = "Refusal"
+	ParamRemedy      = "Remedy"
+	ParamRequest     = "Request"
+	ParamRequested   = "Requested"
+	ParamSlash       = "Slash"
+	ParamVariable    = "Variable"
+	ParamWorker      = "Worker"
+	ParamWorkers     = "Workers"
 )
 
 // Messages is the catalog of the command line: the locales of herrscher and the
@@ -465,7 +498,7 @@ func (m *Messages) Err() error {
 // Text renders key in lang with params. It refuses an undeclared key, and params
 // that do not name exactly the fields the key declares.
 func (m *Messages) Text(lang i18n.Language, key Key, params Params) (string, error) {
-	return m.catalogue.Text(lang, key, params)
+	return m.catalogue.Text(i18n.Resolve(lang), key, params)
 }
 
 // Failure returns an error that reads as key rendered in lang with params, and
@@ -478,6 +511,11 @@ func (m *Messages) Failure(lang i18n.Language, cause error, key Key, params Para
 	return localized.Wrap(m, lang, cause, key, params)
 }
 
+// CausedText returns key rendered in lang, followed by the detail of cause when there is one.
+func (m *Messages) CausedText(lang i18n.Language, cause error, key Key, params Params) string {
+	return m.For(lang).Text(key, params) + m.CauseDetail(lang, cause)
+}
+
 // CausedFailure returns an error that reads as key rendered in lang, followed by the detail of cause, and that wraps cause.
 func (m *Messages) CausedFailure(lang i18n.Language, cause error, key Key, params Params) error {
 	if _, err := m.Text(lang, key, params); err != nil {
@@ -488,7 +526,7 @@ func (m *Messages) CausedFailure(lang i18n.Language, cause error, key Key, param
 	})
 }
 
-// CauseDetail renders the cause as the detail that follows a phrase: a localized failure keeps its translation, and any other error stays in its own words.
+// CauseDetail renders the cause as the detail that follows a phrase, and lists the parts of a cause that joins several errors.
 func (m *Messages) CauseDetail(lang i18n.Language, cause error) string {
 	if cause == nil {
 		return ""
@@ -497,15 +535,20 @@ func (m *Messages) CauseDetail(lang i18n.Language, cause error) string {
 }
 
 func (m *Messages) renderCauses(lang i18n.Language, cause error) string {
-	joined, several := cause.(interface{ Unwrap() []error })
-	if !several {
-		return m.renderCause(lang, cause)
+	branches := joinedBranches(cause)
+	if len(branches) == 0 {
+		return m.causeText(lang, cause)
 	}
-	parts := make([]string, 0, len(joined.Unwrap()))
-	for _, part := range joined.Unwrap() {
-		parts = append(parts, m.renderCause(lang, part))
+	parts := make([]string, 0, len(branches))
+	for _, branch := range branches {
+		parts = append(parts, m.causeText(lang, branch))
 	}
 	return strings.Join(parts, m.separator(lang, DetailCauses, "; "))
+}
+
+func (m *Messages) causeText(lang i18n.Language, cause error) string {
+	text, _ := m.ErrorText(lang, cause)
+	return text
 }
 
 func (m *Messages) separator(lang i18n.Language, key Key, fallback string) string {
@@ -524,25 +567,6 @@ func CauseDetail(lang i18n.Language, cause error) string {
 // DetailOf joins detail, already rendered in the language of translator, to the phrase that precedes it.
 func DetailOf(translator *Translator, detail string) string {
 	return translator.Text(DetailCause, nil) + detail
-}
-
-func (m *Messages) renderCause(lang i18n.Language, cause error) string {
-	if failure, found := errors.AsType[*localized.Error](cause); found {
-		if text, err := failure.Render(lang); err == nil {
-			return text
-		}
-	}
-	if sentinel, found := errors.AsType[localized.SentinelError](cause); found {
-		if text, err := m.Text(lang, sentinel.Key(), nil); err == nil {
-			return text
-		}
-	}
-	if keyed, found := RootKeyed(cause); found {
-		if text, err := m.Text(lang, keyed.MessageKey(), keyed.MessageParams()); err == nil {
-			return text
-		}
-	}
-	return cause.Error()
 }
 
 // RootKeyed reports whether err itself, not an error it wraps, carries a catalog key.

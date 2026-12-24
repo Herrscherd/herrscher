@@ -85,7 +85,7 @@ func drainRelays(d *sessionDriver) {
 func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *testing.T) {
 	first := &projectRoutedGateway{}
 	second := &projectRoutedGateway{}
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "demo", []contracts.GatewaySet{
+	d := newSessionDriver(clitext.NewMessages(), "demo", []contracts.GatewaySet{
 		{Gateway: first, Reader: first},
 		{Gateway: second, Reader: second},
 	}, nil, nil, io.Discard)
@@ -115,7 +115,7 @@ func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *test
 
 func TestProjectEventStillReachesTheGatewaysWhenTheTurnSaidElsewhere(t *testing.T) {
 	gateway := &projectRoutedGateway{}
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "demo", []contracts.GatewaySet{
+	d := newSessionDriver(clitext.NewMessages(), "demo", []contracts.GatewaySet{
 		{Gateway: gateway, Reader: gateway},
 	}, nil, nil, io.Discard)
 	d.saidElsewhere = true

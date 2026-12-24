@@ -52,7 +52,7 @@ func newCoordinationHarness(t *testing.T, coord contracts.Coordinator, sessions 
 	warnings := &strings.Builder{}
 	mergeMu := &ctxMutex{}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountSessionFamily(reg, sessionCoordinationLeaves(testSessionLeafNames(), newHostMessages(), clitext.NewMessages(), sessions, operator, events.notices(), warnings, &coordinatorSlot{coord: coord}, mergeMu)...); err != nil {
+	if err := mountSessionFamily(reg, sessionCoordinationLeaves(testSessionLeafNames(), clitext.NewMessages(), sessions, operator, events.notices(), warnings, &coordinatorSlot{coord: coord}, mergeMu)...); err != nil {
 		t.Fatal(err)
 	}
 	return coordinationHarness{reg: reg, events: events, warnings: warnings, mergeMu: mergeMu}
@@ -158,7 +158,7 @@ func TestSessionDelegateReportsInTheCallerLanguage(t *testing.T) {
 }
 
 func TestSessionCoordinationPublishesTheCommandEvents(t *testing.T) {
-	orphan := &orphanedSessionError{messages: newHostMessages(), Session: "w", rollback: errors.New("rollback refused")}
+	orphan := &orphanedSessionError{messages: clitext.NewMessages(), Session: "w", rollback: errors.New("rollback refused")}
 	tests := []struct {
 		name    string
 		coord   contracts.Coordinator
@@ -542,8 +542,8 @@ func (r *reentrantSealCoord) Seal(ctx context.Context, req contracts.SealRequest
 }
 
 func TestHubDispatchSessionCoordinationAllowsCoordinatorReentry(t *testing.T) {
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: cli.NewRegistry(clitext.NewMessages())})
-	if err := mountSessionFamily(h.reg, sessionCoordinationLeaves(testSessionLeafNames(), h.messages, h.cliMessages, nil, fixedLanguageSource(i18n.English), (&coordinationNotices{}).notices(), h.warnings, &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}}, &ctxMutex{})...); err != nil {
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: cli.NewRegistry(clitext.NewMessages())})
+	if err := mountSessionFamily(h.reg, sessionCoordinationLeaves(testSessionLeafNames(), h.messages, nil, fixedLanguageSource(i18n.English), (&coordinationNotices{}).notices(), h.warnings, &coordinatorSlot{coord: &reentrantSealCoord{recordingCoord: &recordingCoord{}, h: h}}, &ctxMutex{})...); err != nil {
 		t.Fatal(err)
 	}
 	ctx := authz.WithPrincipal(WithLocalOperator(context.Background()), authz.SessionPrincipal("lead"))

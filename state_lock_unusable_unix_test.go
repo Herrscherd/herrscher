@@ -30,7 +30,7 @@ func unusableStateLock(t *testing.T) string {
 
 func TestThePromptRegistryReportsAnUnusableStateLockInsteadOfActingAsAClient(t *testing.T) {
 	statePath := unusableStateLock(t)
-	_, err := newPromptRegistry(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), config.Config{Instance: "work"}, i18n.English)
+	_, err := newPromptRegistry(t.Context(), testRuntime(t), testMessages(), config.Config{Instance: "work"}, i18n.English)
 	if err == nil || !strings.Contains(err.Error(), host.StateLockPath(statePath)) {
 		t.Fatalf("prompt registry over an unusable state lock = %v, want the lock error naming %s", err, host.StateLockPath(statePath))
 	}

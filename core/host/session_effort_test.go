@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func effortPlugins() []contracts.Plugin {
@@ -57,8 +58,8 @@ func TestEffortRefusedWhenTheCommandAlreadySetsOne(t *testing.T) {
 }
 
 func TestEffortErrorsAreLocalizedInBothLanguages(t *testing.T) {
-	messages := newHostMessages()
-	cases := []localizableError{
+	messages := clitext.NewMessages()
+	cases := []error{
 		&unsupportedEffortError{Model: "a-thinks", Effort: "max", Offered: []string{"low", "high"}},
 		&unsupportedEffortError{Model: "a-plain", Effort: "low"},
 		&effortNeedsModelError{Effort: "high"},
@@ -66,7 +67,7 @@ func TestEffortErrorsAreLocalizedInBothLanguages(t *testing.T) {
 	}
 	for _, err := range cases {
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-			if text := err.render(messages, lang); text == "" || strings.Contains(text, "model.effort") {
+			if text, found := messages.ErrorText(lang, err); !found || text == "" || strings.Contains(text, "model.effort") {
 				t.Fatalf("%T renders %q in %v, want a localized text", err, text, lang)
 			}
 		}

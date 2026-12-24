@@ -3,32 +3,33 @@ package host
 import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func approvalRefusalKey(refusal contracts.ApprovalRefusal) messageKey {
+func approvalRefusalKey(refusal contracts.ApprovalRefusal) clitext.Key {
 	switch refusal {
 	case contracts.RefusalInvalid:
-		return msgApprovalRefusalInvalid
+		return clitext.ApprovalRefusalInvalid
 	case contracts.RefusalTooLarge:
-		return msgApprovalRefusalTooLarge
+		return clitext.ApprovalRefusalTooLarge
 	case contracts.RefusalTooMany:
-		return msgApprovalRefusalTooMany
+		return clitext.ApprovalRefusalTooMany
 	case contracts.RefusalNoAsker:
-		return msgApprovalRefusalNoAsker
+		return clitext.ApprovalRefusalNoAsker
 	case contracts.RefusalCancelled:
-		return msgApprovalRefusalCancelled
+		return clitext.ApprovalRefusalCancelled
 	case contracts.RefusalDeadline:
-		return msgApprovalRefusalDeadline
+		return clitext.ApprovalRefusalDeadline
 	case contracts.RefusalStreamClosed:
-		return msgApprovalRefusalStreamClosed
+		return clitext.ApprovalRefusalStreamClosed
 	case contracts.RefusalSendFailed:
-		return msgApprovalRefusalSendFailed
+		return clitext.ApprovalRefusalSendFailed
 	case contracts.RefusalUnclassified:
-		return msgApprovalRefusalUnclassified
+		return clitext.ApprovalRefusalUnclassified
 	}
-	return msgApprovalRefusalUnknown
+	return clitext.ApprovalRefusalUnknown
 }
 
-func approvalRefusalText(messages *hostMessages, lang i18n.Language, refusal contracts.ApprovalRefusal) string {
-	return messages.text(lang, approvalRefusalKey(refusal), nil)
+func approvalRefusalText(messages *clitext.Messages, lang i18n.Language, refusal contracts.ApprovalRefusal) string {
+	return messages.For(lang).Text(approvalRefusalKey(refusal), nil)
 }

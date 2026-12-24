@@ -22,7 +22,7 @@ import (
 
 func startServe(t *testing.T, options Options) error {
 	t.Helper()
-	return RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, options)
+	return RunHub(t.Context(), clitext.NewMessages(), nil, nil, options)
 }
 
 func TestAnUnknownCompactionStageRefusesTheStartBeforeItWritesAnything(t *testing.T) {
@@ -74,7 +74,7 @@ func TestASecondServeOnATakenInstanceReportsTheInstanceBeforeBindingDevices(t *t
 		t.Fatal(err)
 	}
 	layout := testRuntime(t)
-	release, err := lockInstance(newHostMessages(), layout, "inst")
+	release, err := lockInstance(clitext.NewMessages(), layout, "inst")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestASecondServeOnATakenInstanceReportsTheInstanceBeforeBindingDevices(t *t
 	if writeErr := os.WriteFile(configPath, []byte(`{"deviceListen": "`+taken.Addr().String()+`"}`), 0o600); writeErr != nil {
 		t.Fatal(writeErr)
 	}
-	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
+	err = RunHub(t.Context(), clitext.NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
 	if !errors.Is(err, errInstanceLocked) {
 		t.Fatalf("second serve on a taken instance = %v, want errInstanceLocked", err)
 	}
@@ -110,11 +110,11 @@ func TestAStartThatFailsAtItsDeviceListenerReleasesTheInstanceItClaimed(t *testi
 	}
 	layout := testRuntime(t)
 	var warnings bytes.Buffer
-	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, Instance: IDSetting{Value: "inst"}, ConfigPath: configPath, Warnings: &warnings})
+	err = RunHub(t.Context(), clitext.NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, Instance: IDSetting{Value: "inst"}, ConfigPath: configPath, Warnings: &warnings})
 	if err == nil {
 		t.Fatal("start on a device address already in use succeeded")
 	}
-	release, err := lockInstance(newHostMessages(), layout, "inst")
+	release, err := lockInstance(clitext.NewMessages(), layout, "inst")
 	if err != nil {
 		t.Fatalf("instance lock after the failed start = %v, want it released", err)
 	}
@@ -127,7 +127,7 @@ func TestASecondServeOnATakenInstanceReadsNoVaultKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	layout := testRuntime(t)
-	release, err := lockInstance(newHostMessages(), layout, "inst")
+	release, err := lockInstance(clitext.NewMessages(), layout, "inst")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestASecondServeOnATakenInstanceReadsNoVaultKey(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	storeVaultKey(t, "arbor-main")
 	configPath := writeVaultKeyConfig(t)
-	err = RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
+	err = RunHub(t.Context(), clitext.NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
 	if !errors.Is(err, errInstanceLocked) {
 		t.Fatalf("second serve on a taken instance = %v, want errInstanceLocked", err)
 	}
@@ -149,11 +149,11 @@ func TestAMissingVaultKeyReleasesTheInstanceItClaimed(t *testing.T) {
 	layout := testRuntime(t)
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	configPath := writeVaultKeyConfig(t)
-	err := RunHub(t.Context(), clitext.NewMessages(), NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
+	err := RunHub(t.Context(), clitext.NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
 	if !errors.Is(err, vault.ErrNotFound) {
 		t.Fatalf("serve with a missing vault key = %v, want vault.ErrNotFound", err)
 	}
-	release, err := lockInstance(newHostMessages(), layout, "inst")
+	release, err := lockInstance(clitext.NewMessages(), layout, "inst")
 	if err != nil {
 		t.Fatalf("instance lock after the failed key command = %v, want it released", err)
 	}

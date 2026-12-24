@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/filelock"
@@ -17,7 +18,7 @@ import (
 func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testing.T) {
 	partDir := t.TempDir()
 	now := time.Now().UTC()
-	ledger := localUsageLedger(partDir, state.NewState(filepath.Join(t.TempDir(), "state.json")), newHostMessages(), io.Discard, discardLogger())
+	ledger := localUsageLedger(partDir, state.NewState(filepath.Join(t.TempDir(), "state.json")), clitext.NewMessages(), io.Discard, discardLogger())
 	lockPath := filepath.Join(partDir, "usage.locks", now.Format(time.DateOnly)+".jsonl.lock")
 	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
 		t.Fatalf("mkdir: %v", err)

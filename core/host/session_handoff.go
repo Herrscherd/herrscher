@@ -44,8 +44,8 @@ var (
 )
 
 type handoffDeps struct {
-	messages       *hostMessages
-	cliMessages    *clitext.Messages
+	messages *clitext.Messages
+
 	lang           languageSource
 	sessionLang    func(name string) i18n.Language
 	exists         func(name string) bool
@@ -109,16 +109,15 @@ type handoffBrief func(ctx context.Context, source string) (string, error)
 func sessionBrief(store *state.State, sessions *sessionTable, lang languageSource, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *ModelDiscovery, ledger usageLedger) handoffBrief {
 	return func(ctx context.Context, source string) (string, error) {
 		in := contracts.Input{Args: map[string]string{paramName: source, "task": handoffBriefTaskFor(store, source, lang()), "timeout": handoffBriefWait.String()}}
-		outcome, err := runSeedVerb(ctx, sessions.messages, sessions.cliMessages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, models, ledger)
+		outcome, err := runSeedVerb(ctx, sessions.messages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, models, ledger)
 		return outcome.text, err
 	}
 }
 
-func sessionHandoffCmd(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, reg *cli.Registry, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(contracts.Input) error) contracts.LeafNode {
+func sessionHandoffCmd(name func(string) contracts.Name, lang languageSource, reg *cli.Registry, store *state.State, sessions *sessionTable, brief handoffBrief, checkAccount func(contracts.Input) error) contracts.LeafNode {
 	return sessionHandoffLeaf(name, handoffDeps{
-		messages:    sessions.messages,
-		cliMessages: cliMessages,
-		lang:        lang,
+		messages: sessions.messages,
+		lang:     lang,
 		sessionLang: func(name string) i18n.Language {
 			return namedSessionLanguage(store, name, lang())
 		},
@@ -137,7 +136,7 @@ func sessionHandoffCmd(name func(string) contracts.Name, cliMessages *clitext.Me
 		brief: brief,
 		create: func(ctx context.Context, input contracts.Input) (string, error) {
 			res, err := reg.Run(ctx, []string{nsSession, verbCreate}, input)
-			return cli.Render(sessions.cliMessages, res, err, input.JSON, i18n.English)
+			return cli.Render(sessions.messages, res, err, input.JSON, i18n.English)
 		},
 		send: func(ctx context.Context, target, author, text string) error {
 			return sendToSession(ctx, sessions, contracts.Input{Args: map[string]string{paramName: target, "author": author, "text": text}})
@@ -201,7 +200,7 @@ func (d handoffDeps) run(ctx context.Context, input contracts.Input) (string, er
 	}
 	target := strings.TrimSpace(input.Get(paramTo))
 	if target == "" {
-		return handoffPointer(d.cliMessages, d.replyLang(source), source), nil
+		return handoffPointer(d.messages, d.replyLang(source), source), nil
 	}
 	if err := checkHandoffTargets(input, byAgent); err != nil {
 		return "", err
@@ -272,7 +271,7 @@ func (d handoffDeps) checkedArgs(source, target, parent string, input contracts.
 func (d handoffDeps) launch(ctx context.Context, source string, input contracts.Input, account string, args map[string]string) (string, string, error) {
 	brief, err := d.brief(ctx, source)
 	if err != nil {
-		return "", "", wrapHost(d.messages, err, msgHandoffBriefFrom, map[string]any{sourceParam: source})
+		return "", "", d.messages.CausedFailure(i18n.English, err, clitext.HandoffBriefFrom, map[string]any{clitext.ParamSource: source})
 	}
 	reply, err := d.create(ctx, contracts.Input{Args: args})
 	if err != nil {
@@ -305,11 +304,11 @@ func isAccountRefusal(err error) bool {
 		errors.Is(err, manager.ErrAccountRemote)
 }
 
-func inheritedAccountError(messages *hostMessages, input contracts.Input, source, account string, err error) error {
+func inheritedAccountError(messages *clitext.Messages, input contracts.Input, source, account string, err error) error {
 	if _, given := input.Lookup("account"); given || account == "" || !isAccountRefusal(err) {
 		return err
 	}
-	return wrapHost(messages, err, msgHandoffAccountInherited, map[string]any{"Account": account, sourceParam: source, commandParam: retryCommand(source, input)})
+	return messages.CausedFailure(i18n.English, err, clitext.HandoffAccountInherited, map[string]any{"Account": account, clitext.ParamSource: source, clitext.ParamCommand: retryCommand(source, input)})
 }
 
 func retryCommand(source string, input contracts.Input) string {
@@ -333,9 +332,9 @@ func retryFlag(key, value string) string {
 
 func (d handoffDeps) deliver(ctx context.Context, source, target, reply, brief, account string) (string, error) {
 	if err := d.send(ctx, target, "session "+source, handoffMessage(source, brief)); err != nil {
-		return "", wrapHost(d.messages, err, msgHandoffNotDelivered, map[string]any{nameParam: target})
+		return "", d.messages.CausedFailure(i18n.English, err, clitext.HandoffNotDelivered, map[string]any{clitext.ParamName: target})
 	}
-	return handoffReport(d.cliMessages, d.replyLang(source), source, target, reply, brief, account), nil
+	return handoffReport(d.messages, d.replyLang(source), source, target, reply, brief, account), nil
 }
 
 func newSessionArgs(target, account string, input contracts.Input, parent string) map[string]string {
@@ -361,8 +360,8 @@ func (d handoffDeps) replyLang(source string) i18n.Language {
 	return d.sessionLang(source)
 }
 
-func handoffPointer(cliMessages *clitext.Messages, lang i18n.Language, source string) string {
-	text := cliMessages.For(lang)
+func handoffPointer(messages *clitext.Messages, lang i18n.Language, source string) string {
+	text := messages.For(lang)
 	where := text.Text(clitext.HostHandoffSession, nil)
 	if source != "" {
 		where = text.Text(clitext.ServeSessionFailed, clitext.Params{clitext.ParamName: source})
@@ -374,8 +373,8 @@ func handoffMessage(source, brief string) string {
 	return "[Handover from session " + source + "]\n\n" + brief
 }
 
-func handoffReport(cliMessages *clitext.Messages, lang i18n.Language, source, target, reply, brief, account string) string {
-	text := cliMessages.For(lang)
+func handoffReport(messages *clitext.Messages, lang i18n.Language, source, target, reply, brief, account string) string {
+	text := messages.For(lang)
 	if account == "" {
 		account = text.Text(clitext.SessionAccountVendorDefault, nil)
 	}

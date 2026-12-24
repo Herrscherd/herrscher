@@ -123,7 +123,7 @@ func TestTwoWaitsInOneConversationAreAbandonedOneEach(t *testing.T) {
 func TestAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.T) {
 	ledger := newOperatorPostLedger(t.TempDir())
 	gateway := &namedGateway{kind: "lobby"}
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 
 	forget := table.tellGatewaysRecorded(context.Background(), "alpha", contracts.Notice{Code: contracts.CodeMCPSignInRequired}, turnInterrupted("wait-2"), ledger)
@@ -146,7 +146,7 @@ func TestAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.T) {
 func TestAFailedWithdrawalOfAResumedWaitIsNotAbandonedAtTheNextStart(t *testing.T) {
 	dir := t.TempDir()
 	operator := &operatorGateway{withdrawFails: 100}
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: operator}}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: operator}}, nil, nil, io.Discard)
 	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 	notice := operatorSignInNotice{table: table, ledger: newOperatorPostLedger(dir)}
 

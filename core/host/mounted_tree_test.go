@@ -17,7 +17,7 @@ import (
 func productionRegistry(t *testing.T) *cli.Registry {
 	t.Helper()
 	options := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English, Warnings: io.Discard}
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), NewMessages(), nil, options)
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, options)
 	if err != nil {
 		t.Fatalf("the production registry refused to start: %v", err)
 	}

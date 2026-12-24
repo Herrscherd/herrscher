@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -41,11 +42,11 @@ func TestForwardDecodeFr(t *testing.T) {
 		}
 	})
 	go answerNotJSON(t, ln)
-	_, _, derr := forwardUnknownVerb(context.Background(), layout, host.NewMessages(), []string{"nope"})
+	_, _, derr := forwardUnknownVerb(context.Background(), layout, clitext.NewMessages(), []string{"nope"})
 	if derr == nil {
 		t.Fatal("want a decode failure from the daemon answer")
 	}
-	line := forwardedFailureLine(testMessages(), host.NewMessages(), i18n.French, derr)
+	line := forwardedFailureLine(testMessages(), i18n.French, derr)
 	if !strings.Contains(line, "décodage de la réponse impossible") {
 		t.Fatalf("french line = %q", line)
 	}

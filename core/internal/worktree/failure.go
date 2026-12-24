@@ -1,11 +1,8 @@
 package worktree
 
 import (
-	"errors"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 // FailureError is an error a person reads. Its message is a key of the catalog and
@@ -39,30 +36,10 @@ func (f FailureError) Text(lang i18n.Language) string {
 	if err != nil {
 		return string(f.Key)
 	}
-	if f.Cause == nil {
-		return text
-	}
-	return text + f.messages.CauseDetail(lang, f.causeIn(lang))
+	return text + f.messages.CauseDetail(lang, f.Cause)
 }
 
-func (f FailureError) causeIn(lang i18n.Language) error {
-	joined, several := f.Cause.(interface{ Unwrap() []error })
-	if !several {
-		return f.partIn(lang, f.Cause)
-	}
-	parts := make([]error, 0, len(joined.Unwrap()))
-	for _, part := range joined.Unwrap() {
-		parts = append(parts, f.partIn(lang, part))
-	}
-	return errors.Join(parts...)
-}
-
-func (f FailureError) partIn(lang i18n.Language, cause error) error {
-	if failure, found := errors.AsType[FailureError](cause); found {
-		return localized.CauseError(failure.Text(lang))
-	}
-	if _, local, isGitRefusal := f.messages.GitRefusal(lang, cause); isGitRefusal {
-		return localized.CauseError(local)
-	}
-	return cause
+// Phrase renders the failure in lang through messages.
+func (f FailureError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return NewFailure(messages, f.Key, f.Params, f.Cause).Text(lang)
 }

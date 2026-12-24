@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
@@ -114,15 +115,15 @@ func (r issueWebhookRoutes) open(ctx context.Context, run func(context.Context) 
 	}
 }
 
-func issueWebhookSettings(messages *hostMessages) (issuewebhook.Config, error) {
+func issueWebhookSettings(messages *clitext.Messages) (issuewebhook.Config, error) {
 	cfg, err := issuewebhook.ParseConfig(envx.Get(envWebhookAddr), webhookSecret())
 	if err != nil {
-		return issuewebhook.Config{}, wrapHost(messages, err, msgServeWebhook, nil)
+		return issuewebhook.Config{}, messages.CausedFailure(i18n.English, err, clitext.ServeWebhook, nil)
 	}
 	return cfg, nil
 }
 
-func hubPreflight(messages *hostMessages, options Options) (issuewebhook.Config, error) {
+func hubPreflight(messages *clitext.Messages, options Options) (issuewebhook.Config, error) {
 	if options.Runtime.Dir() == "" {
 		return issuewebhook.Config{}, errNoRuntimeLayout
 	}
@@ -135,7 +136,7 @@ type issueIntake struct {
 	opening    webhookOpenings
 }
 
-func (i *issueIntake) start(ctx context.Context, stopHub context.CancelCauseFunc, webhook issuewebhook.Config, messages *hostMessages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration, log *slog.Logger, forges *connectorHost) error {
+func (i *issueIntake) start(ctx context.Context, stopHub context.CancelCauseFunc, webhook issuewebhook.Config, messages *clitext.Messages, options Options, targets []issuetrigger.Target, store *state.State, runningHub *hub, sessions *sessionTable, clock func() time.Time, tick time.Duration, log *slog.Logger, forges *connectorHost) error {
 	issues := newIssueTriggers(messages, options, targets, store, runningHub, sessions, clock, forges)
 	if err := releaseOrphanClaims(store, log); err != nil {
 		return err
@@ -171,7 +172,7 @@ func (i *issueIntake) wait() {
 	i.background.Wait()
 }
 
-func startIssueWebhook(ctx context.Context, messages *hostMessages, cfg issuewebhook.Config, dispatch issuewebhook.Dispatcher, fail func(error), intake *issueIntake, log *slog.Logger) error {
+func startIssueWebhook(ctx context.Context, messages *clitext.Messages, cfg issuewebhook.Config, dispatch issuewebhook.Dispatcher, fail func(error), intake *issueIntake, log *slog.Logger) error {
 	if !cfg.Enabled() {
 		return nil
 	}
@@ -186,7 +187,7 @@ func startIssueWebhook(ctx context.Context, messages *hostMessages, cfg issueweb
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp", cfg.Addr())
 	if err != nil {
-		return wrapHost(messages, err, msgServeWebhook, nil)
+		return messages.CausedFailure(i18n.English, err, clitext.ServeWebhook, nil)
 	}
 	log.Info("issue webhook listening", "addr", cfg.Addr())
 	intake.background.Add(1)

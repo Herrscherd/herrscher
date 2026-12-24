@@ -79,7 +79,8 @@ func TestRunHidesTheAnnounceKeyFromTheEnvironmentAfterCapturingIt(t *testing.T) 
 		t.Fatal(err)
 	}
 	child := exec.CommandContext(t.Context(), os.Args[0])
-	child.Env = append(os.Environ(),
+	child.Env = append(
+		os.Environ(),
 		reexecMarker+"=1",
 		testRuntimeRootKey+"="+layout.Dir(),
 		"HERRSCHER_ANNOUNCE_KEY="+reexecAnnounceKey,

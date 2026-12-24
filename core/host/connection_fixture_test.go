@@ -116,9 +116,9 @@ func shareTestRelay(t *testing.T, connections ...string) *relayHub {
 	return relay
 }
 
-func grantAs(t *testing.T, proxy *keyproxy.Proxy, session, person string) {
+func grantAs(t *testing.T, proxy *keyproxy.Proxy, person string) {
 	t.Helper()
-	lease := keyproxy.Lease{Connection: shareTestConnection, Session: session, Person: person, Level: contracts.LevelRead, TTL: relayLeaseTTL}
+	lease := keyproxy.Lease{Connection: shareTestConnection, Session: "s-ana", Person: person, Level: contracts.LevelRead, TTL: relayLeaseTTL}
 	if _, err := proxy.Grant(relayTestRoute(t), lease); err != nil {
 		t.Fatalf("Grant: %v", err)
 	}

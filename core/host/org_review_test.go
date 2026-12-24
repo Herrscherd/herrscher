@@ -116,7 +116,7 @@ func TestRemovingAMemberRevokesTheLeasesOnTheOrganisationsConnections(t *testing
 	}
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
-	grantAs(t, proxy, "s-ana", reviewAna)
+	grantAs(t, proxy, reviewAna)
 	if _, err := removeOrgMember(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName, reviewAna}, nil)); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestLeavingRevokesTheLeasesOfTheDepartingPerson(t *testing.T) {
 	}
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
-	grantAs(t, proxy, "s-ana", reviewAna)
+	grantAs(t, proxy, reviewAna)
 	if _, err := leaveOrg(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName}, nil)); err != nil {
 		t.Fatalf("leave: %v", err)
 	}

@@ -276,7 +276,10 @@ func (r mcpRegistry) envFailure(err error) error {
 	if !errors.As(err, &keyErr) {
 		return err
 	}
-	params := clitext.Params{clitext.ParamServer: keyErr.Server, clitext.ParamKey: keyErr.Key}
+	params := clitext.Params{clitext.ParamServer: keyErr.Server}
+	if keyErr.Reason != agent.MCPEnvKeyEmpty && keyErr.Reason != agent.MCPEnvKeyNUL {
+		params[clitext.ParamKey] = keyErr.Key
+	}
 	keys := map[agent.MCPEnvKeyReason]clitext.Key{
 		agent.MCPEnvKeyEmpty:   clitext.MCPErrEnvEmpty,
 		agent.MCPEnvKeyEquals:  clitext.MCPErrEnvEquals,

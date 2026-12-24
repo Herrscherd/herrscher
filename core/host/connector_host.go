@@ -134,7 +134,7 @@ func (c *connectorHost) withdrawLeft(ctx context.Context, gateways func() []Deps
 			unreadable(family)
 		}
 		for idx := range restored {
-			verbs.retained.keep(noticeKey{instance: restored[idx].Instance, id: restored[idx].NoticeID}, verbs.ledger.withdrawRecord(gateways, restored[idx]))
+			verbs.reminders.Retain(connectors.ReminderKey{Instance: restored[idx].Instance, NoticeID: restored[idx].NoticeID}, verbs.ledger.withdrawRecord(gateways, restored[idx]))
 		}
 	}
 }

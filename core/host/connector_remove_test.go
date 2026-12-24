@@ -25,11 +25,12 @@ func (f *fakeConnectorRemover) Remove(context.Context, string) (connectors.Revoc
 
 func connectorRemoveVerbs(st *state.State, remover connectorRemover) *connectorVerbs {
 	return &connectorVerbs{
-		family:  "testforge",
-		remover: remover,
-		store:   st,
-		hosts:   clitext.NewMessages(),
-		lang:    func() i18n.Language { return i18n.English },
+		reminders: connectors.NewReminders(),
+		family:    "testforge",
+		remover:   remover,
+		store:     st,
+		hosts:     clitext.NewMessages(),
+		lang:      func() i18n.Language { return i18n.English },
 	}
 }
 

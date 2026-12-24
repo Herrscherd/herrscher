@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"maps"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -34,7 +36,7 @@ func newConnectionAccess(messages *clitext.Messages, store *state.State, directo
 		Leases:    &sessions.relay,
 		Desk:      accessDesk{store: store, sessions: sessions},
 		Clock:     clock,
-		NewID:     newApprovalID,
+		NewID:     rand.Text,
 	})
 }
 
@@ -65,7 +67,9 @@ func (d accessDesk) Show(ctx context.Context, question *connection.Question) {
 }
 
 func (d accessDesk) Close(question *connection.Question, answer connection.Answer) {
-	answerPublisher(d.sessions, question.Session, question.ID)(answer.String())
+	if driver := d.sessions.approvalDriver(question.Session); driver != nil {
+		driver.publishApproval([]contracts.Event{{T: eventwire.EventApprovalAnswered, Value: question.ID, Text: answer.String()}})
+	}
 }
 
 func (s *sessionTable) openNames() []string {
@@ -130,7 +134,7 @@ func answerAccessPick(ctx context.Context, access *connection.Access, value stri
 	return answerAccess(ctx, access, questionID, answer)
 }
 
-func answerAccessFromApprove(ctx context.Context, access *connection.Access, questionID string, scope approvalScope) error {
+func answerAccessFromApprove(ctx context.Context, access *connection.Access, questionID string, scope approvaldesk.Scope) error {
 	answer, err := accessAnswerOf(scope)
 	if err != nil {
 		return err
@@ -146,15 +150,15 @@ func answerAccess(ctx context.Context, access *connection.Access, questionID str
 	return err
 }
 
-func accessAnswerOf(scope approvalScope) (connection.Answer, error) {
+func accessAnswerOf(scope approvaldesk.Scope) (connection.Answer, error) {
 	switch scope {
-	case scopeOnce:
+	case approvaldesk.Once:
 		return connection.AnswerOnce, nil
-	case scopeAlways:
+	case approvaldesk.Always:
 		return connection.AnswerAlways, nil
-	case scopeDeny:
+	case approvaldesk.Refused:
 		return connection.AnswerDeny, nil
-	case scopeSession:
+	case approvaldesk.ForSession:
 		return 0, errAccessSessionScope
 	}
 	return 0, errAccessSessionScope

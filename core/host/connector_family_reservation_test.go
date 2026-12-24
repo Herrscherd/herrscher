@@ -3,7 +3,6 @@ package host
 import (
 	"bytes"
 	"errors"
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -188,7 +187,7 @@ func TestTheLocalRegistryMountsEveryVerbOfAHostedConnector(t *testing.T) {
 }
 
 func TestEveryNativeFamilyIsReservedFromConnectors(t *testing.T) {
-	h := lifecycleHub(t, authzState(t, nil, nil), newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := lifecycleHub(t, authzState(t, nil, nil), testApprovals(t))
 	reserved := ReservedFamilies()
 	verbs := h.reg.Index().Verbs()
 	if len(verbs) == 0 {

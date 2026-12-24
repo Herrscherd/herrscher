@@ -2,7 +2,6 @@ package host
 
 import (
 	"errors"
-	"io"
 	"path/filepath"
 	"testing"
 	"time"
@@ -22,7 +21,7 @@ func TestRefusedBridgeLeavesAnAlreadyLiveSessionListening(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
 	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}

@@ -1,7 +1,6 @@
 package host
 
 import (
-	"io"
 	"path/filepath"
 	"testing"
 	"testing/synctest"
@@ -16,7 +15,7 @@ func TestUnderLockRetirementsShareOneGraceInReconcile(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 		names := []string{"start-a", "start-b", "start-c"}
-		h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
+		h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 		h.runtime = isolatedRuntimeDir(t)
 		h.teardownGrace = reconcileGrace
 		release := make(chan struct{})

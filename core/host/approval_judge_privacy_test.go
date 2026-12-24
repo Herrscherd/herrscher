@@ -6,8 +6,10 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
 func secretVerbRequest(t *testing.T, args ...string) approval.Request {
@@ -49,7 +51,9 @@ func TestTheSmartWarningsNeverLogASecretValue(t *testing.T) {
 		name  string
 		judge riskJudge
 	}{
-		{name: "no model", judge: nil},
+		{name: "no model", judge: func(context.Context, approval.Request) (approval.Risk, error) {
+			return 0, approvaldesk.ErrNoJudge
+		}},
 		{name: "model failure", judge: func(context.Context, approval.Request) (approval.Risk, error) {
 			return 0, errors.New("backend unreachable")
 		}},
@@ -57,9 +61,10 @@ func TestTheSmartWarningsNeverLogASecretValue(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var warn bytes.Buffer
-			table := newApprovalTableWithNoMountedLeaf(&warn)
-			table.judge = tt.judge
-			table.rated(context.Background(), nil, "s1", req, approval.Ask)
+			approvals := testApprovals(t, reportedTo(testLanguage(), &warn), ratedBy(tt.judge))
+			unanswered, cancel := context.WithCancel(t.Context())
+			cancel()
+			askDesk(unanswered, approvals, "s1", req, approval.Policy{}, approval.ModeSmart, time.Minute)
 			if warn.Len() == 0 {
 				t.Fatal("no warning was written, the test checks nothing")
 			}

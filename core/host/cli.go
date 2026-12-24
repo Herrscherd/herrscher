@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -166,7 +167,7 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	return reg.MountNative(worktreeNode, projectNode, setNode, serviceNode, agentNode, forgeNode)
 }
 
-func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
+func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvaldesk.Desk, sessions *sessionTable) (hostDeps, error) {
 	options = withOperatorLanguage(options).withModels(sessions.messages)
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.messages, instID)
@@ -273,7 +274,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: uiRejected}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, access *connection.Access, schedSlot *schedulerSlot, seedCoord *coordinatorSlot, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, access *connection.Access, schedSlot *schedulerSlot, seedCoord *coordinatorSlot, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
 	settings, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler, ends)
 	if err != nil {
 		return err
@@ -499,7 +500,9 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
 	terminal := newTerminalChannelAdmin()
 	reg := newRegistry(messages)
-	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, reg, newApprovalTable(messages, options.languageSource(), options.Warnings, reg).withLedger(hostState), newSessionTable(messages, options.live.Get, hostState))
+	sessions := newSessionTable(messages, options.live.Get, hostState)
+	approvals := newApprovals(messages, options.languageSource(), options.Warnings, hostState, sessions, reg.Index())
+	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, reg, approvals, sessions)
 	if err != nil {
 		return nil, err
 	}

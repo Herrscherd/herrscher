@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -90,8 +91,8 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		t.Fatalf("Add: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(ruleBookOf(st))
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab), ruledIn(ruleBookOf(st)))
 	if err = mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
@@ -324,7 +325,7 @@ func TestASessionReadsADriveItsAgentMayRead(t *testing.T) {
 	if err != nil || !strings.Contains(listed, "bravo") || !strings.Contains(listed, "read") {
 		t.Fatalf("alpha list = %q, %v", listed, err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("a read asked the operator: %+v", pending)
 	}
 	if entries := rig.journal(t); len(entries) != 1 || entries[0].Agent != "agent-a" || entries[0].Session != "s1" || entries[0].Op != connectors.Op("read") {
@@ -345,7 +346,7 @@ func TestASessionWithoutAccessIsRefusedWithoutAQuestion(t *testing.T) {
 	if err := rig.refusalWithoutAQuestion(t, "alpha", "write", "bravo", "a.md", "--from", "out.md"); !strings.Contains(err.Error(), "write") {
 		t.Fatalf("a write without write access: err = %v, want a refusal", err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("the operator was asked about a write the agent may not make: %+v", pending)
 	}
 	if got := rig.fake.Get(t, "bravo", "a.md"); got != "x" {
@@ -373,14 +374,14 @@ func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 	}
 }
 
-func (r connRig) answerWrite(t *testing.T, argv []string, answer approvalAnswer) error {
+func (r connRig) answerWrite(t *testing.T, argv []string, answer approvaldesk.Answer) error {
 	t.Helper()
 	done := r.dispatchAsync(t, argv)
 	pending := onlyPending(t, r.approvals)
-	if pending.Tool != approval.VerbTool || pending.Subject != strings.Join(argv, " ") {
+	if pending.Request.Tool != approval.VerbTool || pending.Request.Subject != strings.Join(argv, " ") {
 		t.Fatalf("pending = %+v, want the write asked as Herrscher(%s)", pending, strings.Join(argv, " "))
 	}
-	if !settleApproval(r.approvals, pending.ID, answer) {
+	if !r.approvals.Settle(pending.ID, answer) {
 		t.Fatal("the question vanished before the operator answered")
 	}
 	return <-done
@@ -403,7 +404,7 @@ func TestTheAlwaysRulePassesTheSameWriteWithoutAskingAgain(t *testing.T) {
 	argv := []string{"alpha", "write", "bravo", "projet-a/report.md", "--from", "out.md"}
 	rig.writeSource(t, "first")
 
-	if err := rig.answerWrite(t, argv, approvalAnswer{scope: scopeAlways}); err != nil {
+	if err := rig.answerWrite(t, argv, approvaldesk.Answer{Scope: approvaldesk.Always}); err != nil {
 		t.Fatalf("the approved write failed: %v", err)
 	}
 	if got := rig.fake.Get(t, "bravo", "projet-a/report.md"); got != "first" {
@@ -427,11 +428,11 @@ func TestTheAlwaysRulePassesTheSameWriteWithoutAskingAgain(t *testing.T) {
 func TestAWriteToAnotherFileIsAskedAgainAndARefusalSendsNothing(t *testing.T) {
 	rig := newWriterRig(t)
 	rig.writeSource(t, "report")
-	if err := rig.answerWrite(t, []string{"alpha", "write", "bravo", "projet-a/report.md", "--from", "out.md"}, approvalAnswer{scope: scopeAlways}); err != nil {
+	if err := rig.answerWrite(t, []string{"alpha", "write", "bravo", "projet-a/report.md", "--from", "out.md"}, approvaldesk.Answer{Scope: approvaldesk.Always}); err != nil {
 		t.Fatalf("the approved write failed: %v", err)
 	}
 
-	if err := rig.answerWrite(t, []string{"alpha", "write", "bravo", "projet-a/other.md", "--from", "out.md"}, approvalAnswer{scope: scopeDeny}); err == nil {
+	if err := rig.answerWrite(t, []string{"alpha", "write", "bravo", "projet-a/other.md", "--from", "out.md"}, approvaldesk.Answer{Scope: approvaldesk.Refused}); err == nil {
 		t.Fatal("a refused write ran")
 	}
 	if got := rig.fake.Get(t, "bravo", "projet-a/other.md"); got != "" {
@@ -469,8 +470,8 @@ func TestAWriteIsAskedUnderOneSubjectWhateverItsForm(t *testing.T) {
 	rig.writeSource(t, "x")
 	done := rig.dispatchAsync(t, []string{"alpha", "write", "--alpha=bravo", "--from=out.md", "--path=projet-a/ok.md"})
 	pending := onlyPending(t, rig.approvals)
-	if want := "alpha write bravo projet-a/ok.md --from out.md"; pending.Subject != want {
-		t.Fatalf("subject = %q, want %q", pending.Subject, want)
+	if want := "alpha write bravo projet-a/ok.md --from out.md"; pending.Request.Subject != want {
+		t.Fatalf("subject = %q, want %q", pending.Request.Subject, want)
 	}
 	answerApproval(rig.approvals, pending.ID, approval.Allow)
 	if err := <-done; err != nil {
@@ -490,7 +491,7 @@ func TestAFolderRuleCoversTheFolderAndNothingElse(t *testing.T) {
 	if got := rig.fake.Get(t, "bravo", "projet-a/a.md"); got != "x" {
 		t.Fatalf("remote = %q", got)
 	}
-	if err := rig.answerWrite(t, []string{"alpha", "write", "bravo", "projet-b/secret.md", "--from", "out.md"}, approvalAnswer{scope: scopeDeny}); err == nil {
+	if err := rig.answerWrite(t, []string{"alpha", "write", "bravo", "projet-b/secret.md", "--from", "out.md"}, approvaldesk.Answer{Scope: approvaldesk.Refused}); err == nil {
 		t.Fatal("a write outside the ruled folder ran")
 	}
 }
@@ -553,10 +554,10 @@ func TestAStewardIsAskedForEveryWriteAndRemoval(t *testing.T) {
 	if _, err := rig.store.SetRole("session:s1", "steward", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := rig.answerWrite(t, []string{"alpha", "write", "bravo", "projet-a/a.md", "--from", "out.md"}, approvalAnswer{scope: scopeDeny}); err == nil {
+	if err := rig.answerWrite(t, []string{"alpha", "write", "bravo", "projet-a/a.md", "--from", "out.md"}, approvaldesk.Answer{Scope: approvaldesk.Refused}); err == nil {
 		t.Fatal("a refused write of a steward ran")
 	}
-	if err := rig.answerWrite(t, []string{"alpha", "remove", "bravo"}, approvalAnswer{scope: scopeDeny}); err == nil {
+	if err := rig.answerWrite(t, []string{"alpha", "remove", "bravo"}, approvaldesk.Answer{Scope: approvaldesk.Refused}); err == nil {
 		t.Fatal("a refused removal of a steward ran")
 	}
 	if _, err := rig.catalog.Find("bravo"); err != nil {

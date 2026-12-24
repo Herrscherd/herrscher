@@ -1,7 +1,6 @@
 package host
 
 import (
-	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,7 +17,7 @@ func TestAStuckTeardownWarnsOnceForItsWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	var warnings lockedBuffer
-	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&warnings))
+	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&warnings))
 	h.runtime = isolatedRuntimeDir(t)
 	h.teardownGrace = 30 * time.Millisecond
 	release := make(chan struct{})

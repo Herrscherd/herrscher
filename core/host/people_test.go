@@ -250,7 +250,7 @@ func TestTheApprovalIsAddressedToTheSessionsPerson(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Name: "revue", Person: "sam"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := addressedTo(st, "revue", approval.Request{Tool: "Bash", Subject: "ls"}); got.Person != "sam" || got.Tool != "Bash" {
+	if got := hubDesk(st, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil)).questionOf("revue", approval.Request{Tool: "Bash", Subject: "ls"}).Request; got.Person != "sam" || got.Tool != "Bash" {
 		t.Fatalf("the request for revue is addressed to %q, want sam", got.Person)
 	}
 }

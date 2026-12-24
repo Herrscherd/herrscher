@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -58,7 +59,7 @@ type overviewSource struct {
 	branches  worktree.BranchReader
 	partDir   string
 	sessions  *sessionTable
-	approvals *approvalTable
+	approvals *approvaldesk.Desk
 	folds     *transcripts.Cache
 	seen      *seenTable
 }
@@ -80,8 +81,9 @@ func knownCost(cost float64, complete bool) *float64 {
 
 func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
 	waiting := make(map[string]bool)
-	for _, pending := range pendingApprovals(src.approvals, src.sessions) {
-		waiting[pending.Session] = true
+	pending := src.approvals.Waiting()
+	for index := range pending {
+		waiting[pending[index].Session] = true
 	}
 	sessions := src.st.SnapshotSessions()
 	out := make([]SessionOverview, 0, len(sessions))

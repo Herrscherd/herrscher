@@ -3,7 +3,6 @@
 package host
 
 import (
-	"io"
 	"path/filepath"
 	"testing"
 
@@ -23,7 +22,7 @@ func resumeHubWith(t *testing.T, sess state.Session) (*hub, *state.State) {
 		t.Fatal(err)
 	}
 	answeringListener(t, SessionCommandSocketPathIn(layout, "", sess.Name))
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = layout
 	return h, st
 }

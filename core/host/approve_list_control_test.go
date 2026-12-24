@@ -2,9 +2,9 @@ package host
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"io"
 	"testing"
 	"time"
 
@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -40,7 +41,7 @@ func (deskAt) Close(*connection.Question, connection.Answer) {}
 
 type listControlFixture struct {
 	store     *state.State
-	approvals *approvalTable
+	approvals *approvaldesk.Desk
 	sessions  *sessionTable
 	tree      approval.Tree
 	list      func(context.Context, contracts.Input) (contracts.Result, error)
@@ -48,11 +49,15 @@ type listControlFixture struct {
 
 func newListControlFixture(t *testing.T, toolPerson string) listControlFixture {
 	t.Helper()
+	return newListControlFixtureFor(t, approval.Request{Tool: "shell", Person: toolPerson})
+}
+
+func newListControlFixtureFor(t *testing.T, waiting approval.Request) listControlFixture {
+	t.Helper()
 	store := listControlState(t)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	now := time.Now()
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.m["beta"] = &pendingApproval{id: "beta", session: "beta", req: approval.Request{Tool: "shell", Person: toolPerson}, asked: now, deadline: now.Add(time.Hour)}
+	approvals := testApprovals(t, servedTo(sessions), named("beta"))
+	askAndWait(t, approvals, "beta", waiting)
 	access := connection.NewAccess(connection.AccessNeeds{
 		Messages:  clitext.NewMessages(),
 		Directory: connectionTestCatalog(t).over(store),
@@ -61,7 +66,7 @@ func newListControlFixture(t *testing.T, toolPerson string) listControlFixture {
 		Leases:    &relayHub{},
 		Desk:      deskAt("beta"),
 		Clock:     time.Now,
-		NewID:     newApprovalID,
+		NewID:     rand.Text,
 	})
 	if _, err := access.Hold(t.Context(), listControlConnection, "bob", contracts.LevelRead); !errors.Is(err, connection.ErrAsked) {
 		t.Fatalf("hold err = %v, want connection.ErrAsked", err)
@@ -196,10 +201,7 @@ const requiresHumanTool = "Bash"
 
 func newRequiresHumanFixture(t *testing.T) listControlFixture {
 	t.Helper()
-	f := newListControlFixture(t, "")
-	now := time.Now()
-	f.approvals.m["beta"] = &pendingApproval{id: "beta", session: "beta", req: approval.Request{Tool: requiresHumanTool, Subject: "xargs herrscher approve allow"}, asked: now, deadline: now.Add(time.Hour)}
-	return f
+	return newListControlFixtureFor(t, approval.Request{Tool: requiresHumanTool, Subject: "xargs herrscher approve allow"})
 }
 
 func TestApproveListHidesAnotherSessionsEntriesFromAnAgentOutsideItsSubtree(t *testing.T) {
@@ -224,10 +226,9 @@ func TestApproveListThroughTheHubShowsAnOwnerEveryPersonsApproval(t *testing.T) 
 	if _, err := st.SetRole("ana", "owner", ""); err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now()
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvals := testApprovals(t, named("alpha", "beta"))
 	for _, session := range []string{"alpha", "beta"} {
-		approvals.m[session] = &pendingApproval{id: session, session: session, req: approval.Request{Tool: "shell"}, asked: now, deadline: now.Add(time.Hour)}
+		askAndWait(t, approvals, session, approval.Request{Tool: "shell"})
 	}
 	h := authzHubWithApprovals(t, st, approvals)
 	res, err := h.Dispatch(withPrincipal(authz.Principal{ID: "ana"}), []string{"approve", "list", "--json"})
@@ -256,9 +257,8 @@ func TestApproveListHidesASameOwnerSessionOutsideTheAgentsSubtree(t *testing.T) 
 	if err := st.AddSessionInSlot(state.Session{Person: "ana", Name: "gamma", ChannelID: "chan-gamma", Dir: t.TempDir()}, nil); err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now()
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.m["alpha"] = &pendingApproval{id: "alpha", session: "alpha", req: approval.Request{Tool: "shell"}, asked: now, deadline: now.Add(time.Hour)}
+	approvals := testApprovals(t, named("alpha"))
+	askAndWait(t, approvals, "alpha", approval.Request{Tool: "shell"})
 	list := approveListRun(st, approvals, &sessionTable{}, newAccessRig(t, st).access, cli.NewRegistry(clitext.NewMessages()).Index())
 
 	if seen := listedApprovalSessions(holderCtx(authz.SessionPrincipal("gamma"), authz.Agent()), t, list); containsSession(seen, "alpha") {

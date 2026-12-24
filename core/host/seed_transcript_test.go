@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"path/filepath"
 	"testing"
 
@@ -23,8 +22,8 @@ func (plainSeedBackend) Close() error { return nil }
 
 func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 

@@ -35,8 +35,8 @@ func hubWith(t *testing.T, path []string, got *contracts.Input) *hub {
 
 func hubRunning(t *testing.T, path []string, run func(context.Context, contracts.Input) (contracts.Result, error)) *hub {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -52,8 +52,8 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 }
 
 func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -186,8 +186,8 @@ func TestHubCloseOmitsForceWhenFalse(t *testing.T) {
 }
 
 func TestHubDispatchSetSource(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -210,8 +210,8 @@ func TestHubDispatchSetSource(t *testing.T) {
 
 func newTestHub(t *testing.T, opts ...hubOption) *hub {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")

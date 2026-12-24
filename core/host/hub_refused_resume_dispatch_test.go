@@ -2,7 +2,6 @@ package host
 
 import (
 	"errors"
-	"io"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -27,7 +26,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountTestFamily(t, reg, "session", sessionListLeaf(t))
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = layout
 	h.teardownGrace = time.Hour
 	settling := make(chan struct{})

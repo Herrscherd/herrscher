@@ -11,12 +11,13 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
-func newLongWaitDesk(t *testing.T) (*approvalDesk, *approvalTable) {
+func newLongWaitDesk(t *testing.T) (*approvalDesk, *approvaldesk.Desk) {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	_, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
@@ -73,13 +74,13 @@ func TestASessionVerdictArrivingAtTheBoundGrantsNothing(t *testing.T) {
 		id := awaitPending(t, approvalTab, 1)[0].ID
 
 		time.Sleep(bridgeDeskBound())
-		if settleApproval(approvalTab, id, approvalAnswer{scope: scopeSession}) {
+		if approvalTab.Settle(id, approvaldesk.Answer{Scope: approvaldesk.ForSession}) {
 			t.Fatal("a session answer arriving at the bound was reported as taken")
 		}
 		if answer := <-answers; answer.Allowed() {
 			t.Fatalf("a session answer at the bound allowed the call: %+v", answer)
 		}
-		if desk.sessions.remembers("s1", approval.Request{Tool: "Bash", Subject: "git push"}) {
+		if (approvalSessions{sessions: desk.sessions}).Agreed("s1", approval.Request{Tool: "Bash", Subject: "git push"}) {
 			t.Fatal("a session answer at the bound recorded a rule for a call already refused")
 		}
 	})
@@ -92,13 +93,13 @@ func TestASessionVerdictBeforeTheBoundIsGrantedAndRemembered(t *testing.T) {
 		id := awaitPending(t, approvalTab, 1)[0].ID
 
 		time.Sleep(bridgeDeskBound() - time.Minute)
-		if !settleApproval(approvalTab, id, approvalAnswer{scope: scopeSession}) {
+		if !approvalTab.Settle(id, approvaldesk.Answer{Scope: approvaldesk.ForSession}) {
 			t.Fatal("a session answer given inside the bound was not taken")
 		}
 		if answer := <-answers; !answer.Allowed() {
 			t.Fatalf("a session answer inside the bound must allow the call, got %+v", answer)
 		}
-		if !desk.sessions.remembers("s1", approval.Request{Tool: "Bash", Subject: "git push"}) {
+		if !(approvalSessions{sessions: desk.sessions}).Agreed("s1", approval.Request{Tool: "Bash", Subject: "git push"}) {
 			t.Fatal("a session answer inside the bound was not remembered")
 		}
 	})
@@ -122,24 +123,24 @@ func TestAZeroConsumerIsRefusedAtOnceAndAsksNothing(t *testing.T) {
 		if elapsed := time.Since(started); elapsed != 0 {
 			t.Fatalf("a zero consumer waited %v, want no wait at all", elapsed)
 		}
-		if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
+		if pending := approvalTab.Waiting(); len(pending) != 0 {
 			t.Fatalf("a zero consumer left %d approvals for the operator", len(pending))
 		}
-		if desk.sessions.remembers("s1", req) {
+		if (approvalSessions{sessions: desk.sessions}).Agreed("s1", req) {
 			t.Fatal("a zero consumer recorded a rule")
 		}
 	})
 }
 
-func assertNoLateRule(t *testing.T, desk *approvalDesk, approvalTab *approvalTable, id string, req approval.Request) {
+func assertNoLateRule(t *testing.T, desk *approvalDesk, approvalTab *approvaldesk.Desk, id string, req approval.Request) {
 	t.Helper()
-	if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
+	if pending := approvalTab.Waiting(); len(pending) != 0 {
 		t.Fatalf("%d approvals still pending after the bound", len(pending))
 	}
-	if settleApproval(approvalTab, id, approvalAnswer{scope: scopeSession}) {
+	if approvalTab.Settle(id, approvaldesk.Answer{Scope: approvaldesk.ForSession}) {
 		t.Fatal("a late answer reached a question the bound had already ended")
 	}
-	if desk.sessions.remembers("s1", req) {
+	if (approvalSessions{sessions: desk.sessions}).Agreed("s1", req) {
 		t.Fatal("a late session answer recorded a rule for a call already refused")
 	}
 }

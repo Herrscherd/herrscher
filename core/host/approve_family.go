@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -19,7 +20,7 @@ type approveRunner = func(context.Context, contracts.Input) (contracts.Result, e
 
 const approveResource = contracts.Resource(nsApprove)
 
-func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, access *connection.Access, hook hookWriter) error {
+func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access, hook hookWriter) error {
 	node, err := approveFamilyNode(messages, lang, warn, hostState, agents, approvals, sessions, access, hook, reg.Index())
 	if err != nil {
 		return err
@@ -27,7 +28,7 @@ func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang lang
 	return reg.MountNative(node)
 }
 
-func approveFamilyNode(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, access *connection.Access, hook hookWriter, tree approval.Tree) (contracts.FamilyNode, error) {
+func approveFamilyNode(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access, hook hookWriter, tree approval.Tree) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)

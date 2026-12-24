@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -118,7 +119,7 @@ func runPermissionHook(ctx context.Context, owner *clitext.Messages, stdin io.Re
 
 func askApprovalSocket(ctx context.Context, messages *clitext.Messages, out, errOut io.Writer, lang i18n.Language, socket string, answerWait time.Duration, payload hookInput, rewrite commandRewriter) error {
 	req := contracts.ApprovalRequest{
-		ID:      newApprovalID(),
+		ID:      rand.Text(),
 		Tool:    payload.ToolName,
 		Subject: approval.SubjectOf(payload.ToolName, payload.ToolInput),
 	}

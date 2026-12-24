@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
 type recordRig struct {
@@ -33,7 +34,7 @@ func TestAnAgentWithAWriteGrantDraftsOnceTheOperatorAllows(t *testing.T) {
 	if rig.record.Drafts() != 0 {
 		t.Fatalf("the draft reached the plugin before the operator answered: %d", rig.record.Drafts())
 	}
-	if !settleApproval(rig.approvals, pending.ID, approvalAnswer{scope: scopeOnce}) {
+	if !rig.approvals.Settle(pending.ID, approvaldesk.Answer{Scope: approvaldesk.Once}) {
 		t.Fatal("the question vanished before the operator answered")
 	}
 	if err := <-done; err != nil {
@@ -97,8 +98,8 @@ func TestAnAgentWithASendGrantSendsAtOnce(t *testing.T) {
 			t.Fatalf("the send under a send grant failed: %v", err)
 		}
 	case <-time.After(5 * time.Second):
-		for _, pending := range pendingApprovals(rig.approvals, nil) {
-			settleApproval(rig.approvals, pending.ID, approvalAnswer{scope: scopeDeny})
+		for _, pending := range rig.approvals.Waiting() {
+			rig.approvals.Settle(pending.ID, approvaldesk.Answer{Scope: approvaldesk.Refused})
 		}
 		t.Fatal("the send under a send grant did not run at once")
 	}

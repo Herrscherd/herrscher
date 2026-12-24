@@ -3832,11 +3832,6 @@
     "other": "--session and --always are two scopes: pick one"
   },
   {
-    "id": "cli.host.fault.no_risk_model",
-    "description": "Host command error shown to the operator (no risk model)",
-    "other": "no LLM backend is configured"
-  },
-  {
     "id": "cli.host.fault.announce_disabled",
     "description": "Host command error shown to the operator (announce disabled)",
     "other": "the local network announcement is switched off by deviceAnnounce"
@@ -14605,11 +14600,6 @@
     "id": "cli.approval.no_exact_subject",
     "description": "A request allowed always cannot become a rule because its subject has no exact form that a rule could name without matching more, Request names the tool and its subject",
     "other": "approvals: {{.Request}} was allowed once: it has no exact subject a rule could name without matching more"
-  },
-  {
-    "id": "cli.approval.no_rule_store",
-    "description": "A request allowed always cannot become a rule because no rule store is attached, Request names the tool and its subject",
-    "other": "approvals: {{.Request}} was allowed once: no rule store is attached, so no rule was written"
   },
   {
     "id": "cli.approval.rule_not_saved",

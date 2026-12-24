@@ -12,10 +12,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func shellFixture(t *testing.T, mode string) (*state.State, *approvalTable, *sessionTable, string) {
+func shellFixture(t *testing.T, mode string) (*state.State, *approvaldesk.Desk, *sessionTable, string) {
 	t.Helper()
 	dir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
@@ -30,7 +31,7 @@ func shellFixture(t *testing.T, mode string) (*state.State, *approvalTable, *ses
 			t.Fatalf("SetSessionApprovals: %v", err)
 		}
 	}
-	return st, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), dir
+	return st, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), dir
 }
 
 func TestSessionShellRunsInTheSessionDirAndReturnsOutput(t *testing.T) {
@@ -134,8 +135,8 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 	if _, err := st.SetRole("chat:2", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions))
 	h := authzHubWithApprovals(t, st, approvals)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -155,7 +156,7 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 	if _, err := h.authorize(sam, []string{"approve", "allow", pending.ID}); err != nil {
 		t.Fatalf("an operator linked to sam was refused the shell approval of her session: %v", err)
 	}
-	if !settleApproval(approvals, pending.ID, approvalAnswer{scope: scopeOnce}) {
+	if !approvals.Settle(pending.ID, approvaldesk.Answer{Scope: approvaldesk.Once}) {
 		t.Fatal("the approval of sam's session was no longer waiting")
 	}
 	if err := <-done; err != nil {

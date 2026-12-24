@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -139,7 +140,7 @@ func TestAPickOnAnUnknownAccessQuestionHasNoPendingChoice(t *testing.T) {
 func TestApproveAllowAlwaysFromTheOwnerCreatesTheShare(t *testing.T) {
 	rig := newAccessRig(t, shareTestStore(t, shareTestConnection))
 	id := rig.ask(t, contracts.LevelRead).ID
-	if err := answerAccessFromApprove(WithLocalOperator(t.Context()), rig.access, id, scopeAlways); err != nil {
+	if err := answerAccessFromApprove(WithLocalOperator(t.Context()), rig.access, id, approvaldesk.Always); err != nil {
 		t.Fatalf("approve allow --always: %v", err)
 	}
 	if _, found := rig.store.ShareOf(shareTestConnection, "ana"); !found {
@@ -150,7 +151,7 @@ func TestApproveAllowAlwaysFromTheOwnerCreatesTheShare(t *testing.T) {
 func TestAnAccessQuestionHasNoSessionScope(t *testing.T) {
 	rig := newAccessRig(t, shareTestStore(t, shareTestConnection))
 	id := rig.ask(t, contracts.LevelRead).ID
-	if err := answerAccessFromApprove(WithLocalOperator(t.Context()), rig.access, id, scopeSession); !errors.Is(err, errAccessSessionScope) {
+	if err := answerAccessFromApprove(WithLocalOperator(t.Context()), rig.access, id, approvaldesk.ForSession); !errors.Is(err, errAccessSessionScope) {
 		t.Fatalf("approve allow --session err = %v, want errAccessSessionScope", err)
 	}
 	if !rig.access.Asked(id) {

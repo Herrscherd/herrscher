@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -32,7 +31,7 @@ func newStartupTestHub(t *testing.T) *hub {
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	return newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
+	return newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 }
 
 func TestStopLiveJoinsAStartupItNoLongerTracksAsLive(t *testing.T) {

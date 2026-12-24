@@ -3832,11 +3832,6 @@
     "other": "--session et --always sont deux portées : choisissez-en une"
   },
   {
-    "id": "cli.host.fault.no_risk_model",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no risk model)",
-    "other": "aucun backend LLM n'est configuré"
-  },
-  {
     "id": "cli.host.fault.announce_disabled",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (announce disabled)",
     "other": "l'annonce sur le réseau local est coupée par deviceAnnounce"
@@ -14605,11 +14600,6 @@
     "id": "cli.approval.no_exact_subject",
     "description": "Une demande autorisée toujours ne peut pas devenir une règle, son sujet n'a pas de forme exacte qu'une règle puisse nommer sans couvrir plus que cette demande, Request nomme l'outil et son sujet",
     "other": "approbations : {{.Request}} a été autorisé une fois : il n'a pas de sujet exact qu'une règle puisse nommer sans couvrir plus que cette demande"
-  },
-  {
-    "id": "cli.approval.no_rule_store",
-    "description": "Une demande autorisée toujours ne peut pas devenir une règle, aucun magasin de règles n'est attaché, Request nomme l'outil et son sujet",
-    "other": "approbations : {{.Request}} a été autorisé une fois : aucun magasin de règles n'est attaché, donc aucune règle n'a été écrite"
   },
   {
     "id": "cli.approval.rule_not_saved",

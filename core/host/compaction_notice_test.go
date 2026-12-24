@@ -270,7 +270,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		sessions,
 		config.PluginWritesAllow,
 	)

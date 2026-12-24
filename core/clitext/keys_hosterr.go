@@ -19,7 +19,6 @@ const (
 	HostFaultConversationFork             = "cli.host.fault.conversation_fork"
 	HostFaultConversationRestore          = "cli.host.fault.conversation_restore"
 	HostFaultScopeConflict                = "cli.host.fault.scope_conflict"
-	HostFaultNoRiskModel                  = "cli.host.fault.no_risk_model"
 	HostFaultAnnounceDisabled             = "cli.host.fault.announce_disabled"
 	HostFaultAnnounceNoDirect             = "cli.host.fault.announce_no_direct"
 	HostFaultAnnounceNoAddress            = "cli.host.fault.announce_no_address"
@@ -215,7 +214,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultConversationFork:             nil,
 		HostFaultConversationRestore:          nil,
 		HostFaultScopeConflict:                nil,
-		HostFaultNoRiskModel:                  nil,
 		HostFaultAnnounceDisabled:             nil,
 		HostFaultAnnounceNoDirect:             nil,
 		HostFaultAnnounceNoAddress:            nil,

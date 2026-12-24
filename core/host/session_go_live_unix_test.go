@@ -4,7 +4,6 @@ package host
 
 import (
 	"errors"
-	"io"
 	"path/filepath"
 	"testing"
 
@@ -29,7 +28,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
 		config.PluginWritesAllow,
 	)

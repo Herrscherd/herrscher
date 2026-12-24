@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -40,19 +41,11 @@ func requireArgNames(t *testing.T, notice contracts.Notice, want ...string) map[
 	return args
 }
 
-type fixedSettings struct {
-	remind time.Duration
-}
-
-func (f fixedSettings) Notifications() state.Notifications {
-	return state.Notifications{Remind: f.remind}
-}
-
-func reminderRig(t *testing.T, remind time.Duration, window state.QuietHours) (*approvalTable, *sessionTable, *noticeGateway) {
+func reminderRig(t *testing.T, remind time.Duration, window state.QuietHours) (*approvaldesk.Desk, *noticeGateway) {
 	t.Helper()
 	store := storeWithWindow(t, window)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard).withNotifications(fixedSettings{remind: remind})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions), remindedAfter(remind))
 	sessions.store = store
 	sessions.quiet = noticeGate{store: store, now: quietNoon}
 	gateway := newNoticeGateway()
@@ -61,20 +54,20 @@ func reminderRig(t *testing.T, remind time.Duration, window state.QuietHours) (*
 	t.Cleanup(cancel)
 	go driver.deliverNotices(ctx)
 	sessions.register("s1", driver)
-	return approvals, sessions, gateway
+	return approvals, gateway
 }
 
-func unansweredAsk(approvals *approvalTable, sessions *sessionTable, wait time.Duration) approval.Decision {
-	decision, _ := decideApproval(context.Background(), approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, wait, 0)
+func unansweredAsk(approvals *approvaldesk.Desk, wait time.Duration) approval.Decision {
+	decision, _ := askDesk(context.Background(), approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, wait)
 	return decision
 }
 
 func TestAnUnansweredApprovalIsRelaidOnceToTheGateways(t *testing.T) {
-	approvals, sessions, gateway := reminderRig(t, 50*time.Millisecond, state.QuietHours{})
+	approvals, gateway := reminderRig(t, 50*time.Millisecond, state.QuietHours{})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		unansweredAsk(approvals, sessions, 400*time.Millisecond)
+		unansweredAsk(approvals, 400*time.Millisecond)
 	}()
 
 	record := awaitNotice(t, gateway)
@@ -83,9 +76,7 @@ func TestAnUnansweredApprovalIsRelaidOnceToTheGateways(t *testing.T) {
 	if args["Name"] != "s1" {
 		t.Fatalf("the reminder names session %q, want s1", args["Name"])
 	}
-	approvals.mu.Lock()
-	pendingIDs := slices.Collect(maps.Keys(approvals.m))
-	approvals.mu.Unlock()
+	pendingIDs := waitingIDs(approvals)
 	if len(pendingIDs) != 1 || args["Approval"] != pendingIDs[0] {
 		t.Fatalf("the reminder names approval %q, want the pending approval %v", args["Approval"], pendingIDs)
 	}
@@ -98,37 +89,21 @@ func TestAnUnansweredApprovalIsRelaidOnceToTheGateways(t *testing.T) {
 }
 
 func TestTheApprovalReminderIsNotHeldByTheQuietWindow(t *testing.T) {
-	approvals, sessions, gateway := reminderRig(t, 50*time.Millisecond, windowAroundNoon())
+	approvals, gateway := reminderRig(t, 50*time.Millisecond, windowAroundNoon())
 
-	unansweredAsk(approvals, sessions, 400*time.Millisecond)
+	unansweredAsk(approvals, 400*time.Millisecond)
 
 	requireCode(t, awaitNotice(t, gateway).notice, contracts.CodeApprovalReminder)
 }
 
 func TestAZeroReminderDelayRelaysNothing(t *testing.T) {
-	approvals, sessions, gateway := reminderRig(t, 0, state.QuietHours{})
+	approvals, gateway := reminderRig(t, 0, state.QuietHours{})
 
-	unansweredAsk(approvals, sessions, 200*time.Millisecond)
+	unansweredAsk(approvals, 200*time.Millisecond)
 
 	select {
 	case record := <-gateway.delivered:
 		t.Fatalf("a reminder was relayed with the delay at zero: %+v", record)
 	case <-time.After(50 * time.Millisecond):
-	}
-}
-
-func TestAnAnswerAlreadyGivenIsNotFollowedByAReminder(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard).withNotifications(fixedSettings{remind: time.Nanosecond})
-	pending := &pendingApproval{answer: make(chan approvalVerdict, 1)}
-	reminders := 0
-	for range 200 {
-		pending.answer <- approvalVerdict{decision: approval.Allow}
-		verdict, _ := approvals.awaitVerdict(context.Background(), pending, time.Second, func() { reminders++ })
-		if verdict.decision != approval.Allow {
-			t.Fatalf("the buffered answer was lost: got %+v", verdict)
-		}
-	}
-	if reminders != 0 {
-		t.Fatalf("%d reminders sent after an answer was already waiting, want none", reminders)
 	}
 }

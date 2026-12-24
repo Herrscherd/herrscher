@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -104,7 +105,7 @@ type hub struct {
 	seedBackend      func(context.Context, state.Session) (contracts.Backend, error)
 	models           *modelcatalog.Discovery
 
-	approvals    *approvalTable
+	approvals    *approvaldesk.Desk
 	accessAsked  func(questionID string) bool
 	sessions     *sessionTable
 	folds        *transcripts.Cache
@@ -148,7 +149,7 @@ func (h *hub) bindSessionState() {
 	}
 }
 
-func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
+func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
 	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
@@ -683,7 +684,7 @@ func (h *hub) Pick(name, value string) bool {
 	if strings.HasPrefix(value, accessPickPrefix) {
 		return false
 	}
-	handled, err := answerApprovalPick(h.approvals, name, value)
+	handled, err := answerApprovalPick(h.messages, h.approvals, name, value)
 	if err != nil {
 		slog.Debug("approval pick refused", "session", name, "err", err)
 		return false

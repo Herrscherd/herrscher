@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"path/filepath"
 	"strings"
@@ -57,7 +56,7 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
 		config.PluginWritesAllow,
 		withWarnings(warnings),
@@ -109,7 +108,7 @@ func TestNormalStopReportsNothing(t *testing.T) {
 				t.TempDir(),
 				nil,
 				nil,
-				newApprovalTableWithNoMountedLeaf(io.Discard),
+				testApprovals(t),
 				newSessionTable(clitext.NewMessages(), nil, nil),
 				config.PluginWritesAllow,
 				withWarnings(warnings),

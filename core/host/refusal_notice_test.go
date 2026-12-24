@@ -3,12 +3,12 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 func noticeCode(err error) contracts.Code {
@@ -16,11 +16,9 @@ func noticeCode(err error) contracts.Code {
 }
 
 func TestSessionPickMalformedAnswerNoticeCarriesItsCode(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	p := newTestPendingApproval("alpha")
-	release := registerTestApproval(t, approvalTab, p)
-	defer release()
+	approvalTab := testApprovals(t, servedTo(sessionTab))
+	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": approvalPickPrefix + p.id + ":bogus"}})
@@ -36,11 +34,9 @@ func TestSessionPickMalformedAnswerNoticeCarriesItsCode(t *testing.T) {
 }
 
 func TestSessionPickAnotherSessionsApprovalNoticeCarriesItsCode(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	p := newTestPendingApproval("alpha")
-	release := registerTestApproval(t, approvalTab, p)
-	defer release()
+	approvalTab := testApprovals(t, servedTo(sessionTab))
+	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "beta", "value": approvalPickPrefix + p.id + ":allow"}})

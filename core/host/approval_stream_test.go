@@ -4,7 +4,6 @@ package host
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -16,6 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -66,9 +66,8 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(es.Publish))
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
-	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
+	approvals := testApprovals(t, servedTo(sessions))
+	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
 	got := readStreamedEvents(t, client, 2)
@@ -79,7 +78,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 		t.Fatalf("second approval event = %+v, want the subject", got[1])
 	}
 
-	if handled, err := answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":allow"); err != nil || !handled {
+	if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "s1", approvalPickPrefix+pending.ID+":allow"); err != nil || !handled {
 		t.Fatal("the allow button must settle the pending call")
 	}
 	awaitAsk(t, out)
@@ -98,15 +97,14 @@ func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(es.Publish))
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
-	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, 50*time.Millisecond)
+	approvals := testApprovals(t, servedTo(sessions))
+	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, 50*time.Millisecond)
 	pending := onlyPending(t, approvals)
 	awaitAsk(t, out)
 
 	events := readStreamedEvents(t, client, 3)
 	answer := events[len(events)-1]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approvalExpired {
+	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != protocol.ApprovalOutcomeExpired {
 		t.Fatalf("last event = %+v, want the expiry of %s", answer, pending.ID)
 	}
 }
@@ -173,13 +171,12 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	driver := newApprovalStreamDriver(es.Publish)
 	sessions.register("s1", driver)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
+	approvals := testApprovals(t, servedTo(sessions))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	out := make(chan askResult, 1)
 	go func() {
-		decision, reason := askApproval(ctx, approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute, 0)
+		decision, reason := askDesk(ctx, approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 		out <- askResult{decision: decision, reason: reason}
 	}()
 	pending := onlyPending(t, approvals)
@@ -189,10 +186,10 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 	awaitAsk(t, out)
 
 	answer := readStreamedEvents(t, client, 1)[0]
-	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != approvalEnded {
+	if answer.T != eventwire.EventApprovalAnswered || answer.Value != pending.ID || answer.Text != protocol.ApprovalOutcomeEnded {
 		t.Fatalf("answer event = %+v, want the session end of %s", answer, pending.ID)
 	}
-	if left := pendingApprovals(approvals, nil); len(left) != 0 {
+	if left := approvals.Waiting(); len(left) != 0 {
 		t.Fatalf("a closed approval is still pending: %+v", left)
 	}
 }
@@ -200,13 +197,12 @@ func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
 func TestApprovalListHidesSecretValues(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
+	approvals := testApprovals(t, servedTo(sessions))
 	req := approval.Request{Tool: approval.VerbTool, Subject: "config set --key mail.password --value hunter2", Shown: "config set --key mail.password --value …"}
-	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
+	out := askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
-	listed, err := renderApprovalListing(i18n.English, pendingApprovals(approvals, nil), true)
+	listed, err := renderApprovalListing(i18n.English, pendingRows(approvals, sessions), true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,9 +238,8 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 	es := newJournaledEventSocket(journal)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(es.Publish))
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
-	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
+	approvals := testApprovals(t, servedTo(sessions))
+	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
 	awaitAsk(t, out)
@@ -271,16 +266,15 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "seed", operator: fixedLanguageSource(i18n.English), emitTap: eventTap(es.Publish, "seed")}
 	sessions.observe("seed", driver)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
-	out := askInBackground(approvals, sessions, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
+	approvals := testApprovals(t, servedTo(sessions))
+	out := askInBackground(approvals, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
 	opened := readStreamedEvents(t, client, 2)
 	if opened[0].T != eventwire.EventApproval || opened[0].Value != pending.ID || opened[0].Session != "seed" {
 		t.Fatalf("one-shot approval event = %+v, want approval %s on seed", opened[0], pending.ID)
 	}
-	if handled, err := answerApprovalPick(approvals, "seed", approvalPickPrefix+pending.ID+":deny"); err != nil || !handled {
+	if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "seed", approvalPickPrefix+pending.ID+":deny"); err != nil || !handled {
 		t.Fatal("the deny button must settle the pending call")
 	}
 	awaitAsk(t, out)
@@ -302,14 +296,13 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed"}, runtime)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.observe("seed", driver)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
-	out := askInBackground(approvals, sessions, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
+	approvals := testApprovals(t, servedTo(sessions))
+	out := askInBackground(approvals, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 	readStreamedEvents(t, client, 2)
 
 	gate.shut()
-	if handled, err := answerApprovalPick(approvals, "seed", approvalPickPrefix+pending.ID+":deny"); err != nil || !handled {
+	if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "seed", approvalPickPrefix+pending.ID+":deny"); err != nil || !handled {
 		t.Fatal("the deny button must settle the pending call")
 	}
 	awaitAsk(t, out)

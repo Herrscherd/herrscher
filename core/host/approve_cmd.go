@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
@@ -29,16 +30,16 @@ var errScopeConflict = localized.NewSentinel(clitext.HostFaultScopeConflict, "--
 
 type hookWriter func(ctx context.Context, session string) string
 
-func allowOperands(input contracts.Input) (string, approvalScope, error) {
+func allowOperands(input contracts.Input) (string, approvaldesk.Scope, error) {
 	operands := append([]string{}, input.Rest...)
 	if id := input.Get("id"); id != "" {
 		operands = append([]string{id}, operands...)
 	}
-	var scopes []approvalScope
+	var scopes []approvaldesk.Scope
 	for _, flag := range []struct {
 		name  string
-		scope approvalScope
-	}{{paramSession, scopeSession}, {"always", scopeAlways}} {
+		scope approvaldesk.Scope
+	}{{paramSession, approvaldesk.ForSession}, {"always", approvaldesk.Always}} {
 		value := input.Get(flag.name)
 		if value == "" {
 			continue
@@ -54,7 +55,7 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 	if len(operands) == 0 {
 		return "", 0, errRequestNameMissing
 	}
-	scope := scopeOnce
+	scope := approvaldesk.Once
 	if len(scopes) == 1 {
 		scope = scopes[0]
 	}

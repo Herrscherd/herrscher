@@ -59,22 +59,23 @@ func TestTheListShowsACallToWhoMaySeeItsSessionOrAnswerIt(t *testing.T) {
 		needs.Desk = desk
 		needs.Answerer = func(context.Context) approval.Answerer { return answerer }
 	})
-	inSession := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("s1"))
-	elsewhere := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("s2"))
-	outside := t.Context()
 	for _, seen := range []struct {
-		name   string
-		ctx    context.Context
-		holder authz.Holder
-		listed bool
+		name    string
+		session string
+		holder  authz.Holder
+		listed  bool
 	}{
-		{"the session itself", inSession, authz.Holder{}, true},
-		{"another session, even with an answering role", elsewhere, authz.Human(authz.RoleOwner), false},
-		{"a person who may answer", outside, authz.Human(authz.RoleOperator), true},
-		{"a person who may not answer", outside, authz.Human(authz.RoleMember), false},
+		{"the session itself", "s1", authz.Holder{}, true},
+		{"another session, even with an answering role", "s2", authz.Human(authz.RoleOwner), false},
+		{"a person who may answer", "", authz.Human(authz.RoleOperator), true},
+		{"a person who may not answer", "", authz.Human(authz.RoleMember), false},
 	} {
 		answerer = approval.Answerer{Holder: seen.holder}
-		shown, err := rig.run(seen.ctx, i18n.English, "list", "--json")
+		ctx := t.Context()
+		if seen.session != "" {
+			ctx = authz.WithPrincipal(ctx, authz.SessionPrincipal(seen.session))
+		}
+		shown, err := rig.run(ctx, i18n.English, "list", "--json")
 		if err != nil {
 			t.Fatalf("%s: %v", seen.name, err)
 		}

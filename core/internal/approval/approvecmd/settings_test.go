@@ -52,7 +52,8 @@ func TestQuietHoursAreActiveAtTheTimeOfTheClock(t *testing.T) {
 	if shown := rig.must(t, i18n.English, "quiet", "--from", "08:00", "--to", "09:00", "--json"); !strings.Contains(shown, `"quiet_active":false`) {
 		t.Errorf("at 23:00 quiet = %s, want it inactive", shown)
 	}
-	if rig.must(t, i18n.English, "quiet", "--from", "off"); rig.settings.notifications.Quiet.Set {
+	rig.must(t, i18n.English, "quiet", "--from", "off")
+	if rig.settings.notifications.Quiet.Set {
 		t.Error("off leaves the quiet hours in place")
 	}
 }

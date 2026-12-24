@@ -29,7 +29,7 @@ func (c commands) mode(ctx context.Context, input contracts.Input) (contracts.Re
 	if parsed == approval.ModeSmart && !c.RatesRisk() {
 		confirmed = clitext.HostApproveSmartNoBackend
 	}
-	reply := c.Messages.For(c.Sessions.Language(session)).Text(confirmed, clitext.Params{clitext.ParamName: session, clitext.ParamMode: mode})
+	reply := c.Messages.For(lang).Text(confirmed, clitext.Params{clitext.ParamName: session, clitext.ParamMode: mode})
 	return contracts.DataResult(reply + c.Sessions.Refreshed(ctx, session)), nil
 }
 

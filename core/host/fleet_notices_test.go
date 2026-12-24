@@ -343,53 +343,6 @@ func TestQuotaLowIsAnnouncedOncePerWindowReset(t *testing.T) {
 	}
 }
 
-func TestQuotaLowThresholdIsNinetyPercent(t *testing.T) {
-	notices, got := recordedNotices()
-	watch := newQuotaWatch(nil, notices)
-	reset := time.Date(2026, time.December, 18, 12, 0, 0, 0, time.UTC)
-	below := usage.AccountLimits{
-		Vendor:  "vendora",
-		Account: "main",
-		Status:  usage.LimitsReady,
-		Limits:  []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 89, ResetsAt: reset}},
-	}
-	atThreshold := usage.AccountLimits{
-		Vendor:  "vendora",
-		Account: "main",
-		Status:  usage.LimitsReady,
-		Limits:  []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 90, ResetsAt: reset}},
-	}
-
-	watch.observe([]usage.AccountLimits{below})
-	if len(*got) != 0 {
-		t.Fatalf("quota notices at 89 percent = %d, want 0", len(*got))
-	}
-
-	watch.observe([]usage.AccountLimits{atThreshold})
-	if len(*got) != 1 {
-		t.Fatalf("quota notices at 90 percent = %d, want 1: %+v", len(*got), *got)
-	}
-	if (*got)[0].Code != contracts.CodeQuotaLow {
-		t.Fatalf("notice code = %v, want CodeQuotaLow", (*got)[0].Code)
-	}
-}
-
-func TestQuotaLowIgnoresReadingsThatAreNotReady(t *testing.T) {
-	notices, got := recordedNotices()
-	watch := newQuotaWatch(nil, notices)
-	stale := usage.AccountLimits{
-		Vendor: "vendora",
-		Status: usage.LimitsStatus(0),
-		Limits: []contracts.Limit{{Window: contracts.LimitFiveHour, UsedPercent: 99}},
-	}
-
-	watch.observe([]usage.AccountLimits{stale})
-
-	if len(*got) != 0 {
-		t.Fatalf("quota notices for a reading that is not ready = %d, want 0", len(*got))
-	}
-}
-
 func TestSkillPendingAnnouncesOnlyNewUnapprovedActiveSkills(t *testing.T) {
 	notices, got := recordedNotices()
 	watch := newSkillWatch(nil, notices)

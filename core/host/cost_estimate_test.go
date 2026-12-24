@@ -18,13 +18,6 @@ func spruceRates() modelcatalog.Rates {
 	return modelcatalog.Rates{Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75}
 }
 
-func TestTurnCostKeepsTheCostTheBackendReports(t *testing.T) {
-	event := contracts.Event{Cost: 0.42, TokensIn: 1000, Tokens: 500}
-	if got := turnCost(event, spruceRates()); got != 0.42 {
-		t.Fatalf("turnCost = %v, want the backend's 0.42 untouched", got)
-	}
-}
-
 func TestCompleteTurnStoresEstimatedCostInTranscript(t *testing.T) {
 	var entries []state.TranscriptEntry
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)

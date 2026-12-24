@@ -44,7 +44,10 @@ type callers struct {
 }
 
 func (c callers) Caller(ctx context.Context) (connection.Caller, error) {
-	caller, _ := ctx.Value(callerKey{}).(connection.Caller)
+	caller, known := ctx.Value(callerKey{}).(connection.Caller)
+	if !known {
+		return connection.Caller{}, nil
+	}
 	return caller, nil
 }
 

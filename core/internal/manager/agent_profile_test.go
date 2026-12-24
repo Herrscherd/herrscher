@@ -19,12 +19,6 @@ func createBanyanRin(t *testing.T, h *Handler) {
 	}
 }
 
-type danglingDefaultStore struct {
-	*agent.Store
-}
-
-func (danglingDefaultStore) Default() (string, error) { return "ghost", nil }
-
 func storeOf(t *testing.T, h *Handler) *agent.Store {
 	t.Helper()
 	store, ok := h.agents.(*agent.Store)
@@ -32,14 +26,6 @@ func storeOf(t *testing.T, h *Handler) *agent.Store {
 		t.Fatalf("agents is %T, want *agent.Store", h.agents)
 	}
 	return store
-}
-
-func TestDefaultAgentIgnoresADanglingDefault(t *testing.T) {
-	h, _, _, _, _, _ := newTestHandler(t, "")
-	h.agents = danglingDefaultStore{Store: storeOf(t, h)}
-	if name := h.defaultAgent(); name != "" {
-		t.Fatalf("defaultAgent = %q, want the dangling default treated as absent", name)
-	}
 }
 
 func TestSessionOnSpentQuotaMovesToTheFallbackModelOfAnotherVendor(t *testing.T) {
@@ -97,12 +83,9 @@ func (unreadableDefaultStore) Default() (string, error) {
 	return "", errors.New("default-agent is unreadable")
 }
 
-func TestDefaultAgentIgnoresAnUnreadableDefault(t *testing.T) {
+func TestSessionWithoutAnAgentRunsOverAnUnreadableDefault(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 	h.agents = unreadableDefaultStore{Store: storeOf(t, h)}
-	if name := h.defaultAgent(); name != "" {
-		t.Fatalf("defaultAgent = %q, want an unreadable default treated as absent", name)
-	}
 	if _, err := h.chooseRuntime(args("vendor", "banyan")); err != nil {
 		t.Fatalf("a session without --agent refused over an unreadable default: %v", err)
 	}

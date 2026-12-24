@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 )
@@ -23,10 +24,10 @@ func principalCtx(t *testing.T, id string) context.Context {
 	return authz.WithPrincipal(t.Context(), authz.Principal{ID: id})
 }
 
-func addShareTestConnectionOwnedBy(t *testing.T, store *state.State, connection, owner string) {
+func addShareTestConnectionOwnedBy(t *testing.T, store *state.State, connID, owner string) {
 	t.Helper()
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
-	if err := store.AddDeclaredConnection(connection, "testbackend", owner, false, live); err != nil {
+	if err := store.AddDeclaredConnection(connID, "testbackend", owner, false, live); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -110,7 +111,7 @@ func TestShareRecordsTheShareForTheOwner(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	catalog := connectionTestCatalog(t, "")
 	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connAccessParam: contracts.LevelWrite.String()}}
-	if _, err := shareConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, catalog, &relayHub{}, input); err != nil {
+	if _, err := shareConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, catalog.over(store), &relayHub{}, input); err != nil {
 		t.Fatal(err)
 	}
 	share, found := store.ShareOf(shareTestConnection, "ana")
@@ -126,7 +127,7 @@ func TestShareRefusesAUserWithoutTheManageRight(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	catalog := connectionTestCatalog(t, "")
 	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}}
-	_, err := shareConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, store, catalog, &relayHub{}, input)
+	_, err := shareConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, store, catalog.over(store), &relayHub{}, input)
 	if !errors.Is(err, errConnectionRight) {
 		t.Fatalf("err = %v, want errConnectionRight", err)
 	}
@@ -136,7 +137,7 @@ func TestShareNeedsExactlyOneTarget(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	catalog := connectionTestCatalog(t, "")
 	input := contracts.Input{Rest: []string{shareTestConnection}}
-	_, err := shareConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, catalog, &relayHub{}, input)
+	_, err := shareConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, catalog.over(store), &relayHub{}, input)
 	if !errors.Is(err, errConnectionShareTarget) {
 		t.Fatalf("err = %v, want errConnectionShareTarget", err)
 	}
@@ -146,7 +147,7 @@ func TestShareRefusesAnUnknownLevel(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	catalog := connectionTestCatalog(t, "")
 	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connAccessParam: "lecture"}}
-	_, err := shareConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, catalog, &relayHub{}, input)
+	_, err := shareConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, catalog.over(store), &relayHub{}, input)
 	if !errors.Is(err, errConnectionShareLevel) {
 		t.Fatalf("err = %v, want errConnectionShareLevel", err)
 	}
@@ -203,7 +204,7 @@ func TestLoweringAShareEndsTheGrantsItGave(t *testing.T) {
 	relay := &relayHub{}
 	relay.attach(proxy, nil)
 	input := contracts.Input{Rest: []string{shareTestConnection, "ana"}, Args: map[string]string{connAccessParam: contracts.LevelRead.String()}}
-	if _, err := shareConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, ""), relay, input); err != nil {
+	if _, err := shareConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, "").over(store), relay, input); err != nil {
 		t.Fatal(err)
 	}
 	if left := proxy.RevokeConnection(shareTestConnection); left != 0 {
@@ -216,7 +217,7 @@ func TestSharedListShowsEachOriginAndNoToken(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection, second)
 	putShareTest(t, store, shareTestConnection, contracts.LevelRead)
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
-	if err := store.PutShare(state.Share{Connection: second, Kind: state.ShareToPerson, Target: "ana", Level: contracts.LevelRead, Origin: state.ShareOriginAlways, GrantedBy: state.LocalPersonID}, live); err != nil {
+	if err := store.PutShare(connection.Share{Connection: second, Kind: connection.ShareToPerson, Target: "ana", Level: contracts.LevelRead, Origin: connection.ShareOriginAlways, GrantedBy: state.LocalPersonID}, live); err != nil {
 		t.Fatal(err)
 	}
 	ctx := principalCtx(t, authz.LocalPrincipal)
@@ -224,7 +225,7 @@ func TestSharedListShowsEachOriginAndNoToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, origin := range []string{state.ShareOriginCommand, state.ShareOriginAlways} {
+	for _, origin := range []string{connection.ShareOriginCommand, connection.ShareOriginAlways} {
 		if !strings.Contains(text, origin) {
 			t.Fatalf("text list %q does not show origin %q", text, origin)
 		}
@@ -233,7 +234,7 @@ func TestSharedListShowsEachOriginAndNoToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var shares []state.Share
+	var shares []connection.Share
 	if err := json.Unmarshal([]byte(body), &shares); err != nil {
 		t.Fatalf("json list %q: %v", body, err)
 	}
@@ -241,7 +242,7 @@ func TestSharedListShowsEachOriginAndNoToken(t *testing.T) {
 	for _, share := range shares {
 		origins[share.Origin] = true
 	}
-	if !origins[state.ShareOriginCommand] || !origins[state.ShareOriginAlways] || len(origins) != 2 {
+	if !origins[connection.ShareOriginCommand] || !origins[connection.ShareOriginAlways] || len(origins) != 2 {
 		t.Fatalf("json origins = %v, want command and always", origins)
 	}
 	for _, output := range []string{text, body} {

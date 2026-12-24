@@ -35,7 +35,7 @@ func keyHintFixture(t *testing.T, owner string) tokenFixture {
 			t.Fatal(err)
 		}
 	}
-	live := fx.catalog.liveness(clitext.NewMessages())
+	live := fx.catalog.over(fx.store).FoundIDs
 	if err := fx.store.AddDeclaredConnection(keyHintConnection, backendfixture.Kind, owner, false, live); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func keyHintFixture(t *testing.T, owner string) tokenFixture {
 			t.Fatal(err)
 		}
 	}
-	if err := fx.tokens.store(t.Context(), keyHintConnection, keyHintSecret); err != nil {
+	if err := fx.tokens.Store(t.Context(), keyHintConnection, keyHintSecret); err != nil {
 		t.Fatal(err)
 	}
 	return fx
@@ -150,10 +150,10 @@ func TestKeyHintStaysHiddenFromAnUnlinkedCallerWhenTheOwnerIsEmpty(t *testing.T)
 
 func TestConnectionListAnswersWhenTheVaultCannotBeRead(t *testing.T) {
 	fx := keyHintFixture(t, state.LocalPersonID)
-	if err := os.WriteFile(vault.FilePath(fx.tokens.dir), []byte("not a vault"), 0o600); err != nil {
+	if err := os.WriteFile(vault.FilePath(vault.DefaultDir()), []byte("not a vault"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := vault.Open(t.Context(), fx.tokens.dir); err == nil {
+	if _, err := vault.Open(t.Context(), vault.DefaultDir()); err == nil {
 		t.Fatal("the damaged vault still opens: the test does not exercise a read failure")
 	}
 	out, err := listKeyHintJSON(WithLocalOperator(t.Context()), fx)
@@ -170,14 +170,14 @@ func TestConnectionListAnswersWhenTheVaultCannotBeRead(t *testing.T) {
 
 func TestConnectionListTextDoesNotOpenTheVault(t *testing.T) {
 	fx := keyHintFixture(t, state.LocalPersonID)
-	if err := os.WriteFile(vault.FilePath(fx.tokens.dir), []byte("not a vault"), 0o600); err != nil {
+	if err := os.WriteFile(vault.FilePath(vault.DefaultDir()), []byte("not a vault"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
-	family := connectionFamily{messages: clitext.NewMessages(), store: fx.store, catalog: fx.catalog}
+	family := connectionFamily{messages: clitext.NewMessages(), store: fx.store, directory: fx.catalog.over(fx.store)}
 	text, err := family.listRun(WithLocalOperator(t.Context()), contracts.Input{})
 	if err != nil {
 		t.Fatal(err)

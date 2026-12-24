@@ -6,13 +6,14 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
 func TestSubscriptionFlagIsRecordedAtCreation(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work", connSubscriptionParam: "true"})
-	if _, err := addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, st, catalog, input); err != nil {
+	if _, err := addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, st, catalog.over(st), input); err != nil {
 		t.Fatal(err)
 	}
 	if !st.ConnectionSubscription("testbackend:work") {
@@ -23,7 +24,7 @@ func TestSubscriptionFlagIsRecordedAtCreation(t *testing.T) {
 func TestConnectionAddedWithoutTheFlagCountsAsAPI(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
-	if _, err := addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
+	if _, err := addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, st, catalog.over(st), connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
 		t.Fatal(err)
 	}
 	if st.ConnectionSubscription("testbackend:work") {
@@ -35,7 +36,7 @@ func TestSubscriptionRefusesATokenAndStoresNothing(t *testing.T) {
 	catalog := connectionTestCatalog(t, "")
 	st := connectionTestState(t)
 	input := connectionInput(map[string]string{connRefParam: "testbackend:work", connSubscriptionParam: "true", connTokenParam: "true"})
-	_, err := addConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, st, catalog, secretSource{}, connectionTokens{}, input)
+	_, err := addConnectionWithToken(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, st, catalog.over(st), secretSource{}, connection.Tokens{}, input)
 	if !errors.Is(err, errConnectionAuthConflict) {
 		t.Fatalf("err = %v, want the subscription and token conflict", err)
 	}

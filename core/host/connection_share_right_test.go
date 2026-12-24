@@ -15,7 +15,7 @@ func TestAMemberWithoutTheManageRightRecordsNoShare(t *testing.T) {
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
 	catalog := connectionTestCatalog(t, "")
 	input := contracts.Input{Rest: []string{shareTestConnection, reviewAna}, Args: map[string]string{connAccessParam: contracts.LevelRead.String()}}
-	_, err := shareConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, catalog, &relayHub{}, input)
+	_, err := shareConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, catalog.over(store), &relayHub{}, input)
 	if !errors.Is(err, errConnectionRight) {
 		t.Fatalf("err = %v, want errConnectionRight", err)
 	}

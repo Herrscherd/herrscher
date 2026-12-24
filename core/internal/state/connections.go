@@ -1,49 +1,14 @@
 package state
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
 const lastUsedGranularity = time.Minute
-
-var (
-	// ErrConnectionUnknown reports a connection that no store holds.
-	ErrConnectionUnknown = errors.New("no such connection")
-	// ErrConnectionInUse reports a change to a connection a live session uses.
-	ErrConnectionInUse = errors.New("the connection is used by a live session")
-	// ErrConnectionExists reports an add of a connection identifier that is already listed.
-	ErrConnectionExists = errors.New("the connection already exists")
-)
-
-// ConnectionInUseError reports the session holding a connection that a change would break.
-type ConnectionInUseError struct {
-	Connection string
-	Session    string
-}
-
-// Error names the connection and the session holding it.
-func (e *ConnectionInUseError) Error() string {
-	return fmt.Sprintf("%s: connection %q is used by session %q", ErrConnectionInUse, e.Connection, e.Session)
-}
-
-// Is matches ErrConnectionInUse, so callers can test the sentinel without the session.
-func (e *ConnectionInUseError) Is(target error) bool {
-	return target == ErrConnectionInUse
-}
-
-// ConnectionMark records the owner, default flag and last use that the daemon keeps about a connection, declared or computed.
-type ConnectionMark struct {
-	ID           string     `json:"id"`
-	Type         string     `json:"type"`
-	Owner        string     `json:"owner"`
-	Declared     bool       `json:"declared,omitempty"`
-	Default      bool       `json:"default,omitempty"`
-	Subscription bool       `json:"subscription,omitempty"`
-	LastUsed     *time.Time `json:"lastUsed,omitempty"`
-}
 
 // ConnectionSubscription reports whether a connection was declared as a subscription login. Anything else, including a connection the marks do not hold, counts as an API key.
 func (s *State) ConnectionSubscription(connID string) bool {
@@ -69,14 +34,14 @@ func (s *State) SetConnectionSubscription(connID string, subscription bool) erro
 		s.ConnectionMarks[idx].Subscription = subscription
 		return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
 	}
-	return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
+	return fmt.Errorf("%w: %q", connection.ErrUnknown, connID)
 }
 
 // SnapshotConnectionMarks returns a copy of the connection marks.
-func (s *State) SnapshotConnectionMarks() []ConnectionMark {
+func (s *State) SnapshotConnectionMarks() []connection.Mark {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]ConnectionMark(nil), s.ConnectionMarks...)
+	return append([]connection.Mark(nil), s.ConnectionMarks...)
 }
 
 // DefaultConnection returns the live default connection of an owner and a type, or an empty string.
@@ -101,7 +66,7 @@ func (s *State) SetDefaultConnection(connID, connectionType string, computed fun
 		return err
 	}
 	if !live[connID] {
-		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
+		return fmt.Errorf("%w: %q", connection.ErrUnknown, connID)
 	}
 	previous, previousShares := slices.Clone(s.ConnectionMarks), slices.Clone(s.Shares)
 	idx := s.ensureMarkLocked(connID, connectionType)
@@ -120,13 +85,13 @@ func (s *State) AddDeclaredConnection(connID, connectionType, owner string, make
 		return err
 	}
 	if live[connID] {
-		return fmt.Errorf("%w: %q", ErrConnectionExists, connID)
+		return fmt.Errorf("%w: %q", connection.ErrExists, connID)
 	}
 	if s.personIndexLocked(owner) < 0 {
 		return fmt.Errorf("%w: %q", ErrUnknownPerson, owner)
 	}
 	previous, previousShares := slices.Clone(s.ConnectionMarks), slices.Clone(s.Shares)
-	mark := ConnectionMark{ID: connID, Type: connectionType, Owner: owner, Declared: true}
+	mark := connection.Mark{ID: connID, Type: connectionType, Owner: owner, Declared: true}
 	if makeDefault {
 		s.clearDefaultLocked(owner, connectionType)
 		mark.Default = true
@@ -178,10 +143,10 @@ func (s *State) RemoveDeclaredConnection(connID string) error {
 	defer s.mu.Unlock()
 	idx := s.markIndexLocked(connID)
 	if idx < 0 || !s.ConnectionMarks[idx].Declared {
-		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
+		return fmt.Errorf("%w: %q", connection.ErrUnknown, connID)
 	}
 	if user, inUse := s.connectionUserLocked(connID); inUse {
-		return &ConnectionInUseError{Connection: connID, Session: user}
+		return &connection.InUseError{Connection: connID, Session: user}
 	}
 	previousMarks := slices.Clone(s.ConnectionMarks)
 	previousShares := slices.Clone(s.Shares)
@@ -198,7 +163,7 @@ func (s *State) TouchConnection(connID, connectionType string, live map[string]b
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !live[connID] {
-		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
+		return fmt.Errorf("%w: %q", connection.ErrUnknown, connID)
 	}
 	if idx := s.markIndexLocked(connID); idx >= 0 && !touched(s.ConnectionMarks[idx].LastUsed, now) {
 		return nil
@@ -242,7 +207,7 @@ func (s *State) checkNewLocked(connID, owner string) error {
 		return fmt.Errorf("%w: %q", ErrUnknownPerson, owner)
 	}
 	if idx := s.markIndexLocked(connID); idx >= 0 && s.ConnectionMarks[idx].Declared {
-		return fmt.Errorf("%w: %q", ErrConnectionExists, connID)
+		return fmt.Errorf("%w: %q", connection.ErrExists, connID)
 	}
 	return nil
 }
@@ -269,7 +234,7 @@ func (s *State) ensureMarkLocked(connID, connectionType string) int {
 	if idx := s.markIndexLocked(connID); idx >= 0 {
 		return idx
 	}
-	s.ConnectionMarks = append(s.ConnectionMarks, ConnectionMark{ID: connID, Type: connectionType, Owner: LocalPersonID})
+	s.ConnectionMarks = append(s.ConnectionMarks, connection.Mark{ID: connID, Type: connectionType, Owner: LocalPersonID})
 	return len(s.ConnectionMarks) - 1
 }
 

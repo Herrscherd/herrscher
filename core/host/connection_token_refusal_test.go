@@ -275,7 +275,7 @@ func TestRefusedTokenIsReadAgainOnceReplaced(t *testing.T) {
 	}
 
 	const renewed = "herrscher-sentinel-testbackend-oauth-renewed"
-	if err := fx.tokens.store(WithLocalOperator(t.Context()), "testbackend:work", renewed); err != nil {
+	if err := fx.tokens.Store(WithLocalOperator(t.Context()), "testbackend:work", renewed); err != nil {
 		t.Fatal(err)
 	}
 	reader.err = nil
@@ -339,7 +339,7 @@ func TestSlowReadWithTheOldTokenDoesNotRefuseTheRenewedOne(t *testing.T) {
 		t.Fatalf("the first read ran with %q, want the old token", got)
 	}
 
-	if err := fx.tokens.store(t.Context(), "testbackend:work", renewed); err != nil {
+	if err := fx.tokens.Store(t.Context(), "testbackend:work", renewed); err != nil {
 		t.Fatal(err)
 	}
 	fresh := make(chan error, 1)

@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -82,9 +83,9 @@ func relayTestProxy(t *testing.T, recorder keyproxy.Recorder) *keyproxy.Proxy {
 	return proxy
 }
 
-func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connection, session string) keyproxy.Grant {
+func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connID, session string) keyproxy.Grant {
 	t.Helper()
-	lease, err := relayLease(connection, relayOwner{Session: session, Person: state.LocalPersonID})
+	lease, err := relayLease(connID, relayOwner{Session: session, Person: state.LocalPersonID})
 	if err != nil {
 		t.Fatalf("relayLease: %v", err)
 	}
@@ -476,18 +477,18 @@ func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
 	if ended := proxy.RevokeConnection("testbackend:work"); ended != 0 {
 		t.Fatalf("account connection held %d grants, want none", ended)
 	}
-	if ended := proxy.RevokeConnection(connectionProviderPrefix + backendfixture.Provider); ended != 1 {
+	if ended := proxy.RevokeConnection(connection.ProviderID(backendfixture.Provider)); ended != 1 {
 		t.Fatalf("provider connection held %d grants, want 1", ended)
 	}
 }
 
 func TestDeclaredConnectionKeyCallsBelongToTheDeclaredConnection(t *testing.T) {
 	fx := isolateTokenTest(t)
-	live := fx.catalog.liveness(clitext.NewMessages())
+	live := fx.catalog.over(fx.store).FoundIDs
 	if err := fx.store.AddDeclaredConnection(keyHintConnection, backendfixture.Kind, state.LocalPersonID, false, live); err != nil {
 		t.Fatal(err)
 	}
-	if err := fx.tokens.store(t.Context(), keyHintConnection, keyHintSecret); err != nil {
+	if err := fx.tokens.Store(t.Context(), keyHintConnection, keyHintSecret); err != nil {
 		t.Fatal(err)
 	}
 	root, _ := profileRoot(t)
@@ -498,7 +499,7 @@ func TestDeclaredConnectionKeyCallsBelongToTheDeclaredConnection(t *testing.T) {
 		t.Fatalf("sessionEnv: %v", err)
 	}
 
-	if ended := proxy.RevokeConnection(connectionProviderPrefix + backendfixture.Provider); ended != 0 {
+	if ended := proxy.RevokeConnection(connection.ProviderID(backendfixture.Provider)); ended != 0 {
 		t.Fatalf("provider connection held %d grants, want none", ended)
 	}
 	if ended := proxy.RevokeConnection(keyHintConnection); ended != 1 {

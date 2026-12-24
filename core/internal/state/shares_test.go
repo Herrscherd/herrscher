@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
 func TestPutShareReplacesTheShareOfTheSameTarget(t *testing.T) {
@@ -17,7 +18,7 @@ func TestPutShareReplacesTheShareOfTheSameTarget(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	share := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand, GrantedBy: LocalPersonID}
+	share := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand, GrantedBy: LocalPersonID}
 	if err := s.PutShare(share, computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
@@ -36,16 +37,16 @@ func TestPutShareRefusesUnknownTargetsAndConnections(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	unknownPerson := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "nobody", Level: contracts.LevelRead}
-	if err := s.PutShare(unknownPerson, computed("banyan:max-1")); !errors.Is(err, ErrShareTargetUnknown) {
+	unknownPerson := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "nobody", Level: contracts.LevelRead}
+	if err := s.PutShare(unknownPerson, computed("banyan:max-1")); !errors.Is(err, connection.ErrShareTargetUnknown) {
 		t.Fatalf("unknown person: err = %v, want ErrShareTargetUnknown", err)
 	}
-	unknownConnection := Share{Connection: "banyan:ghost", Kind: ShareToPerson, Target: LocalPersonID, Level: contracts.LevelRead}
-	if err := s.PutShare(unknownConnection, computed("banyan:max-1")); !errors.Is(err, ErrConnectionUnknown) {
+	unknownConnection := connection.Share{Connection: "banyan:ghost", Kind: connection.ShareToPerson, Target: LocalPersonID, Level: contracts.LevelRead}
+	if err := s.PutShare(unknownConnection, computed("banyan:max-1")); !errors.Is(err, connection.ErrUnknown) {
 		t.Fatalf("unknown connection: err = %v, want ErrConnectionUnknown", err)
 	}
-	orgShare := Share{Connection: "banyan:max-1", Kind: "org", Target: "vsk", Level: contracts.LevelRead}
-	if err := s.PutShare(orgShare, computed("banyan:max-1")); !errors.Is(err, ErrShareKindUnsupported) {
+	orgShare := connection.Share{Connection: "banyan:max-1", Kind: "org", Target: "vsk", Level: contracts.LevelRead}
+	if err := s.PutShare(orgShare, computed("banyan:max-1")); !errors.Is(err, connection.ErrShareKindUnsupported) {
 		t.Fatalf("org share: err = %v, want ErrShareKindUnsupported", err)
 	}
 	if got := s.SnapshotShares(); len(got) != 0 {
@@ -61,7 +62,7 @@ func TestRemoveDeclaredConnectionDropsItsShares(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutShare(Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand}, computed("banyan:max-1")); err != nil {
+	if err := s.PutShare(connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand}, computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.RemoveDeclaredConnection("banyan:max-1"); err != nil {
@@ -83,7 +84,7 @@ func TestShareOfReturnsTheShareOfThePerson(t *testing.T) {
 	if _, found := s.ShareOf("banyan:max-1", "sam"); found {
 		t.Fatal("ShareOf found a share before one was put")
 	}
-	if err := s.PutShare(Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand}, computed("banyan:max-1")); err != nil {
+	if err := s.PutShare(connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand}, computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
 	share, found := s.ShareOf("banyan:max-1", "sam")
@@ -100,7 +101,7 @@ func TestTouchShareWritesAtMostOncePerMinute(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutShare(Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand}, computed("banyan:max-1")); err != nil {
+	if err := s.PutShare(connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand}, computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
 	start := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
@@ -121,7 +122,7 @@ func TestTouchShareWritesAtMostOncePerMinute(t *testing.T) {
 	if !share.LastUsed.Equal(start.Add(2 * time.Minute)) {
 		t.Fatalf("LastUsed = %v, want the touch two minutes later", share.LastUsed)
 	}
-	if err := s.TouchShare("banyan:max-1/person:nobody", start); !errors.Is(err, ErrShareUnknown) {
+	if err := s.TouchShare("banyan:max-1/person:nobody", start); !errors.Is(err, connection.ErrShareUnknown) {
 		t.Fatalf("unknown share: err = %v, want ErrShareUnknown", err)
 	}
 }
@@ -138,7 +139,7 @@ func TestSharesKeepTheirOriginAcrossALoad(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutShare(Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand}, computed("banyan:max-1")); err != nil {
+	if err := s.PutShare(connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand}, computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Save(); err != nil {
@@ -149,8 +150,8 @@ func TestSharesKeepTheirOriginAcrossALoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	shares := loaded.SnapshotShares()
-	if len(shares) != 1 || shares[0].Origin != ShareOriginCommand {
-		t.Fatalf("shares = %+v, want one share with origin %q", shares, ShareOriginCommand)
+	if len(shares) != 1 || shares[0].Origin != connection.ShareOriginCommand {
+		t.Fatalf("shares = %+v, want one share with origin %q", shares, connection.ShareOriginCommand)
 	}
 }
 
@@ -169,7 +170,7 @@ func TestPrunedConnectionLosesItsShares(t *testing.T) {
 	if err := s.AttachConnection("banyan:gone", "banyan", LocalPersonID, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutShare(Share{Connection: "banyan:gone", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead}, computed("banyan:gone", "banyan:max-1")); err != nil {
+	if err := s.PutShare(connection.Share{Connection: "banyan:gone", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead}, computed("banyan:gone", "banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetDefaultConnection("banyan:max-1", "banyan", computed("banyan:max-1")); err != nil {
@@ -190,7 +191,7 @@ func TestReattachedConnectionUnderAnotherOwnerLosesItsShares(t *testing.T) {
 	if err := s.AttachConnection("banyan:max-1", "banyan", LocalPersonID, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutShare(Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand}, computed("banyan:max-1")); err != nil {
+	if err := s.PutShare(connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand}, computed("banyan:max-1")); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AttachConnection("banyan:max-1", "banyan", LocalPersonID, true); err != nil {

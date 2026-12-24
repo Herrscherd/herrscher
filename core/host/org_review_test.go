@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -156,7 +157,7 @@ func TestAnExMembersExplicitShareOfAnOrganisationConnectionDoesNotResolve(t *tes
 		t.Fatal(err)
 	}
 	live := map[string]bool{shareTestConnection: true}
-	if got := sharedConnectionOf(store, reviewAna, "testbackend", live); got != shareTestConnection {
+	if got := connection.Choose(store, reviewAna, "testbackend", live); got != shareTestConnection {
 		t.Fatalf("member's share resolves to %q, want %q", got, shareTestConnection)
 	}
 	if _, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: reviewAna, Shares: newShareLedger(store)}); err != nil {
@@ -165,7 +166,7 @@ func TestAnExMembersExplicitShareOfAnOrganisationConnectionDoesNotResolve(t *tes
 	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
 		t.Fatal(err)
 	}
-	if got := sharedConnectionOf(store, reviewAna, "testbackend", live); got != "" {
+	if got := connection.Choose(store, reviewAna, "testbackend", live); got != "" {
 		t.Fatalf("ex-member's share resolves to %q, want nothing", got)
 	}
 	_, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: reviewAna, Shares: newShareLedger(store)})
@@ -210,7 +211,7 @@ func TestAShareHolderCannotMakeAConnectionTheDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	putShareTest(t, st, "testbackend:max-1", contracts.LevelSend)
-	_, err := defaultConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, st, catalog, connectionInput(map[string]string{connRefParam: "testbackend:max-1"}))
+	_, err := defaultConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, st, catalog.over(st), connectionInput(map[string]string{connRefParam: "testbackend:max-1"}))
 	if !errors.Is(err, errConnectionRight) {
 		t.Fatalf("err = %v, want errConnectionRight", err)
 	}

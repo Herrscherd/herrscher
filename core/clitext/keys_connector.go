@@ -69,6 +69,7 @@ const (
 	HostFaultNoticeWithdrawPending          = "cli.host.fault.notice_withdraw_pending"
 	HostFaultConnectorAddSetting            = "cli.host.fault.connector_add_setting"
 	HostFaultConnectorProposalMissing       = "cli.host.fault.connector_proposal_missing"
+	HostFaultConnectorLogLimit              = "cli.host.fault.connector_log_limit"
 	HostFaultConnectorProposalName          = "cli.host.fault.connector_proposal_name"
 	HostFaultConnectorProposalOperation     = "cli.host.fault.connector_proposal_operation"
 	HostFaultConnectorProposalBusy          = "cli.host.fault.connector_proposal_busy"
@@ -221,6 +222,7 @@ func connectorKeys() map[Key][]string {
 		HostConnectorIgnored:                    {ParamID},
 		HostConnectorNoProposals:                {ParamFamily},
 		HostFaultConnectorProposalMissing:       nil,
+		HostFaultConnectorLogLimit:              nil,
 		HostFaultConnectorProposalName:          nil,
 		HostFaultConnectorProposalOperation:     nil,
 		HostFaultConnectorProposalBusy:          nil,

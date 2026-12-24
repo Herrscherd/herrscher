@@ -50,7 +50,7 @@ func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
 	var posts []string
 	verbs := &connectorVerbs{hosts: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	posted, err := verbs.deliverNotice(context.Background(), operatorPosting(&posts, true, "alpha"), "family-b", []string{"alpha"}, notice, nil)
+	posted, err := verbs.reminders.Deliver(context.Background(), verbs.mailbox(operatorPosting(&posts, true, "alpha"), []string{"alpha"}, nil), "family-b", notice)
 	if err != nil || !posted {
 		t.Fatalf("deliverNotice = %v, %v, want true once the operator post was made", posted, err)
 	}
@@ -62,7 +62,7 @@ func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
 func TestANoticeNotPostedIsNotDelivered(t *testing.T) {
 	verbs := &connectorVerbs{hosts: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
-	posted, err := verbs.deliverNotice(context.Background(), operatorPosting(nil, false, "alpha"), "family-b", []string{"alpha"}, notice, nil)
+	posted, err := verbs.reminders.Deliver(context.Background(), verbs.mailbox(operatorPosting(nil, false, "alpha"), []string{"alpha"}, nil), "family-b", notice)
 	if err != nil || posted {
 		t.Fatalf("deliverNotice = %v, %v, want false when the post did not land so the host retries it", posted, err)
 	}

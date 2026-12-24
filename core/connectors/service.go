@@ -165,13 +165,15 @@ type Service struct {
 	oauth       *oauthTokens
 	gates       *syncGates
 	posted      *postedNotices
+	proposals   *proposalLedger
+	agenda      Agenda
 	forgetBound time.Duration
 	families    []*contracts.Connector
 }
 
 // NewService binds a catalogue to the connector whose operations it runs.
 func NewService(catalog Catalog, connector *contracts.Connector) Service {
-	return Service{catalog: catalog, connector: connector, usage: newUsageCache(), oauth: newOAuthTokens(connector, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil), gates: newSyncGates(), posted: newPostedNotices(), forgetBound: removeFinishTimeout}
+	return Service{catalog: catalog, connector: connector, usage: newUsageCache(), oauth: newOAuthTokens(connector, oauthflow.VaultStore{Dir: vault.DefaultDir()}, nil), gates: newSyncGates(), posted: newPostedNotices(), proposals: newProposalLedger(catalog.Dir()), forgetBound: removeFinishTimeout}
 }
 
 // Protecting is the service with names, first path segments of a worktree,
@@ -225,13 +227,11 @@ func (s Service) Visible(ctx context.Context, caller Caller) ([]Listing, error) 
 // the values by parameter name, and the local files by the name of the
 // source or sink parameter that names them.
 type Request struct {
-	Operation         string
-	Target            string
-	Paths             map[string]string
-	Values            map[string]string
-	Local             map[string]string
-	Occupations       []contracts.Occupation
-	OccupationsCapped bool
+	Operation string
+	Target    string
+	Paths     map[string]string
+	Values    map[string]string
+	Local     map[string]string
 }
 
 // Result is what an operation gave back: its JSON data, the text of a stream
@@ -537,7 +537,7 @@ func (s Service) inputsOf(instance Instance) (contracts.ConnectorConfig, contrac
 }
 
 func (s Service) runCall(ctx context.Context, caller Caller, admitted admission, request Request, result Result) (Result, error) {
-	call := operationCall(admitted, request)
+	call := s.operationCall(admitted, request)
 	if admitted.spec.Stream {
 		call.MaxBytes = min(InlineBytes, admitted.spec.MaxBytes)
 	}
@@ -590,14 +590,15 @@ func encoded(value any) json.RawMessage {
 	return raw
 }
 
-func operationCall(admitted admission, request Request) contracts.OperationCall {
+func (s Service) operationCall(admitted admission, request Request) contracts.OperationCall {
+	occupations, capped := s.occupations(admitted.spec, request)
 	return contracts.OperationCall{
 		Target:            admitted.target,
 		Paths:             admitted.paths,
 		Values:            declaredValues(admitted.spec, request),
 		MaxBytes:          admitted.spec.MaxBytes,
-		Occupations:       request.Occupations,
-		OccupationsCapped: request.OccupationsCapped,
+		Occupations:       occupations,
+		OccupationsCapped: capped,
 	}
 }
 
@@ -693,7 +694,7 @@ func (s Service) streamInto(ctx context.Context, admitted admission, request Req
 		return 0, err
 	}
 	defer closeInstance(instance)
-	output, err := instance.Run(ctx, admitted.spec.Name, operationCall(admitted, request))
+	output, err := instance.Run(ctx, admitted.spec.Name, s.operationCall(admitted, request))
 	if err != nil {
 		return 0, err
 	}

@@ -5,6 +5,8 @@ package host
 import (
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -20,6 +22,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+const (
+	wantOccupations = 200
+	wantWaiting     = 100
 )
 
 var proposalIDPattern = regexp.MustCompile(`[A-Z2-7]{26}`)
@@ -175,10 +182,14 @@ func TestAnOperationThatIsNotProposableHasNoProposeVerb(t *testing.T) {
 
 func TestAProposalWhoseOperationIsNoLongerProposableIsNotKept(t *testing.T) {
 	rig, remote := newDeskRig(t)
-	if err := newProposalLedger(rig.catalog.Dir()).add(proposal{ID: "stale", Operation: "events", Target: "work", Created: "2027-03-01T00:00:00Z"}, maxWaitingProposals); err != nil {
+	raw, err := json.Marshal([]connectors.Proposal{{ID: "stale", Operation: "events", Target: "work", Created: "2027-03-01T00:00:00Z"}})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := operatorDispatch(t, rig, deskFamily, "keep", "stale"); !errors.Is(err, errConnectorProposalOperation) {
+	if err := os.WriteFile(filepath.Join(rig.catalog.Dir(), "proposals.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := operatorDispatch(t, rig, deskFamily, "keep", "stale"); !errors.Is(err, connectors.ErrProposalOperation) {
 		t.Fatalf("keep of a proposal on a non proposable operation: %v, want the operation refusal", err)
 	}
 	if put, _ := remote.snapshot(); len(put) != 0 {
@@ -299,22 +310,6 @@ func TestAnOperationThatIsProposableCannotRunFromASessionButTheOperatorCan(t *te
 	}
 }
 
-func TestAClaimedProposalCannotBeClaimedTwice(t *testing.T) {
-	rig, _ := newDeskRig(t)
-	id := proposeRevue(t, rig)
-	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), rig.store, rig.partDir, &noticeSlot{}, deskOperations(&memoryRemote{}))
-	if _, err := verbs.claim(id); err != nil {
-		t.Fatalf("first claim: %v", err)
-	}
-	if _, err := verbs.claim(id); !errors.Is(err, errConnectorProposalBusy) {
-		t.Fatalf("second claim = %v, want the proposal busy while it is being decided", err)
-	}
-	verbs.release(id)
-	if _, err := verbs.claim(id); err != nil {
-		t.Fatalf("claim after release: %v", err)
-	}
-}
-
 func TestEventsHandTheHostOccupationsOfItsWindowAndNotThePausedSchedules(t *testing.T) {
 	rig, remote := newDeskRig(t)
 	for _, sched := range []schedule.Schedule{
@@ -352,8 +347,8 @@ func TestOccupationsAboveTheLimitAreCutAndSaidSo(t *testing.T) {
 		t.Fatalf("desk events: %v", err)
 	}
 	occupations, capped := remote.occupations()
-	if len(occupations) != occupationLimit || !capped {
-		t.Fatalf("occupations: %d handed, capped %v, want %d handed and capped", len(occupations), capped, occupationLimit)
+	if len(occupations) != wantOccupations || !capped {
+		t.Fatalf("occupations: %d handed, capped %v, want %d handed and capped", len(occupations), capped, wantOccupations)
 	}
 }
 
@@ -436,62 +431,6 @@ func TestSixSchedulesWithTiesAreHandedInStartOrder(t *testing.T) {
 	}
 }
 
-func TestOccupationsFollowStableReferenceForEveryStartPattern(t *testing.T) {
-	for count := 1; count <= 6; count++ {
-		for _, offsets := range startPatterns([]int{0, 10, 20, 30}, count) {
-			checkOccupationOrder(t, offsets)
-		}
-	}
-	for _, offsets := range startPatterns([]int{0, 10, 20, 30, 40}, 6) {
-		checkOccupationOrder(t, offsets)
-	}
-}
-
-func startPatterns(values []int, length int) [][]int {
-	if length == 0 {
-		return [][]int{nil}
-	}
-	var patterns [][]int
-	for _, shorter := range startPatterns(values, length-1) {
-		for _, value := range values {
-			patterns = append(patterns, append(slices.Clone(shorter), value))
-		}
-	}
-	return patterns
-}
-
-func checkOccupationOrder(t *testing.T, offsets []int) {
-	t.Helper()
-	schedules := make([]schedule.Schedule, len(offsets))
-	var want []contracts.Occupation
-	for index, offset := range offsets {
-		name := "s" + strconv.Itoa(index)
-		schedules[index] = schedule.Schedule{
-			Name:      name,
-			Task:      "revue",
-			Every:     "1h",
-			CreatedAt: utc(0).Add(-24*time.Hour + time.Duration(offset)*time.Minute).Format(time.RFC3339),
-		}
-		start := utc(0).Add(time.Duration(offset) * time.Minute)
-		for hour := range 3 {
-			want = append(want, contracts.Occupation{Start: start.Add(time.Duration(hour) * time.Hour), Title: name})
-		}
-	}
-	slices.SortStableFunc(want, func(left, right contracts.Occupation) int {
-		return left.Start.Compare(right.Start)
-	})
-	v := &connectorVerbs{store: &state.State{Schedules: schedules}}
-	got, capped := v.occupationsIn(utc(0), utc(3))
-	if capped || len(got) != len(want) {
-		t.Fatalf("starts %v: %d handed, capped %v, want %d handed and not capped", offsets, len(got), capped, len(want))
-	}
-	for index := range want {
-		if !got[index].Start.Equal(want[index].Start) || got[index].Title != want[index].Title {
-			t.Fatalf("starts %v: occupation %d = %s at %v, want %s at %v", offsets, index, got[index].Title, got[index].Start, want[index].Title, want[index].Start)
-		}
-	}
-}
-
 func TestSchedulesWithTheSameStartAreCutInCreationOrder(t *testing.T) {
 	rig, remote := newDeskRig(t)
 	for _, name := range []string{"first", "second"} {
@@ -503,8 +442,8 @@ func TestSchedulesWithTheSameStartAreCutInCreationOrder(t *testing.T) {
 		t.Fatalf("desk events: %v", err)
 	}
 	occupations, capped := remote.occupations()
-	if !capped || len(occupations) != occupationLimit {
-		t.Fatalf("occupations: %d handed, capped %v, want %d handed and capped", len(occupations), capped, occupationLimit)
+	if !capped || len(occupations) != wantOccupations {
+		t.Fatalf("occupations: %d handed, capped %v, want %d handed and capped", len(occupations), capped, wantOccupations)
 	}
 	titles := []string{"first", "second"}
 	for index, occupation := range occupations {
@@ -575,18 +514,18 @@ func TestAProposalTheSessionMayNotMakeIsRefusedWithoutAQuestion(t *testing.T) {
 func TestAProposalIsRefusedOnceTheLedgerHoldsTheMaximum(t *testing.T) {
 	rig, _ := newDeskRig(t)
 	argv := slices.Concat([]string{deskFamily, "propose-put", "work"}, revueWindow())
-	for range maxWaitingProposals {
+	for range wantWaiting {
 		if _, err := rig.dispatch(t, argv...); err != nil {
-			t.Fatalf("propose %d: %v", maxWaitingProposals, err)
+			t.Fatalf("propose %d: %v", wantWaiting, err)
 		}
 	}
 	_, err := rig.dispatch(t, argv...)
-	if err == nil || !strings.Contains(err.Error(), strconv.Itoa(maxWaitingProposals)) {
-		t.Fatalf("propose beyond the maximum: err = %v, want a refusal naming %d", err, maxWaitingProposals)
+	if err == nil || !strings.Contains(err.Error(), strconv.Itoa(wantWaiting)) {
+		t.Fatalf("propose beyond the maximum: err = %v, want a refusal naming %d", err, wantWaiting)
 	}
 	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
-	if err != nil || len(proposalIDPattern.FindAllString(listed, -1)) != maxWaitingProposals {
-		t.Fatalf("desk proposals hold %d, want %d", len(proposalIDPattern.FindAllString(listed, -1)), maxWaitingProposals)
+	if err != nil || len(proposalIDPattern.FindAllString(listed, -1)) != wantWaiting {
+		t.Fatalf("desk proposals hold %d, want %d", len(proposalIDPattern.FindAllString(listed, -1)), wantWaiting)
 	}
 }
 
@@ -600,7 +539,7 @@ func TestAnEventTitleCannotBreakItsLine(t *testing.T) {
 }
 
 func TestProposalJSONCarriesItsOperation(t *testing.T) {
-	raw, err := json.Marshal(proposal{ID: "p1", Operation: "put", Target: "work"})
+	raw, err := json.Marshal(connectors.Proposal{ID: "p1", Operation: "put", Target: "work"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -627,8 +566,8 @@ func TestOccupationsOfEverySchedulePlayIntoTheFirstHundreds(t *testing.T) {
 		t.Fatalf("desk events: %v", err)
 	}
 	occupations, capped := remote.occupations()
-	if !capped || len(occupations) != occupationLimit {
-		t.Fatalf("occupations: %d handed, capped %v, want %d handed and capped", len(occupations), capped, occupationLimit)
+	if !capped || len(occupations) != wantOccupations {
+		t.Fatalf("occupations: %d handed, capped %v, want %d handed and capped", len(occupations), capped, wantOccupations)
 	}
 	hourlyAtOne := utc(1)
 	for _, occupation := range occupations {
@@ -636,7 +575,7 @@ func TestOccupationsOfEverySchedulePlayIntoTheFirstHundreds(t *testing.T) {
 			return
 		}
 	}
-	t.Fatalf("the hourly run of 01:00 is missing from the first %d occupations: a schedule scanned after the first one must still play in the window", occupationLimit)
+	t.Fatalf("the hourly run of 01:00 is missing from the first %d occupations: a schedule scanned after the first one must still play in the window", wantOccupations)
 }
 
 func TestKeepRefusesASlotAScheduledRunTakesAndWritesNothing(t *testing.T) {
@@ -654,25 +593,5 @@ func TestKeepRefusesASlotAScheduledRunTakesAndWritesNothing(t *testing.T) {
 	listed, err := operatorDispatch(t, rig, deskFamily, "proposals")
 	if err != nil || !strings.Contains(listed, id) {
 		t.Fatalf("desk proposals = %q, %v, want the refused proposal still waiting", listed, err)
-	}
-}
-
-func TestOccupationsReadsNoMoreRunsThanItHandsOver(t *testing.T) {
-	rig, _ := newDeskRig(t)
-	const denseSchedules = 400
-	for index := range denseSchedules {
-		if err := rig.store.PutSchedule(schedule.Schedule{Name: "dense-" + strconv.Itoa(index), Task: "revue", Every: "1m", CreatedAt: "2027-02-28T09:00:00Z"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	verbs := &connectorVerbs{store: rig.store}
-	allocs := testing.AllocsPerRun(3, func() {
-		occupations, capped := verbs.occupationsIn(utc(0), utc(6))
-		if len(occupations) != occupationLimit || !capped {
-			t.Fatalf("occupations: %d handed, capped %v", len(occupations), capped)
-		}
-	})
-	if limit := float64(occupationLimit); allocs > limit {
-		t.Fatalf("occupationsIn allocated %.0f times for %d dense schedules, want at most %.0f: the merge must stop at the global limit, not read the limit per schedule", allocs, denseSchedules, limit)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -29,7 +30,7 @@ func TestStampTurnExposesTheStartOfARunningTurn(t *testing.T) {
 	at := time.Date(2026, 12, 21, 9, 30, 0, 0, time.UTC)
 	h := &Handler{}
 	h.SetTurnReader(&fakeTurns{started: map[string]time.Time{"game": at}})
-	row := sessionJSON{Name: "game"}
+	row := protocol.SessionRow{Name: "game"}
 	h.stampTurn(&row, "game")
 	if row.TurnStartedAt == nil || !row.TurnStartedAt.Equal(at) {
 		t.Fatalf("TurnStartedAt = %v, want %v", row.TurnStartedAt, at)
@@ -46,7 +47,7 @@ func TestStampTurnExposesTheStartOfARunningTurn(t *testing.T) {
 func TestStampTurnOmitsAnIdleSession(t *testing.T) {
 	h := &Handler{}
 	h.SetTurnReader(&fakeTurns{})
-	row := sessionJSON{Name: "game"}
+	row := protocol.SessionRow{Name: "game"}
 	h.stampTurn(&row, "game")
 	if row.TurnStartedAt != nil {
 		t.Fatalf("TurnStartedAt = %v, want absent for an idle session", row.TurnStartedAt)
@@ -62,7 +63,7 @@ func TestStampTurnOmitsAnIdleSession(t *testing.T) {
 
 func TestStampTurnWithoutReaderLeavesTheRowAlone(t *testing.T) {
 	h := &Handler{}
-	row := sessionJSON{Name: "game"}
+	row := protocol.SessionRow{Name: "game"}
 	h.stampTurn(&row, "game")
 	if row.TurnStartedAt != nil {
 		t.Fatalf("TurnStartedAt = %v, want none without a reader", row.TurnStartedAt)
@@ -105,7 +106,7 @@ func TestSessionListAndWhoCarryTheStartOfARunningTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var rows []sessionJSON
+	var rows []protocol.SessionRow
 	if err = json.Unmarshal([]byte(out), &rows); err != nil {
 		t.Fatalf("list not JSON: %v (%q)", err, out)
 	}
@@ -119,7 +120,7 @@ func TestSessionListAndWhoCarryTheStartOfARunningTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var row sessionJSON
+	var row protocol.SessionRow
 	if err = json.Unmarshal([]byte(who), &row); err != nil {
 		t.Fatalf("who not JSON: %v (%q)", err, who)
 	}

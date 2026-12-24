@@ -3,18 +3,19 @@ package manager
 import (
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestSessionJSONRow_PausedStatusFromReason(t *testing.T) {
-	row := sessionJSONRow(&state.State{}, state.Session{Name: "game", PausedReason: state.PausedCost})
+	row := sessionRowOf(&state.State{}, state.Session{Name: "game", PausedReason: state.PausedCost})
 	if row.Status != "paused" {
 		t.Fatalf("status = %q, want paused", row.Status)
 	}
 }
 
 func TestSessionJSONRow_ArchivedBeatsPaused(t *testing.T) {
-	row := sessionJSONRow(&state.State{}, state.Session{Name: "game", PausedReason: state.PausedCost, Archived: true})
+	row := sessionRowOf(&state.State{}, state.Session{Name: "game", PausedReason: state.PausedCost, Archived: true})
 	if row.Status != "archived" {
 		t.Fatalf("status = %q, want archived", row.Status)
 	}
@@ -22,13 +23,13 @@ func TestSessionJSONRow_ArchivedBeatsPaused(t *testing.T) {
 
 func TestAttachUsage_StampsCapsAndReason(t *testing.T) {
 	h := &Handler{}
-	row := &sessionJSON{ID: "game", Usage: &usageJSON{Cost: 1.5, Turns: 2}}
+	row := &protocol.SessionRow{ID: "game", Usage: &protocol.SessionUsage{Cost: 1.5, Turns: 2}}
 	sess := state.Session{Name: "game", CostCap: 5, TokenCap: 100000, PausedReason: state.PausedCost}
 	h.stampBudget(row, sess)
 	if row.Usage.CostCap != 5 || row.Usage.TokenCap != 100000 {
 		t.Fatalf("caps not stamped: %+v", row.Usage)
 	}
-	if row.Usage.PausedReason != state.PausedCost {
+	if row.Usage.PausedReason != protocol.SessionPausedCost {
 		t.Fatalf("paused_reason = %q, want cost", row.Usage.PausedReason)
 	}
 }

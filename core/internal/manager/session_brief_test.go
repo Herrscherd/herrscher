@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -26,7 +27,7 @@ func TestSessionListCarriesTheBriefOfASubagentApartFromItsTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var rows []sessionJSON
+	var rows []protocol.SessionRow
 	if err := json.Unmarshal([]byte(out), &rows); err != nil {
 		t.Fatalf("not JSON: %v (%q)", err, out)
 	}

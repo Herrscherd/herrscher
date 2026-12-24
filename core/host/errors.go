@@ -132,8 +132,6 @@ func (e *noSuchRuleError) Error() string {
 	return "no such rule: " + e.Rule
 }
 
-var errConnectionAuthConflict = localized.NewSentinel(clitext.HostFaultConnectionAuthConflict, "connection add: --subscription declares a subscription login, which stores no token: drop --token or --subscription")
-
 type lockedRuleError struct {
 	Rule string
 }

@@ -236,7 +236,7 @@ func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testi
 		t.Fatalf("the oauth add with --default failed: %v", call.err)
 	}
 
-	catalog := connectionTestCatalog(t, "")
+	catalog := connectionTestCatalog(t)
 	catalog.partDir = rig.partDir
 	catalog.families = []string{"alpha"}
 	owner, isDefault := "", false
@@ -248,7 +248,7 @@ func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testi
 	if owner != "sam" || !isDefault {
 		t.Fatalf("alpha:box has owner %q and default %v in connection list, want owner sam and the default", owner, isDefault)
 	}
-	listing, err := listConnectionsRendered(t.Context(), clitext.NewMessages(), rig.store, catalog, true)
+	listing, err := dispatchText(WithLocalOperator(t.Context()), connectionTestRegistry(t, rig.store, catalog, &relayHub{}, nil), []string{nsConnection, "list", "--json"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,6 +2,7 @@ package host
 
 import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 )
 
 const (
@@ -22,7 +23,7 @@ const (
 	verbDeny        = "deny"
 	nsSchedule      = "schedule"
 	nsPerson        = "person"
-	nsConnection    = "connection"
+	nsConnection    = connectioncmd.FamilyName
 	verbSeed        = "seed"
 	kindSession     = "session"
 	kindLead        = "lead"

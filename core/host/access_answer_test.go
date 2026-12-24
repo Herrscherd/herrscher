@@ -177,9 +177,7 @@ func TestAnAlwaysAnswerStampsTheShareWithTheInjectedClock(t *testing.T) {
 
 func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 	fx := isolateTokenTest(t)
-	if _, err := addWithToken(t, fx, "testbackend:work", tokenSentinel+"\n"); err != nil {
-		t.Fatal(err)
-	}
+	fx.declareWithToken(t, "testbackend:work")
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
 	req := BackendRequest{Connection: "testbackend:work", Person: "ana", Session: "s1", Shares: newShareLedger(fx.store).withSessions(sessions)}
@@ -196,8 +194,7 @@ func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 	if err := fx.store.AddPerson(state.Person{ID: "ana", Identities: []string{"ana"}}); err != nil {
 		t.Fatal(err)
 	}
-	input := contracts.Input{Rest: []string{"testbackend:work"}}
-	reply, err := requestConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, fx.store, fx.catalog.over(fx.store), sessions, input)
+	reply, err := requestConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, fx.store, fx.catalog.over(fx.store), sessions, "testbackend:work", "")
 	if err != nil {
 		t.Fatalf("connection request: %v", err)
 	}

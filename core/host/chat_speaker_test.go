@@ -435,7 +435,7 @@ func TestAccessRefusalIsNotConvertedWhenNoReasonRenders(t *testing.T) {
 	h := chatHub(t, st)
 	refusal := &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson, Session: "revue", Owner: "sam", Principal: linkedChatIdentity, Person: "alex"}}
 	got := h.chatRefusal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", clitext.ExternalKey("access.refusal.absent"), refusal)
-	if _, converted := errors.AsType[refusedAccessError](got); converted || !errors.Is(got, refusal) {
+	if _, converted := errors.AsType[*cli.AccessRefusedError](got); converted || !errors.Is(got, refusal) {
 		t.Fatalf("with no reason rendered the refusal came back as %v, want the original cause kept", got)
 	}
 	reason := got.Error()

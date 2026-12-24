@@ -186,7 +186,7 @@ func TestTheLastAdministratorCannotLeaveWhileMembersRemain(t *testing.T) {
 func TestConnectionMoveKeepsSharesAndShowsTheOrganisationOwner(t *testing.T) {
 	store := orgTestStore(t)
 	putShareTest(t, store, shareTestConnection, contracts.LevelSend)
-	text, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{shareTestConnection}, map[string]string{orgToParam: state.OrgOwner(orgTestName)}))
+	text, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestConnection, state.OrgOwner(orgTestName))
 	if err != nil {
 		t.Fatalf("move: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestConnectionMoveRefusesAMemberWhoIsNotAdministrator(t *testing.T) {
 		t.Fatal(err)
 	}
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, "ana")
-	_, err := moveConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{shareTestOwnedByAna}, map[string]string{orgToParam: state.OrgOwner(orgTestName)}))
+	_, err := moveConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestOwnedByAna, state.OrgOwner(orgTestName))
 	if !errors.Is(err, state.ErrOrgRole) {
 		t.Fatalf("err = %v, want state.ErrOrgRole", err)
 	}
@@ -219,7 +219,7 @@ func TestConnectionMoveRefusesAMemberWhoIsNotAdministrator(t *testing.T) {
 
 func TestConnectionMoveRefusesATargetThatIsNotAnOrganisation(t *testing.T) {
 	store := orgTestStore(t)
-	_, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{shareTestConnection}, map[string]string{orgToParam: "ana"}))
+	_, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestConnection, "ana")
 	if !errors.Is(err, errOrgTargetWrong) {
 		t.Fatalf("err = %v, want errOrgTargetWrong", err)
 	}
@@ -230,7 +230,7 @@ func TestConnectionMoveRefusesAConnectionAlreadyInTheOrganisation(t *testing.T) 
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
-	_, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, orgTestInput([]string{shareTestConnection}, map[string]string{orgToParam: state.OrgOwner(orgTestName)}))
+	_, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestConnection, state.OrgOwner(orgTestName))
 	if !errors.Is(err, state.ErrConnectionAlreadyInOrg) {
 		t.Fatalf("err = %v, want state.ErrConnectionAlreadyInOrg", err)
 	}

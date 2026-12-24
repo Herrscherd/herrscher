@@ -289,8 +289,8 @@ func answerAccessQuestion(ctx context.Context, store *state.State, sessions *ses
 			sessions.access.restore(question)
 		}
 	}()
-	if err := requireManage(ctx, store, question.connection); err != nil {
-		if errors.Is(err, errConnectionRight) {
+	if err := connectionRights(store).Require(ctx, question.connection); err != nil {
+		if errors.Is(err, connection.ErrRight) {
 			return errAccessNotOwner
 		}
 		return err
@@ -309,7 +309,7 @@ func applyAccessAnswer(ctx context.Context, store *state.State, sessions *sessio
 	case accessOnce:
 		return store.PutAccessGrant(connection.Grant{Connection: question.connection, Person: question.person, Kind: connection.GrantOnce, Level: question.level, Expires: now.Add(accessOnceTTL)}, now)
 	case accessAlways:
-		grantor, err := grantorOf(ctx, store)
+		grantor, err := requiredPersonOf(store, authz.PrincipalFrom(ctx))
 		if err != nil {
 			return err
 		}
@@ -318,7 +318,7 @@ func applyAccessAnswer(ctx context.Context, store *state.State, sessions *sessio
 		if err := store.PutAccessGrant(connection.Grant{Connection: question.connection, Person: question.person, Kind: connection.GrantDenied, Expires: now.Add(accessDenyTTL)}, now); err != nil {
 			return err
 		}
-		sessions.relay.revokePerson(question.connection, question.person)
+		sessions.relay.RevokePerson(question.connection, question.person)
 		return nil
 	}
 	return errNoPendingChoice
@@ -424,11 +424,7 @@ func putAccessShare(store *state.State, live func() (map[string]bool, error), of
 	return store.PutShare(share, live)
 }
 
-func requestConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, directory *connection.Directory, sessions *sessionTable, input contracts.Input) (string, error) {
-	connID, err := connectionOperands(input)
-	if err != nil {
-		return "", err
-	}
+func requestConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, directory *connection.Directory, sessions *sessionTable, connID, access string) (string, error) {
 	entries, err := directory.Entries()
 	if err != nil {
 		return "", err
@@ -436,7 +432,7 @@ func requestConnection(ctx context.Context, messages *clitext.Messages, lang i18
 	if _, known := connection.Find(entries, connID); !known {
 		return "", connection.Explain(messages, connection.ErrUnknown, connID)
 	}
-	level, err := requestLevelOf(messages, input)
+	level, err := requestLevelOf(messages, access)
 	if err != nil {
 		return "", err
 	}
@@ -461,15 +457,15 @@ func requestConnection(ctx context.Context, messages *clitext.Messages, lang i18
 	return messages.For(lang).Text(clitext.HostConnectionAccessAsked, params), nil
 }
 
-func requestLevelOf(messages *clitext.Messages, input contracts.Input) (contracts.Level, error) {
-	raw := strings.TrimSpace(input.Get(connAccessParam))
+func requestLevelOf(messages *clitext.Messages, access string) (contracts.Level, error) {
+	raw := strings.TrimSpace(access)
 	if raw == "" {
 		return accessLevel, nil
 	}
 	if level, err := contracts.ParseLevel(raw); err == nil {
 		return level, nil
 	}
-	return 0, messages.Failure(i18n.English, errConnectionRequestLevel, clitext.HostFaultConnectionRequestLevel, clitext.Params{clitext.ParamChoices: clitext.Choices(connectionLevelNames())})
+	return 0, messages.Failure(i18n.English, errConnectionRequestLevel, clitext.HostFaultConnectionRequestLevel, clitext.Params{clitext.ParamChoices: clitext.Choices(connection.LevelNames())})
 }
 
 func (h *hub) answersAccessQuestion(path []string, input contracts.Input) bool {
@@ -502,7 +498,7 @@ func accessPendingEntries(ctx context.Context, store *state.State, sessions *ses
 		return nil
 	}
 	return accessEntriesWhere(sessions, now, func(question *accessQuestion) bool {
-		return requireManage(ctx, store, question.connection) == nil
+		return connectionRights(store).Require(ctx, question.connection) == nil
 	})
 }
 

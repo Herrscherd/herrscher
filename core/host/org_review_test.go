@@ -28,15 +28,11 @@ func reviewJoin(t *testing.T, store *state.State, person string, role state.OrgR
 	}
 }
 
-func reviewMoveInput(connID string) contracts.Input {
-	return orgTestInput([]string{connID}, map[string]string{orgToParam: state.OrgOwner(orgTestName)})
-}
-
 func TestAShareOfAdminDoesNotLetItsHolderMoveAConnection(t *testing.T) {
 	store := orgTestStore(t)
 	reviewJoin(t, store, reviewAna, state.OrgRoleAdmin)
 	putShareTest(t, store, shareTestConnection, contracts.LevelAdmin)
-	_, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestConnection))
+	_, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestConnection, state.OrgOwner(orgTestName))
 	if !errors.Is(err, errConnectionMoveRight) {
 		t.Fatalf("err = %v, want errConnectionMoveRight: a share never moves a connection", err)
 	}
@@ -49,7 +45,7 @@ func TestTheOwnerMovesItsConnectionOnlyWhenItAdministersTheTarget(t *testing.T) 
 	store := orgTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
-	_, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna))
+	_, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestOwnedByAna, state.OrgOwner(orgTestName))
 	if !errors.Is(err, state.ErrOrgRole) {
 		t.Fatalf("err = %v, want state.ErrOrgRole: a member of the target cannot move into it", err)
 	}
@@ -59,7 +55,7 @@ func TestTheOwnerWhoAdministersTheTargetMovesTheConnection(t *testing.T) {
 	store := orgTestStore(t)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	reviewJoin(t, store, reviewAna, state.OrgRoleAdmin)
-	if _, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {
+	if _, err := moveConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestOwnedByAna, state.OrgOwner(orgTestName)); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	if owner := store.ConnectionOwner(shareTestOwnedByAna); owner != state.OrgOwner(orgTestName) {
@@ -120,7 +116,7 @@ func TestRemovingAMemberRevokesTheLeasesOnTheOrganisationsConnections(t *testing
 	}
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
-	grantAs(t, proxy, "s-ana", reviewAna)
+	grantAna(t, proxy)
 	if _, err := removeOrgMember(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName, reviewAna}, nil)); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
@@ -140,7 +136,7 @@ func TestLeavingRevokesTheLeasesOfTheDepartingPerson(t *testing.T) {
 	}
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
-	grantAs(t, proxy, "s-ana", reviewAna)
+	grantAna(t, proxy)
 	if _, err := leaveOrg(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName}, nil)); err != nil {
 		t.Fatalf("leave: %v", err)
 	}
@@ -201,7 +197,7 @@ func TestTheSoleMemberMayLeaveAnEmptyOrganisation(t *testing.T) {
 
 func TestAShareHolderCannotMakeAConnectionTheDefault(t *testing.T) {
 	st := connectionTestState(t)
-	catalog := connectionTestCatalog(t, "")
+	catalog := connectionTestCatalog(t)
 	createTestProfile(t, catalog, "max-1")
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
 	if err := st.AddDeclaredConnection("testbackend:max-1", "testbackend", state.LocalPersonID, false, live); err != nil {
@@ -211,9 +207,9 @@ func TestAShareHolderCannotMakeAConnectionTheDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	putShareTest(t, st, "testbackend:max-1", contracts.LevelSend)
-	_, err := defaultConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, st, catalog.over(st), connectionInput(map[string]string{connRefParam: "testbackend:max-1"}))
-	if !errors.Is(err, errConnectionRight) {
-		t.Fatalf("err = %v, want errConnectionRight", err)
+	err := runConnection(principalCtx(t, reviewAna), connectionTestRegistry(t, st, catalog, &relayHub{}, nil), "default", nil, "testbackend:max-1")
+	if !errors.Is(err, connection.ErrRight) {
+		t.Fatalf("err = %v, want connection.ErrRight", err)
 	}
 }
 

@@ -239,7 +239,7 @@ func (h *hub) dispatchArgs(ctx context.Context, args []string) (contracts.Result
 	if admitted.session != "" {
 		h.announceSelfRun(admitted, runErr)
 	}
-	return res, h.connectionRightRefusal(ctx, h.refusedTakenName(ctx, runErr))
+	return res, h.refusedTakenName(ctx, runErr)
 }
 
 func (h *hub) announceSelfRun(admitted admission, runErr error) {
@@ -364,7 +364,7 @@ func (h *hub) create(ctx context.Context, spec contracts.CreateSession, vendor, 
 }
 
 func (h *hub) refusedTakenName(ctx context.Context, err error) error {
-	if _, converted := errors.AsType[refusedAccessError](err); converted {
+	if _, converted := errors.AsType[*cli.AccessRefusedError](err); converted {
 		return err
 	}
 	taken, found := errors.AsType[*manager.SessionExistsError](err)

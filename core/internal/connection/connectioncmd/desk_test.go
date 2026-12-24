@@ -221,6 +221,19 @@ func (a *askedLevels) Show(_ context.Context, question *connection.Question) {
 
 func (*askedLevels) Close(*connection.Question, connection.Answer) {}
 
+func noon() time.Time { return time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC) }
+
+type storedCalls struct{ *connlog.Store }
+
+func (s storedCalls) Read(connID string, limit int) ([]connection.Record, int, error) {
+	calls, skipped, err := s.Store.Read(connID, limit)
+	records := make([]connection.Record, 0, len(calls))
+	for _, call := range calls {
+		records = append(records, connection.Record(call))
+	}
+	return records, skipped, err
+}
+
 func (d *desk) tokens() connection.Tokens {
 	return connection.NewTokens(d.vaultDir)
 }
@@ -246,8 +259,8 @@ func (d *desk) registry() *cli.Registry {
 			Messages: messages, Directory: directory, Rights: rights, Ledger: d.store, Leases: d.leases, Tokens: d.tokens(),
 			Lock: func(context.Context) (func(), error) { return func() {}, nil },
 		}),
-		Sharing:  connection.NewSharing(connection.SharingNeeds{Messages: messages, Directory: directory, Rights: rights, Ledger: d.store, Leases: d.leases}),
-		Log:      connection.NewLog(rights, d.journal),
+		Sharing:  connection.NewSharing(connection.SharingNeeds{Messages: messages, Directory: directory, Rights: rights, Ledger: d.store, Leases: d.leases, Clock: noon}),
+		Log:      connection.NewLog(rights, storedCalls{d.journal}),
 		Messages: messages,
 		Language: func() i18n.Language { return d.language },
 		Secret:   func() (string, error) { return d.secret() },
@@ -256,7 +269,7 @@ func (d *desk) registry() *cli.Registry {
 		},
 		Access: connection.NewAccess(connection.AccessNeeds{
 			Messages: messages, Directory: directory, Rights: rights, Ledger: d.store, Leases: d.leases,
-			Desk: d.asked, Clock: time.Now, NewID: func() string { return "question" },
+			Desk: d.asked, Clock: noon, NewID: func() string { return "question" },
 		}),
 	})
 	if err != nil {

@@ -40,11 +40,11 @@ func (d *desk) lineTooLong(connID string) {
 	}
 }
 
-func (d *desk) groups(input contracts.Input) []connection.Calls {
+func (d *desk) groups(input contracts.Input) []callGroup {
 	d.t.Helper()
 	input.JSON = true
 	text := d.mustRun(asOperator(d.t), verbLog, input)
-	var groups []connection.Calls
+	var groups []callGroup
 	if err := json.Unmarshal([]byte(text), &groups); err != nil {
 		d.t.Fatalf("grouped log is not a JSON array: %v (%q)", err, text)
 	}

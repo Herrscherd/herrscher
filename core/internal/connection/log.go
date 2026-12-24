@@ -2,7 +2,6 @@ package connection
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -18,19 +17,22 @@ const (
 // ErrLogNone reports a caller who asks for the log of every connection and manages none.
 var ErrLogNone = localized.NewSentinel(clitext.HostConnectionLogNone, "herrscher: no connection you can manage")
 
+// Record is one call as the journal wrote it. The domain counts and hands over the records without reading them.
+type Record []byte
+
 // Journal keeps the calls made through each connection. Read returns the last ones, HasCalls reports whether there is any, and both Read and SkippedLines count the lines too long to read back.
 type Journal interface {
-	Read(connID string, limit int) (calls []json.RawMessage, skipped int, err error)
+	Read(connID string, limit int) (calls []Record, skipped int, err error)
 	HasCalls(connID string) (bool, error)
 	SkippedLines(connID string) (int, error)
 }
 
 // Calls are the last calls made through a connection. Truncated says that there are some, and that none is given because the other connections took the whole limit.
 type Calls struct {
-	Connection string            `json:"connection"`
-	Calls      []json.RawMessage `json:"calls"`
-	Skipped    int               `json:"skipped"`
-	Truncated  bool              `json:"truncated"`
+	Connection string
+	Records    []Record
+	Skipped    int
+	Truncated  bool
 }
 
 // Log reads the calls made through the connections the caller manages.
@@ -65,7 +67,7 @@ func (l *Log) All(ctx context.Context, limit int) ([]Calls, error) {
 		if readErr != nil {
 			return nil, readErr
 		}
-		remaining -= len(group.Calls)
+		remaining -= len(group.Records)
 		groups = append(groups, group)
 	}
 	return groups, nil
@@ -101,16 +103,13 @@ func (l *Log) within(connID string, limit int) (Calls, error) {
 	if err != nil {
 		return Calls{}, err
 	}
-	return Calls{Connection: connID, Calls: []json.RawMessage{}, Skipped: skipped, Truncated: hasCalls}, nil
+	return Calls{Connection: connID, Skipped: skipped, Truncated: hasCalls}, nil
 }
 
 func (l *Log) last(connID string, limit int) (Calls, error) {
-	calls, skipped, err := l.journal.Read(connID, limit)
+	records, skipped, err := l.journal.Read(connID, limit)
 	if err != nil {
 		return Calls{}, err
 	}
-	if calls == nil {
-		calls = []json.RawMessage{}
-	}
-	return Calls{Connection: connID, Calls: calls, Skipped: skipped}, nil
+	return Calls{Connection: connID, Records: records, Skipped: skipped}, nil
 }

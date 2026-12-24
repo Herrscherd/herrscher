@@ -3,7 +3,6 @@ package connection
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -32,6 +31,7 @@ type SharingNeeds struct {
 	Rights    *Rights
 	Ledger    ShareLedger
 	Leases    Leases
+	Clock     func() time.Time
 }
 
 // Sharing lets the managers of a connection lend it to other people, and take it back.
@@ -71,7 +71,7 @@ func (s *Sharing) Share(ctx context.Context, connID, person string, level contra
 		Level:      level,
 		Origin:     ShareOriginCommand,
 		GrantedBy:  author,
-		CreatedAt:  time.Now(),
+		CreatedAt:  s.needs.Clock(),
 	}
 	previous, held := s.needs.Ledger.ShareOf(connID, person)
 	if err = s.needs.Ledger.PutShareWhen(share, s.needs.Directory.FoundIDs, actor, permits); err != nil {
@@ -104,9 +104,14 @@ func (s *Sharing) Shares(ctx context.Context, connID string) ([]Share, error) {
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(s.needs.Ledger.SnapshotShares(), func(share Share) bool {
-		return connID != "" && share.Connection != connID || !manages(share.Connection)
-	}), nil
+	recorded := s.needs.Ledger.SnapshotShares()
+	shares := make([]Share, 0, len(recorded))
+	for idx := range recorded {
+		if share := &recorded[idx]; (connID == "" || share.Connection == connID) && manages(share.Connection) {
+			shares = append(shares, *share)
+		}
+	}
+	return shares, nil
 }
 
 // Revoke ends the leases of a session on a connection, and returns how many there were. Either of the two can be empty, and then stands for all.

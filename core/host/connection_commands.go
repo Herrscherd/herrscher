@@ -2,7 +2,7 @@ package host
 
 import (
 	"context"
-	"encoding/json"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -50,6 +50,7 @@ func (f connectionFamily) node() (contracts.FamilyNode, error) {
 			Rights:    rights,
 			Ledger:    f.store,
 			Leases:    f.relay,
+			Clock:     time.Now,
 		}),
 		Access:   f.access,
 		Log:      connection.NewLog(rights, relayJournal{relay: f.relay}),
@@ -100,12 +101,20 @@ type relayJournal struct {
 	relay *relayHub
 }
 
-func (j relayJournal) Read(connID string, limit int) ([]json.RawMessage, int, error) {
+func (j relayJournal) Read(connID string, limit int) ([]connection.Record, int, error) {
 	journal := j.relay.journalOf()
 	if journal == nil {
 		return nil, 0, nil
 	}
-	return journal.Read(connID, limit)
+	calls, skipped, err := journal.Read(connID, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	records := make([]connection.Record, 0, len(calls))
+	for _, call := range calls {
+		records = append(records, connection.Record(call))
+	}
+	return records, skipped, nil
 }
 
 func (j relayJournal) HasCalls(connID string) (bool, error) {

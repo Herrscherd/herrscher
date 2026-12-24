@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -19,8 +19,8 @@ import (
 
 func declaredBounds(t *testing.T) map[string]*int64 {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -52,7 +52,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 	bounds := declaredBounds(t)
 
 	want := map[string]time.Duration{
-		"session shell":    state.MaxApprovalWait + shellTimeout,
+		"session shell":    approval.MaxWait + shellTimeout,
 		"session move":     moveWaitLimit + moveRunLimit,
 		"session pr open":  sessionPRForgeLimit,
 		"host check":       hostCheckLimit,
@@ -94,7 +94,7 @@ func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 	terms := map[string][]time.Duration{
 		"host check":       {rounds.version, rounds.reach, rounds.probe},
 		"host add":         {contracts.DefaultBound, manager.ServiceBuildTimeout, 5 * time.Minute},
-		"session shell":    {state.MaxApprovalWait, shellTimeout},
+		"session shell":    {approval.MaxWait, shellTimeout},
 		"session move":     {moveWaitLimit, moveRunLimit},
 		"session create":   {manager.HostRoomWait, manager.CloneTimeout, 5 * time.Second},
 		"session resume":   {manager.HostRoomWait, 5 * time.Second},
@@ -106,7 +106,7 @@ func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 		"session seed":     {seedMaxTurnTimeout, seedConsolidateTimeout, 2 * seedJoinGrace, persistWriteGrace},
 		"mcp restart":      {mcpregistry.SignInWait, manager.MCPOperationTimeout},
 		"approve mode":     {manager.MCPOperationTimeout, manager.MCPRefreshMargin},
-		"approve ask":      {state.MaxApprovalWait, state.DeskAnswerMargin},
+		"approve ask":      {approval.MaxWait, approval.DeskMargin},
 	}
 	for path, parts := range terms {
 		var sum time.Duration

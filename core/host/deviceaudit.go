@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -145,5 +146,5 @@ func commandOutcomeOf(err error) otelexport.CommandOutcome {
 func isRoleRefusal(err error) bool {
 	_, denied := errors.AsType[*accessDeniedError](err)
 	_, notAddressed := errors.AsType[*approvalPersonError](err)
-	return denied || notAddressed || errors.Is(err, errDeviceNeedsRoles) || errors.Is(err, errRoleNeedsLocal) || errors.Is(err, errScopedAnswerRole)
+	return denied || notAddressed || errors.Is(err, errDeviceNeedsRoles) || errors.Is(err, accesscmd.ErrNeedsLocal) || errors.Is(err, errScopedAnswerRole)
 }

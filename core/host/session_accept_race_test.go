@@ -3,13 +3,13 @@ package host
 import (
 	"bytes"
 	"context"
-	"io"
 	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -25,7 +25,7 @@ func TestResumeDuringAcceptFailureKeepsItsBridge(t *testing.T) {
 	t.Cleanup(cancel)
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
 	var warnings bytes.Buffer
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(&warnings))
+	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&warnings))
 	h.runtime = layout
 	h.teardownGrace = time.Minute
 	h.listen = brokenFirstListen()

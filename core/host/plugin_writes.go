@@ -3,7 +3,6 @@ package host
 import (
 	"strings"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -14,27 +13,8 @@ import (
 // or ask. It wins over approvals.pluginWrites in config.json.
 const EnvPluginWrites = "HERRSCHER_PLUGIN_WRITES"
 
-type pluginWrites int
-
-const (
-	pluginWritesAllow pluginWrites = iota
-	pluginWritesAsk
-)
-
-const (
-	pluginWritesAllowName = "allow"
-	pluginWritesAskName   = "ask"
-)
-
-func (p pluginWrites) String() string {
-	if p == pluginWritesAsk {
-		return pluginWritesAskName
-	}
-	return pluginWritesAllowName
-}
-
 type pluginWritesSetting struct {
-	policy  pluginWrites
+	policy  config.PluginWrites
 	unknown string
 	from    string
 }
@@ -44,13 +24,11 @@ func resolvePluginWrites(getenv func(string) string, configured config.Config) p
 	if raw == "" {
 		raw, from = strings.TrimSpace(configured.PluginWrites()), config.PluginWritesKey
 	}
-	switch strings.ToLower(raw) {
-	case "", pluginWritesAllowName:
-		return pluginWritesSetting{policy: pluginWritesAllow}
-	case pluginWritesAskName:
-		return pluginWritesSetting{policy: pluginWritesAsk}
+	policy, err := config.ParsePluginWrites(raw)
+	if err != nil {
+		return pluginWritesSetting{policy: policy, unknown: raw, from: from}
 	}
-	return pluginWritesSetting{policy: pluginWritesAsk, unknown: raw, from: from}
+	return pluginWritesSetting{policy: policy}
 }
 
 func (s pluginWritesSetting) healthFacts(facts health.SelfTools) health.SelfTools {
@@ -58,30 +36,9 @@ func (s pluginWritesSetting) healthFacts(facts health.SelfTools) health.SelfTool
 	return facts
 }
 
-func withPluginWrites(verb authz.Verb, policy pluginWrites) authz.Verb {
-	if policy == pluginWritesAsk && verb.Contributed && authz.Writes(authz.RequestOf(verb)) {
-		verb.Rule = askingRule(verb.Rule)
+func withPluginWrites(verb authz.Verb, policy config.PluginWrites) authz.Verb {
+	if policy == config.PluginWritesAsk {
+		return verb.AskingToWrite()
 	}
 	return verb
-}
-
-func askingRule(rule authz.Rule) authz.Rule {
-	rule.Role = askingRole(rule.Role)
-	rule.Sessions = askingSessions(rule.Sessions)
-	rule.Stewards = askingSessions(rule.Stewards)
-	return rule
-}
-
-func askingRole(role contracts.Role) contracts.Role {
-	if contracts.RoleOperator.Covers(role) {
-		return contracts.RoleOperator
-	}
-	return role
-}
-
-func askingSessions(access contracts.SessionAccess) contracts.SessionAccess {
-	if access == contracts.SessionNever {
-		return access
-	}
-	return contracts.SessionAsks
 }

@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 func newTestState(t *testing.T) *State {
@@ -21,10 +23,10 @@ func TestApprovalRulesRoundTrip(t *testing.T) {
 	if len(st.ApprovalRules()) != 0 {
 		t.Fatal("a fresh state must carry no rule")
 	}
-	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
+	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
-	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
+	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule twice: %v", err)
 	}
 	if got := st.ApprovalRules(); len(got) != 1 {
@@ -61,7 +63,7 @@ func TestApprovalWaitDefaultsAndParses(t *testing.T) {
 	for _, stored := range []string{"whenever", "-1m", "0"} {
 		st := newTestState(t)
 		st.ApprovalTimeout = stored
-		if got := st.ApprovalWait(); got != DefaultApprovalWait {
+		if got := st.ApprovalWait(); got != approval.DefaultWait {
 			t.Fatalf("approvalTimeout %q gave %v, want the default", stored, got)
 		}
 	}

@@ -4,11 +4,11 @@ package host
 
 import (
 	"errors"
-	"io"
 	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -28,9 +28,9 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"})

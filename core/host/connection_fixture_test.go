@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/zalando/go-keyring"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 const (
@@ -59,7 +61,7 @@ func createTestProfile(t *testing.T, catalog connectionSources, name string) {
 	}
 }
 
-func connectionTestRegistry(t *testing.T, store *state.State, catalog connectionSources, relay *relayHub, sessions *sessionTable) *cli.Registry {
+func connectionTestRegistry(t *testing.T, store *state.State, catalog connectionSources, relay *relayHub, access *connection.Access) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	family := connectionFamily{
@@ -68,8 +70,8 @@ func connectionTestRegistry(t *testing.T, store *state.State, catalog connection
 		store:     store,
 		directory: catalog.over(store),
 		relay:     relay,
-		sessions:  sessions,
-		secrets:   consoleSecrets(),
+		access:    access,
+		secrets:   vaultcmd.StandardConsole(),
 		tokens:    storedTokens(),
 	}
 	if err := mountConnectionFamily(reg, family); err != nil {
@@ -144,6 +146,10 @@ func isolateTokenTest(t *testing.T) tokenFixture {
 		tokens:   storedTokens(),
 		accounts: catalog.accounts,
 	}
+}
+
+func (fx tokenFixture) standing() *connection.Standing {
+	return connection.NewStanding(fx.store, time.Now)
 }
 
 func (fx tokenFixture) declareWithToken(t *testing.T, connID string) {

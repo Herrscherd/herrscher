@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -76,8 +77,8 @@ func TestOldDriverCannotUnregisterSameNameReplacement(t *testing.T) {
 
 func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	name := "rebind-" + newTurnID()
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
@@ -88,7 +89,7 @@ func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 		nil,
 		approvalTab,
 		sessionTab,
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -135,9 +136,9 @@ func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -190,9 +191,9 @@ func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -222,9 +223,9 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		sessionTab,
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	h.teardownGrace = 0
@@ -306,9 +307,9 @@ func TestReleasedCommandSocketIsUnreachableOnceGoDeadReturns(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	h.teardownGrace = 0

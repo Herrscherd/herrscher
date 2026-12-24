@@ -2,6 +2,7 @@ package host
 
 import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 )
 
@@ -18,7 +19,7 @@ const (
 	verbAdd         = "add"
 	verbRemove      = "remove"
 	verbCreate      = "create"
-	nsApprove       = "approve"
+	nsApprove       = approvecmd.FamilyName
 	verbAllow       = "allow"
 	verbDeny        = "deny"
 	nsSchedule      = "schedule"

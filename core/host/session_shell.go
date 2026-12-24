@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/boundedbuf"
@@ -38,13 +39,13 @@ var (
 	errRemoteShellSession  = localized.NewSentinel(clitext.HostFaultRemoteShellSession, "session shell: remote session, command refused")
 )
 
-func sessionShellVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) contracts.LeafNode {
+func sessionShellVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvaldesk.Desk, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name("shell"), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(runSessionShell(ctx, messages, lang, warn, store, agents, approvals, sessions, input.Get(paramName), input.Get(paramCommand)))
-	}).Bound(state.MaxApprovalWait+shellTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param(paramCommand, clitext.CmdParamSessionShellCmd, true).CommandLine()
+	}).Bound(approval.MaxWait+shellTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param(paramCommand, clitext.CmdParamSessionShellCmd, true).CommandLine()
 }
 
-func runSessionShell(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, name, command string) (string, error) {
+func runSessionShell(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvaldesk.Desk, sessions *sessionTable, name, command string) (string, error) {
 	command = strings.TrimSpace(command)
 	if command == "" {
 		return "", errEmptyShellCommand
@@ -56,9 +57,8 @@ func runSessionShell(ctx context.Context, messages *clitext.Messages, lang langu
 	if session.Host != "" {
 		return "", fmt.Errorf("%w %q", errRemoteShellSession, name)
 	}
-	pol, mode := sessionPolicy(messages, lang, warn, store, agents, name)
-	req := addressedTo(store, name, approval.Request{Tool: shellToolName, Subject: command})
-	decision, reason := askApproval(ctx, approvals, sessions, name, req, pol, mode, store.ApprovalWait(), 0)
+	desk := newApprovalDesk(messages, lang, warn, store, agents, approvals, sessions)
+	decision, reason := desk.decide(ctx, name, approval.Request{Tool: shellToolName, Subject: command})
 	if decision != approval.Allow {
 		return "", fmt.Errorf("%w: %s", errShellRefused, reason)
 	}

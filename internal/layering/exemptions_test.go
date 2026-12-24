@@ -8,7 +8,6 @@ const (
 
 func exemptions() map[dependency]string {
 	return map[dependency]string{
-		{"core/internal/agent", "core/internal/state"}:        untilItDeclaresItsStore,
 		{"core/internal/issuetrigger", "core/internal/state"}: untilItDeclaresItsStore,
 		{"core/internal/supervisor", "core/internal/state"}:   untilItDeclaresItsStore,
 		{"core/internal/transcripts", "core/internal/state"}:  untilItDeclaresItsStore,

@@ -13,6 +13,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -85,7 +86,7 @@ type Options struct {
 	health          *healthSource
 	usage           *usageSource
 	workspaces      agent.Workspaces
-	pluginWrites    pluginWrites
+	pluginWrites    config.PluginWrites
 	Models          *modelcatalog.Discovery
 	Prices          *usage.PriceSource
 	DefaultCmd      string

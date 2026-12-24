@@ -147,7 +147,7 @@ func (c commands) share(ctx context.Context, input contracts.Input) (contracts.R
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	level, err := c.levelOf(input)
+	level, err := c.levelOf(input, clitext.HostFaultConnectionShareLevel)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -183,17 +183,29 @@ func (c commands) request(ctx context.Context, input contracts.Input) (contracts
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return cli.Data(c.Request(ctx, connID, input.Get(paramAccess)))
+	level, err := c.levelOf(input, clitext.HostFaultConnectionRequestLevel)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	request, err := c.Access.Request(ctx, connID, level)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	reply := clitext.Key(clitext.HostConnectionAccessAsked)
+	if request.Held {
+		reply = clitext.HostConnectionAccessHeld
+	}
+	return contracts.DataResult(c.text(reply, clitext.Params{clitext.ParamPerson: request.Person, clitext.ParamConnection: connID})), nil
 }
 
-func (c commands) levelOf(input contracts.Input) (contracts.Level, error) {
+func (c commands) levelOf(input contracts.Input, refusal clitext.Key) (contracts.Level, error) {
 	raw := strings.TrimSpace(input.Get(paramAccess))
 	if raw == "" {
 		return contracts.LevelRead, nil
 	}
 	level, err := contracts.ParseLevel(raw)
 	if err != nil {
-		return 0, c.Messages.Failure(i18n.English, errShareLevel, clitext.HostFaultConnectionShareLevel, clitext.Params{clitext.ParamChoices: clitext.Choices(connection.LevelNames())})
+		return 0, c.Messages.Failure(i18n.English, errLevel, refusal, clitext.Params{clitext.ParamChoices: clitext.Choices(connection.LevelNames())})
 	}
 	return level, nil
 }

@@ -19,6 +19,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -569,7 +570,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	mountSessionSettingsForTest(t, reg, st, hdl)
-	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, sup, nil, partDir, reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	sup.SetFailureSink(func(state.Session, supervisor.Stage, error) {})
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)

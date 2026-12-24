@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -31,11 +32,11 @@ func lockConfiguredRules(t *testing.T, rules ...string) {
 
 func TestApproveRulesJSONExposesOriginAndDate(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddApprovalRuleFrom("allow Bash(ls*)", state.OriginAgreement); err != nil {
-		t.Fatalf("AddApprovalRuleFrom: %v", err)
+	if err := st.AddApprovalRule("allow Bash(ls*)", approval.OriginAgreement); err != nil {
+		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "rule", "ask Bash(git push*)"}); err != nil {
 		t.Fatalf("approve rule: %v", err)
@@ -44,31 +45,35 @@ func TestApproveRulesJSONExposesOriginAndDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve rules --json: %v", err)
 	}
-	var views []ruleView
+	var views []struct {
+		Rule   string          `json:"rule"`
+		Origin approval.Origin `json:"origin"`
+		Date   string          `json:"date"`
+	}
 	if err := json.Unmarshal([]byte(out), &views); err != nil {
 		t.Fatalf("decode %q: %v", out, err)
 	}
 	if len(views) != 2 {
 		t.Fatalf("views = %+v, want two rules", views)
 	}
-	if views[0].Rule != "allow Bash(ls*)" || views[0].Origin != state.OriginAgreement || views[0].Date == "" {
+	if views[0].Rule != "allow Bash(ls*)" || views[0].Origin != approval.OriginAgreement || views[0].Date == "" {
 		t.Fatalf("agreement rule = %+v, want origin agreement with a date", views[0])
 	}
-	if views[1].Origin != state.OriginManual || views[1].Date == "" {
+	if views[1].Origin != approval.OriginManual || views[1].Date == "" {
 		t.Fatalf("manual rule = %+v, want origin manual with a date", views[1])
 	}
 }
 
 func TestLockedRuleCannotBeRemoved(t *testing.T) {
 	lockConfiguredRules(t, lockedRuleLine)
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddApprovalRuleFrom(lockedRuleLine, state.OriginManual); err != nil {
-		t.Fatalf("AddApprovalRuleFrom: %v", err)
+	if err := st.AddApprovalRule(lockedRuleLine, approval.OriginManual); err != nil {
+		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	_, err := reg.Dispatch(context.Background(), []string{"approve", "rule", "--rm", lockedRuleLine})
-	var refused lockedRuleError
+	var refused *approval.LockedRuleError
 	if !errors.As(err, &refused) || refused.Rule != lockedRuleLine {
 		t.Fatalf("err = %v, want a locked rule refusal for %q", err, lockedRuleLine)
 	}
@@ -79,8 +84,8 @@ func TestLockedRuleCannotBeRemoved(t *testing.T) {
 
 func TestLockedRuleListedAsLockedAndEnforced(t *testing.T) {
 	lockConfiguredRules(t, lockedRuleLine)
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	out, err := dispatchText(context.Background(), reg, []string{"approve", "rules", "--json"})
 	if err != nil {

@@ -2,13 +2,13 @@ package host
 
 import (
 	"errors"
-	"io"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -18,7 +18,7 @@ func TestSettledStopStartsEachStuckSessionOnce(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "stuck", ChannelID: "c1", Incarnation: "stuck"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	settled := make(chan struct{})
 	stillStopping := true

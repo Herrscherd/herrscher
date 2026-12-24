@@ -21,7 +21,7 @@ var (
 	errTokenEmpty   = localized.NewSentinel(clitext.HostFaultConnectionBlankInput, "herrscher: the token is empty; paste the long-lived token printed by the setup command of the backend")
 	errAuthConflict = localized.NewSentinel(clitext.HostFaultConnectionAuthConflict, "connection add: --subscription declares a subscription login, which stores no token: drop --token or --subscription")
 	errShareTarget  = localized.NewSentinel(clitext.HostFaultConnectionShareTarget, "herrscher: a share names one person by identifier")
-	errShareLevel   = localized.NewSentinel(clitext.HostFaultConnectionLevelUnknown, "herrscher: unknown level")
+	errLevel        = localized.NewSentinel(clitext.HostFaultConnectionLevelUnknown, "herrscher: unknown level")
 )
 
 func (c commands) refusing(run runner) runner {

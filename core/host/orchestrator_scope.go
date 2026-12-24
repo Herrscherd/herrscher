@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -67,7 +68,7 @@ func ApplyLearnedSkillsDefault(cfg *contracts.PluginConfig, daemonDefault string
 	if cfg.Settings == nil {
 		cfg.Settings = make(map[string]string)
 	}
-	cfg.Settings[learnedSkillsKey] = strconv.FormatBool(daemonDefault == state.SwitchOn)
+	cfg.Settings[learnedSkillsKey] = strconv.FormatBool(daemonDefault == approval.SwitchOn)
 }
 
 // ApplyOrchestratorScope threads a session's runtime scope into an orchestrator

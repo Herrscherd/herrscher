@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 type vaultLeafCall struct {
@@ -19,11 +20,11 @@ type vaultLeafCall struct {
 
 func vaultLeaves() []vaultLeafCall {
 	return []vaultLeafCall{
-		{path: []string{nsVault, "set"}, args: []string{nsVault, "set", "--name", "arbor-main"}, writes: true},
-		{path: []string{nsVault, "rm"}, args: []string{nsVault, "rm", "--name", "arbor-main"}, writes: true},
-		{path: []string{nsVault, "rotate"}, args: []string{nsVault, "rotate"}, writes: true},
-		{path: []string{nsVault, "list"}, args: []string{nsVault, "list"}},
-		{path: []string{nsVault, VaultVerbExport}, args: []string{nsVault, VaultVerbExport, "--to", classicRecipient}, writes: true},
+		{path: []string{vaultcmd.FamilyName, "set"}, args: []string{vaultcmd.FamilyName, "set", "--name", "arbor-main"}, writes: true},
+		{path: []string{vaultcmd.FamilyName, "rm"}, args: []string{vaultcmd.FamilyName, "rm", "--name", "arbor-main"}, writes: true},
+		{path: []string{vaultcmd.FamilyName, "rotate"}, args: []string{vaultcmd.FamilyName, "rotate"}, writes: true},
+		{path: []string{vaultcmd.FamilyName, "list"}, args: []string{vaultcmd.FamilyName, "list"}},
+		{path: []string{vaultcmd.FamilyName, vaultcmd.VerbExport}, args: []string{vaultcmd.FamilyName, vaultcmd.VerbExport, "--to", classicRecipient}, writes: true},
 	}
 }
 

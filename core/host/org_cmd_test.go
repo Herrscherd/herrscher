@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -245,12 +246,12 @@ func TestAMemberOfTheOrganisationHoldsItsConnection(t *testing.T) {
 	if _, _, err := store.AcceptInvite(state.InviteDigest("member-token"), "ana", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	lease, err := relayLease(shareTestConnection, relayOwner{Session: "s1", Person: "ana", Shares: newShareLedger(store)})
+	hold, err := connection.NewStanding(store, time.Now).Hold(t.Context(), shareTestConnection, "ana", contracts.LevelRead)
 	if err != nil {
-		t.Fatalf("relayLease for a member: %v", err)
+		t.Fatalf("hold of a member: %v", err)
 	}
-	if lease.Level != contracts.LevelSend {
-		t.Fatalf("member level = %q, want %q", lease.Level, contracts.LevelSend)
+	if hold.Level != contracts.LevelSend {
+		t.Fatalf("member level = %q, want %q", hold.Level, contracts.LevelSend)
 	}
 }
 

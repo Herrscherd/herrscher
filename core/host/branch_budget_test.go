@@ -70,7 +70,7 @@ func TestSessionOverviewGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 			branches:  hangingBranches{},
 			partDir:   t.TempDir(),
 			sessions:  newSessionTable(clitext.NewMessages(), nil, nil),
-			approvals: newApprovalTableWithNoMountedLeaf(io.Discard),
+			approvals: testApprovals(t),
 			folds:     transcripts.NewCache(discardLogger()),
 			seen:      newSeenTable(time.Now()),
 		}})

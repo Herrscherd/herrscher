@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -73,11 +74,11 @@ func TestLearnedSkillsDaemonDefaultFillsOnlyAnUnsetPlugin(t *testing.T) {
 		daemon string
 		want   string
 	}{
-		{name: "daemon on enables", daemon: state.SwitchOn, want: "true"},
-		{name: "daemon off disables", daemon: state.SwitchOff, want: "false"},
+		{name: "daemon on enables", daemon: approval.SwitchOn, want: "true"},
+		{name: "daemon off disables", daemon: approval.SwitchOff, want: "false"},
 		{name: "no daemon default keeps the plugin default", want: ""},
-		{name: "explicit env false beats daemon on", env: "false", daemon: state.SwitchOn, want: "false"},
-		{name: "explicit env true beats daemon off", env: "true", daemon: state.SwitchOff, want: "true"},
+		{name: "explicit env false beats daemon on", env: "false", daemon: approval.SwitchOn, want: "false"},
+		{name: "explicit env true beats daemon off", env: "true", daemon: approval.SwitchOff, want: "true"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -99,14 +100,14 @@ func TestLearnedSkillsDefaultIsReadFromTheStateFileForASessionWithoutAnAgent(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = store.ChangeExecutionDefaults(func(current state.ExecutionDefaults) (state.ExecutionDefaults, error) {
-		current.LearnedSkills = state.SwitchOn
+	if _, err = store.ChangeExecutionDefaults(func(current approval.ExecutionDefaults) (approval.ExecutionDefaults, error) {
+		current.LearnedSkills = approval.SwitchOn
 		return current, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
 	daemon, err := LearnedSkillsDefault(path)
-	if err != nil || daemon != state.SwitchOn {
+	if err != nil || daemon != approval.SwitchOn {
 		t.Fatalf("daemon default = %q, %v; want on, nil", daemon, err)
 	}
 	cfg := contracts.PluginConfig{Settings: make(map[string]string)}

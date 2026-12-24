@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 const (
@@ -151,11 +152,12 @@ func storeSetting(ctx context.Context, messages *clitext.Messages, lang language
 		return "", err
 	}
 	if storedInVault(setting) {
-		return editVault(ctx, messages, lang(), value != "", func(opened *vault.Editor) (string, error) {
+		keeper := vaultcmd.Keeper{Messages: messages, Language: lang()}
+		return keeper.Edit(ctx, value != "", func(opened *vault.Editor) (string, error) {
 			if err := writeVaultSetting(opened, setting.Env, value); err != nil {
 				return "", err
 			}
-			return vaultReply(messages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: setting.Env}, opened.Home())
+			return keeper.Reply(clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: setting.Env}, opened.Home())
 		})
 	}
 	return editEnv(messages, lang, file, setting.Env, clitext.HostConfigSet, edits, func(doc *envDocument) error {

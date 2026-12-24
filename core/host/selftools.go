@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -148,7 +149,11 @@ func selfToolsProvisioner(getenv func(string) string, configured config.Config, 
 }
 
 func selfToolsWorkspaces(getenv func(string) string, configured config.Config) agent.Workspaces {
-	return agent.Workspaces{SelfToolsOff: !selfToolsEnabled(getenv, configured)}
+	return sessionWorkspaces(!selfToolsEnabled(getenv, configured))
+}
+
+func sessionWorkspaces(selfToolsOff bool) agent.Workspaces {
+	return agent.Workspaces{SelfToolsOff: selfToolsOff, HookWait: approval.HookWait}
 }
 
 func selfToolsEnabled(getenv func(string) string, configured config.Config) bool {
@@ -163,7 +168,9 @@ func selfToolsEnabled(getenv func(string) string, configured config.Config) bool
 }
 
 // SelfToolsCallWait is how long a self tool waits for the daemon: long enough for the operator to answer the question a refused verb becomes.
-const SelfToolsCallWait = agent.SelfToolsCallWait
+func SelfToolsCallWait() time.Duration {
+	return agent.SelfToolsCallWait(approval.HookWait)
+}
 
 // SessionCommandSocketVar names the variable that carries a session's own command socket, the only one the self tools may dial.
 const SessionCommandSocketVar = control.CommandSocketVar

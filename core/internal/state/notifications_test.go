@@ -5,56 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 var errTestRefused = errors.New("refused")
-
-func clockAt(t *testing.T, raw string) ClockTime {
-	t.Helper()
-	clock, err := ParseClockTime(raw)
-	if err != nil {
-		t.Fatalf("ParseClockTime(%q): %v", raw, err)
-	}
-	return clock
-}
-
-func TestParseClockTimeAcceptsOnlyPaddedTimesOfDay(t *testing.T) {
-	for _, raw := range []string{"7:00", "ab:cd", "2200", "", "-1:00", "+1:+2", "-0:00", "١٢:٠٠"} {
-		if _, err := ParseClockTime(raw); !errors.Is(err, errClockFormat) {
-			t.Fatalf("ParseClockTime(%q) gives %v, want the format error: it is not two digits per field", raw, err)
-		}
-	}
-	for _, raw := range []string{"24:00", "12:60"} {
-		if _, err := ParseClockTime(raw); !errors.Is(err, errClockRange) {
-			t.Fatalf("ParseClockTime(%q) gives %v, want the range error", raw, err)
-		}
-	}
-	if got := clockAt(t, "07:05").String(); got != "07:05" {
-		t.Fatalf("07:05 renders as %q", got)
-	}
-}
-
-func TestQuietHoursHoldsAcrossMidnightAndNotAtItsEnd(t *testing.T) {
-	night := QuietHours{From: clockAt(t, "22:00"), To: clockAt(t, "07:00"), Set: true}
-	at := func(hour, minute int) time.Time { return time.Date(2026, 12, 19, hour, minute, 0, 0, time.Local) }
-	for _, inside := range []time.Time{at(22, 0), at(23, 30), at(0, 0), at(6, 59)} {
-		if !night.Contains(inside) {
-			t.Fatalf("the night window misses %v", inside)
-		}
-	}
-	for _, outside := range []time.Time{at(21, 59), at(7, 0), at(12, 0)} {
-		if night.Contains(outside) {
-			t.Fatalf("the night window holds %v", outside)
-		}
-	}
-	day := QuietHours{From: clockAt(t, "09:00"), To: clockAt(t, "10:00"), Set: true}
-	if !day.Contains(at(9, 0)) || day.Contains(at(10, 0)) {
-		t.Fatal("a window inside the day holds its start and not its end")
-	}
-	if (QuietHours{}).Contains(at(12, 0)) {
-		t.Fatal("an unset window holds an instant")
-	}
-}
 
 func TestNotificationSettingsSurviveAReload(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
@@ -62,8 +17,12 @@ func TestNotificationSettingsSurviveAReload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	want := Notifications{Quiet: QuietHours{From: clockAt(t, "22:00"), To: clockAt(t, "07:30"), Set: true}, Remind: 90 * time.Second}
-	if _, err = st.ChangeNotifications(func(Notifications) (Notifications, error) { return want, nil }); err != nil {
+	quiet, err := approval.ParseQuietHours("22:00", "07:30")
+	if err != nil {
+		t.Fatalf("ParseQuietHours: %v", err)
+	}
+	want := approval.Notifications{Quiet: quiet, Remind: 90 * time.Second}
+	if _, err = st.ChangeNotifications(func(approval.Notifications) (approval.Notifications, error) { return want, nil }); err != nil {
 		t.Fatalf("ChangeNotifications: %v", err)
 	}
 	reloaded, err := LoadState(path)
@@ -80,10 +39,10 @@ func TestApprovalRemindDefaultsToTwoMinutesAndZeroTurnsItOff(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if got := st.Notifications().Remind; got != DefaultApprovalRemind {
-		t.Fatalf("the reminder defaults to %v, want %v", got, DefaultApprovalRemind)
+	if got := st.Notifications().Remind; got != approval.DefaultReminder {
+		t.Fatalf("the reminder defaults to %v, want %v", got, approval.DefaultReminder)
 	}
-	if _, err := st.ChangeNotifications(func(current Notifications) (Notifications, error) {
+	if _, err := st.ChangeNotifications(func(current approval.Notifications) (approval.Notifications, error) {
 		current.Remind = 0
 		return current, nil
 	}); err != nil {
@@ -100,7 +59,7 @@ func TestFailedNotificationSaveLeavesTheSettingsAsTheyWere(t *testing.T) {
 		t.Fatalf("LoadState: %v", err)
 	}
 	before := st.Notifications()
-	if _, err := st.ChangeNotifications(func(current Notifications) (Notifications, error) {
+	if _, err := st.ChangeNotifications(func(current approval.Notifications) (approval.Notifications, error) {
 		return current, errTestRefused
 	}); err == nil {
 		t.Fatal("a refused change reported no error")
@@ -115,13 +74,13 @@ func TestAHandEditedReminderOutsideTheRuleReadsAsTheDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if _, err := st.ChangeNotifications(func(current Notifications) (Notifications, error) {
+	if _, err := st.ChangeNotifications(func(current approval.Notifications) (approval.Notifications, error) {
 		current.Remind = 5 * time.Second
 		return current, nil
 	}); err != nil {
 		t.Fatalf("ChangeNotifications: %v", err)
 	}
-	if got := st.Notifications().Remind; got != DefaultApprovalRemind {
-		t.Fatalf("a reminder of 5s, under the minimum, reads as %v, want the default %v", got, DefaultApprovalRemind)
+	if got := st.Notifications().Remind; got != approval.DefaultReminder {
+		t.Fatalf("a reminder of 5s, under the minimum, reads as %v, want the default %v", got, approval.DefaultReminder)
 	}
 }

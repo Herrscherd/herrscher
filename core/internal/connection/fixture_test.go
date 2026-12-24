@@ -58,7 +58,7 @@ func newFixture(t *testing.T) *fixture {
 		Accounts: fx.accounts.List,
 		Keys:     func() (*config.KeysConfig, error) { return fx.keys, nil },
 		PartDir:  fx.partDir,
-		Families: []string{forgeFamily},
+		Families: func() []string { return []string{forgeFamily} },
 	})
 	return fx
 }

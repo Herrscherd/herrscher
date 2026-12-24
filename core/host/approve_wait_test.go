@@ -1,36 +1,9 @@
 package host
 
 import (
-	"context"
-	"io"
 	"testing"
 	"time"
-
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
-
-func TestAnUnansweredApprovalGivesItsDenialInTheOperatorsLanguage(t *testing.T) {
-	table := newApprovalTableIn(fixedLanguageSource(i18n.French), io.Discard)
-	pending := &pendingApproval{req: approval.Request{Tool: "Bash", Subject: "git push"}, answer: make(chan approvalVerdict, 1)}
-	_, cause := table.awaitVerdict(context.Background(), pending, 50*time.Millisecond, nil)
-	reason := table.denialText(cause, describeRequest(pending.req))
-	const want = "herrscher : personne n'a répondu dans 50ms, donc Bash(git push) est refusé"
-	if reason != want {
-		t.Fatalf("reason %q, want %q", reason, want)
-	}
-}
-
-func TestAnUnansweredApprovalWaitIsWrittenForAHuman(t *testing.T) {
-	table := newApprovalTableIn(fixedLanguageSource(i18n.French), io.Discard)
-	pending := &pendingApproval{req: approval.Request{Tool: "Bash", Subject: "git push"}, answer: make(chan approvalVerdict, 1)}
-	_, cause := table.awaitVerdict(context.Background(), pending, 1100*time.Millisecond, nil)
-	reason := table.denialText(cause, describeRequest(pending.req))
-	const want = "herrscher : personne n'a répondu dans 1s, donc Bash(git push) est refusé"
-	if reason != want {
-		t.Fatalf("reason %q, want %q", reason, want)
-	}
-}
 
 func TestAWaitIsWrittenForAHuman(t *testing.T) {
 	cases := []struct {
@@ -58,18 +31,5 @@ func TestAWaitIsWrittenForAHuman(t *testing.T) {
 		if got := humanWait(c.wait); got != c.want {
 			t.Errorf("humanWait(%v) = %q, want %q", c.wait, got, c.want)
 		}
-	}
-}
-
-func TestACancelledApprovalWaitGivesItsDenialInTheOperatorsLanguage(t *testing.T) {
-	table := newApprovalTableIn(fixedLanguageSource(i18n.French), io.Discard)
-	pending := &pendingApproval{req: approval.Request{Tool: "Bash", Subject: "git push"}, answer: make(chan approvalVerdict, 1)}
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	_, cause := table.awaitVerdict(ctx, pending, time.Hour, nil)
-	reason := table.denialText(cause, describeRequest(pending.req))
-	const want = "herrscher : l'attente d'approbation a pris fin, donc Bash(git push) est refusé"
-	if reason != want {
-		t.Fatalf("reason %q, want %q", reason, want)
 	}
 }

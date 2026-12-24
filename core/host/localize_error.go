@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 	"github.com/Herrscherd/herrscher/internal/filelock"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -50,7 +51,7 @@ func externalSentinels() []externalSentinel {
 		{vault.ErrBadRecipient, clitext.HostFaultVaultBadRecipient},
 		{vault.ErrEmptySecret, clitext.HostFaultVaultEmptySecret},
 		{vault.ErrExportExists, clitext.HostFaultVaultExportExists},
-		{errVaultExportOut, clitext.HostFaultVaultExportOut},
+		{vaultcmd.ErrExportOut, clitext.HostFaultVaultExportOut},
 		{errHostFlagOnDaemon, clitext.HostFaultHostFlagDaemon},
 		{vault.ErrExportTooLarge, clitext.HostFaultVaultExportTooLarge},
 		{vault.ErrExportWrite, clitext.HostFaultVaultExportWrite},

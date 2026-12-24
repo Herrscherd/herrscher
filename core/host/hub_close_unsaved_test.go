@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -31,7 +31,7 @@ func closeTestRegistry(t *testing.T, closeFn func(name string) error) *cli.Regis
 
 func closeTestHub(t *testing.T, st *state.State, closeFn func(name string) error, starts *[]string) *hub {
 	t.Helper()
-	h := newHub(st, nil, nil, t.TempDir(), closeTestRegistry(t, closeFn), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), closeTestRegistry(t, closeFn), nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(sess state.Session, _ time.Duration) error {
 		*starts = append(*starts, sess.Name)

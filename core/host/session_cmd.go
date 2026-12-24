@@ -15,7 +15,9 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -34,7 +36,7 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 	return sessionLanguage(sess, i18n.Resolve(operator))
 }
 
-func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
+func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
 	seen := newSeenTable(time.Now())
 	branches := worktree.NewWorktreer(messages, instID)
 	var failures []error
@@ -42,7 +44,7 @@ func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languag
 	lot := []contracts.Command{
 		seedLeaf(name, sessions, store, layout, instID, seedCoord, models, localUsageLedger(partDir, store, sessions.messages, warnings, log)),
 		sessionSendLeaf(name, sessions),
-		sessionPickLeaf(name, messages, lang, store, approvals, sessions),
+		sessionPickLeaf(name, messages, lang, access, approvals, sessions),
 		sessionSeenLeaf(name, seen),
 		sessionFollowLeaf(name, store, sessions, lang),
 		sessionUnfollowLeaf(name, store, sessions, lang),
@@ -223,11 +225,11 @@ func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) [
 	return lines
 }
 
-func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) contracts.LeafNode {
+func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messages, lang languageSource, access *connection.Access, approvals *approvaldesk.Desk, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(names(verbPick), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		name, value := input.Get(paramName), input.Get("value")
 		if strings.HasPrefix(value, accessPickPrefix) {
-			if err := answerAccessPick(ctx, store, sessions, value); err != nil {
+			if err := answerAccessPick(ctx, access, value); err != nil {
 				return contracts.Result{}, err
 			}
 			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
@@ -238,7 +240,7 @@ func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messag
 		if approvalPickNotOwned(approvals, name, value) {
 			return contracts.Result{}, clitext.RefuseNamed(sessions.messages, errApprovalNotOwned, clitext.ApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
 		}
-		handled, err := answerApprovalPick(approvals, name, value)
+		handled, err := answerApprovalPick(sessions.messages, approvals, name, value)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -261,6 +263,7 @@ func sessionInterruptVerb(name func(string) contracts.Name, messages *clitext.Me
 }
 
 const (
+	verbPick = "pick"
 	verbSeen = "seen"
 	verbSend = "send"
 )

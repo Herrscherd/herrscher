@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -34,8 +35,8 @@ func hubWith(t *testing.T, path []string, got *contracts.Input) *hub {
 
 func hubRunning(t *testing.T, path []string, run func(context.Context, contracts.Input) (contracts.Result, error)) *hub {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -45,14 +46,14 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 		t.Fatalf("hubRunning mounts a family and a verb, got %v", path)
 	}
 	mountTestFamily(t, r, path[0], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, run).Param("name", clitext.CmdParamSessionName, true).Help(clitext.CmdParamHealthDeep))
-	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab, pluginWritesAllow)
+	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	return h
 }
 
 func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -70,7 +71,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	}
 	mountTestFamily(t, r, "session", quick)
 	h := newHub(state.NewState(t.TempDir()+"/s.json"),
-		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, pluginWritesAllow)
+		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 
 	defer close(release)
@@ -185,8 +186,8 @@ func TestHubCloseOmitsForceWhenFalse(t *testing.T) {
 }
 
 func TestHubDispatchSetSource(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -196,7 +197,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab, pluginWritesAllow)
+	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 
 	if _, err := h.Dispatch(WithLocalOperator(ctx), []string{"set", "source", "--path", "/src/x"}); err != nil {
@@ -209,13 +210,13 @@ func TestHubDispatchSetSource(t *testing.T) {
 
 func newTestHub(t *testing.T, opts ...hubOption) *hub {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, pluginWritesAllow, opts...)
+	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, opts...)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(func() { closeHubSink(t, h) })
 	t.Cleanup(h.stopLive)

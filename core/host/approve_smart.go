@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -23,10 +24,7 @@ func riskNames() []string {
 	return names
 }
 
-var (
-	errNoRiskModel    = localized.NewSentinel(clitext.HostFaultNoRiskModel, "no LLM backend is configured")
-	errRiskUnreadable = localized.NewSentinel(clitext.HostFaultRiskAnswerUnknown, "the model did not answer with a known risk level")
-)
+var errRiskUnreadable = localized.NewSentinel(clitext.HostFaultRiskAnswerUnknown, "the model did not answer with a known risk level")
 
 const (
 	riskModelTimeout = 30 * time.Second
@@ -47,11 +45,11 @@ func riskModelPlugin(plugins []contracts.Plugin) (contracts.Plugin, bool) {
 	return contracts.Plugin{}, false
 }
 
-func registryRiskJudge(messages *clitext.Messages) riskJudge {
+func registryRiskJudge(messages *clitext.Messages) func(context.Context, approval.Request) (approval.Risk, error) {
 	return func(ctx context.Context, req approval.Request) (approval.Risk, error) {
 		plugin, ok := riskModelPlugin(contracts.Default.Backends())
 		if !ok {
-			return 0, errNoRiskModel
+			return 0, approvaldesk.ErrNoJudge
 		}
 		ctx, cancel := context.WithTimeout(ctx, riskModelTimeout)
 		defer cancel()

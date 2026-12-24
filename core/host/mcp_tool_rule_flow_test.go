@@ -44,18 +44,17 @@ func TestMCPNeverRuleHoldsInBypassWithoutAPrompt(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the never rule went to the operator in bypass instead of being enforced")
 	}
-	if n := len(pendingApprovals(approvalTab, nil)); n != 0 {
+	if n := len(approvalTab.Waiting()); n != 0 {
 		t.Fatalf("%d approvals pending, want none", n)
 	}
 }
 
 func TestSmartAskRuledToolIsNotJudged(t *testing.T) {
-	desk, approvalTab, _ := newTestDesk(t)
 	var judged atomic.Int32
-	approvalTab.judge = func(context.Context, approval.Request) (approval.Risk, error) {
+	desk, approvalTab, _ := newTestDesk(t, ratedBy(func(context.Context, approval.Request) (approval.Risk, error) {
 		judged.Add(1)
 		return approval.RiskLow, nil
-	}
+	}))
 	addSessionInMode(t, desk.store, "smart", approval.ModeSmart)
 	declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"search": mcp.ToolAsk})
 	decided := decideInBackground(desk, "smart", "mcp__docs__search")

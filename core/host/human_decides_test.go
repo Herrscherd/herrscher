@@ -1,12 +1,12 @@
 package host
 
 import (
-	"io"
+	"context"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
@@ -16,8 +16,10 @@ func (unmountedTree) HumanDecides([]string) (bool, bool) { return false, false }
 
 func TestMountedVerbsNeedAPersonThroughTheTreeOnTheRealPath(t *testing.T) {
 	reg := productionRegistry(t)
-	approvals := newApprovalTable(clitext.NewMessages(), testLanguage(), io.Discard, reg)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, underTree(reg))
+	unanswered, cancel := context.WithCancel(t.Context())
+	cancel()
+	everyCall := approval.Policy{{Decision: approval.Allow, Tool: "Bash"}}
 	cases := []struct {
 		subject string
 		human   bool
@@ -71,9 +73,9 @@ func TestMountedVerbsNeedAPersonThroughTheTreeOnTheRealPath(t *testing.T) {
 	}
 	for _, tc := range cases {
 		req := approval.Request{Tool: "Bash", Subject: tc.subject}
-		got := settledWithoutAsking(t.Context(), approvals, sessions, "s1", req, approval.ModeAsk, approval.Allow, false)
-		if (got == approval.Ask) != tc.human {
-			t.Errorf("%q: human = %v, want %v", tc.subject, got == approval.Ask, tc.human)
+		decision, _ := askDesk(unanswered, approvals, "s1", req, everyCall, approval.ModeAsk, time.Minute)
+		if asked := decision != approval.Allow; asked != tc.human {
+			t.Errorf("%q: human = %v, want %v", tc.subject, asked, tc.human)
 		}
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"path/filepath"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -56,9 +56,9 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 		withWarnings(warnings),
 	)
 	h.runtime = layout
@@ -108,9 +108,9 @@ func TestNormalStopReportsNothing(t *testing.T) {
 				t.TempDir(),
 				nil,
 				nil,
-				newApprovalTableWithNoMountedLeaf(io.Discard),
+				testApprovals(t),
 				newSessionTable(clitext.NewMessages(), nil, nil),
-				pluginWritesAllow,
+				config.PluginWritesAllow,
 				withWarnings(warnings),
 			)
 			h.runtime = layout

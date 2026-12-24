@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 const hookBlockingExit = 2
@@ -32,22 +33,22 @@ func runApprove(ctx context.Context, layout host.RuntimeLayout, messages *clitex
 
 func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
-	if len(args) == 0 || args[0] != host.VaultVerbExport {
-		return runForwarded(ctx, layout, messages, "vault", args)
+	if len(args) == 0 || args[0] != vaultcmd.VerbExport {
+		return runForwarded(ctx, layout, messages, vaultcmd.FamilyName, args)
 	}
-	input, err := host.ParseVaultExport(messages, args[1:])
+	input, err := vaultcmd.ParseExport(messages, args[1:])
 	if err != nil {
 		return cli.Localize(messages, err, lang)
 	}
-	if _, given := input.Lookup(host.VaultParamOut); !given {
-		return runForwarded(ctx, layout, messages, "vault", args)
+	if _, given := input.Lookup(vaultcmd.ParamOut); !given {
+		return runForwarded(ctx, layout, messages, vaultcmd.FamilyName, args)
 	}
 	forward := func(ctx context.Context, argv []string) (string, bool, error) {
 		return forwardUnknownVerb(ctx, layout, messages, argv)
 	}
-	reply, handled, err := host.ExportVaultFile(ctx, messages, lang, forward, input)
+	reply, handled, err := vaultcmd.ExportFile(ctx, messages, lang, forward, input)
 	if !handled {
-		return runForwarded(ctx, layout, messages, "vault", args)
+		return runForwarded(ctx, layout, messages, vaultcmd.FamilyName, args)
 	}
 	if err != nil {
 		return host.LocalizeError(messages, lang, err)

@@ -2,12 +2,12 @@ package host
 
 import (
 	"context"
-	"io"
 	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -22,8 +22,8 @@ func (plainSeedBackend) Close() error { return nil }
 
 func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
@@ -41,7 +41,7 @@ func TestDaemonSeedPersistsTheUserAndAssistantTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, pluginWritesAllow)
+	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	h.coordinator = &recordingCoord{}
 	h.desk = hubDesk(st, approvalTab, sessionTab)

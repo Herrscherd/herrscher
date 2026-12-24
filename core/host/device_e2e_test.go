@@ -35,18 +35,17 @@ func TestFifthWrongPairingCodeClosesTheWindowAtTheListener(t *testing.T) {
 	}
 }
 
-func deviceRigWithPendingApproval(t *testing.T) (deviceRig, chan approvalVerdict) {
+func deviceRigWithPendingApproval(t *testing.T) (deviceRig, <-chan settledRequest) {
 	t.Helper()
 	rig := newDeviceRig(t, time.Now)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	answer := make(chan approvalVerdict, 1)
-	approvals.m["abc"] = &pendingApproval{id: "abc", req: approval.Request{Tool: "Bash", Subject: "ls"}, answer: answer, deadline: time.Now().Add(time.Hour)}
+	approvals := testApprovals(t, named("abc"))
+	asked := askAndWait(t, approvals, "", approval.Request{Tool: "Bash", Subject: "ls"})
 	rig.hub.approvals = approvals
 	lang := fixedLanguage(i18n.English)
-	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), lang, io.Discard, nil, nil, approvals, nil, nil); err != nil {
+	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), lang, io.Discard, rig.st, nil, approvals, nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
 		t.Fatal(err)
 	}
-	return rig, answer
+	return rig, asked.settled
 }
 
 func TestAnOperatorDeviceAnswersAnApprovalWithTheOperatorVerbs(t *testing.T) {

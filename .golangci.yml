@@ -220,7 +220,7 @@ linters:
       - path: ^core/host/operator_posts\.go$
         linters: [gosec]
         text: "^G703:"
-      - path: ^core/host/vault_export_file\.go$
+      - path: ^core/vault/vaultcmd/export_file\.go$
         linters: [gosec]
         text: "^G703:"
       - path: ^core/internal/rtk/(rtk|condense|rules)\.go$
@@ -334,7 +334,7 @@ linters:
       - path: ^core/host/(hosts_port|serve)\.go$
         linters: [gosec]
         text: "^G204:"
-      - path: ^core/host/(approve_cmd|lock|remote_materialize)\.go$
+      - path: ^core/host/(lock|remote_materialize)\.go$
         linters: [gosec]
         text: "^G304:"
       - path: ^core/host/backendenv\.go$

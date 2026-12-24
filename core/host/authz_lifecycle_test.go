@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 	"testing/synctest"
 
@@ -16,8 +15,8 @@ import (
 func TestAnAgentsSessionEndOfADelegateWaitsForTheOperator(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, nil)
-		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+		approvalTab := testApprovals(t, servedTo(sessionTab))
 		h := lifecycleHub(t, st, approvalTab)
 		h.desk = hubDesk(st, approvalTab, sessionTab)
 		results := make(chan error, 1)
@@ -37,7 +36,7 @@ func TestAnAgentsSessionEndOfADelegateWaitsForTheOperator(t *testing.T) {
 
 func TestAHumanMemberNeverRunsASessionLifecycleVerb(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "release"}}, nil)
-	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := lifecycleHub(t, st, testApprovals(t))
 	member := authz.Principal{ID: "chat:1"}
 	for _, verb := range []string{"close", "archive", "interrupt", "end"} {
 		if _, err := h.authorizeHeld(context.Background(), []string{"session", verb, "--name", "release"}, member, authz.Human(authz.RoleMember)); err == nil {
@@ -48,7 +47,7 @@ func TestAHumanMemberNeverRunsASessionLifecycleVerb(t *testing.T) {
 
 func TestEndAndCloseAreDecidedAlikeForTheOperatorAndAStewardOnItsSubtree(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
-	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := lifecycleHub(t, st, testApprovals(t))
 	operator := authz.Principal{ID: "chat:1"}
 	cases := []struct {
 		name      string
@@ -71,7 +70,7 @@ func TestEndAndCloseAreDecidedAlikeForTheOperatorAndAStewardOnItsSubtree(t *test
 
 func TestAnAgentsSessionCreateIsRefusedWithItsReason(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}}, nil)
-	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := lifecycleHub(t, st, testApprovals(t))
 	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "create", "--name", "fresh"})
 	refusal, typed := errors.AsType[*accessDeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalSessionCreate {

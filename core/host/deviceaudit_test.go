@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -132,7 +133,7 @@ func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry,
 	fixture.hub.deviceSpans = spans
 	fixture.hub.metrics = counts
 	fixture.hub.now = now
-	fixture.hub.approvals = newApprovalTableWithNoMountedLeaf(io.Discard)
+	fixture.hub.approvals = testApprovals(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	listener, err := openDeviceListener(ctx, clitext.NewMessages(), "127.0.0.1:0", fixture.st, time.Now)
 	if err != nil {
@@ -338,7 +339,7 @@ func TestTheOutcomeOfAFailedCommandNamesItsKind(t *testing.T) {
 	}{
 		{name: "accepted", err: nil, want: otelexport.CommandAccepted},
 		{name: "no roles", err: errDeviceNeedsRoles, want: otelexport.CommandRefusedByRole},
-		{name: "role table", err: errRoleNeedsLocal, want: otelexport.CommandRefusedByRole},
+		{name: "role table", err: accesscmd.ErrNeedsLocal, want: otelexport.CommandRefusedByRole},
 		{name: "scoped answer", err: errScopedAnswerRole, want: otelexport.CommandRefusedByRole},
 		{name: "access denied", err: &accessDeniedError{Reason: "no"}, want: otelexport.CommandRefusedByRole},
 		{name: "human answer", err: human, want: otelexport.CommandRefusedHuman},
@@ -443,23 +444,17 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, rig.hub.approvals, nil, nil); err != nil {
+	const approvalID = "audit-human"
+	rig.hub.approvals = testApprovals(t, named(approvalID))
+	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, rig.st, nil, rig.hub.approvals, nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
 		t.Fatal(err)
 	}
 	operator, _ := rig.pairAndApprove("operator")
-	const approvalID = "audit-human"
-	rig.hub.approvals.m[approvalID] = &pendingApproval{
-		id:       approvalID,
-		session:  "s1",
-		req:      approval.Request{Tool: "Bash", Subject: "herrscher device pair"},
-		asked:    time.Now(),
-		deadline: time.Now().Add(time.Minute),
-		answer:   make(chan approvalVerdict, 1),
-	}
+	askAndWait(t, rig.hub.approvals, "s1", approval.Request{Tool: "Bash", Subject: "herrscher device pair"})
 	if resp := deviceCommand(t, operator, rig.addr, "approve", "allow", approvalID); resp.Err == nil {
 		t.Fatal("an operator answered a request only the owner may answer")
 	}
-	if _, still := rig.hub.approvals.requestOf(approvalID); !still {
+	if _, still := rig.hub.approvals.Find(approvalID); !still {
 		t.Fatal("the refused answer settled the approval")
 	}
 	requireAuditLine(t, logged.String(), "role=operator", "verb=approve", "subverb=allow", "outcome=refused_human")

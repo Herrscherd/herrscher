@@ -19,6 +19,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -143,7 +144,7 @@ func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string)
 	fake := connectorstest.New(t, "alpha")
 	fake.UseOAuth(provider.endpoint())
 	tokens := newMemoryOAuthTokens()
-	rig := newConnectorRigServed(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked}, person, pluginWritesAllow, func(service connectors.Service) connectors.Service {
+	rig := newConnectorRigServed(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked}, person, config.PluginWritesAllow, func(service connectors.Service) connectors.Service {
 		return service.WithTokenStore(tokens).WithOAuthClient(provider.server.Client())
 	})
 	rig.fake = fake
@@ -238,7 +239,7 @@ func TestAnOAuthAddWithDefaultMakesTheSessionOwnersConnectionTheDefault(t *testi
 
 	catalog := connectionTestCatalog(t)
 	catalog.partDir = rig.partDir
-	catalog.families = []string{"alpha"}
+	catalog.families = func() []string { return []string{"alpha"} }
 	owner, isDefault := "", false
 	for _, row := range connectionRowsOf(t, catalog, rig.store) {
 		if row.ID == "alpha:box" {
@@ -265,7 +266,7 @@ func refuseOAuthAddByOperator(t *testing.T, rig connRig, session string) {
 	t.Helper()
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	pending := onlyPending(t, rig.approvals)
-	if pending.Subject != oauthAddSubject {
+	if pending.Request.Subject != oauthAddSubject {
 		t.Fatalf("%s: pending = %+v, want the add put to the operator", session, pending)
 	}
 	answerApproval(rig.approvals, pending.ID, approval.Deny)
@@ -306,7 +307,7 @@ func TestAnOAuthAddIsRefusedForAHumanWhoMayNotAsk(t *testing.T) {
 		if _, err := rig.hub.authorize(ctx, []string{"alpha", "add", "box", "--kind", "oauth", "--agents", "read"}); err == nil {
 			t.Fatalf("%s as %s: an oauth add was admitted", claim.principal, claim.role)
 		}
-		if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+		if pending := rig.approvals.Waiting(); len(pending) != 0 {
 			t.Fatalf("%s as %s: the operator was asked about an oauth add: %+v", claim.principal, claim.role, pending)
 		}
 	}
@@ -328,7 +329,7 @@ func TestAnOAuthAddIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T
 	if err == nil || !strings.Contains(err.Error(), "nowhere safe") {
 		t.Fatalf("alpha add = %q, %v, want a refusal naming why the link cannot be sent", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("the operator was asked about a sign in whose link could not be sent: %+v", pending)
 	}
 	if got := strings.Join(plain.received(), "\n"); strings.Contains(got, provider.server.URL) {

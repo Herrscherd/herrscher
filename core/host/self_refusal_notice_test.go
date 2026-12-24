@@ -1,114 +1,35 @@
 package host
 
 import (
-	"context"
-	"fmt"
-	"strconv"
-	"strings"
+	"io"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
-const (
-	refusedVerb   = "session send"
-	refusedSecret = "SECRET-ARG"
-)
-
-type refusedOutcome struct {
-	decision approval.Decision
-	cause    denial
-}
-
-type refusedNoticeCase struct {
-	name  string
-	cause func(*testing.T, *approvalTable, *sessionTable) denial
-	want  string
-}
-
-func refusedNoticeCases() []refusedNoticeCase {
-	return []refusedNoticeCase{
-		{
-			name: "timeout",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
-				t.Helper()
-				return refusalCause(t, approvals, sessions, askPolicy(), approval.ModeAsk, 20*time.Millisecond)
-			},
-			want: "personne n'a répondu dans 20ms, donc session send est refusé",
-		},
-		{
-			name: "policy",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
-				t.Helper()
-				return refusalCause(t, approvals, sessions, approval.Policy{{Decision: approval.Deny, Tool: "*", Pattern: ""}}, approval.ModeAsk, time.Minute)
-			},
-			want: "session send a été refusé par la politique",
-		},
-		{
-			name: "plan",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
-				t.Helper()
-				return refusalCause(t, approvals, sessions, askPolicy(), approval.ModePlan, time.Minute)
-			},
-			want: "session send a été refusé : cette session est en mode plan, qui ne fait que lire ; écrivez le plan, l'opérateur le valide avant toute écriture",
-		},
-		{
-			name: "fleet",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
-				t.Helper()
-				for i := range maxPendingApprovals {
-					id := strconv.Itoa(i)
-					approvals.m[id] = &pendingApproval{id: id, session: "autre", answer: make(chan approvalVerdict, 1)}
-				}
-				return refusalCause(t, approvals, sessions, askPolicy(), approval.ModeAsk, time.Minute)
-			},
-			want: fmt.Sprintf("session send a été refusé : %d appels d'outils de la flotte sont déjà en attente d'un humain, c'est la limite ; chaque réponse libère une place", maxPendingApprovals),
-		},
-		{
-			name: "operator without a reason",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
-				t.Helper()
-				return settleByOperator(t, approvals, sessions, "")
-			},
-			want: "session send a été refusé par l'opérateur",
-		},
-		{
-			name: "operator with a reason",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
-				t.Helper()
-				return settleByOperator(t, approvals, sessions, "utilise make clean")
-			},
-			want: "session send a été refusé par l'opérateur : utilise make clean",
-		},
-	}
-}
+const refusedVerb = "session send"
 
 func TestTheRefusedNoticeNamesOnlyTheVerbAndItsCause(t *testing.T) {
-	for _, tc := range refusedNoticeCases() {
+	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.French), io.Discard, nil, nil, nil, nil)
+	for _, tc := range []struct {
+		name   string
+		denial approvaldesk.Denial
+		want   string
+	}{
+		{name: "timeout", denial: approvaldesk.Denial{Cause: approvaldesk.ByTimeout, Wait: 20 * time.Millisecond}, want: "personne n'a répondu dans 20ms, donc session send est refusé"},
+		{name: "policy", denial: approvaldesk.Denial{Cause: approvaldesk.ByPolicy}, want: "session send a été refusé par la politique"},
+		{name: "plan", denial: approvaldesk.Denial{Cause: approvaldesk.ByPlanMode}, want: "session send a été refusé : cette session est en mode plan, qui ne fait que lire ; écrivez le plan, l'opérateur le valide avant toute écriture"},
+		{name: "fleet", denial: approvaldesk.Denial{Cause: approvaldesk.ByFullDesk, Limit: 40}, want: "session send a été refusé : 40 appels d'outils de la flotte sont déjà en attente d'un humain, c'est la limite ; chaque réponse libère une place"},
+		{name: "operator without a reason", denial: approvaldesk.Denial{Cause: approvaldesk.ByPerson}, want: "session send a été refusé par l'opérateur"},
+		{name: "operator with a reason", denial: approvaldesk.Denial{Cause: approvaldesk.ByPerson, Reason: "utilise make clean"}, want: "session send a été refusé par l'opérateur : utilise make clean"},
+	} {
 		t.Run(tc.name, func(t *testing.T) {
-			approvals := frenchApprovalTable()
-			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-			notice := selfToolsRefusedNotice(approvals, tc.cause(t, approvals, sessions), refusedVerb)
-			assertRefusedNotice(t, notice, tc.want)
+			assertRefusedNotice(t, selfToolsRefusedNotice(desk, tc.denial, refusedVerb), tc.want)
 		})
-	}
-}
-
-func TestTheAgentStillGetsTheFullReasonWithItsSubject(t *testing.T) {
-	approvals := frenchApprovalTable()
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	subject := "sudo " + refusedSecret
-	pol := approval.Policy{{Decision: approval.Deny, Tool: "Bash", Pattern: "sudo*"}}
-	decision, cause := decideApproval(context.Background(), approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: subject}, pol, approval.ModeAsk, time.Minute, 0)
-	if decision != approval.Deny {
-		t.Fatalf("decision %q, want deny", decision)
-	}
-	want := "herrscher : Bash(sudo " + refusedSecret + ") a été refusé par la politique"
-	if got := approvals.denialText(cause, describeRequest(approval.Request{Tool: "Bash", Subject: subject})); got != want {
-		t.Fatalf("reason %q, want %q", got, want)
 	}
 }
 
@@ -125,47 +46,6 @@ func assertRefusedNotice(t *testing.T, notice contracts.Notice, want string) {
 	}
 	if got := noticeArg(t, notice, clitext.ParamDetail); got != want {
 		t.Fatalf("detail %q, want %q", got, want)
-	}
-	for _, arg := range notice.Args {
-		if value := fmt.Sprint(arg.Value()); strings.Contains(value, refusedSecret) {
-			t.Fatalf("argument %s carries the arguments of the call: %q", arg.Name(), value)
-		}
-	}
-}
-
-func refusalCause(t *testing.T, approvals *approvalTable, sessions *sessionTable, pol approval.Policy, mode approval.Mode, wait time.Duration) denial {
-	t.Helper()
-	decision, cause := decideApproval(context.Background(), approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "session send alpha " + refusedSecret}, pol, mode, wait, 0)
-	if decision != approval.Deny {
-		t.Fatalf("decision %q, want deny", decision)
-	}
-	return cause
-}
-
-func settleByOperator(t *testing.T, approvals *approvalTable, sessions *sessionTable, reason string) denial {
-	t.Helper()
-	out := make(chan refusedOutcome, 1)
-	go func() {
-		decision, cause := decideApproval(context.Background(), approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "session send alpha " + refusedSecret}, askPolicy(), approval.ModeAsk, time.Minute, 0)
-		out <- refusedOutcome{decision: decision, cause: cause}
-	}()
-	pending := onlyPending(t, approvals)
-	value := approvalPickPrefix + pending.ID + ":deny"
-	if reason != "" {
-		value += ":" + reason
-	}
-	if handled, err := answerApprovalPick(approvals, "s1", value); err != nil || !handled {
-		t.Fatal("the operator's pick was not taken")
-	}
-	select {
-	case got := <-out:
-		if got.decision != approval.Deny {
-			t.Fatalf("decision %q, want deny", got.decision)
-		}
-		return got.cause
-	case <-time.After(5 * time.Second):
-		t.Fatal("the approval never settled")
-		return denial{}
 	}
 }
 

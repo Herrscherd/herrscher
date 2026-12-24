@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 	"testing/synctest"
 
@@ -41,7 +40,7 @@ func TestAStewardReadsTheMountedRoutesAndASessionOnlyWhenTheOperatorAllowsIt(t *
 		if !typed || refusal.Refusal.Kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session reading the routes without a desk: err = %v, want a session-alone refusal", err)
 		}
-		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
+		approvalTab := testApprovals(t)
 		h.desk = hubDesk(st, approvalTab, newSessionTable(clitext.NewMessages(), nil, nil))
 		results := make(chan error, 1)
 		go func() {

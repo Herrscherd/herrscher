@@ -37,13 +37,13 @@ type BackendRequest struct {
 	Models       *modelcatalog.Discovery
 	Session      string
 	Person       string
-	Shares       *shareLedger
 	SessionToken string
 	SkillRoot    string
 
 	mcpConfig sessionMCPConfig
 	resolver  remoteBackendResolver
-	leases    *leaseMemo
+	holder    connectionHolder
+	held      *holdMemo
 }
 
 func (req BackendRequest) remoteResolver(messages *clitext.Messages) (remoteBackendResolver, error) {
@@ -80,15 +80,8 @@ func buildBackendFor(ctx context.Context, messages *clitext.Messages, req Backen
 	return lease.Wrap(backend, release), nil
 }
 
-func (req BackendRequest) withLeaseMemo() BackendRequest {
-	if req.leases == nil {
-		req.leases = &leaseMemo{}
-	}
-	return req
-}
-
 func buildBackend(ctx context.Context, messages *clitext.Messages, req BackendRequest) (contracts.Backend, func(), error) {
-	req = req.withLeaseMemo()
+	req = req.withHoldMemo()
 	plugins := req.backendPlugins()
 	if req.ModelID == "" && modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly {
 		return nil, noRelease, errGatewayOnlyNoModel
@@ -98,13 +91,13 @@ func buildBackend(ctx context.Context, messages *clitext.Messages, req BackendRe
 	if err != nil {
 		return nil, noRelease, err
 	}
-	route, err := routeFor(messages, req.ModelID, entry, req.Keys, relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares})
+	route, err := routeFor(messages, req.ModelID, entry, req.Keys, relayOwner{Session: req.Session, Person: req.Person})
 	if err != nil {
 		return nil, noRelease, err
 	}
 	failWith := func(err error) (contracts.Backend, func(), error) {
 		route.lease()()
-		return nil, noRelease, errors.Join(err, req.refundOnceGrant())
+		return nil, noRelease, errors.Join(err, req.refundHold())
 	}
 	remote, err := req.remoteResolver(messages)
 	if err != nil {
@@ -144,7 +137,7 @@ func buildBackend(ctx context.Context, messages *clitext.Messages, req BackendRe
 	backend, err = plugin.Backend(ctx, cfg)
 	if err != nil {
 		release()
-		return nil, noRelease, errors.Join(err, req.refundOnceGrant())
+		return nil, noRelease, errors.Join(err, req.refundHold())
 	}
 	return backend, release, nil
 }
@@ -251,7 +244,7 @@ func setIfPresent(settings map[string]string, key, value string) {
 	}
 }
 
-func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, shares *shareLedger) (contracts.Backend, error) {
+func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, holder connectionHolder) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{
 		Vendor:       sess.Vendor,
@@ -268,9 +261,9 @@ func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, se
 		Models:       models,
 		Session:      sess.Name,
 		Person:       sess.Person,
-		Shares:       shares,
 		SessionToken: token,
 		mcpConfig:    mcpConfig,
+		holder:       holder,
 	})
 }
 

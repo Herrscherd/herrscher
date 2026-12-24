@@ -14,12 +14,15 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/selftools"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 const commandGoldenFile = "testdata/command_golden.txt"
@@ -144,9 +147,9 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenHumanLine(reg, key, paths[key]))
 	}
-	verbs := pluginVerbs(reg.Index(), pluginWritesAllow)
+	verbs := pluginVerbs(reg.Index(), config.PluginWritesAllow)
 	for _, role := range goldenRoleNames() {
-		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
+		text := accesscmd.ScopeText(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))
 	}
 	for _, key := range keys {
@@ -548,8 +551,8 @@ func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[
 		}
 	}
 	for _, argv := range goldenExportArgvs() {
-		input, err := ParseVaultExport(clitext.NewMessages(), argv)
-		lines = append(lines, fmt.Sprintf("export-file\t%s\tto=%q out=%q rest=%q\terr=%s", strings.Join(argv, " "), input.Get(VaultParamTo), input.Get(VaultParamOut), input.Rest, goldenErrorType(err)))
+		input, err := vaultcmd.ParseExport(clitext.NewMessages(), argv)
+		lines = append(lines, fmt.Sprintf("export-file\t%s\tto=%q out=%q rest=%q\terr=%s", strings.Join(argv, " "), input.Get(vaultcmd.ParamTo), input.Get(vaultcmd.ParamOut), input.Rest, goldenErrorType(err)))
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		claimed := &pluginKindClaimedError{messages: clitext.NewMessages(), Kind: "golden-kind"}

@@ -58,6 +58,24 @@ func (r Right) Administers() bool {
 	return r.Manages || r.Shared && r.Share.Level == contracts.LevelAdmin
 }
 
+// Level is the level the person uses the connection at, and whether they hold one at all.
+func (r Right) Level() (contracts.Level, bool) {
+	switch {
+	case r.Manages:
+		return contracts.LevelAdmin, true
+	case r.Holds:
+		return contracts.LevelSend, true
+	case r.Shared:
+		return r.Share.Level, true
+	}
+	return 0, false
+}
+
+// ThroughShare reports whether a share alone gives the person their level.
+func (r Right) ThroughShare() bool {
+	return r.Shared && !r.Manages && !r.Holds
+}
+
 // The kinds of persisted answer to an access question: a grant spent by the next lease, or a refusal that stops the question from being asked again.
 const (
 	GrantOnce   = "once"

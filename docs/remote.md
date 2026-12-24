@@ -651,7 +651,7 @@ reaches the daemon's own socket, which is always `owner`.
 | Item | Detail |
 |---|---|
 | Authenticates | The ssh login of the host user, whose key ssh checks |
-| Grants | The `local` principal, always `owner` (`errLocalPrincipalRole`) |
+| Grants | The `local` principal, always `owner` (`access.RefusedLocal`) |
 | Never grants | A listening port: `herrscher proxy` relays its standard input and output to a socket |
 | Not consulted | The device roles |
 

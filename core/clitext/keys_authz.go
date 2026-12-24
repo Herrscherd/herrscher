@@ -9,6 +9,7 @@ const (
 	AuthzRoleGrantRequired     = "cli.authz.role.grant_required"
 	AuthzRoleGrantUnknown      = "cli.authz.role.grant_unknown"
 	AuthzRoleGrantSession      = "cli.authz.role.grant_session"
+	AuthzRoleNotHeld           = "cli.authz.role.not_held"
 )
 
 func authzKeys() map[Key][]string {
@@ -20,5 +21,6 @@ func authzKeys() map[Key][]string {
 		AuthzRoleGrantRequired:     {ParamChoices},
 		AuthzRoleGrantUnknown:      {ParamName, ParamChoices},
 		AuthzRoleGrantSession:      {ParamPrincipal},
+		AuthzRoleNotHeld:           {ParamPrincipal},
 	}
 }

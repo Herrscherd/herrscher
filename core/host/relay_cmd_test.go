@@ -79,11 +79,8 @@ func relayTestProxy(t *testing.T, recorder keyproxy.Recorder) *keyproxy.Proxy {
 
 func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connID, session string) keyproxy.Grant {
 	t.Helper()
-	lease, err := relayLease(connID, relayOwner{Session: session, Person: state.LocalPersonID})
-	if err != nil {
-		t.Fatalf("relayLease: %v", err)
-	}
-	grant, err := proxy.Grant(relayTestRoute(t), lease)
+	owner := relayOwner{Session: session, Person: state.LocalPersonID}
+	grant, err := proxy.Grant(relayTestRoute(t), relayLease(connID, owner, contracts.LevelAdmin))
 	if err != nil {
 		t.Fatalf("Grant: %v", err)
 	}
@@ -179,7 +176,7 @@ func TestSpawnLeaseIsBoundToTheConnectionSessionAndPersonAtTheShareLevel(t *test
 	gateway := connectionGatewayPrefix + backendfixture.Kind
 	store := shareTestStore(t, gateway)
 	putShareTest(t, store, gateway, contracts.LevelWrite)
-	env, _, err := spawnEnvVia(clitext.NewMessages(), entry, getenv, proxy, relayOwner{Session: "s1", Person: "ana", Shares: newShareLedger(store)})
+	env, _, err := spawnEnvVia(clitext.NewMessages(), entry, getenv, proxy, relayOwner{Session: "s1", Person: "ana"})
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
 	}
@@ -228,7 +225,7 @@ func TestDeclaredConnectionKeyCallsBelongToTheDeclaredConnection(t *testing.T) {
 	fx.declareWithToken(t, declared)
 	root, _ := profileRoot(t)
 	proxy := relayTestProxy(t, newJournalSpy())
-	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: state.LocalPersonID, Connection: declared}
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: state.LocalPersonID, Connection: declared, holder: fx.standing()}
 
 	if _, _, err := sessionEnv(WithLocalOperator(t.Context()), clitext.NewMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
 		t.Fatalf("sessionEnv: %v", err)

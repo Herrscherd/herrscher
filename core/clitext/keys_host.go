@@ -101,6 +101,7 @@ const (
 	HostErrSessionLimit             = "cli.host.err.session_limit"
 	HostFaultApproveModeUsage       = "cli.host.fault.approve_mode_usage"
 	HostFaultApproveRuleLocked      = "cli.host.fault.approve_rule_locked"
+	HostFaultApproveRuleUnknown     = "cli.host.fault.approve_rule_unknown"
 	HostFaultConnectionAuthConflict = "cli.host.fault.connection_auth_conflict"
 	HostFaultApproveModeUnknown     = "cli.host.fault.approve_mode_unknown"
 	HostServiceRestartFailed        = "cli.host.service.restart_failed"

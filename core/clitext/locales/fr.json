@@ -3832,11 +3832,6 @@
     "other": "--session et --always sont deux portées : choisissez-en une"
   },
   {
-    "id": "cli.host.fault.no_risk_model",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (no risk model)",
-    "other": "aucun backend LLM n'est configuré"
-  },
-  {
     "id": "cli.host.fault.announce_disabled",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (announce disabled)",
     "other": "l'annonce sur le réseau local est coupée par deviceAnnounce"
@@ -4025,6 +4020,11 @@
     "id": "cli.host.fault.approve_rule_uses_rules",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approve rule sans règle à écrire ni à retirer)",
     "other": "approve rule écrit ou retire une règle : en nommer une, ou lister les règles avec `approve rules`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_unknown",
+    "description": "Refus quand la règle à retirer ne figure pas parmi les règles d'approbation. Rule est la règle telle qu'elle a été écrite",
+    "other": "cette règle n'existe pas : {{.Rule}}"
   },
   {
     "id": "cli.host.fault.approve_rule_locked",
@@ -13048,6 +13048,11 @@
     "other": "{{.Principal}} est une session : elle est `agent`, et le seul rôle qu'on peut lui accorder est `steward`"
   },
   {
+    "id": "cli.authz.role.not_held",
+    "description": "Refusal to take its role from someone who holds none",
+    "other": "{{.Principal}} n'a aucun rôle"
+  },
+  {
     "id": "cli.host.device.role_ungrantable",
     "description": "Refusal of a device pairing that names a role a device cannot be given, followed by the cause",
     "other": "un appareil ne peut recevoir qu'un rôle que herrscher accorde"
@@ -14595,11 +14600,6 @@
     "id": "cli.approval.no_exact_subject",
     "description": "Une demande autorisée toujours ne peut pas devenir une règle, son sujet n'a pas de forme exacte qu'une règle puisse nommer sans couvrir plus que cette demande, Request nomme l'outil et son sujet",
     "other": "approbations : {{.Request}} a été autorisé une fois : il n'a pas de sujet exact qu'une règle puisse nommer sans couvrir plus que cette demande"
-  },
-  {
-    "id": "cli.approval.no_rule_store",
-    "description": "Une demande autorisée toujours ne peut pas devenir une règle, aucun magasin de règles n'est attaché, Request nomme l'outil et son sujet",
-    "other": "approbations : {{.Request}} a été autorisé une fois : aucun magasin de règles n'est attaché, donc aucune règle n'a été écrite"
   },
   {
     "id": "cli.approval.rule_not_saved",

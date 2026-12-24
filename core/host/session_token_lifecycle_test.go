@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"path/filepath"
 	"testing"
 	"time"
@@ -10,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -47,7 +47,7 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 		return contracts.Result{}, remove(st)
 	}).Help(clitext.CmdParamHealthDeep)
 	mountTestFamily(t, reg, "session", command)
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, pluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), reg, nil, testApprovals(t), sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }
 	h.stopBridge = func(string) error { return nil }

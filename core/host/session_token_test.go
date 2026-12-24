@@ -4,13 +4,13 @@ import (
 	"bufio"
 	"context"
 	"errors"
-	"io"
 	"net"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -45,7 +45,7 @@ func TestCommandSocketCarriesTheCallerToken(t *testing.T) {
 
 func approveAskWithToken(t *testing.T, sessionTab *sessionTable, token, session string) (string, error) {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvalTab := testApprovals(t)
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	ctx := context.Background()
 	if token != "" {
@@ -65,7 +65,7 @@ func TestApproveAskRefusesAnEmptyTokenForAKnownSession(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessionTab.issueToken("s1")
 	_, err := approveAskWithToken(t, sessionTab, "", "s1")
-	if !errors.Is(err, errApproveAskUnauthenticated) {
+	if !errors.Is(err, approvecmd.ErrAskUnauthenticated) {
 		t.Fatalf("err = %v, want approve.ask_unauthenticated for a known session with an empty token", err)
 	}
 }
@@ -109,8 +109,8 @@ func TestApproveAskRefusesAnotherSessionsToken(t *testing.T) {
 }
 
 func TestApproveAskAcceptsItsOwnSessionsToken(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	ctx := context.Background()
 	if _, err := reg.Dispatch(ctx, []string{"approve", "rule", "allow Bash(ls*)"}); err != nil {

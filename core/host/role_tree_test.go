@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -21,18 +22,18 @@ type roleLeafCall struct {
 
 func roleOwnerLeaves() []roleLeafCall {
 	return []roleLeafCall{
-		{path: []string{nsRole, "list"}, args: []string{nsRole, "list"}},
-		{path: []string{nsRole, "grant"}, args: []string{nsRole, "grant", "chat:9", "viewer"}, writes: true},
-		{path: []string{nsRole, "revoke"}, args: []string{nsRole, "revoke", "chat:9"}, writes: true},
-		{path: []string{nsRole, "show"}, args: []string{nsRole, "show", "chat:9"}},
+		{path: []string{accesscmd.FamilyName, "list"}, args: []string{accesscmd.FamilyName, "list"}},
+		{path: []string{accesscmd.FamilyName, "grant"}, args: []string{accesscmd.FamilyName, "grant", "chat:9", "viewer"}, writes: true},
+		{path: []string{accesscmd.FamilyName, "revoke"}, args: []string{accesscmd.FamilyName, "revoke", "chat:9"}, writes: true},
+		{path: []string{accesscmd.FamilyName, "show"}, args: []string{accesscmd.FamilyName, "show", "chat:9"}},
 	}
 }
 
 func roleMapLeaves() []roleLeafCall {
 	return []roleLeafCall{
-		{path: []string{nsRole, "map", "add"}, args: []string{nsRole, "map", "add", "staff", "member"}, writes: true},
-		{path: []string{nsRole, "map", "remove"}, args: []string{nsRole, "map", "remove", "staff"}, writes: true},
-		{path: []string{nsRole, "map", "list"}, args: []string{nsRole, "map", "list"}},
+		{path: []string{accesscmd.FamilyName, "map", "add"}, args: []string{accesscmd.FamilyName, "map", "add", "staff", "member"}, writes: true},
+		{path: []string{accesscmd.FamilyName, "map", "remove"}, args: []string{accesscmd.FamilyName, "map", "remove", "staff"}, writes: true},
+		{path: []string{accesscmd.FamilyName, "map", "list"}, args: []string{accesscmd.FamilyName, "map", "list"}},
 	}
 }
 
@@ -42,9 +43,9 @@ func roleLeaves() []roleLeafCall {
 
 func withRoleFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	family := roleFamily{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st, reg: h.reg}
-	if err := mountRoleFamily(h.reg, family); err != nil {
-		t.Fatalf("mountRoleFamily: %v", err)
+	needs := roleNeeds(h.reg, clitext.NewMessages(), Options{live: newOperatorLanguage(i18n.English)}, h.st)
+	if err := accesscmd.Mount(h.reg, needs); err != nil {
+		t.Fatalf("mount the role commands: %v", err)
 	}
 	return h
 }
@@ -115,8 +116,8 @@ func TestUntilARoleTableExistsOnlyTheLocalOperatorRunsARoleLeaf(t *testing.T) {
 			ctx = contracts.WithPrincipal(ctx, caller.principal)
 		}
 		for _, leaf := range roleLeaves() {
-			if _, err := h.authorize(ctx, leaf.args); !errors.Is(err, errRoleNeedsLocal) {
-				t.Fatalf("%s running %v without a role table: err = %v, want errRoleNeedsLocal", caller.name, leaf.path, err)
+			if _, err := h.authorize(ctx, leaf.args); !errors.Is(err, accesscmd.ErrNeedsLocal) {
+				t.Fatalf("%s running %v without a role table: err = %v, want accesscmd.ErrNeedsLocal", caller.name, leaf.path, err)
 			}
 			if _, err := h.authorize(WithLocalOperator(context.Background()), leaf.args); err != nil {
 				t.Fatalf("the local operator was refused %v without a role table: %v", leaf.path, err)

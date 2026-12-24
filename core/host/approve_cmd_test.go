@@ -15,36 +15,37 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func approveReg(t *testing.T, approvalTab *approvalTable, sessionTab *sessionTable) (*cli.Registry, *state.State) {
+func approveReg(t *testing.T, approvalTab *approvaldesk.Desk, sessionTab *sessionTable) (*cli.Registry, *state.State) {
 	t.Helper()
 	return approveRegIn(t, i18n.English, approvalTab, sessionTab)
 }
 
-func approveRegIn(t *testing.T, lang i18n.Language, approvalTab *approvalTable, sessionTab *sessionTable) (*cli.Registry, *state.State) {
+func approveRegIn(t *testing.T, lang i18n.Language, approvalTab *approvaldesk.Desk, sessionTab *sessionTable) (*cli.Registry, *state.State) {
 	t.Helper()
 	return approveRegOn(t, filepath.Join(t.TempDir(), "state.json"), lang, approvalTab, sessionTab)
 }
 
-func approveRegOn(t *testing.T, path string, lang i18n.Language, approvalTab *approvalTable, sessionTab *sessionTable) (*cli.Registry, *state.State) {
+func approveRegOn(t *testing.T, path string, lang i18n.Language, approvalTab *approvaldesk.Desk, sessionTab *sessionTable) (*cli.Registry, *state.State) {
 	t.Helper()
 	st, err := state.LoadState(path)
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(lang), io.Discard, st, nil, approvalTab, sessionTab, nil); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(lang), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	return reg, st
 }
 
 func TestApproveRuleAddsListsRemoves(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	ctx := context.Background()
 	if _, err := reg.Dispatch(ctx, []string{"approve", "rule", "ask Bash(git push*)"}); err != nil {
@@ -68,8 +69,8 @@ func TestApproveRuleAddsListsRemoves(t *testing.T) {
 }
 
 func TestApproveRuleRefusesNonsense(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "rule", "maybe Bash(ls)"}); err == nil {
 		t.Fatal("an unparseable rule must be refused")
@@ -80,8 +81,8 @@ func TestApproveRuleRefusesNonsense(t *testing.T) {
 }
 
 func TestApproveRuleWithoutArgumentIsRefused(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	_, err := reg.Dispatch(context.Background(), []string{"approve", "rule"})
 	if err == nil {
@@ -93,8 +94,8 @@ func TestApproveRuleWithoutArgumentIsRefused(t *testing.T) {
 }
 
 func TestApproveRulesListsOneSession(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
@@ -119,8 +120,8 @@ func TestApproveRulesListsOneSession(t *testing.T) {
 }
 
 func TestApproveModeRefusesUnknownMode(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
@@ -140,8 +141,8 @@ func TestApproveModeRefusesUnknownMode(t *testing.T) {
 }
 
 func TestApproveModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
@@ -156,8 +157,8 @@ func TestApproveModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
 }
 
 func TestApproveModeNamesEveryModeItAccepts(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	_, usageErr := reg.Dispatch(context.Background(), []string{"approve", "mode"})
 	_, unknownErr := reg.Dispatch(context.Background(), []string{"approve", "mode", "s1", "loose"})
@@ -172,8 +173,8 @@ func TestApproveModeNamesEveryModeItAccepts(t *testing.T) {
 }
 
 func TestApproveModeUsageInFrenchListsEveryMode(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveRegIn(t, i18n.French, approvalTab, sessionTab)
 	_, err := reg.Dispatch(context.Background(), []string{"approve", "mode"})
 	if err == nil {
@@ -188,8 +189,8 @@ func TestApproveModeUsageInFrenchListsEveryMode(t *testing.T) {
 }
 
 func TestApproveEmptyJSONIsAnEmptyList(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	for _, argv := range [][]string{{"approve", "rules", "--json"}, {"approve", "list", "--json"}} {
 		out, err := dispatchText(context.Background(), reg, argv)
@@ -203,8 +204,8 @@ func TestApproveEmptyJSONIsAnEmptyList(t *testing.T) {
 }
 
 func TestApproveHookIsNotAVerbTheDaemonAnswers(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "hook"}); err == nil {
 		t.Fatal("`approve hook` must not be reachable through the registry")
@@ -212,8 +213,8 @@ func TestApproveHookIsNotAVerbTheDaemonAnswers(t *testing.T) {
 }
 
 func TestApproveListEmpty(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	out, err := dispatchText(context.Background(), reg, []string{"approve", "list"})
 	if err != nil {
@@ -238,7 +239,7 @@ func TestSessionPolicyMergesAgentFile(t *testing.T) {
 		t.Fatalf("LoadState: %v", err)
 	}
 	for _, r := range []string{"nonsense", "ask Bash(git push*)", "ask Write"} {
-		if err := st.AddApprovalRule(r); err != nil {
+		if err := st.AddApprovalRule(r, approval.OriginManual); err != nil {
 			t.Fatalf("AddApprovalRule %q: %v", r, err)
 		}
 	}
@@ -263,7 +264,7 @@ func TestSessionPolicyOfAnUnknownSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err := st.AddApprovalRule("deny Bash(rm -rf*)"); err != nil {
+	if err := st.AddApprovalRule("deny Bash(rm -rf*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	pol, mode := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, st, nil, "never-created")
@@ -277,13 +278,13 @@ func TestSessionPolicyOfAnUnknownSession(t *testing.T) {
 
 func TestApproveAllowSettlesAWaitingRequest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+		approvalTab := testApprovals(t, servedTo(sessionTab))
 		reg, _ := approveReg(t, approvalTab, sessionTab)
 		pol := approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "git push*"}}
 		done := make(chan approval.Decision, 1)
 		go func() {
-			d, _ := askApproval(context.Background(), approvalTab, sessionTab, "s1", approval.Request{Tool: "Bash", Subject: "git push"}, pol, approval.ModeAsk, 5*time.Second, 0)
+			d, _ := askDesk(context.Background(), approvalTab, "s1", approval.Request{Tool: "Bash", Subject: "git push"}, pol, approval.ModeAsk, 5*time.Second)
 			done <- d
 		}()
 
@@ -307,8 +308,8 @@ func TestApproveAllowSettlesAWaitingRequest(t *testing.T) {
 }
 
 func TestApproveAllowUnknownIDReportsIt(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	out, err := dispatchText(context.Background(), reg, []string{"approve", "allow", "nope"})
 	if err == nil {
@@ -333,7 +334,7 @@ func TestApproveModeHooksTheSessionItSets(t *testing.T) {
 		hooked = append(hooked, session+" "+sessionMode(st, session))
 		return " (ungated)"
 	}
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, nil, nil, hook); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, nil, nil, accessOver(t, st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), hook); err != nil {
 		t.Fatal(err)
 	}
 	out, err := dispatchText(t.Context(), reg, []string{"approve", "mode", "s1", "strict"})

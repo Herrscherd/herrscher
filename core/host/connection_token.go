@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"net/url"
 	"slices"
@@ -34,7 +33,7 @@ func connectionTokenEnv(ctx context.Context, messages *clitext.Messages, req Bac
 	if !declared || req.Account != "" || req.Connection == "" {
 		return nil, noRelease, false, nil
 	}
-	lease, err := req.connectionLease(ctx, tokenLeaseLevel(req, vendor))
+	hold, err := req.connectionHold(ctx, tokenLeaseLevel(req, vendor))
 	if err != nil {
 		return nil, noRelease, false, err
 	}
@@ -51,68 +50,28 @@ func connectionTokenEnv(ctx context.Context, messages *clitext.Messages, req Bac
 	upstream, upstreamDeclared := declaration.UpstreamOf(vendor)
 	gateway, routed := declaration.Gateway(vendor)
 	if req.Keys == nil || !upstreamDeclared || !routed {
-		if lease.Level != contracts.LevelAdmin {
+		if hold.Level != contracts.LevelAdmin {
 			return nil, noRelease, false, fmt.Errorf("%w: %q", errConnectionRawTokenLevel, req.Connection)
 		}
 		return tokenEnv(decl, token), noRelease, true, nil
 	}
-	env, release, err := relayedTokenEnv(messages, req, lease, decl, gateway, upstream, token)
+	env, release, err := relayedTokenEnv(messages, req, hold, decl, gateway, upstream, token)
 	return env, release, true, err
 }
 
-type heldLease struct {
-	keyproxy.Lease
-
-	stillHeld func() bool
-}
-
-func (req BackendRequest) connectionLease(ctx context.Context, level contracts.Level) (heldLease, error) {
-	if req.leases != nil && req.leases.ready {
-		return req.leases.lease, req.leases.err
-	}
-	lease, err := req.resolveLease(ctx, level)
-	if req.leases != nil {
-		req.leases.ready, req.leases.lease, req.leases.err = true, lease, err
-	}
-	return lease, err
-}
-
-func (req BackendRequest) resolveLease(ctx context.Context, level contracts.Level) (heldLease, error) {
-	lease, err := req.shareLease()
-	if errors.Is(err, errConnectionNotShared) {
-		lease, err = accessLease(ctx, req, level)
-	}
-	if err != nil {
-		return heldLease{}, fmt.Errorf("%w: %q", err, req.Connection)
-	}
-	return lease, nil
-}
-
-func (req BackendRequest) shareLease() (heldLease, error) {
-	owner := relayOwner{Session: req.Session, Person: req.Person, Shares: req.Shares}
-	lease, err := relayLease(req.Connection, owner)
-	if err != nil {
-		return heldLease{}, err
-	}
-	return heldLease{
-		Lease:     lease,
-		stillHeld: func() bool { return owner.Shares.stillAt(req.Connection, owner.Person, lease.Level) },
-	}, nil
-}
-
-func relayedTokenEnv(messages *clitext.Messages, req BackendRequest, lease heldLease, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
+func relayedTokenEnv(messages *clitext.Messages, req BackendRequest, hold connection.Hold, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
 	target, err := url.Parse(upstream.BaseURL)
 	if err != nil {
 		return nil, noRelease, messages.CausedFailure(i18n.English, err, clitext.GatewayBaseURL, nil)
 	}
 	route := keyproxy.SecretRoute(target, keyproxy.AuthBearer, keyproxy.NewSecret(req.Connection, token))
-	grant, err := req.Keys.Grant(route, lease.Lease)
+	grant, err := req.Keys.Grant(route, relayLease(req.Connection, relayOwner{Session: req.Session, Person: req.Person}, hold.Level))
 	if err != nil {
 		return nil, noRelease, messages.CausedFailure(i18n.English, err, clitext.GatewayKeyProxy, nil)
 	}
-	if !lease.stillHeld() {
+	if !hold.Still() {
 		grant.Release()
-		return nil, noRelease, errConnectionNotShared
+		return nil, noRelease, connection.ErrNotShared
 	}
 	return map[string]string{decl.Env: grant.Token, gateway.BaseURLEnv: grant.BaseURL + gateway.BaseURLSuffix}, grant.Release, nil
 }
@@ -122,7 +81,7 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	if !declared || plugin.Limits == nil || req.Account != "" || req.Connection == "" {
 		return nil
 	}
-	if _, err := req.connectionLease(ctx, tokenLeaseLevel(req, plugin.Manifest.Kind)); err != nil {
+	if _, err := req.connectionHold(ctx, tokenLeaseLevel(req, plugin.Manifest.Kind)); err != nil {
 		return err
 	}
 	token, found, err := storedTokens().Load(ctx, req.Connection)

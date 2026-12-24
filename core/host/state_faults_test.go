@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -37,7 +38,7 @@ func TestEveryExportedStoreSentinelHasItsTranslation(t *testing.T) {
 func TestEveryStateFaultRendersInFrench(t *testing.T) {
 	for _, fault := range stateFaults() {
 		out := LocalizeError(clitext.NewMessages(), i18n.French, fault.sentinel)
-		if _, localized := errors.AsType[localizedHostError](out); !localized || out.Error() == fault.sentinel.Error() {
+		if _, localized := errors.AsType[cli.PhrasedError](out); !localized || out.Error() == fault.sentinel.Error() {
 			t.Errorf("%v reaches the operator without its French text: %q", fault.sentinel, out.Error())
 		}
 	}

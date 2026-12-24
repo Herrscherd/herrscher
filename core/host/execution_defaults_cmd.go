@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -48,7 +49,7 @@ func approveDefaultsRun(messages *clitext.Messages, lang languageSource, store *
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		operator := lang()
 		if authz.PrincipalFrom(ctx).Session != "" {
-			return contracts.Result{}, localizedHostError{text: messages.Line(operator, clitext.HostFaultExecutionSession, nil)}
+			return contracts.Result{}, cli.Phrase(messages.Line(operator, clitext.HostFaultExecutionSession, nil), nil)
 		}
 		if !wantsExecutionChange(input) {
 			return contracts.DataResult(executionDefaultsView{defaults: store.ExecutionDefaults()}), nil
@@ -240,7 +241,7 @@ func parseSwitch(field, raw string) (bool, error) {
 }
 
 func executionFault(messages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params, cause error) error {
-	return localizedHostError{text: messages.Line(lang, key, params), cause: cause}
+	return cli.Phrase(messages.Line(lang, key, params), cause)
 }
 
 type executionDefaultsView struct {

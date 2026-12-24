@@ -24,17 +24,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
-type localizedHostError struct {
-	text  string
-	cause error
-}
-
-func (e localizedHostError) Error() string { return e.text }
-
-func (e localizedHostError) Unwrap() error { return e.cause }
-
-func (localizedHostError) Phrased() {}
-
 type sentinelPhrase struct {
 	key      clitext.Key
 	original string
@@ -134,19 +123,19 @@ func LocalizeError(messages *clitext.Messages, lang i18n.Language, err error) er
 	}
 	resolved := i18n.Resolve(lang)
 	if stateText, ok := storedInstanceText(messages, resolved, err); ok {
-		return localizedHostError{text: stateText, cause: err}
+		return cli.Phrase(stateText, err)
 	}
 	if personText, ok := approvalPersonText(messages, resolved, err); ok {
-		return localizedHostError{text: personText, cause: err}
+		return cli.Phrase(personText, err)
 	}
 	if refusedText, ok := authzRefusalText(messages, resolved, err); ok {
-		return localizedHostError{text: refusedText, cause: err}
+		return cli.Phrase(refusedText, err)
 	}
 	if terminalText, ok := terminalOnlyText(messages, resolved, err); ok {
-		return localizedHostError{text: terminalText, cause: err}
+		return cli.Phrase(terminalText, err)
 	}
 	if moveText, ok := localizedMoveError(messages, resolved, err); ok {
-		return localizedHostError{text: moveText, cause: err}
+		return cli.Phrase(moveText, err)
 	}
 	return localizeResolvedHostError(messages, resolved, err)
 }
@@ -175,7 +164,7 @@ func localizeResolvedHostError(messages *clitext.Messages, resolved i18n.Languag
 	if !translated {
 		return err
 	}
-	return localizedHostError{text: text, cause: err}
+	return cli.Phrase(text, err)
 }
 
 func symlinkPhrase(messages *clitext.Messages, lang i18n.Language, err error) (string, string, bool) {

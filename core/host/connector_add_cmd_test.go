@@ -22,6 +22,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -540,7 +541,7 @@ func TestATypedSecretInstanceFromASessionPostsTheCommandAndCreatesNothing(t *tes
 	}
 	for _, tc := range cases {
 		done := rig.callAsync(t.Context(), t, tc.argv...)
-		rig.allowOnly(t, verbSubject(tc.argv))
+		rig.allowOnly(t, cli.CommandLine(tc.argv))
 		call := <-done
 		if call.err != nil {
 			t.Fatalf("%v: %v", tc.argv, call.err)

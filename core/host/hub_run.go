@@ -81,7 +81,7 @@ func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers
 
 func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr error) error {
 	if text, ok := storedInstanceText(messages, lang, serveErr); ok {
-		return localizedHostError{text: text, cause: serveErr}
+		return cli.Phrase(text, serveErr)
 	}
 	if settings, ok := errors.AsType[compactorSettingsError](serveErr); ok {
 		return localizeCompactorSettings(messages, lang, settings)
@@ -92,7 +92,7 @@ func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr
 func localizeCompactorSettings(messages *clitext.Messages, lang i18n.Language, settings compactorSettingsError) error {
 	notice := cli.Localize(messages, settings, lang).Error()
 	text := messages.CausedText(lang, localized.CauseError(notice), clitext.CompactionStackNamed, map[string]any{clitext.ParamName: settings.stage})
-	return localizedHostError{text: text, cause: settings}
+	return cli.Phrase(text, settings)
 }
 
 func (options Options) gatewayResolver(gws []Deps) func() []Deps {

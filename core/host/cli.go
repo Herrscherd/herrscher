@@ -503,7 +503,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	}
 	wireGatewayHandler(deps.handler, gws, terminal)
 	if instanceUnset {
-		refuseSessionWritesWithoutInstance(reg, localizedHostError{text: messages.Line(lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), cause: unset})
+		refuseSessionWritesWithoutInstance(reg, cli.Phrase(messages.Line(lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), unset))
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime), options.OwnsState)
 	return reg, nil

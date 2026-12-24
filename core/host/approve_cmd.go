@@ -173,7 +173,7 @@ func removeApprovalRule(messages *clitext.Messages, lang i18n.Language, store *s
 }
 
 func lockedRuleRefusal(messages *clitext.Messages, lang i18n.Language, rule string) error {
-	return localizedHostError{text: messages.Line(lang, clitext.HostFaultApproveRuleLocked, clitext.Params{clitext.ParamRule: rule}), cause: lockedRuleError{Rule: rule}}
+	return cli.Phrase(messages.Line(lang, clitext.HostFaultApproveRuleLocked, clitext.Params{clitext.ParamRule: rule}), lockedRuleError{Rule: rule})
 }
 
 func isLockedRule(rule string) bool {
@@ -333,12 +333,12 @@ func setApprovalMode(messages *clitext.Messages, store *state.State, operator i1
 }
 
 func approveModeUsageError(messages *clitext.Messages, lang i18n.Language) error {
-	return localizedHostError{text: messages.Line(lang, clitext.HostFaultApproveModeUsage, clitext.Params{clitext.ParamModes: clitext.Pipes(approval.ModeNames())}), cause: approveModeSyntaxError{}}
+	return cli.Phrase(messages.Line(lang, clitext.HostFaultApproveModeUsage, clitext.Params{clitext.ParamModes: clitext.Pipes(approval.ModeNames())}), approveModeSyntaxError{})
 }
 
 func unknownApproveModeError(messages *clitext.Messages, lang i18n.Language, mode string) error {
 	params := clitext.Params{clitext.ParamMode: mode, clitext.ParamModes: clitext.Choices(approval.ModeNames())}
-	return localizedHostError{text: messages.Line(lang, clitext.HostFaultApproveModeUnknown, params), cause: &unknownModeError{Mode: mode}}
+	return cli.Phrase(messages.Line(lang, clitext.HostFaultApproveModeUnknown, params), &unknownModeError{Mode: mode})
 }
 
 type modeOperands struct {

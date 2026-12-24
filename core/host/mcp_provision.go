@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -75,5 +76,5 @@ func localizedMCPProfileError(messages *clitext.Messages, lang i18n.Language, ag
 	if textErr != nil {
 		return err
 	}
-	return localizedHostError{text: text, cause: err}
+	return cli.Phrase(text, err)
 }

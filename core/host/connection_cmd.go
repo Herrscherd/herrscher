@@ -474,7 +474,7 @@ func declareConnection(ctx context.Context, messages *clitext.Messages, store *s
 
 func addConnectionWithToken(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, secrets secretSource, tokens connectionTokens, input contracts.Input) (string, error) {
 	if input.Bool(connSubscriptionParam) && input.Bool(connTokenParam) {
-		return "", localizedHostError{text: messages.Line(lang, clitext.HostFaultConnectionAuthConflict, nil), cause: errConnectionAuthConflict}
+		return "", cli.Phrase(messages.Line(lang, clitext.HostFaultConnectionAuthConflict, nil), errConnectionAuthConflict)
 	}
 	if !input.Bool(connTokenParam) {
 		return addConnection(ctx, messages, lang, store, catalog, input)

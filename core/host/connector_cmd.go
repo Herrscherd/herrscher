@@ -240,7 +240,7 @@ func (v *connectorVerbs) subject(path []string, input contracts.Input) (string, 
 		if err != nil {
 			return "", false
 		}
-		return verbSubject(words), true
+		return cli.CommandLine(words), true
 	}
 	verb, ok := v.hostVerb(path)
 	if !ok || (verb != verbGrant && verb != verbRemove) {
@@ -256,7 +256,7 @@ func (v *connectorVerbs) subject(path []string, input contracts.Input) (string, 
 			words = append(words, "--"+flag, value)
 		}
 	}
-	return verbSubject(words), true
+	return cli.CommandLine(words), true
 }
 
 func (v *connectorVerbs) instanceOf(input contracts.Input) (string, error) {
@@ -378,7 +378,7 @@ func (v *connectorVerbs) localizedFailure(ctx context.Context, err error) error 
 	}
 	if stalled, found := errors.AsType[*connectors.ForgetStalledError](err); found {
 		failure := v.hosts.CausedFailure(lang, stalled.Cause, clitext.HostFaultConnectorForgetStalled, nil)
-		return localizedHostError{text: failure.Error(), cause: err}
+		return cli.Phrase(failure.Error(), err)
 	}
 	var keyed localized.Keyed
 	if !errors.As(err, &keyed) {
@@ -619,7 +619,7 @@ func journalLine(entry *connectors.Entry, translator *clitext.Translator) string
 	}
 	path := entry.Path
 	if len(entry.Paths) > 1 {
-		path = verbSubject(entry.Paths)
+		path = cli.CommandLine(entry.Paths)
 	}
 	line := fmt.Sprintf("%s  %s  %s %s:%s  %s", entry.Time.UTC().Format(time.RFC3339), who, entry.Op, entry.Instance, path, journalOutcome(entry.Outcome, translator))
 	if entry.Bytes > 0 {
@@ -707,7 +707,7 @@ func (v *connectorVerbs) remove(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		if outcome == connectors.RevocationNotConfirmed {
 			text := v.text(ctx, clitext.HostFaultConnectorRevocationUnconfirmed, clitext.Params{clitext.ParamInstance: instance})
-			return contracts.Result{}, localizedHostError{text: text, cause: err}
+			return contracts.Result{}, cli.Phrase(text, err)
 		}
 		return contracts.Result{}, v.localizedFailure(ctx, err)
 	}

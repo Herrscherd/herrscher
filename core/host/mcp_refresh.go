@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -29,7 +30,7 @@ func (s mcpSessions) ChangeMCPUse(ctx context.Context, change func() error) erro
 
 func (s mcpSessions) refreshFailure(refresh *manager.MCPRefreshError) error {
 	lang := i18n.Resolve(s.lang())
-	return localizedHostError{text: s.refreshText(lang, refresh), cause: refresh}
+	return cli.Phrase(s.refreshText(lang, refresh), refresh)
 }
 
 func (s mcpSessions) refreshText(lang i18n.Language, refresh *manager.MCPRefreshError) string {
@@ -53,7 +54,7 @@ func (s mcpSessions) rollbackFailure(rollback *manager.MCPRollbackError) error {
 	}
 	alsoText := also + s.messages.CauseDetail(lang, localized.CauseError(s.problemText(lang, rollback.Rollback)))
 	causes := errors.Join(localized.CauseError(s.problemText(lang, rollback.Cause)), localized.CauseError(alsoText))
-	return localizedHostError{text: text + s.messages.CauseDetail(lang, causes), cause: rollback}
+	return cli.Phrase(text+s.messages.CauseDetail(lang, causes), rollback)
 }
 
 func (s mcpSessions) problemText(lang i18n.Language, err error) string {

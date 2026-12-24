@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -85,4 +86,24 @@ func (s *State) SkillActivationsFor(agentName, parent string) []SkillActivation 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.skillUse().active(s, agentName, parent, nil, 0, noSkillCut)
+}
+
+// SkillAgentUseHas reports whether the set of agent agentName holds a skill called name.
+func (s *State) SkillAgentUseHas(agentName, name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return containsSkill(s.SkillAgentUse[agentName], name)
+}
+
+// SkillDefaultUseHas reports whether the default set holds a skill called name.
+func (s *State) SkillDefaultUseHas(name string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return containsSkill(s.SkillDefaultUse, name)
+}
+
+func containsSkill(entries []SkillActivation, name string) bool {
+	return slices.ContainsFunc(entries, func(entry SkillActivation) bool {
+		return entry.Name == name
+	})
 }

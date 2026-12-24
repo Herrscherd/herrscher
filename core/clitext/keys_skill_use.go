@@ -19,6 +19,7 @@ const (
 	SkillErrCondition    = "cli.skill.error.condition"
 	SkillErrUnknown      = "cli.skill.error.unknown"
 	SkillErrLibrary      = "cli.skill.error.library"
+	SkillErrName         = "cli.skill.error.name"
 )
 
 func skillUseKeys() map[Key][]string {
@@ -41,5 +42,6 @@ func skillUseKeys() map[Key][]string {
 		SkillErrCondition:    {ParamWhen},
 		SkillErrUnknown:      {ParamName},
 		SkillErrLibrary:      {ParamName},
+		SkillErrName:         {ParamName},
 	}
 }

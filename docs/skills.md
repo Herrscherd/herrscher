@@ -268,8 +268,10 @@ sets live in the state, next to the MCP sets:
 
 `skill activate` takes exactly one scope, `--agent` or `--default`. `--off` removes the skill
 from that set instead of adding it. `--when <path>` makes the activation conditional (see below)
-and cannot be combined with `--off`. Only the owner of the installation can run it, and it never
-runs inside a session.
+and cannot be combined with `--off`. `--off` on a skill that is already in the set removes it without
+reading the library, so it works even when the skill has since been deleted or cannot be read.
+An unknown name that is not in the set is refused, and a malformed name gets its own refusal.
+Only the owner of the installation can run it, and it never runs inside a session.
 
 The set in force for a session follows these rules:
 

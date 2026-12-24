@@ -68,35 +68,49 @@ func skillActivateLeaf(cliMessages *clitext.Messages, lang languageSource, store
 		Param(skillParamOff, clitext.CmdParamSkillOff, false), nil
 }
 
-func (a skillActivator) run(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(a.activate(input))
+type skillActivationReport struct {
+	Name      string `json:"name"`
+	Agent     string `json:"agent,omitempty"`
+	Default   bool   `json:"default"`
+	Condition string `json:"condition,omitempty"`
+	Active    bool   `json:"active"`
 }
 
-func (a skillActivator) activate(input contracts.Input) (string, error) {
+func (a skillActivator) run(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	report, err := a.activate(input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return cli.Rendered(report, report.text), nil
+}
+
+func (a skillActivator) activate(input contracts.Input) (skillActivationReport, error) {
 	name := strings.TrimSpace(firstOf(input.Get(paramName), input.Rest))
 	if name == "" {
-		return "", a.fail(nil, clitext.SkillErrNoName, nil)
+		return skillActivationReport{}, a.fail(nil, clitext.SkillErrNoName, nil)
 	}
 	agentName := strings.TrimSpace(input.Get(paramAgent))
 	if (agentName != "") == input.Bool(skillParamDefault) {
-		return "", a.fail(nil, clitext.SkillErrScope, nil)
+		return skillActivationReport{}, a.fail(nil, clitext.SkillErrScope, nil)
 	}
 	off := input.Bool(skillParamOff)
 	when := strings.TrimSpace(input.Get(skillParamWhen))
 	if off && when != "" {
-		return "", a.fail(nil, clitext.SkillErrWhenOff, nil)
+		return skillActivationReport{}, a.fail(nil, clitext.SkillErrWhenOff, nil)
 	}
 	if agentName != "" {
 		if _, ok := agent.NewStore(DefaultAgentsRoot()).Get(agentName); !ok {
-			return "", &UnknownError{Kind: kindAgent, Name: agentName}
+			return skillActivationReport{}, &UnknownError{Kind: kindAgent, Name: agentName}
 		}
 	}
-	if err := a.checkLibrary(name); err != nil {
-		return "", err
+	if !(off && a.inSet(agentName, name)) {
+		if err := a.checkLibrary(name); err != nil {
+			return skillActivationReport{}, err
+		}
 	}
 	activation, err := state.NewSkillActivation(name, when)
 	if err != nil {
-		return "", a.fail(err, clitext.SkillErrCondition, clitext.Params{clitext.ParamWhen: when})
+		return skillActivationReport{}, a.fail(err, clitext.SkillErrCondition, clitext.Params{clitext.ParamWhen: when})
 	}
 	if agentName != "" {
 		err = a.store.SetSkillAgentUse(agentName, activation, !off)
@@ -104,31 +118,45 @@ func (a skillActivator) activate(input contracts.Input) (string, error) {
 		err = a.store.SetSkillDefaultUse(activation, !off)
 	}
 	if err != nil {
-		return "", err
+		return skillActivationReport{}, err
 	}
-	return a.reply(name, agentName, when, off), nil
+	return skillActivationReport{Name: activation.Name, Agent: agentName, Default: agentName == "", Condition: activation.Condition, Active: !off}, nil
+}
+
+func (a skillActivator) inSet(agentName, name string) bool {
+	if agentName != "" {
+		return a.store.SkillAgentUseHas(agentName, name)
+	}
+	return a.store.SkillDefaultUseHas(name)
 }
 
 func (a skillActivator) checkLibrary(name string) error {
 	_, err := skilllibrary.Open(a.libraryRoot, nil).Get(name)
-	if err == nil {
+	switch {
+	case err == nil:
 		return nil
-	}
-	if errors.Is(err, skilllibrary.ErrUnknownSkill) {
+	case errors.Is(err, skilllibrary.ErrInvalidName):
+		return a.fail(err, clitext.SkillErrName, clitext.Params{clitext.ParamName: name})
+	case errors.Is(err, skilllibrary.ErrUnknownSkill):
 		return a.fail(err, clitext.SkillErrUnknown, clitext.Params{clitext.ParamName: name})
+	default:
+		return a.fail(err, clitext.SkillErrLibrary, clitext.Params{clitext.ParamName: name})
 	}
-	return a.fail(err, clitext.SkillErrLibrary, clitext.Params{clitext.ParamName: name})
 }
 
-func (a skillActivator) reply(name, agentName, when string, off bool) string {
-	params := clitext.Params{clitext.ParamName: name}
-	if agentName != "" {
-		params[clitext.ParamAgent] = agentName
+func (r skillActivationReport) text(messages *clitext.Messages, lang i18n.Language) (string, error) {
+	return messages.For(lang).Render(skillReplyKey(r.Agent != "", r.Condition != "", !r.Active), r.params())
+}
+
+func (r skillActivationReport) params() clitext.Params {
+	params := clitext.Params{clitext.ParamName: r.Name}
+	if r.Agent != "" {
+		params[clitext.ParamAgent] = r.Agent
 	}
-	if when != "" {
-		params[clitext.ParamWhen] = when
+	if r.Condition != "" {
+		params[clitext.ParamWhen] = r.Condition
 	}
-	return a.cliMessages.For(a.lang()).Text(skillReplyKey(agentName != "", when != "", off), params)
+	return params
 }
 
 func skillReplyKey(scoped, conditioned, off bool) clitext.Key {

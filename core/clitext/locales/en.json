@@ -15237,5 +15237,10 @@
     "id": "cli.skill.error.library",
     "description": "Refusal of skill activate when the library cannot give the skill",
     "other": "the library cannot give skill {{.Name}}"
+  },
+  {
+    "id": "cli.skill.error.name",
+    "description": "Refusal of skill activate when the skill name is not a valid library name",
+    "other": "{{.Name}} is not a valid skill name"
   }
 ]

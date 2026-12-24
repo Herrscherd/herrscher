@@ -30,6 +30,7 @@ type workspace struct {
 	reused  bool
 	scratch bool
 	hookErr error
+	claim   worktree.Claim
 }
 
 type placement struct {
@@ -148,13 +149,29 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 	return h.checkoutWorkspace(ctx, worktrees, repo, req.name, req.base)
 }
 
+func (h *Handler) reserveWorktree(worktrees Worktrees, name, path string) (worktree.Claim, error) {
+	claim, err := worktrees.Claim(path)
+	if errors.Is(err, worktree.ErrClaimed) {
+		return worktree.Claim{}, h.failure(clitext.HostErrWorkspaceTaken, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamPath: strconv.Quote(path)}, ErrWorkspaceTaken)
+	}
+	if err != nil {
+		return worktree.Claim{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
+	}
+	return claim, nil
+}
+
 func (h *Handler) checkoutWorkspace(ctx context.Context, worktrees Worktrees, repo, name, base string) (workspace, error) {
+	claim, err := h.reserveWorktree(worktrees, name, worktrees.Path(repo, name))
+	if err != nil {
+		return workspace{}, err
+	}
 	reused := worktrees.PreExisting(ctx, repo, name)
 	checkout, err := worktrees.Checkout(ctx, repo, name, base)
 	if err != nil {
+		claim.Release()
 		return workspace{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
 	}
-	return workspace{path: checkout.Path, base: checkout.Base, reused: reused}, nil
+	return workspace{path: checkout.Path, base: checkout.Base, reused: reused, claim: claim}, nil
 }
 
 func (h *Handler) claimWorkspace(req createRequest, path string) error {
@@ -183,11 +200,13 @@ func (h *Handler) folderHolder(name string, place worktree.Placement) (state.Ses
 func (h *Handler) provisionAgent(ctx context.Context, req *createRequest, worktrees Worktrees, repo string, space *workspace) (agent.MCPSelection, error) {
 	ctx, leave, enterErr := h.enterMCP(ctx)
 	if enterErr != nil {
+		space.claim.Release()
 		return agent.MCPSelection{}, enterErr
 	}
 	defer leave()
 	agentName := req.runtime.agent
 	if req.shared {
+		space.claim.Release()
 		return agent.MCPSelection{}, &SharedAgentError{Agent: agentName}
 	}
 	if space.path == "" {
@@ -325,6 +344,7 @@ func (h *Handler) logMCPSelection(session string, selection agent.MCPSelection) 
 }
 
 func (h *Handler) rollbackWorkspace(ctx context.Context, worktrees Worktrees, repo, name string, space workspace) {
+	defer space.claim.Release()
 	if space.reused {
 		return
 	}

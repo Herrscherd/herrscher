@@ -290,6 +290,9 @@ func (w *Worktreer) conflictFiles(ctx context.Context, path string) []string {
 // refuses with the status. The branch session/<name> is always left intact.
 func (w *Worktreer) Remove(ctx context.Context, repo, name string, force bool) error {
 	wtPath := w.Path(repo, name)
+	if absent(wtPath) {
+		return w.RemoveMissing(ctx, repo, wtPath)
+	}
 	if !force {
 		clean, err := w.IsCleanAt(ctx, wtPath)
 		if err != nil {
@@ -317,7 +320,8 @@ func (w *Worktreer) Remove(ctx context.Context, repo, name string, force bool) e
 	return nil
 }
 
-// RemoveMissing drops the registration of a worktree whose folder is gone, which never forces: git refuses that.
+// RemoveMissing drops the registration of a worktree whose folder is gone, which never forces: git refuses that. A path
+// git does not register is left alone.
 func (w *Worktreer) RemoveMissing(ctx context.Context, repo, path string) error {
 	registered, err := w.registeredWorktree(ctx, repo, path)
 	if err != nil {

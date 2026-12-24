@@ -9,6 +9,10 @@ type Occupant struct {
 	Archived   bool
 }
 
+func (o Occupant) holds() bool {
+	return !o.Archived && o.Path != ""
+}
+
 // Project is a project of the workspace and the names of the repositories it adds to its own folder.
 type Project struct {
 	Name         string

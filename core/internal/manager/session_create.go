@@ -80,6 +80,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 		}
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
+	place.space.claim.Release()
 	h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+req.name)
 	notices := sessionCreateNotices(place, req)
 	h.sendSessionBanner(ctx, req, sess.ChannelID, notices)

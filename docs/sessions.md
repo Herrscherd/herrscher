@@ -444,14 +444,25 @@ holds is refused even with `--force`, and the refusal names the session. An
 archived session does not hold its worktree.
 
 A worktree with uncommitted changes is kept unless `--force` is given, and
-`--force` then discards those changes. A listed worktree whose folder is gone is
-cleaned without `--force`: its registration is dropped, and there is nothing to
-lose. A broken entry, a folder that git does not read as a worktree, is kept
-unless `--force` is given. `--force` never deletes a non-empty folder that is not
-a worktree.
+`--force` then discards those changes. Ignored files are treated as git treats
+them: they leave with the worktree without `--force`, as `git worktree remove`
+does. A listed worktree whose folder is gone is cleaned without `--force`: its
+registration is dropped, and there is nothing to lose. A broken entry, a folder
+that git does not read as a worktree, is kept unless `--force` is given, and
+`--force` never deletes a non-empty folder that is not a worktree.
 
-The check that the worktree is not held and the removal are not atomic: a session
-that takes the worktree in between is not protected by the check.
+Without `--force`, a worktree whose HEAD is detached on a commit that no branch
+or tag reaches is kept: the refusal names the abbreviated commit, because
+removing the worktree would leave that commit reachable from nothing.
+
+A session that is being placed on a worktree holds a claim on its path from the
+checkout until the session is recorded, or until the placement is rolled back.
+`worktree delete` takes the same claim around its check and its removal, so it
+refuses with a message that the worktree is occupied while the claim is held,
+with or without `--force`, and leaves the folder in place. The claim is a file
+in `.herrscher-sessions/.claims/` of the repository, so it holds across the
+processes of one machine. A worktree on a remote host is not claimed by this
+machine: its claims live on that host.
 
 ## Inventory and cleanup without a session
 

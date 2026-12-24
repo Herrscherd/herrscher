@@ -178,3 +178,108 @@ func newProjectWorkshop(t *testing.T) *workshop {
 	shop.projects = []Project{{Name: "work"}}
 	return shop
 }
+
+func TestDeleteWorktreeRefusesAnArchivedEntryWhoseFolderIsGoneAndGitDoesNotRegister(t *testing.T) {
+	shop := newProjectWorkshop(t)
+	path := shop.sessionPath("ghost")
+	shop.occupants = append(shop.occupants, Occupant{Session: "ghost", Path: path, Archived: true})
+
+	requireRefusal(t, shop.inventory().DeleteWorktree(t.Context(), path, true), RefusedWorktreePath, path)
+}
+
+func TestRemoveAtDropsTheRegistrationOfAVanishedFolderOfAClosedSession(t *testing.T) {
+	shop := newProjectWorkshop(t)
+	path := shop.addFreeWorktree(t, "closed")
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := shop.inventory().checkouts.RemoveAt(t.Context(), shop.repo, path, false); err != nil {
+		t.Fatalf("closing a session whose folder is gone: %v", err)
+	}
+	if strings.Contains(gitenvtest.Git(t, shop.repo, "worktree", "list", "--porcelain"), path) {
+		t.Fatal("the vanished worktree is still registered")
+	}
+}
+
+func TestDeleteWorktreeRefusesAnOrphanHeadWithoutForceAndNamesItsCommit(t *testing.T) {
+	shop := newProjectWorkshop(t)
+	path := shop.addFreeWorktree(t, "loose")
+	commitEmpty(t, path, "only on a branch that is about to go")
+	gitenvtest.Git(t, path, "checkout", "-q", "--detach")
+	short := strings.TrimSpace(gitenvtest.Git(t, path, "rev-parse", "--short", "HEAD"))
+	gitenvtest.Git(t, shop.repo, "branch", "-q", "-D", sessionBranchOf("loose"))
+
+	requireRefusal(t, shop.inventory().DeleteWorktree(t.Context(), path, false), RefusedOrphanCommit, short)
+	requireKept(t, path)
+	if err := shop.inventory().DeleteWorktree(t.Context(), path, true); err != nil {
+		t.Fatalf("force removes the orphan worktree: %v", err)
+	}
+	requireLost(t, path)
+}
+
+func TestDeleteWorktreeKeepsADetachedHeadAnyReferenceReaches(t *testing.T) {
+	shop := newProjectWorkshop(t)
+	path := shop.addFreeWorktree(t, "detached")
+	gitenvtest.Git(t, path, "checkout", "-q", "--detach")
+
+	if err := shop.inventory().DeleteWorktree(t.Context(), path, false); err != nil {
+		t.Fatalf("a detached HEAD that main reaches: %v", err)
+	}
+}
+
+func TestDeleteWorktreeTakesIgnoredFilesWithItWithoutForce(t *testing.T) {
+	shop := newProjectWorkshop(t)
+	path := shop.addFreeWorktree(t, "ignored")
+	exclude := filepath.Join(shop.repo, ".git", "info", "exclude")
+	if err := os.WriteFile(exclude, []byte("*.log\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path, "build.log"), []byte("output"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := shop.inventory().DeleteWorktree(t.Context(), path, false); err != nil {
+		t.Fatalf("an ignored file is git's rule, not a refusal: %v", err)
+	}
+	requireLost(t, path)
+}
+
+func TestDeleteWorktreeRefusesASymbolicLinkToAWorktreeAHeldSessionHoldsUnderItsRealPath(t *testing.T) {
+	shop := newProjectWorkshop(t)
+	path := shop.addFreeWorktree(t, "aliased")
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(path, alias); err != nil {
+		t.Fatal(err)
+	}
+	shop.occupy("aliased", alias)
+
+	requireRefusal(t, shop.inventory().DeleteWorktree(t.Context(), path, true), RefusedOccupied, "aliased")
+	requireKept(t, path)
+}
+
+type lateOccupants struct {
+	Workspaces
+
+	calls     int
+	from      int
+	occupants []Occupant
+}
+
+func (l *lateOccupants) Occupants() []Occupant {
+	l.calls++
+	if l.calls < l.from {
+		return nil
+	}
+	return l.occupants
+}
+
+func TestDeleteWorktreeRechecksHeldUnderItsClaimForASessionRecordedMeanwhile(t *testing.T) {
+	shop := newProjectWorkshop(t)
+	path := shop.addFreeWorktree(t, "late")
+	inv := shop.inventory()
+	inv.workspaces = &lateOccupants{Workspaces: inv.workspaces, from: 2, occupants: []Occupant{{Session: "late", Path: path}}}
+
+	requireRefusal(t, inv.DeleteWorktree(t.Context(), path, true), RefusedOccupied, "late")
+	requireKept(t, path)
+}

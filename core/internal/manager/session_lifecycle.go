@@ -203,6 +203,17 @@ func scheduleOwning(schedules []schedule.Schedule, session string) string {
 	return ""
 }
 
+func (h *Handler) claimArchivedWorkdir(sess state.Session) (worktree.Claim, error) {
+	if sess.Scratch || sess.Worktree == "" {
+		return worktree.Claim{}, nil
+	}
+	worktrees, _, err := h.worktreesOn(sess.Host)
+	if err != nil {
+		return worktree.Claim{}, err
+	}
+	return h.reserveWorktree(worktrees, sess.Name, sess.Worktree)
+}
+
 func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, ok := input.Lookup(nameParam)
 	if !ok {
@@ -223,6 +234,11 @@ func (h *Handler) sessionResumeRun(ctx context.Context, input contracts.Input) (
 	if err := h.admitWorkdir(sess); err != nil {
 		return contracts.Result{}, err
 	}
+	claim, claimErr := h.claimArchivedWorkdir(sess)
+	if claimErr != nil {
+		return contracts.Result{}, claimErr
+	}
+	defer claim.Release()
 	place, readyErr := h.resumeSlot(ctx, sess)
 	if readyErr != nil {
 		return contracts.Result{}, readyErr

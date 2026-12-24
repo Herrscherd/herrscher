@@ -31,6 +31,8 @@ func (stoppingWorktrees) Checkout(context.Context, string, string, string) (work
 
 func (stoppingWorktrees) PreExisting(context.Context, string, string) bool { return false }
 
+func (stoppingWorktrees) Claim(string) (worktree.Claim, error) { return worktree.Claim{}, nil }
+
 func (stoppingWorktrees) Path(string, string) string { return "" }
 
 func (stoppingWorktrees) Branch(string) string { return "" }

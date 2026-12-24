@@ -61,6 +61,10 @@ func phraseOf(refusal worktree.Refusal) (clitext.Key, string) {
 		return clitext.WorktreeDeleteOccupied, clitext.ParamName
 	case worktree.RefusedBrokenWorktree:
 		return clitext.WorktreeDeleteBroken, clitext.ParamPath
+	case worktree.RefusedOrphanCommit:
+		return clitext.WorktreeDeleteOrphan, clitext.ParamValue
+	case worktree.RefusedReserved:
+		return clitext.WorktreeDeleteReserved, clitext.ParamPath
 	}
 	return "", ""
 }

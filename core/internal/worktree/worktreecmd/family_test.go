@@ -180,7 +180,10 @@ func TestDeleteAnswersThePathItRemovedAndKeepsTheBranch(t *testing.T) {
 	workspace := newSingleRepository(t)
 	gitenvtest.Git(t, workspace.repo(), "branch", "feat")
 	registry := registryOver(t, workspace)
-	path := answer(t, registry, "attach --project=work --branch=feat")["path"].(string)
+	path, ok := answer(t, registry, "attach --project=work --branch=feat")["path"].(string)
+	if !ok {
+		t.Fatal("attach did not answer the path of the worktree")
+	}
 
 	requireAnswer(t, answer(t, registry, "delete --path="+path), `{"deleted":true,"path":"`+path+`"}`)
 	if !strings.Contains(gitenvtest.Git(t, workspace.repo(), "for-each-ref", "refs/heads/feat"), "feat") {

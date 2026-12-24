@@ -22,7 +22,9 @@ const (
 	RefusedUnconfirmedPlan Refusal = "the review changed since it was read"
 	RefusedWorktreePath    Refusal = "not a worktree that the worktree list gives"
 	RefusedOccupied        Refusal = "the worktree is held by a session"
-	RefusedBrokenWorktree  Refusal = "the folder is not a worktree git reads, only force removes it"
+	RefusedBrokenWorktree  Refusal = "the folder is not a worktree git reads"
+	RefusedOrphanCommit    Refusal = "HEAD is a commit that no branch or tag reaches"
+	RefusedReserved        Refusal = "a session is being placed on the worktree right now"
 )
 
 // RefusedError is a [Refusal] and what it is about: a project, a repository, a branch or a path, the session holding a

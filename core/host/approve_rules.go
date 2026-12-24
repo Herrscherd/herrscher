@@ -116,10 +116,10 @@ func (c ruleChange) confirmation() clitext.Key {
 
 func ruleRefusal(messages *clitext.Messages, lang i18n.Language, err error) error {
 	if locked, ok := errors.AsType[*approval.LockedRuleError](err); ok {
-		return messages.Failure(lang, err, clitext.HostFaultApproveRuleLocked, clitext.Params{clitext.ParamRule: locked.Rule})
+		return messages.Failure(lang, err, clitext.HostFaultApproveRuleLocked, clitext.Printable(clitext.Params{clitext.ParamRule: locked.Rule}))
 	}
 	if unknown, ok := errors.AsType[*approval.UnknownRuleError](err); ok {
-		return messages.Failure(lang, err, clitext.HostFaultApproveRuleUnknown, clitext.Params{clitext.ParamRule: unknown.Rule})
+		return messages.Failure(lang, err, clitext.HostFaultApproveRuleUnknown, clitext.Printable(clitext.Params{clitext.ParamRule: unknown.Rule}))
 	}
 	if unknown, ok := errors.AsType[*approval.UnknownSessionError](err); ok {
 		return &NotFoundError{Kind: kindSession, Name: unknown.Session}

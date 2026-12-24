@@ -14,7 +14,7 @@ func TestMain(m *testing.M) {
 	backendfixture.Declare(&contracts.Default)
 	contracts.Default.Register(contracts.Plugin{
 		Manifest:    contracts.Manifest{Kind: plainKind, Category: contracts.CategoryBackend},
-		Declaration: &contracts.BackendDeclaration{},
+		Declaration: &contracts.BackendDeclaration{Gateway: contracts.GatewayEnv{BaseURLEnv: "PLAINKIND_BASE_URL"}},
 	})
 	os.Exit(m.Run())
 }

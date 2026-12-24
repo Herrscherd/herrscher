@@ -1,6 +1,7 @@
 package connectioncmd
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -228,5 +230,38 @@ func TestSubscriptionRefusesATokenAndStoresNothing(t *testing.T) {
 	}
 	if rows := d.listed(); len(rows) != 0 {
 		t.Fatalf("rows = %+v, want none after the refusal", rows)
+	}
+}
+
+var errMarkNotWritten = errors.New("the mark was not written")
+
+type ledgerWithoutSubscriptions struct {
+	*state.State
+}
+
+func (ledgerWithoutSubscriptions) SetConnectionSubscription(string, bool) error {
+	return errMarkNotWritten
+}
+
+func TestNothingStaysDeclaredWhenTheSubscriptionIsNotRecorded(t *testing.T) {
+	d := newDesk(t)
+	locked := false
+	registry := connection.NewRegistry(connection.RegistryNeeds{
+		Messages: clitext.NewMessages(), Directory: d.directory(), Rights: connection.NewRights(d.store, callers{store: d.store}),
+		Ledger: ledgerWithoutSubscriptions{State: d.store}, Leases: d.leases, Tokens: d.tokens(),
+		Lock: func(context.Context) (func(), error) {
+			if locked {
+				t.Fatal("the lock on the identifiers is taken twice")
+			}
+			locked = true
+			return func() { locked = false }, nil
+		},
+	})
+	_, err := registry.Declare(asOperator(t), connection.Declaration{Ref: work, Owner: ana, Subscription: true})
+	if !errors.Is(err, errMarkNotWritten) {
+		t.Fatalf("err = %v, want the failure to record the subscription", err)
+	}
+	if rows := d.listed(); locked || len(rows) != 0 {
+		t.Fatalf("rows = %+v, locked = %v, want the connection rolled back and the lock released", rows, locked)
 	}
 }

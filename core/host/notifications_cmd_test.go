@@ -9,7 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 func TestApproveQuietPersistsTheWindowAndTheReminder(t *testing.T) {
@@ -18,7 +18,7 @@ func TestApproveQuietPersistsTheWindowAndTheReminder(t *testing.T) {
 	if _, err := reg.Dispatch(context.Background(), argv); err != nil {
 		t.Fatalf("%v: %v", argv, err)
 	}
-	want := state.Notifications{Quiet: state.QuietHours{From: 22 * 60, To: 7 * 60, Set: true}, Remind: 90 * time.Second}
+	want := approval.Notifications{Quiet: approval.QuietHours{From: 22 * 60, To: 7 * 60, Set: true}, Remind: 90 * time.Second}
 	if got := st.Notifications(); got != want {
 		t.Fatalf("settings = %+v, want %+v", got, want)
 	}

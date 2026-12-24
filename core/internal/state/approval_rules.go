@@ -62,15 +62,7 @@ func (s *State) RemoveApprovalRule(rendered string) (bool, error) {
 	return true, s.saveOrRevertLocked(func() { s.Approvals, s.ApprovalRecords = previous, previousRecords })
 }
 
-// DefaultApprovalWait is how long a pending request waits for a human before it
-// is refused. Long enough to walk back to a keyboard, short enough that a
-// scheduled turn firing at 3am is not still holding a session at breakfast.
-//
-// Exported so the broker that does the waiting falls back to the same number
-// this file returns, instead of keeping a second copy of it that could drift.
-const DefaultApprovalWait = 5 * time.Minute
-
-// ApprovalWait is the configured wait, or DefaultApprovalWait when none usable is stored.
+// ApprovalWait is the configured wait, or approval.DefaultWait when none usable is stored.
 func (s *State) ApprovalWait() time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -79,11 +71,11 @@ func (s *State) ApprovalWait() time.Duration {
 
 func (s *State) approvalWaitLocked() time.Duration {
 	if s.ApprovalTimeout == "" {
-		return DefaultApprovalWait
+		return approval.DefaultWait
 	}
 	timeout, err := time.ParseDuration(s.ApprovalTimeout)
 	if err != nil || timeout <= 0 {
-		return DefaultApprovalWait
+		return approval.DefaultWait
 	}
 	return timeout
 }

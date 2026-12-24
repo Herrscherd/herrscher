@@ -7,10 +7,12 @@ const SelfToolsServer = "herrscher"
 
 const mcpVerbArg = "mcp"
 
-// SelfToolsCallWait is how long one self tool call may last: long enough for the operator to answer the question a refused verb becomes.
-const SelfToolsCallWait = HookWait + selfToolsLongestVerb
-
 const selfToolsLongestVerb = 20 * time.Minute
+
+// SelfToolsCallWait is how long one self tool call may last when an approval hook may run for hookWait: long enough for the operator to answer the question a refused verb becomes.
+func SelfToolsCallWait(hookWait time.Duration) time.Duration {
+	return hookWait + selfToolsLongestVerb
+}
 
 func selfToolsForwardedEnv() []string {
 	return []string{

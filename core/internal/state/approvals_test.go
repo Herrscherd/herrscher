@@ -63,7 +63,7 @@ func TestApprovalWaitDefaultsAndParses(t *testing.T) {
 	for _, stored := range []string{"whenever", "-1m", "0"} {
 		st := newTestState(t)
 		st.ApprovalTimeout = stored
-		if got := st.ApprovalWait(); got != DefaultApprovalWait {
+		if got := st.ApprovalWait(); got != approval.DefaultWait {
 			t.Fatalf("approvalTimeout %q gave %v, want the default", stored, got)
 		}
 	}

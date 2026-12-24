@@ -14,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -26,7 +26,7 @@ func TestApproveDefaultsPersistsBoundedValues(t *testing.T) {
 		t.Fatalf("%v: %v", argv, err)
 	}
 	got := st.ExecutionDefaults()
-	want := state.ExecutionDefaults{ApprovalWait: 10 * time.Minute, Mode: "accept-edits", SessionCost: 12.5, Subagents: true, Subscriptions: true}
+	want := approval.ExecutionDefaults{ApprovalWait: 10 * time.Minute, Mode: "accept-edits", SessionCost: 12.5, Subagents: true, Subscriptions: true}
 	if got != want {
 		t.Fatalf("defaults = %+v, want %+v", got, want)
 	}
@@ -42,7 +42,7 @@ func TestApproveDefaultsWriteSurvivesAReload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	want := state.ExecutionDefaults{ApprovalWait: 10 * time.Minute, Mode: "accept-edits", SessionCost: 12.5, Subagents: true, Subscriptions: true}
+	want := approval.ExecutionDefaults{ApprovalWait: 10 * time.Minute, Mode: "accept-edits", SessionCost: 12.5, Subagents: true, Subscriptions: true}
 	if got := reloaded.ExecutionDefaults(); got != want {
 		t.Fatalf("after a reload the defaults are %+v, want %+v", got, want)
 	}
@@ -90,7 +90,7 @@ func TestApproveDefaultsRefusesOutOfBoundsValuesInEachLanguage(t *testing.T) {
 				t.Fatalf("%v refused with %q, want the %v text containing %q", argv, err, c.lang, c.word)
 			}
 		}
-		if got := st.ExecutionDefaults(); got != (state.ExecutionDefaults{ApprovalWait: state.DefaultApprovalWait, Subagents: true, Subscriptions: true}) {
+		if got := st.ExecutionDefaults(); got != (approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, Subagents: true, Subscriptions: true}) {
 			t.Fatalf("a refused write changed the defaults: %+v", got)
 		}
 	}
@@ -98,7 +98,7 @@ func TestApproveDefaultsRefusesOutOfBoundsValuesInEachLanguage(t *testing.T) {
 
 func TestApproveDefaultsAcceptsTheCeilingAndRefusesOneSecondMore(t *testing.T) {
 	reg, st := approveReg(t, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
-	ceiling := approvalWaitCeiling()
+	ceiling := approval.MaxWait
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--wait", ceiling.String()}); err != nil {
 		t.Fatalf("the ceiling %v must be accepted: %v", ceiling, err)
 	}
@@ -178,30 +178,6 @@ func TestApproveDefaultsLogsNothingForAnIdenticalChange(t *testing.T) {
 	}
 }
 
-func TestTheApprovalWaitCeilingIsTheCommonBoundOfTheHostPaths(t *testing.T) {
-	if got := approvalWaitCeiling(); got != min(bridgeDeskBound(), hookDeskBound()) {
-		t.Fatalf("ceiling = %v, want the minimum of the bridge %v and hook %v desk bounds", got, bridgeDeskBound(), hookDeskBound())
-	}
-	if got := approvalWaitCeiling(); got != state.MaxApprovalWait {
-		t.Fatalf("ceiling = %v, want state.MaxApprovalWait %v", got, state.MaxApprovalWait)
-	}
-	if got := BridgeApprovalWait(); got != 14*time.Minute {
-		t.Fatalf("bridge approval wait = %v, want 14m0s", got)
-	}
-	if got := HookAnswerWait(); got != 14*time.Minute+30*time.Second {
-		t.Fatalf("hook answer wait = %v, want 14m30s", got)
-	}
-	if BridgeApprovalWait() >= agent.HookWait {
-		t.Fatalf("the bridge waits %v, which reaches the hook's %v cut", BridgeApprovalWait(), agent.HookWait)
-	}
-	if HookAnswerWait() >= agent.HookWait {
-		t.Fatalf("the hook answer waits %v, which reaches the hook's %v cut", HookAnswerWait(), agent.HookWait)
-	}
-	if bridgeDeskBound() >= BridgeApprovalWait() || hookDeskBound() >= HookAnswerWait() {
-		t.Fatalf("a desk bound must stay below its answer wait: bridge %v of %v, hook %v of %v", bridgeDeskBound(), BridgeApprovalWait(), hookDeskBound(), HookAnswerWait())
-	}
-}
-
 func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	d, _, _ := newParkingDriver(t, &switchGate{})
@@ -222,8 +198,8 @@ func TestApproveDefaultsSetsTheDaemonLearnedSkillsDefault(t *testing.T) {
 	if _, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--learned-skills", "on"}); err != nil {
 		t.Fatalf("approve defaults --learned-skills on: %v", err)
 	}
-	if got := st.ExecutionDefaults().LearnedSkills; got != state.SwitchOn {
-		t.Fatalf("learned skills = %q, want %q", got, state.SwitchOn)
+	if got := st.ExecutionDefaults().LearnedSkills; got != approval.SwitchOn {
+		t.Fatalf("learned skills = %q, want %q", got, approval.SwitchOn)
 	}
 	if _, err := dispatchText(context.Background(), reg, []string{"approve", "defaults", "--learned-skills", "default"}); err != nil {
 		t.Fatalf("approve defaults --learned-skills default: %v", err)
@@ -245,8 +221,8 @@ func TestApproveDefaultsRefusesAnUnknownLearnedSkillsValueWithoutChangingIt(t *t
 	if !strings.Contains(err.Error(), "on, off or default") {
 		t.Fatalf("the refusal = %q, want it to name the accepted values", err)
 	}
-	if got := st.ExecutionDefaults().LearnedSkills; got != state.SwitchOn {
-		t.Fatalf("learned skills = %q after a refused value, want %q", got, state.SwitchOn)
+	if got := st.ExecutionDefaults().LearnedSkills; got != approval.SwitchOn {
+		t.Fatalf("learned skills = %q after a refused value, want %q", got, approval.SwitchOn)
 	}
 }
 

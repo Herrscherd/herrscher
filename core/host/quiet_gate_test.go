@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -22,13 +23,13 @@ func quietNoon() time.Time {
 	return time.Date(2026, 12, 19, 12, 0, 0, 0, time.Local)
 }
 
-func storeWithWindow(t *testing.T, window state.QuietHours) *state.State {
+func storeWithWindow(t *testing.T, window approval.QuietHours) *state.State {
 	t.Helper()
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if _, err := st.ChangeNotifications(func(current state.Notifications) (state.Notifications, error) {
+	if _, err := st.ChangeNotifications(func(current approval.Notifications) (approval.Notifications, error) {
 		current.Quiet = window
 		return current, nil
 	}); err != nil {
@@ -37,12 +38,12 @@ func storeWithWindow(t *testing.T, window state.QuietHours) *state.State {
 	return st
 }
 
-func windowAroundNoon() state.QuietHours {
-	return state.QuietHours{From: state.ClockTime(11 * 60), To: state.ClockTime(13 * 60), Set: true}
+func windowAroundNoon() approval.QuietHours {
+	return approval.QuietHours{From: approval.ClockTime(11 * 60), To: approval.ClockTime(13 * 60), Set: true}
 }
 
-func windowAfterNoon() state.QuietHours {
-	return state.QuietHours{From: state.ClockTime(13 * 60), To: state.ClockTime(14 * 60), Set: true}
+func windowAfterNoon() approval.QuietHours {
+	return approval.QuietHours{From: approval.ClockTime(13 * 60), To: approval.ClockTime(14 * 60), Set: true}
 }
 
 func accountNotice() contracts.Notice {
@@ -97,7 +98,7 @@ func TestAnAgreementIsNotHeldByTheQuietWindow(t *testing.T) {
 	}
 }
 
-func quietDriver(t *testing.T, window state.QuietHours, gateway contracts.Gateway) (*sessionTable, *sessionDriver) {
+func quietDriver(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) (*sessionTable, *sessionDriver) {
 	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.quiet = noticeGate{store: storeWithWindow(t, window), now: quietNoon}

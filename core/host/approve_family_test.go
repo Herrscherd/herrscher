@@ -153,7 +153,7 @@ func TestApproveAskAtTheCeilingIsRefusedByTheDeskBeforeTheHubCuts(t *testing.T) 
 		t.Fatal("approve ask is not mounted")
 	}
 	synctest.Test(t, func(t *testing.T) {
-		desk := newStoredWaitDesk(t, state.MaxApprovalWait)
+		desk := newStoredWaitDesk(t, approval.MaxWait)
 		ctx, cancel := context.WithTimeout(context.Background(), ask.Bound)
 		defer cancel()
 		started := time.Now()
@@ -165,8 +165,8 @@ func TestApproveAskAtTheCeilingIsRefusedByTheDeskBeforeTheHubCuts(t *testing.T) 
 		if ctx.Err() != nil {
 			t.Fatalf("the hub cut approve ask before the desk refused it: %v", ctx.Err())
 		}
-		if elapsed != state.MaxApprovalWait {
-			t.Fatalf("the desk refused after %v, want its ceiling %v", elapsed, state.MaxApprovalWait)
+		if elapsed != approval.MaxWait {
+			t.Fatalf("the desk refused after %v, want its ceiling %v", elapsed, approval.MaxWait)
 		}
 	})
 }

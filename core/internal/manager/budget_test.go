@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -205,7 +206,7 @@ func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: false}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{Subagents: true, Subscriptions: false}); err != nil {
 		t.Fatal(err)
 	}
 	off := h.BudgetGate().Check("game")
@@ -217,7 +218,7 @@ func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
 		t.Fatalf("switch off: PausedReason = %q, want none", sess.PausedReason)
 	}
 
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatal(err)
 	}
 	if on := h.BudgetGate().Check("game"); on.Reason != state.PausedTokens {
@@ -243,7 +244,7 @@ func TestSessionBudgetGate_SubscriptionCohortTokensFollowTheSwitch(t *testing.T)
 		}
 	}
 
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: false}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{Subagents: true, Subscriptions: false}); err != nil {
 		t.Fatal(err)
 	}
 	off := h.BudgetGate().Check("parent")
@@ -251,7 +252,7 @@ func TestSessionBudgetGate_SubscriptionCohortTokensFollowTheSwitch(t *testing.T)
 		t.Fatalf("switch off: check = %+v, want no reason, cohort headroom 80", off)
 	}
 
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatal(err)
 	}
 	on := h.BudgetGate().Check("parent")

@@ -14,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func requireCode(t *testing.T, notice contracts.Notice, code contracts.Code) {
@@ -41,7 +40,7 @@ func requireArgNames(t *testing.T, notice contracts.Notice, want ...string) map[
 	return args
 }
 
-func reminderRig(t *testing.T, remind time.Duration, window state.QuietHours) (*approvaldesk.Desk, *noticeGateway) {
+func reminderRig(t *testing.T, remind time.Duration, window approval.QuietHours) (*approvaldesk.Desk, *noticeGateway) {
 	t.Helper()
 	store := storeWithWindow(t, window)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
@@ -63,7 +62,7 @@ func unansweredAsk(approvals *approvaldesk.Desk, wait time.Duration) approval.De
 }
 
 func TestAnUnansweredApprovalIsRelaidOnceToTheGateways(t *testing.T) {
-	approvals, gateway := reminderRig(t, 50*time.Millisecond, state.QuietHours{})
+	approvals, gateway := reminderRig(t, 50*time.Millisecond, approval.QuietHours{})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -97,7 +96,7 @@ func TestTheApprovalReminderIsNotHeldByTheQuietWindow(t *testing.T) {
 }
 
 func TestAZeroReminderDelayRelaysNothing(t *testing.T) {
-	approvals, gateway := reminderRig(t, 0, state.QuietHours{})
+	approvals, gateway := reminderRig(t, 0, approval.QuietHours{})
 
 	unansweredAsk(approvals, 200*time.Millisecond)
 

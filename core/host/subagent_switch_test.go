@@ -15,7 +15,7 @@ func TestSubagentSwitchRefusesTaskAndAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: false, Subscriptions: true}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{Subagents: false, Subscriptions: true}); err != nil {
 		t.Fatalf("SetExecutionDefaults: %v", err)
 	}
 	pol, _ := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, st, nil, "never-created")

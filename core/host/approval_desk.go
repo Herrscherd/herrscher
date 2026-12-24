@@ -17,11 +17,11 @@ import (
 )
 
 func bridgeDeskBound() time.Duration {
-	return BridgeApprovalWait() - state.DeskAnswerMargin
+	return BridgeApprovalWait() - approval.DeskMargin
 }
 
 func hookDeskBound() time.Duration {
-	return HookAnswerWait() - state.DeskAnswerMargin
+	return HookAnswerWait() - approval.DeskMargin
 }
 
 func newApprovals(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, sessions *sessionTable, tree approval.Tree) *approvaldesk.Desk {

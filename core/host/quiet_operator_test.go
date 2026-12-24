@@ -11,10 +11,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
-func operatorTableIn(t *testing.T, window state.QuietHours, gateway contracts.Gateway) *sessionTable {
+func operatorTableIn(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) *sessionTable {
 	t.Helper()
 	driver := newSessionDriver(clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	driver.quiet = noticeGate{store: storeWithWindow(t, window), now: quietNoon}

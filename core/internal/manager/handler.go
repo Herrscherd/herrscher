@@ -103,7 +103,7 @@ func (h *Handler) worktreesOn(hostName string) (Worktrees, string, error) {
 const MCPOperationTimeout = 2 * time.Minute
 
 // MCPRefreshMargin is the room a caller leaves past MCPOperationTimeout, so the cut of the operation itself answers before the caller's own cut.
-const MCPRefreshMargin = state.DeskAnswerMargin
+const MCPRefreshMargin = 30 * time.Second
 
 const mcpRollbackTimeout = 2 * time.Minute
 

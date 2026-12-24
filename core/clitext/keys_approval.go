@@ -10,7 +10,6 @@ const (
 	ApprovalLedgerFailed        = "cli.approval.ledger_failed"
 	ApprovalNoDesk              = "cli.approval.no_desk"
 	ApprovalNoExactSubject      = "cli.approval.no_exact_subject"
-	ApprovalNoRuleStore         = "cli.approval.no_rule_store"
 	ApprovalPlanMode            = "cli.approval.plan_mode"
 	ApprovalPickNotOwned        = "cli.approval.pick_not_owned"
 	ApprovalPickMalformed       = "cli.approval.pick_malformed"
@@ -48,7 +47,6 @@ func approvalKeys() map[Key][]string {
 		ApprovalLedgerFailed:        {ParamError},
 		ApprovalNoDesk:              nil,
 		ApprovalNoExactSubject:      {ParamRequest},
-		ApprovalNoRuleStore:         {ParamRequest},
 		ApprovalPlanMode:            {ParamRequest},
 		ApprovalPickNotOwned:        {ParamName},
 		ApprovalPickMalformed:       {ParamName},

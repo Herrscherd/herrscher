@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -206,8 +207,8 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 	req := approval.Request{Tool: approval.VerbTool, Subject: subject, Shown: shown}
 	decision, cause := h.desk.decideVerb(ctx, session, req)
 	if decision != approval.Allow {
-		h.announce(session, selfToolsRefusedNotice(h.desk.approvals, cause, strings.Join(path, " ")))
-		return admission{}, &accessDeniedError{Reason: h.desk.approvals.denialText(cause, describeRequest(req))}
+		h.announce(session, selfToolsRefusedNotice(h.desk, cause, strings.Join(path, " ")))
+		return admission{}, &accessDeniedError{Reason: h.desk.denialText(cause, describeRequest(req))}
 	}
 	restarts, err := h.admitRestart(session, path)
 	if err != nil {
@@ -216,8 +217,8 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 	return admission{session: session, subject: shown, how: admittedAsked, restarts: restarts}, nil
 }
 
-func selfToolsRefusedNotice(approvals *approvalTable, cause denial, verb string) contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, verb), contracts.Text(clitext.ParamDetail, withoutHostHead(approvals.denialText(cause, verb)))}}
+func selfToolsRefusedNotice(desk *approvalDesk, cause approvaldesk.Denial, verb string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, verb), contracts.Text(clitext.ParamDetail, withoutHostHead(desk.denialText(cause, verb)))}}
 }
 
 func withoutHostHead(text string) string {
@@ -379,38 +380,38 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if err != nil || !answers {
 		return err
 	}
-	if (scope == scopeSession || scope == scopeAlways) && !approvalAllowRoleOK(holder) {
+	if (scope == approvaldesk.ForSession || scope == approvaldesk.Always) && !approvalAllowRoleOK(holder) {
 		return h.localized(errScopedAnswerRole)
 	}
 	if h.approvals == nil {
 		return nil
 	}
-	request, found := h.approvals.requestOf(approvalID)
+	waiting, found := h.approvals.Find(approvalID)
 	if !found {
 		return nil
 	}
-	if !approvalAnswerRoleOK(holder, request, h.reg.Index()) {
+	if !approvalAnswerRoleOK(holder, waiting.Request, h.reg.Index()) {
 		return h.localized(errHumanAnswerRole)
 	}
-	if !approvalAnswerPersonOK(holder, personOf(h.st, principal), request) {
-		return h.localized(&approvalPersonError{person: request.Person})
+	if !approvalAnswerPersonOK(holder, personOf(h.st, principal), waiting.Request) {
+		return h.localized(&approvalPersonError{person: waiting.Request.Person})
 	}
 	return nil
 }
 
-func (h *hub) answeredApproval(path []string, input contracts.Input) (string, approvalScope, bool, error) {
+func (h *hub) answeredApproval(path []string, input contracts.Input) (string, approvaldesk.Scope, bool, error) {
 	facts, answers := h.answeringLeaf(path)
 	switch {
 	case !answers:
 		return "", 0, false, nil
 	case declaresParam(facts, "value"):
 		approvalID, answer, ok := parseApprovalPick(input.Get("value"))
-		return approvalID, answer.scope, ok, nil
+		return approvalID, answer.Scope, ok, nil
 	case declaresParam(facts, "always"):
 		approvalID, scope, err := allowOperands(input)
 		return approvalID, scope, err == nil, err
 	}
-	return cli.FirstOperand(input.Get("id"), input.Rest), scopeDeny, true, nil
+	return cli.FirstOperand(input.Get("id"), input.Rest), approvaldesk.Refused, true, nil
 }
 
 func (h *hub) localized(err error) error {

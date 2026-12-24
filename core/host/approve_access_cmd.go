@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -14,27 +13,54 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func approveListRun(hostState *state.State, approvals *approvalTable, sessions *sessionTable, access *connection.Access, tree approval.Tree) approveRunner {
+// PendingApproval is one waiting request, as an operator sees it.
+type PendingApproval struct {
+	ID       string         `json:"id"`
+	Session  string         `json:"session"`
+	Tool     string         `json:"tool"`
+	Subject  string         `json:"subject"`
+	Age      time.Duration  `json:"age"`
+	Deadline time.Time      `json:"deadline"`
+	Risk     *approval.Risk `json:"risk"`
+}
+
+func approveListRun(hostState *state.State, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access, tree approval.Tree) approveRunner {
 	return func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		pending := slices.DeleteFunc(pendingApprovals(approvals, sessions), func(entry PendingApproval) bool {
-			return !toolApprovalListed(ctx, hostState, approvals, tree, entry)
-		})
-		pending = append(pending, accessPending(ctx, hostState, access, time.Now())...)
+		now := time.Now()
+		pending := make([]PendingApproval, 0)
+		for _, waiting := range approvals.Waiting() {
+			if toolApprovalListed(ctx, hostState, tree, waiting) {
+				pending = append(pending, pendingApprovalOf(sessions, waiting, now))
+			}
+		}
+		pending = append(pending, accessPending(ctx, hostState, access, now)...)
 		return contracts.DataResult(approvalListing(pending)), nil
 	}
 }
 
-func toolApprovalListed(ctx context.Context, store *state.State, approvals *approvalTable, tree approval.Tree, entry PendingApproval) bool {
-	if listedForCaller(ctx, store, entry.Session) {
-		return true
+func pendingApprovalOf(sessions *sessionTable, waiting approvaldesk.Waiting, now time.Time) PendingApproval {
+	entry := PendingApproval{
+		ID:       waiting.ID,
+		Session:  waiting.Session,
+		Tool:     waiting.Request.Tool,
+		Subject:  clip(displayedSubject(waiting.Request)),
+		Age:      now.Sub(waiting.Asked).Truncate(time.Second),
+		Deadline: approvalDeadline(waiting.Deadline),
 	}
-	request, found := approvals.requestOf(entry.ID)
-	return found && mayAnswer(ctx) && approvalAnswerable(ctx, store, tree, request)
+	if risk, rated := (approvalSessions{sessions: sessions}).Risk(waiting.Session, waiting.Request); rated {
+		entry.Risk = &risk
+	}
+	return entry
+}
+
+func toolApprovalListed(ctx context.Context, store *state.State, tree approval.Tree, waiting approvaldesk.Waiting) bool {
+	return listedForCaller(ctx, store, waiting.Session) || mayAnswer(ctx) && approvalAnswerable(ctx, store, tree, waiting.Request)
 }
 
 func mayAnswer(ctx context.Context) bool {
@@ -117,7 +143,7 @@ func riskLevelKey(risk approval.Risk) clitext.Key {
 	return clitext.HostUnknown
 }
 
-func approveAllowRun(messages *clitext.Messages, lang languageSource, approvals *approvalTable, access *connection.Access) approveRunner {
+func approveAllowRun(messages *clitext.Messages, lang languageSource, approvals *approvaldesk.Desk, access *connection.Access) approveRunner {
 	return func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		approvalID, scope, err := allowOperands(in)
 		if err != nil {
@@ -129,14 +155,14 @@ func approveAllowRun(messages *clitext.Messages, lang languageSource, approvals 
 			}
 			return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
 		}
-		if !settleApproval(approvals, approvalID, approvalAnswer{scope: scope}) {
-			return contracts.Result{}, requestNotWaitingRefusal(approvals.messages, approvalID)
+		if !approvals.Settle(approvalID, approvaldesk.Answer{Scope: scope}) {
+			return contracts.Result{}, requestNotWaitingRefusal(messages, approvalID)
 		}
 		return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
 	}
 }
 
-func approveDenyRun(messages *clitext.Messages, lang languageSource, approvals *approvalTable, access *connection.Access) approveRunner {
+func approveDenyRun(messages *clitext.Messages, lang languageSource, approvals *approvaldesk.Desk, access *connection.Access) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		approvalID := cli.FirstOperand(input.Get("id"), input.Rest)
 		if approvalID == "" {
@@ -148,9 +174,9 @@ func approveDenyRun(messages *clitext.Messages, lang languageSource, approvals *
 			}
 			return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
 		}
-		answer := approvalAnswer{scope: scopeDeny, reason: strings.TrimSpace(input.Get(paramReason))}
-		if !settleApproval(approvals, approvalID, answer) {
-			return contracts.Result{}, requestNotWaitingRefusal(approvals.messages, approvalID)
+		answer := approvaldesk.Answer{Scope: approvaldesk.Refused, Reason: strings.TrimSpace(input.Get(paramReason))}
+		if !approvals.Settle(approvalID, answer) {
+			return contracts.Result{}, requestNotWaitingRefusal(messages, approvalID)
 		}
 		return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
 	}

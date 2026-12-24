@@ -109,7 +109,7 @@ func coordinationEvent(outcome contracts.CoordinationEvent) contracts.Event {
 
 func coordinationRefusal(messages *clitext.Messages, lang i18n.Language, key clitext.Key, params map[string]any, err error) string {
 	if orphan, found := errors.AsType[*orphanedSessionError](err); found {
-		return messages.For(lang).Text(clitext.CoordinationOrphanNotice, map[string]any{clitext.ParamName: orphan.Session})
+		return messages.For(lang).Text(clitext.CoordinationOrphaned, map[string]any{clitext.ParamName: orphan.Session})
 	}
 	if orphan, found := errors.AsType[*orphanReportError](err); found {
 		return messages.For(lang).Text(clitext.CoordinationOrphanReportRefused, map[string]any{clitext.ParamName: orphan.Session})
@@ -243,8 +243,8 @@ func sessionSealLeaf(name func(string) contracts.Name, deps coordinationVerbDeps
 		}
 		return cli.Data(deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 			if _, err := coord.Seal(ctx, contracts.SealRequest{FromSession: from, Expected: expected}); err != nil {
-				deps.refused(from, clitext.CoordinationSealRefused, err)
-				return "", deps.messages.CausedFailure(i18n.English, err, clitext.CoordinationSealRefused, nil)
+				deps.refused(from, clitext.SealRefused, err)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.SealRefused, nil)
 			}
 			return deps.report(from, deps.text(from, clitext.CoordinationSealed, map[string]any{"Node": expected})), nil
 		}))
@@ -258,13 +258,13 @@ func sessionMergeLeaf(name func(string) contracts.Name, deps coordinationVerbDep
 		defer cancel()
 		return cli.Data(deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 			if err := deps.mergeMu.LockContext(ctx); err != nil {
-				return "", deps.messages.CausedFailure(i18n.English, err, clitext.CoordinationMergeRefused, nil)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.MergeRefused, nil)
 			}
 			lead, err := coord.Merge(ctx, contracts.MergeRequest{FromSession: from, Worker: input.Get(paramWorker)})
 			deps.mergeMu.Unlock()
 			if err != nil {
-				deps.refused(from, clitext.CoordinationMergeRefused, err)
-				return "", deps.messages.CausedFailure(i18n.English, err, clitext.CoordinationMergeRefused, nil)
+				deps.refused(from, clitext.MergeRefused, err)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.MergeRefused, nil)
 			}
 			return deps.report(from, deps.text(from, clitext.CoordinationMerged, map[string]any{"Lead": lead})), nil
 		}))
@@ -278,11 +278,11 @@ func sessionDoneLeaf(name func(string) contracts.Name, deps coordinationVerbDeps
 			summary := input.Get(paramSummary)
 			parent, err := coord.Report(ctx, contracts.ReportRequest{FromSession: from, Summary: summary})
 			if err != nil {
-				refusal := deps.refused(from, clitext.CoordinationReportRefused, err)
+				refusal := deps.refused(from, clitext.ReportRefused, err)
 				deps.publish(from, coordinationEvent(contracts.CoordinationEvent{
 					Kind: "report_failed", SourceSession: from, Summary: refusal,
 				}))
-				return "", deps.messages.CausedFailure(i18n.English, err, clitext.CoordinationReportRefused, nil)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.ReportRefused, nil)
 			}
 			delivered := deps.report(from, deps.text(from, clitext.CoordinationReportDelivered, map[string]any{"Parent": parent}))
 			deps.publish(from, coordinationEvent(contracts.CoordinationEvent{

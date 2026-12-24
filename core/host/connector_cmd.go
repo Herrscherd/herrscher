@@ -575,11 +575,11 @@ func connectorReasonKey(reason connectors.Reason) (clitext.Key, bool) {
 	case connectors.ReasonUnknownOperation:
 		return clitext.HostConnectorReasonUnknownOperation, true
 	case connectors.ReasonLocalSymlink:
-		return clitext.HostConnectorReasonLocalSymlink, true
+		return clitext.HostFaultConnectorLocalSymlink, true
 	case connectors.ReasonLocalShortName:
-		return clitext.HostConnectorReasonLocalShortName, true
+		return clitext.HostFaultConnectorLocalShortName, true
 	case connectors.ReasonLocalPathProtected:
-		return clitext.HostConnectorReasonLocalPathProtected, true
+		return clitext.HostFaultConnectorLocalProtected, true
 	case connectors.ReasonLocalPathOutside:
 		return clitext.HostConnectorReasonLocalPathOutside, true
 	}

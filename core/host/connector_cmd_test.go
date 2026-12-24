@@ -818,9 +818,9 @@ func TestTheJournalLineReadsItsReasonInTheOperatorLanguage(t *testing.T) {
 		connectors.ReasonPathControl:        clitext.HostConnectorReasonPathControl,
 		connectors.ReasonPathInvisible:      clitext.HostConnectorReasonPathInvisible,
 		connectors.ReasonUnknownOperation:   clitext.HostConnectorReasonUnknownOperation,
-		connectors.ReasonLocalSymlink:       clitext.HostConnectorReasonLocalSymlink,
-		connectors.ReasonLocalShortName:     clitext.HostConnectorReasonLocalShortName,
-		connectors.ReasonLocalPathProtected: clitext.HostConnectorReasonLocalPathProtected,
+		connectors.ReasonLocalSymlink:       clitext.HostFaultConnectorLocalSymlink,
+		connectors.ReasonLocalShortName:     clitext.HostFaultConnectorLocalShortName,
+		connectors.ReasonLocalPathProtected: clitext.HostFaultConnectorLocalProtected,
 		connectors.ReasonLocalPathOutside:   clitext.HostConnectorReasonLocalPathOutside,
 	}
 	for reason, key := range phrases {

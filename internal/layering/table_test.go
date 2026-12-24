@@ -144,7 +144,7 @@ func table() []shelf {
 			"core/sessionturns",
 		}},
 		{placement{layer: domain, context: "usage"}, []string{"core/usage"}},
-		{placement{layer: domain, context: "worktree"}, []string{"core/internal/sessiondiff", "core/internal/worktree"}},
+		{placement{layer: domain, context: "worktree"}, []string{"core/internal/sessiondiff", "core/internal/worktree", "core/internal/worktree/worktreecmd"}},
 		{placement{layer: storage}, []string{
 			"core/internal/state",
 			"core/internal/state/skilllibrary",

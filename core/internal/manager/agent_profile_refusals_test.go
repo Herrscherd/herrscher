@@ -3,7 +3,6 @@ package manager
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 	"testing"
 
@@ -190,7 +189,7 @@ func TestAgentSetAccountRefusesAnUnknownAccount(t *testing.T) {
 }
 
 func textOf(res contracts.Result) string {
-	text, err := cli.Plain(res, nil)
+	text, err := plain(res, nil)
 	if err != nil {
 		return ""
 	}
@@ -274,12 +273,10 @@ func mountedAgentRun(t *testing.T, h *Handler, verb string) func(context.Context
 		t.Fatalf("mount agent family: %v", err)
 	}
 	path := []string{agentFamily, verb}
-	commands := reg.Commands()
-	for index := range commands {
-		if slices.Equal(commands[index].Path, path) {
-			return commands[index].Run
-		}
+	if _, mounted := reg.Index().Mounted(path); !mounted {
+		t.Fatalf("agent %s is not mounted", verb)
 	}
-	t.Fatalf("agent %s is not mounted", verb)
-	return nil
+	return func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
+		return reg.Run(ctx, path, in)
+	}
 }

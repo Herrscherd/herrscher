@@ -5,13 +5,11 @@ import (
 	"errors"
 	"strings"
 	"testing"
-
-	"github.com/Herrscherd/herrscher/core/cli"
 )
 
 func TestServiceRestart(t *testing.T) {
 	h, up, _, _, _, _, _ := newTestHandlerWithUpdater(t, "")
-	out, err := cli.Plain(h.serviceRestartRun(context.Background(), args()))
+	out, err := plain(h.serviceRestartRun(context.Background(), args()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,7 +26,7 @@ func TestServiceRestart(t *testing.T) {
 
 func TestServiceUpdatePullsBuildsRestarts(t *testing.T) {
 	h, up, _, _, _, _, _ := newTestHandlerWithUpdater(t, "")
-	out, err := cli.Plain(h.serviceUpdateRun(context.Background(), args()))
+	out, err := plain(h.serviceUpdateRun(context.Background(), args()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +43,7 @@ func TestServiceUpdatePullsBuildsRestarts(t *testing.T) {
 
 func TestServiceUpdateNoPull(t *testing.T) {
 	h, up, _, _, _, _, _ := newTestHandlerWithUpdater(t, "")
-	if _, err := h.serviceUpdateRun(context.Background(), args("no-pull", "true")); err != nil {
+	if _, err := h.serviceUpdateRun(context.Background(), args(ServiceParamNoPull, "true")); err != nil {
 		t.Fatal(err)
 	}
 	if len(up.builds) != 1 || up.builds[0] != false {

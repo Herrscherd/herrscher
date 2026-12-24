@@ -22,7 +22,7 @@ func TestTheRouteOfEachVerbComesFromItsLeaf(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := commandRouteOf(reg.Index(), tc.path, false); got.daemon != tc.daemon {
+			if got := mountedRoute(t, reg, tc.path); got.daemon != tc.daemon {
 				t.Fatalf("route = %+v, want daemon %v", got, tc.daemon)
 			}
 		})

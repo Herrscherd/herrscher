@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -46,7 +48,9 @@ func TestASessionStartedByAnUnlinkedDeviceBelongsToTheLocalPersonAndAnotherPerso
 	if owner != state.LocalPersonID {
 		t.Fatalf("alpha belongs to %q, want local", owner)
 	}
-	ok, why := authz.Decide(authz.Request{Principal: authz.Principal{ID: "chat:1"}, Path: []string{"session", "close"}, Person: "sam", Subject: authz.Subject{Person: owner}}, authz.Human(authz.RoleOwner))
+	req := authz.RequestOf(sessionVerb(t, h, "close"))
+	req.Principal, req.Person, req.Subject = authz.Principal{ID: "chat:1"}, "sam", authz.Subject{Person: owner}
+	ok, why := authz.Decide(req, authz.Human(authz.RoleOwner))
 	if ok || why.Kind != authz.RefusalOtherPerson {
 		t.Fatalf("sam closes the device's session: Decide = %v, %+v; want refused as another person", ok, why)
 	}
@@ -95,4 +99,22 @@ func TestASessionStartedByALinkedIdentityIsNotAGuest(t *testing.T) {
 			t.Fatalf("a session opened by %q must not be a guest", principal)
 		}
 	}
+}
+
+func sessionVerb(t *testing.T, h *Handler, verb string) authz.Verb {
+	t.Helper()
+	leaves, err := h.SessionLifecycleCommands()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const session = "session"
+	family, err := contracts.ParseName(session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := reg.Mount(contracts.Native(), contracts.Family(family, contracts.RoleOperator, leaves...)); err != nil {
+		t.Fatal(err)
+	}
+	return reg.Index().Verb([]string{session, verb})
 }

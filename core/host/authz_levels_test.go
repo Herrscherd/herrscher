@@ -41,7 +41,7 @@ func requireDeclaredLevel(t *testing.T, reg *cli.Registry, argv []string, level 
 	if !resolved {
 		t.Fatalf("%v resolves to no verb", argv)
 	}
-	declared := reg.AccessOf(path)
+	declared := mountedAccess(reg, path...)
 	if declared == nil || declared.Resource != nsSession || declared.Level != level {
 		t.Fatalf("declared %+v for %v, want session at level %s", declared, path, level)
 	}
@@ -80,14 +80,14 @@ func TestTheDeclaredLevelOfEachHostTypeIsReachedAndTheSuperiorIsRefused(t *testi
 		{"identité pr comment-line", []string{"session", "pr", "comment-line"}, contracts.LevelSend, []authz.Holder{authz.Human(authz.RoleMember), authz.Agent()}},
 	}
 	for _, tc := range types {
-		declared := reg.AccessOf(tc.path)
+		facts, _ := reg.Index().Mounted(tc.path)
+		declared := accessOf(facts)
 		if declared == nil || declared.Resource != "session" || declared.Level != tc.level {
 			t.Fatalf("%s: declared %+v, want session at level %s", tc.name, declared, tc.level)
 		}
 		for _, role := range tc.roles {
 			req := authz.RequestOf(reg.Index().Verb(tc.path))
 			req.Principal = authz.Principal{ID: "chat:1"}
-			req.Access = declared
 			if ok, why := authz.Decide(req, role); !ok {
 				t.Fatalf("%s: %s refused the declared level %s: %+v", tc.name, role, tc.level, why)
 			}
@@ -103,31 +103,13 @@ func TestAHostTypeRefusesTheLevelAboveItsDeclarationToTheRolesThatHoldIt(t *test
 		"session issue comment": {"session", "issue", "comment"},
 	}
 	for name, path := range types {
-		declared := reg.AccessOf(path)
-		if declared == nil {
-			t.Fatalf("%s declares no access", name)
-		}
-		superior := &contracts.Access{Resource: declared.Resource, Level: contracts.LevelAdmin}
 		for _, role := range []authz.Holder{authz.Human(authz.RoleMember), authz.Agent()} {
 			req := authz.RequestOf(reg.Index().Verb(path))
 			req.Principal = authz.Principal{ID: "chat:1"}
-			req.Access = superior
 			req.Rule.Level = contracts.LevelAdmin
 			if ok, why := authz.Decide(req, role); ok || why.Kind != authz.RefusalNoLevel {
 				t.Fatalf("%s: %s ran at administer: ok=%v %+v", name, role, ok, why)
 			}
 		}
-	}
-}
-
-func TestADeclaredResourceOpensNoOtherVerb(t *testing.T) {
-	reg := operatorRegistryForTest(t)
-	declared := reg.AccessOf([]string{"session", "create"})
-	if declared == nil {
-		t.Fatal("session create declares no access")
-	}
-	ok, why := authz.Decide(authz.Request{Principal: authz.Principal{ID: "chat:1"}, Path: []string{"session", "send"}, Access: declared}, authz.Human(authz.RoleViewer))
-	if ok || why.Kind != authz.RefusalNeedsRole {
-		t.Fatalf("a viewer sent into a session on the access of session create: ok=%v %+v", ok, why)
 	}
 }

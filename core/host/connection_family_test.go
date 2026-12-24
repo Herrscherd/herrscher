@@ -84,7 +84,7 @@ func TestTheAgentBlockPromisesConnectionRequestAndNothingElseOfTheFamily(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	pair := CapabilityEnvPair(specs, func(path []string) authz.Verb { return reg.Index().Verb(path) }, nil)
+	pair := CapabilityEnvPair(specs, reg.Index().Verb)
 	if !strings.Contains(pair, "connection: request") {
 		t.Fatalf("the agent block does not promise connection request: %s", pair)
 	}
@@ -163,12 +163,4 @@ func paramNames(params []contracts.Param) []string {
 		names = append(names, param.Name)
 	}
 	return names
-}
-
-func TestNoConnectionVerbIsListedInAnAuthzList(t *testing.T) {
-	for _, path := range authz.LegacyPaths() {
-		if len(path) > 0 && path[0] == nsConnection {
-			t.Errorf("the authz list still names %q: its facts come from the tree", strings.Join(path, " "))
-		}
-	}
 }

@@ -120,7 +120,7 @@ func runServiceUpdate(ctx context.Context, messages *clitext.Messages, cfg servi
 		fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServiceUpdateRebuilding, clitext.Params{clitext.ParamInstalled: installed, clitext.ParamRan: cfg.BinPath}))
 		cfg.BinPath = installed
 	}
-	if err := service.Update(ctx, messages, cfg, source, !input.Bool("no-pull")); err != nil {
+	if err := service.Update(ctx, messages, cfg, source, !input.Bool(host.ServiceParamNoPull)); err != nil {
 		return err
 	}
 	v := service.SourceVersion(ctx, source)

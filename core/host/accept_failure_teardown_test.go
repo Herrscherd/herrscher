@@ -25,7 +25,7 @@ func TestGoDeadWaitsForAnAcceptFailureStillRetiring(t *testing.T) {
 	t.Cleanup(cancel)
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
 	warnings := &lockedBuffer{}
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites, withWarnings(warnings))
+	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(warnings))
 	h.runtime = layout
 	h.teardownGrace = time.Minute
 	h.listen = brokenFirstListen()

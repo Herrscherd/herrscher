@@ -45,7 +45,7 @@ func ownedGateway(kind, owner string, failures int) contracts.Plugin {
 			if err != nil {
 				return contracts.GatewaySet{}, err
 			}
-			verb := contracts.Leaf(keyed, contracts.EffectRead, keyedRun).Help(string(clitext.CmdHelpHealthDeep)).Access(contracts.ResourceConnection).Param(owner, "", true)
+			verb := contracts.Leaf(keyed, contracts.EffectRead, keyedRun).Help(string(clitext.CmdParamHealthDeep)).Access(contracts.ResourceConnection).Param(owner, "", true)
 			return contracts.GatewaySet{Gateway: declaredVerbsGateway{kind: kind, cmds: []contracts.Command{verb}}}, nil
 		},
 	}

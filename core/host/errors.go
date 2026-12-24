@@ -196,7 +196,6 @@ func (e *unknownModeError) Error() string {
 var (
 	errScopedAnswerRole = localized.NewSentinel(clitext.FaultScopedAnswerRole, "a standing answer, with --always or --session, needs the owner or the operator role")
 	errHumanAnswerRole  = localized.NewSentinel(clitext.FaultHumanAnswerRole, "a request about herrscher's devices or roles is answered by the owner only")
-	errVerbUndeclared   = localized.NewSentinel(clitext.FaultVerbUndeclared, "this verb declares no resource or level, so only the owner runs it: a plugin verb needs its resource and level declared in herrscher-contracts before a role other than owner can run it")
 	errRoleNeedsLocal   = localized.NewSentinel(clitext.FaultRoleNeedsLocal, "the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`")
 )
 
@@ -333,23 +332,6 @@ func (e *pluginKindClaimedError) Error() string {
 
 func (e *pluginKindClaimedError) render(messages *hostMessages, lang i18n.Language) string {
 	return messages.text(lang, msgPluginKindClaimedByConnector, map[string]any{nameParam: e.Kind})
-}
-
-type pluginPathOverlapError struct {
-	messages *hostMessages
-	Path     string
-	Existing string
-}
-
-func (e *pluginPathOverlapError) Error() string {
-	if e == nil {
-		return nilErrorText
-	}
-	return e.render(e.messages, i18n.English)
-}
-
-func (e *pluginPathOverlapError) render(messages *hostMessages, lang i18n.Language) string {
-	return messages.text(lang, msgPluginPathOverlap, map[string]any{pathParam: e.Path, "Existing": e.Existing})
 }
 
 type pluginMemoryFamilyError struct {

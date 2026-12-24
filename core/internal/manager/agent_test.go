@@ -11,8 +11,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -79,7 +77,7 @@ func TestAgentShowJSON(t *testing.T) {
 func TestAgentCreateAndList(t *testing.T) {
 	h, _, _, _, _, _ := newTestHandler(t, "")
 
-	out, err := cli.Plain(h.agentListRun(context.Background(), args()))
+	out, err := plain(h.agentListRun(context.Background(), args()))
 	if err != nil || !strings.Contains(out, "No agents") {
 		t.Fatalf("empty list: out=%q err=%v", out, err)
 	}
@@ -91,7 +89,7 @@ func TestAgentCreateAndList(t *testing.T) {
 		t.Fatalf("agent should exist under slug roblox-dev")
 	}
 
-	out, err = cli.Plain(h.agentListRun(context.Background(), args()))
+	out, err = plain(h.agentListRun(context.Background(), args()))
 	if err != nil || !strings.Contains(out, "roblox-dev") {
 		t.Fatalf("list should mention agent: out=%q err=%v", out, err)
 	}

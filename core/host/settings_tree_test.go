@@ -74,7 +74,7 @@ func wantSettingsDecision(ctx context.Context, t *testing.T, h *hub, args []stri
 func TestTheSettingsLeavesRunWhereTheyAreCalledAndOnlySetWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, args := range [][]string{settingsDescribe(), settingsGet(), settingsSet()} {
-		routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2]))
+		routing := mountedRoute(t, reg, args[:2])
 		if routing.writes != (args[1] == verbSettingsSet) || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked run where it is called, writing only for set", args[:2], routing)
 		}

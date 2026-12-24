@@ -31,10 +31,13 @@ func (h *Handler) ServiceFamily() (contracts.FamilyNode, error) {
 	return node, nil
 }
 
+// ServiceParamNoPull is the flag of service update that builds the sources as they are.
+const ServiceParamNoPull = "no-pull"
+
 // ServiceUpdateLeaf declares service update, the one declaration of its flags for the daemon and for the local CLI.
 func ServiceUpdateLeaf(run func(context.Context, contracts.Input) (contracts.Result, error), failures *[]error) contracts.LeafNode {
 	return contracts.Leaf(cli.TreeName("update", failures), contracts.EffectAdmin, run).Restarts(true).Bound(ServiceBuildTimeout).
-		Param("no-pull", clitext.CmdParamServiceUpdateNoPull, false)
+		Param(ServiceParamNoPull, clitext.CmdParamServiceUpdateNoPull, false)
 }
 
 func (h *Handler) serviceRestartRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -51,7 +54,7 @@ func (h *Handler) serviceUpdateRun(ctx context.Context, input contracts.Input) (
 	if h.up == nil {
 		return contracts.Result{}, ErrServiceControlUnavailable
 	}
-	pull := !input.Bool("no-pull")
+	pull := !input.Bool(ServiceParamNoPull)
 	version, err := h.up.Build(ctx, pull)
 	if err != nil {
 		return contracts.Result{}, h.causedBy(clitext.HostServiceUpdateFailed, clitext.Params{}, err)

@@ -72,8 +72,8 @@ func TestOnlyTheOwnerApprovesADeviceAndTheOperatorIsToldTheOwnerRole(t *testing.
 func TestEveryDeviceLeafRunsWhereItIsCalledAndOnlyItsChangesAreWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, leaf := range deviceLeaves() {
-		want := commandRoute{daemon: contracts.DaemonNone, writes: leaf.writes}
-		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, leaf.path)); routing != want {
+		want := leafRoute{daemon: contracts.DaemonNone, writes: leaf.writes}
+		if routing := mountedRoute(t, reg, leaf.path); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", leaf.path, routing, want)
 		}
 	}

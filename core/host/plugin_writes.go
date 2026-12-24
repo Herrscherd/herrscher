@@ -58,26 +58,8 @@ func (s pluginWritesSetting) healthFacts(facts health.SelfTools) health.SelfTool
 	return facts
 }
 
-type askPluginWrites func(path []string) bool
-
-func asksPluginWrites(policy pluginWrites, contributed func(family string) bool, readOnly func(path []string) bool) askPluginWrites {
-	return func(path []string) bool {
-		return policy == pluginWritesAsk && len(path) > 0 && contributed(path[0]) && !readOnly(path)
-	}
-}
-
-func pluginWriteRule() authz.Rule {
-	return authz.Rule{Mounted: true, Role: contracts.RoleOperator, Sessions: contracts.SessionAsks, Stewards: contracts.SessionAsks, Level: contracts.LevelWrite}
-}
-
-func withPluginWrites(verb authz.Verb, asks askPluginWrites) authz.Verb {
-	if !asks(verb.Path) {
-		return verb
-	}
-	switch {
-	case !verb.Rule.Mounted:
-		verb.Rule = pluginWriteRule()
-	case verb.Contributed:
+func withPluginWrites(verb authz.Verb, policy pluginWrites) authz.Verb {
+	if policy == pluginWritesAsk && verb.Contributed && authz.Writes(authz.RequestOf(verb)) {
 		verb.Rule = askingRule(verb.Rule)
 	}
 	return verb

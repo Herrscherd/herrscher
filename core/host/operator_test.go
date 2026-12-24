@@ -88,13 +88,18 @@ func TestAHostVerbIsDecidedByTheRunningDaemon(t *testing.T) {
 func TestWithNoDaemonListeningTheCommandStillRuns(t *testing.T) {
 	var ran []string
 	reg := operatorReg(t, &ran)
+	var forwards int
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
+		forwards++
 		return "", false, nil
 	}, false)
 
 	out, err := dispatchText(context.Background(), reg, []string{"session", "close", "--name", "main"})
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
+	}
+	if forwards != 1 {
+		t.Fatalf("forwards = %d, want the daemon asked once before the fallback", forwards)
 	}
 	if out != "local close" || len(ran) != 1 {
 		t.Fatalf("out = %q ran = %v, want the local fallback", out, ran)
@@ -120,12 +125,21 @@ func TestApproveAskWithNoDaemonFailsFastInsteadOfWaiting(t *testing.T) {
 func TestOtherApproveVerbsStillFallBackLocallyWithoutADaemon(t *testing.T) {
 	var ran []string
 	reg := operatorReg(t, &ran)
+	var forwards int
 	forwardDaemonOwnedCommands(reg, testRuntime(t), "inst", func(context.Context, string, []string) (string, bool, error) {
+		forwards++
 		return "", false, nil
 	}, false)
 
-	if out, err := dispatchText(context.Background(), reg, []string{"approve", "list"}); err != nil || out != "local approve list" {
-		t.Fatalf("out = %q err = %v, want the other approve verbs to still fall back", out, err)
+	out, err := dispatchText(context.Background(), reg, []string{"approve", "list"})
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if forwards != 1 {
+		t.Fatalf("forwards = %d, want the daemon asked once before the fallback", forwards)
+	}
+	if out != "local approve list" {
+		t.Fatalf("out = %q, want the other approve verbs to still fall back", out)
 	}
 }
 

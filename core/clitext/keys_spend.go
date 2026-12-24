@@ -2,9 +2,9 @@ package clitext
 
 // Keys of the usage command: the limits of the accounts, the spend and the tokens of a period.
 const (
-	CmdHelpUsageRange           = "cli.help.cmd.usage.range"
-	CmdHelpUsageAccount         = "cli.help.cmd.usage.account"
-	CmdHelpUsageVendor          = "cli.help.cmd.usage.vendor"
+	CmdParamUsageRange          = "cli.help.param.usage.range"
+	CmdParamUsageAccount        = "cli.help.param.usage.account"
+	CmdParamUsageVendor         = "cli.help.param.usage.vendor"
 	SpendRangeUnknown           = "cli.spend.range_unknown"
 	SpendModeUnknown            = "cli.spend.mode_unknown"
 	SpendAccountInvalid         = "cli.spend.account_invalid"
@@ -139,9 +139,9 @@ const (
 
 func spendKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdHelpUsageRange:           nil,
-		CmdHelpUsageAccount:         nil,
-		CmdHelpUsageVendor:          nil,
+		CmdParamUsageRange:          nil,
+		CmdParamUsageAccount:        nil,
+		CmdParamUsageVendor:         nil,
 		SpendRangeUnknown:           {ParamName},
 		SpendModeUnknown:            {ParamName, ParamViews},
 		SpendAccountInvalid:         {ParamName},

@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
@@ -28,7 +27,7 @@ func TestSessionListUsesGatewayChannelRef(t *testing.T) {
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), contracts.Input{}))
+	out, err := plain(h.sessionListRun(context.Background(), contracts.Input{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,13 +256,13 @@ func TestSessionWhoJSON(t *testing.T) {
 
 func TestSessionListEmptyAndPopulated(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "")
-	if out, err := cli.Plain(h.sessionListRun(context.Background(), args())); err != nil || !strings.Contains(out, "No active sessions") {
+	if out, err := plain(h.sessionListRun(context.Background(), args())); err != nil || !strings.Contains(out, "No active sessions") {
 		t.Fatalf("empty list: out=%q err=%v", out, err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), args()))
+	out, err := plain(h.sessionListRun(context.Background(), args()))
 	if err != nil || !strings.Contains(out, "demo") {
 		t.Fatalf("populated list should mention demo: out=%q err=%v", out, err)
 	}
@@ -277,7 +276,7 @@ func TestSessionListNeutralForTerminalHome(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "terminal/alpha-1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(h.sessionListRun(context.Background(), args()))
+	out, err := plain(h.sessionListRun(context.Background(), args()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +301,7 @@ func TestSessionWhoListsParticipants(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := cli.Plain(h.sessionWhoRun(context.Background(), args("name", "demo")))
+	out, err := plain(h.sessionWhoRun(context.Background(), args("name", "demo")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +315,7 @@ func TestSessionWhoEmpty(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	out, err := cli.Plain(h.sessionWhoRun(context.Background(), args("name", "demo")))
+	out, err := plain(h.sessionWhoRun(context.Background(), args("name", "demo")))
 	if err != nil {
 		t.Fatal(err)
 	}

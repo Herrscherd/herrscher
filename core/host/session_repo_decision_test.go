@@ -22,7 +22,6 @@ func TestSessionRepoReadVerbsDecideByRole(t *testing.T) {
 			principal := authz.Principal{ID: "chat:1"}
 			req := authz.RequestOf(verb)
 			req.Principal = principal
-			req.Access = reg.AccessOf(tt.words)
 			if ok, why := authz.Decide(req, authz.Human(authz.RoleViewer)); ok != tt.viewer {
 				t.Fatalf("viewer = %v, want %v: %+v", ok, tt.viewer, why)
 			}
@@ -50,7 +49,6 @@ func TestSessionRepoWritesRefuseAnotherSessionForStewards(t *testing.T) {
 			req := authz.RequestOf(reg.Index().Verb(words))
 			req.Principal = authz.SessionPrincipal("lead")
 			req.Subject = authz.Subject{Session: "other"}
-			req.Access = reg.AccessOf(words)
 			ok, why := authz.Decide(req, authz.Steward())
 			if ok || why.Kind != authz.RefusalOtherSession {
 				t.Fatalf("steward on another session: ok=%v refusal=%+v, want other-session", ok, why)
@@ -73,7 +71,6 @@ func TestSessionRepoWritesEscalateAgentOwnSession(t *testing.T) {
 			req := authz.RequestOf(reg.Index().Verb(words))
 			req.Principal = authz.SessionPrincipal("lead")
 			req.Subject = authz.Subject{Session: "lead", InSubtree: true}
-			req.Access = reg.AccessOf(words)
 			if ok, why := authz.Decide(req, authz.Agent()); ok {
 				t.Fatalf("agent on its own session ran a write without the operator: %+v", why)
 			}

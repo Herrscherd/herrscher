@@ -68,7 +68,7 @@ func fixedClock() func() time.Time {
 }
 
 func runHandoff(ctx context.Context, deps handoffDeps, args map[string]string) (string, error) {
-	return cli.Plain(sessionLeafFor(verbHandoff, sessionHandoffLeaf(testSessionLeafNames(), deps)).Run(ctx, contracts.Input{Args: args}))
+	return plain(sessionLeafFor(verbHandoff, sessionHandoffLeaf(testSessionLeafNames(), deps)).Run(ctx, contracts.Input{Args: args}))
 }
 
 func TestHandoffSendsTheBriefAsTheFirstMessageOfTheNewSession(t *testing.T) {
@@ -433,7 +433,7 @@ func TestAgentReceivesTheHandoffCapability(t *testing.T) {
 		{Path: []string{"session", "handoff"}},
 		{Path: []string{"session", "close"}},
 	}
-	specs := agentVerbs(sessionSpecs, mountedSessionVerbOf(t, specVerbs(sessionSpecs, nil), verbHandoff), nil)
+	specs := callableSpecs(sessionSpecs, operatorRegistryForTest(t).Index().Verb)
 	summary := CapabilitySummary(specs)
 	if !strings.Contains(summary, "session: handoff") {
 		t.Fatalf("the agent must see session handoff in its native capabilities, got %q", summary)
@@ -661,7 +661,7 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	leaf := sessionHandoffCmd(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(contracts.Input) error { return nil })
 	cmd := sessionLeafFor(verbHandoff, leaf)
 	args := map[string]string{paramName: "alpha", paramTo: "beta", "vendor": backendfixture.Kind}
-	if _, err := cli.Plain(cmd.Run(WithLocalOperator(context.Background()), contracts.Input{Args: args})); err != nil {
+	if _, err := plain(cmd.Run(WithLocalOperator(context.Background()), contracts.Input{Args: args})); err != nil {
 		t.Fatal(err)
 	}
 	if got := sessionConnectionOf(t, store, "beta"); got != "banyan:work" {

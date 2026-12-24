@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/sessionturns"
@@ -99,7 +98,7 @@ func TestSessionHistoryTextInTheCallerLanguage(t *testing.T) {
 	seedTranscript(t, dir, historyFixture())
 	h := &Handler{messages: clitext.NewMessages(), partDir: dir, lang: i18n.English}
 	ctx := clitext.WithCallerLanguage(context.Background(), i18n.French.String())
-	out, err := cli.Plain(h.sessionHistoryRun(ctx, contracts.Input{Args: map[string]string{"name": "alpha"}}))
+	out, err := plain(h.sessionHistoryRun(ctx, contracts.Input{Args: map[string]string{"name": "alpha"}}))
 	if err != nil {
 		t.Fatalf("session history: %v", err)
 	}
@@ -133,7 +132,7 @@ func TestSessionHistoryOfAKnownSessionWithoutTranscript(t *testing.T) {
 	if turns := historyJSON(t, h, map[string]string{"name": "quiet"}); len(turns) != 0 {
 		t.Fatalf("a session without turns = %+v, want an empty array", turns)
 	}
-	out, err := cli.Plain(h.sessionHistoryRun(context.Background(), contracts.Input{Args: map[string]string{"name": "quiet"}}))
+	out, err := plain(h.sessionHistoryRun(context.Background(), contracts.Input{Args: map[string]string{"name": "quiet"}}))
 	if err != nil || out != "No turn recorded yet." {
 		t.Fatalf("empty history = %q, %v", out, err)
 	}

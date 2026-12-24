@@ -48,8 +48,8 @@ func TestAnOperatorRunsEveryHostLeafWhileAMemberAndAViewerOnlyListTheHosts(t *te
 func TestEveryHostLeafRunsInTheDaemonWhenItListensAndOnlyItsChangesAreWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, args := range append(hostOperatorLeaves(), hostListArgs()) {
-		want := commandRoute{daemon: contracts.DaemonIfRunning, writes: slices.Contains(hostChanges(), args[1])}
-		if routing := mountedRouteOf(reg, mountedLeaf(t, reg, args[:2])); routing != want {
+		want := leafRoute{daemon: contracts.DaemonIfRunning, writes: slices.Contains(hostChanges(), args[1])}
+		if routing := mountedRoute(t, reg, args[:2]); routing != want {
 			t.Fatalf("%v routed as %+v, want %+v", args[:2], routing, want)
 		}
 	}

@@ -43,7 +43,7 @@ func (f orgFamily) node() (contracts.FamilyNode, error) {
 		contracts.Leaf(name(verbOrgRemove), contracts.EffectWrite, f.removeRun).Access(orgResource),
 		contracts.Leaf(name(verbOrgUsage), contracts.EffectRead, f.usageRun).Role(contracts.RoleViewer).
 			Param(orgMemberParam, clitext.CmdParamOrgMember, false).
-			Param(UsageParamRange, clitext.CmdHelpUsageRange, false),
+			Param(UsageParamRange, clitext.CmdParamUsageRange, false),
 	).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)

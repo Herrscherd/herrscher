@@ -86,11 +86,13 @@ func TestVaultSetRefusesABlankStdin(t *testing.T) {
 }
 
 func TestVaultSetDeclaresNoValueParameter(t *testing.T) {
-	for _, cmd := range vaultRegistry(t, "").Commands() {
-		if key := cmd.Path; len(key) != 2 || key[1] != "set" {
+	leaves := vaultRegistry(t, "").Index().Leaves()
+	for index := range leaves {
+		leaf := &leaves[index]
+		if key := leaf.Path; len(key) != 2 || key[1] != "set" {
 			continue
 		}
-		for _, param := range cmd.Params {
+		for _, param := range leaf.Params {
 			if param.Name == "value" {
 				t.Fatal("vault set takes the secret as a parameter, so it would travel on the command line")
 			}

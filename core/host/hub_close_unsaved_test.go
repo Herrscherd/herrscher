@@ -24,14 +24,14 @@ func closeTestRegistry(t *testing.T, closeFn func(name string) error) *cli.Regis
 	closeLeaf := contracts.Leaf(mustName(t, "close"), contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		name, _ := in.Lookup(paramName)
 		return contracts.Result{}, manager.GuardClose(ctx, name, func() error { return closeFn(name) })
-	}).Param(paramName, clitext.CmdParamSessionName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Help(clitext.CmdHelpHealthDeep)
+	}).Param(paramName, clitext.CmdParamSessionName, true).Param("force", clitext.CmdParamSessionCloseForce, false).Help(clitext.CmdParamHealthDeep)
 	mountTestFamily(t, reg, nsSession, closeLeaf)
 	return reg
 }
 
 func closeTestHub(t *testing.T, st *state.State, closeFn func(name string) error, starts *[]string) *hub {
 	t.Helper()
-	h := newHub(st, nil, nil, t.TempDir(), closeTestRegistry(t, closeFn), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), noPluginWrites)
+	h := newHub(st, nil, nil, t.TempDir(), closeTestRegistry(t, closeFn), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(sess state.Session, _ time.Duration) error {
 		*starts = append(*starts, sess.Name)

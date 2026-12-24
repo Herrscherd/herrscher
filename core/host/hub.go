@@ -46,7 +46,7 @@ type hub struct {
 	sup         *supervisor.Supervisor
 	gws         []Deps
 	connectors  *connectorHost
-	asks        askPluginWrites
+	writes      pluginWrites
 	partDir     string
 	reg         *cli.Registry
 	metrics     *metrics.Registry
@@ -67,8 +67,6 @@ type hub struct {
 	gate budgetGate
 
 	voices *agent.Directory
-
-	contributedKinds map[string]bool
 
 	instanceID string
 	runtime    runtimedir.Layout
@@ -141,8 +139,8 @@ func (h *hub) bindSessionState() {
 	}
 }
 
-func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, asks askPluginWrites, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), asks: asks}
+func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, writes pluginWrites, opts ...hubOption) *hub {
+	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
@@ -289,10 +287,6 @@ func (h *hub) dispatchAuthorized(ctx context.Context, args []string) (contracts.
 	ctx = withForker(ctx, h.forkSession)
 	ctx = manager.WithCloseGuard(withRestarter(ctx, h), h)
 
-	if h.isContributedCommand(args) {
-		return h.reg.Dispatch(ctx, args)
-	}
-
 	if !h.reconciles(args) {
 		return h.dispatchBounded(ctx, args)
 	}
@@ -342,10 +336,6 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 			return err
 		},
 	}
-}
-
-func (h *hub) isContributedCommand(args []string) bool {
-	return len(args) > 0 && h.contributedKinds[args[0]]
 }
 
 func (h *hub) Create(ctx context.Context, spec contracts.CreateSession) (contracts.Result, error) {

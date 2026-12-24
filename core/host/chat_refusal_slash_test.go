@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -18,13 +17,10 @@ import (
 
 func managerChatHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
 	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil)
-	if err := registerVerbs(reg, handlerSessionCmds(t, handler)...); err != nil {
-		t.Fatal(err)
-	}
+	reg := handlerSessionRegistry(t, handler)
 	mountSessionSettingsForTest(t, reg, st, handler)
-	return testHub(t, &hub{asks: noPluginWrites, messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func unroledGateway(t *testing.T, st *state.State) {

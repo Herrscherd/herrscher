@@ -341,8 +341,8 @@ func TestSessionStartWarningFollowsTheSessionLanguage(t *testing.T) {
 	h.language = live.Get
 	h.reconcile(context.Background())
 	params := map[string]any{clitext.ParamName: "revue"}
-	want := clitext.NewMessages().For(i18n.English).Text(clitext.WarnSessionStart, params)
-	french := clitext.NewMessages().For(i18n.French).Text(clitext.WarnSessionStart, params)
+	want := clitext.NewMessages().CausedText(i18n.English, errNoRuntimeLayout, clitext.WarnSessionStart, params)
+	french := clitext.NewMessages().CausedText(i18n.French, errNoRuntimeLayout, clitext.WarnSessionStart, params)
 	if want == french {
 		t.Fatal("the french and english session_start warnings are identical, the test proves nothing")
 	}

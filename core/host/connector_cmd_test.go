@@ -821,7 +821,7 @@ func TestTheJournalLineReadsItsReasonInTheOperatorLanguage(t *testing.T) {
 		connectors.ReasonLocalSymlink:       clitext.HostFaultConnectorLocalSymlink,
 		connectors.ReasonLocalShortName:     clitext.HostFaultConnectorLocalShortName,
 		connectors.ReasonLocalPathProtected: clitext.HostFaultConnectorLocalProtected,
-		connectors.ReasonLocalPathOutside:   clitext.HostConnectorReasonLocalPathOutside,
+		connectors.ReasonLocalPathOutside:   clitext.HostFaultConnectorLocalOutside,
 	}
 	for reason, key := range phrases {
 		t.Run(string(reason), func(t *testing.T) {

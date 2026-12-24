@@ -9529,11 +9529,6 @@
     "other": "the connector does not declare this operation"
   },
   {
-    "id": "cli.host.connector.reason.local_path_outside",
-    "description": "Journal reason: the local path leaves the session worktree or is not absolute for the operator",
-    "other": "the path leaves the worktree of the session, or the operator gave a path that is not absolute"
-  },
-  {
     "id": "cli.host.connector.outcome.done",
     "description": "Journal outcome of an operation that ran",
     "other": "done"
@@ -9885,7 +9880,7 @@
   {
     "id": "cli.host.fault.connector_local_outside",
     "description": "Refusal of a connector",
-    "other": "a session names a file inside its worktree, the operator an absolute path"
+    "other": "the path leaves the worktree of the session, or the operator gave a path that is not absolute"
   },
   {
     "id": "cli.host.fault.connector_no_directory",

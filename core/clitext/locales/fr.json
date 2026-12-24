@@ -9514,11 +9514,6 @@
     "other": "le connecteur ne déclare pas cette opération"
   },
   {
-    "id": "cli.host.connector.reason.local_path_outside",
-    "description": "Raison du journal : le chemin local sort du worktree de la session ou n'est pas absolu pour l'opérateur",
-    "other": "le chemin sort du worktree de la session, ou l'opérateur a donné un chemin qui n'est pas absolu"
-  },
-  {
     "id": "cli.host.connector.outcome.done",
     "description": "Résultat du journal d'une opération qui a tourné",
     "other": "fait"
@@ -9870,7 +9865,7 @@
   {
     "id": "cli.host.fault.connector_local_outside",
     "description": "Refusal of a connector",
-    "other": "une session nomme un fichier de son worktree, l'opérateur un chemin absolu"
+    "other": "le chemin sort du worktree de la session, ou l'opérateur a donné un chemin qui n'est pas absolu"
   },
   {
     "id": "cli.host.fault.connector_no_directory",

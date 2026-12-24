@@ -32,7 +32,7 @@ var (
 	// ErrNoWorktree reports a session that has no worktree to read from or write to.
 	ErrNoWorktree = localized.NewSentinel(clitext.HostFaultConnectorNoWorktree, "the session has no worktree to hold the file")
 	// ErrLocalPathOutside reports a session path that leaves its worktree, or an operator path that is not absolute.
-	ErrLocalPathOutside = localized.NewSentinel(clitext.HostFaultConnectorLocalOutside, "a session names a file inside its worktree, the operator an absolute path")
+	ErrLocalPathOutside = localized.NewSentinel(clitext.HostFaultConnectorLocalOutside, "the path leaves the worktree of the session, or the operator gave a path that is not absolute")
 	// ErrNoIncarnation reports a session the daemon holds no identity for, which never reaches an instance since its journal could be read by a later session of the same name.
 	ErrNoIncarnation = localized.NewSentinel(clitext.HostFaultNoIncarnation, "this session has no persisted identity in the daemon's state, so it reaches no connector")
 	// ErrNoDirectory reports a prune of the sessions gone from a service that does not know the daemon's sessions.

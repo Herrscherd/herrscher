@@ -581,7 +581,7 @@ func connectorReasonKey(reason connectors.Reason) (clitext.Key, bool) {
 	case connectors.ReasonLocalPathProtected:
 		return clitext.HostFaultConnectorLocalProtected, true
 	case connectors.ReasonLocalPathOutside:
-		return clitext.HostConnectorReasonLocalPathOutside, true
+		return clitext.HostFaultConnectorLocalOutside, true
 	}
 	return "", false
 }

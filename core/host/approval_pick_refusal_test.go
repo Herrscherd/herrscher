@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 )
 
 func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
@@ -65,7 +66,7 @@ func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 }
 
 func TestRequestNotWaitingIsLocalizedAtTheSource(t *testing.T) {
-	err := requestNotWaitingRefusal(clitext.NewMessages(), "abc")
+	err := approvecmd.NotWaiting(clitext.NewMessages(), "abc")
 	french := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
 	if !strings.Contains(french, "aucune demande « abc » n'attend de réponse") {
 		t.Fatalf("French text = %q, want the French catalogue wording", french)

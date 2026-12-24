@@ -272,3 +272,8 @@ func (d *Desk) Waiting() []Waiting {
 	}
 	return all
 }
+
+// RiskOf returns the risk the call that waits was rated at, and false when it was not rated.
+func (d *Desk) RiskOf(waiting Waiting) (approval.Risk, bool) {
+	return d.needs.Sessions.Risk(waiting.Session, waiting.Request)
+}

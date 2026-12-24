@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -46,13 +45,10 @@ func TestApproveQuietJSONAnswersTheSettingsInForce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve quiet --json: %v", err)
 	}
-	var got notificationsJSON
-	if err := json.Unmarshal([]byte(out), &got); err != nil {
-		t.Fatalf("approve quiet --json is not JSON: %q: %v", out, err)
-	}
-	want := notificationsJSON{QuietFrom: "22:00", QuietTo: "07:00", ApprovalRemind: "1m30s", RemindMin: "10s", RemindMax: "13m30s"}
-	if got.QuietFrom != want.QuietFrom || got.QuietTo != want.QuietTo || got.ApprovalRemind != want.ApprovalRemind || got.RemindMin != want.RemindMin || got.RemindMax != want.RemindMax {
-		t.Fatalf("answered %+v, want %+v", got, want)
+	for _, want := range []string{`"quiet_from":"22:00"`, `"quiet_to":"07:00"`, `"approval_remind":"1m30s"`, `"approval_remind_min":"10s"`, `"approval_remind_max":"13m30s"`} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("answered %q, want it to carry %s", out, want)
+		}
 	}
 }
 

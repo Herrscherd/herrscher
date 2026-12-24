@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -88,7 +89,7 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 		return admission{}, nil
 	}
 	if namesNoRule(path, input) {
-		return admission{}, errApproveRuleUsesRules
+		return admission{}, approvecmd.ErrNoRuleNamed
 	}
 	if guardErr := h.guardSession(ctx, principal, path, input, args); guardErr != nil {
 		return admission{}, guardErr
@@ -231,22 +232,11 @@ func withoutHostHead(text string) string {
 }
 
 func namesNoRule(path []string, input contracts.Input) bool {
-	if strings.Join(path, " ") != "approve rule" {
-		return false
-	}
-	return noRuleNamed(ruleArgs(input))
+	return strings.Join(path, " ") == "approve rule" && approvecmd.NamesNoRule(input)
 }
 
 func declaresParam(facts contracts.Facts, name string) bool {
 	return slices.ContainsFunc(facts.Params, func(param contracts.Param) bool { return param.Name == name })
-}
-
-func noRuleNamed(removal, raw string) bool {
-	return removal == "" && raw == ""
-}
-
-func ruleArgs(input contracts.Input) (string, string) {
-	return strings.TrimSpace(input.Get("rm")), cli.FirstOperand(input.Get("rule"), input.Rest)
 }
 
 func (h *hub) callSubject(path []string, input contracts.Input, args []string) string {
@@ -380,7 +370,8 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if err != nil || !answers {
 		return err
 	}
-	if (scope == approvaldesk.ForSession || scope == approvaldesk.Always) && !approvalAllowRoleOK(holder) {
+	answerer := approval.Answerer{Holder: holder, Person: personOf(h.st, principal)}
+	if (scope == approvaldesk.ForSession || scope == approvaldesk.Always) && !answerer.Stands() {
 		return h.localized(errScopedAnswerRole)
 	}
 	if h.approvals == nil {
@@ -390,10 +381,10 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if !found {
 		return nil
 	}
-	if !approvalAnswerRoleOK(holder, waiting.Request, h.reg.Index()) {
+	if !answerer.Suffices(waiting.Request, h.reg.Index()) {
 		return h.localized(errHumanAnswerRole)
 	}
-	if !approvalAnswerPersonOK(holder, personOf(h.st, principal), waiting.Request) {
+	if !answerer.IsAsked(waiting.Request) {
 		return h.localized(&approvalPersonError{person: waiting.Request.Person})
 	}
 	return nil
@@ -408,7 +399,7 @@ func (h *hub) answeredApproval(path []string, input contracts.Input) (string, ap
 		approvalID, answer, ok := parseApprovalPick(input.Get("value"))
 		return approvalID, answer.Scope, ok, nil
 	case declaresParam(facts, "always"):
-		approvalID, scope, err := allowOperands(input)
+		approvalID, scope, err := approvecmd.AllowOperands(input)
 		return approvalID, scope, err == nil, err
 	}
 	return cli.FirstOperand(input.Get("id"), input.Rest), approvaldesk.Refused, true, nil

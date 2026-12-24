@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -150,11 +152,50 @@ func assertSettlement(t *testing.T, asked waitingRequest, answered bool) {
 	}
 }
 
-func pendingRows(approvals *approvaldesk.Desk, sessions *sessionTable) []PendingApproval {
-	waiting := approvals.Waiting()
-	rows := make([]PendingApproval, 0, len(waiting))
-	for idx := range waiting {
-		rows = append(rows, pendingApprovalOf(sessions, waiting[idx], time.Now()))
+type listedApprovalRow struct {
+	ID       string        `json:"id"`
+	Session  string        `json:"session"`
+	Tool     string        `json:"tool"`
+	Subject  string        `json:"subject"`
+	Age      time.Duration `json:"age"`
+	Deadline time.Time     `json:"deadline"`
+	Risk     *string       `json:"risk"`
+}
+
+func approveOver(t *testing.T, store *state.State, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access) *cli.Registry {
+	t.Helper()
+	reg := cli.NewRegistry(clitext.NewMessages())
+	if err := mountApproveFamily(reg, clitext.NewMessages(), testLanguage(), io.Discard, store, nil, approvals, sessions, access, nil); err != nil {
+		t.Fatalf("mountApproveFamily: %v", err)
+	}
+	return reg
+}
+
+func pendingList(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable) *cli.Registry {
+	t.Helper()
+	store := authzState(t, nil, nil)
+	return approveOver(t, store, approvals, sessions, accessOver(t, store, sessions))
+}
+
+func listedApprovals(ctx context.Context, t *testing.T, reg *cli.Registry) []listedApprovalRow {
+	t.Helper()
+	listed, err := dispatchText(ctx, reg, []string{"approve", "list", "--json"})
+	if err != nil {
+		t.Fatalf("approve list: %v", err)
+	}
+	var rows []listedApprovalRow
+	if err := json.Unmarshal([]byte(listed), &rows); err != nil {
+		t.Fatalf("approve list %q does not decode: %v", listed, err)
 	}
 	return rows
+}
+
+func listedSessions(ctx context.Context, t *testing.T, reg *cli.Registry) []string {
+	t.Helper()
+	rows := listedApprovals(ctx, t, reg)
+	sessions := make([]string, 0, len(rows))
+	for idx := range rows {
+		sessions = append(sessions, rows[idx].Session)
+	}
+	return sessions
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -64,7 +65,7 @@ func TestApproveAskRefusesAnEmptyTokenForAKnownSession(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessionTab.issueToken("s1")
 	_, err := approveAskWithToken(t, sessionTab, "", "s1")
-	if !errors.Is(err, errApproveAskUnauthenticated) {
+	if !errors.Is(err, approvecmd.ErrAskUnauthenticated) {
 		t.Fatalf("err = %v, want approve.ask_unauthenticated for a known session with an empty token", err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 )
 
 func noticeCode(err error) contracts.Code {
@@ -58,8 +59,8 @@ func TestApproveAskWithoutTokenNoticeCarriesItsCode(t *testing.T) {
 	if got := noticeCode(err); got != contracts.CodeApproveAskUnauthenticated {
 		t.Fatalf("notice code = %v, want %v", got, contracts.CodeApproveAskUnauthenticated)
 	}
-	if !errors.Is(err, errApproveAskUnauthenticated) {
-		t.Fatalf("err = %v, want it to wrap errApproveAskUnauthenticated", err)
+	if !errors.Is(err, approvecmd.ErrAskUnauthenticated) {
+		t.Fatalf("err = %v, want it to wrap approvecmd.ErrAskUnauthenticated", err)
 	}
 	if got := noticeArg(t, contracts.NoticeOf(err), clitext.ParamName); got != "s1" {
 		t.Fatalf("notice %s = %q, want the session", paramName, got)

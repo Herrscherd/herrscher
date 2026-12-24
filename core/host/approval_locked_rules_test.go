@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -46,7 +45,11 @@ func TestApproveRulesJSONExposesOriginAndDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("approve rules --json: %v", err)
 	}
-	var views []ruleView
+	var views []struct {
+		Rule   string          `json:"rule"`
+		Origin approval.Origin `json:"origin"`
+		Date   string          `json:"date"`
+	}
 	if err := json.Unmarshal([]byte(out), &views); err != nil {
 		t.Fatalf("decode %q: %v", out, err)
 	}
@@ -98,15 +101,5 @@ func TestLockedRuleListedAsLockedAndEnforced(t *testing.T) {
 	pol, _ := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, st, nil, "never-created")
 	if len(pol) != 1 || pol[0].String() != lockedRuleLine {
 		t.Fatalf("policy = %v, want the locked rule enforced", pol)
-	}
-}
-
-func TestARefusedRuleReachesTheTerminalEscaped(t *testing.T) {
-	const hostile = "deny Bash(\x1b[2Jrm)"
-	for _, cause := range []error{&approval.LockedRuleError{Rule: hostile}, &approval.UnknownRuleError{Rule: hostile}} {
-		shown := ruleRefusal(clitext.NewMessages(), i18n.English, cause).Error()
-		if strings.ContainsRune(shown, '\x1b') || !strings.Contains(shown, "rm)") {
-			t.Fatalf("%T is shown as %q, want the rule with its control characters escaped", cause, shown)
-		}
 	}
 }

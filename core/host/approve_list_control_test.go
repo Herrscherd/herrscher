@@ -43,8 +43,7 @@ type listControlFixture struct {
 	store     *state.State
 	approvals *approvaldesk.Desk
 	sessions  *sessionTable
-	tree      approval.Tree
-	list      func(context.Context, contracts.Input) (contracts.Result, error)
+	list      *cli.Registry
 }
 
 func newListControlFixture(t *testing.T, toolPerson string) listControlFixture {
@@ -71,13 +70,11 @@ func newListControlFixtureFor(t *testing.T, waiting approval.Request) listContro
 	if _, err := access.Hold(t.Context(), listControlConnection, "bob", contracts.LevelRead); !errors.Is(err, connection.ErrAsked) {
 		t.Fatalf("hold err = %v, want connection.ErrAsked", err)
 	}
-	tree := cli.NewRegistry(clitext.NewMessages()).Index()
 	return listControlFixture{
 		store:     store,
 		approvals: approvals,
 		sessions:  sessions,
-		tree:      tree,
-		list:      approveListRun(store, approvals, sessions, access, tree),
+		list:      approveOver(t, store, approvals, sessions, access),
 	}
 }
 
@@ -93,18 +90,7 @@ func (f listControlFixture) seenBy(ctx context.Context, t *testing.T) []string {
 
 func (f listControlFixture) sessionsWhere(ctx context.Context, t *testing.T, tool string) []string {
 	t.Helper()
-	res, err := f.list(ctx, contracts.Input{JSON: true})
-	if err != nil {
-		t.Fatalf("approve list: %v", err)
-	}
-	raw, err := renderResult(res, true)
-	if err != nil {
-		t.Fatalf("approve list render: %v", err)
-	}
-	var rows []PendingApproval
-	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
-		t.Fatalf("approve list %q does not decode: %v", raw, err)
-	}
+	rows := listedApprovals(ctx, t, f.list)
 	var sessions []string
 	for _, row := range rows {
 		if tool == "" || row.Tool == tool {
@@ -239,7 +225,7 @@ func TestApproveListThroughTheHubShowsAnOwnerEveryPersonsApproval(t *testing.T) 
 	if err != nil {
 		t.Fatalf("approve list render: %v", err)
 	}
-	var rows []PendingApproval
+	var rows []listedApprovalRow
 	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
 		t.Fatalf("approve list %q does not decode: %v", raw, err)
 	}
@@ -259,9 +245,9 @@ func TestApproveListHidesASameOwnerSessionOutsideTheAgentsSubtree(t *testing.T) 
 	}
 	approvals := testApprovals(t, named("alpha"))
 	askAndWait(t, approvals, "alpha", approval.Request{Tool: "shell"})
-	list := approveListRun(st, approvals, &sessionTable{}, newAccessRig(t, st).access, cli.NewRegistry(clitext.NewMessages()).Index())
+	list := approveOver(t, st, approvals, &sessionTable{}, newAccessRig(t, st).access)
 
-	if seen := listedApprovalSessions(holderCtx(authz.SessionPrincipal("gamma"), authz.Agent()), t, list); containsSession(seen, "alpha") {
+	if seen := listedSessions(holderCtx(authz.SessionPrincipal("gamma"), authz.Agent()), t, list); containsSession(seen, "alpha") {
 		t.Fatalf("agent of gamma sees %v, want no entry of alpha, a session of the same person outside its subtree", seen)
 	}
 }

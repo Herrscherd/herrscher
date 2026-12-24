@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -19,8 +20,6 @@ const (
 	paramQueueID   = "id"
 	paramQueueText = "text"
 )
-
-const queueResource = contracts.Resource(nsSession)
 
 type queueFamily struct {
 	store    *state.State
@@ -61,10 +60,10 @@ func (f queueFamily) node() (contracts.FamilyNode, error) {
 		name(nsQueue), contracts.RoleMember,
 		contracts.Leaf(name("list"), contracts.EffectRead, f.listRun).Role(contracts.RoleViewer).
 			Param(paramName, clitext.CmdParamSessionName, true).SessionParam(paramName),
-		contracts.Leaf(name("drop"), contracts.EffectWrite, f.dropRun).Access(queueResource).
+		contracts.Leaf(name("drop"), contracts.EffectWrite, f.dropRun).Access(authz.SessionResource).
 			Param(paramName, clitext.CmdParamSessionName, true).
 			Param(paramQueueID, clitext.CmdParamQueueID, true).SessionParam(paramName),
-		contracts.Leaf(name("edit"), contracts.EffectWrite, f.editRun).Access(queueResource).
+		contracts.Leaf(name("edit"), contracts.EffectWrite, f.editRun).Access(authz.SessionResource).
 			Param(paramName, clitext.CmdParamSessionName, true).
 			Param(paramQueueID, clitext.CmdParamQueueID, true).
 			Param(paramQueueText, clitext.CmdParamQueueText, true).SessionParam(paramName),

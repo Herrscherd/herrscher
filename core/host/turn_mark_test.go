@@ -237,8 +237,7 @@ func TestAnnounceInterruptedTurnIsNotRepeatedWhenLaterTurnsFillTheTranscript(t *
 }
 
 func TestTurnEndWarnsWithTheReviewKeyWhenTheReviewCannotFail(t *testing.T) {
-	st := verdictSession(t, verdictRecordedHead)
-	runningReviewOn(t, st, verdictRecordedHead)
+	st := runningReviewState(t)
 	if err := os.Remove(st.Path()); err != nil {
 		t.Fatal(err)
 	}

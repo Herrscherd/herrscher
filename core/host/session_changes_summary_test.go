@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/gitspytest"
 )
 
@@ -34,13 +35,13 @@ func changesFixtureMixed(t *testing.T) string {
 	ctx := t.Context()
 	dir := filepath.Join(t.TempDir(), "work")
 	gitIn(ctx, t, t.TempDir(), "init", "-q", "-b", "main", dir)
-	commitFrame(t, dir, "v1\n")
+	sessionforgetest.Commit(t, dir, "v1\n")
 	writeNamed(t, dir, "moved.txt", "alpha\nbeta\ngamma\ndelta\n")
 	writeNamed(t, dir, "gone.txt", "bye\n")
 	gitIn(ctx, t, dir, "add", "-A")
 	gitIn(ctx, t, dir, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base files")
 	gitIn(ctx, t, dir, "checkout", "-q", "-b", "feat")
-	commitFrame(t, dir, "v2\n")
+	sessionforgetest.Commit(t, dir, "v2\n")
 	gitIn(ctx, t, dir, "mv", "moved.txt", "renamed.txt")
 	gitIn(ctx, t, dir, "rm", "-q", "gone.txt")
 	writeFrame(t, dir, "v3\n")
@@ -76,7 +77,7 @@ func changedStatus(t *testing.T, files []changedFile, path string) string {
 }
 
 func TestSessionChangesSummaryTotalsMatchTheFullDiff(t *testing.T) {
-	reg := changesRegistry(t, prState(t, changesFixtureMixed(t), ""))
+	reg := changesRegistry(t, sessionforgetest.State(t, changesFixtureMixed(t), ""))
 
 	fullOut, err := runChanges(t, reg, "--name=alpha", "--json")
 	if err != nil {
@@ -106,7 +107,7 @@ func TestSessionChangesSummaryTotalsMatchTheFullDiff(t *testing.T) {
 }
 
 func TestSessionChangesSummaryHasNoPatchFieldAndTheFullOneDoes(t *testing.T) {
-	reg := changesRegistry(t, prState(t, changesFixtureMixed(t), ""))
+	reg := changesRegistry(t, sessionforgetest.State(t, changesFixtureMixed(t), ""))
 
 	fullOut, err := runChanges(t, reg, "--name=alpha", "--json")
 	if err != nil {
@@ -139,7 +140,7 @@ func TestSessionChangesSummaryHasNoPatchFieldAndTheFullOneDoes(t *testing.T) {
 }
 
 func TestSessionChangesSummaryRunsNoPatchDiff(t *testing.T) {
-	reg := changesRegistry(t, prState(t, changesFixtureMixed(t), ""))
+	reg := changesRegistry(t, sessionforgetest.State(t, changesFixtureMixed(t), ""))
 	logPath := gitspytest.InstallGitSpy(t)
 
 	if _, err := runChanges(t, reg, "--name=alpha", "--json"); err != nil {

@@ -9,10 +9,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/identity"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 )
 
 func TestWhoamiReportNamesEveryKeyAndItsSource(t *testing.T) {
-	registerTestForge(t, connectorstest.New(t, testForgeKind))
+	sessionforgetest.RegisterForge(t, connectorstest.New(t, sessionforgetest.ForgeKind))
 	got := whoamiEnglish(identity.Identity{Name: "Jane Doe", Email: "jane@example.com", Handle: "janedoe"})
 	for _, want := range []string{
 		"name      Jane Doe         (git config user.name)",
@@ -26,7 +27,7 @@ func TestWhoamiReportNamesEveryKeyAndItsSource(t *testing.T) {
 }
 
 func TestWhoamiReportShowsAnUnsetKey(t *testing.T) {
-	registerTestForge(t, connectorstest.New(t, testForgeKind))
+	sessionforgetest.RegisterForge(t, connectorstest.New(t, sessionforgetest.ForgeKind))
 	got := whoamiEnglish(identity.Identity{Name: "Jane Doe"})
 	if !strings.Contains(got, "(git config testforge.user, unset)") {
 		t.Fatalf("whoamiReport does not mark testforge unset:\n%s", got)
@@ -47,7 +48,7 @@ func TestWhoamiReportOnSilence(t *testing.T) {
 }
 
 func TestWhoamiReportAlignsAnAccentedName(t *testing.T) {
-	registerTestForge(t, connectorstest.New(t, testForgeKind))
+	sessionforgetest.RegisterForge(t, connectorstest.New(t, sessionforgetest.ForgeKind))
 	got := whoamiEnglish(identity.Identity{Name: "Léo Sauvage", Email: "leo@example.com", Handle: "leo"})
 	var col int
 	for i, line := range strings.Split(got, "\n") {

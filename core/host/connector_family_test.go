@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -26,7 +27,7 @@ func hostOfFamily(name string, family *connectorFamily) *connectorHost {
 }
 
 func hostOfService(service connectors.Service) *connectorHost {
-	return hostOfFamily(testForgeKind, &connectorFamily{name: testForgeKind, service: service})
+	return hostOfFamily(sessionforgetest.ForgeKind, &connectorFamily{name: sessionforgetest.ForgeKind, service: service})
 }
 
 func remindingFamily(ledger *operatorPostLedger, notices *noticeSlot) *connectorFamily {

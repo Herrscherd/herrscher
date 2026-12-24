@@ -7030,6 +7030,11 @@
     "other": "the forge rate limit is reached, resets at {{.Reset}}"
   },
   {
+    "id": "cli.session.pr.reset_unknown",
+    "description": "Stands for the reset time of the forge rate limit when the forge does not give it",
+    "other": "unknown time"
+  },
+  {
     "id": "cli.session.pr.timed_out",
     "description": "Error: the forge did not answer within the time limit, the pull request may or may not exist",
     "other": "the forge did not answer in time: run session pr status to see whether the pull request exists"

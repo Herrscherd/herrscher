@@ -20,8 +20,8 @@ const (
 )
 
 var (
-	errSessionChangesRemote = sessionPRError{clitext.SessionChangesRemote}
-	errSessionChangesNoDir  = sessionPRError{clitext.SessionChangesNoDir}
+	errSessionChangesRemote = sessionRefusalError{clitext.SessionChangesRemote}
+	errSessionChangesNoDir  = sessionRefusalError{clitext.SessionChangesNoDir}
 )
 
 func sessionChangesVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
@@ -32,7 +32,7 @@ func sessionChangesVerb(name func(string) contracts.Name, messages *clitext.Mess
 			return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 		}
 		language := clitext.CallerLanguage(ctx, lang)
-		params := clitext.Params{clitext.ParamName: escapeLine(name)}
+		params := clitext.Printable(clitext.Params{clitext.ParamName: name})
 		dir, err := localChangesDir(messages, language, sess, params, errSessionChangesRemote, errSessionChangesNoDir)
 		if err != nil {
 			return contracts.Result{}, err
@@ -52,7 +52,7 @@ func sessionChangesVerb(name func(string) contracts.Name, messages *clitext.Mess
 	}).Reach(contracts.UIReachAll()).Role(contracts.RoleMember).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param(paramSummary, clitext.CmdParamSessionChangesSummary, false)
 }
 
-func localChangesDir(messages *clitext.Messages, language i18n.Language, sess state.Session, params clitext.Params, remote, noDir sessionPRError) (string, error) {
+func localChangesDir(messages *clitext.Messages, language i18n.Language, sess state.Session, params clitext.Params, remote, noDir sessionRefusalError) (string, error) {
 	if sess.Host != "" {
 		return "", messages.Failure(language, remote, remote.key, params)
 	}

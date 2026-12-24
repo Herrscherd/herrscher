@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/deadline"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
-	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -37,7 +36,6 @@ type sessionTable struct {
 	messages     *clitext.Messages
 
 	checkpoints   checkpoint.Store
-	prSightings   *prSightings
 	persists      *persistWrites
 	compaction    compactionPolicy
 	store         *state.State
@@ -71,10 +69,6 @@ type sessionTable struct {
 	relief dayRelief
 }
 
-func (t *sessionTable) reviewLoopFor() *reviewloop.Loop {
-	return t.reviews
-}
-
 func (t *sessionTable) percentOfSession(name string) int {
 	if t.store != nil {
 		if sess, ok := t.store.FindSession(name); ok {
@@ -87,9 +81,17 @@ func (t *sessionTable) percentOfSession(name string) int {
 func newSessionTable(messages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
 	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: newEventJournal(), notices: &sessionNotices{}, signIns: newSignInWaits()}
 	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
-	table.prSightings = newPRSightings(prwatch.SystemClock())
 	table.relief = newDayRelief()
 	return table
+}
+
+func sessionTableAfterRestart(messages *clitext.Messages, lang languageSource, store *state.State) (*sessionTable, error) {
+	if _, err := store.FailRunningAgentReviews(); err != nil {
+		return nil, err
+	}
+	sessions := newSessionTable(messages, lang, store)
+	store.SetSessionLiveness(sessions.runLoopHeld)
+	return sessions, nil
 }
 
 func (t *sessionTable) oneShotPersists() *persistWrites {
@@ -320,7 +322,7 @@ func (t *sessionTable) refuser() func(name, task string) {
 }
 
 func (t *sessionTable) Notify(ctx context.Context, session string, notice contracts.Notice) bool {
-	t.notices.notice(session, notice)
+	t.notices.Announce(session, notice)
 	driver := t.lookup(session)
 	if driver == nil {
 		return false

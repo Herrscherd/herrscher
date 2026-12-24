@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -42,7 +43,7 @@ var (
 func sessionShellVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvaldesk.Desk, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name("shell"), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(runSessionShell(ctx, messages, lang, warn, store, agents, approvals, sessions, input.Get(paramName), input.Get(paramCommand)))
-	}).Bound(approval.MaxWait+shellTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param(paramCommand, clitext.CmdParamSessionShellCmd, true).CommandLine()
+	}).Bound(approval.MaxWait+shellTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param(paramCommand, clitext.CmdParamSessionShellCmd, true).CommandLine()
 }
 
 func runSessionShell(ctx context.Context, messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvaldesk.Desk, sessions *sessionTable, name, command string) (string, error) {

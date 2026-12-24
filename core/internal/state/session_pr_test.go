@@ -33,7 +33,7 @@ func TestRecordPullRequestRefusesASecondNumber(t *testing.T) {
 	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 	must(t, s.RecordPullRequest("main", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}))
 
-	if err := s.RecordPullRequest("main", forge.PullRequestRecord{Number: 8, State: contracts.PullRequestOpen}); !errors.Is(err, ErrPullRequestRecorded) {
+	if err := s.RecordPullRequest("main", forge.PullRequestRecord{Number: 8, State: contracts.PullRequestOpen}); !errors.Is(err, forge.ErrPullRequestRecorded) {
 		t.Fatalf("second RecordPullRequest error = %v, want ErrPullRequestRecorded", err)
 	}
 	if got, _ := s.FindSession("main"); got.PullRequest != 7 {
@@ -46,7 +46,7 @@ func TestReservePullRequestRefusesASecondReservationUntilRelease(t *testing.T) {
 	must(t, s.AddSessionInSlot(Session{Name: "main"}, nil))
 
 	must(t, s.ReservePullRequest("main"))
-	if err := s.ReservePullRequest("main"); !errors.Is(err, ErrPullRequestOpening) {
+	if err := s.ReservePullRequest("main"); !errors.Is(err, forge.ErrPullRequestOpening) {
 		t.Fatalf("second ReservePullRequest error = %v, want ErrPullRequestOpening", err)
 	}
 	must(t, s.ReservePullRequest("other"))

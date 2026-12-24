@@ -1,6 +1,19 @@
 package forge
 
-import contracts "github.com/Herrscherd/herrscher-contracts"
+import (
+	"errors"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+var (
+	// ErrPullRequestRecorded reports a session that already holds a pull request.
+	ErrPullRequestRecorded = errors.New("session already has a pull request")
+	// ErrPullRequestOpening reports a session whose pull request another open is still creating.
+	ErrPullRequestOpening = errors.New("session pull request is already being opened")
+	// ErrPullRequestMismatch reports a refresh of a pull request other than the one the session records.
+	ErrPullRequestMismatch = errors.New("session records another pull request")
+)
 
 // PullRequestRecord is the pull request of a session as the host last read it from the forge.
 // Number zero means the session has none. State is zero while it is not known yet.

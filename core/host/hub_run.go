@@ -27,6 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -391,11 +392,12 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}()
 	deps.schedSlot.sched = intake.sched
 	intake.startScheduler(ctx)
-	prWatcher := newSessionPRWatcher(sessions.messages, options.languageSource(), store, forgeRepositoryGate(options.StatePath, store), openForgeSession, sessions.notices, sessions.reviewLoopFor(), sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) }, sessions.prSightings)
-	prWatchStopped := make(chan struct{})
+	checks := newCILoop(sessions.messages, options.languageSource(), store, sessions.notices, sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) })
+	forgeWatcher := sessionforge.NewWatcher(deps.forge, checks)
+	forgeWatchStopped := make(chan struct{})
 	go func() {
-		defer close(prWatchStopped)
-		prWatcher.Run(ctx)
+		defer close(forgeWatchStopped)
+		forgeWatcher.Run(WithLocalOperator(ctx))
 	}()
 	runningHub.startReconcile(ctx)
 	resumesStopped := make(chan struct{})
@@ -415,7 +417,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	log.Info("hub up; supervising sessions", "gateways", strings.Join(kindsOf(gws), ","))
 	stopErr := awaitHubStop(ctx, runningHub, sup, liveStopped, allReleased(sockets, devicesReleased), log)
 	movesStopped := deps.moves.stopped()
-	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: prWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}) {
+	for _, unfinished := range awaitStopsWithin(runningHub.teardownGrace, namedStop{name: "session PR watcher", done: forgeWatchStopped}, namedStop{name: "resume after self-restart", done: resumesStopped}, namedStop{name: "session moves", done: movesStopped}) {
 		log.Warn("hub task still running at shutdown, shutdown goes on", "task", unfinished)
 	}
 	for _, err := range awaitSyncStop(syncStopped, syncStopWait, deps.connectors) {

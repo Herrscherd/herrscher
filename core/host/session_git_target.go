@@ -28,7 +28,7 @@ func resolveSessionGit(ctx context.Context, messages *clitext.Messages, lang lan
 		return sessionGitTarget{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	language := clitext.CallerLanguage(ctx, lang)
-	params := clitext.Params{clitext.ParamName: escapeLine(name)}
+	params := clitext.Printable(clitext.Params{clitext.ParamName: name})
 	if sess.Host != "" {
 		return sessionGitTarget{}, messages.Failure(language, errSessionGitRemote, clitext.SessionGitRemote, params)
 	}

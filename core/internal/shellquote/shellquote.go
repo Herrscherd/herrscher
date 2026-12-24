@@ -3,7 +3,7 @@ package shellquote
 
 import "strings"
 
-const plainChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/:=+-"
+const plainChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._/:=+-@"
 
 // Quote returns s between single quotes, so a POSIX shell reads it as one word with nothing expanded.
 func Quote(s string) string {

@@ -15,8 +15,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -55,24 +53,24 @@ func e2eSession(dir, cmd string) state.Session {
 
 func provisionedE2EHost(ctx context.Context, t *testing.T, target string) fleet.Host {
 	t.Helper()
-	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
-	if err != nil {
-		t.Fatalf("provision: %v", err)
+	src := sourceRoot(t)
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.SetSource(src); err != nil {
+		t.Fatal(err)
 	}
-	return provisioned
+	return provisionE2EHost(ctx, t, st, target, src)
 }
 
 func remoteScratchDir(ctx context.Context, t *testing.T, target string) string {
 	t.Helper()
 	bare := runner.SSH{Target: target}
-	out, err := capture(ctx, bare, "mktemp", "-d")
+	out, err := fleet.Capture(ctx, bare, "mktemp", "-d")
 	if err != nil {
 		t.Fatalf("scratch dir: %v", err)
 	}
 	dir := strings.TrimSpace(out)
 	t.Cleanup(func() {
-		_, err := capture(context.WithoutCancel(ctx), bare, "rm", "-rf", "--", dir)
+		_, err := fleet.Capture(context.WithoutCancel(ctx), bare, "rm", "-rf", "--", dir)
 		obs.LogCleanup(err)
 	})
 	return dir
@@ -80,7 +78,7 @@ func remoteScratchDir(ctx context.Context, t *testing.T, target string) string {
 
 func installRemoteScript(ctx context.Context, t *testing.T, run runner.SSH, path, body string) {
 	t.Helper()
-	if _, err := capture(ctx, run, "sh", "-c", `printf '%s' "$1" > "$2" && chmod 700 "$2"`, "sh", body, path); err != nil {
+	if _, err := fleet.Capture(ctx, run, "sh", "-c", `printf '%s' "$1" > "$2" && chmod 700 "$2"`, "sh", body, path); err != nil {
 		t.Fatalf("install %s: %v", path, err)
 	}
 }
@@ -88,14 +86,14 @@ func installRemoteScript(ctx context.Context, t *testing.T, run runner.SSH, path
 func removeRemoteFileOnExit(t *testing.T, target, path string) {
 	t.Helper()
 	t.Cleanup(func() {
-		_, err := capture(context.Background(), runner.SSH{Target: target}, "rm", "-f", "--", path)
+		_, err := fleet.Capture(context.Background(), runner.SSH{Target: target}, "rm", "-f", "--", path)
 		obs.LogCleanup(err)
 	})
 }
 
 func remotePathPresent(ctx context.Context, t *testing.T, run runner.SSH, path string) bool {
 	t.Helper()
-	out, err := capture(ctx, run, "sh", "-c", `if [ -e "$1" ]; then echo present; else echo absent; fi`, "sh", path)
+	out, err := fleet.Capture(ctx, run, "sh", "-c", `if [ -e "$1" ]; then echo present; else echo absent; fi`, "sh", path)
 	if err != nil {
 		t.Fatalf("probe %s: %v", path, err)
 	}
@@ -104,7 +102,7 @@ func remotePathPresent(ctx context.Context, t *testing.T, run runner.SSH, path s
 
 func remoteProcessAlive(ctx context.Context, t *testing.T, run runner.SSH, pid string) bool {
 	t.Helper()
-	out, err := capture(ctx, run, "sh", "-c", `if kill -0 "$1" 2>/dev/null; then echo alive; else echo gone; fi`, "sh", pid)
+	out, err := fleet.Capture(ctx, run, "sh", "-c", `if kill -0 "$1" 2>/dev/null; then echo alive; else echo gone; fi`, "sh", pid)
 	if err != nil {
 		t.Fatalf("probe process %s: %v", pid, err)
 	}
@@ -227,7 +225,7 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 
 	var pid string
 	awaitRemote(t, "the remote backend to start", func() bool {
-		out, err := capture(ctx, bare, "cat", "--", pidFile)
+		out, err := fleet.Capture(ctx, bare, "cat", "--", pidFile)
 		pid = strings.TrimSpace(out)
 		return err == nil && pid != ""
 	})
@@ -244,7 +242,7 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 		return !remoteProcessAlive(ctx, t, bare, pid)
 	})
 	awaitRemote(t, "the session to start its remote backend again", func() bool {
-		out, err := capture(ctx, bare, "cat", "--", pidFile)
+		out, err := fleet.Capture(ctx, bare, "cat", "--", pidFile)
 		next := strings.TrimSpace(out)
 		return err == nil && next != "" && next != pid && remoteProcessAlive(ctx, t, bare, next)
 	})

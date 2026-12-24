@@ -51,21 +51,25 @@ func sourceVersionOf(ctx context.Context, store *state.State) string {
 	return service.SourceVersion(ctx, dir)
 }
 
-func mountHosts(reg *cli.Registry, messages *clitext.Messages, options Options, store *state.State) error {
+func newHostDesk(messages *clitext.Messages, options Options, store *state.State) *fleet.Desk {
 	lang := options.live.Get
+	return fleet.NewDesk(fleet.Needs{
+		Hosts:   store,
+		Connect: hostDialer(messages, lang, options.Warnings, options.Runtime, options.sshVersion),
+		Source: func() (fleet.Source, bool) {
+			dir := store.SourceDir()
+			return sourceCheckout{messages: messages, lang: lang, dir: dir}, dir != ""
+		},
+		Now:    time.Now,
+		Rounds: fleet.DefaultRounds(),
+	})
+}
+
+func mountHosts(reg *cli.Registry, messages *clitext.Messages, options Options, store *state.State) error {
 	family, err := fleetcmd.Family(fleetcmd.Needs{
-		Messages: messages,
-		Lang:     lang,
-		Desk: fleet.NewDesk(fleet.Needs{
-			Hosts:   store,
-			Connect: hostDialer(messages, lang, options.Warnings, options.Runtime, options.sshVersion),
-			Source: func() (fleet.Source, bool) {
-				dir := store.SourceDir()
-				return sourceCheckout{messages: messages, lang: lang, dir: dir}, dir != ""
-			},
-			Now:    time.Now,
-			Rounds: fleet.DefaultRounds(),
-		}),
+		Messages:       messages,
+		Lang:           options.live.Get,
+		Desk:           newHostDesk(messages, options, store),
 		ProvisionLimit: hostProvisionLimit,
 		TailnetPort:    func() (int, error) { return configuredTailnetPort(messages) },
 	})

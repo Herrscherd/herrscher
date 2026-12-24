@@ -3,7 +3,7 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -31,7 +31,7 @@ func placerAtVersion(t *testing.T, version string, hosts ...fleet.Host) (hostPla
 			t.Fatal(err)
 		}
 	}
-	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, testRuntime(t), runner.NewSSHVersion(), "inst", nil, func() string { return version }, agent.Workspaces{})
+	p := newHostPlacer(clitext.NewMessages(), testLanguage(), st, testHostDialer(testRuntime(t)), "inst", nil, func() string { return version }, agent.Workspaces{})
 	p.binaryVerifier = acceptBinary
 	return p, st
 }
@@ -244,7 +244,7 @@ func TestOffersBuildWithoutContactingAnyHost(t *testing.T) {
 func TestAlternativesRenderInFrenchAndEnglish(t *testing.T) {
 	err := &AlternativesError{
 		messages: clitext.NewMessages(),
-		cause:    withDetail(fleet.ErrFull, `host "full" holds its 1 sessions`),
+		cause:    fmt.Errorf("%w: host %q holds its 1 sessions", fleet.ErrFull, "full"),
 		session:  "demo",
 		project:  "app",
 		offers:   []PlacementOffer{{Name: "local", Unlimited: true}, {Name: "spare", Free: 2}},

@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -36,7 +35,7 @@ func placerWithLayout(t *testing.T, h fleet.Host, sourceVersion string, layout R
 	if err := st.AddHost(h); err != nil {
 		t.Fatal(err)
 	}
-	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return sourceVersion }, agent.Workspaces{})
+	p := newHostPlacer(clitext.NewMessages(), testLanguage(), st, testHostDialer(layout), "inst", nil, func() string { return sourceVersion }, agent.Workspaces{})
 	p.binaryVerifier = acceptBinary
 	return p
 }
@@ -47,7 +46,7 @@ func productionPlacerWithLayout(t *testing.T, h fleet.Host, layout RuntimeLayout
 	if err := st.AddHost(h); err != nil {
 		t.Fatal(err)
 	}
-	return newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return "" }, agent.Workspaces{})
+	return newHostPlacer(clitext.NewMessages(), testLanguage(), st, testHostDialer(layout), "inst", nil, func() string { return "" }, agent.Workspaces{})
 }
 
 func acceptBinary(context.Context, runner.SSH, string, string) error {
@@ -120,7 +119,7 @@ func TestPlacerAcceptsWhenTheSourceVersionIsUnknown(t *testing.T) {
 func TestPlacerRefusesAnUnknownHost(t *testing.T) {
 	p := placerWith(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "")
 	_, err := p.Worktrees("nowhere")
-	var notFound *hostNotFoundError
+	var notFound *fleet.NotFoundError
 	if !errors.As(err, &notFound) {
 		t.Fatalf("an unknown host must be refused as not found, got %v", err)
 	}

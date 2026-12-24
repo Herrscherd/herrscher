@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -101,63 +99,9 @@ func TestCheckProjectFollowsTheListOrTheAllFlag(t *testing.T) {
 	}
 }
 
-func TestApplySettingsParsesTheHostFlags(t *testing.T) {
-	var host fleet.Host
-	in := contracts.Input{Args: map[string]string{paramAllowProject: " app, api ,, ", paramMaxSessions: "3", paramWhenFull: "wait"}}
-	if err := applySettings(&host, in); err != nil {
-		t.Fatal(err)
-	}
-	if len(host.Projects) != 2 || host.Projects[0] != "app" || host.Projects[1] != "api" {
-		t.Fatalf("the project list must be split on commas and trimmed, got %q", host.Projects)
-	}
-	if host.MaxSessions != 3 || host.WhenFull != fleet.FullWait {
-		t.Fatalf("cap and policy must be read, got %d %q", host.MaxSessions, host.WhenFull)
-	}
-}
-
-func TestApplySettingsRefusesBadValues(t *testing.T) {
-	cases := map[string]contracts.Input{
-		"negative cap":        {Args: map[string]string{paramMaxSessions: "-1"}},
-		"text cap":            {Args: map[string]string{paramMaxSessions: "many"}},
-		"unknown policy":      {Args: map[string]string{paramWhenFull: "queue"}},
-		"projects with clear": {Args: map[string]string{paramAllowProject: "app", paramAllowAll: "true"}},
-	}
-	for name, in := range cases {
-		var host fleet.Host
-		if err := applySettings(&host, in); err == nil {
-			t.Fatalf("%s must be refused", name)
-		}
-	}
-}
-
-func TestApplySettingsAllowAllClearsTheList(t *testing.T) {
-	host := fleet.Host{Projects: []string{"app"}}
-	if err := applySettings(&host, contracts.Input{Args: map[string]string{paramAllowAll: "true"}}); err != nil {
-		t.Fatal(err)
-	}
-	if len(host.Projects) != 0 {
-		t.Fatalf("--allow-all-projects must empty the list, got %q", host.Projects)
-	}
-}
-
-func TestHostKeyStateNamesThePinnedAndBlockedHosts(t *testing.T) {
-	cases := map[string]struct {
-		host fleet.Host
-		want clitext.Key
-	}{
-		"pinned":  {fleet.Host{HostKey: "SHA256:a"}, clitext.HostKeyStatePinned},
-		"blocked": {fleet.Host{HostKey: "SHA256:a", KeyChanged: "SHA256:b"}, clitext.HostKeyStateBlocked},
-	}
-	for name, c := range cases {
-		if got := hostKeyStateKey(c.host); got != c.want {
-			t.Fatalf("%s: want %q, got %q", name, c.want, got)
-		}
-	}
-}
-
 func TestPlacerRefusesAnUnpinnedHost(t *testing.T) {
 	p := placerWithLayout(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "", testRuntime(t))
-	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostKeyPinMissing) {
-		t.Fatalf("a host without a pinned key must be refused with errHostKeyPinMissing, got %v", err)
+	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, fleet.ErrKeyPinMissing) {
+		t.Fatalf("a host without a pinned key must be refused with ErrKeyPinMissing, got %v", err)
 	}
 }

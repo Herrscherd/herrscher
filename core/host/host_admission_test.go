@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,22 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-func hostRegistryAt(t *testing.T, st *state.State, layout RuntimeLayout) *cli.Registry {
-	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountHostFamily(reg, hostFamily{messages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: layout}); err != nil {
-		t.Fatal(err)
-	}
-	return reg
-}
 
 func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testing.T) {
 	server := startTestSSHD(t)
@@ -40,7 +29,7 @@ func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testi
 		t.Fatal(err)
 	}
 	reg := hostRegistryAt(t, st, layout)
-	if _, err := runHostVerb(t, reg, "check", map[string]string{paramName: "build1"}); err != nil {
+	if _, err := runHostVerb(t, reg, "check", map[string]string{"name": "build1"}); err != nil {
 		t.Fatalf("a check of a host that refuses its pin must report it, not fail: %v", err)
 	}
 	recorded, ok := st.FindHost("build1")
@@ -50,14 +39,14 @@ func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testi
 	if recorded.KeyChanged == "" || recorded.KeyChanged == confirmed.Fingerprint {
 		t.Fatalf("host check must record the key the server now presents, got %q", recorded.KeyChanged)
 	}
-	listed, err := snapshotHostListing(st).RenderText(clitext.NewMessages(), testLanguage()())
+	listed, err := runHostVerb(t, reg, "list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(listed, "key pinned") || !strings.Contains(listed, "key changed") {
 		t.Fatalf("host list must show the host blocked, not pinned:\n%s", listed)
 	}
-	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return "" }, agent.Workspaces{})
+	p := newHostPlacer(clitext.NewMessages(), testLanguage(), st, testHostDialer(layout), "inst", nil, func() string { return "" }, agent.Workspaces{})
 	p.waitLimit, p.pollInterval = time.Hour, time.Hour
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
@@ -75,7 +64,7 @@ func TestHostTrustPinsThroughAStagedFile(t *testing.T) {
 	}
 	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
-	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
+	if _, err := runHostVerb(t, reg, "trust", map[string]string{"name": "build1", "host-key": fingerprint}); err != nil {
 		t.Fatalf("trust with the shown fingerprint: %v", err)
 	}
 	pinned, _ := st.FindHost("build1")
@@ -181,7 +170,7 @@ func TestHostTrustKeepsTheStateUnconfirmedWhenItsWriteFailsAfterThePin(t *testin
 	stateFails.Store(true)
 	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
-	_, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint})
+	_, err := runHostVerb(t, reg, "trust", map[string]string{"name": "build1", "host-key": fingerprint})
 	if !errors.Is(err, errStateWrite) {
 		t.Fatalf("a trust whose state cannot be saved must fail with the write error, got %v", err)
 	}
@@ -221,7 +210,7 @@ func TestHostTrustSweepsStagedPinsLeftByACrash(t *testing.T) {
 	}
 	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
-	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
+	if _, err := runHostVerb(t, reg, "trust", map[string]string{"name": "build1", "host-key": fingerprint}); err != nil {
 		t.Fatalf("trust with the shown fingerprint: %v", err)
 	}
 	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {
@@ -268,7 +257,7 @@ func TestHostTrustSweepsStagedPinsInAStateDirWithGlobCharacters(t *testing.T) {
 	}
 	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
-	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
+	if _, err := runHostVerb(t, reg, "trust", map[string]string{"name": "build1", "host-key": fingerprint}); err != nil {
 		t.Fatalf("trust with the shown fingerprint: %v", err)
 	}
 	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {

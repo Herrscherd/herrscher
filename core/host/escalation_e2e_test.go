@@ -115,8 +115,9 @@ func (r escalationRig) refusalWithoutAQuestion(t *testing.T, argv ...string) err
 	case err := <-done:
 		return err
 	case <-time.After(5 * time.Second):
-		for _, pending := range r.approvals.Waiting() {
-			r.approvals.Settle(pending.ID, approvaldesk.Answer{Scope: approvaldesk.Refused})
+		waiting := r.approvals.Waiting()
+		for index := range waiting {
+			r.approvals.Settle(waiting[index].ID, approvaldesk.Answer{Scope: approvaldesk.Refused})
 		}
 		t.Fatalf("%v did not come back within 5s: the operator was asked", argv)
 		return nil

@@ -111,9 +111,9 @@ func TestFieldRefusalNamesTheFieldInItsNotice(t *testing.T) {
 
 func TestAddOutcomeListsEachStepInOrder(t *testing.T) {
 	outcome := newAddOutcome(state.Host{Name: "build1", SSH: "me@build1"})
-	outcome.passed(addStepValidate)
-	outcome.passed(addStepReach)
-	outcome.passed(addStepKey)
+	outcome.Pass(addStepValidate)
+	outcome.Pass(addStepReach)
+	outcome.Pass(addStepKey)
 	body, err := json.Marshal(outcome)
 	if err != nil {
 		t.Fatal(err)
@@ -121,21 +121,21 @@ func TestAddOutcomeListsEachStepInOrder(t *testing.T) {
 	var decoded struct {
 		Registered bool `json:"registered"`
 		Steps      []struct {
-			Step string `json:"step"`
-			Done bool   `json:"done"`
+			Step  string `json:"step"`
+			State string `json:"state"`
 		} `json:"steps"`
 	}
 	if err := json.Unmarshal(body, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"validate", "reach", "key", "provision", "register"}
-	wantDone := []bool{true, true, true, false, false}
+	want := []string{"validate", "reach", "key", "known-hosts", "provision", "register"}
+	wantState := []string{"done", "done", "done", "skipped", "skipped", "skipped"}
 	if decoded.Registered || len(decoded.Steps) != len(want) {
 		t.Fatalf("the outcome must carry its registration and all steps, got %+v", decoded)
 	}
 	for idx := range want {
-		if decoded.Steps[idx].Step != want[idx] || decoded.Steps[idx].Done != wantDone[idx] {
-			t.Fatalf("step %d must be %s done=%v, got %+v", idx, want[idx], wantDone[idx], decoded.Steps[idx])
+		if decoded.Steps[idx].Step != want[idx] || decoded.Steps[idx].State != wantState[idx] {
+			t.Fatalf("step %d must be %s state=%s, got %+v", idx, want[idx], wantState[idx], decoded.Steps[idx])
 		}
 	}
 }

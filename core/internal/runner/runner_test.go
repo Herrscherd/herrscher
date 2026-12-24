@@ -174,6 +174,42 @@ func TestSSHCopyUsesScp(t *testing.T) {
 	}
 }
 
+func TestSSHCopyTakesAnSSHURITargetAsScpArguments(t *testing.T) {
+	cases := []struct {
+		name, target, port, endpoint string
+	}{
+		{name: "with a port", target: "ssh://me@build1:2222", port: "2222", endpoint: "me@build1:/home/me/bin"},
+		{name: "with an IPv6 address", target: "ssh://me@[2001:db8::1]:2222", port: "2222", endpoint: "me@[2001:db8::1]:/home/me/bin"},
+		{name: "without a port", target: "ssh://me@build1", endpoint: "me@build1:/home/me/bin"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd := SSH{Version: testVersion(), Target: tc.target}.Copy(context.Background(), "/tmp/herrscher", "/home/me/bin")
+			if cmd.Err != nil {
+				t.Fatalf("Copy refused %q: %v", tc.target, cmd.Err)
+			}
+			if got := cmd.Args[len(cmd.Args)-1]; got != tc.endpoint {
+				t.Fatalf("dst = %q, want %q", got, tc.endpoint)
+			}
+			if got := portArgument(cmd.Args); got != tc.port {
+				t.Fatalf("port argument = %q, want %q: %v", got, tc.port, cmd.Args)
+			}
+		})
+	}
+}
+
+func portArgument(argv []string) string {
+	for i, arg := range argv {
+		if arg == "--" {
+			return ""
+		}
+		if arg == "-P" && i+1 < len(argv) {
+			return argv[i+1]
+		}
+	}
+	return ""
+}
+
 func TestSSHPlacesTheTargetAfterOptionTerminator(t *testing.T) {
 	cmd := SSH{Version: testVersion(), Target: "me@build1"}.Command(context.Background(), "", "true")
 	if got := cmd.Args[len(cmd.Args)-3]; got != "--" {

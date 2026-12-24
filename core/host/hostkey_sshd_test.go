@@ -25,6 +25,7 @@ const sshdReadyWait = 5 * time.Second
 
 type testSSHD struct {
 	dir  string
+	home string
 	port int
 	cmd  *exec.Cmd
 }
@@ -39,6 +40,18 @@ func requireSSHTools(t *testing.T) {
 	if _, err := sshdPath(); err != nil {
 		t.Skip("sshd is needed for the ssh host key tests")
 	}
+	if _, err := sftpServerPath(); err != nil {
+		t.Skip("sftp-server is needed for the ssh host key tests")
+	}
+}
+
+func sftpServerPath() (string, error) {
+	for _, path := range []string{"/usr/lib/ssh/sftp-server", "/usr/lib/openssh/sftp-server", "/usr/libexec/sftp-server", "/usr/libexec/openssh/sftp-server"} {
+		if _, err := os.Stat(path); err == nil {
+			return path, nil
+		}
+	}
+	return exec.LookPath("sftp-server")
 }
 
 func sshdPath() (string, error) {
@@ -55,7 +68,14 @@ func sshdPath() (string, error) {
 
 func keygen(t *testing.T, path string) {
 	t.Helper()
-	if out, err := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", path).CombinedOutput(); err != nil {
+	keygenWith(t, path, "-t", "ed25519")
+}
+
+func keygenWith(t *testing.T, path string, args ...string) {
+	t.Helper()
+	argv := append([]string{"-q"}, args...)
+	argv = append(argv, "-N", "", "-f", path)
+	if out, err := exec.CommandContext(t.Context(), "ssh-keygen", argv...).CombinedOutput(); err != nil {
 		t.Fatalf("ssh-keygen %s: %v: %s", path, err, out)
 	}
 }
@@ -107,9 +127,14 @@ func stopProcess(t *testing.T, cmd *exec.Cmd) {
 
 func startTestSSHD(t *testing.T) *testSSHD {
 	t.Helper()
+	return startTestSSHDWithHostKey(t, "-t", "ed25519")
+}
+
+func startTestSSHDWithHostKey(t *testing.T, keyArgs ...string) *testSSHD {
+	t.Helper()
 	requireSSHTools(t)
 	dir := t.TempDir()
-	keygen(t, filepath.Join(dir, "hostkey"))
+	keygenWith(t, filepath.Join(dir, "hostkey"), keyArgs...)
 	keygen(t, filepath.Join(dir, "client"))
 	authorized, err := os.ReadFile(filepath.Join(dir, "client.pub"))
 	if err != nil {
@@ -118,7 +143,11 @@ func startTestSSHD(t *testing.T) *testSSHD {
 	if err := os.WriteFile(filepath.Join(dir, "authorized_keys"), authorized, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	server := &testSSHD{dir: dir, port: freePort(t)}
+	home := filepath.Join(dir, "home")
+	if err := os.Mkdir(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	server := &testSSHD{dir: dir, home: home, port: freePort(t)}
 	server.writeConfig(t)
 	server.start(t)
 	agentSock := testSocketPath(t, "agent.sock")
@@ -143,6 +172,15 @@ func waitForAgentSocket(t *testing.T, path string) {
 
 func (s *testSSHD) writeConfig(t *testing.T) {
 	t.Helper()
+	sftp, err := sftpServerPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapper := filepath.Join(s.dir, "isolated-session")
+	script := fmt.Sprintf("#!/bin/sh\nHOME=%s\nexport HOME\ncd \"$HOME\" || exit 1\ncase \"$SSH_ORIGINAL_COMMAND\" in\n  \"\"|sftp|internal-sftp|%s) exec %s ;;\nesac\nexec /bin/sh -c \"$SSH_ORIGINAL_COMMAND\"\n", s.home, sftp, sftp)
+	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	config := fmt.Sprintf(`Port %d
 ListenAddress 127.0.0.1
 HostKey %s
@@ -152,7 +190,9 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 UsePAM no
 StrictModes no
-`, s.port, filepath.Join(s.dir, "hostkey"), filepath.Join(s.dir, "authorized_keys"))
+ForceCommand %s
+Subsystem sftp internal-sftp
+`, s.port, filepath.Join(s.dir, "hostkey"), filepath.Join(s.dir, "authorized_keys"), wrapper)
 	if err := os.WriteFile(filepath.Join(s.dir, "sshd_config"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -360,4 +400,32 @@ func TestStopProcessIsSafeToCallTwice(t *testing.T) {
 	}
 	stopProcess(t, cmd)
 	stopProcess(t, cmd)
+}
+
+func TestE2EHostAddProvisionsOverAnSSHURITarget(t *testing.T) {
+	current, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	realBin := filepath.Join(current.HomeDir, ".herrscher", "bin", "herrscher")
+	_, realBefore := os.Stat(realBin)
+	server := startTestSSHD(t)
+	target, hostKey := matchingTarget(t, server)
+	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.SetSource(sourceRoot(t)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := addHost(t.Context(), newHostMessages(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), st, addArgs(target, hostKey)); err != nil {
+		t.Fatalf("a host that presents the given key must provision: %v", err)
+	}
+	added, ok := st.FindHost("build1")
+	if !ok || added.Bin == "" || added.BinSHA256 == "" {
+		t.Fatalf("the added host is not provisioned: %+v", added)
+	}
+	if !strings.HasPrefix(added.Bin, server.home+string(filepath.Separator)) {
+		t.Fatalf("the binary must be installed under the isolated HOME %s, got %s", server.home, added.Bin)
+	}
+	if _, after := os.Stat(realBin); (after == nil) != (realBefore == nil) {
+		t.Fatalf("the provisioning test must not change the real home, %s", realBin)
+	}
 }

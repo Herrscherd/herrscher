@@ -508,6 +508,21 @@
     "other": "host provision ran past its {{.Limit}} limit"
   },
   {
+    "id": "add.deadline",
+    "description": "The host add verb ran past its time limit, Limit gives that limit and the stopped step is appended after it",
+    "other": "host add ran past its {{.Limit}} limit"
+  },
+  {
+    "id": "add.cancelled",
+    "description": "The host add verb was cancelled by its caller, the step it stopped at is appended after it",
+    "other": "host add was cancelled"
+  },
+  {
+    "id": "add.cleanup",
+    "description": "A host add failed and its cleanup failed as well, Detail carries the failure and Cleanup carries the cleanup failure",
+    "other": "the cleanup failed as well: {{.Cleanup}}"
+  },
+  {
     "id": "approval.prompt",
     "description": "The question asking the operator to allow a tool request, Request names the tool and its subject",
     "other": "allow {{.Request}}?"

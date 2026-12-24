@@ -508,6 +508,21 @@
     "other": "host provision a dépassé sa limite de {{.Limit}}"
   },
   {
+    "id": "add.deadline",
+    "description": "The host add verb ran past its time limit, Limit gives that limit and the stopped step is appended after it",
+    "other": "host add a dépassé sa limite de {{.Limit}}"
+  },
+  {
+    "id": "add.cancelled",
+    "description": "The host add verb was cancelled by its caller, the step it stopped at is appended after it",
+    "other": "host add a été annulé"
+  },
+  {
+    "id": "add.cleanup",
+    "description": "A host add failed and its cleanup failed as well, Detail carries the failure and Cleanup carries the cleanup failure",
+    "other": "le nettoyage a aussi échoué : {{.Cleanup}}"
+  },
+  {
     "id": "approval.prompt",
     "description": "La question qui demande à l'opérateur d'autoriser une demande d'outil, Request nomme l'outil et son sujet",
     "other": "autoriser {{.Request}} ?"

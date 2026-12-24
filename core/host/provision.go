@@ -3,12 +3,14 @@ package host
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -156,6 +158,12 @@ func probeRemoteTarget(ctx context.Context, run hostRunner, host state.Host) (re
 	return remoteTarget{goos: goos, goarch: goarch, home: home}, nil
 }
 
+const (
+	incomingPrefix         = "herrscher.incoming"
+	incomingStaleMinutes   = 60
+	incomingCleanupTimeout = 30 * time.Second
+)
+
 func copyStaged(ctx context.Context, run hostRunner, staged, incoming string) error {
 	copied := run.Copy(ctx, staged, incoming)
 	var cpErr bytes.Buffer
@@ -171,7 +179,15 @@ func copyStaged(ctx context.Context, run hostRunner, staged, incoming string) er
 }
 
 func installStaged(ctx context.Context, run hostRunner, host state.Host, staged, digest, binDir, bin string) error {
-	incoming := binDir + "/herrscher.incoming"
+	sweepStaleIncoming(ctx, run, binDir)
+	incoming := binDir + "/" + incomingPrefix + "-" + rand.Text()
+	if err := moveIncoming(ctx, run, host, staged, digest, incoming, bin); err != nil {
+		return discardIncoming(ctx, run, incoming, err)
+	}
+	return nil
+}
+
+func moveIncoming(ctx context.Context, run hostRunner, host state.Host, staged, digest, incoming, bin string) error {
 	if err := copyStaged(ctx, run, staged, incoming); err != nil {
 		return err
 	}
@@ -183,6 +199,20 @@ func installStaged(ctx context.Context, run hostRunner, host state.Host, staged,
 	}
 	_, err := capture(ctx, run, "mv", "-f", incoming, bin)
 	return err
+}
+
+func discardIncoming(ctx context.Context, run hostRunner, incoming string, cause error) error {
+	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), incomingCleanupTimeout)
+	defer cancel()
+	if _, err := capture(cleanupCtx, run, "rm", "-f", incoming); err != nil {
+		return errors.Join(cause, err)
+	}
+	return cause
+}
+
+func sweepStaleIncoming(ctx context.Context, run hostRunner, binDir string) {
+	_, err := capture(ctx, run, "find", binDir, "-maxdepth", "1", "-name", incomingPrefix+"*", "-mmin", "+"+strconv.Itoa(incomingStaleMinutes), "-delete")
+	logCleanup(err)
 }
 
 func provisionHost(ctx context.Context, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, run hostRunner, host state.Host, src string) (state.Host, error) {

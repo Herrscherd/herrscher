@@ -253,6 +253,9 @@ func (r *Registry) WantsJSON(args []string) bool {
 
 // Render is the single point that chooses the format of a command outcome.
 func Render(messages *clitext.Messages, res contracts.Result, err error, asJSON bool, lang i18n.Language) (string, error) {
+	if stopped, ok := errors.AsType[stoppedError](err); ok {
+		return "", renderStopped(messages, stopped, asJSON, lang)
+	}
 	if err != nil {
 		return "", Localize(messages, err, lang)
 	}
@@ -264,6 +267,14 @@ func Render(messages *clitext.Messages, res contracts.Result, err error, asJSON 
 		return contracts.NewRenderer().Render(lang, notice)
 	}
 	return renderData(messages, res.Data(), asJSON, lang)
+}
+
+func renderStopped(messages *clitext.Messages, stopped stoppedError, asJSON bool, lang i18n.Language) error {
+	text, err := renderData(messages, stopped.result.Data(), asJSON, orEnglish(lang))
+	if err != nil {
+		return Localize(messages, errors.Join(stopped.cause, err), lang)
+	}
+	return partialError{err: Localize(messages, stopped.cause, lang), partial: text}
 }
 
 func renderData(messages *clitext.Messages, data any, asJSON bool, lang i18n.Language) (string, error) {
@@ -620,6 +631,9 @@ func (e renderedError) Unwrap() error { return e.err }
 
 // Localize returns err with its notice rendered in lang, or err itself when it carries none.
 func Localize(messages *clitext.Messages, err error, lang i18n.Language) error {
+	if stopped, ok := errors.AsType[stoppedError](err); ok {
+		return stoppedError{cause: Localize(messages, stopped.cause, lang), result: stopped.result}
+	}
 	if usage, ok := isUsage(err); ok {
 		return localizedUsage(usage, err, lang)
 	}

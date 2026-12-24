@@ -91,19 +91,6 @@ func remoteAccount(ctx context.Context, t *testing.T, target string) sshAccount 
 	return sshAccount{uid: uid, machineID: strings.TrimSpace(machine)}
 }
 
-func sourceRoot(t *testing.T) string {
-	t.Helper()
-	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	root := filepath.Dir(filepath.Dir(wd))
-	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
-		t.Fatalf("cannot find the module root from %s: %v", wd, err)
-	}
-	return root
-}
-
 func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 	target := e2eTarget(t)
 	ctx := context.Background()

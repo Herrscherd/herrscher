@@ -308,11 +308,7 @@ func assertBlockedWriterOutcome(t *testing.T, c blockedWriterCase, h *hub, name 
 		return
 	}
 	warnings.open()
-	window, cancel := h.newGrace()
-	defer cancel()
-	if !h.sink.flush(window) {
-		t.Fatal("the frozen write did not settle within the grace window")
-	}
+	awaitSinkQuiet(t, h.sink)
 	h.sink.Close()
 	awaitHubLogs(t, h)
 	if outside := warnLinesOutsideBilan(h.messages, logs.String()); len(outside) != 0 {

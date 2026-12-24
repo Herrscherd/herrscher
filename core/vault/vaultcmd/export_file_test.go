@@ -57,7 +57,8 @@ func runExportVerb(ctx context.Context, recipient string) (string, error) {
 		return "", err
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err = reg.MountNative(node); err != nil {
+	err = reg.MountNative(node)
+	if err != nil {
 		return "", err
 	}
 	result, err := reg.Run(ctx, []string{FamilyName, VerbExport}, contracts.Input{Args: map[string]string{ParamTo: recipient}})

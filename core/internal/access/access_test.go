@@ -24,7 +24,7 @@ func (m memoryRoles) Withdraw(principal string) (bool, error) {
 }
 
 func TestOnlyTheFirstRoleOfAPersonIsReportedAsTheFirst(t *testing.T) {
-	roles := access.NewRoles(memoryRoles{})
+	roles := access.NewRoles(make(memoryRoles))
 	for _, granted := range []struct {
 		principal, role string
 		first           bool
@@ -65,7 +65,7 @@ func TestARefusedGrantLeavesTheBookAlone(t *testing.T) {
 		{"session:review", "", access.RefusedNoRole},
 		{"session:review", "owner", access.RefusedSessionRole},
 	} {
-		book := memoryRoles{}
+		book := make(memoryRoles)
 		_, err := access.NewRoles(book).Grant(asked.principal, access.Assignment{Role: asked.role})
 		refused, ok := errors.AsType[*access.RefusedError](err)
 		if !ok || refused.Refusal != asked.refusal || len(book) != 0 {

@@ -145,12 +145,12 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	return clitext.RefuseNamed(messages, errTokenExhausted, clitext.AccountTokenExhausted, contracts.CodeAccountTokenExhausted, req.Connection)
 }
 
-func accountTokenRefusal(messages *clitext.Messages, connection, command string) error {
+func accountTokenRefusal(messages *clitext.Messages, connID, command string) error {
 	return clitext.Refuse(messages, clitext.Refusal{
 		Key:    clitext.AccountTokenRefused,
-		Params: clitext.Params{clitext.ParamName: connection, clitext.ParamCommand: command},
+		Params: clitext.Params{clitext.ParamName: connID, clitext.ParamCommand: command},
 		Notice: contracts.Notice{Code: contracts.CodeAccountTokenRefused, Args: []contracts.Arg{
-			contracts.Text(clitext.ParamName, connection),
+			contracts.Text(clitext.ParamName, connID),
 			contracts.Text(clitext.ParamCommand, command),
 		}},
 		Cause: errTokenRefused,

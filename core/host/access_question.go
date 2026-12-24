@@ -210,16 +210,16 @@ func (s *sessionTable) lastActivity(name string) time.Time {
 	return parsed
 }
 
-func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connection, person string, level contracts.Level, origin string) error {
+func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connID, person string, level contracts.Level, origin string) error {
 	if s == nil || s.access == nil || store == nil {
 		return errConnectionNotShared
 	}
-	owner := store.ConnectionOwner(connection)
-	session, driver := s.ownerDriver(store, store.ConnectionApprovers(connection))
+	owner := store.ConnectionOwner(connID)
+	session, driver := s.ownerDriver(store, store.ConnectionApprovers(connID))
 	now := s.access.now()
 	question := &accessQuestion{
 		id:         newApprovalID(),
-		connection: connection,
+		connection: connID,
 		person:     person,
 		level:      level,
 		origin:     origin,

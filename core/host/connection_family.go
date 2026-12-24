@@ -77,7 +77,7 @@ func (f connectionFamily) listRun(ctx context.Context, input contracts.Input) (c
 	if input.Bool(connSharedParam) {
 		return listShares(ctx, f.store, input)
 	}
-	return listConnections(ctx, f.messages, f.store, f.directory, input.JSON)
+	return listConnections(ctx, f.store, f.directory, input.JSON)
 }
 
 func (f connectionFamily) logRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {

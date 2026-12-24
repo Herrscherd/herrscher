@@ -24,10 +24,10 @@ func principalCtx(t *testing.T, id string) context.Context {
 	return authz.WithPrincipal(t.Context(), authz.Principal{ID: id})
 }
 
-func addShareTestConnectionOwnedBy(t *testing.T, store *state.State, connection, owner string) {
+func addShareTestConnectionOwnedBy(t *testing.T, store *state.State, connID, owner string) {
 	t.Helper()
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
-	if err := store.AddDeclaredConnection(connection, "testbackend", owner, false, live); err != nil {
+	if err := store.AddDeclaredConnection(connID, "testbackend", owner, false, live); err != nil {
 		t.Fatal(err)
 	}
 }

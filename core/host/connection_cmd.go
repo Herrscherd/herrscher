@@ -293,7 +293,7 @@ func optionalConnectionOperand(input contracts.Input) string {
 	return strings.TrimSpace(cli.FirstOperand(input.Get(connRefParam), input.Rest))
 }
 
-func listConnections(ctx context.Context, messages *clitext.Messages, store *state.State, directory *connection.Directory, withHints bool) (contracts.Result, error) {
+func listConnections(ctx context.Context, store *state.State, directory *connection.Directory, withHints bool) (contracts.Result, error) {
 	entries, err := directory.Entries()
 	if err != nil {
 		return contracts.Result{}, err

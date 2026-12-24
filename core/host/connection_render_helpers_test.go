@@ -16,7 +16,7 @@ func connectionLogRendered(ctx context.Context, messages *clitext.Messages, lang
 }
 
 func listConnectionsRendered(ctx context.Context, messages *clitext.Messages, store *state.State, catalog connectionSources, asJSON bool) (string, error) {
-	res, err := listConnections(ctx, messages, store, catalog.over(store), asJSON)
+	res, err := listConnections(ctx, store, catalog.over(store), asJSON)
 	return cli.Render(messages, res, err, asJSON, i18n.English)
 }
 

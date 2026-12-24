@@ -104,7 +104,11 @@ func lockIsFree(t *testing.T, dir string) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = file.Close() }()
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}()
 	free, err := filelock.TryLock(file)
 	if err != nil {
 		t.Fatal(err)

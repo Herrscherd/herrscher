@@ -29,6 +29,7 @@ func TestWordQuotesOnlyWhatAShellWouldChange(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"/srv/work:main", "/srv/work:main"},
 		{"--name=a_b+1.2", "--name=a_b+1.2"},
+		{"", "''"},
 		{"my dir", "'my dir'"},
 		{"~/work", "'~/work'"},
 		{"a*", "'a*'"},

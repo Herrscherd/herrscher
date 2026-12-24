@@ -12,7 +12,7 @@ func Quote(s string) string {
 
 // Word returns s as it is when a POSIX shell already reads it as one literal word, and quoted otherwise.
 func Word(s string) string {
-	if strings.Trim(s, plainChars) != "" {
+	if s == "" || strings.Trim(s, plainChars) != "" {
 		return Quote(s)
 	}
 	return s

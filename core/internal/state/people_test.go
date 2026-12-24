@@ -9,9 +9,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func writeRawState(t *testing.T, body map[string]any) string {
@@ -28,7 +27,7 @@ func writeRawState(t *testing.T, body map[string]any) string {
 }
 
 func localOnly() []organisation.Person {
-	return []organisation.Person{{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}}
+	return []organisation.Person{{ID: authz.LocalPersonID, Name: authz.LocalPersonID, Identities: []string{authz.LocalPersonID}}}
 }
 
 func TestAnEmptyStateGetsTheLocalPersonWithoutAsking(t *testing.T) {
@@ -201,7 +200,7 @@ func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
 
 	refused := []string{""}
 	for _, principal := range refused {
-		if _, err := st.ActorOfPrincipal(principal); !errors.Is(err, ErrCallerUnlinked) {
+		if _, err := st.ActorOfPrincipal(principal); !errors.Is(err, authz.ErrCallerUnlinked) {
 			t.Fatalf("%q gave err %v; want ErrCallerUnlinked", principal, err)
 		}
 	}
@@ -210,7 +209,7 @@ func TestTheActorOfAPrincipalIsTheLinkedPersonOrNobody(t *testing.T) {
 		principal  string
 		wantPerson string
 	}{
-		{principal: authz.LocalPrincipal, wantPerson: LocalPersonID},
+		{principal: authz.LocalPrincipal, wantPerson: authz.LocalPersonID},
 		{principal: "chat:1", wantPerson: "sam"},
 		{principal: authz.SessionPrefix + "mine", wantPerson: "sam"},
 		{principal: "chat:9", wantPerson: ""},

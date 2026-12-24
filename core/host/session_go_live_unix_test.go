@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -33,7 +34,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		config.PluginWritesAllow,
 	)
 	h.runtime = layout
-	err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"})
+	err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"})
 	if !errors.Is(err, errSocketTaken) {
 		t.Fatalf("goLive with a taken command socket = %v, want errSocketTaken", err)
 	}

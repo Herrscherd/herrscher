@@ -3,11 +3,12 @@ package host
 import (
 	"errors"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -48,26 +49,26 @@ func stateFaults() []stateFault {
 		{organisation.ErrPersonExists, clitext.StateFaultPersonExists},
 		{organisation.ErrPersonUnknown, clitext.StateFaultUnknownPerson},
 		{organisation.ErrIdentityLinked, clitext.StateFaultIdentityLinked},
-		{state.ErrCallerUnlinked, clitext.HostFaultCallerUnlinked},
-		{state.ErrProjectExists, clitext.StateFaultProjectExists},
-		{state.ErrNoProject, clitext.StateFaultNoProject},
+		{authz.ErrCallerUnlinked, clitext.HostFaultCallerUnlinked},
+		{projects.ErrExists, clitext.StateFaultProjectExists},
+		{projects.ErrUnknown, clitext.StateFaultNoProject},
 		{state.ErrSessionHasProject, clitext.StateFaultSessionHasProject},
-		{state.ErrRepoListed, clitext.ProjectRepoListed},
-		{state.ErrRepoNotListed, clitext.StateFaultRepoNotListed},
-		{state.ErrRepoNotInProject, clitext.StateFaultRepoNotListed},
-		{state.ErrUnknownProjectRole, clitext.StateFaultUnknownProjectRole},
-		{state.ErrUnknownVisibility, clitext.StateFaultUnknownVisibility},
-		{state.ErrProjectLastOwner, clitext.StateFaultProjectLastOwner},
-		{state.ErrProjectNotMember, clitext.StateFaultProjectNotMember},
-		{state.ErrProjectRole, clitext.StateFaultProjectRole},
-		{state.ErrProjectMemberUnknown, clitext.StateFaultProjectMemberUnknown},
-		{state.ErrProjectMemberListed, clitext.ProjectMemberListed},
-		{state.ErrProjectHostUnknown, clitext.StateFaultProjectHostUnknown},
-		{state.ErrProjectHostListed, clitext.ProjectHostListed},
-		{state.ErrProjectConnectionListed, clitext.ProjectConnectionListed},
-		{state.ErrProjectNotGoverned, clitext.StateFaultProjectNotGoverned},
-		{state.ErrElementUnknown, clitext.ProjectElementUnknown},
-		{state.ErrUnknownElementKind, clitext.StateFaultUnknownElementKind},
+		{projects.ErrRepoListed, clitext.ProjectRepoListed},
+		{projects.ErrRepoNotListed, clitext.StateFaultRepoNotListed},
+		{projects.ErrRepoNotInProject, clitext.StateFaultRepoNotListed},
+		{projects.ErrUnknownRole, clitext.StateFaultUnknownProjectRole},
+		{projects.ErrUnknownVisibility, clitext.StateFaultUnknownVisibility},
+		{projects.ErrLastOwner, clitext.StateFaultProjectLastOwner},
+		{projects.ErrNotMember, clitext.StateFaultProjectNotMember},
+		{projects.ErrRole, clitext.StateFaultProjectRole},
+		{projects.ErrMemberUnknown, clitext.StateFaultProjectMemberUnknown},
+		{projects.ErrMemberListed, clitext.ProjectMemberListed},
+		{projects.ErrHostUnknown, clitext.StateFaultProjectHostUnknown},
+		{projects.ErrHostListed, clitext.ProjectHostListed},
+		{projects.ErrConnectionListed, clitext.ProjectConnectionListed},
+		{projects.ErrNotGoverned, clitext.StateFaultProjectNotGoverned},
+		{projects.ErrElementUnknown, clitext.ProjectElementUnknown},
+		{projects.ErrUnknownElementKind, clitext.StateFaultUnknownElementKind},
 		{state.ErrPullRequestRecorded, clitext.StateFaultPullRequestRecorded},
 		{state.ErrPullRequestOpening, clitext.StateFaultPullRequestOpening},
 		{state.ErrPullRequestMismatch, clitext.StateFaultPullRequestMismatch},
@@ -78,7 +79,7 @@ func stateFaults() []stateFault {
 		{mcp.ErrUnknownServer, clitext.StateFaultUnknownMCPServer},
 		{mcp.ErrInvalidTool, clitext.StateFaultInvalidMCPTool},
 		{mcp.ErrInvalidToolRule, clitext.StateFaultInvalidMCPToolRule},
-		{state.ErrAbbrevInvalid, clitext.StateFaultAbbrevInvalid},
+		{projects.ErrAbbrevInvalid, clitext.StateFaultAbbrevInvalid},
 		{state.ErrSessionTitle, clitext.StateFaultSessionTitleInvalid},
 		{state.ErrSalonInUse, clitext.StateFaultSalonInUse},
 		{state.ErrAccountChanged, clitext.HostFaultAccountChanged},

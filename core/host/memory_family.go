@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/memory/memorycmd"
 	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,15 +25,15 @@ func mountMemoryFamily(reg *cli.Registry, messages *clitext.Messages, lang langu
 		Messages: messages,
 		Language: lang,
 		Lend:     lendFirstMemory(messages),
-		MayRead:  sessionMemoryGate(store, state.ProjectRoleRead),
-		MayWrite: sessionMemoryGate(store, state.ProjectRoleWrite),
+		MayRead:  sessionMemoryGate(store, projects.RoleRead),
+		MayWrite: sessionMemoryGate(store, projects.RoleWrite),
 		Ledger:   recallfile.Beside(statePathOf(store)),
 		Now:      time.Now,
 		Log:      slog.Default(),
 	})
 }
 
-func sessionMemoryGate(store *state.State, required state.ProjectRole) func(context.Context) error {
+func sessionMemoryGate(store *state.State, required projects.Role) func(context.Context) error {
 	return func(ctx context.Context) error {
 		return requireSessionMemoryRole(store, authz.PrincipalFrom(ctx), required)
 	}
@@ -44,7 +45,7 @@ func lendFirstMemory(messages *clitext.Messages) contracts.MemoryLender {
 	}
 }
 
-func requireSessionMemoryRole(store *state.State, principal authz.Principal, required state.ProjectRole) error {
+func requireSessionMemoryRole(store *state.State, principal authz.Principal, required projects.Role) error {
 	if store == nil {
 		return nil
 	}

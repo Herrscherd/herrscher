@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -199,10 +200,10 @@ func TestACloseMarkOfAnOldIncarnationIsDropped(t *testing.T) {
 	marks.begin("kept", "old")
 	marks.finish("kept", manager.ErrSessionCloseUnsaved)
 
-	if _, ok := marks.of(state.Session{Person: state.LocalPersonID, Name: "kept", Incarnation: "new"}); ok {
+	if _, ok := marks.of(state.Session{Person: authz.LocalPersonID, Name: "kept", Incarnation: "new"}); ok {
 		t.Fatal("a mark of another incarnation still blocks the session")
 	}
-	if _, ok := marks.of(state.Session{Person: state.LocalPersonID, Name: "kept", Incarnation: "old"}); ok {
+	if _, ok := marks.of(state.Session{Person: authz.LocalPersonID, Name: "kept", Incarnation: "old"}); ok {
 		t.Fatal("the stale mark was kept")
 	}
 }

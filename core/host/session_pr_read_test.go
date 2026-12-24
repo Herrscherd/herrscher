@@ -9,13 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -27,7 +25,7 @@ func inboxState(t *testing.T) *state.State {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"alpha", "beta", "gamma", "delta", "epsilon"} {
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "chan-" + name, Dir: t.TempDir()}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "chan-" + name, Dir: t.TempDir()}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

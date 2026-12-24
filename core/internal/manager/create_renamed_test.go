@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -82,7 +83,7 @@ func TestClosingASessionRecordedOutsideTheRootKeepsItsOwnRefusal(t *testing.T) {
 	if err := os.MkdirAll(outside, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Worktree: outside, Dir: outside}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Worktree: outside, Dir: outside}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCloseRun(context.Background(), args("name", "alpha"))

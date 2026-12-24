@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -127,7 +128,7 @@ func TestSessionInfoShowsTheIssueOnlyOnceItIsRead(t *testing.T) {
 func TestSessionInfoCarriesTheStoredTaskCountsOfItsIssue(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"alpha", "beta"} {
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -153,7 +154,7 @@ func TestSessionInfoCarriesTheStoredTaskCountsOfItsIssue(t *testing.T) {
 
 func TestSessionInfoCarriesTheChecksOfAKnownPullRequest(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, URL: prTestURL, Checks: contracts.ChecksFailed}); err != nil {

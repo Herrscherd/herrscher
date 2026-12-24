@@ -11,10 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -291,7 +290,7 @@ func reopenSessionWithPullRequest(t *testing.T, st *state.State, record state.Pu
 	if _, err := st.RemoveSession(testSession); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RecordPullRequest(testSession, record); err != nil {
@@ -435,7 +434,7 @@ func savedOpenSessionState(t *testing.T) (*state.State, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}, nil); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err = st.RecordPullRequest(testSession, state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {

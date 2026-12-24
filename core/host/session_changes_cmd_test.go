@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -127,7 +127,7 @@ func TestSessionChangesRefusesUnknownSession(t *testing.T) {
 func TestSessionChangesRefusesRemoteSession(t *testing.T) {
 	dir := changesFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -140,7 +140,7 @@ func TestSessionChangesRefusesRemoteSession(t *testing.T) {
 
 func TestSessionChangesRefusesSessionWithoutDirectory(t *testing.T) {
 	st := prState(t, changesFixtureRepo(t), "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "bare", ChannelID: "chan-bare"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "bare", ChannelID: "chan-bare"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -154,7 +154,7 @@ func TestSessionChangesRefusesSessionWithoutDirectory(t *testing.T) {
 func TestSessionChangesReportsGitFailureInItsOwnWords(t *testing.T) {
 	plain := t.TempDir()
 	st := prState(t, changesFixtureRepo(t), "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "plain", ChannelID: "chan-plain", Dir: plain}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "plain", ChannelID: "chan-plain", Dir: plain}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)

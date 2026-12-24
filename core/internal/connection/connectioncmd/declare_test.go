@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -104,7 +105,7 @@ func TestDefaultReplacesTheOneOfTheSameOwnerAndType(t *testing.T) {
 	if rows := d.listed(); !rows[mainConn].Default || rows[work].Default {
 		t.Fatalf("rows = %+v, want %s alone as the default", rows, mainConn)
 	}
-	if got := d.store.DefaultConnection(state.LocalPersonID, backendfixture.Kind, map[string]bool{mainConn: true, work: true}); got != mainConn {
+	if got := d.store.DefaultConnection(authz.LocalPersonID, backendfixture.Kind, map[string]bool{mainConn: true, work: true}); got != mainConn {
 		t.Fatalf("default = %q, want %s", got, mainConn)
 	}
 }

@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -61,7 +62,7 @@ func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.
 	t.Helper()
 	layout := isolatedRuntimeDir(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -84,7 +85,7 @@ func startAcceptFailure(t *testing.T, grace time.Duration, warnings io.Writer) (
 	name := "inflight-" + newTurnID()
 	h := newInflightHub(t, name, grace, warnings)
 	h.listen = brokenFirstListen()
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
 	return h, name
@@ -175,7 +176,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.listen = brokenFirstListen()
-				if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
+				if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 					t.Fatal(err)
 				}
 				awaitGatedWrite(t, warnings)
@@ -189,7 +190,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
-				if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
+				if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 					t.Fatal(err)
 				}
 				release := make(chan struct{})
@@ -210,7 +211,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.startBridge = func(state.Session, time.Duration) error { return errors.New("bridge refused") }
-				sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}
+				sess := state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}
 				sessionStart := runInBackground(func() { obs.LogCleanup(h.goLiveBridged(t.Context(), sess)) })
 				t.Cleanup(func() {
 					warnings.open()
@@ -228,7 +229,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.listen = brokenFirstListen()
-				if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
+				if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 					t.Fatal(err)
 				}
 				h.trackStartup(startupRun{name: stuckStartupName, cancel: func() {}, done: make(chan struct{})})

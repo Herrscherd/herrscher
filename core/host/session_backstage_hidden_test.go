@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -13,10 +14,10 @@ func TestBackstageHiddenIsABooleanWhateverTheNumberOfHiddenSessions(t *testing.T
 	partDir := t.TempDir()
 	mustAddSessions(
 		t, st,
-		state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead"},
-		state.Session{Person: state.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"},
-		state.Session{Person: state.LocalPersonID, Name: "w2", ChannelID: "c-w2", Parent: "lead"},
-		state.Session{Person: state.LocalPersonID, Name: "w3", ChannelID: "c-w3", Parent: "lead"},
+		state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c-lead"},
+		state.Session{Person: authz.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"},
+		state.Session{Person: authz.LocalPersonID, Name: "w2", ChannelID: "c-w2", Parent: "lead"},
+		state.Session{Person: authz.LocalPersonID, Name: "w3", ChannelID: "c-w3", Parent: "lead"},
 	)
 	sessions := &sessionTable{readAdmission: func(_ context.Context, session string) error {
 		if session == "lead" {

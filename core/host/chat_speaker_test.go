@@ -6,12 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -208,7 +207,7 @@ func TestCreateCoordinatedFromAnUnlinkedIdentityDropsTheCoordinatedModel(t *test
 }
 
 func TestSendAdmitsAnUnlinkedIdentityOnALocalSession(t *testing.T) {
-	st := authzState(t, []state.Session{{Name: "support", Person: state.LocalPersonID}}, nil)
+	st := authzState(t, []state.Session{{Name: "support", Person: authz.LocalPersonID}}, nil)
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "support", contracts.Inbound{Text: "bonjour"})
 	if !errors.Is(err, contracts.ErrNoSession) {

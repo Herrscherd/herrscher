@@ -46,7 +46,7 @@ func peerAddVerbs(t *testing.T) (*connectorFamily, context.Context) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "worker"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "worker"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	family := openConnectorFamily(t, testLanguage(), st, partDir, &noticeSlot{}, peerDeclaringConnector())

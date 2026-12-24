@@ -7,15 +7,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -172,7 +171,7 @@ func TestWhoamiNamesThePersonRoleAndOrganisations(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Person != state.LocalPersonID || body.Role != "owner" || body.Organisations == nil {
+	if body.Person != authz.LocalPersonID || body.Role != "owner" || body.Organisations == nil {
 		t.Fatalf("whoami JSON = %+v, want local, owner and an empty organisation list", body)
 	}
 }

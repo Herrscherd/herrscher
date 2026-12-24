@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -82,7 +83,7 @@ func (w *moveWorld) startSession() string {
 	writeMoveFile(w.t, filepath.Join(path, "notes.txt"), "untracked\n")
 	writeMoveFile(w.t, filepath.Join(path, "build", "out.bin"), "ignored\n")
 	writeMoveFile(w.t, mustTranscriptPath(w.t, os.Getenv("HOME"), path, moveToken), "conversation\n")
-	if err := w.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: moveSessionName, Vendor: e2eBackend(w.t), ResumeToken: moveToken, Worktree: path, Project: moveProject, Repo: moveProject}, nil); err != nil {
+	if err := w.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: moveSessionName, Vendor: e2eBackend(w.t), ResumeToken: moveToken, Worktree: path, Project: moveProject, Repo: moveProject}, nil); err != nil {
 		w.t.Fatal(err)
 	}
 	return path

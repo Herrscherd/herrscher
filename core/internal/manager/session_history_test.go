@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/sessionturns"
 )
@@ -125,7 +126,7 @@ func TestSessionHistoryAttachesALateEntryToItsTurn(t *testing.T) {
 
 func TestSessionHistoryOfAKnownSessionWithoutTranscript(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "quiet", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "quiet", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := &Handler{messages: clitext.NewMessages(), partDir: t.TempDir(), lang: i18n.English, st: st}

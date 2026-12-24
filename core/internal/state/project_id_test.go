@@ -4,6 +4,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func newIdentityState(t *testing.T) *State {
@@ -17,8 +20,8 @@ func newIdentityState(t *testing.T) *State {
 
 func TestAProjectGetsAStableIdentifier(t *testing.T) {
 	st := newIdentityState(t)
-	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"api"}}))
-	must(t, st.AddProject(Project{Name: "blog", Repos: []string{"site"}}))
+	must(t, st.AddProject(projects.Project{Name: "shop", Repos: []string{"api"}}))
+	must(t, st.AddProject(projects.Project{Name: "blog", Repos: []string{"site"}}))
 	shop, _ := st.FindProject("shop")
 	blog, _ := st.FindProject("blog")
 	if !strings.HasPrefix(shop.ID, "prj_") {
@@ -31,15 +34,15 @@ func TestAProjectGetsAStableIdentifier(t *testing.T) {
 
 func TestTheSessionOfAProjectCarriesItsIdentifier(t *testing.T) {
 	st := newIdentityState(t)
-	must(t, st.AddProject(Project{Name: "shop", Repos: []string{"web"}}))
-	must(t, st.AddProject(Project{Name: "blog", Repos: []string{"site"}}))
+	must(t, st.AddProject(projects.Project{Name: "shop", Repos: []string{"web"}}))
+	must(t, st.AddProject(projects.Project{Name: "blog", Repos: []string{"site"}}))
 	shop, _ := st.FindProject("shop")
 	blog, _ := st.FindProject("blog")
 	must(t, st.AddSessionInSlot(Session{Name: "lead", Project: "shop", Repo: "web"}, nil))
 	if got, _ := st.FindSession("lead"); got.ProjectID != shop.ID {
 		t.Fatalf("lead carries %q, want %q", got.ProjectID, shop.ID)
 	}
-	if _, err := st.SetSessionProject("lead", "blog", "site", PersonActor(LocalPersonID)); err != nil {
+	if _, err := st.SetSessionProject("lead", "blog", "site", authz.PersonActor(authz.LocalPersonID)); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := st.FindSession("lead"); got.ProjectID != blog.ID || got.Project != "blog" {

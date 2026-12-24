@@ -8,6 +8,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -64,7 +65,7 @@ func (f *fakeScheduleCreator) Create(_ context.Context, spec contracts.CreateSes
 	}
 	f.created = append(f.created, spec.Name)
 	if f.sessions != nil {
-		f.sessions.rows = append(f.sessions.rows, state.Session{Person: state.LocalPersonID, Name: spec.Name})
+		f.sessions.rows = append(f.sessions.rows, state.Session{Person: authz.LocalPersonID, Name: spec.Name})
 	}
 	return contracts.DataResult(spec.Name), nil
 }

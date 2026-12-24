@@ -4,6 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 // ErrSessionHasProject reports an attach aimed at a session that already belongs to a project.
@@ -28,7 +31,7 @@ func (e *SessionHasProjectError) Is(target error) bool {
 // AttachSessionProject gives the named session its project, repository, worktree and base in one save, and clears
 // its scratch flag. It requires the write role on the project and returns the record it replaced, so a caller can
 // restore it with RestoreSession when the attach cannot be completed.
-func (s *State) AttachSessionProject(name, project, repo, path, base string, actor Actor) (Session, error) {
+func (s *State) AttachSessionProject(name, project, repo, path, base string, actor authz.Actor) (Session, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(name)
@@ -40,12 +43,12 @@ func (s *State) AttachSessionProject(name, project, repo, path, base string, act
 	}
 	pidx, ok := s.projectIndexLocked(project)
 	if !ok {
-		return Session{}, fmt.Errorf("%w: %q", ErrNoProject, project)
+		return Session{}, fmt.Errorf("%w: %q", projects.ErrUnknown, project)
 	}
 	if !slices.Contains(s.Projects[pidx].Repos, repo) {
-		return Session{}, fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, repo, project)
+		return Session{}, fmt.Errorf("%w: %q in %q", projects.ErrRepoNotInProject, repo, project)
 	}
-	if err := s.requireRoleAtLocked(pidx, actor, ProjectRoleWrite); err != nil {
+	if err := s.requireRoleAtLocked(pidx, actor, projects.RoleWrite); err != nil {
 		return Session{}, err
 	}
 	previous := s.Sessions[idx]

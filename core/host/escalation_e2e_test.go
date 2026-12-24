@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -62,7 +63,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 		t.Fatalf("LoadState: %v", err)
 	}
 	for _, name := range []string{"s1", "s2"} {
-		if addErr := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name}, nil); addErr != nil {
+		if addErr := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name}, nil); addErr != nil {
 			t.Fatalf("AddSession: %v", addErr)
 		}
 	}

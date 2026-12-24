@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -213,7 +214,7 @@ func TestRunOneShotSeedWithConsolidatesAndCloses(t *testing.T) {
 		return seedBackend{}, nil
 	}
 
-	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	spy := &seedSpyOrchestrator{}
 	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend}); err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
@@ -331,7 +332,7 @@ func TestASeedProjectsItsLearnedSkillsBeforeTheBackendStarts(t *testing.T) {
 		return seedBackend{}, nil
 	}
 	orch := &learnedSkillSpy{skill: contracts.Node{Key: "agents/alpha/skills/brask-release", Kind: contracts.KindSkill, Title: "release the Brask repository", Body: "Run make tag, then make ship ZONE=4."}}
-	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", Worktree: worktree}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel", Worktree: worktree}
 	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), orch, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend}); err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
 	}
@@ -345,7 +346,7 @@ func TestASeedKeepsItsReplyWhenConsolidationFails(t *testing.T) {
 		return seedBackend{reply: "réponse gardée"}, nil
 	}
 
-	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	spy := &consolidateSpy{err: context.DeadlineExceeded}
 	got, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, warnings: io.Discard})
 	if err != nil {
@@ -361,7 +362,7 @@ func TestASeedConsolidatesOnItsOwnBudget(t *testing.T) {
 		return seedBackend{}, nil
 	}
 
-	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	const turn = 10 * time.Second
 	spy := &consolidateSpy{}
 	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy,
@@ -384,7 +385,7 @@ func TestASeedWithACadenceDoesNotConsolidateTwice(t *testing.T) {
 		return seedBackend{}, nil
 	}
 
-	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", ConsolidateEvery: 1}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel", ConsolidateEvery: 1}
 	spy := &consolidateSpy{}
 	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend}); err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
@@ -399,7 +400,7 @@ func TestASeedWhoseCadenceNeverFallsInOneTurnStillConsolidates(t *testing.T) {
 		return seedBackend{}, nil
 	}
 
-	sess := state.Session{Person: state.LocalPersonID, Name: "solo", ChannelID: "channel", ConsolidateEvery: 10}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel", ConsolidateEvery: 10}
 	spy := &consolidateSpy{}
 	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), spy, oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend}); err != nil {
 		t.Fatalf("runOneShotSeedWith: %v", err)
@@ -485,7 +486,7 @@ func TestSeedBackendNeverCarriesTheGatewayTokenWithAProxy(t *testing.T) {
 func TestConsolidationFailureIsWarnedInTheSessionLanguage(t *testing.T) {
 	spy := &consolidateSpy{err: errors.New("disque plein")}
 	var printed bytes.Buffer
-	consolidateOneShot(context.Background(), spy, newSeedGate(clitext.NewMessages(), "solo", &printed, fixedLanguageSource(i18n.French)), state.Session{Person: state.LocalPersonID, Name: "solo"}, clitext.NewMessages(), &printed, fixedLanguageSource(i18n.French))
+	consolidateOneShot(context.Background(), spy, newSeedGate(clitext.NewMessages(), "solo", &printed, fixedLanguageSource(i18n.French)), state.Session{Person: authz.LocalPersonID, Name: "solo"}, clitext.NewMessages(), &printed, fixedLanguageSource(i18n.French))
 	if !spy.called {
 		t.Fatal("consolidation was not attempted")
 	}

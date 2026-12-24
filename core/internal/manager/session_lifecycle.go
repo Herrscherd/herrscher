@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -180,7 +181,7 @@ func (h *Handler) resumeSlot(ctx context.Context, sess state.Session) (*state.Ho
 	if err != nil {
 		return nil, h.projectFault(sess.Project, err)
 	}
-	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(sess.Name, actor, state.ProjectRoleWrite)); err != nil {
+	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(sess.Name, actor, projects.RoleWrite)); err != nil {
 		return nil, err
 	}
 	if err := h.checkProjectOn(sess.Host, sess.Project); err != nil {

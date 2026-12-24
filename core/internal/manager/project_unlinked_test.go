@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -47,7 +47,7 @@ func TestAReservedUnverifiedLocalPrincipalIsUnlinkedOnAnOpenProject(t *testing.T
 func TestAGuestSessionCreatesASessionOnAnOpenProject(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "guest", Guest: true}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "guest", Guest: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(asPrincipal(authz.SessionPrefix+"guest"), args("name", "demo", "project", "app")); err != nil {
@@ -62,7 +62,7 @@ func TestAnEmptyPrincipalIsRefusedEvenOnAnOpenProject(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
 	_, err := h.sessionCreateRun(asPrincipal(""), args("name", "demo", "project", "app"))
-	if !errors.Is(err, state.ErrCallerUnlinked) {
+	if !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("an empty principal must be refused: got %v", err)
 	}
 	if len(hs.wt.created) != 0 {
@@ -76,11 +76,11 @@ func TestAnUnlinkedDeviceCannotCreateASessionOnAGovernedProject(t *testing.T) {
 	if err := st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("app", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.AddProjectMember("app", "sam", projects.RoleAdmin, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCreateRun(asPrincipal("chat:9"), args("name", "demo", "project", "app"))
-	if !errors.Is(err, state.ErrCallerUnlinked) {
+	if !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked device on a governed project: got %v, want ErrCallerUnlinked", err)
 	}
 	if len(hs.wt.created) != 0 {
@@ -94,14 +94,14 @@ func TestAGuestSessionCannotCreateASessionOnAGovernedProject(t *testing.T) {
 	if err := st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("app", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.AddProjectMember("app", "sam", projects.RoleAdmin, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "guest", Guest: true}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "guest", Guest: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionCreateRun(asPrincipal(authz.SessionPrefix+"guest"), args("name", "demo", "project", "app"))
-	if !errors.Is(err, state.ErrCallerUnlinked) {
+	if !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("a guest session on a governed project: got %v, want ErrCallerUnlinked", err)
 	}
 }
@@ -117,7 +117,7 @@ func TestAnUnlinkedDeviceSetsAnElementOfAnOpenProject(t *testing.T) {
 func TestAnUnlinkedDeviceCannotSetAnElementOfAGovernedProject(t *testing.T) {
 	h, _ := governedShopWithRepos(t)
 	_, err := h.projectElementRun(asPrincipal("chat:9"), args("project", "shop", "kind", "repo", "ref", "api", "visibility", "private"))
-	if !errors.Is(err, state.ErrCallerUnlinked) {
+	if !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked device on a governed project: got %v, want ErrCallerUnlinked", err)
 	}
 }

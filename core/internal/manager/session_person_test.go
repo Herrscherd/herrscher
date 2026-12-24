@@ -5,12 +5,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -33,7 +32,7 @@ func TestASessionStartedWithoutAnIdentityBelongsToTheLocalPerson(t *testing.T) {
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "alpha")); err != nil {
 		t.Fatalf("create alpha: %v", err)
 	}
-	if got := h.st.PersonOfSession("alpha"); got != state.LocalPersonID {
+	if got := h.st.PersonOfSession("alpha"); got != authz.LocalPersonID {
 		t.Fatalf("alpha belongs to %q, want local", got)
 	}
 }
@@ -47,7 +46,7 @@ func TestASessionStartedByAnUnlinkedDeviceBelongsToTheLocalPersonAndAnotherPerso
 		t.Fatalf("create alpha: %v", err)
 	}
 	owner := h.st.PersonOfSession("alpha")
-	if owner != state.LocalPersonID {
+	if owner != authz.LocalPersonID {
 		t.Fatalf("alpha belongs to %q, want local", owner)
 	}
 	req := authz.RequestOf(sessionVerb(t, h, "close"))

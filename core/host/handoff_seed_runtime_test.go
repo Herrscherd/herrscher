@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -55,7 +56,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	partDir := t.TempDir()
 	statePath := filepath.Join(partDir, "state.json")
 	st := state.NewState(statePath)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)

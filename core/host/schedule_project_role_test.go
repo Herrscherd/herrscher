@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -36,7 +37,7 @@ func TestAReadOnlyMemberCannotScheduleInAGovernedProject(t *testing.T) {
 
 func TestAWriterSchedulesCarryTheProjectIdentifier(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.SetProjectMemberRole("shop", "lea", projects.RoleWrite, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := scheduleAs(st, authz.Principal{ID: "chat:2"}); err != nil {
@@ -59,10 +60,10 @@ func TestAnUnlinkedDeviceSchedulesOnAnOpenProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := scheduleAs(st, authz.Principal{ID: "chat:9"}); err != nil {
@@ -81,7 +82,7 @@ func TestAnUnlinkedDeviceSchedulesOnAnOpenProject(t *testing.T) {
 
 func TestAnUnlinkedDeviceCannotScheduleInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := scheduleAs(st, authz.Principal{ID: "chat:9"}); !errors.Is(err, state.ErrCallerUnlinked) {
+	if err := scheduleAs(st, authz.Principal{ID: "chat:9"}); !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked device on a governed project: err = %v, want ErrCallerUnlinked", err)
 	}
 }
@@ -91,13 +92,13 @@ func TestAnEmptyPrincipalCannotScheduleEvenOnAnOpenProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := scheduleAs(st, authz.Principal{}); !errors.Is(err, state.ErrCallerUnlinked) {
+	if err := scheduleAs(st, authz.Principal{}); !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("an empty principal must be refused: err = %v", err)
 	}
 }

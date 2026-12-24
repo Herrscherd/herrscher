@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -97,7 +98,7 @@ func TestApproveRulesListsOneSession(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if _, err := st.AddSessionApprovalRule("s1", "allow Read(*)"); err != nil {
@@ -123,7 +124,7 @@ func TestApproveModeRefusesUnknownMode(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "mode", "s1", "loose"}); err == nil {
@@ -144,7 +145,7 @@ func TestApproveModeRefusesPlanOnABackendThatCannotEnforceIt(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	_, err := reg.Dispatch(context.Background(), []string{"approve", "mode", "s1", "plan"})
@@ -243,7 +244,7 @@ func TestSessionPolicyMergesAgentFile(t *testing.T) {
 			t.Fatalf("AddApprovalRule %q: %v", r, err)
 		}
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Agent: "a1", Approvals: "strict"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Agent: "a1", Approvals: "strict"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 
@@ -327,7 +328,7 @@ func TestReadAgentPolicyMissingFile(t *testing.T) {
 }
 
 func TestApproveModeHooksTheSessionItSets(t *testing.T) {
-	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "s1"})
+	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "s1"})
 	var hooked []string
 	reg := cli.NewRegistry(clitext.NewMessages())
 	hook := func(_ context.Context, session string) string {

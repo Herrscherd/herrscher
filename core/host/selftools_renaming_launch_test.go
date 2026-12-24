@@ -10,12 +10,13 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestARenameDuringALaunchKeepsTheEntryAndTheWarningUnderTheNewName(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, found := store.FindSession("s1")
@@ -43,7 +44,7 @@ func TestARenameDuringALaunchKeepsTheEntryAndTheWarningUnderTheNewName(t *testin
 
 func TestAFailedLaunchLogsTheSessionUnderTheNameItHasNow(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sess, found := store.FindSession("s1")

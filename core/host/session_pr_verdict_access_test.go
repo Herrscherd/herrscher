@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -23,7 +22,7 @@ func reviewAccessHub(t *testing.T, st *state.State, coord contracts.Coordinator)
 
 func addChildSession(t *testing.T, st *state.State, name string) {
 	t.Helper()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c"}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -106,7 +107,7 @@ func TestMCPDisableForSessionCutsTheServerAndRegeneratesTheSession(t *testing.T)
 	desk := newDesk(t, setup{probe: answering("", false)})
 	store := desk.store
 	desk.addDocs(t)
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1"}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := desk.run(t, "disable", args{"name": "docs", "session": "s1"}); err != nil {
@@ -131,7 +132,7 @@ func TestMCPUseReportsThatTheSessionsCouldNotFollow(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			desk := newDesk(t, setup{probe: answering("", false), refusal: errStuck})
 			desk.addDocs(t)
-			if err := desk.store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1"}, nil); err != nil {
+			if err := desk.store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := desk.run(t, "disable", target); !errors.Is(err, errStuck) {

@@ -9,13 +9,13 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, "testbackend:work")
-	req := BackendRequest{Connection: "testbackend:work", AccountRoot: fx.accounts, Person: state.LocalPersonID, holder: fx.standing()}
+	req := BackendRequest{Connection: "testbackend:work", AccountRoot: fx.accounts, Person: authz.LocalPersonID, holder: fx.standing()}
 	env, release, err := sessionEnv(WithLocalOperator(t.Context()), clitext.NewMessages(), req, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
@@ -37,7 +37,7 @@ func TestSessionEnvCarriesTheStoredTokenAndNoProfile(t *testing.T) {
 func TestWithoutAStoredTokenTheProfileOptionStillApplies(t *testing.T) {
 	fx := isolateTokenTest(t)
 	root, _ := profileRoot(t, backendfixture.Kind, "perso")
-	req := BackendRequest{Connection: "testbackend:perso", AccountRoot: root, Account: "perso", Person: state.LocalPersonID, holder: fx.standing()}
+	req := BackendRequest{Connection: "testbackend:perso", AccountRoot: root, Account: "perso", Person: authz.LocalPersonID, holder: fx.standing()}
 	env, release, err := sessionEnv(t.Context(), clitext.NewMessages(), req, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)

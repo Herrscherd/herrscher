@@ -5,9 +5,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 const lastUsedGranularity = time.Minute
@@ -236,7 +236,7 @@ func (s *State) ensureMarkLocked(connID, connectionType string) int {
 	if idx := s.markIndexLocked(connID); idx >= 0 {
 		return idx
 	}
-	s.ConnectionMarks = append(s.ConnectionMarks, connection.Mark{ID: connID, Type: connectionType, Owner: LocalPersonID})
+	s.ConnectionMarks = append(s.ConnectionMarks, connection.Mark{ID: connID, Type: connectionType, Owner: authz.LocalPersonID})
 	return len(s.ConnectionMarks) - 1
 }
 

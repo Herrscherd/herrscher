@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -59,7 +60,7 @@ func seedWithAutomaticCompactionAndPublish(t *testing.T, backend contracts.Backe
 			return backend, nil
 		},
 	}
-	sess := state.Session{Person: state.LocalPersonID, Name: "seed-a", Vendor: backendfixture.Kind, ChannelID: "channel"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "seed-a", Vendor: backendfixture.Kind, ChannelID: "channel"}
 	return runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", "turn-1", nil, runtime)
 }
 

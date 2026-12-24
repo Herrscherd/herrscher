@@ -19,15 +19,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zalando/go-keyring"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/zalando/go-keyring"
 )
 
 const deviceTestTimeout = 10 * time.Second
@@ -162,7 +162,7 @@ func (r deviceRig) pairAndApproveWith(role string, key *ecdsa.PrivateKey) (Devic
 		if outcome.err != nil {
 			r.t.Fatalf("PairDevice: %v", outcome.err)
 		}
-		if _, err := r.st.LinkIdentities(state.LocalPersonID, []string{r.deviceID().Principal().ID}); err != nil {
+		if _, err := r.st.LinkIdentities(authz.LocalPersonID, []string{r.deviceID().Principal().ID}); err != nil {
 			r.t.Fatalf("link the device to the local person: %v", err)
 		}
 		return outcome.creds, parsed

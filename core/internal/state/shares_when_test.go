@@ -4,10 +4,10 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func TestPutShareWhenEvaluatesTheRightUnderTheStateLock(t *testing.T) {
@@ -15,10 +15,10 @@ func TestPutShareWhenEvaluatesTheRightUnderTheStateLock(t *testing.T) {
 	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
+	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", authz.LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	share := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand, GrantedBy: LocalPersonID}
+	share := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand, GrantedBy: authz.LocalPersonID}
 	permit := func(connection.Right) bool {
 		if s.mu.TryLock() {
 			s.mu.Unlock()
@@ -26,7 +26,7 @@ func TestPutShareWhenEvaluatesTheRightUnderTheStateLock(t *testing.T) {
 		}
 		return true
 	}
-	if err := s.PutShareWhen(share, computed("banyan:max-1"), LocalPersonID, permit); err != nil {
+	if err := s.PutShareWhen(share, computed("banyan:max-1"), authz.LocalPersonID, permit); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -36,10 +36,10 @@ func TestPutShareWhenRefusedWritesNothing(t *testing.T) {
 	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
+	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", authz.LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	share := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand, GrantedBy: LocalPersonID}
+	share := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand, GrantedBy: authz.LocalPersonID}
 	refused := func(connection.Right) bool { return false }
 	if err := s.PutShareWhen(share, computed("banyan:max-1"), "sam", refused); !errors.Is(err, connection.ErrSharePermission) {
 		t.Fatalf("err = %v, want ErrSharePermission", err)
@@ -54,16 +54,16 @@ func TestPutShareWhenPassesTheRightOfTheActor(t *testing.T) {
 	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
+	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", authz.LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	share := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand, GrantedBy: LocalPersonID}
+	share := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand, GrantedBy: authz.LocalPersonID}
 	var seen connection.Right
 	capture := func(right connection.Right) bool {
 		seen = right
 		return true
 	}
-	if err := s.PutShareWhen(share, computed("banyan:max-1"), LocalPersonID, capture); err != nil {
+	if err := s.PutShareWhen(share, computed("banyan:max-1"), authz.LocalPersonID, capture); err != nil {
 		t.Fatal(err)
 	}
 	if !seen.Manages {

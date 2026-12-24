@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -25,7 +25,7 @@ func shellFixture(t *testing.T, mode string) (*state.State, *approvaldesk.Desk, 
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Dir: dir}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Dir: dir}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	if mode != "" {
@@ -80,7 +80,7 @@ func TestSessionShellRefusesEmptyAndUnknown(t *testing.T) {
 
 func TestSessionShellRefusesARemoteSessionBeforeAnyApproval(t *testing.T) {
 	st, approvals, sessions, dir := shellFixture(t, "bypass")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "distante", ChannelID: "c2", Dir: dir, Host: "box-distante"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "distante", ChannelID: "c2", Dir: dir, Host: "box-distante"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	marker := filepath.Join(dir, "touched")

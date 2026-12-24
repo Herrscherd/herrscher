@@ -3,12 +3,12 @@ package manager
 import (
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func TestProjectReplyRendersTheTextItWasGiven(t *testing.T) {
 	var h Handler
-	res, err := h.projectReply(state.Project{Name: "alpha"}, "projet alpha prêt")
+	res, err := h.projectReply(projects.Project{Name: "alpha"}, "projet alpha prêt")
 	if err != nil {
 		t.Fatal(err)
 	}

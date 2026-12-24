@@ -10,8 +10,8 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -37,7 +37,7 @@ func boundKinds(driver *sessionDriver) []string {
 
 func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	driver := newSessionDriver(clitext.NewMessages(), "alpha", boundGateways([]Deps{kindedDep("chat"), kindedDep("relay")}, []string{"chat"}), nil, nil, nil)
@@ -66,7 +66,7 @@ func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 
 func TestRebindReportsNoLiveSession(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
@@ -104,7 +104,7 @@ func readingDep(kind string, reader *countingReader) Deps {
 
 func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	chat, relay := &countingReader{}, &countingReader{}

@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -72,7 +73,7 @@ func TestTheSeedReportsAMalformedSkillBudgetInTheSessionLanguage(t *testing.T) {
 			return idleSeedBackend{}, nil
 		},
 	}
-	refusals := seedRefusals(runSeedOneTurn(t, state.Session{Person: state.LocalPersonID, Name: "solo", Agent: "alpha", ChannelID: "channel"}, runtime))
+	refusals := seedRefusals(runSeedOneTurn(t, state.Session{Person: authz.LocalPersonID, Name: "solo", Agent: "alpha", ChannelID: "channel"}, runtime))
 	if len(refusals) != 1 || !strings.Contains(refusals[0], "Le budget des compétences de l'agent alpha est illisible") {
 		t.Fatalf("the turn must be refused in the session language naming the agent, got %q", refusals)
 	}
@@ -111,7 +112,7 @@ func TestTheSeedReportsAMenuFloorInTheSessionLanguage(t *testing.T) {
 			return idleSeedBackend{}, nil
 		},
 	}
-	sess := state.Session{Person: state.LocalPersonID, Name: "solo", Agent: "alpha", ChannelID: "channel", Dir: workspace}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", Agent: "alpha", ChannelID: "channel", Dir: workspace}
 	refusals := seedRefusals(runSeedOneTurn(t, sess, runtime))
 	if len(refusals) != 1 || !strings.Contains(refusals[0], "Le budget du menu des compétences (1 jetons) est inférieur aux") {
 		t.Fatalf("the turn must be refused in the session language with the floor, got %q", refusals)

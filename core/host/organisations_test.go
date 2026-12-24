@@ -6,14 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -25,7 +24,7 @@ const (
 
 func orgTestInvite(t *testing.T, store *state.State, token string, expires time.Time) {
 	t.Helper()
-	if err := store.IssueInvite(orgTestName, organisation.RoleMember, state.LocalPersonID, organisation.InviteDigest(token), expires, time.Now()); err != nil {
+	if err := store.IssueInvite(orgTestName, organisation.RoleMember, authz.LocalPersonID, organisation.InviteDigest(token), expires, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -33,7 +32,7 @@ func orgTestInvite(t *testing.T, store *state.State, token string, expires time.
 func orgTestStore(t *testing.T) *state.State {
 	t.Helper()
 	store := shareTestStore(t, shareTestConnection)
-	if err := store.CreateOrg(orgTestName, state.LocalPersonID); err != nil {
+	if err := store.CreateOrg(orgTestName, authz.LocalPersonID); err != nil {
 		t.Fatal(err)
 	}
 	return store
@@ -46,7 +45,7 @@ func orgTestInput(rest []string, args map[string]string) contracts.Input {
 func reviewJoin(t *testing.T, store *state.State, person string, role organisation.Role) {
 	t.Helper()
 	digest := organisation.InviteDigest("invite-" + person)
-	if err := store.IssueInvite(orgTestName, role, state.LocalPersonID, digest, time.Now().Add(time.Hour), time.Now()); err != nil {
+	if err := store.IssueInvite(orgTestName, role, authz.LocalPersonID, digest, time.Now().Add(time.Hour), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.AcceptInvite(digest, person, time.Now()); err != nil {
@@ -112,12 +111,12 @@ func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 	}
 	if err := ledger.Append(t.Context(), []usage.Record{
 		{Time: time.Now(), Session: "beta", Person: reviewAna, Connection: shareTestConnection, In: 40, Out: 4, Cost: 1},
-		{Time: time.Now(), Session: "alpha", Person: state.LocalPersonID, Connection: shareTestConnection, In: 100, Out: 10, Cost: 2},
+		{Time: time.Now(), Session: "alpha", Person: authz.LocalPersonID, Connection: shareTestConnection, In: 100, Out: 10, Cost: 2},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	report := runOrg(t, reg, reviewAna, "usage", named)
-	if !strings.Contains(report, "member "+reviewAna+": 1 calls") || strings.Contains(report, "member "+state.LocalPersonID) {
+	if !strings.Contains(report, "member "+reviewAna+": 1 calls") || strings.Contains(report, "member "+authz.LocalPersonID) {
 		t.Fatalf("member usage %q should show only the member's own calls", report)
 	}
 	runOrg(t, reg, reviewAna, "leave", named)

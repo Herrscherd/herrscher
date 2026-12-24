@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -244,14 +245,14 @@ func (d moveDeps) checkWriter(ctx context.Context, sess state.Session) error {
 	if err != nil {
 		return err
 	}
-	return projectRoleFault(d.store.RequireSessionProjectRole(sess.Name, actor, state.ProjectRoleWrite))
+	return projectRoleFault(d.store.RequireSessionProjectRole(sess.Name, actor, projects.RoleWrite))
 }
 
 func projectRoleFault(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, state.ErrProjectRole), errors.Is(err, state.ErrProjectNotMember):
+	case errors.Is(err, projects.ErrRole), errors.Is(err, projects.ErrNotMember):
 		return fmt.Errorf("%w: %w", errProjectRoleTooLow, err)
 	}
 	return err
@@ -279,7 +280,7 @@ func destinationHostName(destination string) string {
 }
 
 func projectHostFault(err error) error {
-	if errors.Is(err, state.ErrProjectHostUnknown) {
+	if errors.Is(err, projects.ErrHostUnknown) {
 		return fmt.Errorf("%w: %w", errProjectHostDenied, err)
 	}
 	return err

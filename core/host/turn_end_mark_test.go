@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -16,9 +17,9 @@ import (
 func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, string) {
 	t.Helper()
 	partDir := t.TempDir()
-	h, st := newMarkHub(t, partDir, state.Session{Person: state.LocalPersonID, Name: "main"})
+	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	h.openTurnMark("main", "turn-1")
-	sink := h.liveSink(context.Background(), state.Session{Person: state.LocalPersonID, Name: "main"})
+	sink := h.liveSink(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "main"})
 	sink.TurnSettled = nil
 	d := newSessionDriver(clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.gate = noBudgetGate{}

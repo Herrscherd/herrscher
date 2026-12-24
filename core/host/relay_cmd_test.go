@@ -12,8 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -79,7 +79,7 @@ func relayTestProxy(t *testing.T, recorder keyproxy.Recorder) *keyproxy.Proxy {
 
 func grantRelayed(t *testing.T, proxy *keyproxy.Proxy, connID, session string) keyproxy.Grant {
 	t.Helper()
-	owner := relayOwner{Session: session, Person: state.LocalPersonID}
+	owner := relayOwner{Session: session, Person: authz.LocalPersonID}
 	grant, err := proxy.Grant(relayTestRoute(t), relayLease(connID, owner, contracts.LevelAdmin))
 	if err != nil {
 		t.Fatalf("Grant: %v", err)
@@ -205,7 +205,7 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 func TestProviderKeyCallsBelongToTheProviderConnection(t *testing.T) {
 	root, _ := profileRoot(t)
 	proxy := relayTestProxy(t, newJournalSpy())
-	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: state.LocalPersonID}
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: authz.LocalPersonID}
 
 	if _, _, err := sessionEnv(context.Background(), clitext.NewMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
 		t.Fatalf("sessionEnv: %v", err)
@@ -225,7 +225,7 @@ func TestDeclaredConnectionKeyCallsBelongToTheDeclaredConnection(t *testing.T) {
 	fx.declareWithToken(t, declared)
 	root, _ := profileRoot(t)
 	proxy := relayTestProxy(t, newJournalSpy())
-	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: state.LocalPersonID, Connection: declared, holder: fx.standing()}
+	req := BackendRequest{AccountRoot: root, Keys: proxy, Session: "s1", Person: authz.LocalPersonID, Connection: declared, holder: fx.standing()}
 
 	if _, _, err := sessionEnv(WithLocalOperator(t.Context()), clitext.NewMessages(), req, backendfixture.Kind, modelRoute{}); err != nil {
 		t.Fatalf("sessionEnv: %v", err)

@@ -9,12 +9,13 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
 func TestSessionLangStoresTheLanguageAndRepliesInIt(t *testing.T) {
-	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha"})
+	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "alpha"})
 	got, err := setSessionLang(clitext.NewMessages(), st, i18n.English, "alpha", "fr")
 	if err != nil {
 		t.Fatalf("setSessionLang: %v", err)
@@ -30,7 +31,7 @@ func TestSessionLangStoresTheLanguageAndRepliesInIt(t *testing.T) {
 }
 
 func TestSessionLangAutoClearsTheSessionAndRepliesInTheOperatorLanguage(t *testing.T) {
-	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha", Language: "fr"})
+	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "alpha", Language: "fr"})
 	got, err := setSessionLang(clitext.NewMessages(), st, i18n.French, "alpha", language.Auto)
 	if err != nil {
 		t.Fatalf("setSessionLang: %v", err)
@@ -45,7 +46,7 @@ func TestSessionLangAutoClearsTheSessionAndRepliesInTheOperatorLanguage(t *testi
 }
 
 func TestSessionLangVerbRunsThroughTheCommand(t *testing.T) {
-	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha"})
+	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "alpha"})
 	reg := sessionLeafRegistry(t, sessionLangLeaf(testLeafNames(t), clitext.NewMessages(), st, fixedLanguage(i18n.English)))
 	runSessionLeaf(t, reg, "lang", contracts.Input{Args: map[string]string{paramName: "alpha", paramLang: "fr"}})
 	if sess, _ := st.FindSession("alpha"); sess.Language != "fr" {
@@ -54,7 +55,7 @@ func TestSessionLangVerbRunsThroughTheCommand(t *testing.T) {
 }
 
 func TestSessionLangRefusesAnythingOutsideTheClosedSetInTheSessionLanguage(t *testing.T) {
-	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "alpha", Language: "fr"})
+	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "alpha", Language: "fr"})
 	_, err := setSessionLang(clitext.NewMessages(), st, i18n.English, "alpha", "klingon")
 	if !errors.Is(err, language.ErrUnsupportedLang) {
 		t.Fatalf("setSessionLang(klingon) = %v, want language.ErrUnsupportedLang", err)
@@ -85,7 +86,7 @@ func TestLocalizeHostErrorTranslatesEverySentinelInOneError(t *testing.T) {
 }
 
 func TestCommandErrorsUseTheTargetSessionLanguage(t *testing.T) {
-	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"}, state.Session{Person: state.LocalPersonID, Name: "bare"})
+	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "fr-s", Language: "fr"}, state.Session{Person: authz.LocalPersonID, Name: "bare"})
 	cases := []struct {
 		name     string
 		args     map[string]string

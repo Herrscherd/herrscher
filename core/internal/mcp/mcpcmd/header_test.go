@@ -8,16 +8,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -31,13 +30,13 @@ func signedInDesk(t *testing.T, handler http.Handler, tokens oauthflow.Tokens, s
 	t.Helper()
 	provider := servedBy(t, handler)
 	server := signedInServer(provider.URL)
-	server.Owner = state.LocalPersonID
+	server.Owner = authz.LocalPersonID
 	desk := deskOf(t, setup{keeper: keeperHolding(t, clientOf(provider), tokens), strangers: strangers}, server)
 	if err := desk.store.AddPerson(organisation.Person{ID: otherPerson}); err != nil {
 		t.Fatal(err)
 	}
 	sessions := []state.Session{
-		{Name: ownerSession, ChannelID: "c-owner", Vendor: backendfixture.Kind, Person: state.LocalPersonID},
+		{Name: ownerSession, ChannelID: "c-owner", Vendor: backendfixture.Kind, Person: authz.LocalPersonID},
 		{Name: otherSession, ChannelID: "c-other", Vendor: backendfixture.Kind, Person: otherPerson},
 	}
 	for idx := range sessions {

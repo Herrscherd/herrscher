@@ -6,13 +6,14 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestReconcileReturnsOnlyAfterItsRetiredSessionExits(t *testing.T) {
 	h := newTestHub(t)
 	name := "reconcile-retired-" + newTurnID()
-	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
+	sess := state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
 	if err := h.st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}

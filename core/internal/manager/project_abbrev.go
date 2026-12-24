@@ -6,7 +6,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 const abbrevParam = "abbrev"
@@ -17,7 +18,7 @@ func (h *Handler) projectAbbrevSetRun(ctx context.Context, input contracts.Input
 		return contracts.Result{}, err
 	}
 	text, _ := input.Lookup(abbrevParam)
-	abbrev, parseErr := state.ParseAbbrev(text)
+	abbrev, parseErr := projects.ParseAbbrev(text)
 	if parseErr != nil {
 		return contracts.Result{}, &InvalidValueError{Field: abbrevParam, Value: text, Hint: h.text(clitext.ProjectHintAbbrev, nil)}
 	}
@@ -31,13 +32,13 @@ func (h *Handler) projectAbbrevClearRun(ctx context.Context, input contracts.Inp
 		return contracts.Result{}, err
 	}
 	reply := h.text(clitext.ProjectAbbrevCleared, clitext.Params{clitext.ParamName: project.Name})
-	return h.commitAbbrev(ctx, input, project, state.Abbrev{}, reply)
+	return h.commitAbbrev(ctx, input, project, projects.Abbrev{}, reply)
 }
 
-func (h *Handler) commitAbbrev(ctx context.Context, input contracts.Input, project state.Project, abbrev state.Abbrev, reply string) (contracts.Result, error) {
+func (h *Handler) commitAbbrev(ctx context.Context, input contracts.Input, project projects.Project, abbrev projects.Abbrev, reply string) (contracts.Result, error) {
 	updated := project
 	updated.Abbrev = abbrev
-	return h.commitProjectChange(ctx, input, updated, func(by state.Actor, now time.Time) error {
+	return h.commitProjectChange(ctx, input, updated, func(by authz.Actor, now time.Time) error {
 		return h.st.SetProjectAbbrev(project.Name, abbrev, by, now)
 	}, reply)
 }

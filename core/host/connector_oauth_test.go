@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -136,7 +137,7 @@ func (m *memoryOAuthTokens) count() int {
 
 func newOAuthAddRig(t *testing.T, provider *oauthProvider) (connRig, *memoryOAuthTokens) {
 	t.Helper()
-	return newOAuthAddRigOwnedBy(t, provider, state.LocalPersonID)
+	return newOAuthAddRigOwnedBy(t, provider, authz.LocalPersonID)
 }
 
 func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string) (connRig, *memoryOAuthTokens) {

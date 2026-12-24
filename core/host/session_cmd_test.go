@@ -7,20 +7,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable, *inputQueue) {
 	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "api", Vendor: vendor}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "api", Vendor: vendor}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	queue := newInputQueue(1)

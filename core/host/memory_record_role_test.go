@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -23,13 +23,13 @@ func governedMemoryState(t *testing.T) *state.State {
 			t.Fatal(err)
 		}
 	}
-	if err := st.AddProject(state.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("shop", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "sam", projects.RoleAdmin, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("shop", "lea", state.ProjectRoleRead, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.AddProjectMember("shop", "lea", projects.RoleRead, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Name: "lead", Project: "shop", Repo: "api", Person: "lea"}, nil); err != nil {
@@ -54,7 +54,7 @@ func TestAReadOnlyMemberSessionCannotRecordInAGovernedProject(t *testing.T) {
 
 func TestAWriterSessionPassesTheProjectRoleCheck(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.SetProjectMemberRole("shop", "lea", state.ProjectRoleWrite, state.PersonActor("sam"), time.Now()); err != nil {
+	if err := st.SetProjectMemberRole("shop", "lea", projects.RoleWrite, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := recordAs(t, st, authz.Principal{ID: "chat:2", Session: "lead"}); errors.Is(err, errProjectRoleTooLow) {
@@ -64,7 +64,7 @@ func TestAWriterSessionPassesTheProjectRoleCheck(t *testing.T) {
 
 func TestAReadOnlyMemberCannotRecordIntoAGovernedMemoryProjectWhateverTheSessionProject(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.AddProject(state.Project{Name: "open", Repos: []string{"open"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "open", Repos: []string{"open"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Name: "placed", Project: "open", Person: "lea", MemoryProject: "shop"}, nil); err != nil {
@@ -78,7 +78,7 @@ func TestAReadOnlyMemberCannotRecordIntoAGovernedMemoryProjectWhateverTheSession
 
 func TestAReadOnlyMemberRecordsIntoAnOpenMemoryProjectEvenInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := st.AddProject(state.Project{Name: "open", Repos: []string{"open"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "open", Repos: []string{"open"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddSessionInSlot(state.Session{Name: "learns", Project: "shop", Person: "lea", MemoryProject: "open"}, nil); err != nil {
@@ -92,7 +92,7 @@ func TestAReadOnlyMemberRecordsIntoAnOpenMemoryProjectEvenInAGovernedProject(t *
 func TestAnUnlinkedDeviceCannotRecordInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
 	err := recordAs(t, st, authz.Principal{ID: "device:x"})
-	if !errors.Is(err, state.ErrCallerUnlinked) {
+	if !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked device records: err = %v, want state.ErrCallerUnlinked", err)
 	}
 }

@@ -6,7 +6,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -26,7 +28,7 @@ func newRecordedWorkspaces(t *testing.T) (string, recordedWorkspaces) {
 
 func recordSession(t *testing.T, workspaces recordedWorkspaces, sess state.Session) {
 	t.Helper()
-	sess.Person, sess.ChannelID = state.LocalPersonID, "chan-"+sess.Name
+	sess.Person, sess.ChannelID = authz.LocalPersonID, "chan-"+sess.Name
 	if err := workspaces.store.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +58,7 @@ func TestRecordedWorkspacesPlacesNothingWithoutAWorkspace(t *testing.T) {
 
 func TestRecordedWorkspacesRefusesARepositoryTheProjectDoesNotHold(t *testing.T) {
 	_, workspaces := newRecordedWorkspaces(t)
-	if err := workspaces.store.AddProject(state.Project{Name: "work", Repos: []string{"work", "site"}}); err != nil {
+	if err := workspaces.store.AddProject(projects.Project{Name: "work", Repos: []string{"work", "site"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, allowed := range []worktree.Target{{Project: "work"}, {Project: "work", Repository: "site"}, {Project: "unrecorded", Repository: "other"}} {
@@ -71,7 +73,7 @@ func TestRecordedWorkspacesRefusesARepositoryTheProjectDoesNotHold(t *testing.T)
 
 func TestRecordedWorkspacesListsTheProjectsWithTheirRepositories(t *testing.T) {
 	_, workspaces := newRecordedWorkspaces(t)
-	if err := workspaces.store.AddProject(state.Project{Name: "work", Repos: []string{"site", "api"}}); err != nil {
+	if err := workspaces.store.AddProject(projects.Project{Name: "work", Repos: []string{"site", "api"}}); err != nil {
 		t.Fatal(err)
 	}
 	projects := workspaces.Projects()

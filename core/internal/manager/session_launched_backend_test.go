@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -98,7 +98,7 @@ func TestSessionSwitchPreparesTheBackendItSwitchesTo(t *testing.T) {
 	for _, agentName := range []string{"of-banyan", "of-cypress", ""} {
 		h, st := twoAgentHandler(t)
 		dir := t.TempDir()
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Agent: agentName, Vendor: "cypress", Cmd: "agent", Approvals: "strict", Worktree: dir}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Agent: agentName, Vendor: "cypress", Cmd: "agent", Approvals: "strict", Worktree: dir}, nil); err != nil {
 			t.Fatal(err)
 		}
 		for _, step := range []struct {
@@ -120,7 +120,7 @@ func TestSessionSwitchPreparesTheBackendItSwitchesTo(t *testing.T) {
 func TestSessionSwitchGoesBackWhenTheNewBackendCannotBePrepared(t *testing.T) {
 	h, st := twoAgentHandler(t)
 	dir := t.TempDir()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Cmd: "banyan", Worktree: dir}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Vendor: "banyan", Cmd: "banyan", Worktree: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionSwitchRun(context.Background(), args("name", "s1", "vendor", "undeclared", "cmd", "x", "handoff", "none")); err == nil {
@@ -141,7 +141,7 @@ func TestSessionSwitchNeedsItsWorkspaceOnlyWhenItIsGated(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, ".herrscher"), []byte("in the way"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "cypress", Cmd: "agent", Approvals: tc.mode, ResumeToken: "tok", Worktree: dir}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Vendor: "cypress", Cmd: "agent", Approvals: tc.mode, ResumeToken: "tok", Worktree: dir}, nil); err != nil {
 			t.Fatal(err)
 		}
 		_, err := h.sessionSwitchRun(t.Context(), args("name", "s1", "vendor", "banyan", "cmd", "banyan", "handoff", "none"))
@@ -172,7 +172,7 @@ func TestASessionThatAsksForApprovalsRecordsTheBackendItLaunches(t *testing.T) {
 func TestHookApprovalsWritesTheHookOfAnApprovalModeSetElsewhere(t *testing.T) {
 	h, st := twoAgentHandler(t)
 	dir := t.TempDir()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir, Approvals: "strict"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir, Approvals: "strict"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if note := h.HookApprovals(t.Context(), "s1"); note != "" {
@@ -184,7 +184,7 @@ func TestHookApprovalsWritesTheHookOfAnApprovalModeSetElsewhere(t *testing.T) {
 func TestASessionWithoutAgentIsHookedOnlyOnceItAsksForApprovals(t *testing.T) {
 	h, st := twoAgentHandler(t)
 	dir := t.TempDir()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
@@ -207,7 +207,7 @@ func TestSetModeSaysWhenTheHookCannotBeWritten(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".herrscher"), []byte("in the way"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
 	out, err := plain(h.sessionSetModeRun(t.Context(), args("name", "s1", "mode", "strict")))
@@ -238,10 +238,10 @@ func TestRefreshMCPKeepsTheNoticeOfTheServersLeftOut(t *testing.T) {
 	h, st := refreshHandler(t)
 	h.agents = storeWithProfiles(t, `{"worker": ["alpha"]}`)
 	dir := t.TempDir()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "lead"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "child", Parent: "lead", Agent: "roblox", Vendor: "banyan", Language: "fr", Worktree: dir}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "child", Parent: "lead", Agent: "roblox", Vendor: "banyan", Language: "fr", Worktree: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.RefreshMCP(t.Context(), "child"); err != nil {

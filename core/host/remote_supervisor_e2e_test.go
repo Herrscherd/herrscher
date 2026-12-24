@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
@@ -48,7 +49,7 @@ func e2eSupervisor(ctx context.Context, t *testing.T, layout RuntimeLayout, inst
 }
 
 func e2eSession(dir, cmd string) state.Session {
-	return state.Session{Person: state.LocalPersonID, Name: e2eSessionName, ChannelID: "e2e", Cmd: cmd, Host: e2eHostName, Dir: dir}
+	return state.Session{Person: authz.LocalPersonID, Name: e2eSessionName, ChannelID: "e2e", Cmd: cmd, Host: e2eHostName, Dir: dir}
 }
 
 func provisionedE2EHost(ctx context.Context, t *testing.T, target string) state.Host {

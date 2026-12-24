@@ -17,14 +17,13 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -81,8 +80,8 @@ func TestTheLocalSocketKeepsTheProfileOfTheLocalPerson(t *testing.T) {
 	if _, err := profiles.set(WithLocalOperator(context.Background()), contracts.Input{Args: map[string]string{uiProfileParam: `[1]`}}); err != nil {
 		t.Fatalf("set = %v", err)
 	}
-	if got := uiPersonOf(profiles.store, authz.Principal{ID: authz.LocalPrincipal}); got != state.LocalPersonID {
-		t.Fatalf("the local socket is %q, want %q", got, state.LocalPersonID)
+	if got := uiPersonOf(profiles.store, authz.Principal{ID: authz.LocalPrincipal}); got != authz.LocalPersonID {
+		t.Fatalf("the local socket is %q, want %q", got, authz.LocalPersonID)
 	}
 	if got := uiProfileOf(WithLocalOperator(context.Background()), t, profiles); got != `[1]` {
 		t.Fatalf("the local socket reads %q, want its profile", got)

@@ -14,6 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -34,7 +36,7 @@ func projectFixture(t *testing.T, workspace string) (*Handler, *fakeWT, *state.S
 
 func addProjectFixture(t *testing.T, st *state.State, name string, repos ...string) {
 	t.Helper()
-	if err := st.AddProject(state.Project{Name: name, Repos: repos}); err != nil {
+	if err := st.AddProject(projects.Project{Name: name, Repos: repos}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -226,7 +228,7 @@ func TestSessionSetProjectRefusesAProjectOffTheHostList(t *testing.T) {
 	h, _, st := projectFixture(t, "/ws")
 	addProjectFixture(t, st, "shop", "api")
 	addProjectFixture(t, st, "lib", "api")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", Host: "box", Project: "shop", Repo: "api", ChannelID: "1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", Host: "box", Project: "shop", Repo: "api", ChannelID: "1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	ctx := localCtx()
@@ -292,7 +294,7 @@ func assertProjectCreateAndRepoAdd(ctx context.Context, t *testing.T, h *Handler
 	if _, err := h.projectRepoAddRun(ctx, args("project", "shop", "repo", "api")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.projectRepoAddRun(ctx, args("project", "shop", "repo", "api")); !errors.Is(err, state.ErrRepoListed) {
+	if _, err := h.projectRepoAddRun(ctx, args("project", "shop", "repo", "api")); !errors.Is(err, projects.ErrRepoListed) {
 		t.Fatalf("repo add twice: err = %v, want ErrRepoListed", err)
 	}
 	project, _ := st.FindProject("shop")

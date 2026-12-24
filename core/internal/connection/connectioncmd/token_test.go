@@ -10,8 +10,8 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -97,7 +97,7 @@ func TestRemoveForgetsTheTokenWithTheConnection(t *testing.T) {
 func TestRemoveRefusedForABoundConnectionKeepsItsToken(t *testing.T) {
 	d := newDesk(t)
 	d.addWorkWithToken()
-	d.session("s1", state.LocalPersonID, work)
+	d.session("s1", authz.LocalPersonID, work)
 	_, err := d.run(asOperator(t), verbRemove, args(paramRef, work))
 	if _, inUse := errors.AsType[*connection.InUseError](err); !inUse {
 		t.Fatalf("err = %v, want the removal refused because a session uses the connection", err)

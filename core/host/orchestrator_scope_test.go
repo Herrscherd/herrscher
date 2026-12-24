@@ -5,10 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -37,13 +38,13 @@ func governedStateFile(t *testing.T) string {
 	if err := store.AddPerson(organisation.Person{ID: "alice", Name: "alice"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddProject(state.Project{Name: "herrscher", Repos: []string{"herrscher"}}); err != nil {
+	if err := store.AddProject(projects.Project{Name: "herrscher", Repos: []string{"herrscher"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddProject(state.Project{Name: "personal", Repos: []string{"personal"}}); err != nil {
+	if err := store.AddProject(projects.Project{Name: "personal", Repos: []string{"personal"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AddProjectMember("herrscher", "alice", state.ProjectRoleAdmin, state.PersonActor("alice"), now); err != nil {
+	if err := store.AddProjectMember("herrscher", "alice", projects.RoleAdmin, authz.PersonActor("alice"), now); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.Save(); err != nil {

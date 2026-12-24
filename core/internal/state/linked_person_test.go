@@ -3,6 +3,8 @@ package state
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func TestLinkedPersonNameIsTheNameOfThePersonHoldingTheLocalPrincipal(t *testing.T) {
@@ -36,7 +38,7 @@ func TestLinkedPersonNameOfAFreshStateIsTheSeededLocalPerson(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := st.LinkedPersonName(); got != LocalPersonID {
-		t.Fatalf("LinkedPersonName() = %q on a fresh state, want the seeded local person's name %q", got, LocalPersonID)
+	if got := st.LinkedPersonName(); got != authz.LocalPersonID {
+		t.Fatalf("LinkedPersonName() = %q on a fresh state, want the seeded local person's name %q", got, authz.LocalPersonID)
 	}
 }

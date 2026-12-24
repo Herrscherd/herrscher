@@ -7,6 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -52,7 +53,7 @@ func (n stateConnectionNames) Check(instance string) error {
 		return err
 	}
 	connID := connection.ID(n.family, instance)
-	return connection.Explain(n.messages, store.CheckNewConnection(connID, state.LocalPersonID), connID)
+	return connection.Explain(n.messages, store.CheckNewConnection(connID, authz.LocalPersonID), connID)
 }
 
 func (n stateConnectionNames) Lock(ctx context.Context) (func(), error) {

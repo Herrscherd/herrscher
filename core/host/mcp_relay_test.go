@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/mcprelay"
 )
 
@@ -28,7 +29,7 @@ func TestRelayFailuresReachTheProviderInItsLanguage(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := relayFailureText(NewMessages().owner, tc.lang, tc.err)
+			got := relayFailureText(clitext.NewMessages(), tc.lang, tc.err)
 			if got != tc.want {
 				t.Fatalf("relayFailureText = %q, want %q", got, tc.want)
 			}

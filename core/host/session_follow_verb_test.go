@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -23,11 +24,11 @@ func followVerbFixture(t *testing.T, live bool, bound []string) (*state.State, *
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Gateways: bound}, nil); err != nil {
 		t.Fatal(err)
 	}
-	table := newSessionTable(newHostMessages(), nil, nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}, kindedDep("chat")}
 	table.salons = &fakeSalons{}
 	if live {
-		table.register("alpha", newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil))
+		table.register("alpha", newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil))
 	}
 	return st, table
 }
@@ -79,7 +80,7 @@ func TestFollowRefusesASessionLinkedToNoPerson(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Name: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	table := newSessionTable(newHostMessages(), nil, nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}}
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })

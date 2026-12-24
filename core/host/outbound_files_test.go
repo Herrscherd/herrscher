@@ -89,7 +89,7 @@ func newOutboundDriver(gateways []contracts.Gateway, root string) *sessionDriver
 	for _, gateway := range gateways {
 		gws = append(gws, contracts.GatewaySet{Gateway: contracts.Degrade(gateway)})
 	}
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", gws, nil, nil, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", gws, nil, nil, io.Discard)
 	d.outboxRoot = root
 	d.outboundMaxBytes = outboundTestMaxBytes
 	d.fileSenders = fileSendersOf(gateways)
@@ -256,7 +256,7 @@ func TestUnnamedFileIsLabelledInNotices(t *testing.T) {
 
 	got := d.noticeNames([]string{"", "a.png"})
 
-	if want := d.hostText(msgOutboundUnnamed, nil) + ", a.png"; got != want {
+	if want := d.hostText(clitext.OutboundUnnamed, nil) + ", a.png"; got != want {
 		t.Fatalf("noticeNames = %q, want %q", got, want)
 	}
 }

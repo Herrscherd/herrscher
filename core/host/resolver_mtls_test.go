@@ -26,6 +26,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -38,7 +39,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 	}
 	natsURL, key := startMTLSMemoryPlugin(t, serverCreds)
 
-	r, err := NewResolverWithTLS(NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
+	r, err := NewResolverWithTLS(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
 	if err != nil {
 		t.Fatalf("resolver over mTLS: %v", err)
 	}
@@ -53,7 +54,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 		t.Fatalf("Record over mTLS: %v", recordErr)
 	}
 
-	plain := NewResolver(NewMessages(), categorySet(contracts.CategoryMemory), natsURL)
+	plain := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL)
 	plain.SetAnnounceKey(key)
 	memPlain, _, err := plain.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
@@ -71,7 +72,7 @@ func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
 	setTLSEnv(t, dir)
 	natsURL, key := startMTLSMemoryPlugin(t, x25519OnlyServerCreds(t, dir))
 
-	r, err := NewResolverWithTLS(NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
+	r, err := NewResolverWithTLS(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
 	if err != nil {
 		t.Fatalf("resolver over mTLS: %v", err)
 	}

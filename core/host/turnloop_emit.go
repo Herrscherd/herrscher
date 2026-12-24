@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -15,6 +16,10 @@ func (d *sessionDriver) currentLanguage() i18n.Language {
 		return 0
 	}
 	return d.language()
+}
+
+func (d *sessionDriver) hostText(key clitext.Key, params clitext.Params) string {
+	return d.messages.For(d.textLanguage()()).Text(key, params)
 }
 
 func (d *sessionDriver) textLanguage() languageSource {

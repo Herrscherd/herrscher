@@ -79,6 +79,7 @@ type Options struct {
 	live            *operatorLanguage
 	announced       servedRoutes
 	announcer       pairingAnnouncer
+	sshVersion      *runner.SSHVersion
 	health          *healthSource
 	usage           *usageSource
 	workspaces      agent.Workspaces
@@ -165,7 +166,7 @@ func (options Options) operatorLanguage() i18n.Language {
 	return options.languageSource()()
 }
 
-func claimInstance(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, instID string) (func(), error) {
+func claimInstance(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, instID string) (func(), error) {
 	release, err := lockInstance(messages, layout, instID)
 	if err != nil {
 		return nil, err
@@ -180,7 +181,7 @@ func claimInstance(ctx context.Context, messages *hostMessages, layout runtimedi
 func prepareTurnOutboxes(log *slog.Logger, sessions *sessionTable, statePath string) error {
 	outboxRoot, err := OutboxRoot(statePath)
 	if err != nil {
-		return wrapHost(sessions.messages, err, msgServeOutbox, nil)
+		return sessions.messages.CausedFailure(i18n.English, err, clitext.ServeOutbox, nil)
 	}
 	sessions.outboxRoot = outboxRoot
 	if purgeErr := outbox.Purge(outboxRoot, time.Now()); purgeErr != nil {
@@ -320,7 +321,7 @@ func logCompiledPlugins(log *slog.Logger) {
 	}
 }
 
-func startHubProbes(ctx context.Context, messages *hostMessages, gws []Deps, options Options, store *state.State, monitor *health.Health, instID string) {
+func startHubProbes(ctx context.Context, messages *clitext.Messages, gws []Deps, options Options, store *state.State, monitor *health.Health, instID string) {
 	if options.HealthAddr != "" {
 		go serveHealth(ctx, options.HealthAddr, monitor, messages, options.languageSource(), options.Warnings)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -17,7 +18,7 @@ const (
 	instanceGenerated
 )
 
-func chooseInstanceID(messages *hostMessages, hostState *state.State, ids idRequest) (string, instanceOrigin, error) {
+func chooseInstanceID(messages *clitext.Messages, hostState *state.State, ids idRequest) (string, instanceOrigin, error) {
 	stored := hostState.InstanceID
 	if stored != "" && !instanceid.Validate(stored) {
 		return "", instanceStored, &storedInstanceInvalidError{path: hostState.Path(), value: stored}
@@ -39,7 +40,7 @@ func chooseInstanceID(messages *hostMessages, hostState *state.State, ids idRequ
 	return stored, instanceStored, nil
 }
 
-func serveInstanceID(ctx context.Context, messages *hostMessages, announcer stateAnnouncer, hostState *state.State, options Options) (string, func(), error) {
+func serveInstanceID(ctx context.Context, messages *clitext.Messages, announcer stateAnnouncer, hostState *state.State, options Options) (string, func(), error) {
 	instID, origin, err := chooseInstanceID(messages, hostState, options.idRequest())
 	if err != nil {
 		return "", nil, err
@@ -55,7 +56,7 @@ func serveInstanceID(ctx context.Context, messages *hostMessages, announcer stat
 	return instID, release, nil
 }
 
-func operatorInstanceID(messages *hostMessages, announcer stateAnnouncer, hostState *state.State, options Options) (string, error) {
+func operatorInstanceID(messages *clitext.Messages, announcer stateAnnouncer, hostState *state.State, options Options) (string, error) {
 	instID, origin, err := chooseInstanceID(messages, hostState, options.idRequest())
 	if err != nil {
 		return "", err
@@ -73,12 +74,12 @@ func operatorInstanceID(messages *hostMessages, announcer stateAnnouncer, hostSt
 	return instID, nil
 }
 
-func persistInstanceID(messages *hostMessages, announcer stateAnnouncer, hostState *state.State, instID string, origin instanceOrigin) error {
+func persistInstanceID(messages *clitext.Messages, announcer stateAnnouncer, hostState *state.State, instID string, origin instanceOrigin) error {
 	if origin == instanceStored {
 		return nil
 	}
 	if err := hostState.SetInstanceID(instID); err != nil {
-		return wrapHost(messages, err, msgServeInstancePersist, nil)
+		return messages.CausedFailure(i18n.English, err, clitext.ServeInstancePersist, nil)
 	}
 	if origin == instanceGenerated {
 		announcer.announce(clitext.InstanceGenerated, clitext.Params{clitext.ParamValue: instID})

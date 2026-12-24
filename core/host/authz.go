@@ -217,7 +217,7 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 }
 
 func selfToolsRefusedNotice(approvals *approvalTable, cause denial, verb string) contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(subjectParam, verb), contracts.Text(detailParam, withoutHostHead(approvals.denialText(cause, verb)))}}
+	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, verb), contracts.Text(clitext.ParamDetail, withoutHostHead(approvals.denialText(cause, verb)))}}
 }
 
 func withoutHostHead(text string) string {
@@ -429,7 +429,7 @@ func (h *hub) answeredApproval(path []string, input contracts.Input) (string, ap
 }
 
 func (h *hub) localized(err error) error {
-	return localizeHostError(h.messages, h.cliMessages, h.textLanguage()(), err)
+	return LocalizeError(h.messages, h.textLanguage()(), err)
 }
 
 type holderKey struct{}
@@ -478,7 +478,7 @@ func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
 }
 
 func (h *hub) deviceCommands(who deviceIdentity) asDevice {
-	return asDevice{hub: h, who: who, lang: h.textLanguage(), messages: h.cliMessages}
+	return asDevice{hub: h, who: who, lang: h.textLanguage(), messages: h.messages}
 }
 
 func (h *hub) mayWatchEvents(principal authz.Principal) bool {

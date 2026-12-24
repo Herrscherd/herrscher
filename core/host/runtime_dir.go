@@ -3,6 +3,7 @@ package host
 import (
 	"errors"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -26,28 +27,28 @@ func RuntimeAt(dir string) (RuntimeLayout, error) {
 	return runtimedir.At(dir)
 }
 
-func ensureRuntimeDir(messages *hostMessages, layout runtimedir.Layout, path string) error {
+func ensureRuntimeDir(messages *clitext.Messages, layout runtimedir.Layout, path string) error {
 	return runtimeDirError(messages, layout.Check(path))
 }
 
-func runtimeDirError(messages *hostMessages, err error) error {
+func runtimeDirError(messages *clitext.Messages, err error) error {
 	unsafe, ok := errors.AsType[*runtimedir.UnsafeError](err)
 	if !ok {
 		return err
 	}
-	return wrapHost(messages, err, runtimeDirKey(unsafe.Kind), map[string]any{pathParam: unsafe.Path, detailParam: unsafe.Reason})
+	return messages.CausedFailure(i18n.English, err, runtimeDirKey(unsafe.Kind), map[string]any{clitext.ParamVaultPath: unsafe.Path})
 }
 
-func runtimeDirKey(kind runtimedir.Kind) messageKey {
+func runtimeDirKey(kind runtimedir.Kind) clitext.Key {
 	switch kind {
 	case runtimedir.KindSymlink:
-		return msgRuntimeUnsafeDirSymlink
+		return clitext.RuntimeUnsafeDirSymlink
 	case runtimedir.KindForeignOwner:
-		return msgRuntimeUnsafeDirForeignOwner
+		return clitext.RuntimeUnsafeDirForeignOwner
 	case runtimedir.KindOpenAccess:
-		return msgRuntimeUnsafeDirOpenAccess
+		return clitext.RuntimeUnsafeDirOpenAccess
 	case runtimedir.KindNotDir, runtimedir.KindOther:
-		return msgRuntimeUnsafeDir
+		return clitext.RuntimeUnsafeDir
 	}
-	return msgRuntimeUnsafeDir
+	return clitext.RuntimeUnsafeDir
 }

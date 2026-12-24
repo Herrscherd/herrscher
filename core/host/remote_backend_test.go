@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 type remoteRecorder struct {
@@ -37,7 +38,7 @@ func (f *backendResolver) Backend(context.Context, []contracts.Plugin, ...string
 
 func TestASessionOnARemoteBackendIsAcceptedInsteadOfRefused(t *testing.T) {
 	rec := &remoteRecorder{}
-	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
+	backend, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
 		Vendor:       "banyan",
 		Cmd:          "banyan",
 		Session:      "first",
@@ -54,7 +55,7 @@ func TestASessionOnARemoteBackendIsAcceptedInsteadOfRefused(t *testing.T) {
 
 func TestARemoteBackendTakesNoOutboxDirectory(t *testing.T) {
 	rec := &remoteRecorder{}
-	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
+	backend, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
 		Vendor:   "banyan",
 		Cmd:      "banyan",
 		resolver: &backendResolver{backend: rec},
@@ -75,7 +76,7 @@ func TestARemoteBackendTakesNoOutboxDirectory(t *testing.T) {
 
 func TestARemoteBackendRelaysApprovalsWhenTheTurnHasAnAsker(t *testing.T) {
 	rec := &remoteRecorder{}
-	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
+	backend, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
 		Vendor:   "banyan",
 		Cmd:      "banyan",
 		resolver: &backendResolver{backend: rec},
@@ -100,7 +101,7 @@ func TestARemoteBackendRelaysApprovalsWhenTheTurnHasAnAsker(t *testing.T) {
 
 func TestARemoteBackendWithoutAnAskerTakesThePlainPath(t *testing.T) {
 	rec := &remoteRecorder{}
-	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
+	backend, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
 		Vendor:   "banyan",
 		Cmd:      "banyan",
 		resolver: &backendResolver{backend: rec},

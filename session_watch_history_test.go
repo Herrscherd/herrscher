@@ -73,7 +73,8 @@ func selectFrom(t *testing.T, opts watchOptions, turns []sessionturns.Turn) repl
 
 func TestReplayShowsASettledTurnOnceAndDropsItsLiveEvents(t *testing.T) {
 	turns := []sessionturns.Turn{{TurnID: "t1", Prompt: "replayed-prompt", Reply: "replayed-reply", Finished: true}}
-	out := replayOutput(t, false, turns,
+	out := replayOutput(
+		t, false, turns,
 		turnEvent(1, "t1", contracts.Event{T: eventwire.EventHuman, Who: "tester", Text: "replayed-prompt"}),
 		turnEvent(2, "t1", contracts.Event{T: eventwire.EventChunk, Text: "live-part"}),
 		turnEvent(3, "t1", contracts.Event{T: eventwire.EventReply, Text: "replayed-reply", Done: true}),
@@ -92,7 +93,8 @@ func TestReplayShowsASettledTurnOnceAndDropsItsLiveEvents(t *testing.T) {
 
 func TestReplayKeepsTheRunningTurnLive(t *testing.T) {
 	turns := []sessionturns.Turn{{TurnID: "t1", Reply: "settled", Finished: true}}
-	out := replayOutput(t, false, turns,
+	out := replayOutput(
+		t, false, turns,
 		turnEvent(1, "t2", contracts.Event{T: eventwire.EventChunk, Text: "running-live"}),
 	)
 	if !strings.Contains(out, "running-live") {
@@ -105,7 +107,8 @@ func TestReplayTurnFinishingDuringTheSwitchAppearsOnce(t *testing.T) {
 		{TurnID: "t1", Reply: "old", Finished: true},
 		{TurnID: "t2", Prompt: "question", Reply: "whole-reply", Finished: true},
 	}
-	out := replayOutput(t, false, turns,
+	out := replayOutput(
+		t, false, turns,
 		turnEvent(1, "t2", contracts.Event{T: eventwire.EventHuman, Who: "tester", Text: "question"}),
 		turnEvent(2, "t2", contracts.Event{T: eventwire.EventChunk, Text: "part-of-t2"}),
 		turnEvent(3, "t2", contracts.Event{T: eventwire.EventReply, Text: "whole-reply", Done: true}),
@@ -128,7 +131,8 @@ func TestSinceTurnOnTheLastFinishedTurnShowsNothingOfIt(t *testing.T) {
 		{TurnID: "t2", Prompt: "last-prompt", Reply: "last-reply", Finished: true},
 	}
 	plan := selectFrom(t, watchOptions{sinceTurn: optional("t2")}, turns)
-	out := planOutput(t, plan,
+	out := planOutput(
+		t, plan,
 		turnEvent(1, "t2", contracts.Event{T: eventwire.EventHuman, Who: "tester", Text: "last-prompt"}),
 		turnEvent(2, "t2", contracts.Event{T: eventwire.EventChunk, Text: "last-live"}),
 		turnEvent(3, "t2", contracts.Event{T: eventwire.EventReply, Text: "last-reply", Done: true}),
@@ -147,7 +151,8 @@ func TestSinceTurnOnTheLastFinishedTurnShowsNothingOfIt(t *testing.T) {
 func TestSinceTurnHidesTheUntaggedTailOfTheLastFinishedTurn(t *testing.T) {
 	turns := []sessionturns.Turn{{TurnID: "t1", Prompt: "last-prompt", Reply: "last-reply", Finished: true}}
 	plan := selectFrom(t, watchOptions{sinceTurn: optional("t1")}, turns)
-	out := planOutput(t, plan,
+	out := planOutput(
+		t, plan,
 		turnEvent(1, "t1", contracts.Event{T: eventwire.EventReply, Text: "last-reply", Done: true}),
 		watchEvent(2, "a", contracts.Event{T: eventwire.EventStatus, Text: "trailing-untagged-status"}),
 		turnEvent(3, "t2", contracts.Event{T: eventwire.EventHuman, Who: "tester", Text: "next-prompt"}),
@@ -167,7 +172,8 @@ func TestHistoryHidesEverySettledTurnItDoesNotReplay(t *testing.T) {
 		{TurnID: "t2", Reply: "recent-reply", Finished: true},
 	}
 	plan := selectFrom(t, watchOptions{history: optional("1")}, turns)
-	out := planOutput(t, plan,
+	out := planOutput(
+		t, plan,
 		turnEvent(1, "t1", contracts.Event{T: eventwire.EventChunk, Text: "old-live"}),
 		turnEvent(2, "t2", contracts.Event{T: eventwire.EventReply, Text: "recent-reply", Done: true}),
 	)

@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -197,12 +198,12 @@ func TestApproveHookAnswersWithoutBuildingTheRegistry(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := runApprove(context.Background(), testRuntime(t), testMessages(), host.NewMessages(), []string{"list"}); err == nil {
+	if err := runApprove(context.Background(), testRuntime(t), testMessages(), []string{"list"}); err == nil {
 		t.Fatal("`approve list` built a registry out of an unparseable config.json")
 	}
 
 	read := swapStdio(t, `{"tool_name":"Bash","tool_input":{"command":"ls"}}`)
-	err := runApprove(context.Background(), testRuntime(t), testMessages(), host.NewMessages(), []string{"hook"})
+	err := runApprove(context.Background(), testRuntime(t), testMessages(), []string{"hook"})
 	out, errOut := read()
 	if err != nil {
 		t.Fatalf("the hook failed, which the vendor CLI reads as a crash: %v", err)
@@ -219,7 +220,7 @@ func TestForwardUnknownVerbWithoutDaemon(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	t.Setenv("HERRSCHER_INSTANCE_ID", "dispatch-test")
 
-	out, handled, err := forwardUnknownVerb(context.Background(), testRuntime(t), host.NewMessages(), []string{"whatever", "list"})
+	out, handled, err := forwardUnknownVerb(context.Background(), testRuntime(t), clitext.NewMessages(), []string{"whatever", "list"})
 	if handled {
 		t.Fatal("handled = true, want false with no daemon listening")
 	}

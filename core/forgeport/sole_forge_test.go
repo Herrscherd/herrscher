@@ -42,7 +42,8 @@ func TestSoleForgeDescribesTheOnlyForgeRegistered(t *testing.T) {
 }
 
 func TestSeveralForgesAnswerNoFamilyNoDeclarationAndNoHost(t *testing.T) {
-	registerForges(t,
+	registerForges(
+		t,
 		forgePlugin("one", &contracts.ForgeDeclaration{IdentityKey: "one.user"}, nil),
 		forgePlugin("two", &contracts.ForgeDeclaration{IdentityKey: "two.user"}, nil),
 	)
@@ -69,7 +70,8 @@ func TestSeveralForgesOpenTheForgeOfTheRequestedKind(t *testing.T) {
 			return nil, context.Canceled
 		}
 	}
-	registerForges(t,
+	registerForges(
+		t,
 		forgePlugin("one", nil, factoryOf("one")),
 		forgePlugin("two", nil, factoryOf("two")),
 	)

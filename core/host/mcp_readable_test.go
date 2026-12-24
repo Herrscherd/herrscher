@@ -18,7 +18,8 @@ import (
 
 func TestMCPWeightNamesDisabledAndUnusedServersWithTheirOwnCause(t *testing.T) {
 	const command = "/nonexistent/herrscher-mcp-cmd-test"
-	store := weightRegistry(t,
+	store := weightRegistry(
+		t,
 		state.MCPServer{Name: "used", Transport: transportStdio, Command: command, Status: state.MCPPending},
 		state.MCPServer{Name: "idle", Transport: transportStdio, Command: command, Status: state.MCPPending},
 		state.MCPServer{Name: "off", Transport: transportStdio, Command: command, Status: state.MCPDisabled},
@@ -83,7 +84,8 @@ func TestMCPImportOfATrackedFileIsATypedNotice(t *testing.T) {
 }
 
 func TestMCPListEntriesExposeTheDefaultUseOfEachServer(t *testing.T) {
-	store := weightRegistry(t,
+	store := weightRegistry(
+		t,
 		state.MCPServer{Name: "shared", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: state.MCPPending},
 		state.MCPServer{Name: "private", Transport: transportStdio, Command: "/nonexistent/herrscher-mcp-cmd-test", Status: state.MCPPending},
 	)

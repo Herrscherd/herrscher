@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -40,7 +41,7 @@ func bindChoice(t *testing.T, catalog connectionCatalog, st *state.State, person
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession(choiceSession)
-	bound, err := bindSessionConnection(newHostMessages(), st, catalog, sess, time.Now())
+	bound, err := bindSessionConnection(clitext.NewMessages(), st, catalog, sess, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestASharedConnectionComesBeforeTheOrgConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	share := state.Share{Connection: choiceShared, Kind: state.ShareToPerson, Target: choiceAlice, Level: contracts.LevelRead}
-	if err := st.PutShare(share, catalog.liveness(newHostMessages())); err != nil {
+	if err := st.PutShare(share, catalog.liveness(clitext.NewMessages())); err != nil {
 		t.Fatal(err)
 	}
 	if got := bindChoice(t, catalog, st, choiceAlice); got != choiceShared {

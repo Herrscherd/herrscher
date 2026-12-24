@@ -86,20 +86,20 @@ type mcpRefresher interface {
 }
 
 type mcpRegistry struct {
-	cliMessages *clitext.Messages
-	lang        languageSource
-	store       *state.State
-	probe       mcpProbe
-	agents      agentLookup
-	refresher   mcpRefresher
-	keeper      *mcpregistry.Keeper
-	signIn      *oauthflow.Gate
-	signIns     *signInWaits
-	linkTo      func(string)
+	messages  *clitext.Messages
+	lang      languageSource
+	store     *state.State
+	probe     mcpProbe
+	agents    agentLookup
+	refresher mcpRefresher
+	keeper    *mcpregistry.Keeper
+	signIn    *oauthflow.Gate
+	signIns   *signInWaits
+	linkTo    func(string)
 }
 
-func newMCPRegistry(cliMessages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper, signIns *signInWaits) mcpRegistry {
-	registry := mcpRegistry{cliMessages: cliMessages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, keeper: keeper, signIn: new(oauthflow.Gate), signIns: signIns}
+func newMCPRegistry(messages *clitext.Messages, lang languageSource, store *state.State, probe mcpProbe, agents agentLookup, refresher mcpRefresher, keeper *mcpregistry.Keeper, signIns *signInWaits) mcpRegistry {
+	registry := mcpRegistry{messages: messages, lang: lang, store: store, probe: probe, agents: agents, refresher: refresher, keeper: keeper, signIn: new(oauthflow.Gate), signIns: signIns}
 	registry.linkTo = registry.printLink
 	return registry
 }
@@ -158,11 +158,11 @@ func toolNotExposed(server state.MCPServer, tool string) bool {
 }
 
 func (r mcpRegistry) text() *clitext.Translator {
-	return r.cliMessages.For(r.lang())
+	return r.messages.For(r.lang())
 }
 
 func (r mcpRegistry) fail(cause error, key clitext.Key, params clitext.Params) error {
-	return r.cliMessages.Failure(i18n.Resolve(r.lang()), cause, key, params)
+	return r.messages.Failure(i18n.Resolve(r.lang()), cause, key, params)
 }
 
 type mcpBatch struct {
@@ -276,7 +276,10 @@ func (r mcpRegistry) envFailure(err error) error {
 	if !errors.As(err, &keyErr) {
 		return err
 	}
-	params := clitext.Params{clitext.ParamServer: keyErr.Server, clitext.ParamKey: keyErr.Key}
+	params := clitext.Params{clitext.ParamServer: keyErr.Server}
+	if keyErr.Reason != agent.MCPEnvKeyEmpty && keyErr.Reason != agent.MCPEnvKeyNUL {
+		params[clitext.ParamKey] = keyErr.Key
+	}
 	keys := map[agent.MCPEnvKeyReason]clitext.Key{
 		agent.MCPEnvKeyEmpty:   clitext.MCPErrEnvEmpty,
 		agent.MCPEnvKeyEquals:  clitext.MCPErrEnvEquals,
@@ -635,7 +638,7 @@ func (r mcpRegistry) refreshFailure(refresh *manager.MCPRefreshError) error {
 
 func (r mcpRegistry) refreshText(lang i18n.Language, refresh *manager.MCPRefreshError) string {
 	params := clitext.Params{clitext.ParamSession: refresh.Session}
-	header, err := r.cliMessages.Text(lang, clitext.MCPErrRefresh, params)
+	header, err := r.messages.Text(lang, clitext.MCPErrRefresh, params)
 	if err != nil {
 		return refresh.Error()
 	}
@@ -644,17 +647,17 @@ func (r mcpRegistry) refreshText(lang i18n.Language, refresh *manager.MCPRefresh
 
 func (r mcpRegistry) rollbackFailure(rollback *manager.MCPRollbackError) error {
 	lang := i18n.Resolve(r.lang())
-	text, err := r.cliMessages.Text(lang, clitext.MCPErrRollback, nil)
+	text, err := r.messages.Text(lang, clitext.MCPErrRollback, nil)
 	if err != nil {
 		return rollback
 	}
-	also, err := r.cliMessages.Text(lang, clitext.MCPErrRollbackAlso, nil)
+	also, err := r.messages.Text(lang, clitext.MCPErrRollbackAlso, nil)
 	if err != nil {
 		return rollback
 	}
-	alsoText := also + r.cliMessages.CauseDetail(lang, localized.CauseError(r.problemText(lang, rollback.Rollback)))
+	alsoText := also + r.messages.CauseDetail(lang, localized.CauseError(r.problemText(lang, rollback.Rollback)))
 	causes := errors.Join(localized.CauseError(r.problemText(lang, rollback.Cause)), localized.CauseError(alsoText))
-	return localizedHostError{text: text + r.cliMessages.CauseDetail(lang, causes), cause: rollback}
+	return localizedHostError{text: text + r.messages.CauseDetail(lang, causes), cause: rollback}
 }
 
 func (r mcpRegistry) problemText(lang i18n.Language, err error) string {
@@ -672,7 +675,7 @@ func (r mcpRegistry) problemText(lang i18n.Language, err error) string {
 	if !ok {
 		return err.Error()
 	}
-	text, textErr := r.cliMessages.Text(lang, key, params)
+	text, textErr := r.messages.Text(lang, key, params)
 	if textErr != nil {
 		return err.Error()
 	}

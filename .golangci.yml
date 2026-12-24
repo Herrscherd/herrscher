@@ -307,9 +307,6 @@ linters:
       - path: ^core/clitext/clitext\.go$
         linters: [gochecknoglobals]
         text: "^(hostCatalog|pluginCatalogMemo|sharedDeclaredKeys) is a global"
-      - path: ^core/host/messages\.go$
-        linters: [gochecknoglobals]
-        text: "^embeddedHostCatalog is a global"
       - path: ^core/bridge/log.go$
         linters: [gochecknoglobals]
         text: "^logger is a global"
@@ -334,7 +331,7 @@ linters:
       - path: ^core/host/backendenv\.go$
         linters: [gosec]
         text: "^G101:"
-      - path: ^(core/clitext/keys_setup|core/clitext/keys_connector|core/clitext/keys_hosterr|manage/setup_catalog)\.go$
+      - path: ^(core/clitext/keys_[a-z_]+|manage/setup_catalog)\.go$
         linters: [gosec]
         text: "^G101:"
       - path: ^core/host/(hosts_port|serve)\.go$

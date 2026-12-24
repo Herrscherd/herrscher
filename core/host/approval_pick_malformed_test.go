@@ -13,7 +13,7 @@ import (
 
 func TestSessionPickRefusesAMalformedApprovalAnswer(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)
 	defer release()

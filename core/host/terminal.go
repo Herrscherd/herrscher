@@ -40,19 +40,19 @@ func TerminalKey(path ...string) string {
 }
 
 // NewTerminalRegistry builds the registry of the terminal families alone. It reads neither the configuration nor the state, so a host that cannot start can still be repaired by its setup.
-func NewTerminalRegistry(cliMessages *clitext.Messages, hostMessages *Messages, runs TerminalRuns, lang i18n.Language) (*cli.Registry, error) {
-	reg := newRegistry(cliMessages)
+func NewTerminalRegistry(messages *clitext.Messages, runs TerminalRuns, lang i18n.Language) (*cli.Registry, error) {
+	reg := newRegistry(messages)
 	err := mountTerminalFamilies(reg, runs)
 	if err == nil {
 		err = checkEveryTerminalLeafHasARun(reg, runs)
 	}
 	if err != nil {
-		return nil, localizeHostError(hostMessages.owner, cliMessages, lang, err)
+		return nil, LocalizeError(messages, lang, err)
 	}
 	reg.Intercept(nil, func(_ contracts.Facts, next cli.Runner) cli.Runner {
 		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 			res, err := next(ctx, input)
-			return res, localizeHostError(hostMessages.owner, cliMessages, lang, err)
+			return res, LocalizeError(messages, lang, err)
 		}
 	})
 	return reg, nil
@@ -97,12 +97,12 @@ func refuseTerminal(path []string) TerminalRun {
 	}
 }
 
-func terminalOnlyText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
+func terminalOnlyText(messages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
 	refusal, found := errors.AsType[*terminalOnlyError](err)
 	if !found {
 		return "", false
 	}
-	return cliMessages.Line(lang, clitext.HostFaultTerminalOnly, refusal.params()), true
+	return messages.Line(lang, clitext.HostFaultTerminalOnly, refusal.params()), true
 }
 
 func terminalLeaf(runs TerminalRuns, path []string, effect contracts.Effect, failures *[]error) contracts.LeafNode {

@@ -19,7 +19,7 @@ import (
 
 func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver, *socketTap) {
 	t.Helper()
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
 	driver.emitTap = tap.record
 	driver.queue = newInputQueue(1)
@@ -65,7 +65,7 @@ func TestAFullQueueRefusingASeedAndWaitAnnouncesItOnceWhenItsSendIsCancelled(t *
 
 func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.T) {
 	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("api", driver)
 	c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
 	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
@@ -79,9 +79,9 @@ func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.
 }
 
 func TestASeedGateRunsADeliveryOutsideItsLock(t *testing.T) {
-	gate := newSeedGate(newHostMessages(), "api", io.Discard, fixedLanguage(i18n.English))
+	gate := newSeedGate(clitext.NewMessages(), "api", io.Discard, fixedLanguage(i18n.English))
 	outsideLock := false
-	gate.admit(msgSeedLateEvent, func() {
+	gate.admit(clitext.SeedLateEvent, func() {
 		outsideLock = gate.mu.TryLock()
 		if outsideLock {
 			gate.mu.Unlock()
@@ -95,7 +95,7 @@ func TestASeedGateRunsADeliveryOutsideItsLock(t *testing.T) {
 func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-		sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 		sessions.register("api", driver)
 		c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
 		if c.seedWithRetry(context.Background(), "api", "tâche épuisée", handoffSender{}) {
@@ -113,13 +113,12 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 		runtime := oneShotSeedRuntime{
 			desk:        seedDesk(t),
 			persists:    newPersistWrites(),
-			messages:    newHostMessages(),
-			cliMessages: clitext.NewMessages(),
+			messages:    clitext.NewMessages(),
 			publish:     func(_ string, event contracts.Event) { published <- event },
 			record:      func(string, state.TranscriptEntry) error { return nil },
 			recordUsage: func(context.Context, state.Session, []usage.Record) {},
 		}
-		driver := &sessionDriver{messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites()}
+		driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
 		gate := attachOneShotTaps(driver, state.Session{Person: state.LocalPersonID, Name: "seed-q"}, runtime)
 		gate.deliverMu.Lock()
 		defer gate.deliverMu.Unlock()
@@ -136,9 +135,9 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 }
 
 func TestASeedGateSerializesItsDeliveries(t *testing.T) {
-	gate := newSeedGate(newHostMessages(), "api", io.Discard, fixedLanguage(i18n.English))
+	gate := newSeedGate(clitext.NewMessages(), "api", io.Discard, fixedLanguage(i18n.English))
 	overlapped := false
-	gate.admit(msgSeedLateEvent, func() {
+	gate.admit(clitext.SeedLateEvent, func() {
 		if gate.deliverMu.TryLock() {
 			gate.deliverMu.Unlock()
 			overlapped = true

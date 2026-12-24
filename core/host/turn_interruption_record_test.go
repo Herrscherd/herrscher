@@ -15,7 +15,7 @@ import (
 
 func interruptionDriver(t *testing.T, partDir string) *sessionDriver {
 	t.Helper()
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.gate = noBudgetGate{}
 	d.activeTurnID = "turn-1"
 	d.sink.Transcript = func(e state.TranscriptEntry) error {
@@ -42,7 +42,7 @@ func TestInterruptedTurnWithoutOutputShowsTheNoticeInHistory(t *testing.T) {
 	partDir := t.TempDir()
 	finishTurn(interruptionDriver(t, partDir), "", contracts.TurnInterrupted)
 
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), partDir: partDir})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), partDir: partDir})
 	lines := h.Scrollback("main")
 	if len(lines) != 1 || lines[0].Notice == nil || lines[0].Notice.Code != contracts.CodeTurnInterrupted {
 		t.Fatalf("scrollback = %+v, want the interruption notice", lines)
@@ -57,7 +57,7 @@ func TestInterruptedTurnWithPartialOutputKeepsItAndRecordsTheInterruption(t *tes
 	if len(entries) != 2 || entries[0].Role != "assistant" || entries[0].Text != "half a thought" || entries[1].Kind != turnInterruptedKind {
 		t.Fatalf("transcript = %+v, want the partial reply then the interruption", entries)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), partDir: partDir})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), partDir: partDir})
 	lines := h.Scrollback("main")
 	if len(lines) != 2 || lines[0].Text != "half a thought" || lines[1].Notice == nil {
 		t.Fatalf("scrollback = %+v, want the partial reply then the interruption notice", lines)

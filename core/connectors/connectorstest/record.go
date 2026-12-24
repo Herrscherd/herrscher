@@ -56,7 +56,8 @@ func RecordConnector(record *Record) *contracts.Connector {
 		return &fakeStore{record: record}, nil
 	}
 	kinds := []contracts.ConnectorKind{{Name: KindPlain, Help: "fake.kind.plain"}}
-	return contracts.NewConnector("record", kinds, build,
+	return contracts.NewConnector(
+		"record", kinds, build,
 		contracts.NewOperation(contracts.OperationSpec{Resource: contracts.Resource("container"), Name: "draft", Help: "fake.op.draft", Effect: contracts.EffectWrite, Params: []contracts.OperationParam{target, folder}},
 			func(_ context.Context, box *fakeStore, _ contracts.OperationCall) (contracts.OperationOutput, error) {
 				box.record.mu.Lock()

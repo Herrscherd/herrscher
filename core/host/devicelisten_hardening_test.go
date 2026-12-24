@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -146,7 +147,7 @@ func TestAnUnspecifiedListenAddressIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, address := range []string{"0.0.0.0:0", "[::]:0", ":0"} {
-		_, err := openDeviceListener(t.Context(), newHostMessages(), address, st, time.Now)
+		_, err := openDeviceListener(t.Context(), clitext.NewMessages(), address, st, time.Now)
 		if !errors.Is(err, devices.ErrUnspecifiedHost) {
 			t.Fatalf("listening on %q = %v, want ErrUnspecifiedHost", address, err)
 		}

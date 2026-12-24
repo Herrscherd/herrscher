@@ -48,7 +48,7 @@ func TestNoticeReachesTheOperatorThroughTheFirstReachableSession(t *testing.T) {
 
 func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
 	var posts []string
-	verbs := &connectorVerbs{messages: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
+	verbs := &connectorVerbs{hosts: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	posted, err := verbs.deliverNotice(context.Background(), operatorPosting(&posts, true, "alpha"), "family-b", []string{"alpha"}, notice, nil)
 	if err != nil || !posted {
@@ -60,7 +60,7 @@ func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
 }
 
 func TestANoticeNotPostedIsNotDelivered(t *testing.T) {
-	verbs := &connectorVerbs{messages: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
+	verbs := &connectorVerbs{hosts: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	posted, err := verbs.deliverNotice(context.Background(), operatorPosting(nil, false, "alpha"), "family-b", []string{"alpha"}, notice, nil)
 	if err != nil || posted {

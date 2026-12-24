@@ -13,15 +13,15 @@ import (
 const connectionResource = contracts.Resource(nsConnection)
 
 type connectionFamily struct {
-	messages    *hostMessages
-	cliMessages *clitext.Messages
-	lang        languageSource
-	store       *state.State
-	catalog     connectionCatalog
-	relay       *relayHub
-	sessions    *sessionTable
-	secrets     secretSource
-	tokens      connectionTokens
+	messages *clitext.Messages
+
+	lang     languageSource
+	store    *state.State
+	catalog  connectionCatalog
+	relay    *relayHub
+	sessions *sessionTable
+	secrets  secretSource
+	tokens   connectionTokens
 }
 
 func mountConnectionFamily(reg *cli.Registry, family connectionFamily) error {
@@ -84,7 +84,7 @@ func (f connectionFamily) logRun(ctx context.Context, input contracts.Input) (co
 }
 
 func (f connectionFamily) addRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(addConnectionWithToken(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.catalog, f.secrets, f.tokens, input))
+	return cli.Data(addConnectionWithToken(ctx, f.messages, f.lang(), f.store, f.catalog, f.secrets, f.tokens, input))
 }
 
 func (f connectionFamily) removeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -98,25 +98,25 @@ func (f connectionFamily) removeRun(ctx context.Context, input contracts.Input) 
 }
 
 func (f connectionFamily) revokeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(revokeRelayedGrants(ctx, f.cliMessages, f.lang(), f.relay, f.store, input))
+	return cli.Data(revokeRelayedGrants(ctx, f.messages, f.lang(), f.relay, f.store, input))
 }
 
 func (f connectionFamily) defaultRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(defaultConnection(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.catalog, input))
+	return cli.Data(defaultConnection(ctx, f.messages, f.lang(), f.store, f.catalog, input))
 }
 
 func (f connectionFamily) moveRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(moveConnection(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.relay, input))
+	return cli.Data(moveConnection(ctx, f.messages, f.lang(), f.store, f.relay, input))
 }
 
 func (f connectionFamily) shareRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(shareConnection(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.catalog, f.relay, input))
+	return cli.Data(shareConnection(ctx, f.messages, f.lang(), f.store, f.catalog, f.relay, input))
 }
 
 func (f connectionFamily) unshareRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(unshareConnection(ctx, f.cliMessages, f.lang(), f.store, f.relay, input))
+	return cli.Data(unshareConnection(ctx, f.messages, f.lang(), f.store, f.relay, input))
 }
 
 func (f connectionFamily) requestRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	return cli.Data(requestConnection(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.catalog, f.sessions, input))
+	return cli.Data(requestConnection(ctx, f.messages, f.lang(), f.store, f.catalog, f.sessions, input))
 }

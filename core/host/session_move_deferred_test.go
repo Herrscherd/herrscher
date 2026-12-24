@@ -63,7 +63,7 @@ func TestDeferredMoveFailureIsSeededIntoTheSession(t *testing.T) {
 	if sess, _ := f.st.FindSession("alpha"); sess.Host != "" {
 		t.Fatalf("a failed deferred move changed the host to %q", sess.Host)
 	}
-	reason := localizeHostError(f.deps.messages, f.deps.cliMessages, i18n.English, errMoveScratch).Error()
+	reason := LocalizeError(f.deps.messages, i18n.English, errMoveScratch).Error()
 	if len(f.seeded) != 1 || !strings.Contains(f.seeded[0], "alpha") || !strings.Contains(f.seeded[0], "spare") || !strings.Contains(f.seeded[0], reason) {
 		t.Fatalf("seeded = %q, want one notice naming alpha and spare with the reason %q", f.seeded, reason)
 	}
@@ -107,7 +107,7 @@ func TestDeferredMoveRechecksTheHostAtExecution(t *testing.T) {
 	if calls := f.log.snapshot(); len(calls) != 0 || len(f.restart) != 0 {
 		t.Fatalf("a session already on its destination was moved again: calls %v, restarts %v", calls, f.restart)
 	}
-	reason := localizeHostError(f.deps.messages, f.deps.cliMessages, i18n.English, errMoveSameHost).Error()
+	reason := LocalizeError(f.deps.messages, i18n.English, errMoveSameHost).Error()
 	if len(f.seeded) != 1 || !strings.Contains(f.seeded[0], reason) {
 		t.Fatalf("seeded = %q, want one notice carrying %q", f.seeded, reason)
 	}

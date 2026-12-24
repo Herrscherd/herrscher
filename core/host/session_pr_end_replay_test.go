@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -32,7 +34,7 @@ func TestHeldEndReplayAnnouncesTheCurrentPullRequestNotTheRecordedOne(t *testing
 	(&prWatcher{prs: prs}).announceHeldEnds(t.Context())
 
 	assertNoticeOnSocket(t, recorder, contracts.CodeSessionPRMerged)
-	want := []contracts.Arg{contracts.Text(nameParam, escapeLine(testSession)), contracts.Text(numberParam, strconv.Itoa(prTestNumber+1))}
+	want := []contracts.Arg{contracts.Text(clitext.ParamName, escapeLine(testSession)), contracts.Text(clitext.ParamNumber, strconv.Itoa(prTestNumber+1))}
 	if got := recorder.events[0].event.Notice.Args; !slices.Equal(got, want) {
 		t.Fatalf("notice args = %v, want the current pull request %v", got, want)
 	}

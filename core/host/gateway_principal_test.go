@@ -49,7 +49,7 @@ func gatewayVerbHub(t *testing.T, seen *string) *hub {
 			t.Fatal(err)
 		}
 	}
-	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func TestASessionAgentReachesAGatewayVerbAsItsSession(t *testing.T) {

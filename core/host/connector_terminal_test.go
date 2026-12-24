@@ -11,6 +11,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -30,7 +31,7 @@ func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration
 	box := connectorNameOf(t, "box")
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
 
-	err = ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
+	err = ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
 		declaring := func(write func() error) error {
 			if declareErr := store.AddDeclaredConnection("alpha:box", "alpha", "sam", false, noComputedConnections); declareErr != nil {
 				return declareErr
@@ -64,7 +65,7 @@ func TestTheTerminalOAuthAddRecordsUnderTheConnectionLock(t *testing.T) {
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindOAuth}
 
 	probed := false
-	err := ConnectorTerminalAdd(t.Context(), NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
+	err := ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
 		return ConnectorTerminalOAuth(t.Context(), service, instance, browseAsync(t, provider.server.Client()), connectors.OAuthPages{}, probingWrite(t, statePath, commit, &probed))
 	})
 	if err != nil {

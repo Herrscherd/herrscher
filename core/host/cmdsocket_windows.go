@@ -8,6 +8,7 @@ import (
 
 	"github.com/Microsoft/go-winio"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 )
 
@@ -42,7 +43,7 @@ func EventsSocketPathIn(_ RuntimeLayout, instanceID string) string {
 	return `\\.\pipe\herrscher-events-` + instanceID
 }
 
-func listenCommandSocket(_ context.Context, _ *hostMessages, _ RuntimeLayout, path string) (net.Listener, error) {
+func listenCommandSocket(_ context.Context, _ *clitext.Messages, _ RuntimeLayout, path string) (net.Listener, error) {
 	return winio.ListenPipe(path, &winio.PipeConfig{
 		SecurityDescriptor: "D:P(A;;GA;;;OW)",
 	})
@@ -52,7 +53,7 @@ func removeSocketFiles(_ RuntimeLayout, _ string, _ []string) error {
 	return nil
 }
 
-func dialCommandSocket(ctx context.Context, _ *hostMessages, _ RuntimeLayout, path string) (net.Conn, error) {
+func dialCommandSocket(ctx context.Context, _ *clitext.Messages, _ RuntimeLayout, path string) (net.Conn, error) {
 	return dialSocketAt(ctx, path)
 }
 

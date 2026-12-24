@@ -52,7 +52,7 @@ func historyFixture(t *testing.T, declared bool) (*compactFixture, chan historyR
 	policy.plugins["oak"] = pruningCompactor{runs: runs}
 	policy.historyEditors[backendfixture.Kind] = declared
 	warned := new([]string)
-	policy.warn = func(key messageKey, _ map[string]any) { *warned = append(*warned, string(key)) }
+	policy.warn = func(_ error, key clitext.Key, _ map[string]any) { *warned = append(*warned, string(key)) }
 	return newCompactFixture(t, backendfixture.Kind, policy), runs, warned
 }
 
@@ -129,7 +129,7 @@ func TestBackendWithoutTheHistoryPortFailsTheStageAndWarnsOnce(t *testing.T) {
 		}
 		waitEmitted(t, f, eventwire.EventCompactionFailed)
 	}
-	if len(*warned) != 1 || (*warned)[0] != string(msgWarnHistoryPortMissing) {
+	if len(*warned) != 1 || (*warned)[0] != string(clitext.WarnHistoryPortMissing) {
 		t.Fatalf("warnings = %q, want one line about the missing history port", *warned)
 	}
 }
@@ -167,7 +167,7 @@ func TestCompactorStageResolvesItsSettings(t *testing.T) {
 	var keys []string
 	registerSettingsCompactor(t, keyedFactory(&keys))
 	t.Setenv(prunerEnv, "sk-test")
-	policy, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, []string{"oak", contracts.CompactStageBackend}, nil)
+	policy, err := newCompactionPolicy(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, nil, []string{"oak", contracts.CompactStageBackend}, nil)
 	if err != nil {
 		t.Fatalf("newCompactionPolicy: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestMissingCompactorSettingRefusesStartup(t *testing.T) {
 	var keys []string
 	registerSettingsCompactor(t, keyedFactory(&keys))
 	t.Setenv(prunerEnv, "")
-	_, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, []string{"oak", contracts.CompactStageBackend}, nil)
+	_, err := newCompactionPolicy(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, nil, []string{"oak", contracts.CompactStageBackend}, nil)
 	if _, ok := errors.AsType[compactorSettingsError](err); !ok {
 		t.Fatalf("newCompactionPolicy = %v, want the compactor settings error", err)
 	}
@@ -207,7 +207,7 @@ func TestMissingCompactorSettingKeepsStageAndRemedyAtTheOperator(t *testing.T) {
 	}
 	registerSettingsCompactor(t, keyedFactory(new([]string)))
 	t.Setenv(prunerEnv, "")
-	_, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, []string{"oak", contracts.CompactStageBackend}, nil)
+	_, err := newCompactionPolicy(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, nil, []string{"oak", contracts.CompactStageBackend}, nil)
 	settings, ok := errors.AsType[compactorSettingsError](err)
 	if !ok {
 		t.Fatalf("newCompactionPolicy = %v, want the settings error the operator boundary renders", err)
@@ -218,7 +218,7 @@ func TestMissingCompactorSettingKeepsStageAndRemedyAtTheOperator(t *testing.T) {
 			if renderErr != nil {
 				t.Fatalf("contracts render: %v", renderErr)
 			}
-			got := localizeCompactorSettings(newHostMessages(), clitext.NewMessages(), tc.lang, settings).Error()
+			got := localizeCompactorSettings(clitext.NewMessages(), tc.lang, settings).Error()
 			if !strings.Contains(got, tc.remedy) || !strings.Contains(got, notice) {
 				t.Fatalf("operator text = %q, want the stage, the remedy %q and the notice %q", got, tc.remedy, notice)
 			}
@@ -230,7 +230,7 @@ func TestStackWithoutTheCompactorNeedsNoSetting(t *testing.T) {
 	var keys []string
 	registerSettingsCompactor(t, keyedFactory(&keys))
 	t.Setenv(prunerEnv, "")
-	if _, err := newCompactionPolicy(context.Background(), newHostMessages(), testLanguage(), io.Discard, nil, nil, nil); err != nil {
+	if _, err := newCompactionPolicy(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, nil, nil, nil); err != nil {
 		t.Fatalf("newCompactionPolicy without oak in the stack = %v, want a clean start without %s", err, prunerEnv)
 	}
 	if len(keys) != 0 {

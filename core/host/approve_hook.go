@@ -30,16 +30,6 @@ const SessionVar = control.SessionVar
 
 const hookEvent = "PreToolUse"
 
-const (
-	variableParam = "Variable"
-	socketParam   = "Socket"
-	expectedParam = "Expected"
-	eventParam    = "Event"
-	decisionParam = "Decision"
-	waitParam     = "Wait"
-	boundParam    = "Bound"
-)
-
 // HookAnswerWait is the longest an approval hook waits for its answer, so a CLI must let the hook run longer.
 func HookAnswerWait() time.Duration {
 	return agent.HookWait - state.HookAnswerMargin
@@ -50,8 +40,6 @@ func BridgeApprovalWait() time.Duration {
 	return agent.HookWait - state.BridgeAnswerMargin
 }
 
-const modelParam = "Model"
-
 type hookInput struct {
 	HookEventName string         `json:"hook_event_name"`
 	ToolName      string         `json:"tool_name"`
@@ -61,30 +49,30 @@ type hookInput struct {
 type hookAsker func(ctx context.Context, argv []string) (string, bool, error)
 
 // RunPermissionHook answers one tool-call payload from the daemon and fails closed on every error.
-func RunPermissionHook(ctx context.Context, owner *Messages, stdin io.Reader, out, errOut io.Writer, target func() string, answerWait time.Duration, ask hookAsker) error {
+func RunPermissionHook(ctx context.Context, owner *clitext.Messages, stdin io.Reader, out, errOut io.Writer, target func() string, answerWait time.Duration, ask hookAsker) error {
 	return runPermissionHook(ctx, owner, stdin, out, errOut, target, answerWait, ask, nil)
 }
 
-func runPermissionHook(ctx context.Context, owner *Messages, stdin io.Reader, out, errOut io.Writer, target func() string, answerWait time.Duration, ask hookAsker, rewrite commandRewriter) error {
-	messages := owner.owner
+func runPermissionHook(ctx context.Context, owner *clitext.Messages, stdin io.Reader, out, errOut io.Writer, target func() string, answerWait time.Duration, ask hookAsker, rewrite commandRewriter) error {
+	messages := owner
 	lang := language.Client(slog.Default(), "")
 	var payload hookInput
 	raw, err := io.ReadAll(io.LimitReader(stdin, maxHookInput+1))
 	if err == nil && len(raw) > maxHookInput {
-		return refuseHook(messages, out, errOut, lang, msgHookPayloadTooLarge, nil)
+		return refuseHook(messages, out, errOut, lang, clitext.HookPayloadTooLarge, nil)
 	}
 	if err == nil {
 		err = json.Unmarshal(raw, &payload)
 	}
 	switch {
 	case err != nil:
-		return refuseHook(messages, out, errOut, lang, msgHookPayloadUnreadable, nil)
+		return refuseHook(messages, out, errOut, lang, clitext.HookPayloadUnreadable, nil)
 	case payload.HookEventName != "" && payload.HookEventName != hookEvent:
-		note := hookText(messages, lang, msgHookOtherEvent, map[string]any{expectedParam: hookEvent, eventParam: payload.HookEventName})
+		note := hookText(messages, lang, clitext.HookOtherEvent, map[string]any{clitext.ParamExpected: hookEvent, clitext.ParamEvent: payload.HookEventName})
 		obs.LogWriteFailure(fmt.Fprintln(errOut, note))
 		return writeHookDecision(messages, out, errOut, lang, verbAllow, "", nil)
 	case payload.ToolName == "":
-		return refuseHook(messages, out, errOut, lang, msgHookNamesNoTool, nil)
+		return refuseHook(messages, out, errOut, lang, clitext.HookNamesNoTool, nil)
 	}
 
 	payload.ToolName = approval.CanonicalTool(payload.ToolName)
@@ -94,11 +82,11 @@ func runPermissionHook(ctx context.Context, owner *Messages, stdin io.Reader, ou
 
 	session := strings.TrimSpace(os.Getenv(SessionVar))
 	if session == "" {
-		return refuseHook(messages, out, errOut, lang, msgHookNoSession, map[string]any{variableParam: SessionVar})
+		return refuseHook(messages, out, errOut, lang, clitext.HookNoSession, map[string]any{clitext.ParamVariable: SessionVar})
 	}
 	token := os.Getenv(TokenVar)
 	if token == "" {
-		return refuseHook(messages, out, errOut, lang, msgHookNoToken, map[string]any{variableParam: TokenVar})
+		return refuseHook(messages, out, errOut, lang, clitext.HookNoToken, map[string]any{clitext.ParamVariable: TokenVar})
 	}
 
 	argv := append([]string{nsApprove, "ask"}, cli.FlagArg(paramSession, session)...)
@@ -109,13 +97,13 @@ func runPermissionHook(ctx context.Context, owner *Messages, stdin io.Reader, ou
 	answer, handled, err := ask(authz.WithCallerToken(bounded, token), argv)
 	switch {
 	case !handled:
-		return refuseHook(messages, out, errOut, lang, msgHookNoDaemon, map[string]any{socketParam: target()})
+		return refuseHook(messages, out, errOut, lang, clitext.HookNoDaemon, map[string]any{clitext.ParamSocket: target()})
 	case err != nil && answerTimedOut(ctx, bounded):
-		return refuseHook(messages, out, errOut, lang, msgHookApprovalTimeout, map[string]any{waitParam: answerWait.String()})
+		return refuseHook(messages, out, errOut, lang, clitext.HookApprovalTimeout, map[string]any{clitext.ParamWait: answerWait.String()})
 	case err != nil && ctx.Err() != nil:
-		return refuseHook(messages, out, errOut, lang, msgHookCancelled, nil)
+		return refuseHook(messages, out, errOut, lang, clitext.HookCancelled, nil)
 	case err != nil:
-		return refuseHook(messages, out, errOut, lang, msgHookDaemonFailed, nil)
+		return refuseHook(messages, out, errOut, lang, clitext.HookDaemonFailed, nil)
 	}
 
 	var verdict struct {
@@ -123,12 +111,12 @@ func runPermissionHook(ctx context.Context, owner *Messages, stdin io.Reader, ou
 		Reason   string `json:"reason"`
 	}
 	if err := json.Unmarshal([]byte(answer), &verdict); err != nil || !isDecision(verdict.Decision) {
-		return refuseHook(messages, out, errOut, lang, msgHookAnswerUnreadable, nil)
+		return refuseHook(messages, out, errOut, lang, clitext.HookAnswerUnreadable, nil)
 	}
 	return writeHookDecision(messages, out, errOut, lang, verdict.Decision, verdict.Reason, decisionInput(rewrite, payload, verdict.Decision))
 }
 
-func askApprovalSocket(ctx context.Context, messages *hostMessages, out, errOut io.Writer, lang i18n.Language, socket string, answerWait time.Duration, payload hookInput, rewrite commandRewriter) error {
+func askApprovalSocket(ctx context.Context, messages *clitext.Messages, out, errOut io.Writer, lang i18n.Language, socket string, answerWait time.Duration, payload hookInput, rewrite commandRewriter) error {
 	req := contracts.ApprovalRequest{
 		ID:      newApprovalID(),
 		Tool:    payload.ToolName,
@@ -139,9 +127,9 @@ func askApprovalSocket(ctx context.Context, messages *hostMessages, out, errOut 
 	answer, err := approvalsock.Ask(bounded, socket, req)
 	switch {
 	case err != nil && answerTimedOut(ctx, bounded):
-		return refuseHook(messages, out, errOut, lang, msgHookApprovalTimeout, map[string]any{waitParam: answerWait.String()})
+		return refuseHook(messages, out, errOut, lang, clitext.HookApprovalTimeout, map[string]any{clitext.ParamWait: answerWait.String()})
 	case err != nil && ctx.Err() != nil:
-		return refuseHook(messages, out, errOut, lang, msgHookCancelled, nil)
+		return refuseHook(messages, out, errOut, lang, clitext.HookCancelled, nil)
 	case err != nil:
 		return refuseHook(messages, out, errOut, lang, approvalSocketFailureKey(err), nil)
 	}
@@ -150,7 +138,7 @@ func askApprovalSocket(ctx context.Context, messages *hostMessages, out, errOut 
 	}
 	if !answer.Allowed() {
 		if answer.Reason == "" {
-			return refuseHookWithText(messages, out, errOut, lang, messages.text(lang, msgApprovalDenialWithoutReason, nil))
+			return refuseHookWithText(messages, out, errOut, lang, messages.For(lang).Text(clitext.ApprovalDenialWithoutReason, nil))
 		}
 		return writeHookDecision(messages, out, errOut, lang, verbDeny, answer.Reason, nil)
 	}
@@ -158,56 +146,56 @@ func askApprovalSocket(ctx context.Context, messages *hostMessages, out, errOut 
 }
 
 // RunApprovalHook is RunPermissionHook wired to the operator daemon.
-func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *Messages, stdin io.Reader, out, errOut io.Writer, options HookOptions) error {
+func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *clitext.Messages, stdin io.Reader, out, errOut io.Writer, options HookOptions) error {
 	lang := language.Client(slog.Default(), "")
 	served, err := ServedInstanceID(DefaultStatePath(), "")
 	if err != nil {
-		return refuseHookWithText(owner.owner, out, errOut, lang, stateRefusalText(owner.owner, lang, err))
+		return refuseHookWithText(owner, out, errOut, lang, stateRefusalText(owner, lang, err))
 	}
 	target := func() string {
 		return commandSocketTargetFrom(layout, func() string { return served })
 	}
 	return runPermissionHook(ctx, owner, stdin, out, errOut, target, HookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
-		return dispatchToOperatorDaemon(c, owner.owner, layout, target(), argv)
+		return dispatchToOperatorDaemon(c, owner, layout, target(), argv)
 	}, rtkRewriter(options.RTK))
 }
 
-func approvalSocketFailureKey(err error) messageKey {
+func approvalSocketFailureKey(err error) clitext.Key {
 	switch {
 	case errors.Is(err, approvalsock.ErrAnswerMismatch):
-		return msgHookApprovalAnswerMismatch
+		return clitext.HookApprovalAnswerMismatch
 	case errors.Is(err, contracts.ErrInvalidDecision):
-		return msgHookApprovalAnswerInvalid
+		return clitext.HookApprovalAnswerInvalid
 	case errors.Is(err, approvalsock.ErrForeignPeer):
-		return msgHookApprovalForeignPeer
+		return clitext.HookApprovalForeignPeer
 	case errors.Is(err, approvalsock.ErrRequestTooLarge):
-		return msgHookApprovalRequestTooLarge
+		return clitext.HookApprovalRequestTooLarge
 	case errors.Is(err, approvalsock.ErrUnreadableAnswer):
-		return msgHookApprovalAnswerUnreadable
+		return clitext.HookApprovalAnswerUnreadable
 	case errors.Is(err, approvalsock.ErrProtocolMismatch):
-		return msgHookApprovalProtocolMismatch
+		return clitext.HookApprovalProtocolMismatch
 	}
-	return msgHookApprovalSocketFailed
+	return clitext.HookApprovalSocketFailed
 }
 
 func answerTimedOut(parent, bounded context.Context) bool {
 	return parent.Err() == nil && errors.Is(bounded.Err(), context.DeadlineExceeded)
 }
 
-func refuseHook(messages *hostMessages, out, errOut io.Writer, lang i18n.Language, key messageKey, params map[string]any) error {
+func refuseHook(messages *clitext.Messages, out, errOut io.Writer, lang i18n.Language, key clitext.Key, params map[string]any) error {
 	return refuseHookWithText(messages, out, errOut, lang, hookText(messages, lang, key, params))
 }
 
-func refuseHookWithText(messages *hostMessages, out, errOut io.Writer, lang i18n.Language, reason string) error {
+func refuseHookWithText(messages *clitext.Messages, out, errOut io.Writer, lang i18n.Language, reason string) error {
 	obs.LogWriteFailure(fmt.Fprintln(errOut, reason))
 	return writeHookDecision(messages, out, errOut, lang, verbDeny, reason, nil)
 }
 
-func hookText(messages *hostMessages, lang i18n.Language, key messageKey, params map[string]any) string {
-	return messages.text(lang, key, params)
+func hookText(messages *clitext.Messages, lang i18n.Language, key clitext.Key, params map[string]any) string {
+	return messages.For(lang).Text(key, params)
 }
 
-func writeHookDecision(messages *hostMessages, out, errOut io.Writer, lang i18n.Language, decision, reason string, updated map[string]any) error {
+func writeHookDecision(messages *clitext.Messages, out, errOut io.Writer, lang i18n.Language, decision, reason string, updated map[string]any) error {
 	type specific struct {
 		HookEventName            string         `json:"hookEventName"`
 		PermissionDecision       string         `json:"permissionDecision"`
@@ -221,7 +209,7 @@ func writeHookDecision(messages *hostMessages, out, errOut io.Writer, lang i18n.
 		return err
 	}
 	if _, err := fmt.Fprintf(out, "%s\n", payload); err != nil {
-		obs.LogWriteFailure(fmt.Fprintln(errOut, hookText(messages, lang, msgHookDecisionUnwritable, map[string]any{decisionParam: decision})))
+		obs.LogWriteFailure(fmt.Fprintln(errOut, hookText(messages, lang, clitext.HookDecisionUnwritable, map[string]any{clitext.ParamDecision: decision})))
 		return err
 	}
 	return nil
@@ -231,9 +219,9 @@ func isDecision(decision string) bool {
 	return decision == verbAllow || decision == verbDeny
 }
 
-func stateRefusalText(messages *hostMessages, lang i18n.Language, err error) string {
-	if text, ok := storedInstanceText(clitext.NewMessages(), lang, err); ok {
+func stateRefusalText(messages *clitext.Messages, lang i18n.Language, err error) string {
+	if text, ok := storedInstanceText(messages, lang, err); ok {
 		return text
 	}
-	return errorTextIn(messages, lang, err)
+	return errorText(messages, lang, err)
 }

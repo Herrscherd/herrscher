@@ -21,7 +21,7 @@ func TestContributedCommandDispatches(t *testing.T) {
 		t.Fatalf("collect: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if mountErr := mountContributedFamilies(newHostMessages(), reg, families); mountErr != nil {
+	if mountErr := mountContributedFamilies(clitext.NewMessages(), reg, families); mountErr != nil {
 		t.Fatalf("mount: %v", mountErr)
 	}
 	out, err := dispatchText(context.Background(), reg, []string{"alpha", "channel", "read"})
@@ -41,7 +41,7 @@ func TestSelfCollisionFailsByName(t *testing.T) {
 	if err != nil {
 		t.Fatalf("collect: %v", err)
 	}
-	err = mountContributedFamilies(newHostMessages(), cli.NewRegistry(clitext.NewMessages()), families)
+	err = mountContributedFamilies(clitext.NewMessages(), cli.NewRegistry(clitext.NewMessages()), families)
 	if err == nil {
 		t.Fatal("a duplicate path within one plugin must be refused")
 	}
@@ -60,7 +60,7 @@ func TestSamePathFromTwoPluginsBothLand(t *testing.T) {
 		t.Fatalf("two distinct plugins must not collide: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountContributedFamilies(newHostMessages(), reg, families); err != nil {
+	if err := mountContributedFamilies(clitext.NewMessages(), reg, families); err != nil {
 		t.Fatalf("mount: %v", err)
 	}
 	if !reg.Contributed([]string{"alpha", "channel", "read"}) || !reg.Contributed([]string{"beta", "channel", "read"}) {

@@ -36,11 +36,11 @@ func refusedServeOutput(t *testing.T, lang string) string {
 		t.Fatal(err)
 	}
 	served := false
-	capture := func(_ context.Context, _ host.RuntimeLayout, _ *clitext.Messages, _ *host.Messages, _ []string, _ config.Config, _ language.Languages) error {
+	capture := func(_ context.Context, _ host.RuntimeLayout, _ *clitext.Messages, _ []string, _ config.Config, _ language.Languages) error {
 		served = true
 		return nil
 	}
-	err := runServe(context.Background(), testRuntime(t), clitext.NewMessages(), host.NewMessages(), []string{"-config", path}, capture)
+	err := runServe(context.Background(), testRuntime(t), clitext.NewMessages(), []string{"-config", path}, capture)
 	if err == nil {
 		t.Fatal("runServe accepted a config.json that is not JSON")
 	}
@@ -61,11 +61,11 @@ func TestRunServeServesBesideAContextDeltaReadAsOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	var served config.Config
-	capture := func(_ context.Context, _ host.RuntimeLayout, _ *clitext.Messages, _ *host.Messages, _ []string, cfg config.Config, _ language.Languages) error {
+	capture := func(_ context.Context, _ host.RuntimeLayout, _ *clitext.Messages, _ []string, cfg config.Config, _ language.Languages) error {
 		served = cfg
 		return nil
 	}
-	if err := runServe(context.Background(), testRuntime(t), clitext.NewMessages(), host.NewMessages(), []string{"-config", path}, capture); err != nil {
+	if err := runServe(context.Background(), testRuntime(t), clitext.NewMessages(), []string{"-config", path}, capture); err != nil {
 		t.Fatalf("runServe = %v, want it to serve", err)
 	}
 	if served.ContextDeltaEnabled() || len(served.Ignored) != 1 {

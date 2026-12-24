@@ -15,7 +15,7 @@ import (
 
 func closingDriver(t *testing.T) (*sessionDriver, *socketTap) {
 	t.Helper()
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
 	driver.emitTap = tap.record
 	driver.queue = newInputQueue(1)
@@ -71,7 +71,7 @@ func TestAMessageParkedAcrossTheClosingIsAbandonedWithATypedError(t *testing.T) 
 
 func TestASessionSendAfterTheClosingIsRefusedWithTheClosingNotNotFound(t *testing.T) {
 	driver, tap := closingDriver(t)
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("api", driver)
 	driver.abandonDrained(t.Context(), driver.queue.drain())
 	err := sessions.Submit(t.Context(), "api", contracts.Inbound{Author: "leo", Text: "passerelle"})

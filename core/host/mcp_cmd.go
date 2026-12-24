@@ -34,14 +34,14 @@ type mcpWeightRequest struct {
 	deep  bool
 }
 
-func mcpWeightRun(cliMessages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) cli.Runner {
+func mcpWeightRun(messages *clitext.Messages, lang languageSource, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper) cli.Runner {
 	return func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		req := mcpWeightRequest{agent: in.Get(paramAgent), role: in.Get(paramMCPRole), deep: in.Bool(paramMCPDeep)}
-		return mcpWeightReport(ctx, cliMessages, lang(), agents, measurer, store, keeper, req)
+		return mcpWeightReport(ctx, messages, lang(), agents, measurer, store, keeper, req)
 	}
 }
 
-func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper, req mcpWeightRequest) (contracts.Result, error) {
+func mcpWeightReport(ctx context.Context, messages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper, req mcpWeightRequest) (contracts.Result, error) {
 	found, ok := agents.Get(req.agent)
 	if !ok {
 		return contracts.Result{}, &UnknownError{Kind: kindAgent, Name: req.agent}
@@ -53,12 +53,12 @@ func mcpWeightReport(ctx context.Context, cliMessages *clitext.Messages, lang i1
 	}
 	servers, selection, err := weightServers(found, declared, req.role)
 	if err != nil {
-		return contracts.Result{}, localizedMCPProfileError(cliMessages, lang, req.agent, err)
+		return contracts.Result{}, localizedMCPProfileError(messages, lang, req.agent, err)
 	}
 	results := mcpWeigh(ctx, measurer, servers, req.deep)
 	results = append(results, withheldResults(declared, selection.Servers)...)
 	return cli.Rendered(results, func(*clitext.Messages, i18n.Language) (string, error) {
-		return renderMCPWeight(cliMessages, lang, req.agent, results) + mcpProfileNote(cliMessages, lang, selection), nil
+		return renderMCPWeight(messages, lang, req.agent, results) + mcpProfileNote(messages, lang, selection), nil
 	}), nil
 }
 
@@ -70,23 +70,23 @@ func weightServers(found agent.Agent, declared []agent.MCPServer, role string) (
 	return selection.Servers, selection, nil
 }
 
-func localizedMCPProfileError(cliMessages *clitext.Messages, lang i18n.Language, agentName string, err error) error {
+func localizedMCPProfileError(messages *clitext.Messages, lang i18n.Language, agentName string, err error) error {
 	key, params, ok := manager.MaterializeProblem(err, agentName)
 	if !ok {
 		return err
 	}
-	text, textErr := cliMessages.Text(i18n.Resolve(lang), key, params)
+	text, textErr := messages.Text(i18n.Resolve(lang), key, params)
 	if textErr != nil {
 		return err
 	}
 	return localizedHostError{text: text, cause: err}
 }
 
-func mcpProfileNote(cliMessages *clitext.Messages, lang i18n.Language, selection agent.MCPSelection) string {
+func mcpProfileNote(messages *clitext.Messages, lang i18n.Language, selection agent.MCPSelection) string {
 	if selection.Role == "" {
 		return ""
 	}
-	text := cliMessages.For(lang)
+	text := messages.For(lang)
 	if !selection.Applied {
 		return "\n" + text.Text(clitext.ToolWeightNoProfile, clitext.Params{clitext.ParamRole: selection.Role})
 	}
@@ -131,8 +131,8 @@ func mcpWeighed(results []mcpweight.Result, servers []agent.MCPServer) []mcpweig
 	return results
 }
 
-func renderMCPWeight(cliMessages *clitext.Messages, lang i18n.Language, agentName string, results []mcpweight.Result) string {
-	text := cliMessages.For(lang)
+func renderMCPWeight(messages *clitext.Messages, lang i18n.Language, agentName string, results []mcpweight.Result) string {
+	text := messages.For(lang)
 	if len(results) == 0 {
 		return text.Text(clitext.ToolWeightNone, nil)
 	}

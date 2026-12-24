@@ -262,7 +262,7 @@ func startSettingsWithPluginWrites(t *testing.T, configured string) (hubSettings
 	}
 	var warnings bytes.Buffer
 	options := Options{ConfigPath: path, Warnings: &warnings, Language: i18n.English}
-	settings, err := hubSettingsBeforeState(t.Context(), newHostMessages(), options, tailscale.Client{})
+	settings, err := hubSettingsBeforeState(t.Context(), clitext.NewMessages(), options, tailscale.Client{})
 	if err != nil {
 		t.Fatalf("start settings with %q in config.json: %v", configured, err)
 	}

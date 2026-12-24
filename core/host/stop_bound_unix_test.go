@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -104,7 +105,7 @@ func startStuckCommand(ctx context.Context, t *testing.T, h *hub) <-chan struct{
 		return "late", nil
 	})
 	sockPath := testSocketPath(t, "cmd.sock")
-	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), sockPath)
+	listener, err := openSocket(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), sockPath)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -14,8 +16,6 @@ import (
 
 const (
 	mcpSignInWait          = 10 * time.Minute
-	signInCommandParam     = "Command"
-	signInNamesParam       = "Names"
 	signInCommand          = nsMCP + " " + verbMCPConnect
 	signInNamesSeparator   = ", "
 	signInCommandSeparator = " "
@@ -230,8 +230,8 @@ func (d *sessionDriver) abandonedSignIn() abandonedWait {
 
 func signInRequiredNotice(name string) contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeMCPSignInRequired, Args: []contracts.Arg{
-		contracts.Text(nameParam, name),
-		contracts.Text(signInCommandParam, signInCommandLine(name)),
+		contracts.Text(clitext.ParamName, name),
+		contracts.Text(clitext.ParamCommand, signInCommandLine(name)),
 	}}
 }
 
@@ -241,6 +241,6 @@ func signInCommandLine(name string) string {
 
 func signInExpiredNotice(names []string) contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeMCPSignInExpired, Args: []contracts.Arg{
-		contracts.Text(signInNamesParam, strings.Join(names, signInNamesSeparator)),
+		contracts.Text(clitext.ParamNames, strings.Join(names, signInNamesSeparator)),
 	}}
 }

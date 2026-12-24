@@ -29,31 +29,30 @@ var (
 )
 
 type sessionDaemon struct {
-	layout       host.RuntimeLayout
-	messages     *clitext.Messages
-	hostMessages *host.Messages
+	layout   host.RuntimeLayout
+	messages *clitext.Messages
 }
 
 func (d sessionDaemon) Dispatch(ctx context.Context, argv []string) (string, error) {
-	out, handled, err := forwardWithin(ctx, selfToolsCallTimeout, d.layout, d.hostMessages, argv)
+	out, handled, err := forwardWithin(ctx, selfToolsCallTimeout, d.layout, d.messages, argv)
 	if !handled {
 		return "", errNoDaemon
 	}
 	if err != nil {
-		return "", d.hostMessages.Localize(d.messages, clitext.ClientLanguage(), err)
+		return "", host.LocalizeError(d.messages, clitext.ClientLanguage(), err)
 	}
 	return out, nil
 }
 
-func runMCP(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runMCP(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	if len(args) > 0 && args[0] == mcpWeightSubcommand {
-		return runMCPWeight(ctx, layout, messages, hostMessages, args)
+		return runMCPWeight(ctx, layout, messages, args)
 	}
 	if len(args) > 0 && args[0] == mcpHeaderSubcommand {
-		return runMCPHeader(ctx, layout, messages, hostMessages, args[1:])
+		return runMCPHeader(ctx, layout, messages, args[1:])
 	}
 	if len(args) > 0 && args[0] == mcpRelaySubcommand {
-		return runMCPRelay(ctx, layout, messages, hostMessages, args[1:])
+		return runMCPRelay(ctx, layout, messages, args[1:])
 	}
 	lang := clitext.ClientLanguage()
 	if len(args) > 0 {
@@ -63,30 +62,30 @@ func runMCP(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Me
 		return errNoSessionSocket
 	}
 	exposure := chosenExposure()
-	server := selftools.NewServer(sessionDaemon{layout: layout, messages: messages, hostMessages: hostMessages}, herrscherVersion(), exposure)
+	server := selftools.NewServer(sessionDaemon{layout: layout, messages: messages}, herrscherVersion(), exposure)
 	return server.Serve(ctx, os.Stdin, os.Stdout)
 }
 
 var errMCPHeaderName = errors.New("herrscher mcp header: name the OAuth MCP server whose headers are wanted")
 
-func runMCPHeader(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runMCPHeader(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	if len(args) != 1 {
 		return errMCPHeaderName
 	}
-	if err := host.RunMCPHeader(ctx, layout, hostMessages, os.Stdout, args[0]); err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+	if err := host.RunMCPHeader(ctx, layout, messages, os.Stdout, args[0]); err != nil {
+		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 	return nil
 }
 
 var errMCPRelayArgs = errors.New("herrscher mcp relay: name the OAuth MCP server and give its upstream URL")
 
-func runMCPRelay(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runMCPRelay(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	if len(args) != mcpRelayArgCount {
 		return renderError(messages, clitext.ClientLanguage(), errMCPRelayArgs, clitext.MCPErrRelayArgs, clitext.Params{})
 	}
-	if err := host.RunMCPRelay(ctx, layout, hostMessages, os.Stdin, os.Stdout, args[0], args[1]); err != nil {
-		return hostMessages.Localize(messages, clitext.ClientLanguage(), err)
+	if err := host.RunMCPRelay(ctx, layout, messages, os.Stdin, os.Stdout, args[0], args[1]); err != nil {
+		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 	return nil
 }

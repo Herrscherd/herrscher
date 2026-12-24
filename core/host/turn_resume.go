@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -31,14 +33,18 @@ type parkedTurnStore interface {
 
 type parkedDrop struct {
 	item queued
-	key  messageKey
+	key  clitext.Key
 }
 
-func parkedRefusalKey(reason state.PauseReason) messageKey {
+func (d *sessionDriver) parkedRefusalText(reason state.PauseReason) string {
 	if reason == state.PausedDayCost {
-		return msgTurnBudgetRefusedParkedDay
+		return d.hostText(clitext.TurnBudgetRefusedParkedDay, nil)
 	}
-	return msgTurnBudgetRefusedParked
+	return d.hostText(clitext.TurnBudgetRefusedParked, d.pauseParams(reason))
+}
+
+func (d *sessionDriver) pauseParams(reason state.PauseReason) clitext.Params {
+	return clitext.Params{clitext.ParamReason: d.hostText(pauseReasonLabel(reason), nil)}
 }
 
 func (d *sessionDriver) parkRefused(item queued, reason state.PauseReason) bool {
@@ -284,7 +290,7 @@ func (d *sessionDriver) nextQueued() (queued, bool) {
 	return d.queue.take()
 }
 
-func (d *sessionDriver) discardParked(key messageKey, reason string) {
+func (d *sessionDriver) discardParked(key clitext.Key, reason string) {
 	items := d.unclaimedParked()
 	for index := range items {
 		d.discard(items[index], key, reason)
@@ -292,13 +298,13 @@ func (d *sessionDriver) discardParked(key messageKey, reason string) {
 }
 
 func (d *sessionDriver) discardParkedForInterrupt() {
-	d.discardParked(msgTurnParkInterrupted, discardInterrupted)
+	d.discardParked(clitext.TurnParkInterrupted, discardInterrupted)
 }
 
 func (d *sessionDriver) discardQueuedKept() {
 	resumed := d.queue.takeResumed()
 	for index := range resumed {
-		d.discard(resumed[index], msgTurnParkInterrupted, discardInterrupted)
+		d.discard(resumed[index], clitext.TurnParkInterrupted, discardInterrupted)
 	}
 }
 
@@ -329,23 +335,23 @@ func (item queued) unparked() queued {
 	return item
 }
 
-func (d *sessionDriver) keepRefused(item queued, reason state.PauseReason) (messageKey, bool) {
+func (d *sessionDriver) keepRefused(item queued, reason state.PauseReason) (string, bool) {
 	if d.parkRefused(item, reason) {
-		return parkedRefusalKey(reason), true
+		return d.parkedRefusalText(reason), true
 	}
 	if d.settleParked(item) {
-		return msgTurnBudgetRefused, false
+		return d.hostText(clitext.TurnBudgetRefused, d.pauseParams(reason)), false
 	}
-	return msgTurnParkStoreFailed, true
+	return d.hostText(clitext.TurnParkStoreFailed, nil), true
 }
 
 func (d *sessionDriver) refuseTurn(ctx context.Context, item queued, reason state.PauseReason) {
 	d.emitPaused(ctx, reason)
-	key, kept := d.keepRefused(item, reason)
+	text, kept := d.keepRefused(item, reason)
 	if isOrchestratedTurn(item.ev) {
 		d.failAwaitedReply(item.ev.TurnID, errSeedRefusedBudget)
 	}
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(key, map[string]any{reasonParam: d.hostText(pauseReasonLabel(reason), nil)})})
+	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: text})
 	if !kept {
 		d.abandonItem(ctx, item)
 	}
@@ -453,7 +459,7 @@ func (d *sessionDriver) editKept(parkID string, event contracts.Event, text stri
 	return nil
 }
 
-func (d *sessionDriver) discard(item queued, key messageKey, reason string) {
+func (d *sessionDriver) discard(item queued, key clitext.Key, reason string) {
 	logDiscard(d.name, item, reason)
 	d.retire(item)
 	d.drops.push(parkedDrop{item: item, key: key})
@@ -461,8 +467,8 @@ func (d *sessionDriver) discard(item queued, key messageKey, reason string) {
 
 func (d *sessionDriver) discardNotice(drop parkedDrop) contracts.Event {
 	text := d.hostText(drop.key, map[string]any{
-		authorParam:  drop.item.ev.Who,
-		excerptParam: excerpt(drop.item.ev.Text),
+		clitext.ParamAuthor:  drop.item.ev.Who,
+		clitext.ParamExcerpt: excerpt(drop.item.ev.Text),
 	})
 	return contracts.Event{T: eventwire.EventStatus, Text: text}
 }

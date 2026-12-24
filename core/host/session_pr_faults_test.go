@@ -121,9 +121,9 @@ func assertGitRefusalRendersInFrench(t *testing.T, p sessionPRs, refusal error) 
 	if !ok || loc.Key() != clitext.SessionPRFailed {
 		t.Fatalf("faultError(%T) = %v, want the localized failure key", refusal, got)
 	}
-	_, local, found := p.messages.GitRefusal(i18n.French, wrapped)
+	local, found := p.messages.ErrorText(i18n.French, refusal)
 	if !found {
-		t.Fatalf("GitRefusal(fr, %T) not found", refusal)
+		t.Fatalf("ErrorText(fr, %T) not found", refusal)
 	}
 	french, err := loc.Render(i18n.French)
 	if err != nil {
@@ -132,9 +132,9 @@ func assertGitRefusalRendersInFrench(t *testing.T, p sessionPRs, refusal error) 
 	if !strings.Contains(french, local) || strings.Contains(french, refusal.Error()) {
 		t.Fatalf("Render(fr) = %q, want the French refusal %q and no English %q", french, local, refusal.Error())
 	}
-	shown := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, got)
+	shown := LocalizeError(clitext.NewMessages(), i18n.French, got)
 	if strings.Contains(shown.Error(), refusal.Error()) || !strings.Contains(shown.Error(), local) {
-		t.Fatalf("localizeHostError(fr) = %q, want the French refusal without the English one", shown.Error())
+		t.Fatalf("LocalizeError(fr) = %q, want the French refusal without the English one", shown.Error())
 	}
 }
 

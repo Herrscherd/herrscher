@@ -243,7 +243,7 @@ func (h *Handler) agentSetReplyRun(_ context.Context, input contracts.Input) (co
 	}
 	rule, err := contracts.ParseReplyRule(ruleText)
 	if err != nil {
-		return contracts.Result{}, h.failure(clitext.HostErrUnknownReplyRule, nil, contracts.ErrUnknownReplyRule)
+		return contracts.Result{}, h.failure(clitext.HostErrUnknownReplyRule, clitext.Params{clitext.ParamChoices: clitext.Choices(agent.ReplyRuleNames())}, contracts.ErrUnknownReplyRule)
 	}
 	channels, err := h.parseChannels(operands)
 	if err != nil {

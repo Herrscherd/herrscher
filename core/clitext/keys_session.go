@@ -94,6 +94,13 @@ const (
 	SessionAccountVendorDefault   = "cli.session.account.vendor_default"
 	SessionAccountNative          = "cli.session.account.native"
 	SessionAccountThis            = "cli.session.account.this"
+	SessionChoiceRefused          = "cli.session.choice_refused"
+	SessionGoLive                 = "cli.session.go_live"
+	SessionNotCheckpointable      = "cli.session.not_checkpointable"
+	SessionPercent                = "cli.session.percent"
+	SessionRead                   = "cli.session.read"
+	SessionSince                  = "cli.session.since"
+	SessionTurnInFlight           = "cli.session.turn_in_flight"
 )
 
 func sessionKeys() map[Key][]string {
@@ -190,5 +197,12 @@ func sessionKeys() map[Key][]string {
 		SessionAccountVendorDefault:   nil,
 		SessionAccountNative:          nil,
 		SessionAccountThis:            nil,
+		SessionChoiceRefused:          {ParamName},
+		SessionGoLive:                 {ParamName},
+		SessionNotCheckpointable:      {ParamName},
+		SessionPercent:                {ParamRaw},
+		SessionRead:                   nil,
+		SessionSince:                  {ParamRaw},
+		SessionTurnInFlight:           {ParamName},
 	}
 }

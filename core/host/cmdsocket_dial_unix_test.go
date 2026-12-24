@@ -6,6 +6,8 @@ import (
 	"errors"
 	"os"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestDispatchLiveCommandRefusedSocketIsExplicitFallback(t *testing.T) {
@@ -14,7 +16,7 @@ func TestDispatchLiveCommandRefusedSocketIsExplicitFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, handled, err := dispatchLiveCommand(t.Context(), newHostMessages(), isolatedRuntimeDir(t), path, []string{"list"})
+	_, handled, err := dispatchLiveCommand(t.Context(), clitext.NewMessages(), isolatedRuntimeDir(t), path, []string{"list"})
 	if handled {
 		t.Fatal("handled = true for a socket nobody listens on, want the explicit no-daemon fallback")
 	}
@@ -26,7 +28,7 @@ func TestDispatchLiveCommandRefusedSocketIsExplicitFallback(t *testing.T) {
 func TestDispatchLiveCommandAbsentSocketIsExplicitFallback(t *testing.T) {
 	path := testSocketPath(t, "absent.sock")
 
-	_, handled, err := dispatchLiveCommand(t.Context(), newHostMessages(), isolatedRuntimeDir(t), path, []string{"list"})
+	_, handled, err := dispatchLiveCommand(t.Context(), clitext.NewMessages(), isolatedRuntimeDir(t), path, []string{"list"})
 	if handled {
 		t.Fatal("handled = true for an absent socket, want the explicit no-daemon fallback")
 	}

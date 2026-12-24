@@ -4,6 +4,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -79,16 +81,16 @@ func (h *hub) flushWarningsWithin(window teardownWindow) {
 
 func (h *hub) warnHubOverrun() {
 	if h.hubOverrunWarned.CompareAndSwap(false, true) {
-		h.warnOverrun(msgWarnHubTeardownOverrun, h.teardownGrace)
+		h.warnOverrun(clitext.WarnHubTeardownOverrun, h.teardownGrace)
 	}
 }
 
 func (h *hub) warnCommandHandlerOverrun(budget time.Duration) {
-	h.warnOverrun(msgWarnCommandHandlerOverrun, budget)
+	h.warnOverrun(clitext.WarnCommandHandlerOverrun, budget)
 }
 
-func (h *hub) warnOverrun(key messageKey, grace time.Duration) {
+func (h *hub) warnOverrun(key clitext.Key, grace time.Duration) {
 	lang := h.textLanguage()()
-	params := map[string]any{graceParam: grace.String()}
-	obs.LogCleanup(h.sink.announce(h.messages.text(lang, key, params)))
+	params := map[string]any{clitext.ParamGrace: grace.String()}
+	obs.LogCleanup(h.sink.announce(h.messages.For(lang).Text(key, params)))
 }

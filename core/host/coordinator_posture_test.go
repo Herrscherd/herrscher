@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,7 +17,7 @@ func newPostureCoordinator(events *[]string, closer *fakeCloser, posture func(st
 		*events = append(*events, "seed:"+sess)
 		return true
 	}
-	c := newCoordinator(newHostMessages(), &fakeCreator{}, fakeAgents{known: km}, &fakeWTC{clean: true}, fakeSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}}, closer, seed)
+	c := newCoordinator(clitext.NewMessages(), &fakeCreator{}, fakeAgents{known: km}, &fakeWTC{clean: true}, fakeSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}}}, closer, seed)
 	c.posture = func(_ context.Context, session, mode string) error {
 		*events = append(*events, "posture:"+session+":"+mode)
 		return posture(session, mode)

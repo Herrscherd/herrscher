@@ -190,13 +190,15 @@ func TestUIAppsRefuseWhatTheyCannotKeep(t *testing.T) {
 
 func TestUIAppsBindOnlyToReadsOpenToEveryInterface(t *testing.T) {
 	noop := func(context.Context, contracts.Input) (contracts.Result, error) { return contracts.Result{}, nil }
-	leaves := leavesOf(t,
+	leaves := leavesOf(
+		t,
 		contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, noop)),
 		contracts.Family(mustName(t, "ui"), contracts.RoleOperator, contracts.Group(mustName(t, "prefs"), contracts.Leaf(mustName(t, "set"), contracts.EffectWrite, noop))),
 		contracts.Family(mustName(t, "session"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, noop).Reach(contracts.UIReachAll())),
 		contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "list"), contracts.EffectRead, noop)),
 		contracts.Family(mustName(t, "memo"), contracts.RoleOperator, contracts.Leaf(mustName(t, "put"), contracts.EffectWrite, noop).Reach(contracts.UIReachAll())),
-		contracts.Family(mustName(t, "notes"), contracts.RoleOperator,
+		contracts.Family(
+			mustName(t, "notes"), contracts.RoleOperator,
 			contracts.Leaf(mustName(t, "find"), contracts.EffectRead, noop).Reach(contracts.UIReachPlugins("chess")),
 			contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noop).Reach(contracts.UIReachPlugins("*", "chess")),
 		),

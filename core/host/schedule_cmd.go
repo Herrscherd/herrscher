@@ -19,20 +19,20 @@ import (
 
 const scheduleResource = contracts.Resource(nsSchedule)
 
-func mountScheduleFamily(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, slot *schedulerSlot) error {
-	node, err := scheduleFamilyNode(messages, cliMessages, lang, store, agents, slot)
+func mountScheduleFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, slot *schedulerSlot) error {
+	node, err := scheduleFamilyNode(messages, lang, store, agents, slot)
 	if err != nil {
 		return err
 	}
 	return reg.MountNative(node)
 }
 
-func scheduleFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, slot *schedulerSlot) (contracts.FamilyNode, error) {
+func scheduleFamilyNode(messages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup, slot *schedulerSlot) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
 		name(nsSchedule), contracts.RoleOperator,
-		contracts.Leaf(name("add"), contracts.EffectWrite, scheduleAddRun(messages, cliMessages, lang, store, agents)).Access(scheduleResource).
+		contracts.Leaf(name("add"), contracts.EffectWrite, scheduleAddRun(messages, lang, store, agents)).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleAddName, true).
 			Param(paramSession, clitext.CmdParamScheduleAddSession, false).
 			SessionParam(paramSession).
@@ -43,13 +43,13 @@ func scheduleFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, l
 			Param("task", clitext.CmdParamScheduleAddTask, true).
 			Param("grace", clitext.CmdParamScheduleAddGrace, false),
 		contracts.Leaf(name("list"), contracts.EffectRead, scheduleListRun(messages, store)).Core(true).Role(contracts.RoleViewer).Sessions(contracts.SessionAll),
-		contracts.Leaf(name("rm"), contracts.EffectWrite, scheduleRmRun(cliMessages, lang, store)).Access(scheduleResource).
+		contracts.Leaf(name("rm"), contracts.EffectWrite, scheduleRmRun(messages, lang, store)).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleName, true),
-		contracts.Leaf(name("pause"), contracts.EffectWrite, schedulePauseRun(messages, cliMessages, lang, store, true)).Access(scheduleResource).
+		contracts.Leaf(name("pause"), contracts.EffectWrite, schedulePauseRun(messages, lang, store, true)).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleName, true),
-		contracts.Leaf(name("resume"), contracts.EffectWrite, schedulePauseRun(messages, cliMessages, lang, store, false)).Access(scheduleResource).
+		contracts.Leaf(name("resume"), contracts.EffectWrite, schedulePauseRun(messages, lang, store, false)).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleName, true),
-		contracts.Leaf(name("run"), contracts.EffectSend, scheduleRunRun(cliMessages, lang, store, slot)).Bound(fireTimeout).Access(scheduleResource).
+		contracts.Leaf(name("run"), contracts.EffectSend, scheduleRunRun(messages, lang, store, slot)).Bound(fireTimeout).Access(scheduleResource).
 			Param(paramName, clitext.CmdParamScheduleName, true),
 	)
 	if len(failures) > 0 {
@@ -58,25 +58,25 @@ func scheduleFamilyNode(messages *hostMessages, cliMessages *clitext.Messages, l
 	return node, nil
 }
 
-func scheduleAddRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup) func(context.Context, contracts.Input) (contracts.Result, error) {
+func scheduleAddRun(messages *clitext.Messages, lang languageSource, store *state.State, agents agentLookup) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		now, err := currentScheduleTime(messages)
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return cli.Data(addSchedule(cmdCtx, cliMessages, lang(), store, agents, input, now))
+		return cli.Data(addSchedule(cmdCtx, messages, lang(), store, agents, input, now))
 	}
 }
 
-func currentScheduleTime(messages *hostMessages) (time.Time, error) {
+func currentScheduleTime(messages *clitext.Messages) (time.Time, error) {
 	clock, err := schedulerClock()
 	if err != nil {
-		return time.Time{}, wrapHost(messages, err, msgServeSchedulerClock, nil)
+		return time.Time{}, messages.CausedFailure(i18n.English, err, clitext.ServeSchedulerClock, nil)
 	}
 	return clock(), nil
 }
 
-func addSchedule(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, agents agentLookup, input contracts.Input, now time.Time) (string, error) {
+func addSchedule(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, agents agentLookup, input contracts.Input, now time.Time) (string, error) {
 	sched := schedule.Schedule{
 		Name:      strings.TrimSpace(input.Get(paramName)),
 		Session:   strings.TrimSpace(input.Get(paramSession)),
@@ -110,8 +110,8 @@ func addSchedule(ctx context.Context, cliMessages *clitext.Messages, lang i18n.L
 		}
 		return "", err
 	}
-	text := cliMessages.For(lang)
-	out := text.Text(clitext.HostScheduleScheduled, clitext.Params{clitext.ParamName: sched.Name, clitext.ParamCadence: cadenceOf(cliMessages, lang, sched)})
+	text := messages.For(lang)
+	out := text.Text(clitext.HostScheduleScheduled, clitext.Params{clitext.ParamName: sched.Name, clitext.ParamCadence: cadenceOf(messages, lang, sched)})
 	if sched.Session != "" && !sessionKnown(store, sched.Session) {
 		out += text.Text(clitext.HostScheduleNoSession, clitext.Params{clitext.ParamName: sched.Session})
 	}
@@ -178,7 +178,7 @@ func checkNewSchedule(agents agentLookup, definition schedule.Schedule, now time
 	return nil
 }
 
-func scheduleListRun(messages *hostMessages, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+func scheduleListRun(messages *clitext.Messages, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 		now, err := currentScheduleTime(messages)
 		if err != nil {
@@ -191,37 +191,37 @@ func scheduleListRun(messages *hostMessages, store *state.State) func(context.Co
 	}
 }
 
-func listSchedules(cliMessages *clitext.Messages, lang i18n.Language, rows []schedule.Schedule, now time.Time) string {
+func listSchedules(messages *clitext.Messages, lang i18n.Language, rows []schedule.Schedule, now time.Time) string {
 	if len(rows) == 0 {
-		return cliMessages.For(lang).Text(clitext.HostScheduleNone, nil)
+		return messages.For(lang).Text(clitext.HostScheduleNone, nil)
 	}
 	var body strings.Builder
 	for index := range rows {
 		row := rows[index]
 		fmt.Fprintf(&body, "%s\t%s\t%s\t%s\t%s\t%s\n",
-			row.Name, targetOf(row), cadenceOf(cliMessages, lang, row), scheduleStatus(cliMessages, lang, row), lastRunOf(cliMessages, lang, row), nextWindowOf(cliMessages, lang, row, now))
+			row.Name, targetOf(row), cadenceOf(messages, lang, row), scheduleStatus(messages, lang, row), lastRunOf(messages, lang, row), nextWindowOf(messages, lang, row, now))
 	}
 	return strings.TrimRight(body.String(), "\n")
 }
 
-func scheduleStatus(cliMessages *clitext.Messages, lang i18n.Language, sched schedule.Schedule) string {
+func scheduleStatus(messages *clitext.Messages, lang i18n.Language, sched schedule.Schedule) string {
 	var key clitext.Key = clitext.HostScheduleLive
 	if sched.Paused {
 		key = clitext.HostScheduleStatusPaused
 	}
-	return cliMessages.For(lang).Text(key, nil)
+	return messages.For(lang).Text(key, nil)
 }
 
-func lastRunOf(cliMessages *clitext.Messages, lang i18n.Language, sched schedule.Schedule) string {
-	when := cliMessages.For(lang).Text(clitext.HostScheduleNever, nil)
+func lastRunOf(messages *clitext.Messages, lang i18n.Language, sched schedule.Schedule) string {
+	when := messages.For(lang).Text(clitext.HostScheduleNever, nil)
 	if sched.LastRun != "" {
 		when = sched.LastRun
 	}
-	return cliMessages.For(lang).Text(clitext.HostScheduleLastRun, clitext.Params{clitext.ParamWhen: when})
+	return messages.For(lang).Text(clitext.HostScheduleLastRun, clitext.Params{clitext.ParamWhen: when})
 }
 
-func nextWindowOf(cliMessages *clitext.Messages, lang i18n.Language, sched schedule.Schedule, now time.Time) string {
-	text := cliMessages.For(lang)
+func nextWindowOf(messages *clitext.Messages, lang i18n.Language, sched schedule.Schedule, now time.Time) string {
+	text := messages.For(lang)
 	switch {
 	case sched.Paused:
 		return text.Text(clitext.HostScheduleNextRun, clitext.Params{clitext.ParamWhen: "-"})
@@ -235,7 +235,7 @@ func nextWindowOf(cliMessages *clitext.Messages, lang i18n.Language, sched sched
 	return text.Text(clitext.HostScheduleNextRun, clitext.Params{clitext.ParamWhen: when.Format(time.RFC3339)})
 }
 
-func scheduleRmRun(cliMessages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
+func scheduleRmRun(messages *clitext.Messages, lang languageSource, store *state.State) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {
 		name := strings.TrimSpace(in.Get(paramName))
 		actor, err := store.ActorOfPrincipal(authz.PrincipalFrom(cmdCtx).ID)
@@ -249,11 +249,11 @@ func scheduleRmRun(cliMessages *clitext.Messages, lang languageSource, store *st
 		if !ok {
 			return contracts.Result{}, &NotFoundError{Kind: kindSchedule, Name: name}
 		}
-		return contracts.DataResult(cliMessages.For(lang()).Text(clitext.HostScheduleRemoved, clitext.Params{clitext.ParamName: name})), nil
+		return contracts.DataResult(messages.For(lang()).Text(clitext.HostScheduleRemoved, clitext.Params{clitext.ParamName: name})), nil
 	}
 }
 
-func schedulePauseRun(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, paused bool) func(context.Context, contracts.Input) (contracts.Result, error) {
+func schedulePauseRun(messages *clitext.Messages, lang languageSource, store *state.State, paused bool) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
 		name := strings.TrimSpace(input.Get(paramName))
 		actor, err := store.ActorOfPrincipal(authz.PrincipalFrom(cmdCtx).ID)
@@ -264,11 +264,11 @@ func schedulePauseRun(messages *hostMessages, cliMessages *clitext.Messages, lan
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return cli.Data(setSchedulePaused(cliMessages, lang(), store, paused, name, actor, now))
+		return cli.Data(setSchedulePaused(messages, lang(), store, paused, name, actor, now))
 	}
 }
 
-func setSchedulePaused(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, paused bool, name string, actor state.Actor, now time.Time) (string, error) {
+func setSchedulePaused(messages *clitext.Messages, lang i18n.Language, store *state.State, paused bool, name string, actor state.Actor, now time.Time) (string, error) {
 	ok, err := store.SetSchedulePaused(name, paused, actor)
 	if err != nil {
 		return "", projectRoleFault(err)
@@ -285,10 +285,10 @@ func setSchedulePaused(cliMessages *clitext.Messages, lang i18n.Language, store 
 	if paused {
 		key = clitext.HostSchedulePaused
 	}
-	return cliMessages.For(lang).Text(key, clitext.Params{clitext.ParamName: name}), nil
+	return messages.For(lang).Text(key, clitext.Params{clitext.ParamName: name}), nil
 }
 
-func scheduleRunRun(cliMessages *clitext.Messages, lang languageSource, store *state.State, slot *schedulerSlot) func(context.Context, contracts.Input) (contracts.Result, error) {
+func scheduleRunRun(messages *clitext.Messages, lang languageSource, store *state.State, slot *schedulerSlot) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(cmdCtx context.Context, in contracts.Input) (contracts.Result, error) {
 		name := strings.TrimSpace(in.Get(paramName))
 		if err := requireScheduleManager(store, authz.PrincipalFrom(cmdCtx), name); err != nil {
@@ -300,7 +300,7 @@ func scheduleRunRun(cliMessages *clitext.Messages, lang languageSource, store *s
 		if err := slot.sched.fireNow(cmdCtx, name); err != nil {
 			return contracts.Result{}, err
 		}
-		return contracts.DataResult(cliMessages.For(lang()).Text(clitext.HostScheduleFired, clitext.Params{clitext.ParamName: name})), nil
+		return contracts.DataResult(messages.For(lang()).Text(clitext.HostScheduleFired, clitext.Params{clitext.ParamName: name})), nil
 	}
 }
 
@@ -322,8 +322,8 @@ func targetOf(definition schedule.Schedule) string {
 	return "agent:" + definition.Agent
 }
 
-func cadenceOf(cliMessages *clitext.Messages, lang i18n.Language, definition schedule.Schedule) string {
-	text := cliMessages.For(lang)
+func cadenceOf(messages *clitext.Messages, lang i18n.Language, definition schedule.Schedule) string {
+	text := messages.For(lang)
 	if definition.Every != "" {
 		return text.Text(clitext.HostScheduleEvery, clitext.Params{clitext.ParamEvery: definition.Every})
 	}

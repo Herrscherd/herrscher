@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -39,7 +40,7 @@ func TestProxyReportsASocketItCannotOpenWithItsCause(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
-	err := RunProxy(ctx, layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(""), io.Discard)
+	err := RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(""), io.Discard)
 	if !errors.Is(err, errProxyDialFailed) {
 		t.Fatalf("RunProxy error = %v, want errProxyDialFailed", err)
 	}
@@ -66,7 +67,7 @@ func TestProxyWithoutAnInstanceIDReportsNoDaemonWithoutDialingTheNamelessSocket(
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
 	for _, channel := range []ProxyChannel{ProxyCommand, ProxyEvents} {
-		err := RunProxy(ctx, layout, filepath.Join(t.TempDir(), "absent.json"), "", channel, strings.NewReader(""), io.Discard)
+		err := RunProxy(ctx, clitext.NewMessages(), layout, filepath.Join(t.TempDir(), "absent.json"), "", channel, strings.NewReader(""), io.Discard)
 		if !errors.Is(err, errProxyDaemonAbsent) {
 			t.Fatalf("%s: RunProxy without an id = %v, want errProxyDaemonAbsent", channel, err)
 		}

@@ -34,10 +34,10 @@ type hostedPlugin struct {
 	closeReal func() error
 }
 
-func hostPlugin(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, lang i18n.Language, category contracts.Category) (hostedPlugin, error) {
+func hostPlugin(ctx context.Context, messages *clitext.Messages, lang i18n.Language, category contracts.Category) (hostedPlugin, error) {
 	switch category {
 	case contracts.CategoryMemory:
-		impl, manifest, err := firstMemory(ctx, hostMessages)
+		impl, manifest, err := firstMemory(ctx, messages)
 		if err != nil {
 			return hostedPlugin{}, err
 		}
@@ -116,7 +116,7 @@ func pluginHostNATSURL(flagged string) string {
 	return nats.DefaultURL
 }
 
-func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, args []string) error {
+func runPluginHost(ctx context.Context, messages *clitext.Messages, args []string) error {
 	lang := clitext.ClientLanguage()
 	translator := messages.For(lang)
 	flags := flag.NewFlagSet("plugin-host", flag.ContinueOnError)
@@ -135,7 +135,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 
 	tlsCfg := host.RemoteTLSFromEnv()
 	if err := tlsCfg.Validate(); err != nil {
-		return renderCaused(messages, lang, localized.CauseError(hostMessages.Localize(messages, lang, err).Error()), clitext.PluginHostFailed, nil)
+		return renderCaused(messages, lang, localized.CauseError(host.LocalizeError(messages, lang, err).Error()), clitext.PluginHostFailed, nil)
 	}
 
 	host.CaptureAnnounceKey()
@@ -144,7 +144,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 		return renderCaused(messages, lang, err, clitext.PluginHostFailed, clitext.Params{})
 	}
 
-	hosted, err := hostPlugin(ctx, messages, hostMessages, lang, contracts.Category(*category))
+	hosted, err := hostPlugin(ctx, messages, lang, contracts.Category(*category))
 	if err != nil {
 		return err
 	}
@@ -181,8 +181,8 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, hostMessages
 	return server.Serve(lis)
 }
 
-func firstMemory(ctx context.Context, hostMessages *host.Messages) (contracts.Memory, contracts.Manifest, error) {
-	return host.BuildFirstMemoryWithManifest(ctx, hostMessages)
+func firstMemory(ctx context.Context, messages *clitext.Messages) (contracts.Memory, contracts.Manifest, error) {
+	return host.BuildFirstMemoryWithManifest(ctx, messages)
 }
 
 func firstOrchestrator(ctx context.Context, messages *clitext.Messages, lang i18n.Language) (contracts.Orchestrator, contracts.Manifest, error) {

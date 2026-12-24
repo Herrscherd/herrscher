@@ -36,7 +36,7 @@ func testScheduleRegistry(t *testing.T, st *state.State, slot *schedulerSlot) *c
 	if slot == nil {
 		slot = &schedulerSlot{}
 	}
-	if err := mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, fakeAgents{known: map[string]bool{"scout": true}}, slot); err != nil {
+	if err := mountScheduleFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, fakeAgents{known: map[string]bool{"scout": true}}, slot); err != nil {
 		t.Fatalf("mountScheduleFamily: %v", err)
 	}
 	return reg
@@ -254,7 +254,7 @@ func TestScheduleRunNeedsALiveDaemon(t *testing.T) {
 
 func TestScheduleVerbsAreInTheRealRegistry(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(WithLocalOperator(context.Background()))
 	defer cancel()
 	dir := t.TempDir()

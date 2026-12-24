@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
@@ -142,7 +143,7 @@ func TestWebhookConfigIsValidatedBeforeTheStateAndThePluginsStart(t *testing.T) 
 		RemoteCategories: categorySet(contracts.CategoryGateway),
 		Warnings:         &warnings,
 	}
-	err := serveHub(context.Background(), newHostMessages(), nil, nil, nil, options, time.Now, time.Second)
+	err := serveHub(context.Background(), clitext.NewMessages(), nil, nil, options, time.Now, time.Second)
 	if !errors.Is(err, issuewebhook.ErrSecretMissing) {
 		t.Fatalf("error = %v, want ErrSecretMissing before the state is loaded", err)
 	}
@@ -215,7 +216,7 @@ func TestWebhookIsOffByDefault(t *testing.T) {
 	resetWebhookCapture(t)
 	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "")
 	t.Setenv("HERRSCHER_WEBHOOK_SECRET", "")
-	cfg, err := issueWebhookSettings(newHostMessages())
+	cfg, err := issueWebhookSettings(clitext.NewMessages())
 	if err != nil || cfg.Enabled() {
 		t.Fatalf("settings = enabled %v, err %v; want disabled", cfg.Enabled(), err)
 	}
@@ -225,7 +226,7 @@ func TestWebhookStartupRefusesAnAddressWithoutSecret(t *testing.T) {
 	resetWebhookCapture(t)
 	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "127.0.0.1:8787")
 	t.Setenv("HERRSCHER_WEBHOOK_SECRET", "")
-	_, err := issueWebhookSettings(newHostMessages())
+	_, err := issueWebhookSettings(clitext.NewMessages())
 	if !errors.Is(err, issuewebhook.ErrSecretMissing) {
 		t.Fatalf("error = %v, want ErrSecretMissing", err)
 	}

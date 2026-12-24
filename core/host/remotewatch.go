@@ -5,6 +5,9 @@ import (
 	"net"
 	"sync"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
 )
@@ -67,14 +70,14 @@ func (w *remoteWatch) byCategory(category contracts.Category) []transport.Remote
 	return found
 }
 
-func awaitEntries(ctx context.Context, messages *hostMessages, category contracts.Category, watch *remoteWatch) ([]transport.RemoteEntry, error) {
+func awaitEntries(ctx context.Context, messages *clitext.Messages, category contracts.Category, watch *remoteWatch) ([]transport.RemoteEntry, error) {
 	for {
 		if found := watch.byCategory(category); len(found) > 0 {
 			return found, nil
 		}
 		select {
 		case <-ctx.Done():
-			return nil, wrapHost(messages, ctx.Err(), msgRemoteNoRemote, map[string]any{"Category": category})
+			return nil, messages.CausedFailure(i18n.English, ctx.Err(), clitext.RemoteNoRemote, map[string]any{"Category": category})
 		case <-watch.arrived:
 		}
 	}

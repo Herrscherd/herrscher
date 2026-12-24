@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
@@ -23,7 +24,6 @@ import (
 
 const (
 	tokenVaultKind = "secret"
-	commandParam   = "Command"
 )
 
 var (
@@ -124,7 +124,7 @@ func holdsStoredToken(ctx context.Context, connID string) bool {
 	return err == nil && found
 }
 
-func connectionTokenEnv(ctx context.Context, messages *hostMessages, req BackendRequest, vendor string) (map[string]string, func(), bool, error) {
+func connectionTokenEnv(ctx context.Context, messages *clitext.Messages, req BackendRequest, vendor string) (map[string]string, func(), bool, error) {
 	decl, declared := declaration.Token(vendor)
 	if !declared || req.Account != "" || req.Connection == "" {
 		return nil, noRelease, false, nil
@@ -135,7 +135,7 @@ func connectionTokenEnv(ctx context.Context, messages *hostMessages, req Backend
 	}
 	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
 	if err != nil {
-		return nil, noRelease, false, wrapHost(messages, err, msgAccountTokenRead, nil)
+		return nil, noRelease, false, messages.CausedFailure(i18n.English, err, clitext.AccountTokenRead, nil)
 	}
 	if !found {
 		if _, declared := connectionTokenOf(req.Connection); declared {
@@ -195,15 +195,15 @@ func (req BackendRequest) shareLease() (heldLease, error) {
 	}, nil
 }
 
-func relayedTokenEnv(messages *hostMessages, req BackendRequest, lease heldLease, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
+func relayedTokenEnv(messages *clitext.Messages, req BackendRequest, lease heldLease, decl contracts.TokenDeclaration, gateway contracts.GatewayEnv, upstream contracts.UpstreamDeclaration, token string) (map[string]string, func(), error) {
 	target, err := url.Parse(upstream.BaseURL)
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, msgGatewayBaseURL, nil)
+		return nil, noRelease, messages.CausedFailure(i18n.English, err, clitext.GatewayBaseURL, nil)
 	}
 	route := keyproxy.SecretRoute(target, keyproxy.AuthBearer, keyproxy.NewSecret(req.Connection, token))
 	grant, err := req.Keys.Grant(route, lease.Lease)
 	if err != nil {
-		return nil, noRelease, wrapHost(messages, err, msgGatewayKeyProxy, nil)
+		return nil, noRelease, messages.CausedFailure(i18n.English, err, clitext.GatewayKeyProxy, nil)
 	}
 	if !lease.stillHeld() {
 		grant.Release()
@@ -212,7 +212,7 @@ func relayedTokenEnv(messages *hostMessages, req BackendRequest, lease heldLease
 	return map[string]string{decl.Env: grant.Token, gateway.BaseURLEnv: grant.BaseURL + gateway.BaseURLSuffix}, grant.Release, nil
 }
 
-func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *hostMessages, plugin contracts.Plugin) error {
+func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *clitext.Messages, plugin contracts.Plugin) error {
 	decl, declared := declaration.Token(plugin.Manifest.Kind)
 	if !declared || plugin.Limits == nil || req.Account != "" || req.Connection == "" {
 		return nil
@@ -222,7 +222,7 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	}
 	token, found, err := defaultConnectionTokens().load(ctx, req.Connection)
 	if err != nil {
-		return wrapHost(messages, err, msgAccountTokenRead, nil)
+		return messages.CausedFailure(i18n.English, err, clitext.AccountTokenRead, nil)
 	}
 	if !found {
 		return nil
@@ -237,17 +237,17 @@ func (req BackendRequest) connectionTokenRefusal(ctx context.Context, messages *
 	if entry.Status != usage.LimitsReady || !windowSpent(entry.Limits) {
 		return nil
 	}
-	return nameRefusal(messages, errTokenExhausted, msgAccountTokenExhausted, contracts.CodeAccountTokenExhausted, req.Connection)
+	return nameRefusal(messages, errTokenExhausted, clitext.AccountTokenExhausted, contracts.CodeAccountTokenExhausted, req.Connection)
 }
 
-func accountTokenRefusal(messages *hostMessages, connection, command string) error {
+func accountTokenRefusal(messages *clitext.Messages, connection, command string) error {
 	return &hostRefusalError{
 		messages: messages,
-		key:      msgAccountTokenRefused,
-		params:   map[string]any{nameParam: connection, commandParam: command},
+		key:      clitext.AccountTokenRefused,
+		params:   map[string]any{clitext.ParamName: connection, clitext.ParamCommand: command},
 		notice: contracts.Notice{Code: contracts.CodeAccountTokenRefused, Args: []contracts.Arg{
-			contracts.Text(nameParam, connection),
-			contracts.Text(commandParam, command),
+			contracts.Text(clitext.ParamName, connection),
+			contracts.Text(clitext.ParamCommand, command),
 		}},
 		cause: errTokenRefused,
 	}

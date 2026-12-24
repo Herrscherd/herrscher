@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -16,11 +18,11 @@ import (
 
 const healthWindow = 90 * time.Second
 
-func serveHealth(ctx context.Context, addr string, monitor *health.Health, messages *hostMessages, lang languageSource, warn io.Writer) {
+func serveHealth(ctx context.Context, addr string, monitor *health.Health, messages *clitext.Messages, lang languageSource, warn io.Writer) {
 	srv := newHealthServer(addr, monitor)
 	go func() { <-ctx.Done(); obs.CloseRead(srv) }()
 	if err := srv.ListenAndServe(); err != nil && ctx.Err() == nil {
-		warnLive(messages, warn, lang, msgWarnHealthServer, map[string]any{detailParam: err})
+		warnLiveCaused(messages, warn, lang, err, clitext.WarnHealthServer, nil)
 	}
 }
 

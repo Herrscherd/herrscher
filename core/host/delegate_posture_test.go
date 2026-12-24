@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -18,7 +19,7 @@ func newCappedPostureCoordinator(t *testing.T, leadApprovals, daemonMode string,
 		return true
 	}
 	sessions := fakeSessions{list: []state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Approvals: leadApprovals}}}
-	c := newCoordinator(newHostMessages(), creator, fakeAgents{known: map[string]bool{"scripter": true}}, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
+	c := newCoordinator(clitext.NewMessages(), creator, fakeAgents{known: map[string]bool{"scripter": true}}, &fakeWTC{clean: true}, sessions, &fakeCloser{}, seed)
 	c.posture = func(_ context.Context, session, mode string) error {
 		*events = append(*events, "posture:"+session+":"+mode)
 		return nil

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestDispatchLiveCommandDialFailureRendersItsCause(t *testing.T) {
@@ -17,7 +19,7 @@ func TestDispatchLiveCommandDialFailureRendersItsCause(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, handled, err := dispatchLiveCommand(t.Context(), newHostMessages(), layout, path, []string{"list"})
+	_, handled, err := dispatchLiveCommand(t.Context(), clitext.NewMessages(), layout, path, []string{"list"})
 	if !handled {
 		t.Fatal("handled = false for a socket that cannot be dialed, want the failure reported")
 	}
@@ -35,7 +37,7 @@ func TestDispatchLiveCommandDialFailureRendersItsCause(t *testing.T) {
 func TestDialFailureOnAbsentSocketFallsBackWhateverTheDialError(t *testing.T) {
 	path := testSocketPath(t, "absent.sock")
 
-	_, handled, err := dialFailure(t.Context(), newHostMessages(), os.ErrDeadlineExceeded, path)
+	_, handled, err := dialFailure(t.Context(), clitext.NewMessages(), os.ErrDeadlineExceeded, path)
 	if handled {
 		t.Fatal("handled = true for an absent socket whose dial timed out, want the explicit no-daemon fallback")
 	}

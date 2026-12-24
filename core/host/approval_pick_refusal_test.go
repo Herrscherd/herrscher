@@ -14,7 +14,7 @@ import (
 
 func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	alpha := &sessionDriver{name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
 	p := newTestPendingApproval("alpha")
@@ -42,7 +42,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 
 func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	alpha := &sessionDriver{name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
 	value := approvalPickPrefix + "unknown-approval:allow"
@@ -63,12 +63,12 @@ func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 }
 
 func TestRequestNotWaitingIsLocalizedAtTheSource(t *testing.T) {
-	err := requestNotWaitingRefusal(newHostMessages(), "abc")
-	french := NewMessages().Localize(clitext.NewMessages(), i18n.French, err).Error()
+	err := requestNotWaitingRefusal(clitext.NewMessages(), "abc")
+	french := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
 	if !strings.Contains(french, "aucune demande « abc » n'attend de réponse") {
 		t.Fatalf("French text = %q, want the French catalogue wording", french)
 	}
-	english := NewMessages().Localize(clitext.NewMessages(), i18n.English, err).Error()
+	english := LocalizeError(clitext.NewMessages(), i18n.English, err).Error()
 	if !strings.Contains(english, "no request \"abc\" is waiting") {
 		t.Fatalf("English text = %q", english)
 	}

@@ -9,7 +9,7 @@ waitlog 'grok result call-1 allowed'
 exec herrscher session send --name grokked --text 'push again'
 waitapproval APPROVAL
 exec herrscher approve deny $APPROVAL --reason 'not today'
-waitlog 'grok result call-1 denied: herrscher: the operator refused: not today'
+waitlog 'grok result call-1 denied: herrscher: .* was denied by the operator: not today'
 ! grep 'failed:' $VENDORTEST_LOG
 kill -INT daemon
 wait daemon

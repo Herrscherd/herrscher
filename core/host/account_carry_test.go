@@ -26,7 +26,7 @@ const carryDir = "/work/carry"
 type carryFixture struct {
 	t        *testing.T
 	store    *state.State
-	messages *hostMessages
+	messages *clitext.Messages
 	from     conversation.Store
 	to       conversation.Store
 }
@@ -66,7 +66,7 @@ func newCarryFixture(t *testing.T, sess state.Session, lines ...string) carryFix
 	return carryFixture{
 		t:        t,
 		store:    st,
-		messages: newHostMessages(),
+		messages: clitext.NewMessages(),
 		from:     from,
 		to:       conversation.Store{Backend: backendfixture.Kind, Profile: toDir},
 	}
@@ -94,7 +94,7 @@ func threeMessages() []string {
 	return []string{`{"uuid":"a","sessionId":"tok"}`, `{"uuid":"b","sessionId":"tok"}`}
 }
 
-func localEnds(messages *hostMessages) accountEndOf {
+func localEnds(messages *clitext.Messages) accountEndOf {
 	return func(sess state.Session) (accountEnd, error) {
 		return localAccounts{messages: messages, vendor: sess.Vendor, dir: backendDir(sess)}, nil
 	}

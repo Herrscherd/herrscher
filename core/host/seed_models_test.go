@@ -30,8 +30,8 @@ func TestALocalOneShotSeedKnowsTheListedModels(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "c1", Vendor: "alpha", ModelID: model.ID}, nil); err != nil {
 		t.Fatal(err)
 	}
-	messages := newHostMessages()
-	sessions := newSessionTable(messages, clitext.NewMessages(), nil, nil)
+	messages := clitext.NewMessages()
+	sessions := newSessionTable(messages, nil, nil)
 	models := newModelDiscovery(messages, statePath)
 	ledger := localUsageLedger(dir, store, messages, io.Discard, slog.New(slog.DiscardHandler))
 	layout := RuntimeLayout{}

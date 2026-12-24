@@ -36,10 +36,14 @@ func newPlacement(store *state.State, dialer fleet.Dialer, sourceVersion func() 
 		Connect:   dialer.SSH,
 		Verify:    runner.VerifyBinaryOver,
 		Version:   sourceVersion,
-		LocalCopy: func(repo string) string { return filepath.Join(store.WorkspaceRoot(), filepath.Base(repo)) },
+		LocalCopy: localCopyIn(store),
 		WaitLimit: manager.HostRoomWait,
 		Poll:      hostPollInterval,
 	})
+}
+
+func localCopyIn(store *state.State) func(repo string) string {
+	return func(repo string) string { return filepath.Join(store.WorkspaceRoot(), filepath.Base(repo)) }
 }
 
 func newHostPlacer(messages *clitext.Messages, store *state.State, placement *fleet.Placement, instanceID string, local *worktree.Worktreer, workspaces agent.Workspaces) hostPlacer {

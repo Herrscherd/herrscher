@@ -61,7 +61,8 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 	}
 	host := provisionE2EHost(ctx, t, st, target, src)
 	initE2EProject(t, workspace)
-	placer := newHostPlacer(clitext.NewMessages(), testLanguage(), st, testHostDialer(noMultiplexingLayout()), moveInstance, worktree.NewWorktreer(clitext.NewMessages(), moveInstance), func() string { return service.SourceVersion(ctx, src) }, agent.Workspaces{})
+	placement := newPlacement(st, testHostDialer(noMultiplexingLayout()), func() string { return service.SourceVersion(ctx, src) })
+	placer := newHostPlacer(clitext.NewMessages(), st, placement, moveInstance, worktree.NewWorktreer(clitext.NewMessages(), moveInstance), agent.Workspaces{})
 	repo := host.Workspace + "/" + moveProject
 	if err := placer.EnsureProject(ctx, moveInstance, moveProject, repo); err != nil {
 		t.Fatalf("clone onto the host: %v", err)
@@ -151,7 +152,7 @@ func (w *moveWorld) remoteRun() fleet.Runner {
 
 func (w *moveWorld) remoteSnapshot(path string) string {
 	w.t.Helper()
-	out, err := fleet.Capture(w.t.Context(), w.remoteRun(), "sh", "-c", moveSnapshotScript, "sh", path)
+	out, err := captureOn(w.t.Context(), w.remoteRun(), "sh", "-c", moveSnapshotScript, "sh", path)
 	if err != nil {
 		w.t.Fatalf("snapshot %s on the host: %v", path, err)
 	}
@@ -160,13 +161,13 @@ func (w *moveWorld) remoteSnapshot(path string) string {
 
 func (w *moveWorld) remotePresent(path string) bool {
 	w.t.Helper()
-	_, err := fleet.Capture(w.t.Context(), w.remoteRun(), "test", "-e", path)
+	_, err := captureOn(w.t.Context(), w.remoteRun(), "test", "-e", path)
 	return err == nil
 }
 
 func (w *moveWorld) remoteHasTranscript(token string) bool {
 	w.t.Helper()
-	found, err := fleet.Capture(w.t.Context(), w.remoteRun(), "sh", "-c", `find "$HOME" -name "$1*" 2>/dev/null; true`, "sh", token)
+	found, err := captureOn(w.t.Context(), w.remoteRun(), "sh", "-c", `find "$HOME" -name "$1*" 2>/dev/null; true`, "sh", token)
 	if err != nil {
 		w.t.Fatalf("look for the transcript on the host: %v", err)
 	}

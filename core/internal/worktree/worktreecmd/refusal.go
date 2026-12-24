@@ -18,6 +18,9 @@ func Explain(messages *clitext.Messages, lang i18n.Language, err error) error {
 		return err
 	}
 	key, param := phraseOf(refused.Refusal)
+	if key == "" {
+		return err
+	}
 	if param == "" {
 		return messages.Failure(lang, refused, key, nil)
 	}
@@ -53,5 +56,5 @@ func phraseOf(refusal worktree.Refusal) (clitext.Key, string) {
 	case worktree.RefusedUnconfirmedPlan:
 		return clitext.WorktreePruneUnconfirmed, clitext.ParamValue
 	}
-	return clitext.Key(refusal), ""
+	return "", ""
 }

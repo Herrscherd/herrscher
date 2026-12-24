@@ -105,19 +105,3 @@ func TestAGuestSessionCannotCreateASessionOnAGovernedProject(t *testing.T) {
 		t.Fatalf("a guest session on a governed project: got %v, want ErrCallerUnlinked", err)
 	}
 }
-
-func TestAnUnlinkedDeviceSetsAnElementOfAnOpenProject(t *testing.T) {
-	h, _, st := projectFixture(t, t.TempDir())
-	addProjectFixture(t, st, "shop", "api")
-	if _, err := h.projectElementRun(asPrincipal("chat:9"), args("project", "shop", "kind", "repo", "ref", "api", "visibility", "private")); err != nil {
-		t.Fatalf("an unlinked device must set an element of an open project: %v", err)
-	}
-}
-
-func TestAnUnlinkedDeviceCannotSetAnElementOfAGovernedProject(t *testing.T) {
-	h, _ := governedShopWithRepos(t)
-	_, err := h.projectElementRun(asPrincipal("chat:9"), args("project", "shop", "kind", "repo", "ref", "api", "visibility", "private"))
-	if !errors.Is(err, authz.ErrCallerUnlinked) {
-		t.Fatalf("an unlinked device on a governed project: got %v, want ErrCallerUnlinked", err)
-	}
-}

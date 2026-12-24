@@ -71,9 +71,10 @@ func New(needs Needs) *Projects {
 func (p *Projects) Visible(ctx context.Context) []Project {
 	viewer := p.viewer(ctx)
 	var visible []Project
-	for _, project := range p.needs.Store.SnapshotProjects() {
-		if p.needs.Store.ProjectVisibleTo(project.Name, viewer) {
-			visible = append(visible, p.seenBy(viewer, project))
+	recorded := p.needs.Store.SnapshotProjects()
+	for index := range recorded {
+		if p.needs.Store.ProjectVisibleTo(recorded[index].Name, viewer) {
+			visible = append(visible, p.seenBy(viewer, recorded[index]))
 		}
 	}
 	return visible

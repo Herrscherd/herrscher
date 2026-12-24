@@ -2,7 +2,6 @@ package manager
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -94,15 +93,8 @@ func (h *Handler) sessionSetProjectRun(ctx context.Context, input contracts.Inpu
 		changed = moved
 		return err
 	})
-	switch {
-	case errors.Is(err, projects.ErrRepoNotInProject):
-		return contracts.Result{}, &projects.RepoNotInProjectError{Repo: repo, Project: project}
-	case errors.Is(err, projects.ErrUnknown):
-		return contracts.Result{}, &projects.NotFoundError{Name: project}
-	case errors.Is(err, projects.ErrRole), errors.Is(err, projects.ErrNotMember):
+	if err != nil {
 		return contracts.Result{}, h.projectFault(project, err)
-	case err != nil:
-		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
 	if changed {
 		h.announceProject(name, project)

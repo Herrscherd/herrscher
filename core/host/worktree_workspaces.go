@@ -35,11 +35,11 @@ func (w recordedWorkspaces) CheckRepository(project, repository string) error {
 
 func (w recordedWorkspaces) Projects() []worktree.Project {
 	recorded := w.store.SnapshotProjects()
-	projects := make([]worktree.Project, 0, len(recorded))
+	listed := make([]worktree.Project, 0, len(recorded))
 	for index := range recorded {
-		projects = append(projects, worktree.Project{Name: recorded[index].Name, Repositories: recorded[index].Repos})
+		listed = append(listed, worktree.Project{Name: recorded[index].Name, Repositories: recorded[index].Repos})
 	}
-	return projects
+	return listed
 }
 
 func (w recordedWorkspaces) Occupants() []worktree.Occupant {

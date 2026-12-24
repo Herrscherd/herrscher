@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -170,7 +171,7 @@ func declareBackendFlags(flags *flag.FlagSet, translator *clitext.Translator) ba
 	return parsed
 }
 
-func (f backendFlags) request(models *host.ModelDiscovery, skillRoot string) host.BackendRequest {
+func (f backendFlags) request(models *modelcatalog.Discovery, skillRoot string) host.BackendRequest {
 	return host.BackendRequest{
 		Vendor: *f.vendor, Cmd: *f.cmd, Kind: *f.kind, Resume: *f.resume, ModelID: *f.modelID, Account: *f.account,
 		Models: models, SkillRoot: skillRoot,

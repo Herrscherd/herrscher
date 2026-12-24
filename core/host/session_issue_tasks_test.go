@@ -85,7 +85,7 @@ func TestOpenedIssueIsLinkedToItsSessionBeforeItsFirstRead(t *testing.T) {
 	if len(claims) != 1 || claims[0].Repo != prRepoRef(t).String() || claims[0].Number != 9 || claims[0].Session != "alpha" {
 		t.Fatalf("claims = %+v, want #9 of the repository taken by alpha", claims)
 	}
-	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil))
+	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil))
 	if len(infos) != 1 || infos[0].Issue != (contracts.SessionIssue{}) {
 		t.Fatalf("session info issue = %+v, want none until the issue is read", infos)
 	}
@@ -100,7 +100,7 @@ func TestSessionInfoShowsTheIssueOnlyOnceItIsRead(t *testing.T) {
 	}
 	sessionInfo := func() contracts.SessionIssue {
 		t.Helper()
-		infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil))
+		infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil))
 		if len(infos) != 1 {
 			t.Fatalf("session infos = %+v, want alpha alone", infos)
 		}
@@ -138,7 +138,7 @@ func TestSessionInfoCarriesTheStoredTaskCountsOfItsIssue(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil))
+	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil))
 	byName := make(map[string]contracts.SessionInfo, len(infos))
 	for _, info := range infos {
 		byName[info.Name] = info
@@ -160,7 +160,7 @@ func TestSessionInfoCarriesTheChecksOfAKnownPullRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), modelTermsFor(nil))
+	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil))
 	if len(infos) != 1 || infos[0].PullRequest.Checks != contracts.ChecksFailed {
 		t.Fatalf("session info pull request = %+v, want checks failed", infos)
 	}

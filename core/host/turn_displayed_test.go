@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -23,7 +24,7 @@ func completeTurnCapturing(t *testing.T, d *sessionDriver, reply contracts.Event
 			replies = append(replies, e)
 		}
 	}
-	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
+	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 
 	d.completeTurn(context.Background(), reply, time.Now(), 0, frame)
 

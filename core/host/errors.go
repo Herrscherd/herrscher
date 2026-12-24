@@ -191,29 +191,6 @@ func (e *modelNotRedirectableError) Error() string {
 	return fmt.Sprintf("model %q is routed through the gateway but backend %q cannot be redirected", e.Model, e.Backend)
 }
 
-type unknownModelError struct {
-	Model  string
-	Policy string
-	Logins []pendingLogin
-}
-
-func (e *unknownModelError) Error() string {
-	text := fmt.Sprintf("unknown model %q (not offered under route policy %q)", e.Model, e.Policy)
-	if len(e.Logins) == 0 {
-		return text
-	}
-	return text + "; not signed in: " + joinLogins(e.Logins)
-}
-
-func (e *unknownModelError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	params := map[string]any{clitext.ParamModel: e.Model, "Policy": e.Policy}
-	if len(e.Logins) == 0 {
-		return messages.For(lang).Text(clitext.ModelUnknown, params)
-	}
-	params["Logins"] = joinLogins(e.Logins)
-	return messages.For(lang).Text(clitext.ModelUnknownSignedOut, params)
-}
-
 type noTurnInFlightError struct {
 	Session string
 }
@@ -338,62 +315,6 @@ type noGatewayError struct {
 
 func (e *noGatewayError) Error() string {
 	return "no gateway available: " + e.Reasons
-}
-
-type modelBackendMismatchError struct {
-	Model     string
-	Owner     string
-	Requested string
-}
-
-func (e *modelBackendMismatchError) Error() string {
-	return fmt.Sprintf("model %q belongs to backend %q, but backend %q was requested; pick a model offered by %q or switch the vendor", e.Model, e.Owner, e.Requested, e.Requested)
-}
-
-func (e *modelBackendMismatchError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	return messages.For(lang).Text(clitext.ModelBackendMismatch, map[string]any{clitext.ParamModel: e.Model, "Owner": e.Owner, "Requested": e.Requested})
-}
-
-type unsupportedEffortError struct {
-	Model   string
-	Effort  string
-	Offered []string
-}
-
-func (e *unsupportedEffortError) Error() string {
-	if len(e.Offered) == 0 {
-		return fmt.Sprintf("model %q takes no effort level, drop --effort", e.Model)
-	}
-	return fmt.Sprintf("effort %q is not offered by model %q (offered: %s)", e.Effort, e.Model, clitext.Choices(e.Offered).Text(i18n.English))
-}
-
-func (e *unsupportedEffortError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	if len(e.Offered) == 0 {
-		return messages.For(lang).Text(clitext.ModelEffortNone, map[string]any{clitext.ParamModel: e.Model})
-	}
-	return messages.For(lang).Text(clitext.ModelEffortUnsupported, map[string]any{clitext.ParamModel: e.Model, "Effort": e.Effort, "Offered": clitext.Choices(e.Offered).Text(lang)})
-}
-
-type effortNeedsModelError struct {
-	Effort string
-}
-
-func (e *effortNeedsModelError) Error() string {
-	return fmt.Sprintf("effort %q needs a model, pass --model or set a default model", e.Effort)
-}
-
-func (e *effortNeedsModelError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	return messages.For(lang).Text(clitext.ModelEffortNeedsModel, map[string]any{"Effort": e.Effort})
-}
-
-type effortAlreadySetError struct{}
-
-func (e *effortAlreadySetError) Error() string {
-	return "the command already sets --effort, drop one of the two"
-}
-
-func (e *effortAlreadySetError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	return messages.For(lang).Text(clitext.ModelEffortSet, nil)
 }
 
 type unknownWorkerRoleError struct {

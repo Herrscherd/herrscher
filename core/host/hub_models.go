@@ -2,59 +2,31 @@ package host
 
 import (
 	"log/slog"
-	"strings"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-type modelTerms struct {
-	vendor string
-	model  string
-	window int
-	rates  modelRates
+type sessionTerms func(session state.Session) (modelcatalog.Terms, error)
+
+func termsOfSessions(models *modelcatalog.Discovery) sessionTerms {
+	resolve := models.Terms(contracts.Default.Backends())
+	return func(session state.Session) (modelcatalog.Terms, error) {
+		return resolve(session.Vendor, sessionModel(session))
+	}
 }
 
-func modelTermsFor(models *ModelDiscovery) func(state.Session) modelTerms {
-	resolve := resolvedTermsFor(models)
-	return func(session state.Session) modelTerms {
+func knownTermsOfSessions(models *modelcatalog.Discovery) func(state.Session) modelcatalog.Terms {
+	resolve := termsOfSessions(models)
+	return func(session state.Session) modelcatalog.Terms {
 		terms, err := resolve(session)
 		if err != nil {
-			return modelTerms{vendor: session.Vendor, model: sessionModel(session)}
+			return modelcatalog.Terms{Vendor: session.Vendor, Model: sessionModel(session)}
 		}
 		return terms
 	}
-}
-
-func resolvedTermsFor(models *ModelDiscovery) func(state.Session) (modelTerms, error) {
-	policy := ResolvePolicy(envx.Getenv)
-	entries := CatalogAll(contracts.Default.Backends(), policy, models.Sources())
-	return func(session state.Session) (modelTerms, error) {
-		modelID := sessionModel(session)
-		terms := modelTerms{vendor: session.Vendor, model: modelID}
-		if modelID == "" {
-			terms.window = defaultModelWindow(entries, session.Vendor)
-			return terms, nil
-		}
-		entry, err := findModel(entries, policy, modelID)
-		if err != nil {
-			return terms, err
-		}
-		terms.window = entry.ContextWindow
-		terms.rates = entry.rates
-		return terms, nil
-	}
-}
-
-func defaultModelWindow(entries []CatalogEntry, vendor string) int {
-	for idx := range entries {
-		if entries[idx].Vendor == vendor && entries[idx].Default {
-			return entries[idx].ContextWindow
-		}
-	}
-	return 0
 }
 
 type unresolvedWarnings struct {
@@ -75,14 +47,14 @@ func (w *unresolvedWarnings) warnOnce(modelID string, err error) {
 		"session", w.session, "model", modelID, "err", err)
 }
 
-func liveModelTerms(store *state.State, models *ModelDiscovery, name string) func() modelTerms {
+func liveModelTerms(store *state.State, models *modelcatalog.Discovery, name string) func() modelcatalog.Terms {
 	warnings := &unresolvedWarnings{session: name, warned: make(map[string]bool)}
-	return func() modelTerms {
+	return func() modelcatalog.Terms {
 		session, ok := store.FindSession(name)
 		if !ok {
-			return modelTerms{}
+			return modelcatalog.Terms{}
 		}
-		terms, err := resolvedTermsFor(models)(session)
+		terms, err := termsOfSessions(models)(session)
 		if err != nil {
 			warnings.warnOnce(sessionModel(session), err)
 		}
@@ -94,22 +66,9 @@ func sessionModel(session state.Session) string {
 	if session.ModelID != "" {
 		return session.ModelID
 	}
-	return invocationFlag(session.Cmd, "--model")
+	return modelcatalog.LaunchModel(session.Cmd)
 }
 
 func sessionEffort(s state.Session) string {
-	return invocationFlag(s.Cmd, "--effort")
-}
-
-func invocationFlag(cmd, flag string) string {
-	fields := strings.Fields(cmd)
-	for index, field := range fields {
-		if field == flag && index+1 < len(fields) {
-			return fields[index+1]
-		}
-		if v, ok := strings.CutPrefix(field, flag+"="); ok {
-			return v
-		}
-	}
-	return ""
+	return modelcatalog.LaunchEffort(s.Cmd)
 }

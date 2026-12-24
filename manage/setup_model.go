@@ -15,7 +15,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 const (
@@ -58,7 +58,7 @@ func (deps setupDeps) compose() bool { return deps.manifest != nil }
 type routeModels struct {
 	err     error
 	policy  contracts.RoutePolicy
-	entries []host.CatalogEntry
+	entries []modelcatalog.Entry
 	loading bool
 }
 
@@ -81,7 +81,7 @@ type loginDoneMsg struct {
 type catalogMsg struct {
 	err     error
 	policy  contracts.RoutePolicy
-	entries []host.CatalogEntry
+	entries []modelcatalog.Entry
 }
 
 type setupModel struct {
@@ -589,8 +589,8 @@ func (model *setupModel) setPolicy(policy contracts.RoutePolicy) tea.Cmd {
 	return model.loadCatalog()
 }
 
-func (model *setupModel) offeredModels() []host.CatalogEntry {
-	var offered []host.CatalogEntry
+func (model *setupModel) offeredModels() []modelcatalog.Entry {
+	var offered []modelcatalog.Entry
 	for idx := range model.route.entries {
 		if mod := model.available.find(catBackend, model.route.entries[idx].Vendor); mod != nil && model.modules.has(mod) {
 			offered = append(offered, model.route.entries[idx])

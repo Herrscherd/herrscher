@@ -14,7 +14,7 @@ func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	listedModelsAt(t, statePath, pluginsWithRetiredModel())
-	list := modelsVerb(t, "list")
+	list := mountedLeaf(t, productionRegistry(t), []string{"models", "list"})
 
 	plainRes, err := list.Run(context.Background(), contracts.Input{JSON: true, Args: map[string]string{"state": statePath}})
 	if err != nil {
@@ -43,7 +43,7 @@ func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
 
 func TestHiddenModelFromEnvResolvesWithWarningAndNeverSwitches(t *testing.T) {
 	logs := captureDefaultLog(t)
-	t.Setenv(envModelsHidden, "a-visible")
+	t.Setenv("HERRSCHER_MODELS_HIDDEN", "a-visible")
 	models := listedModels(t, pluginsWithRetiredModel())
 
 	vendor, entry, err := chooseVendor("", "", "a-visible", pluginsWithRetiredModel(), models)
@@ -56,4 +56,10 @@ func TestHiddenModelFromEnvResolvesWithWarningAndNeverSwitches(t *testing.T) {
 	if !strings.Contains(logs.String(), "hidden from the selector") || !strings.Contains(logs.String(), "a-visible") {
 		t.Fatalf("no warning for the env-hidden model, logs: %s", logs.String())
 	}
+}
+
+func pluginsWithRetiredModel() []contracts.Plugin {
+	retired := nativeModel("a-retired")
+	retired.Hidden = true
+	return []contracts.Plugin{servingPlugin("alpha", nativeModel("a-visible"), retired)}
 }

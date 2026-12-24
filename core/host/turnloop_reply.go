@@ -24,7 +24,7 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 		output:        event.Tokens,
 		cacheRead:     event.CacheRead,
 		cacheWrite:    event.CacheCreate,
-	}, d.modelNow().rates)
+	}, d.modelNow().Rates)
 	if event.Outcome != contracts.TurnInterrupted && d.sink.TurnFinished != nil {
 		d.sink.TurnFinished(d.currentTurnID(), event.Resume)
 	} else if d.sink.Resume != nil && event.Resume != "" {

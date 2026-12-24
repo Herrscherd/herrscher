@@ -100,7 +100,7 @@ func newReviewLoop(messages *clitext.Messages, lang languageSource, store review
 }
 
 func reviewTrust() reviewloop.Trust {
-	return reviewloop.NewTrust(splitSet(envx.Getenv(envReviewAuthors)))
+	return reviewloop.NewTrust(envx.List(envx.Getenv(envReviewAuthors)))
 }
 
 func (r *reviewLoop) clock() time.Time {

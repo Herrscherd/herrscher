@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/lease"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/skills"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -33,7 +34,7 @@ type BackendRequest struct {
 	Limits       *usage.LimitsCache
 	Plugins      []contracts.Plugin
 	Keys         *keyproxy.Proxy
-	Models       *ModelDiscovery
+	Models       *modelcatalog.Discovery
 	Session      string
 	Person       string
 	Shares       *shareLedger
@@ -89,10 +90,10 @@ func (req BackendRequest) withLeaseMemo() BackendRequest {
 func buildBackend(ctx context.Context, messages *clitext.Messages, req BackendRequest) (contracts.Backend, func(), error) {
 	req = req.withLeaseMemo()
 	plugins := req.backendPlugins()
-	if req.ModelID == "" && ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly {
+	if req.ModelID == "" && modelcatalog.ResolvePolicy(envx.Getenv) == contracts.PolicyGatewayOnly {
 		return nil, noRelease, errGatewayOnlyNoModel
 	}
-	req.Models.ensureListedFor(ctx, plugins, req.ModelID)
+	req.Models.EnsureListedFor(ctx, plugins, req.ModelID)
 	desired, entry, err := chooseVendor(req.Vendor, req.Cmd, req.ModelID, plugins, req.Models)
 	if err != nil {
 		return nil, noRelease, err
@@ -161,28 +162,28 @@ func (r modelRoute) lease() func() {
 	return r.grant
 }
 
-func chooseVendor(requested, cmd, modelID string, plugins []contracts.Plugin, models *ModelDiscovery) (string, CatalogEntry, error) {
+func chooseVendor(requested, cmd, modelID string, plugins []contracts.Plugin, models *modelcatalog.Discovery) (string, modelcatalog.Entry, error) {
 	if modelID == "" {
-		return firstNonEmpty(requested, vendorOfCmd(cmd, plugins), os.Getenv("HERRSCHER_BACKEND")), CatalogEntry{}, nil
+		return firstNonEmpty(requested, vendorOfCmd(cmd, plugins), os.Getenv("HERRSCHER_BACKEND")), modelcatalog.Entry{}, nil
 	}
 	vendor := requested
 	if vendor == "" {
 		vendor = os.Getenv("HERRSCHER_BACKEND")
 	}
-	entry, err := LookupModel(plugins, ResolvePolicy(envx.Getenv), models.Sources(), modelID)
+	entry, err := modelcatalog.Lookup(plugins, modelcatalog.ResolvePolicy(envx.Getenv), models.Sources(), modelID)
 	if err != nil {
-		return "", CatalogEntry{}, err
+		return "", modelcatalog.Entry{}, err
 	}
 	if vendor == "" {
 		return entry.Vendor, entry, nil
 	}
 	if vendor != entry.Vendor {
-		return "", CatalogEntry{}, &modelBackendMismatchError{Model: modelID, Owner: entry.Vendor, Requested: vendor}
+		return "", modelcatalog.Entry{}, &modelcatalog.BackendMismatchError{Model: modelID, Owner: entry.Vendor, Requested: vendor}
 	}
 	return vendor, entry, nil
 }
 
-func routeFor(messages *clitext.Messages, modelID string, entry CatalogEntry, keys *keyproxy.Proxy, owner relayOwner) (modelRoute, error) {
+func routeFor(messages *clitext.Messages, modelID string, entry modelcatalog.Entry, keys *keyproxy.Proxy, owner relayOwner) (modelRoute, error) {
 	if modelID == "" {
 		return modelRoute{}, nil
 	}
@@ -250,7 +251,7 @@ func setIfPresent(settings map[string]string, key, value string) {
 	}
 }
 
-func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *ModelDiscovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, shares *shareLedger) (contracts.Backend, error) {
+func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, sess state.Session, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, token string, mcpConfig sessionMCPConfig, shares *shareLedger) (contracts.Backend, error) {
 	dir := seedBackendDir(sess)
 	return buildBackendFor(ctx, messages, BackendRequest{
 		Vendor:       sess.Vendor,

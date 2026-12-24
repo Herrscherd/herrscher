@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -28,7 +29,7 @@ func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable
 		messages:       clitext.NewMessages(),
 		persists:       newPersistWrites(),
 		name:           "api",
-		terms:          func() modelTerms { return modelTerms{vendor: vendor} },
+		terms:          func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: vendor} },
 		queue:          queue,
 		enqueueTimeout: time.Second,
 		compaction:     compactPolicy(defaultCompactPercent),

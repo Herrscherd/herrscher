@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 const (
@@ -106,7 +107,7 @@ func (l *handoffLimiter) forgetIdle(now time.Time) {
 
 type handoffBrief func(ctx context.Context, source string) (string, error)
 
-func sessionBrief(store *state.State, sessions *sessionTable, lang languageSource, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *ModelDiscovery, ledger usageLedger) handoffBrief {
+func sessionBrief(store *state.State, sessions *sessionTable, lang languageSource, layout RuntimeLayout, instID string, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, ledger usageLedger) handoffBrief {
 	return func(ctx context.Context, source string) (string, error) {
 		in := contracts.Input{Args: map[string]string{paramName: source, "task": handoffBriefTaskFor(store, source, lang()), "timeout": handoffBriefWait.String()}}
 		outcome, err := runSeedVerb(ctx, sessions.messages, sessions.oneShotPersists, in, store, layout, instID, seedCoord.coord, models, ledger)

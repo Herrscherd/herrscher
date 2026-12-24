@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
 const approvalsFile = "APPROVALS"
@@ -363,7 +364,7 @@ func readAgentPolicy(messages *clitext.Messages, lang languageSource, warn io.Wr
 		return nil
 	}
 	path := filepath.Join(home, approvalsFile)
-	buf, err := readFileIn(home, approvalsFile)
+	buf, err := atomicfile.ReadIn(home, approvalsFile)
 	if err != nil {
 		if !errors.Is(err, fs.ErrNotExist) {
 			warnLiveCaused(messages, warn, lang, err, clitext.WarnApprovalsUnreadable, map[string]any{clitext.ParamVaultPath: path})

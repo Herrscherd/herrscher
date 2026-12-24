@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -124,7 +125,7 @@ func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
-	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }
+	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 	ctx := context.Background()
 
 	event, guard, ok := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "bonjour", TurnID: "turn-9"}})

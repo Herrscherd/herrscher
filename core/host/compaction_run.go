@@ -83,7 +83,7 @@ func (d *sessionDriver) compactionProgress(ctx context.Context) func(contracts.B
 }
 
 func (d *sessionDriver) sessionInfo() contracts.SessionInfo {
-	return contracts.SessionInfo{Name: d.name, Incarnation: d.incarnation, Backend: d.modelNow().vendor, AutoCompactPercent: d.compactPercent(), ContextWindow: d.contextLimit(), Language: d.currentLanguage()}
+	return contracts.SessionInfo{Name: d.name, Incarnation: d.incarnation, Backend: d.modelNow().Vendor, AutoCompactPercent: d.compactPercent(), ContextWindow: d.contextLimit(), Language: d.currentLanguage()}
 }
 
 func (d *sessionDriver) runCompactNow(ctx context.Context, instruction string) {
@@ -230,7 +230,7 @@ func (d *sessionDriver) compactThroughBridge(ctx context.Context, req contracts.
 				return true, decodeErr
 			case compactwire.EventError:
 				if reply.Value == compactwire.NoCompactor {
-					d.compaction.warnNoPort(d.modelNow().vendor)
+					d.compaction.warnNoPort(d.modelNow().Vendor)
 				}
 				return true, compactwire.DecodeFailure(reply)
 			case compactwire.EventProgress:

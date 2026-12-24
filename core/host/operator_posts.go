@@ -73,7 +73,7 @@ type operatorPostLedger struct {
 	warned  sync.Once
 	write   func(path string, raw []byte, mode os.FileMode) error
 	visible bool
-	notice  noticeKey
+	notice  connectors.ReminderKey
 	quiet   noticeGate
 }
 
@@ -86,7 +86,7 @@ func newOperatorPostLedger(dir string) *operatorPostLedger {
 	return &operatorPostLedger{mu: &sync.Mutex{}, path: filepath.Join(dir, connectors.OperatorPostsFile), write: atomicfile.Write}
 }
 
-func (l *operatorPostLedger) visibleOnly(notice noticeKey) *operatorPostLedger {
+func (l *operatorPostLedger) visibleOnly(notice connectors.ReminderKey) *operatorPostLedger {
 	if l == nil {
 		return nil
 	}
@@ -101,8 +101,8 @@ func (l *operatorPostLedger) keepVisible(posts []operatorPost) error {
 		for _, post := range posts {
 			if !slices.ContainsFunc(records, func(record operatorPostRecord) bool { return record.Token == post.token }) {
 				record := recordOf(post)
-				record.Instance = l.notice.instance
-				record.NoticeID = l.notice.id
+				record.Instance = l.notice.Instance
+				record.NoticeID = l.notice.NoticeID
 				records = append(records, record)
 			}
 		}
@@ -323,7 +323,7 @@ func (l *operatorPostLedger) withdrawRecord(gateways func() []Deps, record opera
 	}
 }
 
-func (l *operatorPostLedger) withdrawNoticeRecords(notice noticeKey, gateways func() []Deps) func(context.Context) bool {
+func (l *operatorPostLedger) withdrawNoticeRecords(notice connectors.ReminderKey, gateways func() []Deps) connectors.Withdrawal {
 	return func(ctx context.Context) bool {
 		if l == nil {
 			return true
@@ -335,7 +335,7 @@ func (l *operatorPostLedger) withdrawNoticeRecords(notice noticeKey, gateways fu
 		}
 		withdrawn := true
 		for index := range records {
-			if records[index].Instance == notice.instance && records[index].NoticeID == notice.id && !l.withdrawRecord(gateways, records[index])(ctx) {
+			if records[index].Instance == notice.Instance && records[index].NoticeID == notice.NoticeID && !l.withdrawRecord(gateways, records[index])(ctx) {
 				withdrawn = false
 			}
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/timeline"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -154,7 +155,7 @@ type sessionDriver struct {
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender
 
-	terms             func() modelTerms
+	terms             func() modelcatalog.Terms
 	compaction        compactionPolicy
 	percentOf         func() int
 	turnReading       int

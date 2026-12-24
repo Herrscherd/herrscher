@@ -1,4 +1,4 @@
-package host
+package modelcatalog
 
 import (
 	"errors"
@@ -9,17 +9,17 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// CatalogEntry is an offered model plus the backend that serves it. The
+// Entry is an offered model plus the backend that serves it. The
 // vendor is never shown to the user: it lets the host know which plugin to
 // instantiate once the model is chosen.
-type CatalogEntry struct {
+type Entry struct {
 	contracts.ModelSpec
 
 	Vendor string
-	rates  modelRates
+	Rates  Rates
 }
 
-// Catalog lists the models the registered backends were last found to serve,
+// Offered lists the models the registered backends were last found to serve,
 // under the route policy and without the hidden ones. It reads the given
 // sources only and never instantiates a backend, which is what lets the app
 // populate its selector before any session exists.
@@ -27,20 +27,20 @@ type CatalogEntry struct {
 // No model is written in the code, so a wrong answer of one vendor never stops
 // the daemon: an invalid list is discarded, and an ID two backends serve goes
 // to the first registered one.
-func Catalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) []CatalogEntry {
+func Offered(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) []Entry {
 	return withoutHidden(buildCatalog(plugins, policy, sources, contracts.SelectableModels), sources.hidden)
 }
 
-// CatalogAll is Catalog that keeps the hidden models, each marked Hidden, since they still resolve.
-func CatalogAll(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) []CatalogEntry {
+// Known is Offered that keeps the hidden models, each marked Hidden, since they still resolve.
+func Known(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources) []Entry {
 	return buildCatalog(plugins, policy, sources, contracts.FilterModels)
 }
 
 type modelView func(models []contracts.ModelSpec, policy contracts.RoutePolicy) []contracts.ModelSpec
 
-func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, view modelView) []CatalogEntry {
+func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, view modelView) []Entry {
 	owner := make(map[string]string)
-	out := []CatalogEntry{}
+	out := []Entry{}
 	for idx := range plugins {
 		kind := plugins[idx].Manifest.Kind
 		offered := view(servedModels(kind, policy, sources, owner), policy)
@@ -57,13 +57,10 @@ func buildCatalog(plugins []contracts.Plugin, policy contracts.RoutePolicy, sour
 	return out
 }
 
-func (s Sources) entryOf(kind string, model contracts.ModelSpec) CatalogEntry {
-	entry := CatalogEntry{Vendor: kind, ModelSpec: model}
+func (s Sources) entryOf(kind string, model contracts.ModelSpec) Entry {
+	entry := Entry{Vendor: kind, ModelSpec: model}
 	entry.Hidden = model.Hidden || s.hidden[model.ID]
-	listed, ok := s.prices.Lookup(model.ID)
-	if !ok {
-		listed, ok = s.prices.Lookup(model.Arg)
-	}
+	listed, ok := s.priceOf(model)
 	if !ok {
 		return entry
 	}
@@ -71,12 +68,22 @@ func (s Sources) entryOf(kind string, model contracts.ModelSpec) CatalogEntry {
 		entry.ContextWindow = listed.Window
 	}
 	if model.Route != contracts.RouteGateway {
-		entry.rates = ratesPerUnit(listed)
+		entry.Rates = listed.Rates
 	}
 	return entry
 }
 
-func withoutHidden(entries []CatalogEntry, hidden map[string]bool) []CatalogEntry {
+func (s Sources) priceOf(model contracts.ModelSpec) (Price, bool) {
+	if s.price == nil {
+		return Price{}, false
+	}
+	if listed, ok := s.price(model.ID); ok {
+		return listed, true
+	}
+	return s.price(model.Arg)
+}
+
+func withoutHidden(entries []Entry, hidden map[string]bool) []Entry {
 	kept := entries[:0]
 	for idx := range entries {
 		if !hidden[entries[idx].ID] {
@@ -86,14 +93,14 @@ func withoutHidden(entries []CatalogEntry, hidden map[string]bool) []CatalogEntr
 	return kept
 }
 
-// LookupModel resolves a model ID to its catalog entry, under the given
+// Lookup resolves a model ID to its catalog entry, under the given
 // policy. A model the policy excludes is NOT FOUND, not merely hidden: a
 // persisted session naming it fails to resume, which is the intended
 // behavior when a public build inherits internal state.
-func LookupModel(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (CatalogEntry, error) {
-	entry, err := lookupModel(plugins, policy, sources, modelID)
+func Lookup(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (Entry, error) {
+	entry, err := lookup(plugins, policy, sources, modelID)
 	if err != nil {
-		return CatalogEntry{}, err
+		return Entry{}, err
 	}
 	if entry.Hidden {
 		slog.Warn("model hidden from the selector, resolved as requested", "model", entry.ID, "vendor", entry.Vendor)
@@ -101,15 +108,15 @@ func LookupModel(plugins []contracts.Plugin, policy contracts.RoutePolicy, sourc
 	return entry, nil
 }
 
-func lookupModel(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (CatalogEntry, error) {
-	entry, err := findModel(CatalogAll(plugins, policy, sources), policy, modelID)
-	if unknown, ok := errors.AsType[*unknownModelError](err); ok {
-		unknown.Logins = sources.pendingLogins(plugins, policy)
+func lookup(plugins []contracts.Plugin, policy contracts.RoutePolicy, sources Sources, modelID string) (Entry, error) {
+	entry, err := find(Known(plugins, policy, sources), policy, modelID)
+	if unknown, ok := errors.AsType[*UnknownModelError](err); ok {
+		unknown.Logins = sources.PendingLogins(plugins, policy)
 	}
 	return entry, err
 }
 
-func findModel(entries []CatalogEntry, policy contracts.RoutePolicy, modelID string) (CatalogEntry, error) {
+func find(entries []Entry, policy contracts.RoutePolicy, modelID string) (Entry, error) {
 	for idx := range entries {
 		if entries[idx].ID == modelID {
 			return entries[idx], nil
@@ -119,7 +126,7 @@ func findModel(entries []CatalogEntry, policy contracts.RoutePolicy, modelID str
 	if name == "" {
 		name = "all"
 	}
-	return CatalogEntry{}, &unknownModelError{Model: modelID, Policy: name}
+	return Entry{}, &UnknownModelError{Model: modelID, Policy: name}
 }
 
 // EnvRoutePolicy selects which models are offered; EnvDefaultModel names the one

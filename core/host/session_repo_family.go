@@ -8,9 +8,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store *state.State, partDir string, sessions *sessionTable, models *ModelDiscovery) ([]contracts.Command, error) {
+func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store *state.State, partDir string, sessions *sessionTable, models *modelcatalog.Discovery) ([]contracts.Command, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	commands := []contracts.Command{

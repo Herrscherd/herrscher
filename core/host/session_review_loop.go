@@ -34,7 +34,7 @@ type sessionFinder interface {
 
 type reviewStore interface {
 	sessionFinder
-	CompareAndSetReviewPosition(name string, prev, next state.ReviewPosition) (bool, error)
+	CompareAndSetReviewPosition(name string, prev, next reviewloop.Position) (bool, error)
 }
 
 type reviewLoop struct {
@@ -112,10 +112,10 @@ func (r *reviewLoop) clock() time.Time {
 
 func (r *reviewLoop) expect(name string, number int, entry reviewloop.Pending) (reviewloop.Pending, error) {
 	recorded := entry
-	err := r.update(name, func(stored state.ReviewPosition) state.ReviewPosition {
+	err := r.update(name, func(stored reviewloop.Position) reviewloop.Position {
 		view := stored.ForRequest(number)
 		recorded.PostedAt = r.clock()
-		return state.ReviewPosition{
+		return reviewloop.Position{
 			Number:  number,
 			Marks:   view.Marks,
 			Own:     view.Own,
@@ -129,9 +129,9 @@ func (r *reviewLoop) expect(name string, number int, entry reviewloop.Pending) (
 }
 
 func (r *reviewLoop) forget(name string, number int, entry reviewloop.Pending) error {
-	return r.update(name, func(stored state.ReviewPosition) state.ReviewPosition {
+	return r.update(name, func(stored reviewloop.Position) reviewloop.Position {
 		view := stored.ForRequest(number)
-		return state.ReviewPosition{
+		return reviewloop.Position{
 			Number:  number,
 			Marks:   view.Marks,
 			Own:     view.Own,
@@ -140,7 +140,7 @@ func (r *reviewLoop) forget(name string, number int, entry reviewloop.Pending) e
 	})
 }
 
-func (r *reviewLoop) update(name string, edit func(stored state.ReviewPosition) state.ReviewPosition) error {
+func (r *reviewLoop) update(name string, edit func(stored reviewloop.Position) reviewloop.Position) error {
 	for range reviewStoreAttempts {
 		sess, ok := r.store.FindSession(name)
 		if !ok {
@@ -186,14 +186,14 @@ func (r *reviewLoop) observe(ctx context.Context, name string, client contracts.
 	}
 }
 
-func (r *reviewLoop) plan(threads []contracts.ReviewThread, stored state.ReviewPosition, number int) reviewloop.Batch {
+func (r *reviewLoop) plan(threads []contracts.ReviewThread, stored reviewloop.Position, number int) reviewloop.Batch {
 	view := stored.ForRequest(number)
 	own, _ := reviewloop.Settle(threads, view.Own, view.Pending, r.clock())
 	return reviewloop.Plan(threads, view.Marks, own, r.trust)
 }
 
-func (r *reviewLoop) commit(threads []contracts.ReviewThread, number int, batch reviewloop.Batch) func(state.ReviewPosition) state.ReviewPosition {
-	return func(stored state.ReviewPosition) state.ReviewPosition {
+func (r *reviewLoop) commit(threads []contracts.ReviewThread, number int, batch reviewloop.Batch) func(reviewloop.Position) reviewloop.Position {
+	return func(stored reviewloop.Position) reviewloop.Position {
 		view := stored.ForRequest(number)
 		own, pending := reviewloop.Settle(threads, view.Own, view.Pending, r.clock())
 		marks := maps.Clone(view.Marks)
@@ -201,7 +201,7 @@ func (r *reviewLoop) commit(threads []contracts.ReviewThread, number int, batch 
 			marks = make(map[string]reviewloop.Mark, len(batch.Marks))
 		}
 		maps.Copy(marks, batch.Marks)
-		return state.ReviewPosition{Number: number, Marks: marks, Own: own, Pending: pending}
+		return reviewloop.Position{Number: number, Marks: marks, Own: own, Pending: pending}
 	}
 }
 

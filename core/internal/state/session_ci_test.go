@@ -3,6 +3,8 @@ package state
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/ciloop"
 )
 
 func loadWithSession(t *testing.T) *State {
@@ -19,11 +21,11 @@ func loadWithSession(t *testing.T) *State {
 
 func TestClaimCINudgeRefusesAStaleRecord(t *testing.T) {
 	st := loadWithSession(t)
-	first := CINudge{Number: 7, Attempts: 1, Head: "a"}
-	if ok, err := st.ClaimCINudge("alpha", CINudge{}, first, "a"); !ok || err != nil {
+	first := ciloop.Nudge{Number: 7, Attempts: 1, Head: "a"}
+	if ok, err := st.ClaimCINudge("alpha", ciloop.Nudge{}, first, "a"); !ok || err != nil {
 		t.Fatalf("first claim = %v, %v, want applied", ok, err)
 	}
-	if ok, err := st.ClaimCINudge("alpha", CINudge{}, CINudge{Number: 7, Attempts: 2, Head: "b"}, "a"); ok || err != nil {
+	if ok, err := st.ClaimCINudge("alpha", ciloop.Nudge{}, ciloop.Nudge{Number: 7, Attempts: 2, Head: "b"}, "a"); ok || err != nil {
 		t.Fatalf("stale claim = %v, %v, want refused", ok, err)
 	}
 	sess, _ := st.FindSession("alpha")
@@ -34,20 +36,20 @@ func TestClaimCINudgeRefusesAStaleRecord(t *testing.T) {
 
 func TestClaimCINudgeRefusesAHeadThatIsNoLongerCurrent(t *testing.T) {
 	st := loadWithSession(t)
-	if ok, err := st.ClaimCINudge("alpha", CINudge{}, CINudge{Number: 7, Attempts: 1, Head: "old"}, "old"); ok || err != nil {
+	if ok, err := st.ClaimCINudge("alpha", ciloop.Nudge{}, ciloop.Nudge{Number: 7, Attempts: 1, Head: "old"}, "old"); ok || err != nil {
 		t.Fatalf("claim on a head the session no longer has = %v, %v, want refused", ok, err)
 	}
 	sess, _ := st.FindSession("alpha")
-	if got := sess.CINudge(); got != (CINudge{}) {
+	if got := sess.CINudge(); got != (ciloop.Nudge{}) {
 		t.Fatalf("record = %+v, want untouched", got)
 	}
 }
 
 func TestReleaseCINudgePutsThePreviousRecordBack(t *testing.T) {
 	st := loadWithSession(t)
-	prev := CINudge{Number: 7, Attempts: 1, Head: "a"}
-	reserved := CINudge{Number: 7, Attempts: 2, Head: "a"}
-	if ok, err := st.ClaimCINudge("alpha", CINudge{}, prev, "a"); !ok || err != nil {
+	prev := ciloop.Nudge{Number: 7, Attempts: 1, Head: "a"}
+	reserved := ciloop.Nudge{Number: 7, Attempts: 2, Head: "a"}
+	if ok, err := st.ClaimCINudge("alpha", ciloop.Nudge{}, prev, "a"); !ok || err != nil {
 		t.Fatalf("claim = %v, %v", ok, err)
 	}
 	if ok, err := st.ClaimCINudge("alpha", prev, reserved, "a"); !ok || err != nil {

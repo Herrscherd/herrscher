@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -29,7 +30,7 @@ func inboxState(t *testing.T) *state.State {
 			t.Fatal(err)
 		}
 	}
-	records := map[string]state.PullRequestRecord{
+	records := map[string]forge.PullRequestRecord{
 		"alpha":   {Number: 11, State: contracts.PullRequestOpen, URL: "https://forge.example.test/acme/widget/pull/11", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed, Author: "shan-bot", LatestReview: "review-2"},
 		"beta":    {Number: 12, State: contracts.PullRequestOpen, Draft: true, Merge: contracts.MergeStateDraft},
 		"gamma":   {Number: 13, State: contracts.PullRequestClosed, Merge: contracts.MergeStateClean},
@@ -40,7 +41,7 @@ func inboxState(t *testing.T) *state.State {
 			t.Fatal(err)
 		}
 	}
-	if err := st.RecordPullRequestReviewers("alpha", state.PullRequestReviewers{Known: true}); err != nil {
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Known: true}); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -69,7 +70,7 @@ func twoPersonState(t *testing.T) *state.State {
 		if err := st.AddSessionInSlot(state.Session{Person: person, Name: name, ChannelID: "chan-" + name, Dir: t.TempDir()}, nil); err != nil {
 			t.Fatal(err)
 		}
-		record := state.PullRequestRecord{Number: 40 + len(name), State: contracts.PullRequestOpen, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
+		record := forge.PullRequestRecord{Number: 40 + len(name), State: contracts.PullRequestOpen, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
 		if err := st.RecordPullRequest(name, record); err != nil {
 			t.Fatal(err)
 		}
@@ -208,19 +209,19 @@ func TestPRInboxHidesSessionsOutsideTheCallersLineage(t *testing.T) {
 	}
 }
 
-func reviewersAt(revision contracts.Revision, reviewers ...state.PullRequestReviewer) state.PullRequestReviewers {
-	return state.PullRequestReviewers{Revision: revision, Known: true, Reviewers: reviewers}
+func reviewersAt(revision contracts.Revision, reviewers ...forge.PullRequestReviewer) forge.PullRequestReviewers {
+	return forge.PullRequestReviewers{Revision: revision, Known: true, Reviewers: reviewers}
 }
 
-func reviewerIn(account string, reviewerState contracts.ReviewerState) state.PullRequestReviewer {
-	return state.PullRequestReviewer{Account: account, State: reviewerState}
+func reviewerIn(account string, reviewerState contracts.ReviewerState) forge.PullRequestReviewer {
+	return forge.PullRequestReviewer{Account: account, State: reviewerState}
 }
 
 func TestAwaitsUserFollowsAnApprovalAcrossAPush(t *testing.T) {
-	ready := state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
-	pushed := state.PullRequestRecord{Revision: "r2", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
+	ready := forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
+	pushed := forge.PullRequestRecord{Revision: "r2", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
 	approved := reviewerIn("ana", contracts.ReviewerApproved)
-	staleApproval := state.PullRequestReviewer{Account: "ana", State: contracts.ReviewerApproved, Stale: true}
+	staleApproval := forge.PullRequestReviewer{Account: "ana", State: contracts.ReviewerApproved, Stale: true}
 	if !awaitsUser(ready, reviewersAt("r1", approved)) {
 		t.Fatal("an approval on the head must make the pull request ready")
 	}
@@ -232,40 +233,40 @@ func TestAwaitsUserFollowsAnApprovalAcrossAPush(t *testing.T) {
 	}
 }
 
-func reviewedRecord(record state.PullRequestRecord, commit string, reviewState state.AgentReviewState) state.PullRequestRecord {
+func reviewedRecord(record forge.PullRequestRecord, commit string, reviewState forge.AgentReviewState) forge.PullRequestRecord {
 	record.HeadSHA = verdictRecordedHead
-	record.Review = &state.AgentReview{Commit: commit, State: reviewState}
+	record.Review = &forge.AgentReview{Commit: commit, State: reviewState}
 	return record
 }
 
 func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
-	ready := state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
+	ready := forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}
 	approvedAt := reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved))
 	cases := []struct {
 		name      string
-		record    state.PullRequestRecord
-		reviewers state.PullRequestReviewers
+		record    forge.PullRequestRecord
+		reviewers forge.PullRequestReviewers
 		want      bool
 	}{
 		{"clean and ready with current reviewers", ready, approvedAt, true},
-		{"draft stays with the agent", state.PullRequestRecord{Revision: "r1", Draft: true, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}, reviewersAt("r1"), false},
-		{"blocked waits on checks or reviews", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateBlocked}, reviewersAt("r1"), false},
-		{"conflicting waits on the agent", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateConflicting}, reviewersAt("r1"), false},
-		{"clean with a failed check waits on the agent", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksFailed}, reviewersAt("r1"), false},
-		{"clean with a pending check waits", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPending}, reviewersAt("r1"), false},
-		{"clean with an action-required check waits", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksActionRequired}, reviewersAt("r1"), false},
-		{"clean with unknown checks waits", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksUnknown}, reviewersAt("r1"), false},
-		{"clean without any check is ready", state.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksNone}, approvedAt, true},
+		{"draft stays with the agent", forge.PullRequestRecord{Revision: "r1", Draft: true, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}, reviewersAt("r1"), false},
+		{"blocked waits on checks or reviews", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateBlocked}, reviewersAt("r1"), false},
+		{"conflicting waits on the agent", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateConflicting}, reviewersAt("r1"), false},
+		{"clean with a failed check waits on the agent", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksFailed}, reviewersAt("r1"), false},
+		{"clean with a pending check waits", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPending}, reviewersAt("r1"), false},
+		{"clean with an action-required check waits", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksActionRequired}, reviewersAt("r1"), false},
+		{"clean with unknown checks waits", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksUnknown}, reviewersAt("r1"), false},
+		{"clean without any check is ready", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksNone}, approvedAt, true},
 		{"a changes request from a reviewer hands it back to the agent", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerChangesRequested)), false},
 		{"a changes request among approvals still hands it back", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved), reviewerIn("bo", contracts.ReviewerChangesRequested)), false},
 		{"approvals, comments and pending reviews keep it ready", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved), reviewerIn("bo", contracts.ReviewerCommented), reviewerIn("cy", contracts.ReviewerPending)), true},
 		{"a clean pull request without any approval waits for the user", ready, reviewersAt("r1"), true},
-		{"a stale approval does not make it ready", ready, reviewersAt("r1", state.PullRequestReviewer{Account: "ana", State: contracts.ReviewerApproved, Stale: true}), false},
-		{"unknown reviewers do not make it ready", ready, state.PullRequestReviewers{Revision: "r1"}, false},
+		{"a stale approval does not make it ready", ready, reviewersAt("r1", forge.PullRequestReviewer{Account: "ana", State: contracts.ReviewerApproved, Stale: true}), false},
+		{"unknown reviewers do not make it ready", ready, forge.PullRequestReviewers{Revision: "r1"}, false},
 		{"reviewers read on another revision do not make it ready", ready, reviewersAt("r0"), false},
-		{"a review running on the head does not wait for the user", reviewedRecord(ready, verdictRecordedHead, state.AgentReviewRunning), approvedAt, false},
-		{"a changes verdict on the head hands it back to the agent", reviewedRecord(ready, verdictRecordedHead, state.AgentReviewChanges), approvedAt, false},
-		{"a review of an older head does not hold the pull request", reviewedRecord(ready, "older", state.AgentReviewRunning), approvedAt, true},
+		{"a review running on the head does not wait for the user", reviewedRecord(ready, verdictRecordedHead, forge.AgentReviewRunning), approvedAt, false},
+		{"a changes verdict on the head hands it back to the agent", reviewedRecord(ready, verdictRecordedHead, forge.AgentReviewChanges), approvedAt, false},
+		{"a review of an older head does not hold the pull request", reviewedRecord(ready, "older", forge.AgentReviewRunning), approvedAt, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -278,7 +279,7 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 
 func TestPRRecordKeepsTheAuthorOfThePullRequest(t *testing.T) {
 	pull := contracts.PullRequest{Ref: mustRef(t), Author: contracts.ForgeActor{Login: "shan-bot"}}
-	if got := state.NewPullRequestRecord(prTestNumber, pull).Author; got != "shan-bot" {
+	if got := forge.NewPullRequestRecord(prTestNumber, pull).Author; got != "shan-bot" {
 		t.Fatalf("author = %q, want shan-bot", got)
 	}
 }
@@ -468,7 +469,7 @@ func TestPRCommentsFlagTheTrustedReviewers(t *testing.T) {
 	t.Setenv(envReviewAuthors, "bo")
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &fakePRForge{

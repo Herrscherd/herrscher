@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/ciloop"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -122,7 +123,7 @@ func (h *ciHarness) pull(head string, checks contracts.ChecksState) contracts.Pu
 
 func (h *ciHarness) record(pull contracts.PullRequest) {
 	h.t.Helper()
-	if err := h.st.RefreshPullRequest("alpha", state.NewPullRequestRecord(prTestNumber, pull)); err != nil {
+	if err := h.st.RefreshPullRequest("alpha", forge.NewPullRequestRecord(prTestNumber, pull)); err != nil {
 		h.t.Fatal(err)
 	}
 }
@@ -133,7 +134,7 @@ func (h *ciHarness) observe(pull contracts.PullRequest) {
 	h.loop.observe(h.t.Context(), "alpha", h.forge, pull)
 }
 
-func (h *ciHarness) nudge() state.CINudge {
+func (h *ciHarness) nudge() ciloop.Nudge {
 	sess, ok := h.st.FindSession("alpha")
 	if !ok {
 		h.t.Fatal("session alpha missing")
@@ -204,7 +205,7 @@ func TestFailedCheckNudgesTheSessionWithItsLogOnce(t *testing.T) {
 			t.Fatalf("nudge misses %q: %q", want, text)
 		}
 	}
-	if got, want := h.nudge(), (state.CINudge{Number: prTestNumber, Attempts: 1, Head: commitOf(h.t, "1").String()}); got != want {
+	if got, want := h.nudge(), (ciloop.Nudge{Number: prTestNumber, Attempts: 1, Head: commitOf(h.t, "1").String()}); got != want {
 		t.Fatalf("recorded nudge = %+v, want %+v", got, want)
 	}
 }
@@ -337,7 +338,7 @@ func TestAFailedCheckWithoutAReadableLogSaysSo(t *testing.T) {
 	if strings.Contains(text, "boom") || closingMarkersOfBlock(text, fenceTagOf(t, text)) != 1 {
 		t.Fatalf("nudge without log carries stray data or a wrong fence: %q", text)
 	}
-	if got, want := h.nudge(), (state.CINudge{Number: prTestNumber, Attempts: 1, Head: commitOf(h.t, "1").String()}); got != want {
+	if got, want := h.nudge(), (ciloop.Nudge{Number: prTestNumber, Attempts: 1, Head: commitOf(h.t, "1").String()}); got != want {
 		t.Fatalf("recorded nudge = %+v, want %+v", got, want)
 	}
 }

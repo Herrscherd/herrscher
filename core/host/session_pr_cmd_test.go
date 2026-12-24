@@ -257,7 +257,7 @@ func TestPROpenRecordsTheNumberAndOpensFromThePushedBranch(t *testing.T) {
 func TestPROpenRefusesASessionThatAlreadyHasAPullRequest(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &fakePRForge{pullRequest: prNumbered(t)}
@@ -345,7 +345,7 @@ func TestPRStatusWithoutAPullRequestSaysHowToOpenOne(t *testing.T) {
 func TestPRForgeNotConnectedNamesTheRemedy(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistry(t, st, prForgeOpener(&fakePRForge{pullErr: contracts.ErrForgeNotConnected}))
@@ -362,7 +362,7 @@ func TestPRForgeNotConnectedNamesTheRemedy(t *testing.T) {
 func TestPRRateLimitedNamesTheResetTime(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reset := time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)
@@ -381,7 +381,7 @@ func TestPRRateLimitedNamesTheResetTime(t *testing.T) {
 func TestPRChecksReadsEveryPageInOrder(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &fakePRForge{
@@ -413,7 +413,7 @@ func TestPRChecksReadsEveryPageInOrder(t *testing.T) {
 func TestPRChecksRefusesMoreThanTheBoundedPages(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	pages := make([][]contracts.Check, forge.MaxPages+1)
@@ -432,7 +432,7 @@ func TestPRChecksRefusesMoreThanTheBoundedPages(t *testing.T) {
 func TestPRCommentsListsUnresolvedThreadsFirst(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &fakePRForge{
@@ -460,7 +460,7 @@ func TestPRCommentsListsUnresolvedThreadsFirst(t *testing.T) {
 func TestPRCommentsAreSanitized(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &fakePRForge{
@@ -483,7 +483,7 @@ func TestPRCommentsAreSanitized(t *testing.T) {
 func TestPRCommentsReadInTheSessionLanguage(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "fr")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &fakePRForge{

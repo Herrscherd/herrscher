@@ -8,7 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 type prUnrecordedView struct {
@@ -61,7 +61,7 @@ func (p sessionPRs) showUnrecorded(language i18n.Language, name string) (contrac
 	}), nil
 }
 
-func (p sessionPRs) showRecordedText(language i18n.Language, record state.PullRequestRecord) (string, error) {
+func (p sessionPRs) showRecordedText(language i18n.Language, record forge.PullRequestRecord) (string, error) {
 	stateText, err := p.stateWord(language, record.State)
 	if err != nil {
 		return "", err
@@ -89,7 +89,7 @@ func (p sessionPRs) showRecordedText(language i18n.Language, record state.PullRe
 	return text, nil
 }
 
-func recordedView(record state.PullRequestRecord) prRecordedView {
+func recordedView(record forge.PullRequestRecord) prRecordedView {
 	return prRecordedView{
 		Recorded:     true,
 		Number:       record.Number,

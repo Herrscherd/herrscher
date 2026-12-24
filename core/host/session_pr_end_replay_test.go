@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -21,11 +22,11 @@ func TestHeldEndReplayAnnouncesTheCurrentPullRequestNotTheRecordedOne(t *testing
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
-	successor := state.PullRequestRecord{Number: prTestNumber + 1, State: contracts.PullRequestMerged}
+	successor := forge.PullRequestRecord{Number: prTestNumber + 1, State: contracts.PullRequestMerged}
 	reopenSessionWithPullRequest(t, st, successor)
 
 	recorder := &socketRecorder{}
@@ -43,11 +44,11 @@ func TestHeldEndReplayIsSilentWhenTheCurrentPullRequestIsNotEnded(t *testing.T) 
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
-	successor := state.PullRequestRecord{Number: prTestNumber + 1, State: contracts.PullRequestOpen}
+	successor := forge.PullRequestRecord{Number: prTestNumber + 1, State: contracts.PullRequestOpen}
 	reopenSessionWithPullRequest(t, st, successor)
 
 	recorder := &socketRecorder{}
@@ -94,7 +95,7 @@ func TestHeldEndIsKeptWhenTheReplayIsCancelled(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +131,7 @@ func TestHeldEndReplayAnnouncesOnceAcrossRepeatedReplays(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestHeldEndSurvivesAnUnboundRound(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +181,7 @@ func TestHeldEndIsKeptWhenTheRefreshWaitTimesOut(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +209,7 @@ func TestHeldEndIsAnnouncedByTheFirstRoundAfterTheBind(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +238,7 @@ func TestHeldEndAnnouncementWaitsForThePullRequestRefresh(t *testing.T) {
 	st := openedSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +286,7 @@ func heldEndCount(n *sessionNotices) int {
 	return len(n.heldEnds)
 }
 
-func reopenSessionWithPullRequest(t *testing.T, st *state.State, record state.PullRequestRecord) {
+func reopenSessionWithPullRequest(t *testing.T, st *state.State, record forge.PullRequestRecord) {
 	t.Helper()
 	if _, err := st.RemoveSession(testSession); err != nil {
 		t.Fatal(err)
@@ -302,7 +303,7 @@ func TestHeldEndIsKeptWhenItsClaimCannotBeSaved(t *testing.T) {
 	st, stateDir := savedOpenSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	if err := prs.recordPullRequest(testSession, state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := prs.recordPullRequest(testSession, forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	recorder := &socketRecorder{}
@@ -323,7 +324,7 @@ func TestEndIsRetainedWhenItsClaimCannotBeSavedWhileBound(t *testing.T) {
 	st, stateDir := savedOpenSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
@@ -346,7 +347,7 @@ func TestEndDroppedAtTheHeldLimitIsLoggedAsDropped(t *testing.T) {
 	st, stateDir := savedOpenSessionState(t)
 	notices := &sessionNotices{}
 	prs := replayPRs(st, notices)
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
 	if err := prs.recordPullRequest(testSession, merged); err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +438,7 @@ func savedOpenSessionState(t *testing.T) (*state.State, string) {
 	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: testSession, ChannelID: "chan-" + testSession, Dir: t.TempDir()}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err = st.RecordPullRequest(testSession, state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err = st.RecordPullRequest(testSession, forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	return st, stateDir

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -106,7 +107,7 @@ func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView,
 	if err != nil {
 		return sessionPushView{}, err
 	}
-	out, err := prGit(remoteCtx, target.dir, []string{gitenv.NonInteractive}, "push", "--porcelain", "--set-upstream", originRemote, "HEAD:refs/heads/"+branch)
+	out, err := checkout.Git(remoteCtx, target.dir, []string{gitenv.NonInteractive}, "push", "--porcelain", "--set-upstream", originRemote, "HEAD:refs/heads/"+branch)
 	if err != nil {
 		if strings.Contains(out, gitRejectedMarker) {
 			return sessionPushView{}, errSessionPushRejected
@@ -131,9 +132,9 @@ func protectedBranches(ctx context.Context, dir, base string) ([]string, bool, e
 }
 
 func requireOrigin(ctx context.Context, dir string) error {
-	url, err := prGit(ctx, dir, nil, "config", "--get", "remote."+originRemote+".url")
+	url, err := checkout.Git(ctx, dir, nil, "config", "--get", "remote."+originRemote+".url")
 	if err != nil {
-		if code, ok := gitExitCode(err); ok && code == gitMissingKey {
+		if checkout.ExitedWith(err, gitMissingKey) {
 			return errSessionPushNoOrigin
 		}
 		return gitFailure(errSessionPushFailed, err)
@@ -157,7 +158,7 @@ func refuseRedirectedOrigin(ctx context.Context, dir string) error {
 }
 
 func remoteBranchHead(ctx context.Context, dir, branch string) (string, error) {
-	out, err := prGit(ctx, dir, []string{gitenv.NonInteractive}, "ls-remote", "--heads", originRemote, "refs/heads/"+branch)
+	out, err := checkout.Git(ctx, dir, []string{gitenv.NonInteractive}, "ls-remote", "--heads", originRemote, "refs/heads/"+branch)
 	if err != nil {
 		return "", gitFailure(errSessionPushFailed, err)
 	}
@@ -176,6 +177,6 @@ func pushedCommits(ctx context.Context, dir, base, remoteHead string) (int, erro
 }
 
 func hasCommit(ctx context.Context, dir, sha string) bool {
-	_, err := prGit(ctx, dir, nil, "cat-file", "-e", sha+"^{commit}")
+	_, err := checkout.Git(ctx, dir, nil, "cat-file", "-e", sha+"^{commit}")
 	return err == nil
 }

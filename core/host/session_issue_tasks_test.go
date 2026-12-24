@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -39,21 +40,21 @@ func TestWatcherReadsTheForgeOnceWithinTheIntervalAndAgainAfterIt(t *testing.T) 
 	if _, err := st.ClaimIssue(prRepoRef(t).String(), 276, "beta"); err != nil {
 		t.Fatal(err)
 	}
-	forge := &fakeIssueForge{issue: issueNumbered(t, 276, "tasks")}
+	remote := &fakeIssueForge{issue: issueNumbered(t, 276, "tasks")}
 	clock := &prWatchTestClock{now: time.Unix(0, 0)}
-	w := newPRWatchTestWatcher(t, st, forge, clock)
+	w := newPRWatchTestWatcher(t, st, remote, clock)
 	ctx := WithLocalOperator(t.Context())
 
 	w.readIssueTasks(ctx)
 	clock.Advance(issueTasksEvery - time.Second)
 	w.readIssueTasks(ctx)
-	if len(forge.asked) != 1 {
-		t.Fatalf("forge reads = %d inside the interval, want 1", len(forge.asked))
+	if len(remote.asked) != 1 {
+		t.Fatalf("forge reads = %d inside the interval, want 1", len(remote.asked))
 	}
 	clock.Advance(time.Second)
 	w.readIssueTasks(ctx)
-	if len(forge.asked) != 2 {
-		t.Fatalf("forge reads = %d after the interval, want 2", len(forge.asked))
+	if len(remote.asked) != 2 {
+		t.Fatalf("forge reads = %d after the interval, want 2", len(remote.asked))
 	}
 }
 
@@ -67,10 +68,10 @@ func TestWatcherSkipsTheIssueOfAnArchivedSession(t *testing.T) {
 	if err := st.SetArchived("beta", true); err != nil {
 		t.Fatal(err)
 	}
-	forge := &fakeIssueForge{issue: issueNumbered(t, 276, "tasks")}
-	newPRWatchTestWatcher(t, st, forge, &prWatchTestClock{now: time.Unix(0, 0)}).readIssueTasks(WithLocalOperator(t.Context()))
-	if len(forge.asked) != 0 {
-		t.Fatalf("forge reads = %d for an archived session, want none", len(forge.asked))
+	remote := &fakeIssueForge{issue: issueNumbered(t, 276, "tasks")}
+	newPRWatchTestWatcher(t, st, remote, &prWatchTestClock{now: time.Unix(0, 0)}).readIssueTasks(WithLocalOperator(t.Context()))
+	if len(remote.asked) != 0 {
+		t.Fatalf("forge reads = %d for an archived session, want none", len(remote.asked))
 	}
 }
 
@@ -157,7 +158,7 @@ func TestSessionInfoCarriesTheChecksOfAKnownPullRequest(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, URL: prTestURL, Checks: contracts.ChecksFailed}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, URL: prTestURL, Checks: contracts.ChecksFailed}); err != nil {
 		t.Fatal(err)
 	}
 

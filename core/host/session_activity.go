@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -51,7 +52,7 @@ func (bases *repoBases) sessionBase(ctx context.Context, dir string, sess state.
 }
 
 func gitCommonDir(ctx context.Context, dir string) (string, error) {
-	out, err := prGit(ctx, dir, nil, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	out, err := checkout.Git(ctx, dir, nil, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return "", gitReadError(err)
 	}
@@ -77,7 +78,7 @@ func branchCommits(ctx context.Context, sess state.Session, branch string, bases
 }
 
 func branchCommitsAhead(ctx context.Context, dir, base string, limit int) (int, error) {
-	out, err := prGit(ctx, dir, nil, "rev-list", "--max-count="+strconv.Itoa(limit), gitenv.EndOfOptions, base+"..HEAD")
+	out, err := checkout.Git(ctx, dir, nil, "rev-list", "--max-count="+strconv.Itoa(limit), gitenv.EndOfOptions, base+"..HEAD")
 	if err != nil {
 		return 0, gitReadError(err)
 	}

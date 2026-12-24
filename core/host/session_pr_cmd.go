@@ -16,6 +16,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -69,7 +70,7 @@ type sessionPRs struct {
 	forgeLimit   time.Duration
 	reviews      *reviewLoop
 	notices      *sessionNotices
-	git          gitRunner
+	git          checkout.Runner
 	sightings    *prSightings
 	coord        *coordinatorSlot
 	reviewStarts *sync.Mutex
@@ -123,7 +124,7 @@ type prCommentView struct {
 }
 
 func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, forgeLimit time.Duration, notices *sessionNotices, sightings *prSightings) sessionPRs {
-	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit, sightings: sightings, reviewStarts: &sync.Mutex{}}
+	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: checkout.Git, sightings: sightings, reviewStarts: &sync.Mutex{}}
 }
 
 func (p sessionPRs) reply(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -276,7 +277,7 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 		return "", p.failure(language, err)
 	}
 	number := opened.Ref.Number()
-	record := state.NewPullRequestRecord(number, opened)
+	record := forge.NewPullRequestRecord(number, opened)
 	if err := p.store.RecordPullRequest(name, record); err != nil {
 		return "", p.messages.CausedFailure(language, lineError{err}, clitext.SessionPROpenedUnrecorded, clitext.Params{
 			clitext.ParamName:   escapeLine(name),

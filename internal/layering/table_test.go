@@ -85,6 +85,7 @@ func table() []shelf {
 			"core/historywire",
 			"core/identity",
 			"core/internal/authz",
+			"core/internal/checkout",
 			"core/internal/deadline",
 			"core/internal/gitref",
 			"core/internal/instanceid",

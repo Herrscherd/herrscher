@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -55,7 +56,7 @@ func TestPROpenGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 func TestPRStatusGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistryWithSilentLimit(t, st, prForgeOpener(silentPRForge{}))
@@ -69,7 +70,7 @@ func TestPRStatusGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 func TestPRChecksGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistryWithSilentLimit(t, st, prForgeOpener(unansweredReadsForge{&fakePRForge{}}))
@@ -83,7 +84,7 @@ func TestPRChecksGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 func TestPRCommentsGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistryWithSilentLimit(t, st, prForgeOpener(unansweredReadsForge{&fakePRForge{}}))
@@ -126,7 +127,7 @@ func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang langu
 }
 
 func mountForgeAndVerbs(reg *cli.Registry, prs sessionPRs) error {
-	forge, err := prs.commands()
+	remote, err := prs.commands()
 	if err != nil {
 		return err
 	}
@@ -134,5 +135,5 @@ func mountForgeAndVerbs(reg *cli.Registry, prs sessionPRs) error {
 	if err != nil {
 		return err
 	}
-	return mountSessionFamily(reg, append(forge, end)...)
+	return mountSessionFamily(reg, append(remote, end)...)
 }

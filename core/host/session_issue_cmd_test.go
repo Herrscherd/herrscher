@@ -12,7 +12,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type fakeIssueForge struct {
@@ -279,7 +278,7 @@ func (f *replyingPRForge) ReplyToThread(_ context.Context, thread contracts.Thre
 
 func TestPRReplyAnswersTheNamedThreadOfTheSessionsPullRequest(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	fake := &replyingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}

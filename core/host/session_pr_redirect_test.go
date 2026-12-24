@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -93,7 +94,7 @@ func TestPullRequestEndRefusesARedirectedOriginBeforeAskingIt(t *testing.T) {
 			tc.setup(t, dir, bare, decoy)
 			trace := traceGit(t)
 			st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-			if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+			if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
 				t.Fatal(err)
 			}
 			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
@@ -154,7 +155,7 @@ func requireRedirectedVerbRefused(t *testing.T, verb redirectedVerb, tc redirect
 	trace := traceGit(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
 	if verb.recorded {
-		if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+		if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -42,7 +42,7 @@ func (c *ciLoop) observe(ctx context.Context, name string, forge contracts.Forge
 	stored := sess.CINudge()
 	base := stored
 	if base.Number != pull.Ref.Number() {
-		base = state.CINudge{Number: pull.Ref.Number()}
+		base = ciloop.Nudge{Number: pull.Ref.Number()}
 	}
 	reported := base.Head == pull.HeadSHA.String()
 	checks, unlocated := c.readChecks(ctx, name, forge, pull, reported)
@@ -78,7 +78,7 @@ func (c *ciLoop) readChecks(ctx context.Context, name string, forge contracts.Fo
 	return c.prChecks(ctx, name, forge, pull)
 }
 
-func (c *ciLoop) fix(ctx context.Context, name string, forge contracts.Forge, pull contracts.PullRequest, stored, base state.CINudge) {
+func (c *ciLoop) fix(ctx context.Context, name string, forge contracts.Forge, pull contracts.PullRequest, stored, base ciloop.Nudge) {
 	ctx, cancel := context.WithTimeout(ctx, c.forgeLimit)
 	defer cancel()
 	failure, err := c.failure(ctx, forge, pull)
@@ -125,7 +125,7 @@ func (c *ciLoop) nudgeText(lang i18n.Language, pull contracts.PullRequest, failu
 	})
 }
 
-func (c *ciLoop) announce(name string, pull contracts.PullRequest, stored, base state.CINudge, key clitext.Key, params clitext.Params) {
+func (c *ciLoop) announce(name string, pull contracts.PullRequest, stored, base ciloop.Nudge, key clitext.Key, params clitext.Params) {
 	lang := namedSessionLanguage(c.store, name, c.lang())
 	text, err := c.messages.Text(lang, key, params)
 	if err != nil {
@@ -135,11 +135,11 @@ func (c *ciLoop) announce(name string, pull contracts.PullRequest, stored, base 
 	c.deliver(name, stored, c.reserved(pull, base.Attempts), pull, text)
 }
 
-func (c *ciLoop) reserved(pull contracts.PullRequest, attempts int) state.CINudge {
-	return state.CINudge{Number: pull.Ref.Number(), Attempts: attempts, Head: pull.HeadSHA.String()}
+func (c *ciLoop) reserved(pull contracts.PullRequest, attempts int) ciloop.Nudge {
+	return ciloop.Nudge{Number: pull.Ref.Number(), Attempts: attempts, Head: pull.HeadSHA.String()}
 }
 
-func (c *ciLoop) deliver(name string, stored, reserved state.CINudge, pull contracts.PullRequest, text string) bool {
+func (c *ciLoop) deliver(name string, stored, reserved ciloop.Nudge, pull contracts.PullRequest, text string) bool {
 	claimed, err := c.store.ClaimCINudge(name, stored, reserved, pull.HeadSHA.String())
 	if err != nil {
 		slog.Error("session ci message not recorded, nothing sent", "session", name, "err", err)
@@ -158,7 +158,7 @@ func (c *ciLoop) deliver(name string, stored, reserved state.CINudge, pull contr
 	return false
 }
 
-func (c *ciLoop) refundFailed(name string, reserved state.CINudge, err error) {
+func (c *ciLoop) refundFailed(name string, reserved ciloop.Nudge, err error) {
 	slog.Error("session ci attempt not returned", "session", name, "err", err)
 	lang := namedSessionLanguage(c.store, name, c.lang())
 	detail, textErr := c.messages.Text(lang, clitext.SessionCIRefundFailed, clitext.Params{

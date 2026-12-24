@@ -248,14 +248,17 @@ func (p *Projects) save(name string, write func() error) (Project, error) {
 }
 
 func (p *Projects) administrator(ctx context.Context, name string) (authz.Actor, error) {
-	if _, found := p.needs.Store.FindProject(name); !found {
+	actor, err := p.needs.Acting(ctx)
+	if err == nil {
+		err = p.needs.Store.RequireProjectAdmin(name, actor)
+	}
+	if err == nil {
+		return actor, nil
+	}
+	if !p.needs.Store.ProjectVisibleTo(name, actor.Person) {
 		return authz.Actor{}, Refused(name, ErrUnknown)
 	}
-	actor, err := p.needs.Acting(ctx)
-	if err != nil {
-		return authz.Actor{}, Refused(name, err)
-	}
-	return actor, Refused(name, p.needs.Store.RequireProjectAdmin(name, actor))
+	return authz.Actor{}, Refused(name, err)
 }
 
 func (p *Projects) viewer(ctx context.Context) string {

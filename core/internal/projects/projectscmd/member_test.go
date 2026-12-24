@@ -2,6 +2,7 @@ package projectscmd_test
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -26,7 +27,31 @@ func TestAnOpenProjectIsGivenItsFirstMemberByTheLocalPersonOnly(t *testing.T) {
 func TestAnUnlinkedDeviceSetsAnElementOfAnOpenProjectOnly(t *testing.T) {
 	argv := []string{"project", "element", "--project", shop, "--kind", "repo", "--ref", "api", "--visibility", "private"}
 	openShop(t, "api").must(t, unlinked, argv...)
-	governedShop(t, "api").refused(t, unlinked, authz.ErrCallerUnlinked, argv...)
+	governedShop(t, "api").refused(t, unlinked, projects.ErrUnknown, argv...)
+}
+
+func TestAChangeNeverRevealsAProjectTheCallerMayNotSee(t *testing.T) {
+	opened := governedShop(t, "api")
+	changes := [][]string{
+		{"abbrev-set", "--abbrev", "sh"},
+		{"abbrev-clear"},
+		{"repo-add", "--repo", "web"},
+		{"repo-remove", "--repo", "api"},
+		{"add", "--member", "max", "--role", "read"},
+		{"remove", "--member", "lea"},
+		{"role", "--member", "lea", "--role", "write"},
+		{"invite", "--role", "read"},
+		{"host-add", "--host", "box"},
+		{"visibility", "--visibility", "public"},
+		{"element", "--kind", "repo", "--ref", "api", "--visibility", "public"},
+	}
+	for _, change := range changes {
+		argv := slices.Concat([]string{"project", change[0], "--project", shop}, change[1:])
+		for _, principal := range []string{guest, unlinked} {
+			opened.refused(t, principal, projects.ErrUnknown, argv...)
+		}
+		opened.refused(t, reader, projects.ErrRole, argv...)
+	}
 }
 
 func TestAnAdminManagesTheMembersOfTheProject(t *testing.T) {

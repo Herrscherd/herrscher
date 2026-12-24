@@ -38,6 +38,9 @@ const (
 	OrgTargetInvalid          = "cli.org.target_invalid"
 	OrgTokenMissing           = "cli.org.token_missing"
 	OrgUnknown                = "cli.org.unknown"
+	OrgOwnsSkills             = "cli.org.owns_skills"
+	OrgSkillUnreadable        = "cli.org.skill_unreadable"
+	OrgSkillUnreadableHidden  = "cli.org.skill_unreadable_hidden"
 )
 
 // ParamExpires names the expiry of an invitation in its reply.
@@ -81,5 +84,8 @@ func orgKeys() map[Key][]string {
 		OrgTargetInvalid:          nil,
 		OrgTokenMissing:           nil,
 		OrgUnknown:                {ParamName},
+		OrgOwnsSkills:             {ParamName},
+		OrgSkillUnreadable:        {ParamName, ParamSkills},
+		OrgSkillUnreadableHidden:  {ParamName},
 	}
 }

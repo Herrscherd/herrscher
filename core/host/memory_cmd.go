@@ -248,7 +248,7 @@ const (
 	skillParamLimit = "limit"
 )
 
-func skillFamilyNode(messages *clitext.Messages, lang languageSource) (contracts.FamilyNode, error) {
+func skillFamilyNode(messages *clitext.Messages, lang languageSource, store *state.State, extra ...contracts.Command) (contracts.FamilyNode, error) {
 	family, err := contracts.ParseName(skillFamily)
 	if err != nil {
 		return contracts.FamilyNode{}, err
@@ -257,15 +257,14 @@ func skillFamilyNode(messages *clitext.Messages, lang languageSource) (contracts
 	if err != nil {
 		return contracts.FamilyNode{}, err
 	}
-	return contracts.Family(
-		family, contracts.RoleViewer,
-		contracts.Leaf(list, contracts.EffectRead, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
-			return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
-				return skillListingResult(cmdCtx, messages, lang(), mem, input)
-			})
-		}).Core(true).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
-			Param(skillParamLimit, clitext.CmdParamSkillListLimit, false),
-	).Plugins(true), nil
+	listLeaf := contracts.Leaf(list, contracts.EffectRead, func(cmdCtx context.Context, input contracts.Input) (contracts.Result, error) {
+		return withFirstMemory(cmdCtx, messages, func(mem contracts.Memory) (contracts.Result, error) {
+			return skillListingResult(cmdCtx, messages, lang(), mem, input, store)
+		})
+	}).Core(true).Sessions(contracts.SessionReads).Reach(contracts.UIReachAll()).
+		Param(skillParamLimit, clitext.CmdParamSkillListLimit, false)
+	commands := append([]contracts.Command{listLeaf}, extra...)
+	return contracts.Family(family, contracts.RoleViewer, commands...).Plugins(true), nil
 }
 
 const (
@@ -275,6 +274,7 @@ const (
 	skillScopeAgent      = "agent"
 	skillScopeProject    = "project"
 	skillScopeUser       = "user"
+	skillScopeOrg        = "org"
 )
 
 type skillRow struct {
@@ -282,6 +282,7 @@ type skillRow struct {
 	Label       string   `json:"label"`
 	Origin      string   `json:"origin"`
 	State       string   `json:"state,omitempty"`
+	Unreadable  bool     `json:"unreadable,omitempty"`
 	Approved    bool     `json:"approved"`
 	Sharing     string   `json:"sharing,omitempty"`
 	Scope       string   `json:"scope"`
@@ -292,18 +293,26 @@ type skillRow struct {
 	MenuTokens  int      `json:"menuTokens"`
 	Path        string   `json:"path,omitempty"`
 	Offered     bool     `json:"offered"`
+	Owner       string   `json:"owner,omitempty"`
+	Source      string   `json:"source,omitempty"`
 	projectable bool
 }
 
-func skillListingResult(ctx context.Context, messages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input) (contracts.Result, error) {
+func skillListingResult(ctx context.Context, messages *clitext.Messages, lang i18n.Language, mem contracts.Memory, input contracts.Input, store *state.State) (contracts.Result, error) {
 	cfg := loadSkillConfig()
 	hits, err := mem.Search(ctx, skillsQuery(noLimit))
 	if err != nil {
 		return contracts.Result{}, err
 	}
 	limit := limitOf(input.Get(skillParamLimit), defaultListLimit)
-	return cli.Rendered(cli.Rows(skillRowsFrom(hits, cfg, limit)), func(*clitext.Messages, i18n.Language) (string, error) {
-		return skillsText(messages, lang, hits, limit), nil
+	library, err := librarySkillsFor(ctx, store)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	rows := append(skillRowsFrom(hits, cfg, limit), library.rows...)
+	rows = append(rows, library.unreadableRows()...)
+	return cli.Rendered(cli.Rows(rows), func(*clitext.Messages, i18n.Language) (string, error) {
+		return skillsTextWithLibrary(messages, lang, hits, limit, library), nil
 	}), nil
 }
 

@@ -137,8 +137,8 @@ func leaveOrg(ctx context.Context, messages *clitext.Messages, lang i18n.Languag
 	if err != nil {
 		return "", err
 	}
-	if err := store.LeaveOrg(name, person); err != nil {
-		return "", orgStoreError(messages, err, name, person)
+	if err := leaveOrgHoldingSkills(ctx, messages, store, name, person); err != nil {
+		return "", err
 	}
 	revokeOrgLeases(relay, store, name, person)
 	return messages.For(lang).Text(clitext.HostOrgLeft, clitext.Params{clitext.ParamName: name}), nil

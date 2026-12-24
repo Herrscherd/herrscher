@@ -117,7 +117,7 @@ func TestTheMemoryLenderIsHandedToEveryFactory(t *testing.T) {
 func skillApproveHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	skills, err := skillFamilyNode(clitext.NewMessages(), func() i18n.Language { return i18n.English })
+	skills, err := skillFamilyNode(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
 	if err != nil {
 		t.Fatalf("skillFamilyNode: %v", err)
 	}

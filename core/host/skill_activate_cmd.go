@@ -33,7 +33,7 @@ func SkillsHiddenReader(statePath, dir, session string) bridge.HiddenReader {
 		if standings == nil {
 			return nil, err
 		}
-		return skilllibrary.Hidden(standings), err
+		return skilllibrary.Hidden(standings, live.SkillNamesInUse()), err
 	}
 }
 

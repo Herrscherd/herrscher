@@ -8,6 +8,27 @@ const (
 	CmdParamSkillFrom             = "cli.help.param.skill.from"
 	CmdParamSkillExpect           = "cli.help.param.skill.expect"
 	CmdParamSkillTo               = "cli.help.param.skill.to"
+	CmdParamSkillAs               = "cli.help.param.skill.as"
+	HostSkillLibImported          = "cli.host.skill_lib.imported"
+	HostSkillLibPromoted          = "cli.host.skill_lib.promoted"
+	HostSkillImportNone           = "cli.host.skill_import.none"
+	HostSkillImportRow            = "cli.host.skill_import.row"
+	HostSkillImportShipped        = "cli.host.skill_import.shipped"
+	HostSkillImportAbsent         = "cli.host.skill_import.absent"
+	HostSkillImportSame           = "cli.host.skill_import.same"
+	HostSkillImportOlder          = "cli.host.skill_import.older"
+	HostSkillImportDiverged       = "cli.host.skill_import.diverged"
+	HostSkillImportTaken          = "cli.host.skill_import.taken"
+	HostSkillImportUnreadable     = "cli.host.skill_import.unreadable"
+	HostFaultSkillImportNotFound  = "cli.host.fault.skill_import_not_found"
+	HostFaultSkillImportAmbiguous = "cli.host.fault.skill_import_ambiguous"
+	HostFaultSkillKeyMissing      = "cli.host.fault.skill_key_missing"
+	HostFaultSkillKeyUnknown      = "cli.host.fault.skill_key_unknown"
+	HostFaultSkillPromoteNotSkill = "cli.host.fault.skill_promote_not_skill"
+	HostFaultSkillPromoteArchived = "cli.host.fault.skill_promote_archived"
+	HostFaultSkillPromoteEmpty    = "cli.host.fault.skill_promote_empty"
+	HostFaultSkillPromoteName     = "cli.host.fault.skill_promote_name"
+	HostFaultSkillPromoteInactive = "cli.host.fault.skill_promote_inactive"
 	HostSkillLibCreated           = "cli.host.skill_lib.created"
 	HostSkillLibEdited            = "cli.host.skill_lib.edited"
 	HostSkillLibReverted          = "cli.host.skill_lib.reverted"
@@ -55,6 +76,27 @@ func skillLibraryKeys() map[Key][]string {
 		CmdParamSkillFrom:             nil,
 		CmdParamSkillExpect:           nil,
 		CmdParamSkillTo:               nil,
+		CmdParamSkillAs:               nil,
+		HostSkillLibImported:          {ParamName, ParamVersion},
+		HostSkillLibPromoted:          {ParamName, ParamVersion, ParamKey},
+		HostSkillImportNone:           nil,
+		HostSkillImportRow:            {ParamName, ParamRoot, ParamState},
+		HostSkillImportShipped:        nil,
+		HostSkillImportAbsent:         nil,
+		HostSkillImportSame:           nil,
+		HostSkillImportOlder:          nil,
+		HostSkillImportDiverged:       nil,
+		HostSkillImportTaken:          nil,
+		HostSkillImportUnreadable:     {ParamReason},
+		HostFaultSkillImportNotFound:  {ParamName},
+		HostFaultSkillImportAmbiguous: {ParamName},
+		HostFaultSkillKeyMissing:      nil,
+		HostFaultSkillKeyUnknown:      {ParamKey},
+		HostFaultSkillPromoteNotSkill: {ParamKey},
+		HostFaultSkillPromoteArchived: {ParamKey},
+		HostFaultSkillPromoteEmpty:    {ParamKey},
+		HostFaultSkillPromoteName:     {ParamName},
+		HostFaultSkillPromoteInactive: {ParamKey},
 		HostSkillLibCreated:           {ParamName, ParamVersion},
 		HostSkillLibEdited:            {ParamName, ParamVersion},
 		HostSkillLibReverted:          {ParamName, ParamVersion, ParamFrom},

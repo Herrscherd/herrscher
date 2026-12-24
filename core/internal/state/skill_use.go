@@ -92,6 +92,24 @@ func (s *State) SkillActivationsFor(agentName, parent string) []SkillActivation 
 	return s.skillUse().active(s, agentName, parent, nil, 0, noSkillCut)
 }
 
+// SkillNamesInUse returns the names of the skills that any set holds, the agents' and the default one, so that a name a set cites is held by the library wherever it is not active.
+func (s *State) SkillNamesInUse() map[string]bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	names := make(map[string]bool, len(s.SkillDefaultUse))
+	for _, entries := range s.SkillAgentUse {
+		addSkillNames(names, entries)
+	}
+	addSkillNames(names, s.SkillDefaultUse)
+	return names
+}
+
+func addSkillNames(names map[string]bool, entries []SkillActivation) {
+	for _, entry := range entries {
+		names[entry.Name] = true
+	}
+}
+
 // SkillAgentUseHas reports whether the set of agent agentName holds a skill called name.
 func (s *State) SkillAgentUseHas(agentName, name string) bool {
 	s.mu.Lock()

@@ -12,6 +12,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestResolverRemoteMemoryDials(t *testing.T) {
@@ -31,7 +33,7 @@ func TestResolverRemoteMemoryDials(t *testing.T) {
 	}
 	gs := grpc.NewServer()
 	serveSkeleton(t, gs, func(r *transport.PluginRouter) error { return transport.RegisterMemorySkeleton(r, recordingMem{}) })
-	go func() { logCleanup(gs.Serve(lis)) }()
+	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 
 	nc, err := nats.Connect(srv.ClientURL())
@@ -49,7 +51,7 @@ func TestResolverRemoteMemoryDials(t *testing.T) {
 	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
-			logCleanup(transport.Announce(nc, ann, key))
+			obs.LogCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
@@ -59,7 +61,7 @@ func TestResolverRemoteMemoryDials(t *testing.T) {
 	}()
 	t.Cleanup(func() { close(stop) })
 
-	r := NewResolver(NewMessages(), categorySet(contracts.CategoryMemory), srv.ClientURL())
+	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryMemory), srv.ClientURL())
 	r.SetAnnounceKey(key)
 	mem, _, err := r.Memory(context.Background(),
 		[]contracts.Plugin{{
@@ -99,7 +101,7 @@ func TestResolverRemoteOrchestratorDials(t *testing.T) {
 	serveSkeleton(t, gs, func(r *transport.PluginRouter) error {
 		return transport.RegisterOrchestratorSkeleton(r, recordingOrch{})
 	})
-	go func() { logCleanup(gs.Serve(lis)) }()
+	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 
 	nc, err := nats.Connect(srv.ClientURL())
@@ -117,7 +119,7 @@ func TestResolverRemoteOrchestratorDials(t *testing.T) {
 	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
-			logCleanup(transport.Announce(nc, ann, key))
+			obs.LogCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
@@ -127,7 +129,7 @@ func TestResolverRemoteOrchestratorDials(t *testing.T) {
 	}()
 	t.Cleanup(func() { close(stop) })
 
-	r := NewResolver(NewMessages(), categorySet(contracts.CategoryOrchestrator), srv.ClientURL())
+	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryOrchestrator), srv.ClientURL())
 	r.SetAnnounceKey(key)
 	orch, _, err := r.Orchestrator(context.Background(),
 		[]contracts.Plugin{{
@@ -171,7 +173,7 @@ func TestResolverRemoteBackendStreamsTurn(t *testing.T) {
 	}
 	gs := grpc.NewServer()
 	transport.RegisterBackendSkeleton(gs, streamingBackend{})
-	go func() { logCleanup(gs.Serve(lis)) }()
+	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 
 	nc, err := nats.Connect(srv.ClientURL())
@@ -189,7 +191,7 @@ func TestResolverRemoteBackendStreamsTurn(t *testing.T) {
 	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
-			logCleanup(transport.Announce(nc, ann, key))
+			obs.LogCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
@@ -199,7 +201,7 @@ func TestResolverRemoteBackendStreamsTurn(t *testing.T) {
 	}()
 	t.Cleanup(func() { close(stop) })
 
-	r := NewResolver(NewMessages(), categorySet(contracts.CategoryBackend), srv.ClientURL())
+	r := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryBackend), srv.ClientURL())
 	r.SetAnnounceKey(key)
 	be, _, err := r.Backend(context.Background(),
 		[]contracts.Plugin{{

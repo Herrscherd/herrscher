@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -31,9 +32,8 @@ type handoffRecord struct {
 
 func fakeHandoff(rec *handoffRecord, clock func() time.Time, known ...string) handoffDeps {
 	return handoffDeps{
-		messages:    newHostMessages(),
-		cliMessages: clitext.NewMessages(),
-		lang:        fixedLanguage(i18n.English),
+		messages: clitext.NewMessages(),
+		lang:     fixedLanguage(i18n.English),
 		exists: func(name string) bool {
 			for _, k := range known {
 				if k == name {
@@ -247,7 +247,7 @@ func TestAgentCannotChooseUnderOrChannel(t *testing.T) {
 		for k, v := range extra {
 			args[k] = v
 		}
-		_, err := runHandoff(withSessionPrincipal(context.Background(), "alpha"), fakeHandoff(rec, fixedClock(), "alpha"), args)
+		_, err := runHandoff(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha")), fakeHandoff(rec, fixedClock(), "alpha"), args)
 		if !errors.Is(err, errHandoffAgentTargets) {
 			t.Fatalf("args %v: err = %v, want errHandoffAgentTargets", extra, err)
 		}
@@ -259,7 +259,7 @@ func TestAgentCannotChooseUnderOrChannel(t *testing.T) {
 
 func TestAgentHandoffIsAttachedUnderItsSource(t *testing.T) {
 	rec := &handoffRecord{}
-	_, err := runHandoff(withSessionPrincipal(context.Background(), "alpha"), fakeHandoff(rec, fixedClock(), "alpha"),
+	_, err := runHandoff(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha")), fakeHandoff(rec, fixedClock(), "alpha"),
 		map[string]string{paramTo: "beta", "model": "m1"})
 	if err != nil {
 		t.Fatal(err)
@@ -281,8 +281,8 @@ func TestAgentChildHandoffSharesTheQuotaOfItsTree(t *testing.T) {
 		return name
 	}
 	callers := []context.Context{
-		withSessionPrincipal(context.Background(), "alpha"),
-		withSessionPrincipal(context.Background(), "beta"),
+		authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha")),
+		authz.WithPrincipal(context.Background(), authz.SessionPrincipal("beta")),
 	}
 	for i := range handoffAgentPerHour {
 		if _, err := runHandoff(callers[i%2], deps, map[string]string{paramTo: "n" + string(rune('a'+i))}); err != nil {
@@ -310,7 +310,7 @@ func TestAgentRefusedBeforeTheBriefIsFreeButAFailedBriefCounts(t *testing.T) {
 	deps.brief = func(context.Context, string) (string, error) {
 		return "", errTestBrief
 	}
-	ctx := withSessionPrincipal(context.Background(), "alpha")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha"))
 	for i := range handoffAgentPerHour + 1 {
 		_, err := runHandoff(ctx, deps, map[string]string{paramUnder: "cat", paramTo: "refused" + string(rune('a'+i))})
 		if !errors.Is(err, errHandoffAgentTargets) {
@@ -349,11 +349,11 @@ func TestAgentConcurrentHandoffInTheSameTreeIsRefused(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := runHandoff(withSessionPrincipal(context.Background(), "alpha"), deps, map[string]string{paramTo: "first"})
+		_, err := runHandoff(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha")), deps, map[string]string{paramTo: "first"})
 		done <- err
 	}()
 	<-started
-	_, err := runHandoff(withSessionPrincipal(context.Background(), "beta"), deps, map[string]string{paramTo: "second"})
+	_, err := runHandoff(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("beta")), deps, map[string]string{paramTo: "second"})
 	close(finish)
 	if !errors.Is(err, errHandoffBusy) {
 		t.Fatalf("a child's concurrent handoff in the same tree: err = %v, want errHandoffBusy", err)
@@ -392,7 +392,7 @@ func TestAgentConcurrentHandoffFromSameSourceIsRefused(t *testing.T) {
 		<-finish
 		return "BRIEF", nil
 	}
-	ctx := withSessionPrincipal(context.Background(), "alpha")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha"))
 	done := make(chan error, 1)
 	go func() {
 		_, err := runHandoff(ctx, deps, map[string]string{paramTo: "first"})
@@ -517,7 +517,7 @@ func TestAgentAccountRefusalsDoNotSpendTheQuota(t *testing.T) {
 		}
 		return nil
 	}
-	ctx := withSessionPrincipal(context.Background(), "alpha")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha"))
 	for i := range handoffAgentPerHour {
 		_, err := runHandoff(ctx, deps, map[string]string{paramTo: "refused" + string(rune('a'+i))})
 		if !errors.Is(err, manager.ErrAccountRemote) {
@@ -544,7 +544,7 @@ func TestRefusedAccountNeverCallsTheBriefGenerator(t *testing.T) {
 		}
 		ctx := WithLocalOperator(context.Background())
 		if byAgent {
-			ctx = withSessionPrincipal(context.Background(), "alpha")
+			ctx = authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha"))
 		}
 		_, err := runHandoff(ctx, deps, map[string]string{paramName: "alpha", paramTo: "beta"})
 		if !errors.Is(err, manager.ErrAccountRemote) {
@@ -644,13 +644,13 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", ChannelID: "c1", Vendor: backendfixture.Kind, Connection: "banyan:work"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	create := contracts.Leaf(mustName(t, "create"), contracts.EffectWrite, func(_ context.Context, in contracts.Input) (contracts.Result, error) {
 		name := in.Get(paramName)
 		if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c2", Vendor: in.Get("vendor")}, nil); err != nil {
 			return contracts.Result{}, err
 		}
-		sessions.register(name, &sessionDriver{name: name, messages: newHostMessages(), cliMessages: clitext.NewMessages(), persists: newPersistWrites(), queue: newInputQueue(4)})
+		sessions.register(name, &sessionDriver{name: name, messages: clitext.NewMessages(), persists: newPersistWrites(), queue: newInputQueue(4)})
 		return cli.Data("created", nil)
 	})
 	brief := func(_ context.Context, source string) (string, error) { return "BRIEF of " + source, nil }
@@ -658,7 +658,7 @@ func TestProductionHandoffWiringKeepsTheSourceConnection(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), contracts.Family(mustName(t, nsSession), contracts.RoleOperator, create)); err != nil {
 		t.Fatal(err)
 	}
-	leaf := sessionHandoffCmd(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(contracts.Input) error { return nil })
+	leaf := sessionHandoffCmd(testSessionLeafNames(), fixedLanguage(i18n.English), reg, store, sessions, brief, func(contracts.Input) error { return nil })
 	cmd := sessionLeafFor(verbHandoff, leaf)
 	args := map[string]string{paramName: "alpha", paramTo: "beta", "vendor": backendfixture.Kind}
 	if _, err := plain(cmd.Run(WithLocalOperator(context.Background()), contracts.Input{Args: args})); err != nil {

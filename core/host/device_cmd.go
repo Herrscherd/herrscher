@@ -69,22 +69,22 @@ const (
 )
 
 type deviceFamily struct {
-	cliMessages *clitext.Messages
-	lang        languageSource
-	store       *state.State
-	gate        *devices.AuthorityGate
-	clock       func() time.Time
-	listening   func() (bool, error)
-	announce    pairingAnnouncer
+	messages  *clitext.Messages
+	lang      languageSource
+	store     *state.State
+	gate      *devices.AuthorityGate
+	clock     func() time.Time
+	listening func() (bool, error)
+	announce  pairingAnnouncer
 }
 
-func mountDeviceFamily(reg *cli.Registry, cliMessages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer) error {
-	family := deviceFamily{cliMessages: cliMessages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening, announce: announce}
+func mountDeviceFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, clock func() time.Time, listening func() (bool, error), announce pairingAnnouncer) error {
+	family := deviceFamily{messages: messages, lang: lang, store: store, gate: &devices.AuthorityGate{}, clock: clock, listening: listening, announce: announce}
 	node, err := family.node()
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func (v deviceFamily) node() (contracts.FamilyNode, error) {
@@ -141,7 +141,7 @@ func (v deviceFamily) pair(ctx context.Context, lang i18n.Language, input contra
 	if role := strings.TrimSpace(input.Get("role")); role != "" {
 		parsed, err := authz.ParseRole(role)
 		if err != nil {
-			return "", v.cliMessages.CausedFailure(lang, err, clitext.HostDeviceRoleUngrantable, nil)
+			return "", v.messages.CausedFailure(lang, err, clitext.HostDeviceRoleUngrantable, nil)
 		}
 		grantedRole = parsed
 	}
@@ -169,7 +169,7 @@ func (v deviceFamily) pair(ctx context.Context, lang i18n.Language, input contra
 	}
 	slog.Info("device pairing window opened", "name", name, "role", grantedRole.String(), "platform", string(platform))
 	pin := devices.PinOf(authority.AuthorityCertificate())
-	text := replyText(v.cliMessages, lang)
+	text := v.messages.For(lang)
 	out := text.Text(clitext.HostDevicePaired, clitext.Params{
 		clitext.ParamCode:        code.String(),
 		clitext.ParamRole:        grantedRole.String(),
@@ -223,7 +223,7 @@ func (v deviceFamily) preview(lang i18n.Language, code devices.PairingCode) (str
 	if err != nil {
 		return "", err
 	}
-	text := replyText(v.cliMessages, lang)
+	text := v.messages.For(lang)
 	name := preview.Name
 	if name == "" {
 		name = text.Text(clitext.HostDeviceUnnamed, nil)
@@ -256,7 +256,7 @@ func (v deviceFamily) sign(ctx context.Context, lang i18n.Language, code devices
 		name = enrolment.Device.ID.String()
 	}
 	slog.Info("device approved", "device", enrolment.Device.ID.String(), "role", role)
-	text := replyText(v.cliMessages, lang)
+	text := v.messages.For(lang)
 	out := text.Text(clitext.HostDeviceApproved, clitext.Params{
 		clitext.ParamID:          enrolment.Device.ID.String(),
 		clitext.ParamName:        name,
@@ -286,7 +286,7 @@ func (v deviceFamily) deny(lang i18n.Language, input contracts.Input) (string, e
 		return "", err
 	}
 	slog.Info("device pairing window closed without a grant", "name", closed.Name, "role", closed.Role.String(), "redeemed", closed.Pending != nil)
-	return replyText(v.cliMessages, lang).Text(clitext.HostDeviceDenied, nil), nil
+	return v.messages.For(lang).Text(clitext.HostDeviceDenied, nil), nil
 }
 
 func (v deviceFamily) list() (deviceListing, error) {
@@ -302,8 +302,8 @@ func (v deviceFamily) list() (deviceListing, error) {
 	return listing, nil
 }
 
-func (l deviceListing) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
-	return renderDeviceListing(cliMessages, lang, l), nil
+func (l deviceListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
+	return renderDeviceListing(messages, lang, l), nil
 }
 
 func listingOf(registry *devices.Registry, assignments map[string]authz.Holder, now time.Time) deviceListing {
@@ -388,8 +388,8 @@ func certStateKey(certState devices.CertState) clitext.Key {
 	return clitext.HostDeviceCertValid
 }
 
-func renderDeviceListing(cliMessages *clitext.Messages, lang i18n.Language, listing deviceListing) string {
-	text := replyText(cliMessages, lang)
+func renderDeviceListing(messages *clitext.Messages, lang i18n.Language, listing deviceListing) string {
+	text := messages.For(lang)
 	if len(listing.Devices) == 0 && listing.Pending == nil {
 		return text.Text(clitext.HostDeviceNone, nil)
 	}
@@ -439,7 +439,7 @@ func (v deviceFamily) revoke(lang i18n.Language, input contracts.Input) (string,
 		return "", err
 	}
 	slog.Info("device revoked", "device", deviceID.String(), "role", v.store.RoleNames()[deviceID.Principal().ID])
-	return replyText(v.cliMessages, lang).Text(clitext.HostDeviceRevoked, clitext.Params{clitext.ParamID: deviceID.String()}), nil
+	return v.messages.For(lang).Text(clitext.HostDeviceRevoked, clitext.Params{clitext.ParamID: deviceID.String()}), nil
 }
 
 func codeOperand(input contracts.Input) (devices.PairingCode, error) {

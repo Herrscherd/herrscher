@@ -7,6 +7,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestAwaitEntriesWakesWhenAnAnnouncementArrives(t *testing.T) {
@@ -20,7 +21,7 @@ func TestAwaitEntriesWakesWhenAnAnnouncementArrives(t *testing.T) {
 	}
 	done := make(chan outcome, 1)
 	go func() {
-		entries, err := awaitEntries(ctx, newHostMessages(), contracts.CategoryMemory, watch)
+		entries, err := awaitEntries(ctx, clitext.NewMessages(), contracts.CategoryMemory, watch)
 		done <- outcome{entries, err}
 	}()
 

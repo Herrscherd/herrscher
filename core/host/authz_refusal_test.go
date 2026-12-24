@@ -67,7 +67,7 @@ func TestAHostRefusalGivesItsReasonInFrenchForEachKind(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			err := &accessDeniedError{Refusal: tc.refusal}
-			french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err)
+			french := LocalizeError(clitext.NewMessages(), i18n.French, err)
 			if french.Error() != tc.want {
 				t.Fatalf("french = %q, want %q", french.Error(), tc.want)
 			}
@@ -97,7 +97,7 @@ func TestAConnectorRefusalIsFrench(t *testing.T) {
 		"repository refused":      {connectors.ErrRepositoryRefused, "aucune connexion de ce connecteur ne vous donne ce dépôt à ce niveau d'accès"},
 		"repository malformed":    {connectors.ErrRepositoryMalformed, "le dépôt n'a pas la forme propriétaire/nom"},
 		"no worktree":             {connectors.ErrNoWorktree, "la session n'a pas de worktree où placer le fichier"},
-		"local path outside":      {connectors.ErrLocalPathOutside, "une session nomme un fichier de son worktree, l'opérateur un chemin absolu"},
+		"local path outside":      {connectors.ErrLocalPathOutside, "le chemin sort du worktree de la session, ou l'opérateur a donné un chemin qui n'est pas absolu"},
 		"no directory":            {connectors.ErrNoDirectory, "seul le daemon, qui connaît ses sessions, purge le journal des sessions disparues"},
 		"not regular file":        {connectors.ErrNotRegularFile, "la source n'est pas un fichier ordinaire"},
 		"path required":           {connectors.ErrPathRequired, "nommez un chemin dans l'instance"},
@@ -105,7 +105,7 @@ func TestAConnectorRefusalIsFrench(t *testing.T) {
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
-			french := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, test.refusal)
+			french := LocalizeError(clitext.NewMessages(), i18n.French, test.refusal)
 			if !strings.Contains(french.Error(), test.want) || strings.Contains(french.Error(), test.refusal.Error()) {
 				t.Fatalf("french = %q, want %q and not the English sentence", french, test.want)
 			}

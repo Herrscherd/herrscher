@@ -71,7 +71,7 @@ func TestAnUnlinkedDeviceIsRefusedOnceRolesExist(t *testing.T) {
 	if _, err := st.SetRole("device:laptop", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withIdentityPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
+	ctx := authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
 	_, err := h.authorize(ctx, []string{"session", "send", "revue"})
 	if !errors.Is(err, errIdentityUnlinked) {
 		t.Fatalf("an unlinked operator device gave %v on sam's session, want errIdentityUnlinked", err)
@@ -91,7 +91,7 @@ func TestADeviceLinkedToAlexCannotActForSam(t *testing.T) {
 	if _, err := st.SetRole("device:laptop", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withIdentityPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
+	ctx := authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
 	if _, err := h.authorize(ctx, []string{"session", "send", "revue"}); err == nil {
 		t.Fatal("a device linked to alex acted for sam")
 	}
@@ -137,7 +137,7 @@ func TestWithNoRoleTheLocalOwnerRunsThePersonVerbs(t *testing.T) {
 
 func TestASessionMayNotAddAPersonThroughTheHub(t *testing.T) {
 	h, _ := linkedHub(t, []state.Session{{Name: "revue"}})
-	ctx := withSessionPrincipal(context.Background(), "revue")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
 	if _, err := h.authorize(ctx, []string{"person", "add", "sam"}); err == nil {
 		t.Fatal("a session added a person")
 	}
@@ -149,7 +149,7 @@ func TestThePersonVerbsAddLinkAndList(t *testing.T) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err = mountPersonFamily(reg, personFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: st}); err != nil {
+	if err = mountPersonFamily(reg, personFamily{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: st}); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
@@ -314,7 +314,7 @@ func TestADeviceLinkedToAlexCannotAnswerAnApprovalAddressedToSam(t *testing.T) {
 	if _, err := h.st.SetRole("device:laptop", "operator", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withIdentityPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
+	ctx := authz.WithPrincipal(context.Background(), authz.DevicePrincipal("laptop"))
 	_, err := h.authorize(ctx, []string{"approve", "allow", "abc"})
 	if addressed, found := errors.AsType[*approvalPersonError](err); !found || addressed.person != "sam" {
 		t.Fatalf("a device linked to alex answered an approval addressed to sam: %v", err)

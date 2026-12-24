@@ -92,8 +92,8 @@ func routesNode(announced servedRoutes) (contracts.LeafNode, error) {
 	}).Role(contracts.RoleViewer), nil
 }
 
-func (r servedRoutes) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
-	text := replyText(cliMessages, lang)
+func (r servedRoutes) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
+	text := messages.For(lang)
 	if len(r.Routes) == 0 {
 		return text.Text(clitext.HostRouteNone, nil), nil
 	}

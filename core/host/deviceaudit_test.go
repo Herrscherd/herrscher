@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -132,7 +133,7 @@ func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry,
 	fixture.hub.now = now
 	fixture.hub.approvals = newApprovalTableWithNoMountedLeaf(io.Discard)
 	ctx, cancel := context.WithCancel(t.Context())
-	listener, err := openDeviceListener(ctx, newHostMessages(), "127.0.0.1:0", fixture.st, time.Now)
+	listener, err := openDeviceListener(ctx, clitext.NewMessages(), "127.0.0.1:0", fixture.st, time.Now)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -150,12 +151,12 @@ func auditedTailnetRig(t *testing.T, client tailscale.Client, spans commandExpor
 	fixture := newDeviceFixtureAt(t, time.Now)
 	fixture.hub.deviceSpans = spans
 	ctx, cancel := context.WithCancel(t.Context())
-	server, err := loadDeviceServer(ctx, newHostMessages(), fixture.st, time.Now, tailnetTestAddresses().hosts())
+	server, err := loadDeviceServer(ctx, clitext.NewMessages(), fixture.st, time.Now, tailnetTestAddresses().hosts())
 	if err != nil {
 		cancel()
 		t.Fatal(err)
 	}
-	route, err := listenTailnet(ctx, newHostMessages(), server, tailnetTestAddresses(), 0, client)
+	route, err := listenTailnet(ctx, clitext.NewMessages(), server, tailnetTestAddresses(), 0, client)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -359,7 +360,7 @@ func rawDeviceCommand(t *testing.T, creds DeviceCredentials, addr string, payloa
 	if err != nil {
 		t.Fatalf("DialDevice: %v", err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	return writeRawCommand(t, conn, payload)
 }
 
@@ -425,7 +426,7 @@ func TestAHangUpMidCommandIsAuditedAsErrored(t *testing.T) {
 	if _, err := conn.Write([]byte(`{"argv":["slow","wait"]}` + "\n")); err != nil {
 		t.Fatal(err)
 	}
-	closeRead(conn)
+	obs.CloseRead(conn)
 	waitForDevice(t, func() bool { return len(spans.all()) == 1 })
 	if got := <-outcome; !errors.Is(got, context.Canceled) {
 		t.Fatalf("the command ended with %v, want its context cancelled by the hang-up", got)
@@ -441,7 +442,7 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
-	if err := mountApproveFamily(rig.reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, rig.hub.approvals, nil, nil); err != nil {
+	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, rig.hub.approvals, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	operator, _ := rig.pairAndApprove("operator")

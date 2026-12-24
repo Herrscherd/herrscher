@@ -122,7 +122,8 @@ func TestAnUnknownAndAForbiddenRepositoryGiveTheSameRefusal(t *testing.T) {
 
 func TestAnotherConnectionCoveringTheRepositoryAdmitsTheLevelItGives(t *testing.T) {
 	caller := Caller{Session: "s1", Incarnation: "inc_s1", Agent: "karamon"}
-	_, service := fakeService(t,
+	_, service := fakeService(
+		t,
 		repoConnection("reader", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessRead}),
 		repoConnection("writer", []string{"herrscherd/herrscher"}, map[string]Access{"karamon": AccessWrite}),
 	)

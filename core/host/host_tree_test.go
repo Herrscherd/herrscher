@@ -63,11 +63,11 @@ func hostSessionsHub(t *testing.T) *hub {
 
 func TestASessionListsTheHostsAndPutsEveryOtherHostLeafToTheOperator(t *testing.T) {
 	h := hostSessionsHub(t)
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), hostListArgs()); err != nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), hostListArgs()); err != nil {
 		t.Fatalf("a session was refused host list: %v", err)
 	}
 	for _, args := range hostOperatorLeaves() {
-		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {
+		if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, args); !typed || kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)
 		}
 		request := authz.RequestOf(h.reg.Index().Verb(args[:2]))
@@ -81,7 +81,7 @@ func TestASessionListsTheHostsAndPutsEveryOtherHostLeafToTheOperator(t *testing.
 func TestAStewardRunsEveryHostLeafAndOnlyItsChangesAreAnnounced(t *testing.T) {
 	h := hostSessionsHub(t)
 	for _, args := range append(hostOperatorLeaves(), hostListArgs()) {
-		admitted, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), args)
+		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
@@ -95,11 +95,11 @@ func hostRmErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessio
 	t.Helper()
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	family := hostFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguageSource(operator), warn: io.Discard, store: st}
+	family := hostFamily{messages: clitext.NewMessages(), lang: fixedLanguageSource(operator), warn: io.Discard, store: st}
 	if err := mountHostFamily(reg, family); err != nil {
 		t.Fatalf("mountHostFamily: %v", err)
 	}
-	localizeCommandErrors(newHostMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(operator))
+	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(operator))
 	_, err := reg.Dispatch(context.Background(), []string{nsHost, "rm", "--name", "build1"})
 	if err == nil {
 		t.Fatal("host rm of an unknown host succeeded")

@@ -43,7 +43,7 @@ func TestARefusedConnectorIsLeftOutAndTheDaemonStillStarts(t *testing.T) {
 	st := state.NewState(dir + "/state.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: dir + "/state.json", DefaultCmd: "banyan", Connectors: []*contracts.Connector{shadowing, ledger, transcripts, agents, participants, good}}
-	reg, deps, err := buildTestRegistry(ctx, options, st, sup, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	reg, deps, err := buildTestRegistry(ctx, options, st, sup, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatalf("buildRegistry = %v, want the daemon to start without the refused connectors", err)
 	}
@@ -64,7 +64,7 @@ func TestAConnectorWhoseVerbIsTakenIsDroppedWhole(t *testing.T) {
 	if err := reg.Mount(contracts.Native(), taken); err != nil {
 		t.Fatal(err)
 	}
-	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), connectorstest.New(t, "beta").Connector()})
+	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{connectorstest.New(t, "alpha").Connector(), connectorstest.New(t, "beta").Connector()})
 	hosted.register(reg)
 	if want := []string{"beta"}; !slices.Equal(hosted.familyNames(), want) {
 		t.Fatalf("families = %v, want the clashing connector dropped and %v kept", hosted.familyNames(), want)

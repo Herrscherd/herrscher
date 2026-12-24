@@ -45,12 +45,12 @@ func accessQuestionListed(ctx context.Context, store *state.State, question *acc
 }
 
 func mayAnswer(ctx context.Context) bool {
-	return principalOf(ctx).Session == ""
+	return authz.PrincipalFrom(ctx).Session == ""
 }
 
 func approvalAnswerable(ctx context.Context, store *state.State, tree approval.Tree, request approval.Request) bool {
 	holder := callerHolder(ctx)
-	return approvalAllowRoleOK(holder) && approvalAnswerRoleOK(holder, request, tree) && approvalAnswerPersonOK(holder, personOf(store, principalOf(ctx)), request)
+	return approvalAllowRoleOK(holder) && approvalAnswerRoleOK(holder, request, tree) && approvalAnswerPersonOK(holder, personOf(store, authz.PrincipalFrom(ctx)), request)
 }
 
 func approvalAllowRoleOK(holder authz.Holder) bool {
@@ -77,39 +77,39 @@ func approvalListing(pending []PendingApproval) approvalList {
 
 type approvalList []PendingApproval
 
-func (pending approvalList) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+func (pending approvalList) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(pending) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostApproveNone, nil), nil
+		return messages.For(lang).Text(clitext.HostApproveNone, nil), nil
 	}
 	var body strings.Builder
 	for _, p := range pending {
-		fmt.Fprintln(&body, textOrError(cliMessages.Text(lang, clitext.HostApproveRow, approvalRowParams(cliMessages, lang, p))))
+		fmt.Fprintln(&body, textOrError(messages.Text(lang, clitext.HostApproveRow, approvalRowParams(messages, lang, p))))
 	}
 	return strings.TrimRight(body.String(), "\n"), nil
 }
 
-func approvalRowParams(cliMessages *clitext.Messages, lang i18n.Language, pending PendingApproval) clitext.Params {
+func approvalRowParams(messages *clitext.Messages, lang i18n.Language, pending PendingApproval) clitext.Params {
 	return clitext.Params{
 		clitext.ParamID:      pending.ID,
 		clitext.ParamSession: pending.Session,
 		clitext.ParamTool:    pending.Tool,
 		clitext.ParamSubject: pending.Subject,
 		clitext.ParamAge:     pending.Age.String(),
-		clitext.ParamDue:     dueText(cliMessages, lang, pending.Deadline),
-		clitext.ParamRisk:    riskText(cliMessages, lang, pending.Risk),
+		clitext.ParamDue:     dueText(messages, lang, pending.Deadline),
+		clitext.ParamRisk:    riskText(messages, lang, pending.Risk),
 	}
 }
 
-func dueText(cliMessages *clitext.Messages, lang i18n.Language, deadline time.Time) string {
-	return textOrError(cliMessages.Text(lang, clitext.HostApproveDue, clitext.Params{clitext.ParamDeadline: approvalDeadlineText(deadline)}))
+func dueText(messages *clitext.Messages, lang i18n.Language, deadline time.Time) string {
+	return textOrError(messages.Text(lang, clitext.HostApproveDue, clitext.Params{clitext.ParamDeadline: approvalDeadlineText(deadline)}))
 }
 
-func riskText(cliMessages *clitext.Messages, lang i18n.Language, risk *approval.Risk) string {
+func riskText(messages *clitext.Messages, lang i18n.Language, risk *approval.Risk) string {
 	var level clitext.Key = clitext.HostUnknown
 	if risk != nil {
 		level = riskLevelKey(*risk)
 	}
-	return textOrError(cliMessages.Text(lang, clitext.HostApproveRisk, clitext.Params{clitext.ParamLevel: textOrError(cliMessages.Text(lang, level, nil))}))
+	return textOrError(messages.Text(lang, clitext.HostApproveRisk, clitext.Params{clitext.ParamLevel: textOrError(messages.Text(lang, level, nil))}))
 }
 
 func riskLevelKey(risk approval.Risk) clitext.Key {
@@ -124,7 +124,7 @@ func riskLevelKey(risk approval.Risk) clitext.Key {
 	return clitext.HostUnknown
 }
 
-func approveAllowRun(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
+func approveAllowRun(messages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
 	return func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		approvalID, scope, err := allowOperands(in)
 		if err != nil {
@@ -134,16 +134,16 @@ func approveAllowRun(cliMessages *clitext.Messages, lang languageSource, approva
 			if err := answerAccessFromApprove(ctx, store, sessions, approvalID, scope); err != nil {
 				return contracts.Result{}, err
 			}
-			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
+			return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
 		}
 		if !settleApproval(approvals, approvalID, approvalAnswer{scope: scope}) {
 			return contracts.Result{}, requestNotWaitingRefusal(approvals.messages, approvalID)
 		}
-		return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
+		return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveAllowed, clitext.Params{clitext.ParamID: approvalID})), nil
 	}
 }
 
-func approveDenyRun(cliMessages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
+func approveDenyRun(messages *clitext.Messages, lang languageSource, approvals *approvalTable, store *state.State, sessions *sessionTable) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		approvalID := firstOf(input.Get("id"), input.Rest)
 		if approvalID == "" {
@@ -153,13 +153,13 @@ func approveDenyRun(cliMessages *clitext.Messages, lang languageSource, approval
 			if err := answerAccessQuestion(ctx, store, sessions, approvalID, accessDeny); err != nil {
 				return contracts.Result{}, err
 			}
-			return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
+			return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
 		}
 		answer := approvalAnswer{scope: scopeDeny, reason: strings.TrimSpace(input.Get(paramReason))}
 		if !settleApproval(approvals, approvalID, answer) {
 			return contracts.Result{}, requestNotWaitingRefusal(approvals.messages, approvalID)
 		}
-		return contracts.DataResult(replyText(cliMessages, lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
+		return contracts.DataResult(messages.For(lang()).Text(clitext.HostApproveDenied, clitext.Params{clitext.ParamID: approvalID})), nil
 	}
 }
 

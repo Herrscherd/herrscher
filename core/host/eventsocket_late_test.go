@@ -4,13 +4,15 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestALateCursorForARemovedSubscriberIsIgnored(t *testing.T) {
 	server, client := net.Pipe()
 	t.Cleanup(func() {
-		logCleanup(server.Close())
-		logCleanup(client.Close())
+		obs.LogCleanup(server.Close())
+		obs.LogCleanup(client.Close())
 	})
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}
 	es := newEventSocket()
@@ -24,18 +26,18 @@ func TestALateCursorForARemovedSubscriberIsIgnored(t *testing.T) {
 
 func TestALateCursorReadAfterRemovalDoesNotPanic(t *testing.T) {
 	server, client := net.Pipe()
-	t.Cleanup(func() { logCleanup(server.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(server.Close()) })
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}
 	es := newEventSocket()
 	es.subs[sub] = struct{}{}
 	hungUp := make(chan struct{})
 	go es.watchInbound(sub, es.journal.current(), true, func() { close(hungUp) })
 	es.remove(sub)
-	logCleanup(client.SetWriteDeadline(time.Now().Add(5 * time.Second)))
+	obs.LogCleanup(client.SetWriteDeadline(time.Now().Add(5 * time.Second)))
 	if _, err := client.Write([]byte("{\"session\":\"lead\"}\n")); err != nil {
 		t.Fatal(err)
 	}
-	logCleanup(client.Close())
+	obs.LogCleanup(client.Close())
 	select {
 	case <-hungUp:
 	case <-time.After(5 * time.Second):

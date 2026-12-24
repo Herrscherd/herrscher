@@ -56,13 +56,13 @@ func sectionList(available setupModules) string {
 // rebuilds. An optional section name opens that screen directly; an existing
 // settings file opens the dashboard. With --yes or a stack parameter it composes the
 // stack without prompting, which is the path for scripts.
-func SetupRun(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, input contracts.Input) int {
+func SetupRun(ctx context.Context, messages *clitext.Messages, input contracts.Input) int {
 	out, errOut := errwriter.New(os.Stdout), errwriter.New(os.Stderr)
 	terminal := isTerminal(os.Stdin) && isTerminal(os.Stdout)
-	return errwriter.Finish(setupHost(ctx, messages, hostMessages, availableModules(), out, errOut, terminal, input), out, errOut)
+	return errwriter.Finish(setupHost(ctx, messages, availableModules(), out, errOut, terminal, input), out, errOut)
 }
 
-func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *host.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, input contracts.Input) int {
+func setupHost(ctx context.Context, messages *clitext.Messages, available setupModules, out, errOut *errwriter.Writer, terminal bool, input contracts.Input) int {
 	if input.Bool(host.ListParam) {
 		writeCatalog(messages, out, available)
 		return 0
@@ -91,7 +91,7 @@ func setupHost(ctx context.Context, messages *clitext.Messages, hostMessages *ho
 		errOut.Println(failure(messages, errNeedsTerminal, clitext.SetupNeedsTerminal, nil))
 		return 1
 	}
-	deps := liveDeps(messages, hostMessages, available, hostDir)
+	deps := liveDeps(messages, available, hostDir)
 	return runSetup(ctx, messages, errOut, deps, screen)
 }
 
@@ -147,12 +147,12 @@ func setupEntry(messages *clitext.Messages, available setupModules, rest []strin
 	return screenWelcome, failure(messages, errUnknownSection, clitext.SetupUsage, clitext.Params{clitext.ParamName: sectionList(available)})
 }
 
-func liveDeps(messages *clitext.Messages, hostMessages *host.Messages, available setupModules, hostDir string) setupDeps {
-	models := host.DefaultModelDiscovery(hostMessages)
+func liveDeps(messages *clitext.Messages, available setupModules, hostDir string) setupDeps {
+	models := host.DefaultModelDiscovery(messages)
 	deps := setupDeps{
 		modules:     available,
 		prober:      liveProber(),
-		forge:       liveForgeLink(),
+		forge:       liveForgeLink(messages),
 		login:       execLogin,
 		catalog:     liveCatalog(models),
 		relist:      liveRelist(models),

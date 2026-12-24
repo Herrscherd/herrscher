@@ -11,7 +11,10 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -154,9 +157,9 @@ func storeSaysUpSince(host *state.Host, since time.Time) bool {
 	return host.Reachable != nil && *host.Reachable && host.ReachableAt != nil && host.ReachableAt.After(since)
 }
 
-func hostReachability(messages *hostMessages, lang languageSource, warn io.Writer, layout RuntimeLayout) hostReach {
+func hostReachability(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion) hostReach {
 	return func(ctx context.Context, host state.Host) bool {
-		run, err := runnerFor(messages, lang, warn, layout, host)
+		run, err := runnerFor(messages, lang, warn, layout, sshVersion, host)
 		if err != nil {
 			return false
 		}
@@ -225,13 +228,13 @@ func (s *usageSource) readLimits(ctx context.Context) []usage.AccountLimits {
 }
 
 type skillWatch struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	notices  *sessionNotices
 	seen     map[string]struct{}
 	primed   bool
 }
 
-func newSkillWatch(messages *hostMessages, notices *sessionNotices) *skillWatch {
+func newSkillWatch(messages *clitext.Messages, notices *sessionNotices) *skillWatch {
 	return &skillWatch{messages: messages, notices: notices, seen: make(map[string]struct{})}
 }
 
@@ -241,7 +244,7 @@ func (w *skillWatch) run(ctx context.Context) {
 		slog.Warn("skill watch not started, no memory plugin", "err", err)
 		return
 	}
-	defer func() { logCleanup(mem.Close()) }()
+	defer func() { obs.LogCleanup(mem.Close()) }()
 	w.watch(ctx, mem)
 }
 

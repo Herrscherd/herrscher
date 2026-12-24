@@ -8,6 +8,9 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type delayedDrainer struct{ hold time.Duration }
@@ -80,7 +83,7 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 	}()
 	started := time.Now()
 	stopped := runInBackground(func() {
-		logCleanup(awaitHubStop(ctx, h, delayedDrainer{hold: drainHold}, liveStopped, released, discardLogger()))
+		obs.LogCleanup(awaitHubStop(ctx, h, delayedDrainer{hold: drainHold}, liveStopped, released, discardLogger()))
 	})
 	cancel()
 	select {
@@ -102,7 +105,7 @@ func startStuckCommand(ctx context.Context, t *testing.T, h *hub) <-chan struct{
 		return "late", nil
 	})
 	sockPath := testSocketPath(t, "cmd.sock")
-	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), sockPath)
+	listener, err := openSocket(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), sockPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +114,7 @@ func startStuckCommand(ctx context.Context, t *testing.T, h *hub) <-chan struct{
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	if _, err = client.Write([]byte(`{"argv":["stuck"]}` + "\n")); err != nil {
 		t.Fatalf("write: %v", err)
 	}

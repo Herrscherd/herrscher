@@ -7,8 +7,6 @@ import (
 	"testing"
 
 	"filippo.io/age"
-
-	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func TestVaultExportWithoutDaemonAnswersLikeVaultList(t *testing.T) {
@@ -43,7 +41,7 @@ func TestVaultExportWithoutDaemonAnswersLikeVaultList(t *testing.T) {
 func runVaultCaptured(t *testing.T, args ...string) (string, string, error) {
 	t.Helper()
 	collect := swapStdio(t, "")
-	err := runVault(t.Context(), testRuntime(t), testMessages(), host.NewMessages(), args)
+	err := runVault(t.Context(), testRuntime(t), testMessages(), args)
 	stdout, stderr := collect()
 	return stdout, stderr, err
 }

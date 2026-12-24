@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -50,8 +51,8 @@ func TestConnectorLeavesAdmitTheirHoldersThroughTheHub(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "s1"}, {Name: "s2"}}, map[string]string{"chat:1": "viewer", "session:s2": "steward"})
 	h := authzHubOver(t, st, reg)
 	viewer := func() context.Context { return contracts.WithPrincipal(context.Background(), "chat:1") }
-	session := func() context.Context { return withSessionPrincipal(context.Background(), "s1") }
-	steward := func() context.Context { return withSessionPrincipal(context.Background(), "s2") }
+	session := func() context.Context { return authz.WithPrincipal(context.Background(), authz.SessionPrincipal("s1")) }
+	steward := func() context.Context { return authz.WithPrincipal(context.Background(), authz.SessionPrincipal("s2")) }
 	cases := []struct {
 		name     string
 		who      func() context.Context
@@ -115,7 +116,7 @@ func TestAnOperationNamedAsAHostVerbIsRefused(t *testing.T) {
 			return contracts.OperationOutput{}, nil
 		}),
 	)
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, clash)
+	verbs := newConnectorVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, clash)
 	node, err := verbs.node()
 	if err == nil {
 		err = cli.NewRegistry(clitext.NewMessages()).Mount(contracts.Native(), node)

@@ -10,7 +10,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
@@ -60,13 +64,13 @@ func (a tailnetAddresses) hosts() []string {
 	return hosts
 }
 
-func listenTailnet(ctx context.Context, messages *hostMessages, server deviceServer, addresses tailnetAddresses, port int, client tailscale.Client) (*deviceListener, error) {
+func listenTailnet(ctx context.Context, messages *clitext.Messages, server deviceServer, addresses tailnetAddresses, port int, client tailscale.Client) (*deviceListener, error) {
 	listeners := make([]net.Listener, 0, len(addresses.IPs))
 	for _, ip := range addresses.IPs {
 		listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", net.JoinHostPort(ip.String(), strconv.Itoa(port)))
 		if err != nil {
 			closeListeners(listeners)
-			return nil, wrapHost(messages, err, msgServeDeviceTailscale, nil)
+			return nil, messages.CausedFailure(i18n.English, err, clitext.ServeDeviceTailscale, nil)
 		}
 		listeners = append(listeners, listener)
 	}
@@ -113,7 +117,7 @@ func (r *tailnetRoute) verifyPeer(ctx context.Context, remote net.Addr, node *de
 
 func closeListeners(listeners []net.Listener) {
 	for _, listener := range listeners {
-		logCleanup(listener.Close())
+		obs.LogCleanup(listener.Close())
 	}
 }
 
@@ -141,7 +145,7 @@ func (m *mergedListener) accept(listener net.Listener) {
 		select {
 		case m.accepted <- conn:
 		case <-m.done:
-			logCleanup(conn.Close())
+			obs.LogCleanup(conn.Close())
 			return
 		}
 	}

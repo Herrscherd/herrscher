@@ -228,10 +228,10 @@ func testKeeper(t *testing.T) *mcpregistry.Keeper {
 	return mcpregistry.NewKeeper(vault.DefaultDir())
 }
 
-func mcpWeightOut(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper, req mcpWeightRequest, asJSON bool) (string, error) {
-	res, err := mcpWeightReport(ctx, cliMessages, lang, agents, measurer, store, keeper, req)
+func mcpWeightOut(ctx context.Context, messages *clitext.Messages, lang i18n.Language, agents agentLookup, measurer *mcpweight.Measurer, store *state.State, keeper *mcpregistry.Keeper, req mcpWeightRequest, asJSON bool) (string, error) {
+	res, err := mcpWeightReport(ctx, messages, lang, agents, measurer, store, keeper, req)
 	if err != nil {
 		return "", err
 	}
-	return cli.Render(cliMessages, res, nil, asJSON, lang)
+	return cli.Render(messages, res, nil, asJSON, lang)
 }

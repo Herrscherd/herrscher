@@ -56,7 +56,7 @@ func TestConnectionLogNotesTheLinesTooLongToReadEndToEnd(t *testing.T) {
 			relay := &relayHub{}
 			relay.attach(nil, journal)
 
-			text, err := connectionLogRendered(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), tt.lang, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: skippedTestConnection}))
+			text, err := connectionLogRendered(WithLocalOperator(t.Context()), clitext.NewMessages(), tt.lang, relay, connectionTestState(t), connectionInput(map[string]string{connRefParam: skippedTestConnection}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,7 +82,7 @@ func TestGroupedConnectionLogJSONCountsTheLinesTooLongToRead(t *testing.T) {
 	relay.attach(nil, journal)
 	input := contracts.Input{JSON: true, Args: map[string]string{connRefParam: skippedTestConnection, connGroupParam: "true"}}
 
-	text, err := connectionLogRendered(WithLocalOperator(t.Context()), newHostMessages(), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input)
+	text, err := connectionLogRendered(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, relay, connectionTestState(t), input)
 	if err != nil {
 		t.Fatal(err)
 	}

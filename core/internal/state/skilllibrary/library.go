@@ -98,8 +98,8 @@ type outcome struct {
 	notices []skills.Finding
 }
 
-// Create adds a skill whose first version is content, and fails with ErrSkillExists when the name is taken.
-func (l *Library) Create(ctx context.Context, spec Spec, author Author, content fs.FS, note string) (Skill, []skills.Finding, error) {
+// Create adds a skill whose first version is content, and fails with ErrSkillExists when the name is taken. The permit sees the skill as it is about to be recorded, under the library lock.
+func (l *Library) Create(ctx context.Context, spec Spec, author Author, content fs.FS, note string, permit Permit) (Skill, []skills.Finding, error) {
 	if err := spec.check(); err != nil {
 		return Skill{}, nil, err
 	}
@@ -107,20 +107,25 @@ func (l *Library) Create(ctx context.Context, spec Spec, author Author, content 
 		return Skill{}, nil, err
 	}
 	var out outcome
-	if err := l.mutate(ctx, l.createChange(ctx, spec, author, content, note, &out)); err != nil {
+	if err := l.mutate(ctx, l.createChange(ctx, spec, author, content, note, permit, &out)); err != nil {
 		return Skill{}, nil, err
 	}
 	return out.skill, out.notices, nil
 }
 
-func (l *Library) createChange(ctx context.Context, spec Spec, author Author, content fs.FS, note string, out *outcome) func(root *os.Root) error {
+func (l *Library) createChange(ctx context.Context, spec Spec, author Author, content fs.FS, note string, permit Permit, out *outcome) func(root *os.Root) error {
 	return func(root *os.Root) error {
 		_, loadErr := loadRecord(root, spec.Name)
 		switch {
 		case loadErr == nil:
 			return fmt.Errorf("%s: %w", spec.Name, ErrSkillExists)
+		case errors.As(loadErr, new(*CorruptError)):
+			return fmt.Errorf("%s: %w: %w", spec.Name, ErrSkillExists, loadErr)
 		case !errors.Is(loadErr, ErrUnknownSkill):
 			return loadErr
+		}
+		if refusal := permit.allow(Skill{name: spec.Name, owner: spec.Owner, source: spec.Source}); refusal != nil {
+			return refusal
 		}
 		ins, err := writeVersion(ctx, root, spec.Name, 1, content, acceptAny)
 		if err != nil {
@@ -141,19 +146,19 @@ func (l *Library) createChange(ctx context.Context, spec Spec, author Author, co
 	}
 }
 
-// AddVersion appends content as the next version of the skill, and refuses a skill that is not at version expected.
-func (l *Library) AddVersion(ctx context.Context, name string, expected int, author Author, content fs.FS, note string, permit Permit) (Version, []skills.Finding, error) {
+// AddVersion appends content as the next version of the skill, refuses a skill that is not at version expected, and returns the skill as written.
+func (l *Library) AddVersion(ctx context.Context, name string, expected int, author Author, content fs.FS, note string, permit Permit) (Skill, []skills.Finding, error) {
 	if err := checkName(name); err != nil {
-		return Version{}, nil, err
+		return Skill{}, nil, err
 	}
 	if err := author.check(); err != nil {
-		return Version{}, nil, err
+		return Skill{}, nil, err
 	}
 	var out outcome
 	if err := l.mutate(ctx, l.addChange(ctx, name, expected, author, content, note, permit, &out)); err != nil {
-		return Version{}, nil, err
+		return Skill{}, nil, err
 	}
-	return out.version, out.notices, nil
+	return out.skill, out.notices, nil
 }
 
 func (l *Library) addChange(ctx context.Context, name string, expected int, author Author, content fs.FS, note string, permit Permit, out *outcome) func(root *os.Root) error {
@@ -185,23 +190,24 @@ func (l *Library) addChange(ctx context.Context, name string, expected int, auth
 		out.version = l.newVersion(number, author, ins.digest, note, 0)
 		out.notices = ins.notices
 		rec.Versions = append(rec.Versions, out.version)
+		out.skill = rec.skill()
 		return writeRecord(root, rec)
 	}
 }
 
-// Revert makes a new current version holding the content of version number version.
-func (l *Library) Revert(ctx context.Context, name string, version, expected int, author Author, note string, permit Permit) (Version, []skills.Finding, error) {
+// Revert makes a new current version holding the content of version number version, and returns the skill as written.
+func (l *Library) Revert(ctx context.Context, name string, version, expected int, author Author, note string, permit Permit) (Skill, []skills.Finding, error) {
 	if err := checkName(name); err != nil {
-		return Version{}, nil, err
+		return Skill{}, nil, err
 	}
 	if err := author.check(); err != nil {
-		return Version{}, nil, err
+		return Skill{}, nil, err
 	}
 	var out outcome
 	if err := l.mutate(ctx, l.revertChange(ctx, name, version, expected, author, note, permit, &out)); err != nil {
-		return Version{}, nil, err
+		return Skill{}, nil, err
 	}
-	return out.version, out.notices, nil
+	return out.skill, out.notices, nil
 }
 
 func (l *Library) revertChange(ctx context.Context, name string, version, expected int, author Author, note string, permit Permit, out *outcome) func(root *os.Root) error {
@@ -225,6 +231,7 @@ func (l *Library) revertChange(ctx context.Context, name string, version, expect
 		out.version = l.newVersion(number, author, ins.digest, note, version)
 		out.notices = ins.notices
 		rec.Versions = append(rec.Versions, out.version)
+		out.skill = rec.skill()
 		return writeRecord(root, rec)
 	}
 }

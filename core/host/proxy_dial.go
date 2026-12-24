@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 )
 
@@ -105,7 +106,7 @@ func tailWithin(text string, limit int) string {
 // then stops it. A stopped process is how a channel ends when the daemon keeps it open,
 // so that kill is not reported as an error.
 func (c *ProxyConn) Close() error {
-	logCleanup(c.stdin.Close())
+	obs.LogCleanup(c.stdin.Close())
 	exited := make(chan error, 1)
 	go func() {
 		exited <- c.cmd.Wait()

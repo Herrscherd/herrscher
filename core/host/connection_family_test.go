@@ -71,11 +71,13 @@ func humanContext(principal string) func() context.Context {
 }
 
 func sessionContext(session string) func() context.Context {
-	return func() context.Context { return withSessionPrincipal(context.Background(), session) }
+	return func() context.Context {
+		return authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
+	}
 }
 
-func addConnectionFamilyForTest(reg *cli.Registry, messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) error {
-	return mountConnectionFamily(reg, connectionFamily{messages: messages, cliMessages: cliMessages, lang: lang, store: store, catalog: catalog, relay: relay, secrets: consoleSecrets(), tokens: defaultConnectionTokens()})
+func addConnectionFamilyForTest(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) error {
+	return mountConnectionFamily(reg, connectionFamily{messages: messages, lang: lang, store: store, catalog: catalog, relay: relay, secrets: consoleSecrets(), tokens: defaultConnectionTokens()})
 }
 
 func TestTheAgentBlockPromisesConnectionRequestAndNothingElseOfTheFamily(t *testing.T) {

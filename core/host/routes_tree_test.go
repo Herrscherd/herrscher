@@ -33,19 +33,19 @@ func TestAStewardReadsTheMountedRoutesAndASessionOnlyWhenTheOperatorAllowsIt(t *
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 		h := authzHubOver(t, st, reg)
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), routes); err != nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), routes); err != nil {
 			t.Fatalf("a steward was refused routes through the hub: %v", err)
 		}
-		_, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), routes)
+		_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), routes)
 		refusal, typed := errors.AsType[*accessDeniedError](err)
 		if !typed || refusal.Refusal.Kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session reading the routes without a desk: err = %v, want a session-alone refusal", err)
 		}
 		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-		h.desk = hubDesk(st, approvalTab, newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+		h.desk = hubDesk(st, approvalTab, newSessionTable(clitext.NewMessages(), nil, nil))
 		results := make(chan error, 1)
 		go func() {
-			_, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), routes)
+			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), routes)
 			results <- err
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID

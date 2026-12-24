@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type failingDispatcher struct{}
@@ -23,7 +25,7 @@ func (failingDispatcher) Dispatch(context.Context, []string) (string, error) {
 func answerOverPipe(t *testing.T, request string) cmdResponse {
 	t.Helper()
 	client, server := net.Pipe()
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	go handleCommandConn(context.Background(), server, failingDispatcher{}, defaultCommandReadTimeout)
 	if _, err := client.Write([]byte(request + "\n")); err != nil {
 		t.Fatalf("write request: %v", err)
@@ -58,7 +60,7 @@ func TestDispatchLiveCommandRefusesADaemonOfAnotherProtocolVersion(t *testing.T)
 	for name, answer := range answers {
 		t.Run(name, func(t *testing.T) {
 			path := daemonAnsweringOnce(t, answer)
-			out, handled, err := dispatchLiveCommand(context.Background(), newHostMessages(), isolatedRuntimeDir(t), path, []string{"session", "list"})
+			out, handled, err := dispatchLiveCommand(context.Background(), clitext.NewMessages(), isolatedRuntimeDir(t), path, []string{"session", "list"})
 			if !handled || !errors.Is(err, errProtocolMismatch) || out != "" {
 				t.Fatalf("dispatchLiveCommand against %s = output %q, handled %v, err %v; want no output and errProtocolMismatch", name, out, handled, err)
 			}
@@ -70,24 +72,24 @@ func daemonAnsweringOnce(t *testing.T, answer string) string {
 	t.Helper()
 	layout := testRuntime(t)
 	path := CommandSocketPathIn(layout, fmt.Sprintf("protocol-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
-	ln, err := listenCommandSocket(t.Context(), newHostMessages(), layout, path)
+	ln, err := listenCommandSocket(t.Context(), clitext.NewMessages(), layout, path)
 	if err != nil {
 		t.Fatalf("listenCommandSocket: %v", err)
 	}
 	t.Cleanup(func() {
-		logCleanup(ln.Close())
-		logCleanup(os.Remove(path))
+		obs.LogCleanup(ln.Close())
+		obs.LogCleanup(os.Remove(path))
 	})
 	go func() {
 		conn, acceptErr := ln.Accept()
 		if acceptErr != nil {
 			return
 		}
-		defer func() { logCleanup(conn.Close()) }()
+		defer func() { obs.LogCleanup(conn.Close()) }()
 		if _, readErr := bufio.NewReader(conn).ReadBytes('\n'); readErr != nil {
 			return
 		}
-		logCleanup(writeLine(conn, answer))
+		obs.LogCleanup(writeLine(conn, answer))
 	}()
 	return path
 }

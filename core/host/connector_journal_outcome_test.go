@@ -18,7 +18,7 @@ func TestEveryJournalOutcomeRendersItsCatalogTextInBothLanguages(t *testing.T) {
 		"forged\noutcome":           clitext.HostConnectorOutcomeUnknown,
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		translator := replyText(clitext.NewMessages(), lang)
+		translator := clitext.NewMessages().For(lang)
 		for outcome, key := range want {
 			text := translator.Text(key, nil)
 			if text == "" || text == string(key) {

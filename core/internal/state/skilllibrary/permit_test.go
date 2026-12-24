@@ -1,13 +1,14 @@
 package skilllibrary
 
 import (
+	"errors"
 	"testing"
 )
 
 func TestAddVersionAsksThePermitForTheOwnerItFindsAtWriteTime(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := t.Context()
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), mustAuthor(t), body("one"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), mustAuthor(t), body("one"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	read, err := lib.Get("demo")
@@ -35,5 +36,26 @@ func TestAddVersionAsksThePermitForTheOwnerItFindsAtWriteTime(t *testing.T) {
 	}
 	if after.Current().Number != 1 {
 		t.Fatalf("a refused version left version %d", after.Current().Number)
+	}
+}
+
+func TestCreateAsksThePermitForTheTargetOwnerAndWritesNothingWhenItRefuses(t *testing.T) {
+	lib, _ := openTemp(t)
+	gone := errors.New("organisation gone")
+	target := mustOwner(t, OwnerOrg, "acme")
+	spec := Spec{Name: "demo", Owner: target, Source: SourceCreated}
+	var seen Owner
+	_, _, err := lib.Create(t.Context(), spec, mustAuthor(t), body("one"), "", func(current Skill) error {
+		seen = current.Owner()
+		return gone
+	})
+	if !errors.Is(err, gone) {
+		t.Fatalf("a refusing permit let the skill be created: %v", err)
+	}
+	if seen != target {
+		t.Fatalf("the permit saw owner %v, want the target owner %v", seen, target)
+	}
+	if _, err := lib.Get("demo"); !errors.Is(err, ErrUnknownSkill) {
+		t.Fatalf("a refused creation left a skill behind: %v", err)
 	}
 }

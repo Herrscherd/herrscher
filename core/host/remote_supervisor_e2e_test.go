@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -53,7 +54,7 @@ func e2eSession(dir, cmd string) state.Session {
 func provisionedE2EHost(ctx context.Context, t *testing.T, target string) state.Host {
 	t.Helper()
 	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
+	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
@@ -70,7 +71,7 @@ func remoteScratchDir(ctx context.Context, t *testing.T, target string) string {
 	dir := strings.TrimSpace(out)
 	t.Cleanup(func() {
 		_, err := capture(context.WithoutCancel(ctx), bare, "rm", "-rf", "--", dir)
-		logCleanup(err)
+		obs.LogCleanup(err)
 	})
 	return dir
 }
@@ -86,7 +87,7 @@ func removeRemoteFileOnExit(t *testing.T, target, path string) {
 	t.Helper()
 	t.Cleanup(func() {
 		_, err := capture(context.Background(), runner.SSH{Target: target}, "rm", "-f", "--", path)
-		logCleanup(err)
+		obs.LogCleanup(err)
 	})
 }
 
@@ -148,10 +149,10 @@ func holdLocalHub(ctx context.Context, t *testing.T, layout RuntimeLayout, instI
 	acceptor := control.Serve(ctx, listener)
 	go func() {
 		for conn := range acceptor.Conns() {
-			logCleanup(conn.Write(contracts.Event{T: eventwire.EventInput, Text: e2eFirstTurn}))
+			obs.LogCleanup(conn.Write(contracts.Event{T: eventwire.EventInput, Text: e2eFirstTurn}))
 			go func() {
 				<-ctx.Done()
-				closeRead(conn)
+				obs.CloseRead(conn)
 			}()
 		}
 	}()
@@ -220,7 +221,7 @@ func TestE2EStoppingTheLocalSSHEndsTheRemoteBridge(t *testing.T) {
 	sess := e2eSession(work, backend)
 	sess.Vendor = e2eBackend(t)
 	sup.Start(sess)
-	t.Cleanup(func() { logCleanup(sup.Stop(e2eSessionName)) })
+	t.Cleanup(func() { obs.LogCleanup(sup.Stop(e2eSessionName)) })
 
 	var pid string
 	awaitRemote(t, "the remote backend to start", func() bool {

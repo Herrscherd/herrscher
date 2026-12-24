@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,7 +25,7 @@ func TestHandoffForwardsTheChosenHostToTheNewSession(t *testing.T) {
 
 func TestAgentHandoffWithAHostIsRefused(t *testing.T) {
 	rec := &handoffRecord{}
-	_, err := runHandoff(withSessionPrincipal(context.Background(), "alpha"), fakeHandoff(rec, fixedClock(), "alpha"),
+	_, err := runHandoff(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("alpha")), fakeHandoff(rec, fixedClock(), "alpha"),
 		map[string]string{paramName: "alpha", paramTo: "beta", "host": "spare"})
 	if !errors.Is(err, errHandoffAgentHost) {
 		t.Fatalf("agent handoff with a host = %v, want errHandoffAgentHost", err)

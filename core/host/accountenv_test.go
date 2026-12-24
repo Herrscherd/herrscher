@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -52,7 +53,7 @@ func keysWith(t *testing.T, env map[string]string) *keyproxy.Proxy {
 
 func TestNativeSpawnCarriesNoProfileVariable(t *testing.T) {
 	root, _ := profileRoot(t, "perso")
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root}, backendfixture.Kind, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), clitext.NewMessages(), BackendRequest{AccountRoot: root}, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -70,7 +71,7 @@ func TestSessionAccountWinsOverTheVendorDefault(t *testing.T) {
 	if setErr := store.SetDefault(context.Background(), backendfixture.Kind, perso); setErr != nil {
 		t.Fatal(setErr)
 	}
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "boulot"}, backendfixture.Kind, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), clitext.NewMessages(), BackendRequest{AccountRoot: root, Account: "boulot"}, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -85,7 +86,7 @@ func TestDefaultProfileAppliesWhenTheSessionChoosesNone(t *testing.T) {
 	if err := store.SetDefault(context.Background(), backendfixture.Kind, mustProfile(t, "perso")); err != nil {
 		t.Fatal(err)
 	}
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root}, backendfixture.Kind, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), clitext.NewMessages(), BackendRequest{AccountRoot: root}, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -97,7 +98,7 @@ func TestDefaultProfileAppliesWhenTheSessionChoosesNone(t *testing.T) {
 func TestGatewayRouteIgnoresTheProfile(t *testing.T) {
 	root, _ := profileRoot(t, "perso")
 	gateway := modelRoute{env: map[string]string{backendfixture.BaseURLEnv: "https://gw.example"}}
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "perso"}, backendfixture.Kind, gateway)
+	env, _, err := sessionEnv(context.Background(), clitext.NewMessages(), BackendRequest{AccountRoot: root, Account: "perso"}, backendfixture.Kind, gateway)
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -112,7 +113,7 @@ func TestGatewayRouteGoesThroughTheProxyWhenEnabled(t *testing.T) {
 		return map[string]string{EnvGatewayURL: "https://gw.example/arbor", EnvGatewayToken: "nbx-secret-token"}[name]
 	}
 	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
-	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, keys, relayOwner{})
+	env, _, err := spawnEnvVia(clitext.NewMessages(), entry, getenv, keys, relayOwner{})
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
 	}
@@ -134,7 +135,7 @@ func TestGatewayRouteWithoutProxyKeepsTheGatewayPair(t *testing.T) {
 		return map[string]string{EnvGatewayURL: "https://gw.example/arbor", EnvGatewayToken: "nbx-secret-token"}[name]
 	}
 	entry := CatalogEntry{ID: "neublox-banyan", Vendor: backendfixture.Kind, Route: contracts.RouteGateway}
-	env, _, err := spawnEnvVia(newHostMessages(), entry, getenv, nil, relayOwner{})
+	env, _, err := spawnEnvVia(clitext.NewMessages(), entry, getenv, nil, relayOwner{})
 	if err != nil {
 		t.Fatalf("spawnEnvVia: %v", err)
 	}
@@ -179,7 +180,7 @@ func TestResumingUnderFollowsOnlySessionsWithoutAnAccount(t *testing.T) {
 func TestProxySpawnHoldsOnlyTheGrant(t *testing.T) {
 	root, _ := profileRoot(t)
 	keys := keysWith(t, map[string]string{"KEY_MAIN": "real-value"})
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Keys: keys}, backendfixture.Kind, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), clitext.NewMessages(), BackendRequest{AccountRoot: root, Keys: keys}, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -197,7 +198,7 @@ func TestProxySpawnHoldsOnlyTheGrant(t *testing.T) {
 }
 
 func TestCypressWithoutProfileNeedsNoEnv(t *testing.T) {
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: t.TempDir()}, backendfixture.Kind, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), clitext.NewMessages(), BackendRequest{AccountRoot: t.TempDir()}, backendfixture.Kind, modelRoute{})
 	if err != nil || len(env) != 0 {
 		t.Fatalf("cursor sessionEnv = %v %v, want an empty env and no error", env, err)
 	}
@@ -242,7 +243,7 @@ func TestProfileUsersCountsSessionsFollowingTheDefault(t *testing.T) {
 func TestProfileGoesThroughTheProxyInItsOwnHome(t *testing.T) {
 	root, _ := profileRoot(t, "perso")
 	keys := keysWith(t, map[string]string{"KEY_MAIN": "real-value"})
-	env, _, err := sessionEnv(context.Background(), newHostMessages(), BackendRequest{AccountRoot: root, Account: "perso", Keys: keys}, backendfixture.Kind, modelRoute{})
+	env, _, err := sessionEnv(context.Background(), clitext.NewMessages(), BackendRequest{AccountRoot: root, Account: "perso", Keys: keys}, backendfixture.Kind, modelRoute{})
 	if err != nil {
 		t.Fatalf("sessionEnv: %v", err)
 	}
@@ -276,7 +277,7 @@ func TestSpawnGetsTheProfileTheProxyAndItsOwnCommand(t *testing.T) {
 	})
 	root, store := profileRoot(t, "perso")
 	keys := keysWith(t, map[string]string{"KEY_MAIN": "real-value"})
-	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
+	backend, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
 		Vendor: backendfixture.Kind, Cmd: backendfixture.Kind, AccountRoot: root, Account: "perso", Keys: keys,
 	})
 	if err != nil {

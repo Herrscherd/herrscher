@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -40,11 +41,11 @@ func governedProjectWithStrayViewer(t *testing.T) *state.State {
 func dispatchMemoryAs(t *testing.T, st *state.State, session string, args []string) error {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountMemoryFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
+	if err := mountMemoryFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st); err != nil {
 		t.Fatal(err)
 	}
 	h := authzHubOver(t, st, reg)
-	_, err := h.Dispatch(withSessionPrincipal(context.Background(), session), args)
+	_, err := h.Dispatch(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), args)
 	return err
 }
 

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/tlspolicy"
 )
 
@@ -65,11 +66,11 @@ func DialDevice(ctx context.Context, addr string, credentials DeviceCredentials,
 	reader, reply, err := sendDeviceHello(raw, deviceHello{Channel: channel})
 	stopClose()
 	if err != nil {
-		closeRead(raw)
+		obs.CloseRead(raw)
 		return nil, err
 	}
 	if reply.Status != deviceStatusOpen {
-		closeRead(raw)
+		obs.CloseRead(raw)
 		return nil, reasonError(reply.Reason)
 	}
 	return bufferedConn{Conn: raw, reader: reader}, nil
@@ -80,7 +81,7 @@ func exchangePairing(ctx context.Context, addr, host string, pin devices.Authori
 	if err != nil {
 		return deviceReply{}, err
 	}
-	defer closeRead(raw)
+	defer obs.CloseRead(raw)
 	stopClose := closeOnDone(ctx, raw)
 	defer stopClose()
 	_, reply, err := sendDeviceHello(raw, hello)
@@ -113,7 +114,7 @@ func renewWith(ctx context.Context, addr string, pin devices.AuthorityPin, crede
 	if err != nil {
 		return DeviceCredentials{}, err
 	}
-	defer closeRead(raw)
+	defer obs.CloseRead(raw)
 	stopClose := closeOnDone(ctx, raw)
 	defer stopClose()
 	_, reply, err := sendDeviceHello(raw, deviceHello{Channel: DeviceChannelRenew, CSR: csr})

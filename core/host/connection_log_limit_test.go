@@ -5,10 +5,12 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestConnectionLogLimitStopsAtTheCap(t *testing.T) {
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	limit, err := connectionLogLimit(messages, strconv.Itoa(connectionLogMaximum))
 	if err != nil || limit != connectionLogMaximum {
 		t.Fatalf("limit at the cap = %d, %v, want %d", limit, err, connectionLogMaximum)
@@ -20,7 +22,7 @@ func TestConnectionLogLimitStopsAtTheCap(t *testing.T) {
 }
 
 func TestConnectionLogLimitRendersTheValueAndTheCap(t *testing.T) {
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	_, err := connectionLogLimit(messages, "abc")
 	if !errors.Is(err, errConnectionLimit) {
 		t.Fatalf("invalid limit err = %v, want errConnectionLimit", err)
@@ -41,7 +43,7 @@ func TestConnectionLogLimitRendersTheValueAndTheCap(t *testing.T) {
 }
 
 func TestConnectionLogLimitEscapesTheValueGiven(t *testing.T) {
-	_, err := connectionLogLimit(newHostMessages(), "1\n2")
+	_, err := connectionLogLimit(clitext.NewMessages(), "1\n2")
 	if err == nil || strings.Contains(err.Error(), "\n") {
 		t.Fatalf("limit with a line break err = %v, want the value rendered on one line", err)
 	}

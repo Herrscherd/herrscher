@@ -25,11 +25,11 @@ func TestArchiveRefusalReachesTheFrenchOperatorInFrench(t *testing.T) {
 	if err := tw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	err := extractTar(newHostMessages(), strings.NewReader(buf.String()), dst)
+	err := extractTar(clitext.NewMessages(), strings.NewReader(buf.String()), dst)
 	if err == nil {
 		t.Fatal("want a refusal")
 	}
-	got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, err).Error()
+	got := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
 	wantPrefix := "extraction de ../escaped impossible : élément d'archive refusé : ../escaped sortirait de "
 	if !strings.HasPrefix(got, wantPrefix) {
 		t.Fatalf("refusal = %q, want the french prefix %q", got, wantPrefix)
@@ -41,11 +41,11 @@ func TestArchiveRefusalReachesTheFrenchOperatorInFrench(t *testing.T) {
 
 func TestWorktreeFailureReachesTheFrenchOperatorInFrench(t *testing.T) {
 	failure := worktree.NewFailure(clitext.NewMessages(), clitext.WorktreeRemoteMaterialize, clitext.Params{clitext.ParamWhere: "me@h"}, errors.New("boom"))
-	got := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.French, fmt.Errorf("installer: %w", failure)).Error()
+	got := LocalizeError(clitext.NewMessages(), i18n.French, fmt.Errorf("installer: %w", failure)).Error()
 	if want := "installer: matérialisation sur me@h : boom"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
-	if english := localizeHostError(newHostMessages(), clitext.NewMessages(), i18n.English, failure).Error(); english != "materialize on me@h: boom" {
+	if english := LocalizeError(clitext.NewMessages(), i18n.English, failure).Error(); english != "materialize on me@h: boom" {
 		t.Fatalf("english = %q", english)
 	}
 }

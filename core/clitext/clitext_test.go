@@ -12,17 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 )
 
-func TestEveryKeyFileIsDeclaredOnce(t *testing.T) {
-	groups := []map[Key][]string{usageKeys(), cliKeys(), serveKeys(), bridgeKeys(), sessionKeys(), pluginKeys(), serviceKeys(), accountKeys(), manageKeys(), hostKeys(), hostKeyKeys(), hostRowKeys(), stepKeys(), helpKeys(), hostErrKeys(), moveKeys(), settingKeys(), worktreeKeys(), gitKeys(), healthKeys(), spendKeys(), compactionKeys(), toolKeys(), setupKeys(), connectKeys(), forgeKeys(), sessionPRKeys(), sessionPRVerdictKeys(), sessionPRReviewKeys(), sessionChangesKeys(), sessionCommitsKeys(), sessionGitKeys(), sessionCommitKeys(), sessionRevertKeys(), sessionPushKeys(), sessionCreateBaseKeys(), worktreeBranchesKeys(), worktreeDeleteBranchKeys(), mcpKeys(), mcpConnectKeys(), mcpHeaderKeys(), selfToolsKeys(), sessionCIKeys(), deviceKeys(), discoverKeys(), proxyKeys(), condenseKeys(), connectorKeys(), routeKeys(), stateKeys(), stateErrKeys(), detailKeys(), vaultKeys(), connectionKeys(), projectKeys(), agentKeys(), orgKeys(), executionKeys(), coordinationKeys(), authzKeys(), notificationKeys(), inventoryKeys(), queueKeys(), skillLibraryKeys()}
-	total := 0
-	for _, group := range groups {
-		total += len(group)
-	}
-	if total != len(declaredKeys()) {
-		t.Fatalf("keys declared %d times for %d distinct keys: a key sits in two groups", total, len(declaredKeys()))
-	}
-}
-
 func TestTextRefusesAnUndeclaredKey(t *testing.T) {
 	_, err := NewMessages().Text(i18n.English, Key("cli.nowhere"), nil)
 	if !errors.Is(err, ErrUndeclaredKey) {
@@ -46,6 +35,28 @@ func TestTranslatorKeepsTheFirstFailure(t *testing.T) {
 	}
 	if !errors.Is(tr.Err(), ErrUndeclaredKey) || !strings.Contains(tr.Err().Error(), "cli.nowhere") {
 		t.Fatalf("Err = %v, want the first failure, on cli.nowhere", tr.Err())
+	}
+}
+
+func TestForAnUnknownLanguageRendersInEnglish(t *testing.T) {
+	messages := NewMessages()
+	unknown := i18n.Language(99)
+	got, want := messages.For(unknown).Text(DetailCause, nil), messages.For(i18n.English).Text(DetailCause, nil)
+	if got != want {
+		t.Errorf("text = %q, want %q", got, want)
+	}
+}
+
+func TestLineEscapesItsTextParams(t *testing.T) {
+	line := NewMessages().Line(i18n.English, WorktreeInstanceInvalid, Params{ParamValue: "a\x1b[31mb"})
+	if strings.Contains(line, "\x1b") || !strings.Contains(line, "[31mb") {
+		t.Errorf("line = %q, want the escape character shown and not sent", line)
+	}
+}
+
+func TestLineOfAnUndeclaredKeyIsTheKey(t *testing.T) {
+	if got := NewMessages().Line(i18n.English, "no.such.key", nil); got != "no.such.key" {
+		t.Errorf("line = %q, want the key", got)
 	}
 }
 

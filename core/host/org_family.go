@@ -13,12 +13,12 @@ import (
 const orgResource = contracts.Resource(nsOrg)
 
 type orgFamily struct {
-	messages    *hostMessages
-	cliMessages *clitext.Messages
-	lang        languageSource
-	store       *state.State
-	relay       *relayHub
-	usage       *usageSource
+	messages *clitext.Messages
+
+	lang  languageSource
+	store *state.State
+	relay *relayHub
+	usage *usageSource
 }
 
 func mountOrgFamily(reg *cli.Registry, family orgFamily) error {
@@ -26,7 +26,7 @@ func mountOrgFamily(reg *cli.Registry, family orgFamily) error {
 	if err != nil {
 		return err
 	}
-	return mountNative(reg, node)
+	return reg.MountNative(node)
 }
 
 func (f orgFamily) node() (contracts.FamilyNode, error) {
@@ -52,29 +52,29 @@ func (f orgFamily) node() (contracts.FamilyNode, error) {
 }
 
 func (f orgFamily) createRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(createOrg(ctx, f.messages, f.cliMessages, f.lang(), f.store, in))
+	return cli.Data(createOrg(ctx, f.messages, f.lang(), f.store, in))
 }
 
 func (f orgFamily) inviteRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(inviteToOrg(ctx, f.messages, f.cliMessages, f.lang(), f.store, in))
+	return cli.Data(inviteToOrg(ctx, f.messages, f.lang(), f.store, in))
 }
 
 func (f orgFamily) joinRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(joinOrg(ctx, f.messages, f.cliMessages, f.lang(), f.store, in))
+	return cli.Data(joinOrg(ctx, f.messages, f.lang(), f.store, in))
 }
 
 func (f orgFamily) membersRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-	return listOrgMembers(ctx, f.messages, f.cliMessages, f.lang(), f.store, in)
+	return listOrgMembers(ctx, f.messages, f.lang(), f.store, in)
 }
 
 func (f orgFamily) leaveRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(leaveOrg(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.relay, in))
+	return cli.Data(leaveOrg(ctx, f.messages, f.lang(), f.store, f.relay, in))
 }
 
 func (f orgFamily) removeRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(removeOrgMember(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.relay, in))
+	return cli.Data(removeOrgMember(ctx, f.messages, f.lang(), f.store, f.relay, in))
 }
 
 func (f orgFamily) usageRun(ctx context.Context, in contracts.Input) (contracts.Result, error) {
-	return orgUsage(ctx, f.messages, f.cliMessages, f.lang(), f.store, f.usage, in)
+	return orgUsage(ctx, f.messages, f.lang(), f.store, f.usage, in)
 }

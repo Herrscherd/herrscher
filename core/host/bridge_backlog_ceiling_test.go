@@ -17,7 +17,7 @@ import (
 func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 8)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	demuxCtx, stopDemux := context.WithCancel(context.Background())
 	defer stopDemux()
 	mustStartDemux(demuxCtx, t, d)
@@ -73,7 +73,7 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 func TestCompactionWithoutAnswerReturnsItsDeadline(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	d.compactionWait = 50 * time.Millisecond
 

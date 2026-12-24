@@ -8,48 +8,41 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
-func renderText(cliMessages *clitext.Messages, lang i18n.Language, key clitext.Key, params clitext.Params) string {
-	text, err := cliMessages.Text(i18n.Resolve(lang), key, clitext.Printable(params))
-	if err != nil {
-		return string(key)
-	}
-	return text
-}
-
 type stateAnnouncer struct {
-	cliMessages *clitext.Messages
-	lang        i18n.Language
-	log         *slog.Logger
-	out         io.Writer
+	messages *clitext.Messages
+	lang     i18n.Language
+	log      *slog.Logger
+	out      io.Writer
 }
 
 func (a stateAnnouncer) announce(key clitext.Key, params clitext.Params) {
-	text := renderText(a.cliMessages, a.lang, key, params)
+	text := a.messages.Line(a.lang, key, params)
 	a.log.Info("instance id", "key", string(key), "change", text)
-	logWriteFailure(fmt.Fprintln(warningWriter(a.out), text))
+	obs.LogWriteFailure(fmt.Fprintln(warningWriter(a.out), text))
 }
 
-func localizeStoredInstanceError(cliMessages *clitext.Messages, lang i18n.Language, err error) error {
-	text, ok := storedInstanceText(cliMessages, lang, err)
+func localizeStoredInstanceError(messages *clitext.Messages, lang i18n.Language, err error) error {
+	text, ok := storedInstanceText(messages, lang, err)
 	if !ok {
 		return err
 	}
 	return localizedHostError{text: text, cause: err}
 }
 
-func approvalPersonText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
+func approvalPersonText(messages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
 	addressed, found := errors.AsType[*approvalPersonError](err)
 	if !found {
 		return "", false
 	}
-	return renderText(cliMessages, lang, clitext.HostFaultApprovalPerson, clitext.Params{clitext.ParamPerson: addressed.person}), true
+	return messages.Line(lang, clitext.HostFaultApprovalPerson, clitext.Params{clitext.ParamPerson: addressed.person}), true
 }
 
-func storedInstanceText(cliMessages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
+func storedInstanceText(messages *clitext.Messages, lang i18n.Language, err error) (string, bool) {
 	if invalid, ok := errors.AsType[*storedInstanceInvalidError](err); ok {
-		return renderText(cliMessages, lang, clitext.InstanceStoredInvalid, invalid.params()), true
+		return messages.Line(lang, clitext.InstanceStoredInvalid, invalid.params()), true
 	}
 	return "", false
 }

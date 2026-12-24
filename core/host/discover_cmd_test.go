@@ -26,7 +26,7 @@ func TestTheDiscoveryProposesAnAddCommandForEachCandidate(t *testing.T) {
 		{Name: "build1", Address: "build1", Route: discovery.RouteSSH, SSHTarget: "build1"},
 		{Name: "herrscher-0123456789abcdef", Address: "192.0.2.10", Route: discovery.RouteLAN, Fingerprint: mustParseFingerprint(t)},
 	}}
-	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report, true)
+	text := formatDiscovery(clitext.NewMessages().For(i18n.English), report, true)
 
 	for _, want := range []string{
 		"nothing is written",
@@ -43,7 +43,7 @@ func TestTheDiscoveryProposesAnAddCommandForEachCandidate(t *testing.T) {
 
 func TestAnEmptyDiscoveryReportsNothingFoundAndUnavailableSources(t *testing.T) {
 	report := discovery.Report{Unavailable: []discovery.Unavailable{{Source: "dns-sd", Reason: discovery.ReasonDeadline}}}
-	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.French), report, true)
+	text := formatDiscovery(clitext.NewMessages().For(i18n.French), report, true)
 	for _, want := range []string{"aucun hôte trouvé", "source dns-sd indisponible, ses hôtes ne sont pas listés : pas de réponse avant le délai"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("reply lacks %q:\n%s", want, text)
@@ -91,7 +91,7 @@ func TestAHostileSSHAliasNeverPutsAControlOnTheTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	report := discovery.Discover(context.Background(), []discovery.Source{discovery.SSHConfig{Path: path}})
-	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report, true)
+	text := formatDiscovery(clitext.NewMessages().For(i18n.English), report, true)
 	if strings.ContainsAny(text, "\x1b\x07") {
 		t.Fatalf("a control reached the terminal:\n%q", text)
 	}
@@ -115,7 +115,7 @@ func TestTheHostTokenAcceptsPlainNamesAndWholeIPv6Literals(t *testing.T) {
 
 func TestTheDiscoveryReportsTheCandidatesDroppedBeyondTheLimit(t *testing.T) {
 	report := discovery.Report{Dropped: 44}
-	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report, true)
+	text := formatDiscovery(clitext.NewMessages().For(i18n.English), report, true)
 	if !strings.Contains(text, "44 more candidates ignored") {
 		t.Fatalf("the dropped count is not reported:\n%s", text)
 	}
@@ -127,7 +127,7 @@ func TestAnUnavailableSourceSaysWhy(t *testing.T) {
 		{Source: "tailscale", Reason: discovery.ReasonRefused},
 		{Source: "dns-sd", Reason: discovery.ReasonDeadline},
 	}}
-	text := formatDiscovery(replyText(clitext.NewMessages(), i18n.English), report, true)
+	text := formatDiscovery(clitext.NewMessages().For(i18n.English), report, true)
 	for _, want := range []string{
 		"source ssh-config unavailable, its hosts are not listed: not a regular file",
 		"source tailscale unavailable, its hosts are not listed: connection refused, the daemon may have stopped",
@@ -146,7 +146,7 @@ func TestEveryReasonHasAReplyInBothLanguages(t *testing.T) {
 		discovery.ReasonNotRegular, discovery.ReasonTooLarge, discovery.ReasonStatus,
 	} {
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-			text := replyText(messages, lang).Text(reasonKey(reason), nil)
+			text := messages.For(lang).Text(reasonKey(reason), nil)
 			if text == "" || text == string(reasonKey(reason)) {
 				t.Errorf("reason %v has no reply in %v: %q", reason, lang, text)
 			}
@@ -182,7 +182,7 @@ func writeStateConfig(t *testing.T, body string) {
 
 func TestWithoutTheFlagTheProbeUsesTheConfiguredTailnetPort(t *testing.T) {
 	writeStateConfig(t, `{"deviceTailscale":{"port":7443}}`)
-	port, err := tailnetProbePort(newHostMessages(), contracts.Input{})
+	port, err := tailnetProbePort(clitext.NewMessages(), contracts.Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestWithoutTheFlagTheProbeUsesTheConfiguredTailnetPort(t *testing.T) {
 
 func TestTheFlagWinsOverTheConfiguredTailnetPort(t *testing.T) {
 	writeStateConfig(t, `{"deviceTailscale":{"port":7443}}`)
-	port, err := tailnetProbePort(newHostMessages(), contracts.Input{Args: map[string]string{paramTailnetPort: "8443"}})
+	port, err := tailnetProbePort(clitext.NewMessages(), contracts.Input{Args: map[string]string{paramTailnetPort: "8443"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestTheFlagWinsOverTheConfiguredTailnetPort(t *testing.T) {
 func TestAnInvalidTailnetPortFlagProbesNothing(t *testing.T) {
 	writeStateConfig(t, `{"deviceTailscale":{"port":7443}}`)
 	for _, raw := range []string{"0", "65536", "-1", "port"} {
-		port, err := tailnetProbePort(newHostMessages(), contracts.Input{Args: map[string]string{paramTailnetPort: raw}})
+		port, err := tailnetProbePort(clitext.NewMessages(), contracts.Input{Args: map[string]string{paramTailnetPort: raw}})
 		if !errors.Is(err, errTailnetPort) || port != 0 {
 			t.Fatalf("flag %q gave port %d and %v, want no port and errTailnetPort", raw, port, err)
 		}
@@ -214,7 +214,7 @@ func TestAnInvalidTailnetPortFlagProbesNothing(t *testing.T) {
 
 func TestWithoutFlagOrConfiguredPortNothingIsProbed(t *testing.T) {
 	writeStateConfig(t, `{}`)
-	port, err := tailnetProbePort(newHostMessages(), contracts.Input{})
+	port, err := tailnetProbePort(clitext.NewMessages(), contracts.Input{})
 	if err != nil || port != 0 {
 		t.Fatalf("got port %d and %v, want no probe", port, err)
 	}
@@ -222,10 +222,10 @@ func TestWithoutFlagOrConfiguredPortNothingIsProbed(t *testing.T) {
 
 func TestAMalformedConfigFailsTheDiscoveryWithoutTheFlag(t *testing.T) {
 	writeStateConfig(t, `{"deviceTailscale":`)
-	if _, err := tailnetProbePort(newHostMessages(), contracts.Input{}); err == nil {
+	if _, err := tailnetProbePort(clitext.NewMessages(), contracts.Input{}); err == nil {
 		t.Fatal("a malformed config.json was read as no port")
 	}
-	port, err := tailnetProbePort(newHostMessages(), contracts.Input{Args: map[string]string{paramTailnetPort: "8443"}})
+	port, err := tailnetProbePort(clitext.NewMessages(), contracts.Input{Args: map[string]string{paramTailnetPort: "8443"}})
 	if err != nil || port != 8443 {
 		t.Fatalf("with the flag the config must not be read, got %d and %v", port, err)
 	}

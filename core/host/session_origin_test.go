@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func sendWithOrigin(origin string) contracts.Input {
@@ -13,10 +14,10 @@ func sendWithOrigin(origin string) contracts.Input {
 }
 
 func TestOnlyTheOperatorNamesTheGatewayOfAMessage(t *testing.T) {
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.gateways = []Deps{kindedDep("gateway-a")}
 
-	if err := sendToSession(withSessionPrincipal(t.Context(), "alpha"), sessions, sendWithOrigin("gateway-a")); !errors.Is(err, errSessionOriginForged) {
+	if err := sendToSession(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("alpha")), sessions, sendWithOrigin("gateway-a")); !errors.Is(err, errSessionOriginForged) {
 		t.Fatalf("a session naming the gateway of a message: error = %v, want errSessionOriginForged", err)
 	}
 	if _, reached := errors.AsType[*NotFoundError](sendToSession(WithLocalOperator(t.Context()), sessions, sendWithOrigin("gateway-a"))); !reached {
@@ -25,7 +26,7 @@ func TestOnlyTheOperatorNamesTheGatewayOfAMessage(t *testing.T) {
 }
 
 func TestTheOriginOfAMessageIsTheTerminalOrARunningGateway(t *testing.T) {
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.gateways = []Deps{kindedDep("gateway-a"), {}}
 	operator := WithLocalOperator(t.Context())
 

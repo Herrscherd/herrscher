@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
@@ -25,7 +27,7 @@ func serveProxyDaemon(t *testing.T, path string, handle func(net.Conn)) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { closeRead(listener) })
+	t.Cleanup(func() { obs.CloseRead(listener) })
 	go func() {
 		for {
 			conn, acceptErr := listener.Accept()
@@ -33,7 +35,7 @@ func serveProxyDaemon(t *testing.T, path string, handle func(net.Conn)) {
 				return
 			}
 			go func() {
-				defer closeRead(conn)
+				defer obs.CloseRead(conn)
 				handle(conn)
 			}()
 		}
@@ -66,13 +68,13 @@ func TestProxyCommandCarriesOneRequestAndItsAnswer(t *testing.T) {
 		}
 		answer := `{"ok":"listed"}` + "\n"
 		_, writeErr := io.WriteString(conn, answer)
-		logCleanup(writeErr)
+		obs.LogCleanup(writeErr)
 	})
 	request := `{"argv":["session","list"],"lang":"en"}` + "\n"
 	var answer strings.Builder
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
-	if err := RunProxy(ctx, layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(request), &answer); err != nil {
+	if err := RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(request), &answer); err != nil {
 		t.Fatal(err)
 	}
 	if answer.String() != `{"ok":"listed"}`+"\n" {
@@ -84,14 +86,14 @@ func TestProxyEventsStreamUntilTheDaemonCloses(t *testing.T) {
 	layout := testRuntime(t)
 	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), streamEventsAfterCursor)
 	stdin, stdinWriter := io.Pipe()
-	t.Cleanup(func() { logCleanup(stdinWriter.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(stdinWriter.Close()) })
 	stdout, stdoutWriter := io.Pipe()
-	t.Cleanup(func() { logCleanup(stdoutWriter.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(stdoutWriter.Close()) })
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- RunProxy(ctx, layout, "", proxyTestInstance, ProxyEvents, stdin, stdoutWriter)
+		done <- RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyEvents, stdin, stdoutWriter)
 	}()
 	if _, err := io.WriteString(stdinWriter, `{"session":"a"}`+"\n"); err != nil {
 		t.Fatal(err)
@@ -117,7 +119,7 @@ func streamEventsAfterCursor(conn net.Conn) {
 		}
 	}
 	_, drainErr := io.Copy(io.Discard, reader)
-	logCleanup(drainErr)
+	obs.LogCleanup(drainErr)
 }
 
 func expectLines(t *testing.T, lines *bufio.Reader, want ...string) {
@@ -138,7 +140,7 @@ func TestProxyReportsADaemonThatIsNotRunning(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
 	for _, channel := range []ProxyChannel{ProxyCommand, ProxyEvents} {
-		err := RunProxy(ctx, layout, "", proxyTestInstance, channel, strings.NewReader(""), io.Discard)
+		err := RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, channel, strings.NewReader(""), io.Discard)
 		if !errors.Is(err, errProxyDaemonAbsent) {
 			t.Fatalf("%s: RunProxy error = %v, want errProxyDaemonAbsent", channel, err)
 		}
@@ -150,7 +152,7 @@ func TestProxyReturnsCleanlyWhenTheDaemonHangsUp(t *testing.T) {
 	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), func(net.Conn) {})
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
-	if err := RunProxy(ctx, layout, "", proxyTestInstance, ProxyEvents, strings.NewReader(""), io.Discard); err != nil {
+	if err := RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyEvents, strings.NewReader(""), io.Discard); err != nil {
 		t.Fatalf("RunProxy error = %v, want nil when the daemon closes", err)
 	}
 }
@@ -159,14 +161,14 @@ func TestProxyStopsWhenItsContextEnds(t *testing.T) {
 	layout := testRuntime(t)
 	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), func(conn net.Conn) {
 		_, drainErr := io.Copy(io.Discard, conn)
-		logCleanup(drainErr)
+		obs.LogCleanup(drainErr)
 	})
 	stdin, stdinWriter := io.Pipe()
-	t.Cleanup(func() { logCleanup(stdinWriter.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(stdinWriter.Close()) })
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- RunProxy(ctx, layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
+		done <- RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
 	}()
 	cancel()
 	select {
@@ -190,15 +192,15 @@ func TestProxyRelaysTheWholeRequestWhenStdinEndsFirst(t *testing.T) {
 		}
 		received <- string(body)
 		_, writeErr := io.WriteString(conn, `{"session":"a","seq":1}`+"\n")
-		logCleanup(writeErr)
+		obs.LogCleanup(writeErr)
 	})
 	stdin, stdinWriter := io.Pipe()
-	t.Cleanup(func() { logCleanup(stdinWriter.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(stdinWriter.Close()) })
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- RunProxy(ctx, layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
+		done <- RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
 	}()
 	first, second := request[:len(request)/2], request[len(request)/2:]
 	if _, err := io.WriteString(stdinWriter, first); err != nil {
@@ -225,7 +227,7 @@ func TestProxyReportsAnUnsafeRuntimeDirAsItsOwnError(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
 	defer cancel()
-	err := RunProxy(ctx, layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(""), io.Discard)
+	err := RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyCommand, strings.NewReader(""), io.Discard)
 	if _, ok := errors.AsType[*runtimedir.UnsafeError](err); !ok {
 		t.Fatalf("RunProxy error = %v, want the unsafe runtime directory", err)
 	}

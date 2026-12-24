@@ -25,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
@@ -50,7 +51,7 @@ func newDeviceRigAt(t *testing.T, address string, clock func() time.Time, wire t
 	t.Helper()
 	fixture := newDeviceFixtureAt(t, clock)
 	ctx, cancel := context.WithCancel(t.Context())
-	listener, err := openDeviceListener(ctx, newHostMessages(), address, fixture.st, clock)
+	listener, err := openDeviceListener(ctx, clitext.NewMessages(), address, fixture.st, clock)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -94,18 +95,18 @@ func newDeviceFixtureAt(t *testing.T, clock func() time.Time) deviceFixture {
 	if err = mountDeviceFamily(reg, clitext.NewMessages(), lang, st, clock, listeningDevices, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err = mountScheduleFamily(reg, newHostMessages(), clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
+	if err = mountScheduleFamily(reg, clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
 		t.Fatal(err)
 	}
 	mountEnvFamily(t, reg, envFile, &noticeSlot{})
-	watch, err := sessionWatchNode(newHostMessages(), st, newEventJournal())
+	watch, err := sessionWatchNode(clitext.NewMessages(), st, newEventJournal())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
 	h.eventSocket = newJournaledEventSocket(h.eventJournal())
 	return deviceFixture{t: t, st: st, reg: reg, hub: h, envFile: envFile}
 }
@@ -213,7 +214,7 @@ func deviceCommand(t *testing.T, creds DeviceCredentials, addr string, argv ...s
 	if err != nil {
 		t.Fatalf("DialDevice: %v", err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	return writeCommand(t, conn, argv...)
 }
 
@@ -267,7 +268,7 @@ func TestADeviceReceivesItsCertificateThroughTheListenerAndRunsItsRoleOnly(t *te
 func TestAnUnpairedConnectionCanOnlyPair(t *testing.T) {
 	rig := newDeviceRig(t, time.Now)
 	conn := dialDaemon(t, rig.addr, rig.listener.authority.ClientPool())
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	payload, err := json.Marshal(deviceHello{Channel: DeviceChannelCommand})
 	if err != nil {
 		t.Fatal(err)
@@ -357,7 +358,7 @@ func TestARevokedDeviceIsCutOffWhileItsEventsAreOpen(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DialDevice events: %v", err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	rig.revoke(rig.deviceID())
 	if err := conn.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
 		t.Fatal(err)
@@ -421,7 +422,7 @@ func TestAListenerRefusesToStartWithoutAValidAuthority(t *testing.T) {
 	if err := os.Remove(keyPath); err != nil {
 		t.Fatal(err)
 	}
-	_, err := openDeviceListener(t.Context(), newHostMessages(), "127.0.0.1:0", rig.st, time.Now)
+	_, err := openDeviceListener(t.Context(), clitext.NewMessages(), "127.0.0.1:0", rig.st, time.Now)
 	if !errors.Is(err, devices.ErrAuthorityFiles) {
 		t.Fatalf("a listener on a broken authority = %v, want ErrAuthorityFiles", err)
 	}
@@ -432,17 +433,17 @@ func TestTheListenerStopsAndClosesItsConnections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: cli.NewRegistry(clitext.NewMessages()), live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: cli.NewRegistry(clitext.NewMessages()), live: make(map[string]liveSession)})
 	h.eventSocket = newJournaledEventSocket(h.eventJournal())
 	ctx, cancel := context.WithCancel(t.Context())
-	listener, err := openDeviceListener(ctx, newHostMessages(), "127.0.0.1:0", st, time.Now)
+	listener, err := openDeviceListener(ctx, clitext.NewMessages(), "127.0.0.1:0", st, time.Now)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
 	}
 	released := serveDevices(ctx, listener, h)
 	conn := dialDaemon(t, listener.listener.Addr().String(), listener.authority.ClientPool())
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	cancel()
 	select {
 	case <-released:

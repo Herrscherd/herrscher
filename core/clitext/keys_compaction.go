@@ -38,6 +38,11 @@ const (
 	CompactionMoney        = "cli.compaction.money"
 	CompactionMoneyUnknown = "cli.compaction.money_unknown"
 	CompactionMoneyPartial = "cli.compaction.money_partial"
+	CompactionAt           = "cli.compaction.at"
+	CompactionNoEffect     = "cli.compaction.no_effect"
+	CompactionStack        = "cli.compaction.stack"
+	CompactionStackNamed   = "cli.compaction.stack_named"
+	CompactionStageTrigger = "cli.compaction.stage_trigger"
 )
 
 // Placeholder names of the compaction texts, as the catalogues write them.
@@ -103,5 +108,10 @@ func compactionKeys() map[Key][]string {
 		CompactionMoney:        {ParamMoney},
 		CompactionMoneyUnknown: nil,
 		CompactionMoneyPartial: {ParamCount, ParamRuns},
+		CompactionAt:           nil,
+		CompactionNoEffect:     {ParamPercent},
+		CompactionStack:        nil,
+		CompactionStackNamed:   {ParamName},
+		CompactionStageTrigger: {ParamName, ParamPercent},
 	}
 }

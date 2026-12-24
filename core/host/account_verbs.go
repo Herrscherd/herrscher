@@ -66,7 +66,7 @@ type accountEnd interface {
 type accountEndOf func(sess state.Session) (accountEnd, error)
 
 type localAccounts struct {
-	messages *hostMessages
+	messages *clitext.Messages
 	vendor   string
 	dir      string
 }
@@ -137,9 +137,9 @@ func remoteAccountFault(err error) error {
 	return fmt.Errorf("%w: %w", errRemoteAccount, err)
 }
 
-func sessionSetAccountLeaf(name func(string) contracts.Name, cliMessages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, ends accountEndOf) contracts.LeafNode {
+func sessionSetAccountLeaf(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable, ends accountEndOf) contracts.LeafNode {
 	return contracts.Leaf(name("set-account"), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(setSessionAccount(ctx, cliMessages, lang(), store, sessions.claimTurnSlot, ends, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))
+		return cli.Data(setSessionAccount(ctx, messages, lang(), store, sessions.claimTurnSlot, ends, input.Get(paramName), input.Get(paramProfile), input.Get(paramFresh) == freshMarker))
 	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramProfile, clitext.CmdParamSessionSetAccountProfile, false).
@@ -156,7 +156,7 @@ func findSession(store *state.State, name string) (state.Session, bool) {
 	return state.Session{}, false
 }
 
-func listSessionAccounts(messages *hostMessages, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, name string) (string, error) {
+func listSessionAccounts(messages *clitext.Messages, lang i18n.Language, store *state.State, name string) (string, error) {
 	sess, ok := findSession(store, name)
 	if !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
@@ -169,7 +169,7 @@ func listSessionAccounts(messages *hostMessages, cliMessages *clitext.Messages, 
 	if err != nil {
 		return "", err
 	}
-	text := replyText(cliMessages, lang)
+	text := messages.For(lang)
 	lines := []string{sess.Vendor + ": " + text.Text(clitext.AccountNativeLabel, nil)}
 	for _, profile := range profiles {
 		if profile.Vendor != sess.Vendor {
@@ -212,7 +212,7 @@ func backendPath(dir, binary string) string {
 	return filepath.Join(dir, binary)
 }
 
-func setSessionAccount(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, store *state.State, claim turnClaim, ends accountEndOf, name, profile string, fresh bool) (string, error) {
+func setSessionAccount(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, claim turnClaim, ends accountEndOf, name, profile string, fresh bool) (string, error) {
 	release, ok := claim(name)
 	if !ok {
 		return "", fmt.Errorf("%s: %w", name, manager.ErrSessionInTurn)
@@ -236,7 +236,7 @@ func setSessionAccount(ctx context.Context, cliMessages *clitext.Messages, lang 
 	if err := changeAccount(ctx, store, end, sess, stored, fresh); err != nil {
 		return "", err
 	}
-	return accountChangeNotice(cliMessages, lang, name, stored, fresh), nil
+	return accountChangeNotice(messages, lang, name, stored, fresh), nil
 }
 
 func checkAccountChoice(ctx context.Context, end accountEnd, profile string) error {
@@ -279,8 +279,8 @@ func restartAccountBridge(ctx context.Context, name string) error {
 	return nil
 }
 
-func accountChangeNotice(cliMessages *clitext.Messages, lang i18n.Language, name, profile string, fresh bool) string {
-	text := replyText(cliMessages, lang)
+func accountChangeNotice(messages *clitext.Messages, lang i18n.Language, name, profile string, fresh bool) string {
+	text := messages.For(lang)
 	var key clitext.Key = clitext.SessionAccountNotice
 	if fresh {
 		key = clitext.SessionAccountNoticeFresh
@@ -324,7 +324,7 @@ func carryAccount(ctx context.Context, store *state.State, end accountEnd, sess 
 	return nil
 }
 
-func conversationStoreOf(messages *hostMessages, vendor, account string) (conversation.Store, error) {
+func conversationStoreOf(messages *clitext.Messages, vendor, account string) (conversation.Store, error) {
 	accountsStore, err := accountStore(messages, BackendRequest{})
 	if err != nil {
 		return conversation.Store{}, err
@@ -335,12 +335,12 @@ func conversationStoreOf(messages *hostMessages, vendor, account string) (conver
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return conversation.Store{}, wrapHost(messages, err, msgAccountHome, nil)
+		return conversation.Store{}, messages.CausedFailure(i18n.English, err, clitext.AccountHome, nil)
 	}
 	return conversation.Store{Backend: vendor, Home: home, Profile: profileDir}, nil
 }
 
-func validateProfileChoice(messages *hostMessages, vendor, profile string) error {
+func validateProfileChoice(messages *clitext.Messages, vendor, profile string) error {
 	root, err := accountRoot(messages, BackendRequest{})
 	if err != nil {
 		return err

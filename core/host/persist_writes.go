@@ -4,6 +4,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/service"
 )
@@ -113,6 +115,6 @@ func (h *hub) awaitPersists() {
 
 func (h *hub) warnPersistOverrunOnce() {
 	if h.persists.claimWarning() {
-		h.warnOverrun(msgWarnPersistOverrun, h.persists.grace)
+		h.warnOverrun(clitext.WarnPersistOverrun, h.persists.grace)
 	}
 }

@@ -4,11 +4,15 @@ import (
 	"os"
 	"sync"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher/core/declaration"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 // The pair the app hands the daemon, from the Neublox account token. These are
@@ -48,8 +52,8 @@ func captureGatewayCreds(getenv func(string) string, unsetenv func(string) error
 		capturedGateway.url, capturedGateway.token = getenv(EnvGatewayURL), getenv(EnvGatewayToken)
 		capturedGateway.captured = true
 	}
-	logCleanup(unsetenv(EnvGatewayURL))
-	logCleanup(unsetenv(EnvGatewayToken))
+	obs.LogCleanup(unsetenv(EnvGatewayURL))
+	obs.LogCleanup(unsetenv(EnvGatewayToken))
 }
 
 // GatewayEnvPairs returns the captured pair as KEY=VALUE entries, for the
@@ -91,13 +95,13 @@ func loadGatewayCreds(getenv func(string) string) (contracts.GatewayCreds, error
 	return contracts.NewGatewayCreds(getenv(EnvGatewayURL), getenv(EnvGatewayToken))
 }
 
-func spawnEnvFor(messages *hostMessages, entry CatalogEntry, getenv func(string) string) (map[string]string, error) {
+func spawnEnvFor(messages *clitext.Messages, entry CatalogEntry, getenv func(string) string) (map[string]string, error) {
 	if entry.Route != contracts.RouteGateway {
 		return make(map[string]string), nil
 	}
 	creds, err := loadGatewayCreds(getenv)
 	if err != nil {
-		return nil, wrapHost(messages, err, msgGatewayModel, map[string]any{modelParam: entry.ID})
+		return nil, messages.CausedFailure(i18n.English, err, clitext.GatewayModel, map[string]any{clitext.ParamModel: entry.ID})
 	}
 	env := gatewayEnvFor(entry.Vendor, creds, entry.Arg)
 	if len(env) == 0 {

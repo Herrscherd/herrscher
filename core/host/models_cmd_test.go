@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestModelsListJSONShape(t *testing.T) {
@@ -53,7 +54,7 @@ func TestModelsListJSONNeverLeaksArg(t *testing.T) {
 		ID: "x", Label: "X", Arg: "SECRET-ARG-VALUE", Route: contracts.RouteNative,
 	}}}
 	out, listErr := modelsListJSON(entries, nil)
-	logCleanup(listErr)
+	obs.LogCleanup(listErr)
 	if strings.Contains(out, "SECRET-ARG-VALUE") {
 		t.Fatalf("Arg leaked into the JSON payload: %s", out)
 	}
@@ -97,9 +98,9 @@ func modelsListJSON(entries []CatalogEntry, logins []pendingLogin) (string, erro
 	return string(out), err
 }
 
-func modelsListText(t *testing.T, cliMessages *clitext.Messages, lang i18n.Language, entries []CatalogEntry, logins []pendingLogin) string {
+func modelsListText(t *testing.T, messages *clitext.Messages, lang i18n.Language, entries []CatalogEntry, logins []pendingLogin) string {
 	t.Helper()
-	text, err := modelsListing{entries: entries, logins: logins}.RenderText(cliMessages, lang)
+	text, err := modelsListing{entries: entries, logins: logins}.RenderText(messages, lang)
 	if err != nil {
 		t.Fatal(err)
 	}

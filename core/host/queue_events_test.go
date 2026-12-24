@@ -13,6 +13,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type socketTap struct {
@@ -36,11 +37,11 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 	es := newEventSocket()
 	defer es.closeAll()
 	server, client := net.Pipe()
-	defer closeRead(client)
+	defer obs.CloseRead(client)
 	es.add(server)
 	lines := readSocketLines(client, 5)
 
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	driver.emitTap = func(event contracts.Event) { es.Publish("api", event) }
 	fx := newQueueFixtureFor(t, driver)
 
@@ -124,7 +125,7 @@ func readSocketLines(client net.Conn, count int) <-chan socketLines {
 }
 
 func TestARefusedDropOfAGuaranteedMessageSendsNoQueueEvent(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
 	driver.emitTap = tap.record
 	fx := newQueueFixtureFor(t, driver)

@@ -7,7 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
-var errSkillDenied = errors.New(string(msgSkillLibDenied))
+var errSkillDenied = errors.New("skill denied")
 
 func skillVisibleTo(store *state.State, actor state.Actor, owner skilllibrary.Owner) error {
 	if !actor.Linked() {
@@ -73,5 +73,11 @@ func skillPermit(store *state.State, actor state.Actor, target *skilllibrary.Own
 			return nil
 		}
 		return skillWritableBy(store, actor, *target)
+	}
+}
+
+func skillCreatePermit(store *state.State, actor state.Actor) skilllibrary.Permit {
+	return func(target skilllibrary.Skill) error {
+		return skillWritableBy(store, actor, target.Owner())
 	}
 }

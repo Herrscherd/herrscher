@@ -21,8 +21,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const testTailnetName = "herrscher.tailnet.test"
@@ -95,7 +97,7 @@ func (f *fakeTailscaled) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Unlock()
 	switch {
 	case r.URL.Path == tailscale.StatusPath:
-		logWriteFailure(io.WriteString(w, status))
+		obs.LogWriteFailure(io.WriteString(w, status))
 	case hang:
 		<-r.Context().Done()
 	case unknown:
@@ -103,7 +105,7 @@ func (f *fakeTailscaled) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case broken:
 		http.Error(w, "boom", http.StatusInternalServerError)
 	case r.URL.Path == "/localapi/v0/whois":
-		logWriteFailure(fmt.Fprintf(w, `{"Node":{"StableID":%q},"UserProfile":{"LoginName":"shan@example.test"}}`, stableID))
+		obs.LogWriteFailure(fmt.Fprintf(w, `{"Node":{"StableID":%q},"UserProfile":{"LoginName":"shan@example.test"}}`, stableID))
 	default:
 		http.NotFound(w, r)
 	}
@@ -117,8 +119,8 @@ func (f *fakeTailscaled) client(t *testing.T) tailscale.Client {
 		t.Fatal(err)
 	}
 	server := &http.Server{Handler: f, ReadHeaderTimeout: time.Second}
-	go func() { logCleanup(server.Serve(listener)) }()
-	t.Cleanup(func() { logCleanup(server.Close()) })
+	go func() { obs.LogCleanup(server.Serve(listener)) }()
+	t.Cleanup(func() { obs.LogCleanup(server.Close()) })
 	return tailscale.Client{Socket: socket}
 }
 
@@ -140,12 +142,12 @@ func newTailnetRigAt(t *testing.T, client tailscale.Client, every time.Duration,
 	t.Helper()
 	fixture := newDeviceFixtureAt(t, clock)
 	ctx, cancel := context.WithCancel(t.Context())
-	server, err := loadDeviceServer(ctx, newHostMessages(), fixture.st, clock, tailnetTestAddresses().hosts())
+	server, err := loadDeviceServer(ctx, clitext.NewMessages(), fixture.st, clock, tailnetTestAddresses().hosts())
 	if err != nil {
 		cancel()
 		t.Fatal(err)
 	}
-	route, err := listenTailnet(ctx, newHostMessages(), server, tailnetTestAddresses(), 0, client)
+	route, err := listenTailnet(ctx, clitext.NewMessages(), server, tailnetTestAddresses(), 0, client)
 	if err != nil {
 		cancel()
 		t.Fatal(err)
@@ -168,7 +170,7 @@ func pairOverTailnet(t *testing.T, rig deviceRig) (DeviceCredentials, devices.De
 func TestTheTailnetRouteIsOffByDefault(t *testing.T) {
 	var cfg config.Config
 	fixture := newDeviceFixture(t)
-	listeners, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, tailscale.Client{Socket: testSocketPath(t, "absent.sock")})
+	listeners, err := listenForDevices(t.Context(), clitext.NewMessages(), cfg, fixture.st, tailscale.Client{Socket: testSocketPath(t, "absent.sock")})
 	if err != nil || len(listeners) != 0 {
 		t.Fatalf("got %d listeners, %v; want none and no look at tailscaled", len(listeners), err)
 	}
@@ -178,7 +180,7 @@ func TestTheDaemonRefusesToStartWithoutTailscaled(t *testing.T) {
 	fixture := newDeviceFixture(t)
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
 	absent := tailscale.Client{Socket: testSocketPath(t, "absent.sock")}
-	_, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, absent)
+	_, err := listenForDevices(t.Context(), clitext.NewMessages(), cfg, fixture.st, absent)
 	if !errors.Is(err, tailscale.ErrUnavailable) {
 		t.Fatalf("got %v, want ErrUnavailable", err)
 	}
@@ -190,22 +192,22 @@ func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(listener)
+	defer obs.CloseRead(listener)
 	go holdConnectionsSilently(listener)
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
 	started := time.Now()
-	_, err = resolveDeviceRoutes(t.Context(), newHostMessages(), cfg, tailscale.Client{Socket: socket}, 50*time.Millisecond)
+	_, err = resolveDeviceRoutes(t.Context(), clitext.NewMessages(), cfg, tailscale.Client{Socket: socket}, 50*time.Millisecond)
 	if !errors.Is(err, tailscale.ErrTimeout) || errors.Is(err, tailscale.ErrUnavailable) {
 		t.Fatalf("lookup on a silent tailscaled = %v, want ErrTimeout and not ErrUnavailable", err)
 	}
-	if wrapped, ok := errors.AsType[*hostWrapError](err); !ok || string(wrapped.Key()) != string(msgServeDeviceTailscale) {
+	if wrapped, ok := errors.AsType[*localized.Error](err); !ok || string(wrapped.Key()) != string(clitext.ServeDeviceTailscale) {
 		t.Fatalf("lookup on a silent tailscaled = %v, want the serve.device_tailscale remedy", err)
 	}
 	if waited := time.Since(started); waited > 5*time.Second {
 		t.Fatalf("lookup on a silent tailscaled took %v, want the deadline to cut it", waited)
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
+		text := LocalizeError(clitext.NewMessages(), lang, err).Error()
 		if !strings.Contains(text, "tailscale status") || !strings.Contains(text, "deviceTailscale") {
 			t.Errorf("%s text for a silent tailscaled = %q, want the timeout remedy", lang, text)
 		}
@@ -216,9 +218,9 @@ func TestAStuckTailscaledRefusesTheStartWithinTheLookupDeadline(t *testing.T) {
 }
 
 func TestTheStartupTimeoutTextNamesTheStartupDeadline(t *testing.T) {
-	err := wrapHost(newHostMessages(), &tailscale.TimeoutError{After: tailnetStartupTimeout, Err: tailscale.ErrTimeout}, msgServeDeviceTailscale, nil)
+	err := clitext.NewMessages().CausedFailure(i18n.English, &tailscale.TimeoutError{After: tailnetStartupTimeout, Err: tailscale.ErrTimeout}, clitext.ServeDeviceTailscale, nil)
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		text := NewMessages().Localize(clitext.NewMessages(), lang, err).Error()
+		text := LocalizeError(clitext.NewMessages(), lang, err).Error()
 		if deadline := clitext.FormatDuration(lang, tailnetStartupTimeout); !strings.Contains(text, deadline) {
 			t.Errorf("%s startup timeout text = %q, want the startup deadline %q", lang, text, deadline)
 		}
@@ -239,7 +241,7 @@ func holdConnectionsSilently(listener net.Listener) {
 	var held []net.Conn
 	defer func() {
 		for _, conn := range held {
-			closeRead(conn)
+			obs.CloseRead(conn)
 		}
 	}()
 	for {
@@ -256,7 +258,7 @@ func TestTheDaemonRefusesToStartWithoutATailnetAddress(t *testing.T) {
 	fake.setStatus(`{"Self":{"DNSName":"herrscher.tailnet.test.","TailscaleIPs":[]}}`)
 	fixture := newDeviceFixture(t)
 	cfg := config.Config{DeviceTailscale: config.DeviceTailscale{Port: 8443}}
-	_, err := listenForDevices(t.Context(), newHostMessages(), cfg, fixture.st, fake.client(t))
+	_, err := listenForDevices(t.Context(), clitext.NewMessages(), cfg, fixture.st, fake.client(t))
 	if !errors.Is(err, tailscale.ErrNoAddress) {
 		t.Fatalf("got %v, want ErrNoAddress", err)
 	}
@@ -269,7 +271,7 @@ func TestTheCertificateNamesTheTailnetAddresses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(raw)
+	defer obs.CloseRead(raw)
 	conn, isTLS := raw.(*tls.Conn)
 	if !isTLS {
 		t.Fatal("the tailnet route must speak TLS")
@@ -339,7 +341,7 @@ func TestAnUnknownPeerIsClosedBeforeAnyRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	if _, writeErr := conn.Write([]byte(`{"channel":"command"}` + "\n")); writeErr != nil {
 		t.Fatal(writeErr)
 	}
@@ -483,7 +485,7 @@ func TestAnOpenTailnetConnectionKeepsAnsweringWhileItsNodeStaysOnTheTailnet(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	waitForDevice(t, func() bool { return fake.whoisCalls() >= 3 })
 	requireNoSchedules(t, writeCommand(t, conn, "schedule", "list"))
 }
@@ -496,7 +498,7 @@ func TestAnOpenTailnetConnectionIsClosedWhenItsNodeLeavesTheTailnet(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	fake.setWhois(true, false, false)
 	requireServerClosed(t, conn)
 }
@@ -509,7 +511,7 @@ func TestAnOpenTailnetConnectionIsClosedWhenItsNodeIsReplaced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	fake.setStableID("nNodeB")
 	requireServerClosed(t, conn)
 }
@@ -522,14 +524,14 @@ func TestAWhoisFailureClosesAnOpenTailnetConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	fake.setWhois(false, true, false)
 	requireServerClosed(t, conn)
 }
 
 func requireNoSchedules(t *testing.T, resp cmdResponse) {
 	t.Helper()
-	want := replyText(clitext.NewMessages(), i18n.English).Text(clitext.HostScheduleNone, nil)
+	want := clitext.NewMessages().For(i18n.English).Text(clitext.HostScheduleNone, nil)
 	if resp.Err != nil || resp.Ok == nil || *resp.Ok != want {
 		t.Fatalf("got %+v, want the output %q of an empty schedule list", resp, want)
 	}
@@ -553,7 +555,7 @@ func listenOnAFreeTailnetPort(ctx context.Context, t *testing.T, store *state.St
 	for range attempts {
 		port := freeLocalPort(ctx, t)
 		cfg := config.Config{DeviceListen: "127.0.0.1:0", DeviceTailscale: config.DeviceTailscale{Port: port}}
-		listeners, err := listenForDevices(ctx, newHostMessages(), cfg, store, client)
+		listeners, err := listenForDevices(ctx, clitext.NewMessages(), cfg, store, client)
 		if err == nil {
 			return listeners, port
 		}
@@ -575,7 +577,7 @@ func freeLocalPort(ctx context.Context, t *testing.T) int {
 	if !isTCP {
 		t.Fatal("a TCP listener must have a TCP address")
 	}
-	logCleanup(listener.Close())
+	obs.LogCleanup(listener.Close())
 	return address.Port
 }
 
@@ -610,7 +612,7 @@ func TestARenewalFromAnotherTailnetNodeIsRefusedAndChangesNothing(t *testing.T) 
 	}
 }
 
-func listenForDevices(ctx context.Context, messages *hostMessages, cfg config.Config, store *state.State, client tailscale.Client) ([]*deviceListener, error) {
+func listenForDevices(ctx context.Context, messages *clitext.Messages, cfg config.Config, store *state.State, client tailscale.Client) ([]*deviceListener, error) {
 	routes, err := resolveDeviceRoutes(ctx, messages, cfg, client, tailnetStartupTimeout)
 	if err != nil {
 		return nil, err

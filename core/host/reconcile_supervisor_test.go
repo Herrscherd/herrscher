@@ -7,13 +7,14 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
 func TestReconcileStopsTheBridgeOfARemovedSession(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -43,7 +44,7 @@ func TestReconcileStopsTheBridgeOfARemovedSession(t *testing.T) {
 
 func TestReconcileStopsTheBridgeOfAnArchivedSession(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -59,7 +60,7 @@ func TestReconcileStopsTheBridgeOfAnArchivedSession(t *testing.T) {
 	sup.Start(sess)
 	h.reconcile(t.Context())
 
-	logCleanup(st.SetArchived("shelved", true))
+	obs.LogCleanup(st.SetArchived("shelved", true))
 	h.reconcile(t.Context())
 	if sup.Running("shelved") {
 		t.Fatal("an archived session must not leave a supervised bridge behind")

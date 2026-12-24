@@ -7,6 +7,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,14 +18,14 @@ func provisionSeedScope(ctx context.Context, mem contracts.Memory, project, agen
 		return
 	}
 	if project != "" {
-		logCleanup(provisioner.EnsureProject(ctx, contracts.ProjectKey(project), project))
+		obs.LogCleanup(provisioner.EnsureProject(ctx, contracts.ProjectKey(project), project))
 	}
 	if agent != "" {
-		logCleanup(provisioner.EnsureAgent(ctx, contracts.AgentKey(agent), agent))
+		obs.LogCleanup(provisioner.EnsureAgent(ctx, contracts.AgentKey(agent), agent))
 	}
 }
 
-func seedOrchestrator(ctx context.Context, messages *hostMessages, sess state.Session, explicitProject bool, learnedSkills string) (contracts.Orchestrator, contracts.Memory, error) {
+func seedOrchestrator(ctx context.Context, messages *clitext.Messages, sess state.Session, explicitProject bool, learnedSkills string) (contracts.Orchestrator, contracts.Memory, error) {
 	memProject, memAgent := sess.MemoryRoots()
 	resolver, err := newResolverWithTLS(messages, nil, os.Getenv("HERRSCHER_NATS"), RemoteTLSFromEnv())
 	if err != nil {
@@ -82,6 +84,6 @@ func NewLocalOrchestrator(ctx context.Context, log *slog.Logger, plugin contract
 
 func closeMemory(mem contracts.Memory) {
 	if mem != nil {
-		logCleanup(mem.Close())
+		obs.LogCleanup(mem.Close())
 	}
 }

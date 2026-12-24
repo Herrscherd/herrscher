@@ -52,11 +52,11 @@ func reminderRig(t *testing.T, remind time.Duration, window state.QuietHours) (*
 	t.Helper()
 	store := storeWithWindow(t, window)
 	approvals := newApprovalTableWithNoMountedLeaf(io.Discard).withNotifications(fixedSettings{remind: remind})
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.store = store
 	sessions.quiet = noticeGate{store: store, now: quietNoon}
 	gateway := newNoticeGateway()
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go driver.deliverNotices(ctx)

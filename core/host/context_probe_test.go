@@ -22,7 +22,7 @@ func startProbe(t *testing.T) (chan contracts.Event, chan contracts.Event, chan 
 	t.Helper()
 	toBridge := make(chan contracts.Event, 4)
 	from := make(chan contracts.Event, 4)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, from, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, from, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	done := make(chan probeResult, 1)
 	go func() {
@@ -82,7 +82,7 @@ func TestContextProbeEndsWhenTheBridgeHangsUp(t *testing.T) {
 func TestContextProbeGivesUpAsBusyWithoutInterruptingTheTurn(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	from := make(chan contracts.Event, 4)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, toBridge, from, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, from, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	d.probeWait = 20 * time.Millisecond
 	done := make(chan probeResult, 1)
@@ -114,7 +114,7 @@ func TestEncodeContextSizesIsTheJSONOfTheParts(t *testing.T) {
 }
 
 func TestProbeAnswerIsNotRelayedToGatewaysDuringATurn(t *testing.T) {
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	var relayed []contracts.Event
 	d.emitTap = func(event contracts.Event) { relayed = append(relayed, event) }
 	answer := probewire.Answer(probewire.Probe("c3"), contracts.Event{T: probewire.EventSizes})

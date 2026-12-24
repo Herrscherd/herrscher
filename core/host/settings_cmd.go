@@ -72,7 +72,7 @@ type settingsValues struct {
 
 const settingsResource = contracts.Resource(nsSettings)
 
-func settingsFamilyNode(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) (contracts.FamilyNode, error) {
+func settingsFamilyNode(messages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) (contracts.FamilyNode, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	node := contracts.Family(
@@ -81,7 +81,7 @@ func settingsFamilyNode(cliMessages *clitext.Messages, lang languageSource, path
 			ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false),
 		contracts.Leaf(name(verbSettingsGet), contracts.EffectRead, settingsGetRun(plugins, path)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
 			ValueParam(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, false),
-		contracts.Leaf(name(verbSettingsSet), contracts.EffectAdmin, settingsSetRun(cliMessages, lang, path, edits, plugins)).Role(contracts.RoleOwner).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(settingsResource).
+		contracts.Leaf(name(verbSettingsSet), contracts.EffectAdmin, settingsSetRun(messages, lang, path, edits, plugins)).Role(contracts.RoleOwner).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(settingsResource).
 			Param(paramSettingsPlugin, clitext.CmdParamSettingsPlugin, true).
 			Param(paramKey, clitext.CmdParamSettingsKey, true).
 			Param(paramValue, clitext.CmdParamSettingsValue, false).Secret(),
@@ -116,7 +116,7 @@ func settingsGetRun(plugins func() []contracts.Plugin, path func() string) func(
 	}
 }
 
-func settingsSetRun(cliMessages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) func(context.Context, contracts.Input) (contracts.Result, error) {
+func settingsSetRun(messages *clitext.Messages, lang languageSource, path func() string, edits *editLock, plugins func() []contracts.Plugin) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		plugin, err := settingsPluginNamed(plugins, settingsArg(input, paramSettingsPlugin, settingPluginIndex))
 		if err != nil {
@@ -130,11 +130,11 @@ func settingsSetRun(cliMessages *clitext.Messages, lang languageSource, path fun
 		if !given {
 			return contracts.Result{}, errSettingNoValue
 		}
-		return cli.Data(storeSetting(ctx, cliMessages, lang, path(), edits, setting, value))
+		return cli.Data(storeSetting(ctx, messages, lang, path(), edits, setting, value))
 	}
 }
 
-func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang languageSource, file string, edits *editLock, setting *contracts.Setting, value string) (string, error) {
+func storeSetting(ctx context.Context, messages *clitext.Messages, lang languageSource, file string, edits *editLock, setting *contracts.Setting, value string) (string, error) {
 	if setting.Env == "" {
 		return "", errSettingNoEnv
 	}
@@ -151,14 +151,14 @@ func storeSetting(ctx context.Context, cliMessages *clitext.Messages, lang langu
 		return "", err
 	}
 	if storedInVault(setting) {
-		return editVault(ctx, cliMessages, lang(), value != "", func(opened *vault.Editor) (string, error) {
+		return editVault(ctx, messages, lang(), value != "", func(opened *vault.Editor) (string, error) {
 			if err := writeVaultSetting(opened, setting.Env, value); err != nil {
 				return "", err
 			}
-			return vaultReply(cliMessages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: setting.Env}, opened.Home())
+			return vaultReply(messages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: setting.Env}, opened.Home())
 		})
 	}
-	return editEnv(cliMessages, lang, file, setting.Env, clitext.HostConfigSet, edits, func(doc *envDocument) error {
+	return editEnv(messages, lang, file, setting.Env, clitext.HostConfigSet, edits, func(doc *envDocument) error {
 		if value == "" {
 			doc.unset(setting.Env)
 			return nil

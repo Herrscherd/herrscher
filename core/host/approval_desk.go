@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -21,7 +23,7 @@ func hookDeskBound() time.Duration {
 }
 
 type approvalDesk struct {
-	messages  *hostMessages
+	messages  *clitext.Messages
 	lang      languageSource
 	warn      io.Writer
 	store     *state.State
@@ -30,7 +32,7 @@ type approvalDesk struct {
 	sessions  *sessionTable
 }
 
-func newApprovalDesk(messages *hostMessages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) *approvalDesk {
+func newApprovalDesk(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) *approvalDesk {
 	return &approvalDesk{messages: messages, lang: lang, warn: warn, store: store, agents: agents, approvals: approvals, sessions: sessions}
 }
 
@@ -110,7 +112,7 @@ func (d *approvalDesk) decideFor(ctx context.Context, consumer approvalConsumer,
 }
 
 func (d *approvalDesk) unknownConsumerReason() string {
-	return d.messages.text(d.lang(), msgApprovalUnknownConsumer, nil)
+	return d.messages.For(d.lang()).Text(clitext.ApprovalUnknownConsumer, nil)
 }
 
 func (d *approvalDesk) askerWithin(session string, bound time.Duration) contracts.ApprovalAsker {

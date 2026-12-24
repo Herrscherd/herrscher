@@ -15,6 +15,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -45,20 +47,20 @@ func skillLibraryOf(store *state.State) *skilllibrary.Library {
 }
 
 func skillActorOf(ctx context.Context, store *state.State) state.Actor {
-	actor, err := actorOfPrincipal(store, principalOf(ctx))
+	actor, err := actorOfPrincipal(store, authz.PrincipalFrom(ctx))
 	if err != nil {
 		return state.Actor{}
 	}
 	return actor
 }
 
-func skillWriterOf(ctx context.Context, messages *hostMessages, store *state.State) (state.Actor, error) {
-	actor, err := actorOfPrincipal(store, principalOf(ctx))
+func skillWriterOf(ctx context.Context, messages *clitext.Messages, store *state.State) (state.Actor, error) {
+	actor, err := actorOfPrincipal(store, authz.PrincipalFrom(ctx))
 	if err != nil {
-		return state.Actor{}, wrapHost(messages, err, msgSkillLibNoPerson, nil)
+		return state.Actor{}, messages.Failure(i18n.English, err, clitext.HostFaultSkillNoPerson, nil)
 	}
 	if err := actor.RequireLinked(); err != nil {
-		return state.Actor{}, wrapHost(messages, err, msgSkillLibNoPerson, nil)
+		return state.Actor{}, messages.Failure(i18n.English, err, clitext.HostFaultSkillNoPerson, nil)
 	}
 	return actor, nil
 }
@@ -67,7 +69,7 @@ func (v skillLibraryVerbs) failure(ctx context.Context, name string, version int
 	return skillLibraryError(v.messages, skillActorOf(ctx, v.store).IsLocal(), name, version, err)
 }
 
-func skillOwnerOf(messages *hostMessages, store *state.State, actor state.Actor, raw string) (skilllibrary.Owner, error) {
+func skillOwnerOf(messages *clitext.Messages, store *state.State, actor state.Actor, raw string) (skilllibrary.Owner, error) {
 	text := strings.TrimSpace(raw)
 	if text == "" || text == skillOwnerMe {
 		return ownerOrInvalid(messages, skilllibrary.OwnerPerson, actor.Person)
@@ -78,11 +80,11 @@ func skillOwnerOf(messages *hostMessages, store *state.State, actor state.Actor,
 	if name, ok := strings.CutPrefix(text, skillOwnerOrgWord); ok {
 		return ownerOrInvalid(messages, skilllibrary.OwnerOrg, name)
 	}
-	return skilllibrary.Owner{}, wrapHost(messages, nil, msgSkillLibOwnerInvalid, nil)
+	return skilllibrary.Owner{}, messages.Failure(i18n.English, nil, clitext.HostFaultSkillOwnerBad, nil)
 }
 
-func projectOwnerOf(messages *hostMessages, store *state.State, actor state.Actor, name string) (skilllibrary.Owner, error) {
-	unknown := wrapHost(messages, nil, msgSkillLibOwnerUnknown, map[string]any{nameParam: name})
+func projectOwnerOf(messages *clitext.Messages, store *state.State, actor state.Actor, name string) (skilllibrary.Owner, error) {
+	unknown := messages.Failure(i18n.English, nil, clitext.HostFaultSkillOwnerNone, clitext.Params{clitext.ParamName: name})
 	project, found := store.FindProject(name)
 	if !found {
 		return skilllibrary.Owner{}, unknown
@@ -97,10 +99,10 @@ func projectOwnerOf(messages *hostMessages, store *state.State, actor state.Acto
 	return owner, nil
 }
 
-func leaveOrgHoldingSkills(ctx context.Context, messages *hostMessages, store *state.State, org, person string) error {
-	owner, err := ownerOrInvalid(messages, skilllibrary.OwnerOrg, org)
+func leaveOrgHoldingSkills(ctx context.Context, messages *clitext.Messages, store *state.State, org, person string) error {
+	owner, err := skilllibrary.NewOwner(skilllibrary.OwnerOrg, org)
 	if err != nil {
-		return err
+		return orgStoreError(messages, state.ErrOrgUnknown, org, person)
 	}
 	var held skilllibrary.Holdings
 	err = skillLibraryOf(store).HoldingsOf(ctx, owner, func(found skilllibrary.Holdings) error {
@@ -109,24 +111,27 @@ func leaveOrgHoldingSkills(ctx context.Context, messages *hostMessages, store *s
 	})
 	switch {
 	case errors.Is(err, state.ErrOrgOwnsSkills):
-		return orgSkillsError(messages, org, held, err)
+		return orgSkillsError(messages, skillActorOf(ctx, store).IsLocal(), org, held, err)
 	case err != nil:
 		return orgStoreError(messages, err, org, person)
 	}
 	return nil
 }
 
-func orgSkillsError(messages *hostMessages, org string, held skilllibrary.Holdings, cause error) error {
+func orgSkillsError(messages *clitext.Messages, local bool, org string, held skilllibrary.Holdings, cause error) error {
 	if held.Owned() || len(held.Unreadable()) == 0 {
-		return wrapHost(messages, cause, msgOrgOwnsSkills, map[string]any{nameParam: org})
+		return messages.Failure(i18n.English, cause, clitext.OrgOwnsSkills, clitext.Params{clitext.ParamName: org})
 	}
-	return wrapHost(messages, cause, msgOrgSkillUnreadable, map[string]any{nameParam: org, "Skills": strings.Join(held.Unreadable(), ", ")})
+	if !local {
+		return messages.Failure(i18n.English, cause, clitext.OrgSkillUnreadableHidden, clitext.Params{clitext.ParamName: org})
+	}
+	return messages.Failure(i18n.English, cause, clitext.OrgSkillUnreadable, clitext.Params{clitext.ParamName: org, clitext.ParamSkills: strings.Join(held.Unreadable(), ", ")})
 }
 
-func ownerOrInvalid(messages *hostMessages, kind skilllibrary.OwnerKind, id string) (skilllibrary.Owner, error) {
+func ownerOrInvalid(messages *clitext.Messages, kind skilllibrary.OwnerKind, id string) (skilllibrary.Owner, error) {
 	owner, err := skilllibrary.NewOwner(kind, id)
 	if err != nil {
-		return skilllibrary.Owner{}, wrapHost(messages, err, msgSkillLibOwnerInvalid, nil)
+		return skilllibrary.Owner{}, messages.Failure(i18n.English, err, clitext.HostFaultSkillOwnerBad, nil)
 	}
 	return owner, nil
 }
@@ -202,72 +207,72 @@ func (bodyDir) Read([]byte) (int, error) { return 0, io.EOF }
 
 func (bodyDir) Close() error { return nil }
 
-func skillContentOf(messages *hostMessages, actor state.Actor, in contracts.Input) (fs.FS, func() error, error) {
+func skillContentOf(messages *clitext.Messages, actor state.Actor, in contracts.Input) (fs.FS, func() error, error) {
 	body, from := in.Get(skillParamBody), in.Get(skillParamFrom)
 	if (body == "") == (from == "") {
-		return nil, nil, wrapHost(messages, nil, msgSkillLibContentChoice, nil)
+		return nil, nil, messages.Failure(i18n.English, nil, clitext.HostFaultSkillContent, nil)
 	}
 	if body != "" {
 		return bodyFS(body), func() error { return nil }, nil
 	}
 	if !actor.IsLocal() {
-		return nil, nil, wrapHost(messages, nil, msgSkillLibFromLocal, nil)
+		return nil, nil, messages.Failure(i18n.English, nil, clitext.HostFaultSkillFromLocal, nil)
 	}
 	root, err := os.OpenRoot(from)
 	if err != nil {
-		return nil, nil, wrapHost(messages, err, msgSkillLibFromRead, map[string]any{nameParam: from})
+		return nil, nil, messages.Failure(i18n.English, err, clitext.HostFaultSkillFromRead, clitext.Params{clitext.ParamName: from})
 	}
 	return root.FS(), root.Close, nil
 }
 
-func skillLibraryError(messages *hostMessages, local bool, name string, version int, err error) error {
+func skillLibraryError(messages *clitext.Messages, local bool, name string, version int, err error) error {
 	var moved *skilllibrary.VersionMovedError
 	var limit *skilllibrary.LimitError
 	var corrupt *skilllibrary.CorruptError
-	if !local && errors.As(err, &corrupt) {
+	if !local && errors.As(err, &corrupt) && !errors.Is(err, skilllibrary.ErrSkillExists) {
 		err = skilllibrary.ErrUnknownSkill
 	}
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, skilllibrary.ErrUnknownSkill):
-		return wrapHost(messages, skilllibrary.ErrUnknownSkill, msgSkillLibUnknown, map[string]any{nameParam: name})
+		return messages.Failure(i18n.English, skilllibrary.ErrUnknownSkill, clitext.HostFaultSkillUnknown, clitext.Params{clitext.ParamName: name})
 	case errors.Is(err, skilllibrary.ErrSkillExists):
-		return wrapHost(messages, err, msgSkillLibExists, map[string]any{nameParam: name})
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillExists, clitext.Params{clitext.ParamName: name})
 	case errors.Is(err, errSkillDenied):
-		return wrapHost(messages, err, msgSkillLibDenied, map[string]any{nameParam: name})
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillDenied, clitext.Params{clitext.ParamName: name})
 	case errors.Is(err, skilllibrary.ErrReadOnly):
-		return wrapHost(messages, err, msgSkillLibReadOnly, map[string]any{nameParam: name})
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillReadOnly, clitext.Params{clitext.ParamName: name})
 	case errors.Is(err, skilllibrary.ErrSameContent):
-		return wrapHost(messages, err, msgSkillLibUnchanged, map[string]any{nameParam: name})
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillUnchanged, clitext.Params{clitext.ParamName: name})
 	case errors.As(err, &moved):
-		return wrapHost(messages, err, msgSkillLibMoved, map[string]any{nameParam: name, "Current": moved.Current, "Expected": moved.Expected})
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillMoved, clitext.Params{clitext.ParamName: name, clitext.ParamCurrent: moved.Current, clitext.ParamExpected: moved.Expected})
 	case errors.Is(err, skilllibrary.ErrUnknownVersion):
-		return wrapHost(messages, err, msgSkillLibVersionUnknown, map[string]any{nameParam: name, "Version": version})
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillVersion, clitext.Params{clitext.ParamName: name, clitext.ParamVersion: version})
 	case errors.Is(err, skilllibrary.ErrInvalidName):
-		return wrapHost(messages, err, msgSkillLibNameInvalid, nil)
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillNameInvalid, nil)
 	case errors.Is(err, skilllibrary.ErrInvalidOwner):
-		return wrapHost(messages, err, msgSkillLibOwnerInvalid, nil)
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillOwnerBad, nil)
 	case errors.As(err, &limit):
-		return wrapHost(messages, err, msgSkillLibLimit, nil)
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillLimit, nil)
 	case errors.Is(err, skills.ErrRefused), errors.Is(err, skilllibrary.ErrSymlink), errors.Is(err, skilllibrary.ErrNotRegular), errors.Is(err, skilllibrary.ErrNoSkillFile):
-		return wrapHost(messages, err, msgSkillLibRefused, map[string]any{nameParam: name})
+		return messages.Failure(i18n.English, err, clitext.HostFaultSkillRefused, clitext.Params{clitext.ParamName: name})
 	}
 	return err
 }
 
-func parseSkillVersion(messages *hostMessages, raw string) (int, error) {
+func parseSkillVersion(messages *clitext.Messages, raw string) (int, error) {
 	number, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || number < 1 {
-		return 0, wrapHost(messages, err, msgSkillLibNumber, map[string]any{nameParam: raw})
+		return 0, messages.Failure(i18n.English, err, clitext.HostFaultSkillNumber, clitext.Params{clitext.ParamName: raw})
 	}
 	return number, nil
 }
 
-func skillNameOf(messages *hostMessages, in contracts.Input) (string, error) {
+func skillNameOf(messages *clitext.Messages, in contracts.Input) (string, error) {
 	name := strings.TrimSpace(firstOperand(in))
 	if name == "" {
-		return "", wrapHost(messages, nil, msgSkillLibNameMissing, nil)
+		return "", messages.Failure(i18n.English, nil, clitext.HostFaultSkillNameMissing, nil)
 	}
 	return name, nil
 }
@@ -337,23 +342,37 @@ func librarySkillsFor(ctx context.Context, store *state.State) (librarySkills, e
 		if skillVisibleTo(store, actor, skill.Owner()) != nil {
 			continue
 		}
-		description, err := libraryDescriptionOf(lib, skill)
-		if err != nil {
-			return librarySkills{}, err
-		}
-		listing.rows = append(listing.rows, skillRow{
-			Name:        skill.Name(),
-			Label:       skill.Name(),
-			Origin:      skillOriginLibrary,
-			Scope:       skillScopeOfOwner(skill.Owner()),
-			Version:     strconv.Itoa(skill.Current().Number),
-			Owner:       skillOwnerLabel(store, skill.Owner()),
-			Source:      skillSourceLabel(skill.Source()),
-			Description: description,
-			MenuTokens:  skills.MenuTokens(skill.Name(), description),
-		})
+		listing.rows = append(listing.rows, libraryRowOf(store, lib, skill))
 	}
 	return listing, nil
+}
+
+func libraryRowOf(store *state.State, lib *skilllibrary.Library, skill skilllibrary.Skill) skillRow {
+	row := skillRow{
+		Name:    skill.Name(),
+		Label:   skill.Name(),
+		Origin:  skillOriginLibrary,
+		Scope:   skillScopeOfOwner(skill.Owner()),
+		Version: strconv.Itoa(skill.Current().Number),
+		Owner:   skillOwnerLabel(store, skill.Owner()),
+		Source:  skillSourceLabel(skill.Source()),
+	}
+	description, err := libraryDescriptionOf(lib, skill)
+	if err != nil {
+		row.Unreadable = true
+		return row
+	}
+	row.Description = description
+	row.MenuTokens = skills.MenuTokens(skill.Name(), description)
+	return row
+}
+
+func (l librarySkills) unreadableRows() []skillRow {
+	rows := make([]skillRow, 0, len(l.unreadable))
+	for _, name := range l.unreadable {
+		rows = append(rows, skillRow{Name: name, Label: name, Origin: skillOriginLibrary, Unreadable: true})
+	}
+	return rows
 }
 
 func libraryDescriptionOf(lib *skilllibrary.Library, skill skilllibrary.Skill) (string, error) {
@@ -361,7 +380,7 @@ func libraryDescriptionOf(lib *skilllibrary.Library, skill skilllibrary.Skill) (
 	if err != nil {
 		return "", err
 	}
-	defer func() { logCleanup(content.Close()) }()
+	defer func() { obs.LogCleanup(content.Close()) }()
 	return skills.Describe(content.FS()), nil
 }
 
@@ -386,10 +405,14 @@ func skillsTextWithLibrary(cliMessages *clitext.Messages, lang i18n.Language, hi
 	}
 	for index := range library.rows {
 		row := &library.rows[index]
-		lines = append(lines, replyText(cliMessages, lang).Text(clitext.HostSkillLibListRow, clitext.Params{clitext.ParamName: row.Name, clitext.ParamOwner: row.Owner, clitext.ParamSource: row.Source, clitext.ParamVersion: row.Version}))
+		if row.Unreadable {
+			lines = append(lines, cliMessages.For(lang).Text(clitext.HostSkillLibContentUnreadable, clitext.Params{clitext.ParamName: row.Name, clitext.ParamOwner: row.Owner, clitext.ParamSource: row.Source, clitext.ParamVersion: row.Version}))
+			continue
+		}
+		lines = append(lines, cliMessages.For(lang).Text(clitext.HostSkillLibListRow, clitext.Params{clitext.ParamName: row.Name, clitext.ParamOwner: row.Owner, clitext.ParamSource: row.Source, clitext.ParamVersion: row.Version}))
 	}
 	for _, name := range library.unreadable {
-		lines = append(lines, replyText(cliMessages, lang).Text(clitext.HostSkillLibUnreadable, clitext.Params{clitext.ParamName: name}))
+		lines = append(lines, cliMessages.For(lang).Text(clitext.HostSkillLibUnreadable, clitext.Params{clitext.ParamName: name}))
 	}
 	return strings.Join(lines, "\n")
 }

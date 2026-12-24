@@ -15,11 +15,11 @@ import (
 
 func TestATapIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 	var published []string
-	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), publish: func(_ string, event contracts.Event) {
+	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), publish: func(_ string, event contracts.Event) {
 		published = append(published, event.T)
 	}}
 	sess := state.Session{Person: state.LocalPersonID, Name: "window"}
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	gate := attachOneShotTaps(driver, sess, runtime)
 
 	driver.tapEvent(contracts.Event{T: "before"})
@@ -33,11 +33,11 @@ func TestATapIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 
 func TestAResumeTokenIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 	var resumed []string
-	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: newHostMessages(), cliMessages: clitext.NewMessages(), resume: func(_, token string) {
+	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), resume: func(_, token string) {
 		resumed = append(resumed, token)
 	}}
 	sess := state.Session{Person: state.LocalPersonID, Name: "window"}
-	driver := newSessionDriver(newHostMessages(), clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	driver := newSessionDriver(clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	gate := attachOneShotTaps(driver, sess, runtime)
 
 	driver.sink.Resume("before")
@@ -51,13 +51,13 @@ func TestAResumeTokenIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 
 func TestARefusedDeliveryWarnsOncePerKindWithTheSession(t *testing.T) {
 	var warned bytes.Buffer
-	gate := newSeedGate(newHostMessages(), "window", &warned, fixedLanguageSource(i18n.English))
+	gate := newSeedGate(clitext.NewMessages(), "window", &warned, fixedLanguageSource(i18n.English))
 	gate.shut()
 	refused := func() { t.Fatal("a delivery reached the session after the gate shut") }
-	gate.admit(msgSeedLateEvent, refused)
-	gate.admit(msgSeedLateEvent, refused)
-	gate.admit(msgSeedLateResume, refused)
-	gate.admit(msgSeedLateResume, refused)
+	gate.admit(clitext.SeedLateEvent, refused)
+	gate.admit(clitext.SeedLateEvent, refused)
+	gate.admit(clitext.SeedLateResume, refused)
+	gate.admit(clitext.SeedLateResume, refused)
 
 	lines := strings.Split(strings.TrimSuffix(warned.String(), "\n"), "\n")
 	if len(lines) != 2 {
@@ -84,13 +84,13 @@ func (p probeOrchestrator) Consolidate(ctx context.Context) error {
 }
 
 func TestConsolidationRunsWithTheGateShut(t *testing.T) {
-	gate := newSeedGate(newHostMessages(), "window", io.Discard, fixedLanguageSource(i18n.English))
+	gate := newSeedGate(clitext.NewMessages(), "window", io.Discard, fixedLanguageSource(i18n.English))
 	delivered := false
 	orch := probeOrchestrator{consolidate: func(context.Context) error {
-		gate.admit(msgSeedLateEvent, func() { delivered = true })
+		gate.admit(clitext.SeedLateEvent, func() { delivered = true })
 		return nil
 	}}
-	consolidateOneShot(context.Background(), orch, gate, state.Session{Person: state.LocalPersonID, Name: "window"}, newHostMessages(), io.Discard, fixedLanguageSource(i18n.English))
+	consolidateOneShot(context.Background(), orch, gate, state.Session{Person: state.LocalPersonID, Name: "window"}, clitext.NewMessages(), io.Discard, fixedLanguageSource(i18n.English))
 	if delivered {
 		t.Fatal("a tap reached the session during the consolidation: the gate must be shut before Consolidate")
 	}

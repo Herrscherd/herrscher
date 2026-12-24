@@ -43,7 +43,7 @@ func TestApproveVerbsAreDecidedByTheirLeafThroughTheHub(t *testing.T) {
 	} {
 		ctx := contracts.WithPrincipal(context.Background(), tc.who)
 		if strings.HasPrefix(tc.who, "session:") {
-			ctx = withSessionPrincipal(context.Background(), strings.TrimPrefix(tc.who, "session:"))
+			ctx = authz.WithPrincipal(context.Background(), authz.SessionPrincipal(strings.TrimPrefix(tc.who, "session:")))
 		}
 		_, err := h.authorize(ctx, tc.args)
 		if refused := err != nil; refused != tc.refused {
@@ -115,10 +115,10 @@ func TestAReconciledFalseLeafIsCutAtItsDeclaredBound(t *testing.T) {
 		t.Fatal(failures)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountNative(reg, node); err != nil {
+	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, reg: reg, live: make(map[string]liveSession)})
 	_, err := h.dispatchAuthorized(context.Background(), []string{"slowfam", "wait"})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("a leaf that skips the dispatch lock must be cut at its bound, got %v", err)
@@ -173,13 +173,13 @@ func TestApproveAskAtTheCeilingIsRefusedByTheDeskBeforeTheHubCuts(t *testing.T) 
 
 func approvePrincipalContext(who string) context.Context {
 	if session, isSession := strings.CutPrefix(who, "session:"); isSession {
-		return withSessionPrincipal(context.Background(), session)
+		return authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
 	}
 	if who == "local" {
 		return WithLocalOperator(context.Background())
 	}
 	if device, isDevice := strings.CutPrefix(who, "device:"); isDevice {
-		return withIdentityPrincipal(context.Background(), authz.DevicePrincipal(device))
+		return authz.WithPrincipal(context.Background(), authz.DevicePrincipal(device))
 	}
 	return contracts.WithPrincipal(context.Background(), who)
 }
@@ -231,10 +231,10 @@ func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessi
 	t.Helper()
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), nil); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), nil); err != nil {
 		t.Fatal(err)
 	}
-	localizeCommandErrors(newHostMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(operator))
+	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(operator))
 	_, err := reg.Dispatch(context.Background(), args)
 	if err == nil {
 		t.Fatalf("%v succeeded, want an error", args)

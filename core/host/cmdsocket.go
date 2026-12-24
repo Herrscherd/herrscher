@@ -13,11 +13,14 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -41,7 +44,7 @@ type cmdRequest = protocol.CommandRequest
 
 type cmdResponse = protocol.CommandResponse
 
-func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string, argv []string) (string, bool, error) {
+func dispatchLiveCommand(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string, argv []string) (string, bool, error) {
 	if path == "" {
 		return "", false, nil
 	}
@@ -51,13 +54,13 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	if err != nil {
 		return dialFailure(ctx, messages, err, path)
 	}
-	defer closeRead(conn)
+	defer obs.CloseRead(conn)
 	stopClose := closeOnDone(ctx, conn)
 	defer stopClose()
 	if deadline, ok := ctx.Deadline(); ok {
-		logCleanup(conn.SetDeadline(deadline))
+		obs.LogCleanup(conn.SetDeadline(deadline))
 	}
-	payload, err := json.Marshal(cmdRequest{Argv: argv, Token: callerTokenFrom(ctx), Lang: clitext.ClientLanguage().String()})
+	payload, err := json.Marshal(cmdRequest{Argv: argv, Token: authz.CallerToken(ctx), Lang: clitext.ClientLanguage().String()})
 	if err != nil {
 		return "", true, err
 	}
@@ -70,7 +73,7 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	}
 	var resp cmdResponse
 	if err := json.Unmarshal(line, &resp); err != nil {
-		return "", true, wrapHost(messages, err, msgCommandSocketDecode, nil)
+		return "", true, messages.CausedFailure(i18n.English, err, clitext.CommandSocketDecode, nil)
 	}
 	if resp.Protocol != protocol.Version {
 		return "", true, errProtocolMismatch
@@ -84,14 +87,14 @@ func dispatchLiveCommand(ctx context.Context, messages *hostMessages, layout run
 	return *resp.Ok, true, nil
 }
 
-func dialFailure(ctx context.Context, messages *hostMessages, err error, path string) (string, bool, error) {
+func dialFailure(ctx context.Context, messages *clitext.Messages, err error, path string) (string, bool, error) {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return "", true, ctxErr
 	}
 	if dialAbsent(err, path) {
-		return "", false, wrapHost(messages, errCommandSocketAbsent, msgCommandSocketAbsent, map[string]any{pathParam: path})
+		return "", false, messages.CausedFailure(i18n.English, errCommandSocketAbsent, clitext.CommandSocketAbsent, map[string]any{clitext.ParamVaultPath: path})
 	}
-	return "", true, wrapHost(messages, err, msgCommandSocketDial, map[string]any{pathParam: path, detailParam: err})
+	return "", true, messages.CausedFailure(i18n.English, err, clitext.CommandSocketDial, map[string]any{clitext.ParamVaultPath: path})
 }
 
 func commandFailure(resp cmdResponse) error {
@@ -112,7 +115,7 @@ func encodedNotice(err error) string {
 		return ""
 	}
 	encoded, encodeErr := compactwire.EncodeNotice(noticed.Notice())
-	logCleanup(encodeErr)
+	obs.LogCleanup(encodeErr)
 	return encoded
 }
 
@@ -123,7 +126,7 @@ func cancellationOr(ctx context.Context, err error) error {
 	return err
 }
 
-func openSocket(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string) (net.Listener, error) {
+func openSocket(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string) (net.Listener, error) {
 	if err := ensureSocketFree(ctx, messages, layout, path); err != nil {
 		return nil, err
 	}
@@ -134,9 +137,9 @@ var errSocketTaken = localized.NewSentinel(clitext.HostFaultSocketTaken, "anothe
 
 var errInstanceLocked = localized.NewSentinel(clitext.HostFaultInstanceLocked, "another daemon already holds the lock of this instance: stop it or pass --instance")
 
-func refuseTakenInstance(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, instID string) error {
+func refuseTakenInstance(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, instID string) error {
 	if path := answeringInstanceSocket(ctx, layout, instID); path != "" {
-		return wrapHost(messages, errSocketTaken, msgDaemonSocketTaken, map[string]any{pathParam: path})
+		return messages.CausedFailure(i18n.English, errSocketTaken, clitext.DaemonSocketTaken, map[string]any{clitext.ParamVaultPath: path})
 	}
 	return nil
 }
@@ -161,23 +164,23 @@ func dialWithin(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
-	logCleanup(conn.Close())
+	obs.LogCleanup(conn.Close())
 	return nil
 }
 
-func ensureSocketFree(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string) error {
+func ensureSocketFree(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string) error {
 	if socketAnswers(ctx, messages, layout, path) {
-		return wrapHost(messages, errSocketTaken, msgDaemonSocketTaken, map[string]any{pathParam: path})
+		return messages.CausedFailure(i18n.English, errSocketTaken, clitext.DaemonSocketTaken, map[string]any{clitext.ParamVaultPath: path})
 	}
 	return nil
 }
 
-func socketAnswers(ctx context.Context, messages *hostMessages, layout runtimedir.Layout, path string) bool {
+func socketAnswers(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string) bool {
 	conn, err := dialCommandSocket(ctx, messages, layout, path)
 	if err != nil {
 		return false
 	}
-	logCleanup(conn.Close())
+	obs.LogCleanup(conn.Close())
 	return true
 }
 
@@ -206,13 +209,13 @@ func (o *openConns) closeAll() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	for conn := range o.conns {
-		closeRead(conn)
+		obs.CloseRead(conn)
 	}
 }
 
 func releaseCommandSockets(acc, commands io.Closer, cancel context.CancelFunc, stopped <-chan struct{}) {
-	logCleanup(acc.Close())
-	logCleanup(commands.Close())
+	obs.LogCleanup(acc.Close())
+	obs.LogCleanup(commands.Close())
 	cancel()
 	<-stopped
 }
@@ -246,7 +249,7 @@ func acceptCommands(ctx context.Context, listener net.Listener, disp dispatcher,
 	}()
 	go func() {
 		<-ctx.Done()
-		closeRead(listener)
+		obs.CloseRead(listener)
 		<-accepting
 		close(stoppedCh)
 		if !handlers.joinWithin(joinBudget) {
@@ -301,8 +304,8 @@ func (h *commandHandlers) joinWithin(budget time.Duration) bool {
 }
 
 func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, readTimeout time.Duration) {
-	defer closeRead(conn)
-	logCleanup(conn.SetReadDeadline(time.Now().Add(readTimeout)))
+	defer obs.CloseRead(conn)
+	obs.LogCleanup(conn.SetReadDeadline(time.Now().Add(readTimeout)))
 	reader := bufio.NewReader(conn)
 	line, err := reader.ReadBytes('\n')
 	resp := cmdResponse{Protocol: protocol.Version}
@@ -314,10 +317,10 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 		msg := "command socket: malformed request"
 		resp.Err = &msg
 		resp.Code = protocol.ErrorMalformedRequest
-		logCleanup(auditMalformedRequest(ctx, disp))
+		obs.LogCleanup(auditMalformedRequest(ctx, disp))
 	default:
 		callCtx, stopWatching := watchHangUp(ctx, conn, reader, disp)
-		out, derr := disp.Dispatch(clitext.WithCallerLanguage(withCallerToken(callCtx, req.Token), req.Lang), req.Argv)
+		out, derr := disp.Dispatch(clitext.WithCallerLanguage(authz.WithCallerToken(callCtx, req.Token), req.Lang), req.Argv)
 		stopWatching()
 		if derr != nil {
 			msg := derr.Error()
@@ -330,8 +333,8 @@ func handleCommandConn(ctx context.Context, conn net.Conn, disp dispatcher, read
 		}
 	}
 	payload := encodeCommandResponse(resp)
-	logCleanup(conn.SetWriteDeadline(time.Now().Add(readTimeout)))
-	logWriteFailure(conn.Write(append(payload, '\n')))
+	obs.LogCleanup(conn.SetWriteDeadline(time.Now().Add(readTimeout)))
+	obs.LogWriteFailure(conn.Write(append(payload, '\n')))
 }
 
 func encodeCommandResponse(resp cmdResponse) []byte {
@@ -339,14 +342,14 @@ func encodeCommandResponse(resp cmdResponse) []byte {
 	if err == nil {
 		return payload
 	}
-	logCleanup(err)
+	obs.LogCleanup(err)
 	return encodeCommandFailure()
 }
 
 func encodeCommandFailure() []byte {
 	msg := "command socket: response could not be encoded"
 	payload, err := json.Marshal(cmdResponse{Protocol: protocol.Version, Err: &msg, Code: protocol.ErrorCommandFailed})
-	logCleanup(err)
+	obs.LogCleanup(err)
 	return payload
 }
 
@@ -367,7 +370,7 @@ func watchHangUp(ctx context.Context, conn net.Conn, reader *bufio.Reader, disp 
 		return ctx, func() {}
 	}
 	callCtx, cancel := context.WithCancel(ctx)
-	logCleanup(conn.SetReadDeadline(time.Time{}))
+	obs.LogCleanup(conn.SetReadDeadline(time.Time{}))
 	watched := make(chan struct{})
 	go func() {
 		defer close(watched)
@@ -379,7 +382,7 @@ func watchHangUp(ctx context.Context, conn net.Conn, reader *bufio.Reader, disp 
 		}
 	}()
 	return callCtx, func() {
-		logCleanup(conn.SetReadDeadline(time.Now()))
+		obs.LogCleanup(conn.SetReadDeadline(time.Now()))
 		<-watched
 		cancel()
 	}
@@ -389,7 +392,7 @@ func closeOnDone(ctx context.Context, conn net.Conn) func() {
 	closed := make(chan struct{})
 	stopAfter := context.AfterFunc(ctx, func() {
 		defer close(closed)
-		logCleanup(conn.Close())
+		obs.LogCleanup(conn.Close())
 	})
 	return func() {
 		if !stopAfter() {

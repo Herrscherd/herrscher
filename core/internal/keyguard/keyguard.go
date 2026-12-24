@@ -1,5 +1,6 @@
 // Package keyguard checks, with the type checker, that every message key of a catalogue is written
-// by its constant declared in a keys_*.go file, never by a literal or a conversion.
+// by its constant declared in a keys_*.go file, never by a literal or a conversion, and that every
+// message is given exactly the parameters its key declares.
 package keyguard
 
 import (
@@ -31,15 +32,28 @@ type KeyType struct {
 	Name    string
 }
 
-// Violations loads the packages matching pattern in dir, without their tests, and returns one message
-// per expression that spells a declared key without its constant, for every key type in keys. A literal
-// or a constant that equals a declared key is refused wherever it appears, outside keys_*.go files. A
-// conversion to a key type of a constant that no keys file declares is refused, and so is a conversion
-// of a runtime string to a key type, unless the conversion sits in a function named in boundaries, written
+// Sources is a set of type-checked packages whose message keys are checked.
+type Sources struct {
+	packages []*packages.Package
+}
+
+// Load type-checks the packages matching pattern in dir, without their tests.
+func Load(dir, pattern string) (*Sources, error) {
+	loaded, err := loadChecked(dir, pattern)
+	if err != nil {
+		return nil, err
+	}
+	return &Sources{packages: loaded}, nil
+}
+
+// KeyViolations returns one message per expression that spells a declared key without its constant.
+// A literal or a constant that equals a declared key is refused wherever it appears, outside keys_*.go
+// files. A conversion to the key type of a constant that no keys file declares is refused, and so is a
+// conversion of a runtime string, unless the conversion sits in a function named in boundaries, written
 // as import path and function name. A boundary exempts only its runtime conversion, never the rest of its
 // body. The empty key, the zero value that means no key, is not a catalogue key and is accepted.
-func Violations(dir, pattern string, keys []KeyType, boundaries []string) ([]string, error) {
-	loaded, err := loadChecked(dir, pattern)
+func (s *Sources) KeyViolations(key KeyType, boundaries []string) ([]string, error) {
+	keyType, err := s.keyType(key)
 	if err != nil {
 		return nil, err
 	}
@@ -47,16 +61,18 @@ func Violations(dir, pattern string, keys []KeyType, boundaries []string) ([]str
 	for _, name := range boundaries {
 		allowed[name] = true
 	}
+	declared := declaredValues(s.packages, keyType)
 	var found []string
-	for _, key := range keys {
-		keyType := keyTypeOf(loaded, key.Package, key.Name)
-		if keyType == nil {
-			return nil, fmt.Errorf("%w: %s.%s", errKeyTypeMissing, key.Package, key.Name)
-		}
-		declared := declaredValues(loaded, keyType)
-		for _, pkg := range loaded {
-			found = append(found, packageViolations(pkg, keyType, declared, allowed)...)
-		}
+	for _, pkg := range s.packages {
+		found = append(found, packageViolations(pkg, keyType, declared, allowed)...)
+	}
+	return found, nil
+}
+
+func (s *Sources) keyType(key KeyType) (types.Type, error) {
+	found := keyTypeOf(s.packages, key.Package, key.Name)
+	if found == nil {
+		return nil, fmt.Errorf("%w: %s.%s", errKeyTypeMissing, key.Package, key.Name)
 	}
 	return found, nil
 }

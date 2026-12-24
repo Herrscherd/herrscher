@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -53,12 +54,12 @@ type hub struct {
 	deviceSpans commandExporter
 	now         func() time.Time
 	warnings    io.Writer
-	messages    *hostMessages
+	messages    *clitext.Messages
 	log         *slog.Logger
-	cliMessages *clitext.Messages
-	sink        *warningSink
-	hosts       manager.Hosts
-	stopped     <-chan struct{}
+
+	sink    *warningSink
+	hosts   manager.Hosts
+	stopped <-chan struct{}
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
@@ -140,7 +141,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, writes pluginWrites, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.cliMessages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, cliMessages: sessions.cliMessages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
+	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
@@ -166,19 +167,19 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 }
 
 func (h *hub) lostWarningLine(lost int) string {
-	return h.messages.text(h.textLanguage()(), msgWarnWarningsDropped, map[string]any{countParam: lost})
+	return h.messages.For(h.textLanguage()()).Text(clitext.WarnWarningsDropped, map[string]any{clitext.ParamCount: lost})
 }
 
 func (h *hub) writeStillRunningLine() string {
-	return h.messages.text(h.textLanguage()(), msgWarnWriteStillRunning, nil)
+	return h.messages.For(h.textLanguage()()).Text(clitext.WarnWriteStillRunning, nil)
 }
 
 func (h *hub) operatorCommands() asOperator {
-	return asOperator{disp: h, lang: h.textLanguage(), messages: h.cliMessages}
+	return asOperator{disp: h, lang: h.textLanguage(), messages: h.messages}
 }
 
 func (h *hub) sessionCommands(name string) asSession {
-	return asSession{disp: h, session: name, lang: h.sessionLanguageSource(name), messages: h.cliMessages}
+	return asSession{disp: h, session: name, lang: h.sessionLanguageSource(name), messages: h.messages}
 }
 
 func (h *hub) reportSessionFailure(sess state.Session, stage supervisor.Stage, cause error) {
@@ -255,11 +256,11 @@ func (h *hub) announceSelfRun(admitted admission, runErr error) {
 }
 
 func selfRanNotice(how, subject string) contracts.Notice {
-	return contracts.Notice{Code: selfRanCode(how), Args: []contracts.Arg{contracts.Text(subjectParam, subject)}}
+	return contracts.Notice{Code: selfRanCode(how), Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, subject)}}
 }
 
 func selfFailedNotice(how, subject, detail string) contracts.Notice {
-	return contracts.Notice{Code: selfFailedCode(how), Args: []contracts.Arg{contracts.Text(subjectParam, subject), contracts.Text(detailParam, detail)}}
+	return contracts.Notice{Code: selfFailedCode(how), Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, subject), contracts.Text(clitext.ParamDetail, detail)}}
 }
 
 func selfRanCode(how string) contracts.Code {
@@ -314,7 +315,6 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 	return oneShotSeedRuntime{
 		warnings:        h.warnings,
 		messages:        h.messages,
-		cliMessages:     h.cliMessages,
 		sessionLanguage: h.sessionLanguageSource,
 		publish:         h.eventPublisher,
 		backend:         h.seedBackend,
@@ -331,7 +331,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		record: func(session string, entry state.TranscriptEntry) error {
 			err := h.appendTranscriptWith(oneShot, session, entry)
 			if err != nil {
-				warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionSeedTranscript, map[string]any{nameParam: session, detailParam: err})
+				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionSeedTranscript, map[string]any{clitext.ParamName: session})
 			}
 			return err
 		},
@@ -371,10 +371,10 @@ func (h *hub) refusedTakenName(ctx context.Context, err error) error {
 		return err
 	}
 	owner := h.st.PersonOfSession(taken.Name)
-	if owner != "" && owner == personOf(h.st, principalOf(ctx)) {
+	if owner != "" && owner == personOf(h.st, authz.PrincipalFrom(ctx)) {
 		return err
 	}
-	return h.chatRefusal(ctx, taken.Name, msgAccessRefusalNameTaken, err)
+	return h.chatRefusal(ctx, taken.Name, clitext.AccessRefusalNameTaken, err)
 }
 
 func guestSpec(spec contracts.CreateSession) contracts.CreateSession {
@@ -578,7 +578,7 @@ func (h *hub) keepResumeTokenWith(persists *persistWrites, session, token string
 	end := persists.begin()
 	defer end()
 	if err := h.st.SetResumeToken(session, token); err != nil {
-		warnLive(h.messages, h.warnings, h.sessionLanguageSource(session), msgWarnSessionResumeToken, map[string]any{nameParam: session, detailParam: err})
+		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionResumeToken, map[string]any{clitext.ParamName: session})
 	}
 }
 

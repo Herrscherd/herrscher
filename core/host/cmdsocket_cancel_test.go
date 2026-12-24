@@ -8,6 +8,9 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestDispatchLiveCommandReturnsWhenItsContextIsCancelled(t *testing.T) {
@@ -17,13 +20,13 @@ func TestDispatchLiveCommandReturnsWhenItsContextIsCancelled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	result := make(chan error, 1)
 	go func() {
-		_, _, dispatchErr := dispatchLiveCommand(ctx, newHostMessages(), layout, path, []string{"status"})
+		_, _, dispatchErr := dispatchLiveCommand(ctx, clitext.NewMessages(), layout, path, []string{"status"})
 		result <- dispatchErr
 	}()
 
@@ -31,7 +34,7 @@ func TestDispatchLiveCommandReturnsWhenItsContextIsCancelled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(conn.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(conn.Close()) })
 
 	cancel()
 	select {
@@ -50,11 +53,11 @@ func TestDispatchLiveCommandReportsCancellationBeforeDial(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, handled, dispatchErr := dispatchLiveCommand(ctx, newHostMessages(), isolatedRuntimeDir(t), path, []string{"status"})
+	_, handled, dispatchErr := dispatchLiveCommand(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), path, []string{"status"})
 	if !handled {
 		t.Fatal("a cancelled dial must stay handled, or the caller would run the command locally")
 	}

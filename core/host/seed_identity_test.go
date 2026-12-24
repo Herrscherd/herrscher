@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -98,7 +99,7 @@ func (identitySeedBackend) Close() error { return nil }
 func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contracts.Event, context.Context) {
 	t.Helper()
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	ctx := context.Background()
 	dir := t.TempDir()
 	isolateSeedAgent(t, dir, "reviewer")
@@ -117,10 +118,9 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 	var events []contracts.Event
 	ctx = withOneShotSeedRuntime(ctx, func() oneShotSeedRuntime {
 		return oneShotSeedRuntime{
-			desk:        seedDesk(t),
-			persists:    newPersistWrites(),
-			messages:    newHostMessages(),
-			cliMessages: clitext.NewMessages(),
+			desk:     seedDesk(t),
+			persists: newPersistWrites(),
+			messages: clitext.NewMessages(),
 			backend: func(context.Context, state.Session) (contracts.Backend, error) {
 				return identitySeedBackend{}, nil
 			},
@@ -135,7 +135,7 @@ const commandGuard = 30 * time.Second
 func dispatchCommandPipe(ctx context.Context, t *testing.T, disp dispatcher, argv []string) cmdResponse {
 	t.Helper()
 	server, client := net.Pipe()
-	defer closeRead(client)
+	defer obs.CloseRead(client)
 	done := make(chan struct{})
 	go func() {
 		handleCommandConn(ctx, server, disp, defaultCommandReadTimeout)
@@ -149,7 +149,7 @@ func dispatchCommandPipe(ctx context.Context, t *testing.T, disp dispatcher, arg
 	if _, writeErr := client.Write(append(request, '\n')); writeErr != nil {
 		t.Fatal(writeErr)
 	}
-	logCleanup(client.SetReadDeadline(time.Now().Add(commandGuard)))
+	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(commandGuard)))
 	line, err := bufio.NewReader(client).ReadBytes('\n')
 	if err != nil {
 		t.Fatalf("read command response: %v", err)

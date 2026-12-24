@@ -11,6 +11,10 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
@@ -39,7 +43,7 @@ func lockConnectionIDs(ctx context.Context, statePath string) (func(), error) {
 	}
 	return func() {
 		release()
-		logCleanup(root.Close())
+		obs.LogCleanup(root.Close())
 	}, nil
 }
 
@@ -55,7 +59,7 @@ func openLockFile(path string) (*os.File, error) {
 		return nil, err
 	}
 	file, err := filelock.OpenIn(root, name)
-	logCleanup(root.Close())
+	obs.LogCleanup(root.Close())
 	return file, err
 }
 
@@ -73,8 +77,8 @@ func openLockFile(path string) (*os.File, error) {
 // the kernel when the daemon exits, however it exits, so a crash never leaves a
 // lock nobody can clear. The pid is written for the error message alone; nothing
 // reads it to make a decision.
-func LockState(owner *Messages, statePath string) (func(), error) {
-	release, err := takeLock(owner.owner, StateLockPath(statePath))
+func LockState(owner *clitext.Messages, statePath string) (func(), error) {
+	release, err := takeLock(owner, StateLockPath(statePath))
 	if taken, ok := errors.AsType[*lockTakenError](err); ok {
 		return nil, &lockHeldError{StatePath: statePath, Holder: taken.Holder}
 	}
@@ -114,28 +118,28 @@ func lockOpenFailure(err error) error {
 	return err
 }
 
-func takeLock(messages *hostMessages, path string) (func(), error) {
+func takeLock(messages *clitext.Messages, path string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), privateDirMode); err != nil {
-		return nil, wrapHost(messages, err, msgLockDir, nil)
+		return nil, messages.CausedFailure(i18n.English, err, clitext.LockDir, nil)
 	}
 	lockFile, err := openLockFile(path)
 	if err != nil {
-		return nil, wrapHost(messages, lockOpenFailure(err), msgLockUnsafe, map[string]any{pathParam: path, detailParam: err})
+		return nil, messages.CausedFailure(i18n.English, lockOpenFailure(err), clitext.LockUnsafe, map[string]any{clitext.ParamVaultPath: path})
 	}
 	locked, err := filelock.TryLock(lockFile)
 	if err != nil {
-		closeRead(lockFile)
-		return nil, wrapHost(messages, err, msgLockState, nil)
+		obs.CloseRead(lockFile)
+		return nil, messages.CausedFailure(i18n.English, err, clitext.LockState, nil)
 	}
 	if !locked {
 		holder := readHolder(lockFile)
-		closeRead(lockFile)
+		obs.CloseRead(lockFile)
 		return nil, &lockTakenError{Holder: holder}
 	}
 	if err := lockFile.Truncate(0); err == nil {
-		logWriteFailure(lockFile.WriteAt([]byte(strconv.Itoa(os.Getpid())), 0))
+		obs.LogWriteFailure(lockFile.WriteAt([]byte(strconv.Itoa(os.Getpid())), 0))
 	}
-	return func() { closeRead(lockFile) }, nil
+	return func() { obs.CloseRead(lockFile) }, nil
 }
 
 func readHolder(f *os.File) string {
@@ -149,7 +153,7 @@ func readHolder(f *os.File) string {
 func readPID(file *os.File) int {
 	buf := make([]byte, pidReadBytes)
 	count, readErr := file.ReadAt(buf, 0)
-	logCleanup(readErr)
+	obs.LogCleanup(readErr)
 	pid, err := strconv.Atoi(strings.TrimSpace(string(buf[:count])))
 	if err != nil || pid <= 0 {
 		return 0

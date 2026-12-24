@@ -13,7 +13,7 @@ import (
 
 func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	p := newTestPendingApproval("alpha")
 	release := registerTestApproval(t, approvalTab, p)
 	defer release()
@@ -28,7 +28,7 @@ func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
 
 func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	alpha := &sessionDriver{name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
 	p := newTestPendingApproval("alpha")
@@ -47,7 +47,7 @@ func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 
 func TestHubPickRefusesAMalformedApprovalPick(t *testing.T) {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	alpha := &sessionDriver{name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
 	p := newTestPendingApproval("alpha")

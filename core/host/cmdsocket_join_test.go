@@ -9,6 +9,9 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testing.T) {
@@ -23,7 +26,7 @@ func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testin
 		<-stuck
 		return "late", nil
 	})
-	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), path)
+	listener, err := openSocket(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +39,7 @@ func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testin
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	if _, err = client.Write([]byte(`{"argv":["stuck"]}` + "\n")); err != nil {
 		t.Fatalf("write: %v", err)
 	}
@@ -61,7 +64,7 @@ func TestCommandSocketReleasesWithinItsJoinBudgetWhenAHandlerNeverEnds(t *testin
 	}
 	probe, err := (&net.Dialer{}).DialContext(context.WithoutCancel(ctx), "unix", path)
 	if err == nil {
-		logCleanup(probe.Close())
+		obs.LogCleanup(probe.Close())
 		t.Fatal("the command socket still answers after release")
 	}
 }
@@ -70,7 +73,7 @@ func TestCommandSocketClosesIdleConnectionsOnOverrun(t *testing.T) {
 	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), path)
+	listener, err := openSocket(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,14 +83,14 @@ func TestCommandSocketClosesIdleConnectionsOnOverrun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	cancel()
 	select {
 	case <-released:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the command socket never released with an idle connection open")
 	}
-	logCleanup(client.SetReadDeadline(time.Now().Add(2 * time.Second)))
+	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(2 * time.Second)))
 	_, readErr := client.Read(make([]byte, 1))
 	if netErr, ok := errors.AsType[net.Error](readErr); ok && netErr.Timeout() {
 		t.Fatal("the idle connection stayed open after the join overrun: the handler still waits on it")
@@ -98,7 +101,7 @@ func TestCommandSocketReportsNoOverrunWhenNothingIsRunning(t *testing.T) {
 	path := testSocketPath(t, "cmd.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	listener, err := openSocket(ctx, newHostMessages(), isolatedRuntimeDir(t), path)
+	listener, err := openSocket(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), path)
 	if err != nil {
 		t.Fatal(err)
 	}

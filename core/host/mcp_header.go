@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -31,11 +32,11 @@ var (
 	errMCPHeaderNoDaemon        = localized.NewSentinel(clitext.HostFaultMcpHeaderNoDaemon, "herrscher mcp header: no daemon answers on the operator socket")
 )
 
-func mcpHeaderRun(messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) cli.Runner {
+func mcpHeaderRun(messages *clitext.Messages, store *state.State, keeper *mcpregistry.Keeper, sessions *sessionTable) cli.Runner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		session := strings.TrimSpace(input.Get(paramSession))
-		if !sessions.tokenMatches(session, callerTokenFrom(ctx)) {
-			return contracts.Result{}, nameRefusal(messages, errMCPHeaderUnauthenticated, msgMcpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session)
+		if !sessions.tokenMatches(session, authz.CallerToken(ctx)) {
+			return contracts.Result{}, nameRefusal(messages, errMCPHeaderUnauthenticated, clitext.McpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session)
 		}
 		renew := strings.TrimSpace(input.Get(paramRenew)) == renewRequested
 		headers, err := sessionMCPHeaders(ctx, messages, store, keeper, session, strings.TrimSpace(input.Get(paramName)), renew)
@@ -47,27 +48,27 @@ func mcpHeaderRun(messages *hostMessages, store *state.State, keeper *mcpregistr
 	}
 }
 
-func sessionMCPHeaders(ctx context.Context, messages *hostMessages, store *state.State, keeper *mcpregistry.Keeper, session, name string, renew bool) (map[string]string, error) {
+func sessionMCPHeaders(ctx context.Context, messages *clitext.Messages, store *state.State, keeper *mcpregistry.Keeper, session, name string, renew bool) (map[string]string, error) {
 	sess, sessionFound := store.FindSession(session)
 	record, serverFound := store.FindMCPServer(name)
 	if !sessionFound || !serverFound || record.OAuth == nil || record.Owner == "" || record.Owner != sess.Person {
-		return nil, nameRefusal(messages, errMCPHeaderNotYours, msgMcpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name)
+		return nil, nameRefusal(messages, errMCPHeaderNotYours, clitext.McpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name)
 	}
 	server, err := resolveHeaders(ctx, record, keeper, renew)
 	switch {
 	case mcpregistry.ProviderUnavailable(err):
-		return nil, nameRefusal(messages, errMCPHeaderUnavailable, msgMcpHeaderUnavailable, contracts.CodeMCPHeaderUnavailable, name)
+		return nil, nameRefusal(messages, errMCPHeaderUnavailable, clitext.McpHeaderUnavailable, contracts.CodeMCPHeaderUnavailable, name)
 	case mcpregistry.NeedsSignIn(err):
 		if markErr := mcpregistry.MarkSignInNeeded(store, name); markErr != nil {
-			return nil, errors.Join(markErr, nameRefusal(messages, errMCPHeaderNotYours, msgMcpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name))
+			return nil, errors.Join(markErr, nameRefusal(messages, errMCPHeaderNotYours, clitext.McpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name))
 		}
-		return nil, nameRefusal(messages, errMCPHeaderNotYours, msgMcpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name)
+		return nil, nameRefusal(messages, errMCPHeaderNotYours, clitext.McpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name)
 	case errors.Is(err, mcpauth.ErrInsecureServer):
-		return nil, nameRefusal(messages, err, msgMcpHeaderInsecure, contracts.CodeMCPHeaderInsecure, name)
+		return nil, nameRefusal(messages, err, clitext.McpHeaderInsecure, contracts.CodeMCPHeaderInsecure, name)
 	case err != nil:
 		return nil, err
 	case len(server.Headers) == 0:
-		return nil, nameRefusal(messages, errMCPHeaderNotYours, msgMcpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name)
+		return nil, nameRefusal(messages, errMCPHeaderNotYours, clitext.McpHeaderNotYours, contracts.CodeMCPHeaderNotYours, name)
 	}
 	return server.Headers, nil
 }
@@ -80,7 +81,7 @@ func resolveHeaders(ctx context.Context, record state.MCPServer, keeper *mcpregi
 }
 
 // RunMCPHeader is the headers helper's side: it asks the daemon for the named server's headers for this session and writes them to out as JSON.
-func RunMCPHeader(ctx context.Context, layout RuntimeLayout, owner *Messages, out io.Writer, name string) error {
+func RunMCPHeader(ctx context.Context, layout RuntimeLayout, owner *clitext.Messages, out io.Writer, name string) error {
 	headers, err := FetchMCPHeaders(ctx, layout, owner, name, false)
 	if err != nil {
 		return err
@@ -94,7 +95,7 @@ func RunMCPHeader(ctx context.Context, layout RuntimeLayout, owner *Messages, ou
 }
 
 // FetchMCPHeaders asks the daemon for the headers of the named OAuth server for the session this process runs in, renewing the token first when renew is set.
-func FetchMCPHeaders(ctx context.Context, layout RuntimeLayout, owner *Messages, name string, renew bool) (map[string]string, error) {
+func FetchMCPHeaders(ctx context.Context, layout RuntimeLayout, owner *clitext.Messages, name string, renew bool) (map[string]string, error) {
 	served, err := ServedInstanceID(DefaultStatePath(), "")
 	if err != nil {
 		return nil, err
@@ -105,7 +106,7 @@ func FetchMCPHeaders(ctx context.Context, layout RuntimeLayout, owner *Messages,
 	if renew {
 		argv = append(argv, cli.FlagArg(paramRenew, renewRequested)...)
 	}
-	answer, handled, err := dispatchToOperatorDaemon(withCallerToken(ctx, os.Getenv(TokenVar)), owner.owner, layout, target, argv)
+	answer, handled, err := dispatchToOperatorDaemon(authz.WithCallerToken(ctx, os.Getenv(TokenVar)), owner, layout, target, argv)
 	switch {
 	case !handled:
 		return nil, errMCPHeaderNoDaemon

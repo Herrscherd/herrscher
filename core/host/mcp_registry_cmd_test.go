@@ -227,19 +227,31 @@ func TestMCPAddRefusesInvalidServerNames(t *testing.T) {
 }
 
 func TestMCPAddRefusesEachBadEnvironmentName(t *testing.T) {
-	cases := map[string]string{
-		"empty name":      `{"":"value-value"}`,
-		"equal sign":      `{"A=B":"value-value"}`,
-		"NUL in the name": `{"A\u0000B":"value-value"}`,
-		"line break":      `{"A\nB":"value-value"}`,
-		"space":           `{"A B":"value-value"}`,
+	named := func(key string) clitext.Params {
+		return clitext.Params{clitext.ParamServer: "docs", clitext.ParamKey: key}
 	}
-	for label, env := range cases {
+	unnamed := clitext.Params{clitext.ParamServer: "docs"}
+	cases := map[string]struct {
+		env    string
+		key    clitext.Key
+		params clitext.Params
+	}{
+		"empty name":      {`{"":"value-value"}`, clitext.MCPErrEnvEmpty, unnamed},
+		"equal sign":      {`{"A=B":"value-value"}`, clitext.MCPErrEnvEquals, named("A=B")},
+		"NUL in the name": {`{"A\u0000B":"value-value"}`, clitext.MCPErrEnvNUL, unnamed},
+		"line break":      {`{"A\nB":"value-value"}`, clitext.MCPErrEnvNewline, named("A\nB")},
+		"space":           {`{"A B":"value-value"}`, clitext.MCPErrEnvVault, named("A B")},
+	}
+	for label, tc := range cases {
 		t.Run(label, func(t *testing.T) {
 			cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-			_, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPEnv: env})
-			if err == nil {
-				t.Fatalf("add with environment %s must be refused", env)
+			_, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp", paramMCPEnv: tc.env})
+			want, textErr := clitext.NewMessages().Text(i18n.English, tc.key, tc.params)
+			if textErr != nil {
+				t.Fatalf("Text(%s): %v", tc.key, textErr)
+			}
+			if err == nil || err.Error() != want {
+				t.Fatalf("add with environment %s = %v, want %q", tc.env, err, want)
 			}
 			if len(store.SnapshotMCPServers()) != 0 {
 				t.Fatal("a refused environment must not register the server")

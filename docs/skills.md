@@ -335,7 +335,7 @@ that starts with `---` (any `SKILL.md` does) must be given in the inline form
 reads the daemon's disk, so only the local principal may use it: a linked person sending
 `--from` is refused. The folder is opened as a root, and a symbolic link that leaves it is
 refused rather than copied. `--expect <n>` on `edit` refuses the write when the current
-version is not `n`. `revert` and `share` take no `--expect`: they check the rights and the owner at
+version is not `n`. Without `--expect`, an `edit` reads the current version just before its write and is refused if another write lands in between, so a concurrent edit is never overwritten silently. `revert` and `share` take no `--expect`: they check the rights and the owner at
 the moment of the write.
 
 ## Related

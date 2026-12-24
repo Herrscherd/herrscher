@@ -170,7 +170,8 @@ func TestSkillListJSONGivesEachSkillOfTheSameTailADistinctName(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	writeInstalledSkill(t, home, "deploy", "---\nname: deploy\ndescription: Installed\n---\nbody\n")
-	rows := skillRowsFor(t,
+	rows := skillRowsFor(
+		t,
 		learnedSkillNode("agents/alpha/skills/deploy", "Alpha", nil),
 		learnedSkillNode("agents/beta/skills/deploy", "Beta", nil),
 	)
@@ -356,7 +357,8 @@ func TestSkillListJSONOffersEachAgentsOwnDeployAndTheInstalledOneBehindThem(t *t
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	writeInstalledSkill(t, home, "deploy", "---\nname: deploy\ndescription: Installed\n---\nbody\n")
-	rows := skillRowsFor(t,
+	rows := skillRowsFor(
+		t,
 		learnedSkillNode("agents/alpha/skills/deploy", "Alpha", nil),
 		learnedSkillNode("agents/beta/skills/deploy", "Beta", nil),
 	)
@@ -475,7 +477,8 @@ func TestSkillListJSONOffersTheSharedTwinOfAnEmptyPrivateSkill(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	empty := learnedSkillNode("agents/alpha/skills/deploy", "Private", nil)
 	empty.Body = " \n"
-	rows := skillRowsFor(t,
+	rows := skillRowsFor(
+		t,
 		learnedSkillNode("agents/alpha/skills/ship", "Ship", nil),
 		empty,
 		learnedSkillNode("projects/p/skills/deploy", "Shared", nil),
@@ -494,7 +497,8 @@ func TestSkillListJSONOffersTheSharedTwinOfAnEmptyPrivateSkill(t *testing.T) {
 
 func TestSkillListJSONOffersOneSharedSkillPerLabel(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	rows := skillRowsFor(t,
+	rows := skillRowsFor(
+		t,
 		learnedSkillNode("projects/p/skills/deploy", "Shared p", nil),
 		learnedSkillNode("projects/q/skills/deploy", "Shared q", nil),
 	)
@@ -536,7 +540,8 @@ func TestSkillListJSONRanksOverTheWholeListNotOnePage(t *testing.T) {
 
 func TestSkillListJSONOffersEachAgentItsOwnPrivateSkill(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	rows := skillRowsFor(t,
+	rows := skillRowsFor(
+		t,
 		learnedSkillNode("agents/alpha/skills/alpha", "Alpha", nil),
 		learnedSkillNode("agents/beta/skills/alpha", "Beta", nil),
 	)
@@ -554,7 +559,8 @@ func TestSkillListJSONKeepsASharedSkillBesideTheAgentPrivateOnesOfItsName(t *tes
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	writeInstalledSkill(t, home, "alpha", "---\nname: alpha\ndescription: Installed\n---\nbody\n")
-	rows := skillRowsFor(t,
+	rows := skillRowsFor(
+		t,
 		learnedSkillNode("agents/alpha/skills/alpha", "Alpha", nil),
 		learnedSkillNode("agents/beta/skills/alpha", "Beta", nil),
 		learnedSkillNode("projects/p/skills/shared", "Shared", nil),

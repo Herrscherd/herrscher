@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -178,7 +180,7 @@ func (p sessionPRs) claimAndAnnounceEnd(name string, record state.PullRequestRec
 	if !record.Ended() || p.notices.holdEndUntilBound(name) {
 		return nil
 	}
-	notice := contracts.Notice{Code: contracts.CodeSessionPRClosed, Args: []contracts.Arg{contracts.Text(nameParam, escapeLine(name)), contracts.Text(numberParam, strconv.Itoa(record.Number))}}
+	notice := contracts.Notice{Code: contracts.CodeSessionPRClosed, Args: []contracts.Arg{contracts.Text(clitext.ParamName, escapeLine(name)), contracts.Text(clitext.ParamNumber, strconv.Itoa(record.Number))}}
 	if record.State == contracts.PullRequestMerged {
 		notice.Code = contracts.CodeSessionPRMerged
 	}

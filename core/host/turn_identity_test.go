@@ -46,7 +46,7 @@ func relayTurnFrames(cancel context.CancelFunc, toBridge <-chan contracts.Event,
 }
 
 func identifiedTestDriver(to chan<- contracts.Event, from <-chan contracts.Event) (*sessionDriver, <-chan contracts.Event) {
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "same-name", nil, to, from, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "same-name", nil, to, from, io.Discard)
 	d.incarnation = "incarnation-a"
 	d.agent = "reviewer"
 	emitted := make(chan contracts.Event, 32)
@@ -208,7 +208,7 @@ func TestOffTurnEventDropsAForgedTurnID(t *testing.T) {
 func TestForgedTurnIDDuringAPickIsReplacedOnEveryGateway(t *testing.T) {
 	plain := &turnIDPlainGateway{}
 	routed := &turnIDRoutedGateway{}
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{
+	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{
 		{Gateway: plain, Reader: plain},
 		{Gateway: routed, Reader: routed},
 	}, nil, nil, io.Discard)

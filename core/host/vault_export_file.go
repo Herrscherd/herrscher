@@ -20,7 +20,7 @@ import (
 const VaultVerbExport = "export"
 
 // ExportVaultFile writes the armored export to the file named by --out on this machine. It refuses an existing path before the daemon is asked, and reports handled false when no daemon answers so that the caller can report it.
-func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, bool, error), input contracts.Input) (string, bool, error) {
+func ExportVaultFile(ctx context.Context, messages *clitext.Messages, lang i18n.Language, forward func(context.Context, []string) (string, bool, error), input contracts.Input) (string, bool, error) {
 	out, given := input.Lookup(VaultParamOut)
 	if !given {
 		return "", false, nil
@@ -50,7 +50,7 @@ func ExportVaultFile(ctx context.Context, cliMessages *clitext.Messages, lang i1
 	if writeErr := writeExportFile(path, armored); writeErr != nil {
 		return "", true, writeErr
 	}
-	reply, textErr := cliMessages.Text(lang, clitext.HostVaultExport, clitext.Params{clitext.ParamVaultPath: path})
+	reply, textErr := messages.Text(lang, clitext.HostVaultExport, clitext.Params{clitext.ParamVaultPath: path})
 	return reply, true, textErr
 }
 

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -29,20 +30,21 @@ const (
 )
 
 type hostPlacer struct {
-	messages       *hostMessages
+	messages       *clitext.Messages
 	lang           languageSource
 	warn           io.Writer
 	st             *state.State
 	layout         RuntimeLayout
+	sshVersion     *runner.SSHVersion
 	local          *worktree.Worktreer
 	sourceVersion  func() string
 	newRemote      func(runner.SSH, string) *worktree.Remote
 	binaryVerifier binaryVerifier
-	cli            *clitext.Messages
-	waitLimit      time.Duration
-	pollInterval   time.Duration
-	queue          *admissionQueue
-	workspaces     agent.Workspaces
+
+	waitLimit    time.Duration
+	pollInterval time.Duration
+	queue        *admissionQueue
+	workspaces   agent.Workspaces
 }
 
 type admissionQueue struct {
@@ -83,18 +85,18 @@ func (q *admissionQueue) leave(name string, ticket uint64) {
 
 type binaryVerifier func(ctx context.Context, transport runner.SSH, bin, digest string) error
 
-func newHostPlacer(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout, instanceID string, local *worktree.Worktreer, sourceVersion func() string, workspaces agent.Workspaces) hostPlacer {
+func newHostPlacer(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, layout RuntimeLayout, sshVersion *runner.SSHVersion, instanceID string, local *worktree.Worktreer, sourceVersion func() string, workspaces agent.Workspaces) hostPlacer {
 	return hostPlacer{
-		cli:           cliMessages,
 		messages:      messages,
 		lang:          lang,
 		warn:          warn,
 		st:            hostState,
 		layout:        layout,
+		sshVersion:    sshVersion,
 		local:         local,
 		sourceVersion: sourceVersion,
 		newRemote: func(r runner.SSH, bin string) *worktree.Remote {
-			return worktree.NewRemote(cliMessages, r, bin, instanceID)
+			return worktree.NewRemote(messages, r, bin, instanceID)
 		},
 		binaryVerifier: runner.VerifyBinaryOver,
 		waitLimit:      defaultHostWaitLimit,
@@ -112,7 +114,7 @@ func (p hostPlacer) resolve(name string) (state.Host, *worktree.Remote, error) {
 	if host.Bin == "" {
 		return state.Host{}, nil, &hostNotProvisionedError{Name: name}
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, host)
+	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
 	if err != nil {
 		return state.Host{}, nil, err
 	}
@@ -182,7 +184,7 @@ func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, er
 	if err != nil {
 		return nil, err
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, host)
+	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +315,7 @@ func (p hostPlacer) remoteWorktreeOn(hostName, project, dir, backend string) (se
 	if err != nil {
 		return sessionmove.RemoteWorktree{}, err
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, host)
+	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
 	if err != nil {
 		return sessionmove.RemoteWorktree{}, err
 	}
@@ -334,7 +336,7 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	if project == "" {
 		return nil
 	}
-	run, err := runnerFor(p.messages, p.lang, p.warn, p.layout, host)
+	run, err := runnerFor(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
 	if err != nil {
 		return err
 	}
@@ -343,10 +345,10 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	}
 	origin, err := originOf(ctx, filepath.Join(p.st.WorkspaceRoot(), filepath.Base(repo)))
 	if err != nil {
-		return wrapHost(p.messages, err, msgHostsClone, map[string]any{"Project": project, "Host": name})
+		return p.messages.CausedFailure(i18n.English, err, clitext.HostsClone, map[string]any{"Project": project, "Host": name})
 	}
 	if refuseErr := gitenv.RefuseCloneOrigin(origin); refuseErr != nil {
-		return wrapHost(p.messages, refuseErr, msgHostsClone, map[string]any{"Project": project, offerHostParam: name})
+		return p.messages.CausedFailure(i18n.English, refuseErr, clitext.HostsClone, map[string]any{"Project": project, clitext.ParamHost: name})
 	}
 	if _, cloneErr := capture(ctx, run, "git", "clone", "--", origin, repo); cloneErr != nil {
 		return cloneErr

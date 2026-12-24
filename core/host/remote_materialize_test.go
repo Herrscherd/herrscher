@@ -14,6 +14,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 )
 
@@ -41,7 +42,7 @@ func newWorkspaceAgent(t *testing.T) agent.Agent {
 func TestStagedAgentTarCarriesTheBackendFilesAndTheRemoteWorkspace(t *testing.T) {
 	declareWorkspaceBackend(t)
 	a := newWorkspaceAgent(t)
-	r, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, "/srv/work/proj/.herrscher-sessions/inst/s1", "/far/bin/herrscher")
+	r, err := stageAgentTar(t.Context(), clitext.NewMessages(), agent.Workspaces{}, a, "/srv/work/proj/.herrscher-sessions/inst/s1", "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +119,7 @@ func TestExtractTarRefusesAnEscapingMember(t *testing.T) {
 	if err := tw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := extractTar(newHostMessages(), strings.NewReader(buf.String()), dir); err == nil {
+	if err := extractTar(clitext.NewMessages(), strings.NewReader(buf.String()), dir); err == nil {
 		t.Fatal("want a refusal")
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(dir), "escaped")); err == nil {
@@ -143,7 +144,7 @@ func TestExtractTarRefusesAWriteThroughASymlinkInTheDestination(t *testing.T) {
 	if err := tw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := extractTar(newHostMessages(), strings.NewReader(buf.String()), dst); err == nil {
+	if err := extractTar(clitext.NewMessages(), strings.NewReader(buf.String()), dst); err == nil {
 		t.Fatal("want a refusal for a member that resolves through a symlink")
 	}
 	if _, err := os.Stat(filepath.Join(outside, "victim.txt")); err == nil {

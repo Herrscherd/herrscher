@@ -45,7 +45,7 @@ func connectFixture(t *testing.T, expiry time.Time) host.SignInConnections {
 	})
 	fake.GrantTokens(connectTestAccess, connectTestRefresh, expiry)
 	fake.UseSignInPages(contracts.ConnectorPages{Install: connectTestInstallPage, Revoke: connectTestRevokePage + connectTestClientID}, connectTestHost)
-	sign, err := host.NewSignInConnections(filepath.Join(t.TempDir(), "state.json"), fake.Connector())
+	sign, err := host.NewSignInConnections(clitext.NewMessages(), filepath.Join(t.TempDir(), "state.json"), fake.Connector())
 	if err != nil {
 		t.Fatalf("NewSignInConnections: %v", err)
 	}

@@ -10,13 +10,14 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "golive-" + newTurnID()
-	if err := ensureRuntimeDir(newHostMessages(), layout, SessionCommandSocketPathIn(layout, "", name)); err != nil {
+	if err := ensureRuntimeDir(clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, "", name)); err != nil {
 		t.Fatal(err)
 	}
 	answeringListener(t, SessionCommandSocketPathIn(layout, "", name))
@@ -28,7 +29,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		nil,
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
-		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		newSessionTable(clitext.NewMessages(), nil, nil),
 		pluginWritesAllow,
 	)
 	h.runtime = layout
@@ -40,7 +41,7 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		t.Fatal("a session whose command socket is taken was reported live")
 	}
 	if conn, dialErr := control.Dial(control.SocketPath(layout, "", name)); dialErr == nil {
-		logCleanup(conn.Close())
+		obs.LogCleanup(conn.Close())
 		t.Fatal("the control socket stayed open after the session failed to start")
 	}
 }

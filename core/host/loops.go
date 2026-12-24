@@ -8,18 +8,21 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/health"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const healthWindow = 90 * time.Second
 
-func serveHealth(ctx context.Context, addr string, monitor *health.Health, messages *hostMessages, lang languageSource, warn io.Writer) {
+func serveHealth(ctx context.Context, addr string, monitor *health.Health, messages *clitext.Messages, lang languageSource, warn io.Writer) {
 	srv := newHealthServer(addr, monitor)
-	go func() { <-ctx.Done(); closeRead(srv) }()
+	go func() { <-ctx.Done(); obs.CloseRead(srv) }()
 	if err := srv.ListenAndServe(); err != nil && ctx.Err() == nil {
-		warnLive(messages, warn, lang, msgWarnHealthServer, map[string]any{detailParam: err})
+		warnLiveCaused(messages, warn, lang, err, clitext.WarnHealthServer, nil)
 	}
 }
 
@@ -31,7 +34,7 @@ func newHealthServer(addr string, monitor *health.Health) *http.Server {
 		if !snap.Online {
 			writer.WriteHeader(http.StatusServiceUnavailable)
 		}
-		logCleanup(json.NewEncoder(writer).Encode(snap))
+		obs.LogCleanup(json.NewEncoder(writer).Encode(snap))
 	})
 	return &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: healthReadHeaderTimeout}
 }
@@ -71,7 +74,7 @@ func statusLoop(ctx context.Context, channels contracts.ChannelReader, channelID
 		content := statusContent(instanceID, snap)
 		messageID, err := channels.UpsertStatusMessage(ctx, channelID, hostState.StatusMessageID, content)
 		if err == nil && messageID != hostState.StatusMessageID {
-			logCleanup(hostState.SetStatusMessageID(messageID))
+			obs.LogCleanup(hostState.SetStatusMessageID(messageID))
 		}
 	}
 	render()

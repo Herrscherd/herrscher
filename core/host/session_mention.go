@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -20,7 +21,6 @@ const (
 	mentionPunctuation = ",:."
 	textFlag           = "--text"
 	nameFlag           = "--" + paramName
-	sessionsKey        = "Sessions"
 )
 
 type mentionRoute struct {
@@ -41,8 +41,8 @@ func (h *hub) mentionRouteOf(ctx context.Context, args []string) (mentionRoute, 
 }
 
 func (h *hub) routeMention(ctx context.Context, parent, text string, attached bool) (string, string, bool, error) {
-	principal := principalOf(ctx)
-	if principal.Session != "" || principal.ID == "" || strings.HasPrefix(principal.ID, unverifiedPrefix) || h.st == nil {
+	principal := authz.PrincipalFrom(ctx)
+	if principal.Session != "" || principal.ID == "" || principal.OnlyClaimed() || h.st == nil {
 		return "", "", false, nil
 	}
 	sessions := h.st.SnapshotSessions()
@@ -58,10 +58,10 @@ func (h *hub) routeMentionTo(ctx context.Context, candidate mentionCandidate, ch
 	permitted, denied := h.splitWritable(ctx, children, candidate.rest)
 	switch {
 	case len(permitted) > 1:
-		return "", "", false, wrapHost(h.messages, nil, msgMentionAmbiguous, mentionParams(candidate.handle, quotedNames(permitted)))
+		return "", "", false, h.messages.CausedFailure(i18n.English, nil, clitext.MentionAmbiguous, localized.Params{clitext.ParamName: candidate.handle, clitext.ParamSessions: quotedNames(permitted)})
 	case len(permitted) == 1:
 		if candidate.rest == "" && !attached {
-			return "", "", false, wrapHost(h.messages, nil, msgMentionEmpty, localized.Params{nameParam: candidate.handle})
+			return "", "", false, h.messages.CausedFailure(i18n.English, nil, clitext.MentionEmpty, localized.Params{clitext.ParamName: candidate.handle})
 		}
 		return permitted[0], candidate.rest, true, nil
 	case len(denied) > 0 && h.sessionListVisible(ctx):
@@ -109,7 +109,7 @@ func (d *sessionDriver) relayMention(ctx context.Context, kind string, inbound c
 	if d.sessions == nil || d.sessions.routes == nil || kind == "" || inbound.AuthorID == "" {
 		return false
 	}
-	ctx = withIdentityPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
+	ctx = authz.WithPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
 	child, rest, routed, err := d.sessions.routes(ctx, d.name, inbound.Text, len(inbound.Attachments) > 0)
 	if err != nil {
 		d.fanOutHost(ctx, d.mentionStatus(err))
@@ -133,11 +133,11 @@ func (t *sessionTable) mentionOf(ctx context.Context, parent, text string, attac
 }
 
 func (d *sessionDriver) ackMention(ctx context.Context, child string) {
-	d.fanOutHost(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(msgMentionRouted, mentionParams(child, ""))})
+	d.fanOutHost(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(clitext.MentionRouted, localized.Params{clitext.ParamName: child})})
 }
 
 func (d *sessionDriver) mentionStatus(err error) contracts.Event {
-	text := localizeHostError(d.messages, d.cliMessages, d.textLanguage()(), err).Error()
+	text := LocalizeError(d.messages, d.textLanguage()(), err).Error()
 	return contracts.Event{T: eventwire.EventStatus, Text: text}
 }
 
@@ -146,7 +146,7 @@ func sendArgs(session, text string) []string {
 }
 
 func (h *hub) mentionAck(ctx context.Context, child string) contracts.Result {
-	text, err := h.messages.Text(clitext.CallerLanguage(ctx, h.textLanguage()), catalogKey(msgMentionRouted), mentionParams(child, ""))
+	text, err := h.messages.Text(clitext.CallerLanguage(ctx, h.textLanguage()), clitext.MentionRouted, localized.Params{clitext.ParamName: child})
 	if err != nil {
 		slog.Warn("mention acknowledgement not rendered, the message was sent", "child", child, "err", err)
 		return contracts.Result{}
@@ -220,8 +220,4 @@ func withoutFlag(args []string, flag string) []string {
 
 func inlineFlag(flag, value string) string {
 	return flag + "=" + value
-}
-
-func mentionParams(name, sessions string) localized.Params {
-	return localized.Params{nameParam: name, sessionsKey: sessions}
 }

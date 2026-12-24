@@ -14,7 +14,7 @@ import (
 )
 
 func accessTestSessions(clock *time.Time) *sessionTable {
-	sessions := newSessionTable(newHostMessages(), nil, fixedLanguageSource(i18n.English), nil)
+	sessions := newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	sessions.access.clock = func() time.Time { return *clock }
 	sessions.liveness = func() (map[string]bool, error) { return make(map[string]bool), nil }
 	return sessions
@@ -243,7 +243,7 @@ func TestConnectionRequestRefusesAnUnknownConnection(t *testing.T) {
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
 	input := contracts.Input{Rest: []string{"testbackend:ghost"}}
-	_, err := requestConnection(WithLocalOperator(context.Background()), newHostMessages(), clitext.NewMessages(), i18n.English, store, catalog, sessions, input)
+	_, err := requestConnection(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.English, store, catalog, sessions, input)
 	if !errors.Is(err, state.ErrConnectionUnknown) {
 		t.Fatalf("err = %v, want state.ErrConnectionUnknown", err)
 	}

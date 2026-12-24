@@ -19,7 +19,7 @@ import (
 
 func listMemoryAs(t *testing.T, st *state.State, principal authz.Principal, args map[string]string) memoryListReply {
 	t.Helper()
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, principal)
+	ctx := authz.WithPrincipal(context.Background(), principal)
 	res, err := listRunnerOf(st)(ctx, contracts.Input{Args: args, JSON: true})
 	if err != nil {
 		t.Fatalf("memory list as %+v: %v", principal, err)
@@ -63,7 +63,7 @@ func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Name: "stray", Project: "shop", Repo: "api", Person: "max"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:3", Session: "stray"})
+	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:3", Session: "stray"})
 	_, err := listRunnerOf(st)(ctx, contracts.Input{JSON: true})
 	if err == nil {
 		t.Fatal("a session of a person outside the governed project listed its memory")
@@ -73,7 +73,7 @@ func TestASessionOutsideTheProjectIsRefusedTheList(t *testing.T) {
 func TestAnUnlinkedDeviceCannotListMemory(t *testing.T) {
 	useFakeMemory(t, &fakeMemory{nodes: make(map[string]contracts.Node)})
 	st := governedMemoryState(t)
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "device:x"})
+	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "device:x"})
 	_, err := listRunnerOf(st)(ctx, contracts.Input{JSON: true})
 	if !errors.Is(err, state.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked device listed memory: err = %v, want state.ErrCallerUnlinked", err)
@@ -175,7 +175,7 @@ func TestMemoryListCarriesTheRecallsAndTheLastRecallDateOfEachMemory(t *testing.
 	if docs := byID["projects/shop/docs"]; docs.Recalls == nil || *docs.Recalls != 0 || docs.LastRecalledAt != "" {
 		t.Fatalf("never recalled memory = %+v, want 0 recalls and no date", docs)
 	}
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:1"})
+	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
 	res, err := listRunnerOf(st)(ctx, contracts.Input{Args: nil, JSON: true})
 	if err != nil {
 		t.Fatal(err)
@@ -206,7 +206,7 @@ func TestMemoryListAsksOnlyForMemoryKindsAndNoLimitOfItsOwn(t *testing.T) {
 }
 
 func listRunnerOf(st *state.State) cli.Runner {
-	return memoryListRun(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
+	return memoryListRun(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
 }
 
 func TestMemoryListOmitsRecallsWhenTheOrchestratorDoesNotCount(t *testing.T) {
@@ -218,7 +218,7 @@ func TestMemoryListOmitsRecallsWhenTheOrchestratorDoesNotCount(t *testing.T) {
 	if err := os.WriteFile(memoryRecallsPath(statePathOf(st)), []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:1"})
+	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
 	res, err := listRunnerOf(st)(ctx, contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatal(err)

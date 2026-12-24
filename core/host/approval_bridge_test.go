@@ -12,8 +12,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/echotest"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func connectedPair(t *testing.T) (*control.Conn, *control.Conn) {
@@ -26,17 +28,17 @@ func connectedPair(t *testing.T) (*control.Conn, *control.Conn) {
 		t.Fatalf("listen: %v", err)
 	}
 	acceptor := control.Serve(ctx, listener)
-	t.Cleanup(func() { closeRead(acceptor) })
+	t.Cleanup(func() { obs.CloseRead(acceptor) })
 	bridgeSide, err := control.DialContext(ctx, path)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	t.Cleanup(func() { closeRead(bridgeSide) })
+	t.Cleanup(func() { obs.CloseRead(bridgeSide) })
 	daemonSide, ok := <-acceptor.Conns()
 	if !ok {
 		t.Fatal("the daemon never accepted the bridge")
 	}
-	t.Cleanup(func() { closeRead(daemonSide) })
+	t.Cleanup(func() { obs.CloseRead(daemonSide) })
 	return daemonSide, bridgeSide
 }
 
@@ -48,14 +50,14 @@ func startDaemonSide(t *testing.T, daemonSide *control.Conn, approvals bridgeApp
 }
 
 func deskApprovals(asker contracts.ApprovalAsker) bridgeApprovals {
-	return bridgeApprovals{asker: asker, messages: newHostMessages(), lang: fixedLanguageSource(i18n.English)}
+	return bridgeApprovals{asker: asker, messages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English)}
 }
 
 func readBridgeAnswers(t *testing.T, bridgeSide *control.Conn) <-chan contracts.ApprovalAnswer {
 	t.Helper()
 	answers := make(chan contracts.ApprovalAnswer, 4)
 	go func() {
-		logCleanup(bridgeSide.Scan(func(event contracts.Event) error {
+		obs.LogCleanup(bridgeSide.Scan(func(event contracts.Event) error {
 			var answer contracts.ApprovalAnswer
 			if event.T == eventwire.ApprovalAnswerMessage && json.Unmarshal([]byte(event.Value), &answer) == nil {
 				answers <- answer

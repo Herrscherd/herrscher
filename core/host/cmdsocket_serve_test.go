@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
@@ -13,7 +14,7 @@ const serverJoinBudget = 30 * time.Second
 
 func openTestCommandSocket(ctx context.Context, t *testing.T, layout runtimedir.Layout, path string) net.Listener {
 	t.Helper()
-	listener, err := openSocket(ctx, newHostMessages(), layout, path)
+	listener, err := openSocket(ctx, clitext.NewMessages(), layout, path)
 	if err != nil {
 		t.Fatalf("open command socket: %v", err)
 	}

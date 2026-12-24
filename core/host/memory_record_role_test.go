@@ -41,8 +41,8 @@ func governedMemoryState(t *testing.T) *state.State {
 }
 
 func recordAs(st *state.State, principal authz.Principal) error {
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, principal)
-	run := memoryRecordRun(newHostMessages(), clitext.NewMessages(), languageSource(func() i18n.Language { return i18n.English }), st)
+	ctx := authz.WithPrincipal(context.Background(), principal)
+	run := memoryRecordRun(clitext.NewMessages(), languageSource(func() i18n.Language { return i18n.English }), st)
 	_, err := run(ctx, contracts.Input{Args: map[string]string{"key": "k", "kind": "note"}})
 	return err
 }

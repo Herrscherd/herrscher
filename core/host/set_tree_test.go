@@ -28,7 +28,7 @@ func mountedSetLeaf(t *testing.T, hdl *manager.Handler, leaf string) mountedComm
 		t.Fatalf("the set family refused to build: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountNative(reg, node); err != nil {
+	if err := reg.MountNative(node); err != nil {
 		t.Fatalf("the set family refused to mount: %v", err)
 	}
 	return mountedLeaf(t, reg, []string{"set", leaf})
@@ -59,7 +59,7 @@ func TestASessionPutsASetLeafToTheOperatorAndAStewardRunsIt(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
 	for _, args := range setVerbs() {
-		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {
+		if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, args); !typed || kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)
 		}
 		request := authz.RequestOf(reg.Index().Verb(args[:2]))
@@ -67,7 +67,7 @@ func TestASessionPutsASetLeafToTheOperatorAndAStewardRunsIt(t *testing.T) {
 		if !authz.Escalable(request, authz.Agent()) {
 			t.Fatalf("a session's %v is not put to the operator", args[:2])
 		}
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), args); err != nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args); err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
 	}

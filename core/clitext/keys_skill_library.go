@@ -2,49 +2,90 @@ package clitext
 
 // Help keys of the skill verbs' parameters.
 const (
-	CmdParamSkillOwner      = "cli.help.param.skill.owner"
-	CmdParamSkillNote       = "cli.help.param.skill.note"
-	CmdParamSkillBody       = "cli.help.param.skill.body"
-	CmdParamSkillFrom       = "cli.help.param.skill.from"
-	CmdParamSkillExpect     = "cli.help.param.skill.expect"
-	CmdParamSkillTo         = "cli.help.param.skill.to"
-	HostSkillLibCreated     = "cli.host.skill_lib.created"
-	HostSkillLibEdited      = "cli.host.skill_lib.edited"
-	HostSkillLibReverted    = "cli.host.skill_lib.reverted"
-	HostSkillLibShared      = "cli.host.skill_lib.shared"
-	HostSkillLibHeader      = "cli.host.skill_lib.header"
-	HostSkillLibDescription = "cli.host.skill_lib.description"
-	HostSkillLibFiles       = "cli.host.skill_lib.files"
-	HostSkillLibVersionRow  = "cli.host.skill_lib.version_row"
-	HostSkillLibCopyOf      = "cli.host.skill_lib.copy_of"
-	HostSkillLibFinding     = "cli.host.skill_lib.finding"
-	HostSkillLibListRow     = "cli.host.skill_lib.list_row"
-	HostSkillLibUnreadable  = "cli.host.skill_lib.unreadable"
-	HostSkillLibNoVersions  = "cli.host.skill_lib.no_versions"
-	ParamDescription        = "Description"
-	ParamFiles              = "Files"
+	CmdParamSkillOwner            = "cli.help.param.skill.owner"
+	CmdParamSkillNote             = "cli.help.param.skill.note"
+	CmdParamSkillBody             = "cli.help.param.skill.body"
+	CmdParamSkillFrom             = "cli.help.param.skill.from"
+	CmdParamSkillExpect           = "cli.help.param.skill.expect"
+	CmdParamSkillTo               = "cli.help.param.skill.to"
+	HostSkillLibCreated           = "cli.host.skill_lib.created"
+	HostSkillLibEdited            = "cli.host.skill_lib.edited"
+	HostSkillLibReverted          = "cli.host.skill_lib.reverted"
+	HostSkillLibShared            = "cli.host.skill_lib.shared"
+	HostSkillLibHeader            = "cli.host.skill_lib.header"
+	HostSkillLibDescription       = "cli.host.skill_lib.description"
+	HostSkillLibFiles             = "cli.host.skill_lib.files"
+	HostSkillLibVersionRow        = "cli.host.skill_lib.version_row"
+	HostSkillLibCopyOf            = "cli.host.skill_lib.copy_of"
+	HostSkillLibFinding           = "cli.host.skill_lib.finding"
+	HostSkillLibListRow           = "cli.host.skill_lib.list_row"
+	HostSkillLibUnreadable        = "cli.host.skill_lib.unreadable"
+	HostSkillLibContentUnreadable = "cli.host.skill_lib.content_unreadable"
+	HostSkillLibNoVersions        = "cli.host.skill_lib.no_versions"
+	HostFaultSkillUnknown         = "cli.host.fault.skill_unknown"
+	HostFaultSkillExists          = "cli.host.fault.skill_exists"
+	HostFaultSkillDenied          = "cli.host.fault.skill_denied"
+	HostFaultSkillReadOnly        = "cli.host.fault.skill_read_only"
+	HostFaultSkillUnchanged       = "cli.host.fault.skill_unchanged"
+	HostFaultSkillMoved           = "cli.host.fault.skill_moved"
+	HostFaultSkillVersion         = "cli.host.fault.skill_version_unknown"
+	HostFaultSkillRefused         = "cli.host.fault.skill_refused"
+	HostFaultSkillContent         = "cli.host.fault.skill_content_choice"
+	HostFaultSkillFromLocal       = "cli.host.fault.skill_from_local"
+	HostFaultSkillFromRead        = "cli.host.fault.skill_from_read"
+	HostFaultSkillNameMissing     = "cli.host.fault.skill_name_missing"
+	HostFaultSkillNameInvalid     = "cli.host.fault.skill_name_invalid"
+	HostFaultSkillOwnerBad        = "cli.host.fault.skill_owner_invalid"
+	HostFaultSkillOwnerNone       = "cli.host.fault.skill_owner_unknown"
+	HostFaultSkillNumber          = "cli.host.fault.skill_number"
+	HostFaultSkillToMissing       = "cli.host.fault.skill_to_missing"
+	HostFaultSkillNoPerson        = "cli.host.fault.skill_no_person"
+	HostFaultSkillLimit           = "cli.host.fault.skill_limit"
+	ParamSkills                   = "Skills"
+	ParamDescription              = "Description"
+	ParamFiles                    = "Files"
 )
 
 func skillLibraryKeys() map[Key][]string {
 	return map[Key][]string{
-		CmdParamSkillOwner:      nil,
-		CmdParamSkillNote:       nil,
-		CmdParamSkillBody:       nil,
-		CmdParamSkillFrom:       nil,
-		CmdParamSkillExpect:     nil,
-		CmdParamSkillTo:         nil,
-		HostSkillLibCreated:     {ParamName, ParamVersion},
-		HostSkillLibEdited:      {ParamName, ParamVersion},
-		HostSkillLibReverted:    {ParamName, ParamVersion, ParamFrom},
-		HostSkillLibShared:      {ParamName, ParamOwner},
-		HostSkillLibHeader:      {ParamName, ParamOwner, ParamSource, ParamVersion, ParamAuthor, ParamWhen},
-		HostSkillLibDescription: {ParamDescription},
-		HostSkillLibFiles:       {ParamFiles},
-		HostSkillLibVersionRow:  {ParamVersion, ParamWhen, ParamAuthor, ParamNote},
-		HostSkillLibCopyOf:      {ParamFrom},
-		HostSkillLibFinding:     {ParamKind, ParamFile, ParamLine},
-		HostSkillLibListRow:     {ParamName, ParamOwner, ParamSource, ParamVersion},
-		HostSkillLibUnreadable:  {ParamName},
-		HostSkillLibNoVersions:  nil,
+		CmdParamSkillOwner:            nil,
+		CmdParamSkillNote:             nil,
+		CmdParamSkillBody:             nil,
+		CmdParamSkillFrom:             nil,
+		CmdParamSkillExpect:           nil,
+		CmdParamSkillTo:               nil,
+		HostSkillLibCreated:           {ParamName, ParamVersion},
+		HostSkillLibEdited:            {ParamName, ParamVersion},
+		HostSkillLibReverted:          {ParamName, ParamVersion, ParamFrom},
+		HostSkillLibShared:            {ParamName, ParamOwner},
+		HostSkillLibHeader:            {ParamName, ParamOwner, ParamSource, ParamVersion, ParamAuthor, ParamWhen},
+		HostSkillLibDescription:       {ParamDescription},
+		HostSkillLibFiles:             {ParamFiles},
+		HostSkillLibVersionRow:        {ParamVersion, ParamWhen, ParamAuthor, ParamNote},
+		HostSkillLibCopyOf:            {ParamFrom},
+		HostSkillLibFinding:           {ParamKind, ParamFile, ParamLine},
+		HostSkillLibListRow:           {ParamName, ParamOwner, ParamSource, ParamVersion},
+		HostSkillLibUnreadable:        {ParamName},
+		HostSkillLibContentUnreadable: {ParamName, ParamOwner, ParamSource, ParamVersion},
+		HostSkillLibNoVersions:        nil,
+		HostFaultSkillUnknown:         {ParamName},
+		HostFaultSkillExists:          {ParamName},
+		HostFaultSkillDenied:          {ParamName},
+		HostFaultSkillReadOnly:        {ParamName},
+		HostFaultSkillUnchanged:       {ParamName},
+		HostFaultSkillMoved:           {ParamName, ParamCurrent, ParamExpected},
+		HostFaultSkillVersion:         {ParamName, ParamVersion},
+		HostFaultSkillRefused:         {ParamName},
+		HostFaultSkillContent:         nil,
+		HostFaultSkillFromLocal:       nil,
+		HostFaultSkillFromRead:        {ParamName},
+		HostFaultSkillNameMissing:     nil,
+		HostFaultSkillNameInvalid:     nil,
+		HostFaultSkillOwnerBad:        nil,
+		HostFaultSkillOwnerNone:       {ParamName},
+		HostFaultSkillNumber:          {ParamName},
+		HostFaultSkillToMissing:       nil,
+		HostFaultSkillNoPerson:        nil,
+		HostFaultSkillLimit:           nil,
 	}
 }

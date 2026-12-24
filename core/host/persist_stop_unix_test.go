@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -33,22 +34,22 @@ func releaseBlockedTranscript(path string) {
 	go func() {
 		reader, err := os.Open(path)
 		if err != nil {
-			logCleanup(err)
+			obs.LogCleanup(err)
 			return
 		}
 		_, copyErr := io.Copy(io.Discard, reader)
-		logCleanup(copyErr)
-		logCleanup(reader.Close())
+		obs.LogCleanup(copyErr)
+		obs.LogCleanup(reader.Close())
 	}()
 }
 
 func unblockTranscript(path string) {
 	writer, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		logCleanup(err)
+		obs.LogCleanup(err)
 		return
 	}
-	logCleanup(writer.Close())
+	obs.LogCleanup(writer.Close())
 }
 
 func startBlockedTranscriptWrite(t *testing.T, h *hub, name string) <-chan struct{} {
@@ -57,7 +58,7 @@ func startBlockedTranscriptWrite(t *testing.T, h *hub, name string) <-chan struc
 	written := make(chan struct{})
 	go func() {
 		defer close(written)
-		logCleanup(sink.Transcript(state.TranscriptEntry{Role: "user", Text: "dernière écriture"}))
+		obs.LogCleanup(sink.Transcript(state.TranscriptEntry{Role: "user", Text: "dernière écriture"}))
 	}()
 	awaitPersistWriteInFlight(t, h)
 	return written
@@ -89,7 +90,7 @@ func TestPersistWriteInFlightIsAwaitedByEveryStopPath(t *testing.T) {
 		stop func(h *hub, name string)
 	}{
 		{name: "stopLive", stop: func(h *hub, _ string) { h.stopLive() }},
-		{name: "closeAndRemoveSockets", stop: func(h *hub, _ string) { logCleanup(h.closeAndRemoveSockets()) }},
+		{name: "closeAndRemoveSockets", stop: func(h *hub, _ string) { obs.LogCleanup(h.closeAndRemoveSockets()) }},
 		{name: "goDead then stopLive", stop: func(h *hub, name string) {
 			h.goDead(name)
 			h.stopLive()
@@ -151,7 +152,7 @@ func TestStopAndSocketCloseShareOnePersistBudget(t *testing.T) {
 
 	started := time.Now()
 	h.stopLive()
-	logCleanup(h.closeAndRemoveSockets())
+	obs.LogCleanup(h.closeAndRemoveSockets())
 	if elapsed := time.Since(started); elapsed >= persistWriteGrace+time.Second {
 		t.Fatalf("stop then socket close took %v with a stuck write: the persist budget was spent twice, want about %v", elapsed, persistWriteGrace)
 	}

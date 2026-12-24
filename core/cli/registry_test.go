@@ -45,7 +45,8 @@ func TestDispatchResolvesLongestPath(t *testing.T) {
 	got := ""
 	r := build(
 		t,
-		contracts.Family(mustName("session"), contracts.RoleOperator,
+		contracts.Family(
+			mustName("session"), contracts.RoleOperator,
 			contracts.Leaf(mustName("list"), contracts.EffectWrite, func(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 				got = "list"
 				return contracts.Result{}, nil

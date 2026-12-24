@@ -58,25 +58,27 @@ func TestEveryPackageIsPlacedOnce(t *testing.T) {
 
 func TestAFaultIsReportedForEachBrokenRule(t *testing.T) {
 	placed := map[string]placement{
-		"shared":   {layer: common},
-		"billing":  {layer: domain, context: "billing"},
-		"invoices": {layer: domain, context: "billing"},
-		"shipping": {layer: domain, context: "shipping"},
-		"store":    {layer: storage},
-		"host":     {layer: assembly},
-		"main":     {layer: edge},
-		"fixture":  {layer: tooling},
+		"shared":     {layer: common},
+		"billing":    {layer: domain, context: "billing"},
+		"invoices":   {layer: domain, context: "billing"},
+		"billingcmd": {layer: commands, context: "billing"},
+		"shipping":   {layer: domain, context: "shipping"},
+		"store":      {layer: storage},
+		"host":       {layer: assembly},
+		"main":       {layer: edge},
+		"fixture":    {layer: tooling},
 	}
 	packages := slices.Sorted(maps.Keys(placed))
 	allowed := map[string][]string{
-		"shared":   {"shared"},
-		"billing":  {"billing", "invoices", "shared"},
-		"invoices": {"billing", "invoices", "shared"},
-		"shipping": {"shared", "shipping"},
-		"store":    {"billing", "invoices", "shared", "shipping", "store"},
-		"host":     {"billing", "host", "invoices", "shared", "shipping", "store"},
-		"main":     {"billing", "host", "invoices", "main", "shared", "shipping", "store"},
-		"fixture":  packages,
+		"shared":     {"shared"},
+		"billing":    {"billing", "invoices", "shared"},
+		"invoices":   {"billing", "invoices", "shared"},
+		"billingcmd": {"billing", "invoices", "shared"},
+		"shipping":   {"shared", "shipping"},
+		"store":      {"billing", "invoices", "shared", "shipping", "store"},
+		"host":       {"billing", "billingcmd", "host", "invoices", "shared", "shipping", "store"},
+		"main":       {"billing", "billingcmd", "host", "invoices", "main", "shared", "shipping", "store"},
+		"fixture":    packages,
 	}
 	for _, from := range packages {
 		for _, to := range packages {

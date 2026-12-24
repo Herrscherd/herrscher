@@ -17,6 +17,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcpauth"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
@@ -72,7 +73,7 @@ func newHeaderFixture(t *testing.T, provider *httptest.Server, tokens oauthflow.
 	}
 	return headerFixture{
 		store:    store,
-		sessions: newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		sessions: newSessionTable(clitext.NewMessages(), nil, nil),
 		keeper:   mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
 	}
 }
@@ -84,7 +85,7 @@ func runHeader(t *testing.T, fx headerFixture, token, session string) (map[strin
 
 func runHeaderArgs(t *testing.T, fx headerFixture, args map[string]string, token string) (map[string]string, error) {
 	t.Helper()
-	res, err := mcpHeaderRun(newHostMessages(), fx.store, fx.keeper, fx.sessions)(withCallerToken(t.Context(), token), contracts.Input{Args: args})
+	res, err := mcpHeaderRun(clitext.NewMessages(), fx.store, fx.keeper, fx.sessions)(authz.WithCallerToken(t.Context(), token), contracts.Input{Args: args})
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +241,7 @@ func TestMCPHeaderRefusesAPlainHTTPServerInFrench(t *testing.T) {
 	if !errors.Is(err, mcpauth.ErrInsecureServer) {
 		t.Fatalf("header error = %v, want ErrInsecureServer", err)
 	}
-	text := NewMessages().Localize(clitext.NewMessages(), i18n.French, err).Error()
+	text := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
 	if !strings.Contains(text, "en HTTP simple") || !strings.Contains(text, oauthTestServer) {
 		t.Fatalf("french refusal = %q, want it to name %s and say the server is reached over plain HTTP", text, oauthTestServer)
 	}

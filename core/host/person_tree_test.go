@@ -17,7 +17,7 @@ import (
 
 func withPersonFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	family := personFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st}
+	family := personFamily{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st}
 	if err := mountPersonFamily(h.reg, family); err != nil {
 		t.Fatalf("mountPersonFamily: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestNeitherASessionNorAStewardRunsAPersonLeafOrPutsItToTheOperator(t *testi
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, productionRegistry(t))
 	for _, session := range []string{"revue", "lead"} {
-		ctx := withSessionPrincipal(context.Background(), session)
+		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
 		for _, args := range personLeaves() {
 			if kind, typed := hubRefusal(ctx, h, args); !typed || kind != authz.RefusalNeverForSession {
 				t.Fatalf("session %s running %v: refusal = %v, want never-for-session", session, args[:2], kind)
@@ -112,7 +112,8 @@ func TestARoleLessInstallAdmitsALinkedHumanOnAMountedLeafThatDeclaresNoRoleRefus
 func TestTheHostRefusesToStartWhenAMountedLeafDeclaresAnUnknownRoleRefusal(t *testing.T) {
 	reg := cli.NewRegistry(clitext.NewMessages())
 	var failures []error
-	node := contracts.Family(cli.TreeName("acme", &failures), contracts.RoleOperator,
+	node := contracts.Family(
+		cli.TreeName("acme", &failures), contracts.RoleOperator,
 		contracts.Leaf(cli.TreeName("list", &failures), contracts.EffectRead, func(context.Context, contracts.Input) (contracts.Result, error) {
 			return contracts.Result{}, nil
 		}),
@@ -120,7 +121,7 @@ func TestTheHostRefusesToStartWhenAMountedLeafDeclaresAnUnknownRoleRefusal(t *te
 	if len(failures) > 0 {
 		t.Fatal(errors.Join(failures...))
 	}
-	if err := mountNative(reg, node); err != nil {
+	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
 	if _, refused := errors.AsType[*unknownRoleRefusalError](checkRoleRefusals(reg)); !refused {

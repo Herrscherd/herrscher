@@ -11,6 +11,7 @@ import (
 	"os"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -22,7 +23,7 @@ var (
 // RunProxy relays stdin and stdout to the daemon socket of channel, found through the instance id of the daemon
 // serving statePath, and fails with a daemon-absent error when nothing listens. It returns once the daemon closes
 // its side or ctx ends, without waiting for stdin to end.
-func RunProxy(ctx context.Context, layout RuntimeLayout, statePath, optID string, channel ProxyChannel, stdin io.Reader, stdout io.Writer) error {
+func RunProxy(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, statePath, optID string, channel ProxyChannel, stdin io.Reader, stdout io.Writer) error {
 	instanceID, err := ServedInstanceID(statePath, optID)
 	if err != nil {
 		return err
@@ -34,15 +35,15 @@ func RunProxy(ctx context.Context, layout RuntimeLayout, statePath, optID string
 	if instanceID == "" {
 		return errProxyDaemonAbsent
 	}
-	conn, err := dialProxySocket(ctx, layout, path)
+	conn, err := dialProxySocket(ctx, messages, layout, path)
 	if err != nil {
 		return err
 	}
 	return relayProxy(ctx, conn, stdin, stdout)
 }
 
-func dialProxySocket(ctx context.Context, layout RuntimeLayout, path string) (net.Conn, error) {
-	if err := ensureRuntimeDir(newHostMessages(), layout, path); err != nil {
+func dialProxySocket(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, path string) (net.Conn, error) {
+	if err := ensureRuntimeDir(messages, layout, path); err != nil {
 		return nil, err
 	}
 	var d net.Dialer
@@ -87,15 +88,15 @@ func relayProxy(ctx context.Context, conn net.Conn, stdin io.Reader, stdout io.W
 
 func relayRequests(conn net.Conn, stdin io.Reader) {
 	_, err := io.Copy(conn, stdin)
-	logCleanup(ignoreVoluntaryClose(err))
-	logCleanup(ignoreVoluntaryClose(closeWriteSide(conn)))
+	obs.LogCleanup(ignoreVoluntaryClose(err))
+	obs.LogCleanup(ignoreVoluntaryClose(closeWriteSide(conn)))
 }
 
 func endRequests(stdin io.Reader, conn net.Conn) {
 	if closer, ok := stdin.(io.Closer); ok {
-		logCleanup(closer.Close())
+		obs.LogCleanup(closer.Close())
 	}
-	closeRead(conn)
+	obs.CloseRead(conn)
 }
 
 func ignoreVoluntaryClose(err error) error {

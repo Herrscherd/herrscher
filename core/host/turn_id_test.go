@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -36,14 +37,14 @@ func (g *turnIDRoutedGateway) EmitTo(_ contracts.Conversation, e contracts.Event
 
 func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
 	var got []state.TranscriptEntry
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
 
 	d.activeTurnID = "turn-7"
-	logCleanup(d.recordEntry("assistant", "", exchange{}, "hi", "hi", 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "hi", "hi", 0, turnUsage{}))
 	d.activeTurnID = ""
-	logCleanup(d.recordEntry("notice", "", exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("notice", "", exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
 
 	if len(got) != 2 {
 		t.Fatalf("want 2 entries, got %d", len(got))
@@ -87,7 +88,7 @@ func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {
 func TestEveryReplyFanOutCarriesItsTurnID(t *testing.T) {
 	plain := &turnIDPlainGateway{}
 	routed := &turnIDRoutedGateway{}
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{
+	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{
 		{Gateway: plain, Reader: plain},
 		{Gateway: routed, Reader: routed},
 	}, nil, nil, io.Discard)
@@ -120,7 +121,7 @@ func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 	var entries []state.TranscriptEntry
 	gateway := &turnIDPlainGateway{}
 	fromBridge := make(chan contracts.Event, 1)
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
 	mustStartDemux(t.Context(), t, d)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
 	d.terms = func() modelTerms { return modelTerms{rates: spruceRates()} }

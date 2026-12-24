@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -323,8 +324,7 @@ func readFileOrFail(t *testing.T, path string) string {
 }
 
 func TestProtectedBranchesIgnoresAStaleOriginHeadButKeepsTheDefaults(t *testing.T) {
-	workspace, _ := branchesFixture(t)
-	repo := filepath.Join(workspace, "work")
+	repo := gitenvtest.NewRepo(t, "main")
 	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone")
 
 	names, stale, err := protectedBranches(t.Context(), repo, "origin/develop")
@@ -370,8 +370,7 @@ func TestSessionPushWarnsOnAStaleOriginHeadAndStillPushes(t *testing.T) {
 }
 
 func TestProtectedBranchesKeepsTheNameOfAValidOriginHead(t *testing.T) {
-	workspace, _ := branchesFixture(t)
-	repo := filepath.Join(workspace, "work")
+	repo := gitenvtest.NewRepo(t, "main")
 	gitIn(t.Context(), t, repo, "update-ref", "refs/remotes/origin/trunk", "main")
 	gitIn(t.Context(), t, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk")
 

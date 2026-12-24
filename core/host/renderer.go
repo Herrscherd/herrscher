@@ -5,6 +5,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const gatewayMaxLen = 2000
@@ -27,7 +28,7 @@ func (r *gatewayRenderer) handle(ctx context.Context, event contracts.Event) {
 	}
 	for _, part := range chunk(event.Text, gatewayMaxLen) {
 		_, postErr := r.gw.Post(ctx, r.conv, part)
-		logCleanup(postErr)
+		obs.LogCleanup(postErr)
 	}
 }
 

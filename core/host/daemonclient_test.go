@@ -10,7 +10,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestSubscribeDaemonEventsStreamsTaggedEvents(t *testing.T) {
@@ -19,12 +21,12 @@ func TestSubscribeDaemonEventsStreamsTaggedEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closeRead(ln)
+	defer obs.CloseRead(ln)
 	go serveDaemonEventLines(ln)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	stream, err := subscribeAt(ctx, newHostMessages(), isolatedRuntimeDir(t), path, nil)
+	stream, err := subscribeAt(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +39,7 @@ func serveDaemonEventLines(ln net.Listener) {
 	if acceptErr != nil {
 		return
 	}
-	defer closeRead(c)
+	defer obs.CloseRead(c)
 	events := []DaemonEvent{
 		{Session: "alpha", Event: contracts.Event{T: eventwire.EventReply, Text: "hello"}},
 		{Session: "beta", Event: contracts.Event{T: eventwire.EventStatus, Text: "working"}},
@@ -45,16 +47,16 @@ func serveDaemonEventLines(ln net.Listener) {
 	for i := range events {
 		writeDaemonEventLine(c, events[i])
 	}
-	logWriteFailure(c.Write([]byte("{not json\n")))
+	obs.LogWriteFailure(c.Write([]byte("{not json\n")))
 	writeDaemonEventLine(c, DaemonEvent{Session: "alpha", Event: contracts.Event{T: eventwire.EventReply, Text: "still here", Done: true}})
 	_, readErr := io.Copy(io.Discard, c)
-	logCleanup(readErr)
+	obs.LogCleanup(readErr)
 }
 
 func writeDaemonEventLine(w io.Writer, e DaemonEvent) {
 	line, marshalErr := marshalWireEvent(wireEvent{Event: e.Event, Session: e.Session, Seq: e.Seq})
-	logCleanup(marshalErr)
-	logWriteFailure(w.Write(line))
+	obs.LogCleanup(marshalErr)
+	obs.LogWriteFailure(w.Write(line))
 }
 
 func collectDaemonEvents(ctx context.Context, t *testing.T, stream <-chan DaemonEvent, n int) []DaemonEvent {
@@ -98,11 +100,11 @@ func TestSubscribeDaemonEventsClosesWhenTheDaemonGoesAway(t *testing.T) {
 		if acceptErr != nil {
 			return
 		}
-		closeRead(c)
+		obs.CloseRead(c)
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	stream, err := subscribeAt(ctx, newHostMessages(), isolatedRuntimeDir(t), path, nil)
+	stream, err := subscribeAt(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), path, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +119,7 @@ func TestSubscribeDaemonEventsClosesWhenTheDaemonGoesAway(t *testing.T) {
 }
 
 func TestSubscribeDaemonEventsFailsWithoutADaemon(t *testing.T) {
-	_, err := subscribeAt(context.Background(), newHostMessages(), isolatedRuntimeDir(t), testSocketPath(t, "absent.sock"), nil)
+	_, err := subscribeAt(context.Background(), clitext.NewMessages(), isolatedRuntimeDir(t), testSocketPath(t, "absent.sock"), nil)
 	if err == nil {
 		t.Fatal("expected an error when nothing is listening")
 	}
@@ -128,7 +130,7 @@ func TestServingPIDReportsTheHolderAndNooneElse(t *testing.T) {
 	if pid, ok := ServingPID(statePath); ok {
 		t.Fatalf("nobody is serving, got pid %d", pid)
 	}
-	unlock, err := LockState(NewMessages(), statePath)
+	unlock, err := LockState(clitext.NewMessages(), statePath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +148,7 @@ func TestServingPIDReportsTheHolderAndNooneElse(t *testing.T) {
 }
 
 func TestParseAttachmentPathsEncodesAwkwardNames(t *testing.T) {
-	atts, err := parseAttachmentPaths(newHostMessages(), `["/tmp/a b#c?.png","/tmp/plain.pdf"]`)
+	atts, err := parseAttachmentPaths(clitext.NewMessages(), `["/tmp/a b#c?.png","/tmp/plain.pdf"]`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,10 +164,10 @@ func TestParseAttachmentPathsEncodesAwkwardNames(t *testing.T) {
 }
 
 func TestParseAttachmentPathsRejectsNonJSON(t *testing.T) {
-	if _, err := parseAttachmentPaths(newHostMessages(), "/tmp/a.png,/tmp/b.png"); err == nil {
+	if _, err := parseAttachmentPaths(clitext.NewMessages(), "/tmp/a.png,/tmp/b.png"); err == nil {
 		t.Fatal("a bare comma list must be refused, not silently read as one path")
 	}
-	if atts, err := parseAttachmentPaths(newHostMessages(), ""); err != nil || atts != nil {
+	if atts, err := parseAttachmentPaths(clitext.NewMessages(), ""); err != nil || atts != nil {
 		t.Fatalf("empty = %v, %v; want no attachments and no error", atts, err)
 	}
 }

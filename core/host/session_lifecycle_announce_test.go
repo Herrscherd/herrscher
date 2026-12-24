@@ -13,7 +13,7 @@ func TestAStewardsSessionLifecycleLeavesAreAnnouncedUnderTheirCaller(t *testing.
 	reg := productionRegistry(t)
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, reg)
-	ctx := withSessionPrincipal(context.Background(), "lead")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	calls := map[string][]string{
 		"close":     {"session", "close", "--name", "worker"},
 		"archive":   {"session", "archive", "--name", "worker"},
@@ -41,7 +41,7 @@ func TestAnAgentIsRefusedACloseOfAnotherSessionOutsideItsSubtree(t *testing.T) {
 	reg := productionRegistry(t)
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
 	h := authzHubOver(t, st, reg)
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"session", "close", "--name", "release"}); err == nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"session", "close", "--name", "release"}); err == nil {
 		t.Fatal("an agent closed a session outside its subtree through the hub")
 	}
 }

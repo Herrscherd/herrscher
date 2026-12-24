@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/discovery"
+	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -31,19 +32,19 @@ const (
 
 var errTailnetPort = localized.NewSentinel(clitext.HostFaultTailnetPort, "the tailnet port must be from 1 to 65535")
 
-func tailnetProbePort(messages *hostMessages, in contracts.Input) (int, error) {
+func tailnetProbePort(messages *clitext.Messages, in contracts.Input) (int, error) {
 	raw, given := in.Lookup(paramTailnetPort)
 	if !given {
 		return configuredTailnetPort(messages)
 	}
 	port, err := strconv.Atoi(strings.TrimSpace(raw))
 	if err != nil || port < 1 || port > maxTailnetPort {
-		return 0, wrapHost(messages, errTailnetPort, msgDiscoverTailnetPort, map[string]any{valueParam: raw})
+		return 0, messages.CausedFailure(i18n.English, errTailnetPort, clitext.DiscoverTailnetPort, map[string]any{clitext.ParamValue: raw})
 	}
 	return port, nil
 }
 
-func configuredTailnetPort(messages *hostMessages) (int, error) {
+func configuredTailnetPort(messages *clitext.Messages) (int, error) {
 	cfg, err := loadHubConfig(messages, "")
 	if err != nil {
 		return 0, err
@@ -65,8 +66,8 @@ func (d hostDiscovery) MarshalJSON() ([]byte, error) {
 	return json.Marshal(d.report)
 }
 
-func (d hostDiscovery) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
-	return formatDiscovery(replyText(cliMessages, lang), d.report, d.tailnetProbed), nil
+func (d hostDiscovery) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
+	return formatDiscovery(messages.For(lang), d.report, d.tailnetProbed), nil
 }
 
 func sshConfigPath() string {
@@ -167,14 +168,7 @@ func addCommand(candidate discovery.Candidate) (string, bool) {
 	} else if !isHostToken(target) {
 		return "", false
 	}
-	return fmt.Sprintf("herrscher host add %s --ssh %s --workspace %s", shellWord(name), shellWord(target), addHintWorkspace), true
-}
-
-func shellWord(text string) string {
-	if strings.ContainsAny(text, "[]") {
-		return "'" + text + "'"
-	}
-	return text
+	return fmt.Sprintf("herrscher host add %s --ssh %s --workspace %s", shellquote.Word(name), shellquote.Word(target), addHintWorkspace), true
 }
 
 func isHostToken(text string) bool {

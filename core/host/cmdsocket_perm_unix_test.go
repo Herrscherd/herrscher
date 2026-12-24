@@ -6,6 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestListenCommandSocketNeverPublishesARelaxedSocket(t *testing.T) {
@@ -16,12 +19,12 @@ func TestListenCommandSocketNeverPublishesARelaxedSocket(t *testing.T) {
 			watched := make(chan os.FileMode, 1)
 			stop := make(chan struct{})
 			go watchSocketMode(path, watched, stop)
-			l, err := listenCommandSocket(t.Context(), newHostMessages(), isolatedRuntimeDir(t), path)
+			l, err := listenCommandSocket(t.Context(), clitext.NewMessages(), isolatedRuntimeDir(t), path)
 			close(stop)
 			if err != nil {
 				t.Fatalf("listenCommandSocket: %v", err)
 			}
-			defer func() { closeRead(l); logCleanup(os.Remove(path)) }()
+			defer func() { obs.CloseRead(l); obs.LogCleanup(os.Remove(path)) }()
 			assertNeverRelaxed(t, watched)
 			assertSocketMode(t, path, 0o600)
 			assertNoStagingDirectory(t, filepath.Dir(path))

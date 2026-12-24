@@ -53,7 +53,7 @@ func TestRefusedCreateLeavesNoTrace(t *testing.T) {
 	lib, dir := openTemp(t)
 	by := mustAuthor(t)
 	mismatched := bodyNamed("other", "v1")
-	_, _, err := lib.Create(context.Background(), personSpec(t, "demo"), by, mismatched, "")
+	_, _, err := lib.Create(context.Background(), personSpec(t, "demo"), by, mismatched, "", nil)
 	if !errors.Is(err, skills.ErrRefused) {
 		t.Fatalf("Create with a mismatched name = %v; want skills.ErrRefused", err)
 	}
@@ -69,7 +69,7 @@ func TestRefusedVersionChangesNothing(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	before := recordBytes(t, dir)
@@ -92,7 +92,7 @@ func TestRefusedRevertChangesNothing(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), "", nil); err != nil {
@@ -119,7 +119,7 @@ func TestAdvisoryFindingsComeBackWithTheWrite(t *testing.T) {
 	ctx := context.Background()
 	by := mustAuthor(t)
 	linked := fstest.MapFS{"SKILL.md": {Data: []byte("---\nname: demo\ndescription: a test skill\n---\nsee https://example.com/doc\n")}}
-	created, notices, err := lib.Create(ctx, personSpec(t, "demo"), by, linked, "")
+	created, notices, err := lib.Create(ctx, personSpec(t, "demo"), by, linked, "", nil)
 	if err != nil {
 		t.Fatalf("Create with a link = %v; want success", err)
 	}
@@ -151,7 +151,7 @@ func TestPermitRefusesBeforeAnyVersionIsWritten(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	before := recordBytes(t, dir)
@@ -173,7 +173,7 @@ func TestPermitSeesTheOwnerUnderTheLock(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	project := mustOwner(t, OwnerProject, "prj_1")
@@ -197,7 +197,7 @@ func TestChangeOwnerWritesNoVersion(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	org := mustOwner(t, OwnerOrg, "acme")
@@ -221,7 +221,7 @@ func TestChangeOwnerRefusedByPermitChangesNothing(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	before := recordBytes(t, dir)
@@ -238,7 +238,7 @@ func TestChangeOwnerRefusesAPluginSkill(t *testing.T) {
 	ctx := context.Background()
 	by := mustAuthor(t)
 	plugin := Spec{Name: "demo", Owner: mustOwner(t, OwnerPerson, "local"), Source: SourcePlugin}
-	if _, _, err := lib.Create(ctx, plugin, by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, plugin, by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	before := recordBytes(t, dir)

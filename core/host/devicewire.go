@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 // DeviceChannelCommand and DeviceChannelEvents name the two channels a paired device may open on the daemon's listener.
@@ -122,9 +123,9 @@ func readDeviceHello(reader *bufio.Reader) (deviceHello, error) {
 
 func writeDeviceReply(conn net.Conn, reply deviceReply) {
 	payload, err := json.Marshal(reply)
-	logCleanup(err)
-	logCleanup(conn.SetWriteDeadline(time.Now().Add(deviceWireTimeout)))
-	logWriteFailure(conn.Write(append(payload, '\n')))
+	obs.LogCleanup(err)
+	obs.LogCleanup(conn.SetWriteDeadline(time.Now().Add(deviceWireTimeout)))
+	obs.LogWriteFailure(conn.Write(append(payload, '\n')))
 }
 
 func readDeviceReply(reader *bufio.Reader) (deviceReply, error) {

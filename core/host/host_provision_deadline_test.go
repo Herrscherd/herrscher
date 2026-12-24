@@ -12,7 +12,9 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 const blockingStepSeconds = "1"
@@ -37,16 +39,16 @@ func TestProvisionVerbStopsAtItsLimit(t *testing.T) {
 	if err := st.SetSource(t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	open := func(*hostMessages, languageSource, io.Writer, RuntimeLayout, state.Host) (hostRunner, error) {
+	open := func(*clitext.Messages, languageSource, io.Writer, RuntimeLayout, *runner.SSHVersion, state.Host) (hostRunner, error) {
 		return blockingRunner{}, nil
 	}
-	family := hostFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
+	family := hostFamily{messages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
 	_, err := family.provisionRun(50*time.Millisecond, open)(t.Context(), contracts.Input{Args: map[string]string{paramName: "build1"}})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("provision past its limit answered %v, want the deadline", err)
 	}
-	wrapped, ok := errors.AsType[*hostWrapError](err)
-	if !ok || string(wrapped.Key()) != string(msgProvisionDeadline) {
+	wrapped, ok := errors.AsType[*localized.Error](err)
+	if !ok || string(wrapped.Key()) != string(clitext.ProvisionDeadline) {
 		t.Fatalf("provision past its limit answered %v, want the deadline message", err)
 	}
 	if !strings.Contains(err.Error(), "50ms") {
@@ -56,15 +58,15 @@ func TestProvisionVerbStopsAtItsLimit(t *testing.T) {
 
 func TestAddVerbPastItsBoundNamesItsLimit(t *testing.T) {
 	st := state.NewState(t.TempDir() + "/s.json")
-	family := hostFamily{messages: newHostMessages(), cliMessages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
+	family := hostFamily{messages: clitext.NewMessages(), lang: fixedLanguageSource(i18n.English), warn: io.Discard, store: st}
 	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer cancel()
 	_, err := family.addRun(ctx, contracts.Input{Args: map[string]string{paramName: "build1", "ssh": "me@203.0.113.1", "workspace": "/srv/work", paramAllowAll: "true"}})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("add past its bound answered %v, want the deadline", err)
 	}
-	wrapped, ok := errors.AsType[phrasedHostError](err)
-	if !ok || string(wrapped.Key()) != string(msgAddDeadline) {
+	wrapped, ok := errors.AsType[*hostStepError](err)
+	if !ok || wrapped.key != clitext.AddDeadline {
 		t.Fatalf("add past its bound answered %v, want the add deadline message", err)
 	}
 	if !strings.Contains(err.Error(), hostAddLimit.String()) {

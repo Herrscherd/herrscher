@@ -26,6 +26,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
@@ -37,7 +39,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 	}
 	natsURL, key := startMTLSMemoryPlugin(t, serverCreds)
 
-	r, err := NewResolverWithTLS(NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
+	r, err := NewResolverWithTLS(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
 	if err != nil {
 		t.Fatalf("resolver over mTLS: %v", err)
 	}
@@ -52,7 +54,7 @@ func TestResolverRemoteMemoryOverMTLS(t *testing.T) {
 		t.Fatalf("Record over mTLS: %v", recordErr)
 	}
 
-	plain := NewResolver(NewMessages(), categorySet(contracts.CategoryMemory), natsURL)
+	plain := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL)
 	plain.SetAnnounceKey(key)
 	memPlain, _, err := plain.Memory(context.Background(), remotePlugin(), func(string) string { return "" })
 	if err != nil {
@@ -70,7 +72,7 @@ func TestResolverRemoteMemoryRefusesX25519OnlyServer(t *testing.T) {
 	setTLSEnv(t, dir)
 	natsURL, key := startMTLSMemoryPlugin(t, x25519OnlyServerCreds(t, dir))
 
-	r, err := NewResolverWithTLS(NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
+	r, err := NewResolverWithTLS(clitext.NewMessages(), categorySet(contracts.CategoryMemory), natsURL, RemoteTLSFromEnv())
 	if err != nil {
 		t.Fatalf("resolver over mTLS: %v", err)
 	}
@@ -106,7 +108,7 @@ func startMTLSMemoryPlugin(t *testing.T, serverCreds credentials.TransportCreden
 	}
 	gs := grpc.NewServer(grpc.Creds(serverCreds))
 	serveSkeleton(t, gs, func(r *transport.PluginRouter) error { return transport.RegisterMemorySkeleton(r, recordingMem{}) })
-	go func() { logCleanup(gs.Serve(lis)) }()
+	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 
 	nc, err := nats.Connect(srv.ClientURL())
@@ -124,7 +126,7 @@ func startMTLSMemoryPlugin(t *testing.T, serverCreds credentials.TransportCreden
 	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
-			logCleanup(transport.Announce(nc, ann, key))
+			obs.LogCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
@@ -225,7 +227,7 @@ func writePEM(t *testing.T, path, typ string, der []byte) {
 	if err != nil {
 		t.Fatalf("create %s: %v", path, err)
 	}
-	defer closeRead(f)
+	defer obs.CloseRead(f)
 	if err := pem.Encode(f, &pem.Block{Type: typ, Bytes: der}); err != nil {
 		t.Fatalf("encode %s: %v", path, err)
 	}

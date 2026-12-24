@@ -41,7 +41,7 @@ func memoryPluginOf(nodes ...contracts.FamilyNode) contracts.Plugin {
 func memoryRegistry(t *testing.T) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountMemoryFamily(reg, newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil); err != nil {
+	if err := mountMemoryFamily(reg, clitext.NewMessages(), func() i18n.Language { return i18n.English }, nil); err != nil {
 		t.Fatalf("mountMemoryFamily: %v", err)
 	}
 	return reg
@@ -50,7 +50,7 @@ func memoryRegistry(t *testing.T) *cli.Registry {
 func TestAPluginFamilyOutsideTheOpenFamiliesIsRefusedWithATypedError(t *testing.T) {
 	reg := memoryRegistry(t)
 	acme := contracts.Family(mustName(t, "acme"), contracts.RoleOperator, contracts.Leaf(mustName(t, "keyed"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
-	err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{memoryPluginOf(acme)})
+	err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(acme)})
 	if _, typed := errors.AsType[*pluginMemoryFamilyError](err); !typed {
 		t.Fatalf("err = %v, want a pluginMemoryFamilyError", err)
 	}
@@ -62,7 +62,7 @@ func TestAPluginFamilyOutsideTheOpenFamiliesIsRefusedWithATypedError(t *testing.
 func TestAPluginLeafInAnOpenFamilyIsAdmittedAndMounted(t *testing.T) {
 	reg := memoryRegistry(t)
 	probe := contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
-	if err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{memoryPluginOf(probe)}); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(probe)}); err != nil {
 		t.Fatalf("a leaf in the open memory family was refused: %v", err)
 	}
 	if !reg.Contributed([]string{"memory", "probe"}) {
@@ -77,7 +77,7 @@ func TestAPluginFamilyClaimingAClosedNativeFamilyIsRefusedWithATypedError(t *tes
 		t.Fatalf("mount native: %v", err)
 	}
 	plugin := contracts.Family(mustName(t, "closed"), contracts.RoleOperator, contracts.Leaf(mustName(t, "extra"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))
-	err := mountContributedFamilies(newHostMessages(), reg, []ContributedFamily{{Kind: "closed", Node: plugin}})
+	err := mountContributedFamilies(clitext.NewMessages(), reg, []ContributedFamily{{Kind: "closed", Node: plugin}})
 	if _, typed := errors.AsType[*pluginKindReservedError](err); !typed {
 		t.Fatalf("err = %v, want a pluginKindReservedError", err)
 	}
@@ -92,7 +92,7 @@ func TestAPluginWhoseFactoryFailsIsDroppedAloneWithARefusal(t *testing.T) {
 		return nil, errors.New("factory failed")
 	})
 	healthy := memoryPluginOf(contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection)))
-	err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{broken, healthy})
+	err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{broken, healthy})
 	if _, typed := errors.AsType[*pluginRefusedError](err); !typed {
 		t.Fatalf("err = %v, want a pluginRefusedError", err)
 	}
@@ -109,7 +109,7 @@ func TestTheMemoryLenderIsHandedToEveryFactory(t *testing.T) {
 		}
 		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, noopRun).Access(contracts.ResourceConnection))}, nil
 	})
-	if err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{plugin}); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{plugin}); err != nil {
 		t.Fatalf("the factory did not mount its family: %v", err)
 	}
 }
@@ -117,24 +117,24 @@ func TestTheMemoryLenderIsHandedToEveryFactory(t *testing.T) {
 func skillApproveHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	skills, err := skillFamilyNode(newHostMessages(), clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
+	skills, err := skillFamilyNode(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
 	if err != nil {
 		t.Fatalf("skillFamilyNode: %v", err)
 	}
-	if err := mountNative(reg, skills); err != nil {
+	if err := reg.MountNative(skills); err != nil {
 		t.Fatalf("mount skill family: %v", err)
 	}
 	approve := contracts.Family(mustName(t, "skill"), contracts.RoleOperator, contracts.Leaf(mustName(t, "approve"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection))
-	if err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{memoryPluginOf(approve)}); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{memoryPluginOf(approve)}); err != nil {
 		t.Fatalf("mount plugin skill approve: %v", err)
 	}
-	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func TestAPluginSkillApproveIsRefusedToAStewardSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"session:revue": "steward"})
 	h := skillApproveHub(t, st)
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"skill", "approve"}); err == nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"skill", "approve"}); err == nil {
 		t.Fatal("a plugin skill approve ran for a steward session")
 	}
 }
@@ -142,7 +142,7 @@ func TestAPluginSkillApproveIsRefusedToAStewardSession(t *testing.T) {
 func TestAPluginSkillApproveIsRefusedToAnAgentSession(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	h := skillApproveHub(t, st)
-	if _, err := h.authorize(withSessionPrincipal(context.Background(), "revue"), []string{"skill", "approve"}); err == nil {
+	if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"skill", "approve"}); err == nil {
 		t.Fatal("a plugin skill approve ran for an agent session")
 	}
 }
@@ -150,7 +150,7 @@ func TestAPluginSkillApproveIsRefusedToAnAgentSession(t *testing.T) {
 func TestAPluginSkillApproveIsAdmittedToAnOperator(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "operator"})
 	h := skillApproveHub(t, st)
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:1"})
+	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
 	if _, err := h.authorize(ctx, []string{"skill", "approve"}); err != nil {
 		t.Fatalf("an operator was refused a plugin skill approve: %v", err)
 	}
@@ -163,10 +163,10 @@ func memoryKindHub(t *testing.T, st *state.State, cmds ...contracts.Command) *hu
 	if err != nil {
 		t.Fatalf("CollectCommands: %v", err)
 	}
-	if err := mountContributedFamilies(newHostMessages(), reg, families); err != nil {
+	if err := mountContributedFamilies(clitext.NewMessages(), reg, families); err != nil {
 		t.Fatalf("a gateway of kind memory was refused: %v", err)
 	}
-	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func TestAGatewayOfKindMemoryMountsIntoTheOpenMemoryFamily(t *testing.T) {
@@ -181,7 +181,7 @@ func TestAMemoryAdminLeafWithAccessIsRefusedToASession(t *testing.T) {
 	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
 	h := memoryKindHub(t, st, sync)
 	for _, session := range []string{"revue", "agent"} {
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), session), []string{"memory", "sync"}); err == nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"memory", "sync"}); err == nil {
 			t.Fatalf("a memory admin leaf ran for the session %s", session)
 		}
 	}
@@ -191,7 +191,7 @@ func TestAMemoryLeafWithAccessIsAdmittedToAnOperator(t *testing.T) {
 	st := authzState(t, nil, map[string]string{"chat:1": "operator"})
 	sync := contracts.Leaf(mustName(t, "sync"), contracts.EffectAdmin, noopRun).Access(contracts.ResourceConnection)
 	h := memoryKindHub(t, st, sync)
-	ctx := context.WithValue(context.Background(), corePrincipalKey{}, authz.Principal{ID: "chat:1"})
+	ctx := authz.WithPrincipal(context.Background(), authz.Principal{ID: "chat:1"})
 	if _, err := h.authorize(ctx, []string{"memory", "sync"}); err != nil {
 		t.Fatalf("an operator was refused a memory leaf with an Access: %v", err)
 	}
@@ -265,9 +265,9 @@ func TestAGatewayVerbDeclaringItsAccessRunsForAStewardAndAnAgent(t *testing.T) {
 		}
 	}
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "agent"}}, map[string]string{"session:revue": "steward"})
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 	for _, session := range []string{"revue", "agent"} {
-		if _, err := h.authorize(withSessionPrincipal(context.Background(), session), []string{"alpha", "channel", "post"}); err != nil {
+		if _, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), []string{"alpha", "channel", "post"}); err != nil {
 			t.Fatalf("%s was refused the declared gateway verb: %v", session, err)
 		}
 	}
@@ -303,7 +303,7 @@ func TestPluginMemoryVerbsRunAgainstTheFirstMemory(t *testing.T) {
 		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, run).Access(contracts.ResourceConnection))}, nil
 	})
 	reg := memoryRegistry(t)
-	if err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{plugin}); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{plugin}); err != nil {
 		t.Fatalf("mountPluginMemoryCommands: %v", err)
 	}
 	if _, err := reg.Dispatch(context.Background(), []string{"memory", "probe"}); err != nil {
@@ -333,7 +333,7 @@ func TestAPluginMemoryVerbFailureReachesTheFrenchNotice(t *testing.T) {
 		return []contracts.FamilyNode{contracts.Family(mustName(t, "memory"), contracts.RoleOperator, contracts.Leaf(mustName(t, "probe"), contracts.EffectRead, failing).Access(contracts.ResourceConnection))}, nil
 	})
 	reg := memoryRegistry(t)
-	if err := mountPluginMemoryCommands(reg, newHostMessages(), []contracts.Plugin{plugin}); err != nil {
+	if err := mountPluginMemoryCommands(reg, clitext.NewMessages(), []contracts.Plugin{plugin}); err != nil {
 		t.Fatalf("mountPluginMemoryCommands: %v", err)
 	}
 	_, err := reg.Dispatch(context.Background(), []string{"memory", "probe"})
@@ -358,5 +358,5 @@ func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings, Connectors: connectors}
-	return buildTestRegistry(ctx, options, store, sup, extra, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	return buildTestRegistry(ctx, options, store, sup, extra, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
 }

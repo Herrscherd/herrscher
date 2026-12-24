@@ -88,7 +88,11 @@ func serviceSubcommands() []string {
 }
 
 func serviceUsageError(messages *clitext.Messages, lang i18n.Language) error {
-	return messages.Failure(lang, errServiceUsage, clitext.ServiceUsage, clitext.Params{clitext.ParamSubcommands: clitext.Pipes(serviceSubcommands())})
+	return messages.Failure(lang, errServiceUsage, clitext.ServiceUsage, serviceUsageParams())
+}
+
+func serviceUsageParams() clitext.Params {
+	return clitext.Params{clitext.ParamSubcommands: clitext.Pipes(serviceSubcommands())}
 }
 
 func unknownSubcommand(messages *clitext.Messages, lang i18n.Language, sub string) error {
@@ -99,7 +103,7 @@ func unexpectedArgument(messages *clitext.Messages, lang i18n.Language, sub, arg
 	return messages.Failure(lang, errUnexpectedArgument, clitext.ServiceUnexpectedArgument, clitext.Params{
 		clitext.ParamVerb:  sub,
 		clitext.ParamArg:   strconv.Quote(arg),
-		clitext.ParamUsage: render(messages, lang, clitext.ServiceUsage, nil),
+		clitext.ParamUsage: render(messages, lang, clitext.ServiceUsage, serviceUsageParams()),
 	})
 }
 

@@ -34,7 +34,7 @@ func TestStoredBytesMatchTheirDigestWhenTheSourceChanges(t *testing.T) {
 	lib, _ := openTemp(t)
 	ctx := context.Background()
 	src := &rereadFS{first: body("first"), later: body("second")}
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), mustAuthor(t), src, ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), mustAuthor(t), src, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	skill, err := lib.Get("demo")
@@ -91,7 +91,7 @@ func (l lyingSizeFS) ReadDir(name string) ([]fs.DirEntry, error) {
 func TestSizeIsCountedNotTrusted(t *testing.T) {
 	lib, dir := openTemp(t)
 	big := fstest.MapFS{"SKILL.md": {Data: make([]byte, skills.MaxSkillFileBytes+1)}}
-	_, _, err := lib.Create(context.Background(), personSpec(t, "demo"), mustAuthor(t), lyingSizeFS{base: big}, "")
+	_, _, err := lib.Create(context.Background(), personSpec(t, "demo"), mustAuthor(t), lyingSizeFS{base: big}, "", nil)
 	if _, ok := errors.AsType[*LimitError](err); !ok {
 		t.Fatalf("Create with a lying size = %v; want LimitError", err)
 	}
@@ -104,7 +104,7 @@ func TestRefusedVersionLeavesNoStagingDirectory(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	noSkill := fstest.MapFS{"notes.md": {Data: []byte("no skill file")}}
@@ -126,7 +126,7 @@ func TestAbandonedScratchOfAnOlderWriteIsSwept(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	stale := filepath.Join(dir, "demo", versionsDir, scratchPrefix+"abandoned")
@@ -150,7 +150,7 @@ func TestListReturnsReadableSkillsAroundACorruptOne(t *testing.T) {
 	ctx := context.Background()
 	by := mustAuthor(t)
 	for _, name := range []string{"alpha", "bravo", "charlie"} {
-		if _, _, err := lib.Create(ctx, personSpec(t, name), by, bodyNamed(name, "v1"), ""); err != nil {
+		if _, _, err := lib.Create(ctx, personSpec(t, name), by, bodyNamed(name, "v1"), "", nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -171,7 +171,7 @@ func TestRevertRefusesATamperedVersion(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), "", nil); err != nil {
@@ -200,7 +200,7 @@ func TestExecutableBitSelectsTheStoredMode(t *testing.T) {
 		"SKILL.md": {Data: []byte("---\nname: demo\ndescription: a test skill\n---\nskill"), Mode: 0o644},
 		"run.sh":   {Data: []byte("echo hi"), Mode: 0o755},
 	}
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, runnable, ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, runnable, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]os.FileMode{
@@ -245,14 +245,14 @@ func TestSecondWriterWaitsForTheLockAndWritesNothing(t *testing.T) {
 	slow := blockingFS{base: bodyNamed("slow", "slow"), entered: make(chan struct{}, 1), release: make(chan struct{})}
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := lib.Create(context.Background(), personSpec(t, "slow"), by, slow, "")
+		_, _, err := lib.Create(context.Background(), personSpec(t, "slow"), by, slow, "", nil)
 		done <- err
 	}()
 	<-slow.entered
 
 	short, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	if _, _, err := lib.Create(short, personSpec(t, "second"), by, bodyNamed("second", "second"), ""); err == nil {
+	if _, _, err := lib.Create(short, personSpec(t, "second"), by, bodyNamed("second", "second"), "", nil); err == nil {
 		t.Fatal("a second writer got through while the first held the lock")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "second")); !errors.Is(err, fs.ErrNotExist) {
@@ -269,13 +269,13 @@ func TestSymlinkedSkillDirectoryIsRefused(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "real"), by, bodyNamed("real", "v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "real"), by, bodyNamed("real", "v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(filepath.Join(dir, "real"), filepath.Join(dir, "linked")); err != nil {
 		t.Skipf("symbolic links are not available: %v", err)
 	}
-	_, _, err := lib.Create(ctx, personSpec(t, "linked"), by, bodyNamed("linked", "v2"), "")
+	_, _, err := lib.Create(ctx, personSpec(t, "linked"), by, bodyNamed("linked", "v2"), "", nil)
 	corrupt, ok := errors.AsType[*CorruptError](err)
 	if !ok || !errors.Is(err, ErrSymlink) {
 		t.Fatalf("Create on a symlinked skill = %v; want a CorruptError with ErrSymlink", err)
@@ -293,7 +293,7 @@ func TestMissingStoredVersionIsTyped(t *testing.T) {
 	lib, dir := openTemp(t)
 	ctx := context.Background()
 	by := mustAuthor(t)
-	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), ""); err != nil {
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v1"), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := lib.AddVersion(ctx, "demo", 1, by, body("v2"), "", nil); err != nil {

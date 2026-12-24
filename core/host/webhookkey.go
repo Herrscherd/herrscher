@@ -3,6 +3,8 @@ package host
 import (
 	"os"
 	"sync"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const envWebhookSecret = "HERRSCHER_WEBHOOK_SECRET"
@@ -20,7 +22,7 @@ func captureWebhookSecret(getenv func(string) string, unsetenv func(string) erro
 		capturedWebhook.secret = getenv(envWebhookSecret)
 		capturedWebhook.captured = true
 	}
-	logCleanup(unsetenv(envWebhookSecret))
+	obs.LogCleanup(unsetenv(envWebhookSecret))
 }
 
 func webhookSecret() string {

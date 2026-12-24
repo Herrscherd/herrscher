@@ -208,7 +208,7 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 }
 
 func TestProposalVerbsAreGatedByTheirKindOfAccess(t *testing.T) {
-	hosted := newConnectorHost(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{deskOperations(&memoryRemote{})})
+	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{deskOperations(&memoryRemote{})})
 	reg := cli.NewRegistry(clitext.NewMessages())
 	hosted.register(reg)
 	for _, path := range [][]string{{deskFamily, "invite"}, {deskFamily, "keep"}, {deskFamily, "ignore"}, {deskFamily, "proposals"}} {
@@ -236,7 +236,7 @@ func TestAReadOnlyDeviceIsRefusedOnInviteWriteKeepAndIgnore(t *testing.T) {
 	if _, err := rig.store.SetRole("device:laptop", "viewer", ""); err != nil {
 		t.Fatal(err)
 	}
-	ctx := withIdentityPrincipal(t.Context(), authz.DevicePrincipal("laptop"))
+	ctx := authz.WithPrincipal(t.Context(), authz.DevicePrincipal("laptop"))
 	if _, err := rig.hub.Dispatch(ctx, []string{deskFamily, "events", "work", "--from", "2027-03-01T00:00:00Z", "--to", "2027-03-02T00:00:00Z", "--zone", "UTC"}); err == nil {
 		t.Fatal("a read-only device read the agenda with no connection granting it to it, want a refusal")
 	}
@@ -302,7 +302,7 @@ func TestAnOperationThatIsProposableCannotRunFromASessionButTheOperatorCan(t *te
 func TestAClaimedProposalCannotBeClaimedTwice(t *testing.T) {
 	rig, _ := newDeskRig(t)
 	id := proposeRevue(t, rig)
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), rig.store, rig.partDir, &noticeSlot{}, deskOperations(&memoryRemote{}))
+	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), rig.store, rig.partDir, &noticeSlot{}, deskOperations(&memoryRemote{}))
 	if _, err := verbs.claim(id); err != nil {
 		t.Fatalf("first claim: %v", err)
 	}

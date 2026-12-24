@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/vault"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const (
@@ -261,7 +262,7 @@ func materializeStaged(t *testing.T, dst string) error {
 	}
 	a.Backend = backendfixture.Kind
 	a.MCPSource = noMCPRegistry()
-	payload, err := stageAgentTar(t.Context(), newHostMessages(), agent.Workspaces{}, a, dst, "/far/bin/herrscher")
+	payload, err := stageAgentTar(t.Context(), clitext.NewMessages(), agent.Workspaces{}, a, dst, "/far/bin/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,16 +272,16 @@ func materializeStaged(t *testing.T, dst string) error {
 	}
 	go func() {
 		_, copyErr := io.Copy(w, payload)
-		logCleanup(copyErr)
-		logCleanup(w.Close())
+		obs.LogCleanup(copyErr)
+		obs.LogCleanup(w.Close())
 	}()
 	old := os.Stdin
 	os.Stdin = r
 	defer func() {
 		os.Stdin = old
-		logCleanup(r.Close())
+		obs.LogCleanup(r.Close())
 	}()
-	return RunWorktree(t.Context(), clitext.NewMessages(), NewMessages(), []string{"materialize", "--worktree", dst})
+	return RunWorktree(t.Context(), clitext.NewMessages(), []string{"materialize", "--worktree", dst})
 }
 
 func readHostFile(t *testing.T, path string) string {

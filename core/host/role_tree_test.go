@@ -42,7 +42,7 @@ func roleLeaves() []roleLeafCall {
 
 func withRoleFamily(t *testing.T, h *hub) *hub {
 	t.Helper()
-	family := roleFamily{cliMessages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st, reg: h.reg}
+	family := roleFamily{messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English), store: h.st, reg: h.reg}
 	if err := mountRoleFamily(h.reg, family); err != nil {
 		t.Fatalf("mountRoleFamily: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestNeitherASessionNorAStewardRunsARoleLeafOrPutsItToTheOperator(t *testing
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 	h := authzHubOver(t, st, productionRegistry(t))
 	for _, session := range []string{"revue", "lead"} {
-		ctx := withSessionPrincipal(context.Background(), session)
+		ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session))
 		for _, leaf := range roleLeaves() {
 			if kind, typed := hubRefusal(ctx, h, leaf.args); !typed || kind != authz.RefusalNeverForSession {
 				t.Fatalf("session %s running %v: refusal = %v, want never-for-session", session, leaf.path, kind)

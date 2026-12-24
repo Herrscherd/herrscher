@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const envAnnounceKey = control.AnnounceKeyVar
@@ -27,7 +28,7 @@ func captureAnnounceKey(getenv func(string) string, unsetenv func(string) error)
 		capturedAnnounce.secret = getenv(envAnnounceKey)
 		capturedAnnounce.captured = true
 	}
-	logCleanup(unsetenv(envAnnounceKey))
+	obs.LogCleanup(unsetenv(envAnnounceKey))
 }
 
 // AnnounceKeySecret returns the captured announce secret, or the environment value when nothing was captured.

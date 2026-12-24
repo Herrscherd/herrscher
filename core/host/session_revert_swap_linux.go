@@ -7,6 +7,8 @@ import (
 	"os"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 type revertSeams struct {
@@ -33,12 +35,12 @@ func exchangeEntries(root, parent *os.Root, first, second string) error {
 	if err != nil {
 		return err
 	}
-	defer func() { logCleanup(rootDir.Close()) }()
+	defer func() { obs.LogCleanup(rootDir.Close()) }()
 	parentDir, err := parent.Open(".")
 	if err != nil {
 		return err
 	}
-	defer func() { logCleanup(parentDir.Close()) }()
+	defer func() { obs.LogCleanup(parentDir.Close()) }()
 	return unix.Renameat2(int(rootDir.Fd()), first, int(parentDir.Fd()), second, unix.RENAME_EXCHANGE)
 }
 

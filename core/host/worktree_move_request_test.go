@@ -61,7 +61,7 @@ func parseMoveArgv(t *testing.T, argv []string) contracts.Input {
 
 func moveRequestOf(t *testing.T, run *recordingRun, home string) sessionmove.Request {
 	t.Helper()
-	req, err := worktreeMoveRequest(&hostMessages{}, parseMoveArgv(t, run.argv), home)
+	req, err := worktreeMoveRequest(clitext.NewMessages(), parseMoveArgv(t, run.argv), home)
 	if err != nil {
 		t.Fatalf("building the request from %v: %v", run.argv, err)
 	}

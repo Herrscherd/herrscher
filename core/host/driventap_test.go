@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 func TestEventTapAddressesTheSession(t *testing.T) {
@@ -27,7 +28,7 @@ func TestEventTapAddressesTheSession(t *testing.T) {
 
 func TestDrivenSessionTapsTheEventSocket(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	const name = "driventap-test"
@@ -45,7 +46,7 @@ func TestDrivenSessionTapsTheEventSocket(t *testing.T) {
 		sessionIdentity{}, nil, nil, io.Discard)
 
 	c := dialCtl(t, sock)
-	defer closeRead(c)
+	defer obs.CloseRead(c)
 	gotInput(t, c, "ping")
 	if err := c.Write(contracts.Event{T: eventwire.EventReply, Text: "pong", Done: true}); err != nil {
 		t.Fatalf("write reply: %v", err)

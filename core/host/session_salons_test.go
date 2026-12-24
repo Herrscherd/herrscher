@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -149,7 +150,7 @@ func TestTransferFailureKeepsTheGatewaysAndArchivesTheNewSalon(t *testing.T) {
 	saved := contracts.Default
 	t.Cleanup(func() { contracts.Default = saved })
 	contracts.Default.Register(contracts.Plugin{Manifest: contracts.Manifest{Kind: followProbeKind, Category: contracts.CategoryGateway}})
-	table := newSessionTable(newHostMessages(), nil, nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}, kindedDep("chat")}
 	table.salons = &fakeSalons{}
 
@@ -168,7 +169,7 @@ func TestTransferFailureKeepsTheGatewaysAndArchivesTheNewSalon(t *testing.T) {
 }
 
 func TestRenderChannelUsesTheSalonOfTheGateway(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
 	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}}
 	driver.bind([]contracts.GatewaySet{gateway}, nil, map[string]string{followProbeKind: "S1"})
 	if got := driver.renderChannel(gateway); got != "S1" {
@@ -177,7 +178,7 @@ func TestRenderChannelUsesTheSalonOfTheGateway(t *testing.T) {
 }
 
 func TestEmitStopsAtAGatewayReleasedByUnfollow(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
 	emitted := 0
 	gateway := contracts.GatewaySet{Gateway: countingGateway{kindedGateway: kindedGateway{kind: followProbeKind}, emitted: &emitted}}
 	event := contracts.Event{T: "text"}
@@ -208,7 +209,7 @@ type stubChannelReader struct {
 func (*stubChannelReader) DefaultChannel() string { return "HOME" }
 
 func TestUnfollowStopsThePollerOfTheReleasedGateway(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
 	cancelled := 0
 	driver.bindMu.Lock()
 	driver.startPoll = func(pollKey, string) context.CancelFunc {
@@ -239,7 +240,7 @@ func (g notifyCountingGateway) Notify(context.Context, contracts.Conversation, i
 }
 
 func TestAnInFlightNoticeIsNotSentToAReleasedGateway(t *testing.T) {
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, nil)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
 	notified := 0
 	gateway := notifyCountingGateway{kindedGateway: kindedGateway{kind: followProbeKind}, notified: &notified}
 	driver.bind([]contracts.GatewaySet{{Gateway: gateway}}, nil, nil)

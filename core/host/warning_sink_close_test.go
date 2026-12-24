@@ -10,13 +10,15 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func TestCloseReportsTheFinalCountWhenItsSummaryCannotBeWritten(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
@@ -40,7 +42,7 @@ func TestOverrunBehindAFrozenDrainIsLostOrUnconfirmedAtClose(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
@@ -66,7 +68,7 @@ func TestSummaryInFlightAtCloseIsReportedAsLostAndUnconfirmed(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("lost")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {
 		t.Fatalf("write returned %v, want errWarningAbandoned", err)
@@ -87,7 +89,7 @@ func TestSummaryAcceptedAfterCloseDoesNotCountLossesTwice(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("lost")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {
 		t.Fatalf("write returned %v, want errWarningAbandoned", err)
@@ -123,7 +125,7 @@ func TestCloseWaitsForAWriteThatFinishesWithinTheBudget(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	_ = sink.Enqueue([]byte("frozen\n"))
 	awaitGatedWrite(t, writer)
@@ -150,7 +152,7 @@ func TestCloseBehindAFrozenWriterWaitsItsConfiguredBudgetNotTheDefault(t *testin
 		budget := time.Millisecond
 		writer := newGatedWarnings("frozen")
 		t.Cleanup(writer.open)
-		messages := newHostMessages()
+		messages := clitext.NewMessages()
 		sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default(), withWriteBudget(budget))
 		_ = sink.Enqueue([]byte("frozen\n"))
 		awaitGatedWrite(t, writer)
@@ -174,7 +176,7 @@ func TestCloseNamesAnUnconfirmedWriteEvenWhenNothingWasLost(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
@@ -192,7 +194,7 @@ func TestQueuedBehindAFrozenWriterIsLostAtCloseAndNeverWritten(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
@@ -226,7 +228,7 @@ func TestInFlightWriteFailingAfterCloseIsAnnouncedAsADelta(t *testing.T) {
 		}
 	})
 	t.Cleanup(writer.unblock)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write([]byte("INFLIGHT\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
@@ -250,7 +252,7 @@ func TestRefusedWriteAfterTheBilanIsLoggedBeforeCloseReturns(t *testing.T) {
 			_, afterErr = sink.Write([]byte("AFTER\n"))
 		}
 	})
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink = newTestWarningSink(t, messages, writer, englishLostLine(messages), logger)
 	_ = sink.Enqueue([]byte("INFLIGHT\n"))
 	awaitBackground(t, writer.entered, "the warning was never handed to the writer")
@@ -279,7 +281,7 @@ func TestEntryAdmittedWhileCloseWaitsIsCountedOnceByTheBilan(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default(), withIdleWait(2*time.Second))
 	_ = sink.Enqueue([]byte("frozen\n"))
 	awaitGatedWrite(t, writer)
@@ -318,7 +320,7 @@ func TestCloseSaysWhenAWriteIsStillRunningAtReturn(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("GATED")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default(), withIdleWait(time.Millisecond))
 	_ = sink.Enqueue([]byte("GATED\n"))
 	awaitGatedWrite(t, writer)
@@ -332,7 +334,7 @@ func TestCloseSaysWhenAWriteIsStillRunningAtReturn(t *testing.T) {
 func TestCloseSaysNothingWhenTheLastWriteIsJoined(t *testing.T) {
 	logs := captureDefaultLog(t)
 	var out lockedBuffer
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, &out, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write([]byte("done\n")); err != nil {
 		t.Fatal(err)
@@ -356,7 +358,7 @@ func TestConcurrentSecondCloseReturnsOnlyAfterTheBilanIsLogged(t *testing.T) {
 	})
 	writer := newFirstWriteRefused()
 	t.Cleanup(writer.unblock)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	_ = sink.Enqueue([]byte("INFLIGHT\n"))
 	awaitBackground(t, writer.entered, "the warning was never handed to the writer")
@@ -388,7 +390,7 @@ func TestWriterErrorDuringCloseIsAnnouncedOnce(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newFirstWriteRefused()
 	t.Cleanup(writer.unblock)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default(), withIdleWait(warningCloseGuard))
 	if _, err := sink.Write([]byte("INFLIGHT\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
@@ -414,7 +416,7 @@ func TestSummaryFailingAfterCloseIsAnnouncedOnceAsADelta(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newFirstWriteRefused()
 	t.Cleanup(writer.unblock)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {
 		t.Fatalf("oversized write returned %v, want errWarningAbandoned", err)
@@ -434,7 +436,7 @@ func TestSummaryFailingAfterCloseIsAnnouncedOnceAsADelta(t *testing.T) {
 func TestRefusedSummaryBeforeCloseIsNotLoggedUntilClose(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newSummaryRefusingWriter(false)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default(), withIdleWait(asyncWaitGuard))
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {
 		t.Fatalf("oversized write returned %v, want errWarningAbandoned", err)
@@ -462,7 +464,7 @@ func awaitWriterEnds(t *testing.T, writer *summaryRefusingWriter, suffix string)
 func TestSummaryRefusedAtCloseIsAnnouncedOnceByTheBilan(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newSummaryRefusingWriter(true)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write(bytes.Repeat([]byte("x"), warningEntryBytes+1)); !errors.Is(err, errWarningAbandoned) {
 		t.Fatalf("oversized write returned %v, want errWarningAbandoned", err)
@@ -479,7 +481,7 @@ func TestSecondCloseIsSilentAndRecountsNothing(t *testing.T) {
 	logger, logs := newCapturedLogger(nil)
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), logger)
 	if _, err := sink.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
@@ -509,7 +511,7 @@ func TestWarningAfterCloseIsAnnouncedOnlyWithItsNewLoss(t *testing.T) {
 	logs := captureDefaultLog(t)
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), slog.Default())
 	if _, err := sink.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("write returned %v, want errWarningLate", err)
@@ -538,7 +540,7 @@ func TestWarningAfterCloseIsAnnouncedOnlyWithItsNewLoss(t *testing.T) {
 func TestLateSuccessAfterAnUnconfirmedWriteIsWrittenOnceAndNotCounted(t *testing.T) {
 	writer := newGatedWarnings("LATE")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger())
 	if _, err := sink.Write([]byte("LATE\n")); !errors.Is(err, errWarningLate) {
 		t.Fatalf("a late write behind a frozen writer returned %v, want errWarningLate", err)
@@ -560,7 +562,7 @@ func TestLateSuccessAfterAnUnconfirmedWriteIsWrittenOnceAndNotCounted(t *testing
 func TestQueuedBehindAStalledWriterIsLateAndLostAtClose(t *testing.T) {
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger())
 	frozen := runInBackground(func() {
 		if _, err := sink.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
@@ -592,7 +594,7 @@ func TestQueuedBehindAStalledWriterIsLateAndLostAtClose(t *testing.T) {
 func TestQueuedWarningUnconfirmedAtBudgetReturnsLateWithoutCount(t *testing.T) {
 	writer := newGatedWarnings("frozen")
 	t.Cleanup(writer.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, writer, englishLostLine(messages), discardLogger())
 	frozen := runInBackground(func() {
 		if _, err := sink.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
@@ -615,7 +617,7 @@ func TestQueuedWarningUnconfirmedAtBudgetReturnsLateWithoutCount(t *testing.T) {
 func TestAdmissionAfterTheBilanStartsNoWriteAndCountsItsLoss(t *testing.T) {
 	logger, logs := newCapturedLogger(nil)
 	var out lockedBuffer
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, &out, englishLostLine(messages), logger)
 	if _, err := sink.Write([]byte("before\n")); err != nil {
 		t.Fatal(err)
@@ -649,7 +651,7 @@ func TestAdmissionAfterTheBilanStartsNoWriteAndCountsItsLoss(t *testing.T) {
 func TestCloseJoinsTheWriteLaunchedLast(t *testing.T) {
 	warnings := newGatedWarnings("GATED")
 	t.Cleanup(warnings.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, warnings, englishLostLine(messages), discardLogger())
 	if _, err := sink.Write([]byte("first\n")); err != nil {
 		t.Fatal(err)
@@ -675,7 +677,7 @@ func TestCloseJoinsTheWriteLaunchedLast(t *testing.T) {
 func TestCloseReturnsOnlyAfterTheLastLaunchedWriteIsOnOutput(t *testing.T) {
 	warnings := newGatedWarnings("LAST")
 	t.Cleanup(warnings.open)
-	messages := newHostMessages()
+	messages := clitext.NewMessages()
 	sink := newTestWarningSink(t, messages, warnings, englishLostLine(messages), discardLogger(), withIdleWait(time.Nanosecond))
 	_ = sink.Enqueue([]byte("LAST\n"))
 	awaitGatedWrite(t, warnings)

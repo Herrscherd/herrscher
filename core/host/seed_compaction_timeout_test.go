@@ -43,18 +43,17 @@ func (b countingCompactBackend) Compact(context.Context, contracts.CompactReques
 }
 
 func seedWithAutomaticCompactionAndPublish(backend contracts.Backend, timeout time.Duration, publish func(string, contracts.Event)) (string, error) {
-	table := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	policy := compactPolicy(50, contracts.CompactStageBackend)
 	policy.limits = contextwindow.NewLimits("1000", nil)
 	table.compaction = policy
 	runtime := oneShotSeedRuntime{
-		desk:        stubSeedDesk(),
-		persists:    newPersistWrites(),
-		messages:    newHostMessages(),
-		cliMessages: clitext.NewMessages(),
-		timeout:     timeout,
-		sessions:    table,
-		publish:     publish,
+		desk:     stubSeedDesk(),
+		persists: newPersistWrites(),
+		messages: clitext.NewMessages(),
+		timeout:  timeout,
+		sessions: table,
+		publish:  publish,
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
 			return backend, nil
 		},

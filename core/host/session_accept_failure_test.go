@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -56,7 +57,7 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 		nil,
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
-		newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+		newSessionTable(clitext.NewMessages(), nil, nil),
 		pluginWritesAllow,
 		withWarnings(warnings),
 	)
@@ -87,7 +88,7 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the control socket does not listen again after goLive: %v", err)
 	}
-	logCleanup(conn.Close())
+	obs.LogCleanup(conn.Close())
 }
 
 func TestNormalStopReportsNothing(t *testing.T) {
@@ -108,7 +109,7 @@ func TestNormalStopReportsNothing(t *testing.T) {
 				nil,
 				nil,
 				newApprovalTableWithNoMountedLeaf(io.Discard),
-				newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil),
+				newSessionTable(clitext.NewMessages(), nil, nil),
 				pluginWritesAllow,
 				withWarnings(warnings),
 			)
@@ -131,7 +132,7 @@ func TestStaleAcceptFailureLeavesTheReplacementLive(t *testing.T) {
 	current := make(chan struct{})
 	stale := make(chan struct{})
 	var warnings lockedBuffer
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: &warnings, live: map[string]liveSession{name: {done: current, cancel: func() {}, release: func() {}}}})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: &warnings, live: map[string]liveSession{name: {done: current, cancel: func() {}, release: func() {}}}})
 
 	h.acceptFailed(name, stale, errTerminalAccept)
 

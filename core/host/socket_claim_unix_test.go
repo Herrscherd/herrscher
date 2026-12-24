@@ -14,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,18 +25,18 @@ func TestEnsureSocketFreeRefusesASocketAnotherDaemonServes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 	go func() {
 		for {
 			conn, acceptErr := listener.Accept()
 			if acceptErr != nil {
 				return
 			}
-			logCleanup(conn.Close())
+			obs.LogCleanup(conn.Close())
 		}
 	}()
 
-	if err := ensureSocketFree(context.Background(), newHostMessages(), layout, path); !errors.Is(err, errSocketTaken) {
+	if err := ensureSocketFree(context.Background(), clitext.NewMessages(), layout, path); !errors.Is(err, errSocketTaken) {
 		t.Fatalf("ensureSocketFree on a live socket = %v, want errSocketTaken", err)
 	}
 	if _, err := os.Stat(path); err != nil {
@@ -47,7 +48,7 @@ func TestEnsureSocketFreeLeavesADeadSocketInPlace(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	path := testSocketPath(t, "dead.sock")
 	deadSocket(t, path)
-	if err := ensureSocketFree(context.Background(), newHostMessages(), layout, path); err != nil {
+	if err := ensureSocketFree(context.Background(), clitext.NewMessages(), layout, path); err != nil {
 		t.Fatalf("ensureSocketFree on a dead socket = %v, want nil", err)
 	}
 	assertSocketFile(t, path)
@@ -57,36 +58,36 @@ func TestCreatingACommandSocketReplacesADeadFile(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	path := CommandSocketPathIn(layout, "t14")
 	deadSocket(t, path)
-	listener, err := openSocket(context.Background(), newHostMessages(), layout, path)
+	listener, err := openSocket(context.Background(), clitext.NewMessages(), layout, path)
 	if err != nil {
 		t.Fatalf("openSocket over a dead file: %v", err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
-	if !socketAnswers(context.Background(), newHostMessages(), layout, path) {
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
+	if !socketAnswers(context.Background(), clitext.NewMessages(), layout, path) {
 		t.Fatal("the socket created over a dead file does not answer")
 	}
 }
 
 func TestADaemonRefusesAnInstanceAnotherDaemonServes(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	if err := refuseTakenInstance(context.Background(), newHostMessages(), layout, "t1"); err != nil {
+	if err := refuseTakenInstance(context.Background(), clitext.NewMessages(), layout, "t1"); err != nil {
 		t.Fatalf("a free instance was refused: %v", err)
 	}
 	listener, err := (&net.ListenConfig{}).Listen(context.Background(), "unix", CommandSocketPathIn(layout, "t1"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 	go func() {
 		for {
 			conn, acceptErr := listener.Accept()
 			if acceptErr != nil {
 				return
 			}
-			logCleanup(conn.Close())
+			obs.LogCleanup(conn.Close())
 		}
 	}()
-	if err := refuseTakenInstance(context.Background(), newHostMessages(), layout, "t1"); !errors.Is(err, errSocketTaken) {
+	if err := refuseTakenInstance(context.Background(), clitext.NewMessages(), layout, "t1"); !errors.Is(err, errSocketTaken) {
 		t.Fatalf("refuseTakenInstance = %v, want errSocketTaken", err)
 	}
 }
@@ -94,7 +95,7 @@ func TestADaemonRefusesAnInstanceAnotherDaemonServes(t *testing.T) {
 func TestADaemonRefusesAnInstanceWhoseEventsSocketIsTaken(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	answeringListener(t, EventsSocketPathIn(layout, "t2"))
-	if err := refuseTakenInstance(context.Background(), newHostMessages(), layout, "t2"); !errors.Is(err, errSocketTaken) {
+	if err := refuseTakenInstance(context.Background(), clitext.NewMessages(), layout, "t2"); !errors.Is(err, errSocketTaken) {
 		t.Fatalf("refuseTakenInstance with a live events socket = %v, want errSocketTaken", err)
 	}
 }
@@ -102,7 +103,7 @@ func TestADaemonRefusesAnInstanceWhoseEventsSocketIsTaken(t *testing.T) {
 func TestServeHubSocketsStopsTheDaemonOnATakenEventsSocket(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	answeringListener(t, EventsSocketPathIn(layout, "t3"))
-	_, err := serveHubSockets(context.Background(), layout, "t3", testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard}))
+	_, err := serveHubSockets(context.Background(), layout, "t3", testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard}))
 	if !errors.Is(err, errSocketTaken) {
 		t.Fatalf("serveHubSockets with a live events socket = %v, want errSocketTaken", err)
 	}
@@ -111,7 +112,7 @@ func TestServeHubSocketsStopsTheDaemonOnATakenEventsSocket(t *testing.T) {
 func TestServeHubSocketsStopsTheDaemonOnATakenCommandSocket(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	answeringListener(t, CommandSocketPathIn(layout, "t4"))
-	_, err := serveHubSockets(context.Background(), layout, "t4", testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard}))
+	_, err := serveHubSockets(context.Background(), layout, "t4", testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard}))
 	if !errors.Is(err, errSocketTaken) {
 		t.Fatalf("serveHubSockets with a live command socket = %v, want errSocketTaken", err)
 	}
@@ -119,15 +120,15 @@ func TestServeHubSocketsStopsTheDaemonOnATakenCommandSocket(t *testing.T) {
 
 func TestLockInstanceRefusesASecondDaemonOfTheSameInstance(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	release, err := lockInstance(newHostMessages(), layout, "t5")
+	release, err := lockInstance(clitext.NewMessages(), layout, "t5")
 	if err != nil {
 		t.Fatalf("first lockInstance: %v", err)
 	}
-	if _, secondErr := lockInstance(newHostMessages(), layout, "t5"); !errors.Is(secondErr, errInstanceLocked) {
+	if _, secondErr := lockInstance(clitext.NewMessages(), layout, "t5"); !errors.Is(secondErr, errInstanceLocked) {
 		t.Fatalf("second lockInstance = %v, want errInstanceLocked", secondErr)
 	}
 	release()
-	again, err := lockInstance(newHostMessages(), layout, "t5")
+	again, err := lockInstance(clitext.NewMessages(), layout, "t5")
 	if err != nil {
 		t.Fatalf("lockInstance after release: %v", err)
 	}
@@ -139,23 +140,23 @@ func TestReleaseLeavesASocketANewerListenerBoundAtThePath(t *testing.T) {
 	path := testSocketPath(t, "takeover.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	older, err := openSocket(ctx, newHostMessages(), layout, path)
+	older, err := openSocket(ctx, clitext.NewMessages(), layout, path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	released := acceptCommands(ctx, older, &fakeDispatcher{out: "old"}, time.Second, time.Second, func(time.Duration) {}).released
-	newer, err := listenCommandSocket(context.Background(), newHostMessages(), layout, path)
+	newer, err := listenCommandSocket(context.Background(), clitext.NewMessages(), layout, path)
 	if err != nil {
 		t.Fatalf("newer listen over the older socket: %v", err)
 	}
-	t.Cleanup(func() { logCleanup(newer.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(newer.Close()) })
 	cancel()
 	select {
 	case <-released:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the older listener did not finish releasing after shutdown")
 	}
-	if !socketAnswers(context.Background(), newHostMessages(), layout, path) {
+	if !socketAnswers(context.Background(), clitext.NewMessages(), layout, path) {
 		t.Fatal("releasing the older listener disturbed the socket the newer one bound")
 	}
 }
@@ -163,7 +164,7 @@ func TestReleaseLeavesASocketANewerListenerBoundAtThePath(t *testing.T) {
 func TestServeHubSocketsReleaseKeepsItsFilesInPlace(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	released, err := serveHubSockets(ctx, layout, "t6", testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard}))
+	released, err := serveHubSockets(ctx, layout, "t6", testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +176,7 @@ func TestServeHubSocketsReleaseKeepsItsFilesInPlace(t *testing.T) {
 	}
 	for _, path := range []string{CommandSocketPathIn(layout, "t6"), EventsSocketPathIn(layout, "t6")} {
 		assertSocketFile(t, path)
-		if socketAnswers(context.Background(), newHostMessages(), layout, path) {
+		if socketAnswers(context.Background(), clitext.NewMessages(), layout, path) {
 			t.Fatalf("socket %q still answers after its release was reported", path)
 		}
 	}
@@ -183,7 +184,7 @@ func TestServeHubSocketsReleaseKeepsItsFilesInPlace(t *testing.T) {
 
 func TestRemoveSocketsRemovesOnlyTheSocketsOfThisInstance(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), runtime: layout, instanceID: "t12"})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t12"})
 	h.noteListened("alpha")
 	h.noteListened("absent")
 	owned := []string{
@@ -215,7 +216,7 @@ func TestRemoveSocketsRemovesOnlyTheSocketsOfThisInstance(t *testing.T) {
 
 func TestInstanceStopRemovesItsOwnSocketFiles(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), runtime: layout, instanceID: "t15", warnings: io.Discard})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t15", warnings: io.Discard})
 	ctx, cancel := context.WithCancel(context.Background())
 	released, err := serveHubSockets(ctx, layout, "t15", h)
 	if err != nil {
@@ -240,7 +241,7 @@ func TestStopLiveReleasesEachSessionSocket(t *testing.T) {
 	done := make(chan struct{})
 	close(done)
 	var cancelled, released int
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), runtime: layout, instanceID: "t11", teardownGrace: time.Second, live: map[string]liveSession{
+	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t11", teardownGrace: time.Second, live: map[string]liveSession{
 		"alpha": {
 			cancel:   func() { cancelled++ },
 			done:     done,
@@ -256,7 +257,7 @@ func TestStopLiveReleasesEachSessionSocket(t *testing.T) {
 
 func TestGoLiveAfterStopLiveOpensNothing(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), runtime: layout, instanceID: "t16", warnings: io.Discard, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t16", warnings: io.Discard, live: make(map[string]liveSession)})
 	h.stopLive()
 	err := h.goLive(context.Background(), state.Session{Person: state.LocalPersonID, Name: "alpha"})
 	if !errors.Is(err, errHubClosed) {
@@ -273,7 +274,7 @@ func TestGoLiveAfterStopLiveOpensNothing(t *testing.T) {
 
 func TestGoLiveAfterRemoveSocketsOpensNothing(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), runtime: layout, instanceID: "t17", warnings: io.Discard, live: make(map[string]liveSession)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), runtime: layout, instanceID: "t17", warnings: io.Discard, live: make(map[string]liveSession)})
 	if err := h.closeAndRemoveSockets(); err != nil {
 		t.Fatalf("closeAndRemoveSockets: %v", err)
 	}
@@ -290,14 +291,14 @@ func TestDeadDaemonSocketsAreReadAsAnAbsentDaemon(t *testing.T) {
 	deadSocket(t, EventsSocketPathIn(layout, "t10"))
 	ctx := context.Background()
 
-	if _, err := DaemonDispatch(ctx, NewMessages(), layout, "t10", []string{"status"}); !IsDaemonNotRunning(err) {
+	if _, err := DaemonDispatch(ctx, clitext.NewMessages(), layout, "t10", []string{"status"}); !IsDaemonNotRunning(err) {
 		t.Fatalf("DaemonDispatch on a dead command socket = %v, want daemon not running", err)
 	}
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	if _, handled, err := ForwardToDaemon(ctx, NewMessages(), layout, statePath, "t10", []string{"status"}); handled || err != nil {
+	if _, handled, err := ForwardToDaemon(ctx, clitext.NewMessages(), layout, statePath, "t10", []string{"status"}); handled || err != nil {
 		t.Fatalf("ForwardToDaemon on a dead command socket = handled %v, err %v, want not handled and no error", handled, err)
 	}
-	if _, err := SubscribeDaemonEvents(ctx, NewMessages(), layout, "t10"); !errors.Is(err, errDaemonEventsUnreachable) {
+	if _, err := SubscribeDaemonEvents(ctx, clitext.NewMessages(), layout, "t10"); !errors.Is(err, errDaemonEventsUnreachable) {
 		t.Fatalf("SubscribeDaemonEvents on a dead events socket = %v, want errDaemonEventsUnreachable", err)
 	}
 }
@@ -308,14 +309,14 @@ func answeringListener(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { logCleanup(listener.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
 	go func() {
 		for {
 			conn, acceptErr := listener.Accept()
 			if acceptErr != nil {
 				return
 			}
-			logCleanup(conn.Close())
+			obs.LogCleanup(conn.Close())
 		}
 	}()
 }

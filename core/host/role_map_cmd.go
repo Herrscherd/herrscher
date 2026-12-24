@@ -36,20 +36,20 @@ func (f roleFamily) mapGroup(name func(string) contracts.Name) contracts.GroupNo
 }
 
 func (f roleFamily) mapAddRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(addRoleMapping(f.cliMessages, f.lang(), f.store, in))
+	return cli.Data(addRoleMapping(f.messages, f.lang(), f.store, in))
 }
 
 func (f roleFamily) mapRemoveRun(_ context.Context, in contracts.Input) (contracts.Result, error) {
-	return cli.Data(removeRoleMapping(f.cliMessages, f.lang(), f.store, in))
+	return cli.Data(removeRoleMapping(f.messages, f.lang(), f.store, in))
 }
 
 func (f roleFamily) mapListRun(_ context.Context, _ contracts.Input) (contracts.Result, error) {
 	return contracts.DataResult(roleMappingTable(f.store.RoleMappingTable())), nil
 }
 
-func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
+func addRoleMapping(messages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
 	group, role := parseMapOperands(in)
-	text := replyText(cliMessages, lang)
+	text := messages.For(lang)
 	if group == "" {
 		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapGroupMissing, nil)}
 	}
@@ -65,9 +65,9 @@ func addRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *st
 	return text.Text(clitext.HostRoleMapAdded, clitext.Params{clitext.ParamGroup: group, clitext.ParamRole: role}), nil
 }
 
-func removeRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
+func removeRoleMapping(messages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
 	group, _ := parseMapOperands(in)
-	text := replyText(cliMessages, lang)
+	text := messages.For(lang)
 	if group == "" {
 		return "", &roleMapRefusedError{Message: text.Text(clitext.HostRoleMapGroupMissing, nil)}
 	}
@@ -83,9 +83,9 @@ func removeRoleMapping(cliMessages *clitext.Messages, lang i18n.Language, store 
 
 type roleMappingTable map[string]string
 
-func (table roleMappingTable) RenderText(cliMessages *clitext.Messages, lang i18n.Language) (string, error) {
+func (table roleMappingTable) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(table) == 0 {
-		return replyText(cliMessages, lang).Text(clitext.HostRoleMapNone, nil), nil
+		return messages.For(lang).Text(clitext.HostRoleMapNone, nil), nil
 	}
 	var body strings.Builder
 	for _, group := range sortedGroups(table) {

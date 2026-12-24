@@ -7,6 +7,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
+	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 )
 
 func (p sessionPRs) originTarget(ctx context.Context, language i18n.Language, dir string, effect contracts.Effect) (issueTarget, error) {
@@ -27,12 +29,9 @@ func (p sessionPRs) originTarget(ctx context.Context, language i18n.Language, di
 
 func (p sessionPRs) projectTarget(ctx context.Context, lang languageSource, project, repo string) (issueTarget, error) {
 	language := clitext.CallerLanguage(ctx, lang)
-	if err := repoOfProject(p.store, project, repo); err != nil {
-		return issueTarget{}, err
-	}
-	dir, refusal := worktreeBranchesDir(ctx, p.store, project, repo)
-	if refusal.key != "" {
-		return issueTarget{}, p.messages.Failure(language, worktreeBranchesError{key: refusal.key}, refusal.key, clitext.Params{clitext.ParamName: escapeLine(refusal.name)})
+	dir, err := worktree.LocateRepository(ctx, recordedWorkspaces{store: p.store}, worktree.Target{Project: project, Repository: repo})
+	if err != nil {
+		return issueTarget{}, worktreecmd.Explain(p.messages, language, err)
 	}
 	return p.originTarget(ctx, language, dir, contracts.EffectRead)
 }

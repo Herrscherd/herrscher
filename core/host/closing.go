@@ -8,26 +8,11 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
+
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
-
-func closeRead(closer io.Closer) {
-	logCleanup(closer.Close())
-}
-
-func logCleanup(err error) {
-	logCleanupWith(slog.Default(), err)
-}
-
-func logCleanupWith(logger *slog.Logger, err error) {
-	if err != nil {
-		logger.Debug("cleanup failed", "err", err)
-	}
-}
-
-func logWriteFailure(_ int, err error) {
-	logCleanup(err)
-}
 
 type bilanSum struct {
 	lost        int
@@ -50,7 +35,7 @@ type boundedLog struct {
 }
 
 func (l *boundedLog) logWriteFailure(_ int, err error) {
-	logCleanupWith(l.logger, err)
+	obs.LogCleanupTo(l.logger, err)
 }
 
 func (l *boundedLog) addBilan(lost, unconfirmed int, write func(logger *slog.Logger, lost, unconfirmed int)) {
@@ -143,10 +128,18 @@ func warningWriter(writer io.Writer) io.Writer {
 	return writer
 }
 
-func warnTo(messages *hostMessages, w io.Writer, lang i18n.Language, key messageKey, params map[string]any) {
-	logWriteFailure(fmt.Fprintln(warningWriter(w), messages.text(lang, key, params)))
+func warnTo(messages *clitext.Messages, w io.Writer, lang i18n.Language, key clitext.Key, params map[string]any) {
+	obs.LogWriteFailure(fmt.Fprintln(warningWriter(w), messages.For(lang).Text(key, params)))
 }
 
-func warnLive(messages *hostMessages, w io.Writer, lang languageSource, key messageKey, params map[string]any) {
+func warnToCaused(messages *clitext.Messages, w io.Writer, lang i18n.Language, cause error, key clitext.Key, params map[string]any) {
+	obs.LogWriteFailure(fmt.Fprintln(warningWriter(w), messages.CausedText(lang, cause, key, params)))
+}
+
+func warnLive(messages *clitext.Messages, w io.Writer, lang languageSource, key clitext.Key, params map[string]any) {
 	warnTo(messages, w, lang(), key, params)
+}
+
+func warnLiveCaused(messages *clitext.Messages, w io.Writer, lang languageSource, cause error, key clitext.Key, params map[string]any) {
+	warnToCaused(messages, w, lang(), cause, key, params)
 }

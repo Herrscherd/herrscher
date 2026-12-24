@@ -33,7 +33,8 @@ func openAllBackstage(context.Context, string) error { return nil }
 func descendantState(t *testing.T) (*state.State, string) {
 	t.Helper()
 	st := newBackstageStore(t)
-	mustAddSessions(t, st,
+	mustAddSessions(
+		t, st,
 		state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead"},
 		state.Session{Person: state.LocalPersonID, Name: "w1", ChannelID: "c-w1", Parent: "lead"},
 		state.Session{Person: state.LocalPersonID, Name: "w1a", ChannelID: "c-w1a", Parent: "w1"},
@@ -71,7 +72,8 @@ func TestBackstageReachesGrandchildrenAndKeepsReadableOnesWhenAParentIsHidden(t 
 
 func TestBackstageStopsOnACycleOfParents(t *testing.T) {
 	st := newBackstageStore(t)
-	mustAddSessions(t, st,
+	mustAddSessions(
+		t, st,
 		state.Session{Person: state.LocalPersonID, Name: "x", ChannelID: "c-x", Parent: "y"},
 		state.Session{Person: state.LocalPersonID, Name: "y", ChannelID: "c-y", Parent: "x"},
 	)
@@ -84,7 +86,8 @@ func TestBackstageStopsOnACycleOfParents(t *testing.T) {
 func TestBackstageDoesNotReadALiveSessionThatReusesAClosedName(t *testing.T) {
 	st := newBackstageStore(t)
 	partDir := t.TempDir()
-	mustAddSessions(t, st,
+	mustAddSessions(
+		t, st,
 		state.Session{Person: state.LocalPersonID, Name: "lead", ChannelID: "c-lead", ClosedAgents: []state.ClosedAgent{{Name: "w2", Transcript: "w2.closed-1"}}},
 		state.Session{Person: state.LocalPersonID, Name: "autre", ChannelID: "c-autre"},
 		state.Session{Person: state.LocalPersonID, Name: "w2", ChannelID: "c-w2", Parent: "autre"},

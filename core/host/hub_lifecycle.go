@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -144,19 +145,18 @@ func (h *hub) journalStart(name string, err error) {
 	switch {
 	case err == nil && refused:
 		delete(h.refused, name)
-		h.deferWarning(lang, msgWarnSessionStartRecovered, map[string]any{nameParam: name})
+		h.deferWarning(h.messages.For(lang).Text(clitext.WarnSessionStartRecovered, map[string]any{clitext.ParamName: name}))
 	case err != nil && !refused:
 		if h.refused == nil {
 			h.refused = make(map[string]string)
 		}
 		h.refused[name] = incarnation
-		h.deferWarning(lang, msgWarnSessionStart, map[string]any{nameParam: name, detailParam: err})
+		h.deferWarning(h.messages.CausedText(lang, err, clitext.WarnSessionStart, map[string]any{clitext.ParamName: name}))
 	}
 }
 
-func (h *hub) deferWarning(lang i18n.Language, key messageKey, params map[string]any) {
-	line := []byte(h.messages.text(lang, key, params) + "\n")
-	h.deferred = append(h.deferred, h.sink.Enqueue(line))
+func (h *hub) deferWarning(text string) {
+	h.deferred = append(h.deferred, h.sink.Enqueue([]byte(text+"\n")))
 }
 
 func (h *hub) releaseLifecycle() {
@@ -166,7 +166,7 @@ func (h *hub) releaseLifecycle() {
 	budget, stop := writeBudget(h.warnBudget)
 	defer stop()
 	for _, await := range pending {
-		logCleanup(await(budget))
+		obs.LogCleanup(await(budget))
 	}
 }
 
@@ -208,7 +208,7 @@ func (h *hub) relaunchWhenSettled(ctx context.Context, name string, settled <-ch
 func (h *hub) relaunchSettled(ctx context.Context, name string) {
 	batch, err := h.relaunchLocked(ctx, name)
 	batch.await(h)
-	logCleanup(err)
+	obs.LogCleanup(err)
 }
 
 func (h *hub) relaunchLocked(ctx context.Context, name string) (retiredBatch, error) {
@@ -314,7 +314,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	}
 	listener, err := h.listen(context.WithoutCancel(ctx), controlPath)
 	if err != nil {
-		return wrapHost(h.messages, err, msgSessionGoLive, map[string]any{nameParam: sess.Name})
+		return h.messages.CausedFailure(i18n.English, err, clitext.SessionGoLive, map[string]any{clitext.ParamName: sess.Name})
 	}
 	acc := control.Serve(context.WithoutCancel(ctx), listener)
 	h.noteListened(sess.Name)
@@ -322,8 +322,8 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	commands, err := openSocket(sctx, h.messages, h.runtime, SessionCommandSocketPathIn(h.runtime, h.instanceID, sess.Name))
 	if err != nil {
 		cancel()
-		logCleanup(acc.Close())
-		return wrapHost(h.messages, err, msgSessionGoLive, map[string]any{nameParam: sess.Name})
+		obs.LogCleanup(acc.Close())
+		return h.messages.CausedFailure(i18n.English, err, clitext.SessionGoLive, map[string]any{clitext.ParamName: sess.Name})
 	}
 	bound := boundGateways(h.gws, sess.BoundGateways())
 	terms := liveModelTerms(h.st, h.models, sess.Name)
@@ -466,7 +466,7 @@ func (h *hub) goDeadLocked(name string, window teardownWindow) []retirement {
 
 func (h *hub) haltBridge(name string) {
 	if h.stopBridge != nil {
-		logCleanup(h.stopBridge(name))
+		obs.LogCleanup(h.stopBridge(name))
 	}
 }
 
@@ -477,7 +477,7 @@ func (h *hub) acceptFailed(name string, done <-chan struct{}, cause error) {
 	}
 	defer end()
 	h.forget(name)
-	warnLive(h.messages, h.warnings, h.sessionLanguageSource(name), msgWarnSessionAcceptFailed, map[string]any{nameParam: name, detailParam: cause})
+	warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(name), cause, clitext.WarnSessionAcceptFailed, map[string]any{clitext.ParamName: name})
 }
 
 func (h *hub) retireFailed(name string, done <-chan struct{}) (func(), bool) {
@@ -521,12 +521,12 @@ func (h *hub) withinGrace(name string, window teardownWindow, step func()) bool 
 }
 
 func (h *hub) warnSessionOverrun(name string) {
-	text := h.messages.text(h.sessionLanguageSource(name)(), msgWarnSessionTeardownOverrun, h.overrunParams(name))
-	logCleanup(h.sink.announce(text))
+	text := h.messages.For(h.sessionLanguageSource(name)()).Text(clitext.WarnSessionTeardownOverrun, h.overrunParams(name))
+	obs.LogCleanup(h.sink.announce(text))
 }
 
 func (h *hub) overrunParams(name string) map[string]any {
-	return map[string]any{nameParam: name, graceParam: h.teardownGrace.String()}
+	return map[string]any{clitext.ParamName: name, clitext.ParamGrace: h.teardownGrace.String()}
 }
 
 func (h *hub) dropLocked(name string, only <-chan struct{}) (liveSession, bool) {

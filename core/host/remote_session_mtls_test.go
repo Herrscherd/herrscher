@@ -21,7 +21,9 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
 const mtlsSessionToken = "tok-mtls-never-leaves-the-daemon"
@@ -114,7 +116,7 @@ func startMTLSRemote(t *testing.T) mtlsRemote {
 	remote := &mtlsRemoteBackend{}
 	gs := grpc.NewServer(grpc.Creds(serverCreds))
 	transport.RegisterBackendSkeleton(gs, remote)
-	go func() { logCleanup(gs.Serve(lis)) }()
+	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 
 	nc, err := nats.Connect(srv.ClientURL())
@@ -132,7 +134,7 @@ func startMTLSRemote(t *testing.T) mtlsRemote {
 	tick := pollEvery(t, 100*time.Millisecond)
 	go func() {
 		for {
-			logCleanup(transport.Announce(nc, ann, key))
+			obs.LogCleanup(transport.Announce(nc, ann, key))
 			select {
 			case <-stop:
 				return
@@ -157,10 +159,10 @@ func startMTLSRemote(t *testing.T) mtlsRemote {
 
 func (r mtlsRemote) build(t *testing.T, creds credentials.TransportCredentials) (contracts.Backend, error) {
 	t.Helper()
-	resolver := NewResolver(NewMessages(), categorySet(contracts.CategoryBackend), r.natsURL)
+	resolver := NewResolver(clitext.NewMessages(), categorySet(contracts.CategoryBackend), r.natsURL)
 	resolver.SetAnnounceKey(r.key)
 	resolver.setCredentials(creds)
-	backend, err := BuildBackendFor(context.Background(), NewMessages(), BackendRequest{
+	backend, err := BuildBackendFor(context.Background(), clitext.NewMessages(), BackendRequest{
 		Vendor:       "fakeremote",
 		Cmd:          "fakeremote",
 		Session:      "s1",
@@ -168,7 +170,7 @@ func (r mtlsRemote) build(t *testing.T, creds credentials.TransportCredentials) 
 		resolver:     resolver,
 	})
 	if err == nil {
-		t.Cleanup(func() { logCleanup(backend.Close()) })
+		t.Cleanup(func() { obs.LogCleanup(backend.Close()) })
 	}
 	return backend, err
 }

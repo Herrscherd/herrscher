@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -85,7 +86,7 @@ func cursorState(t *testing.T, write func(string, []byte, os.FileMode) error) *s
 }
 
 func cursorDriver(st *state.State, warnings *bytes.Buffer) *sessionDriver {
-	driver := newSessionDriver(newHostMessages(), nil, "alpha", nil, nil, nil, warnings)
+	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, warnings)
 	driver.cursorStore = st
 	return driver
 }

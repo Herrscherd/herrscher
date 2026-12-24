@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -40,14 +41,14 @@ var (
 )
 
 type coordinationVerbDeps struct {
-	messages    *hostMessages
-	sessions    sessionFinder
-	operator    languageSource
-	notices     *sessionNotices
-	seedCoord   *coordinatorSlot
-	mergeMu     *ctxMutex
-	cliMessages *clitext.Messages
-	warnings    io.Writer
+	messages  *clitext.Messages
+	sessions  sessionFinder
+	operator  languageSource
+	notices   *sessionNotices
+	seedCoord *coordinatorSlot
+	mergeMu   *ctxMutex
+
+	warnings io.Writer
 }
 
 func (d coordinationVerbDeps) coordinator() (contracts.Coordinator, error) {
@@ -64,8 +65,8 @@ func (d coordinationVerbDeps) callerLanguage(from string) i18n.Language {
 	return namedSessionLanguage(d.sessions, from, d.operator())
 }
 
-func (d coordinationVerbDeps) text(from string, key messageKey, params map[string]any) string {
-	return d.messages.text(d.callerLanguage(from), key, params)
+func (d coordinationVerbDeps) text(from string, key clitext.Key, params map[string]any) string {
+	return d.messages.For(d.callerLanguage(from)).Text(key, params)
 }
 
 func (d coordinationVerbDeps) report(from, text string) string {
@@ -73,19 +74,18 @@ func (d coordinationVerbDeps) report(from, text string) string {
 	return text
 }
 
-func (d coordinationVerbDeps) warnRefusal(from string, lang i18n.Language, key messageKey, params map[string]any, err error) {
-	warnCoordinationRefusal(d.messages, d.cliMessages, d.warnings, lang, from, d.messages.text(lang, key, params), err)
+func (d coordinationVerbDeps) warnRefusal(from string, lang i18n.Language, key clitext.Key, params map[string]any, err error) {
+	warnCoordinationRefusal(d.messages, d.warnings, lang, from, d.messages.For(lang).Text(key, params), err)
 }
 
-func warnCoordinationRefusal(messages *hostMessages, cliMessages *clitext.Messages, w io.Writer, lang i18n.Language, name, refusal string, err error) {
-	warnTo(messages, w, lang, msgWarnCoordinationRefused, map[string]any{
-		nameParam:   name,
-		"Refusal":   refusal,
-		detailParam: localizeHostError(messages, cliMessages, lang, err),
+func warnCoordinationRefusal(messages *clitext.Messages, w io.Writer, lang i18n.Language, name, refusal string, err error) {
+	warnToCaused(messages, w, lang, LocalizeError(messages, lang, err), clitext.WarnCoordinationRefused, map[string]any{
+		clitext.ParamName: name,
+		"Refusal":         refusal,
 	})
 }
 
-func (d coordinationVerbDeps) refused(from string, key messageKey, err error) string {
+func (d coordinationVerbDeps) refused(from string, key clitext.Key, err error) string {
 	lang := d.callerLanguage(from)
 	d.warnRefusal(from, lang, key, nil, err)
 	refusal := coordinationRefusal(d.messages, lang, key, nil, err)
@@ -107,25 +107,25 @@ func coordinationEvent(outcome contracts.CoordinationEvent) contracts.Event {
 	return contracts.Event{T: eventwire.EventStatus, Coordination: &outcome}
 }
 
-func coordinationRefusal(messages *hostMessages, lang i18n.Language, key messageKey, params map[string]any, err error) string {
+func coordinationRefusal(messages *clitext.Messages, lang i18n.Language, key clitext.Key, params map[string]any, err error) string {
 	if orphan, found := errors.AsType[*orphanedSessionError](err); found {
-		return messages.text(lang, msgCoordinationOrphanNotice, map[string]any{nameParam: orphan.Session})
+		return messages.For(lang).Text(clitext.CoordinationOrphaned, map[string]any{clitext.ParamName: orphan.Session})
 	}
 	if orphan, found := errors.AsType[*orphanReportError](err); found {
-		return messages.text(lang, msgCoordinationOrphanReportRefused, map[string]any{nameParam: orphan.Session})
+		return messages.For(lang).Text(clitext.CoordinationOrphanReportRefused, map[string]any{clitext.ParamName: orphan.Session})
 	}
-	return messages.text(lang, key, params)
+	return messages.For(lang).Text(key, params)
 }
 
-func coordinationPartialFanOut(messages *hostMessages, lang i18n.Language, launched int, status string, err error) string {
+func coordinationPartialFanOut(messages *clitext.Messages, lang i18n.Language, launched int, status string, err error) string {
 	if _, found := errors.AsType[*orphanedSessionError](err); !found {
 		return status
 	}
-	return messages.text(lang, msgCoordinationFanoutPartialOrphan, map[string]any{countParam: launched, "Notice": status})
+	return messages.For(lang).Text(clitext.CoordinationFanoutPartialOrphan, map[string]any{clitext.ParamCount: launched, "Notice": status})
 }
 
 func (d coordinationVerbDeps) call(ctx context.Context, handle func(coord contracts.Coordinator, from string) (string, error)) (string, error) {
-	from := principalOf(ctx).Session
+	from := authz.PrincipalFrom(ctx).Session
 	if from == "" {
 		return "", errCoordinationNoCaller
 	}
@@ -136,8 +136,8 @@ func (d coordinationVerbDeps) call(ctx context.Context, handle func(coord contra
 	return handle(coord, from)
 }
 
-func sessionCoordinationLeaves(name func(string) contracts.Name, messages *hostMessages, cliMessages *clitext.Messages, sessions sessionFinder, operator languageSource, notices *sessionNotices, warnings io.Writer, seedCoord *coordinatorSlot, mergeMu *ctxMutex) []contracts.Command {
-	deps := coordinationVerbDeps{messages: messages, cliMessages: cliMessages, sessions: sessions, operator: operator, notices: notices, warnings: warnings, seedCoord: seedCoord, mergeMu: mergeMu}
+func sessionCoordinationLeaves(name func(string) contracts.Name, messages *clitext.Messages, sessions sessionFinder, operator languageSource, notices *sessionNotices, warnings io.Writer, seedCoord *coordinatorSlot, mergeMu *ctxMutex) []contracts.Command {
+	deps := coordinationVerbDeps{messages: messages, sessions: sessions, operator: operator, notices: notices, warnings: warnings, seedCoord: seedCoord, mergeMu: mergeMu}
 	return []contracts.Command{
 		sessionDelegateLeaf(name, deps),
 		sessionFanoutLeaf(name, deps),
@@ -178,16 +178,16 @@ func sessionDelegateLeaf(name func(string) contracts.Name, deps coordinationVerb
 				FromSession: from, ToAgent: agent, Task: input.Get(paramTask), Role: input.Get(paramRole),
 			}, approvals)
 			if err != nil {
-				refusal := deps.refused(from, msgCoordinationDelegateRefused, err)
+				refusal := deps.refused(from, clitext.CoordinationDelegateRefused, err)
 				deps.publish(from, coordinationEvent(contracts.CoordinationEvent{
 					Kind: "delegate_failed", SourceSession: from, Agent: agent, Summary: refusal,
 				}))
-				return "", wrapHost(deps.messages, err, msgCoordinationDelegateRefused, nil)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.CoordinationDelegateRefused, nil)
 			}
 			deps.publish(from, coordinationEvent(contracts.CoordinationEvent{
 				Kind: "delegated", SourceSession: from, TargetSession: target, Agent: agent,
 			}))
-			return deps.text(from, msgCoordinationRouted, map[string]any{agentParam: agent, sessionParam: target}), nil
+			return deps.text(from, clitext.CoordinationRouted, map[string]any{clitext.ParamAgent: agent, clitext.ParamSession: target}), nil
 		}))
 	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
@@ -206,12 +206,12 @@ func sessionFanoutLeaf(name func(string) contracts.Name, deps coordinationVerbDe
 			})
 			if err != nil {
 				lang := deps.callerLanguage(from)
-				deps.warnRefusal(from, lang, msgCoordinationFanoutPartial, map[string]any{countParam: len(spawned)}, err)
-				status := coordinationRefusal(deps.messages, lang, msgCoordinationFanoutPartial, map[string]any{countParam: len(spawned)}, err)
+				deps.warnRefusal(from, lang, clitext.CoordinationFanoutPartial, map[string]any{clitext.ParamCount: len(spawned)}, err)
+				status := coordinationRefusal(deps.messages, lang, clitext.CoordinationFanoutPartial, map[string]any{clitext.ParamCount: len(spawned)}, err)
 				deps.publish(from, statusEvent(coordinationPartialFanOut(deps.messages, lang, len(spawned), status, err)))
-				return "", wrapHost(deps.messages, err, msgCoordinationFanoutPartial, map[string]any{countParam: len(spawned)})
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.CoordinationFanoutPartial, map[string]any{clitext.ParamCount: len(spawned)})
 			}
-			return deps.report(from, deps.text(from, msgCoordinationLaunched, map[string]any{"Count": len(spawned), "Workers": strings.Join(spawned, ", ")})), nil
+			return deps.report(from, deps.text(from, clitext.CoordinationLaunched, map[string]any{"Count": len(spawned), "Workers": strings.Join(spawned, ", ")})), nil
 		}))
 	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).
@@ -225,10 +225,10 @@ func sessionRouteLeaf(name func(string) contracts.Name, deps coordinationVerbDep
 				FromSession: from, Task: input.Get(paramTask), Role: input.Get(paramRole),
 			})
 			if err != nil {
-				deps.refused(from, msgCoordinationRouteRefused, err)
-				return "", wrapHost(deps.messages, err, msgCoordinationRouteRefused, nil)
+				deps.refused(from, clitext.CoordinationRouteRefused, err)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.CoordinationRouteRefused, nil)
 			}
-			return deps.report(from, deps.text(from, msgCoordinationRouted, map[string]any{agentParam: agent, sessionParam: session})), nil
+			return deps.report(from, deps.text(from, clitext.CoordinationRouted, map[string]any{clitext.ParamAgent: agent, clitext.ParamSession: session})), nil
 		}))
 	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramTask, clitext.CmdParamSessionCoordTask, true).
@@ -243,10 +243,10 @@ func sessionSealLeaf(name func(string) contracts.Name, deps coordinationVerbDeps
 		}
 		return cli.Data(deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 			if _, err := coord.Seal(ctx, contracts.SealRequest{FromSession: from, Expected: expected}); err != nil {
-				deps.refused(from, msgCoordinationSealRefused, err)
-				return "", wrapHost(deps.messages, err, msgCoordinationSealRefused, nil)
+				deps.refused(from, clitext.SealRefused, err)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.SealRefused, nil)
 			}
-			return deps.report(from, deps.text(from, msgCoordinationSealed, map[string]any{"Node": expected})), nil
+			return deps.report(from, deps.text(from, clitext.CoordinationSealed, map[string]any{"Node": expected})), nil
 		}))
 	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramExpect, clitext.CmdParamSessionCoordExpected, true)
@@ -258,15 +258,15 @@ func sessionMergeLeaf(name func(string) contracts.Name, deps coordinationVerbDep
 		defer cancel()
 		return cli.Data(deps.call(ctx, func(coord contracts.Coordinator, from string) (string, error) {
 			if err := deps.mergeMu.LockContext(ctx); err != nil {
-				return "", wrapHost(deps.messages, err, msgCoordinationMergeRefused, nil)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.MergeRefused, nil)
 			}
 			lead, err := coord.Merge(ctx, contracts.MergeRequest{FromSession: from, Worker: input.Get(paramWorker)})
 			deps.mergeMu.Unlock()
 			if err != nil {
-				deps.refused(from, msgCoordinationMergeRefused, err)
-				return "", wrapHost(deps.messages, err, msgCoordinationMergeRefused, nil)
+				deps.refused(from, clitext.MergeRefused, err)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.MergeRefused, nil)
 			}
-			return deps.report(from, deps.text(from, msgCoordinationMerged, map[string]any{"Lead": lead})), nil
+			return deps.report(from, deps.text(from, clitext.CoordinationMerged, map[string]any{"Lead": lead})), nil
 		}))
 	}).Bound(sessionMergeLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramWorker, clitext.CmdParamSessionCoordWorker, true)
@@ -278,13 +278,13 @@ func sessionDoneLeaf(name func(string) contracts.Name, deps coordinationVerbDeps
 			summary := input.Get(paramSummary)
 			parent, err := coord.Report(ctx, contracts.ReportRequest{FromSession: from, Summary: summary})
 			if err != nil {
-				refusal := deps.refused(from, msgCoordinationReportRefused, err)
+				refusal := deps.refused(from, clitext.ReportRefused, err)
 				deps.publish(from, coordinationEvent(contracts.CoordinationEvent{
 					Kind: "report_failed", SourceSession: from, Summary: refusal,
 				}))
-				return "", wrapHost(deps.messages, err, msgCoordinationReportRefused, nil)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.ReportRefused, nil)
 			}
-			delivered := deps.report(from, deps.text(from, msgCoordinationReportDelivered, map[string]any{"Parent": parent}))
+			delivered := deps.report(from, deps.text(from, clitext.CoordinationReportDelivered, map[string]any{"Parent": parent}))
 			deps.publish(from, coordinationEvent(contracts.CoordinationEvent{
 				Kind: "reported", SourceSession: from, ParentSession: parent, Summary: summary,
 			}))
@@ -302,10 +302,10 @@ func sessionRelayLeaf(name func(string) contracts.Name, deps coordinationVerbDep
 				FromSession: from, ToAgent: agent, Task: input.Get(paramTask),
 			})
 			if err != nil {
-				deps.refused(from, msgCoordinationHandoffRefused, err)
-				return "", wrapHost(deps.messages, err, msgCoordinationHandoffRefused, nil)
+				deps.refused(from, clitext.CoordinationHandoffRefused, err)
+				return "", deps.messages.CausedFailure(i18n.English, err, clitext.CoordinationHandoffRefused, nil)
 			}
-			return deps.text(from, msgCoordinationRouted, map[string]any{agentParam: agent, sessionParam: session}), nil
+			return deps.text(from, clitext.CoordinationRouted, map[string]any{clitext.ParamAgent: agent, clitext.ParamSession: session}), nil
 		}))
 	}).Bound(sessionSpawnLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).
 		Param(paramAgent, clitext.CmdParamSessionCoordAgent, true).

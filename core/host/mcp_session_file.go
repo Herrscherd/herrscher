@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
@@ -78,7 +79,7 @@ func sessionMCPConfigFile(ctx context.Context, store *state.State, keeper *mcpre
 	if err != nil {
 		return sessionMCPConfig{}, err
 	}
-	context.AfterFunc(ctx, func() { logCleanup(os.RemoveAll(dir)) })
+	context.AfterFunc(ctx, func() { obs.LogCleanup(os.RemoveAll(dir)) })
 	return sessionMCPConfig{variable: variable, path: path}, nil
 }
 

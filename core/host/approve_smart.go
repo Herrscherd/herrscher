@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -46,7 +47,7 @@ func riskModelPlugin(plugins []contracts.Plugin) (contracts.Plugin, bool) {
 	return contracts.Plugin{}, false
 }
 
-func registryRiskJudge(cliMessages *clitext.Messages) riskJudge {
+func registryRiskJudge(messages *clitext.Messages) riskJudge {
 	return func(ctx context.Context, req approval.Request) (approval.Risk, error) {
 		plugin, ok := riskModelPlugin(contracts.Default.Backends())
 		if !ok {
@@ -62,14 +63,14 @@ func registryRiskJudge(cliMessages *clitext.Messages) riskJudge {
 		if err != nil {
 			return 0, err
 		}
-		defer func() { logCleanup(backend.Close()) }()
+		defer func() { obs.LogCleanup(backend.Close()) }()
 		answer, err := backend.Respond(ctx, contracts.Prompt{Content: riskPrompt(req)}, nil)
 		if err != nil {
 			return 0, err
 		}
 		risk, ok := approval.ParseRisk(answer)
 		if !ok {
-			return 0, &cliKeyError{messages: cliMessages, key: clitext.HostFaultRiskUnreadable, params: clitext.Params{clitext.ParamChoices: clitext.Choices(riskNames())}, cause: errRiskUnreadable}
+			return 0, messages.Failure(i18n.English, errRiskUnreadable, clitext.HostFaultRiskUnreadable, clitext.Params{clitext.ParamChoices: clitext.Choices(riskNames())})
 		}
 		return risk, nil
 	}

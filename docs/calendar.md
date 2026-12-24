@@ -171,11 +171,16 @@ offered together.
 
 ## Operations that are never an agent's
 
-An operation of the `admin` effect (`calendar invite` in the plugin) is never a
-tool of an agent, whatever its access. A session or a steward that runs it is
-refused without any question being asked, and only you can run it. Keeping a
-proposal never invites anyone: the event it creates has no guest, and the
-invitations that follow are a separate act of yours.
+An operation of the `admin` effect (in the plugin, `calendar invite`,
+`calendar book`, `calendar respond`, `calendar link`, `calendar unlink` and
+`calendar unremind`) is never a tool of an agent, whatever its access. A session
+or a steward that runs it is refused without any question being asked, and only
+you can run it. Keeping a proposal never invites anyone: the event it creates
+has no guest, and the invitations that follow are a separate act of yours.
+
+`calendar book` creates an event and invites its guests in one call.
+`calendar respond` answers yes or no to an invitation the account received, and
+tells its organizer. A session may only read that invitation, with `calendar invitation`.
 
 A session also never runs a `Proposable` operation directly. Its direct call is
 refused without a question, and the refusal names the proposal verb to use.

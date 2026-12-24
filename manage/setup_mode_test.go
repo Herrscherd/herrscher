@@ -29,7 +29,7 @@ func hostCheckout(t *testing.T) string {
 func runSetupHost(t *testing.T, input contracts.Input) (int, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	code := setupHost(context.Background(), testMessages(), nil, fixtureModules(), errwriter.New(&out), errwriter.New(&errOut), false, input)
+	code := setupHost(context.Background(), testMessages(), fixtureModules(), errwriter.New(&out), errwriter.New(&errOut), false, input)
 	return code, errOut.String()
 }
 

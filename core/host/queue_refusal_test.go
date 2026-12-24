@@ -38,7 +38,7 @@ func TestAMessageRefusedBecauseTheMemberLeftIsAbandoned(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Name: choiceSession, Person: choiceAlice, Vendor: backendfixture.Kind, Connection: choiceOrgConn}, nil); err != nil {
 		t.Fatal(err)
 	}
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), choiceSession, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), choiceSession, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	d.keepsAccess = sessionKeepsAccess(st, choiceSession)
 	tap := &socketTap{}
 	d.emitTap = tap.record
@@ -54,7 +54,7 @@ func TestAMessageRefusedBecauseTheMemberLeftIsAbandoned(t *testing.T) {
 }
 
 func TestAMessageRefusedByTheBudgetIsAbandoned(t *testing.T) {
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	d.gate = reasonGate{reason: state.PausedCost}
 	tap := &socketTap{}
 	d.emitTap = tap.record

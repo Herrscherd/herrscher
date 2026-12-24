@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -63,7 +64,7 @@ func TestDaemonEventsRefuseAnotherProtocolVersion(t *testing.T) {
 
 func TestMalformedCursorAnswersWithItsErrorCode(t *testing.T) {
 	server, client := net.Pipe()
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	socket := newEventSocket()
 	sub := &subscriber{conn: server, ch: make(chan []byte, 1)}
 	var outcome cursorOutcome
@@ -126,10 +127,10 @@ func TestUnreadableOutboundFramesAreNotPublished(t *testing.T) {
 
 func TestCursorWithSinceAndNoSessionAnswersMalformedCursor(t *testing.T) {
 	server, client := net.Pipe()
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	deadline := time.Now().Add(5 * time.Second)
-	logCleanup(server.SetDeadline(deadline))
-	logCleanup(client.SetDeadline(deadline))
+	obs.LogCleanup(server.SetDeadline(deadline))
+	obs.LogCleanup(client.SetDeadline(deadline))
 	socket := newEventSocket()
 	sub := &subscriber{conn: server, ch: make(chan []byte, 1)}
 	var outcome cursorOutcome

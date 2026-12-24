@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 func stateDirWithConfig(t *testing.T, body string) {
@@ -18,7 +20,7 @@ func stateDirWithConfig(t *testing.T, body string) {
 
 func TestDevicePairIsNotBlockedByAContextDeltaReadAsOff(t *testing.T) {
 	stateDirWithConfig(t, `{"contextDelta":{"enabled":"maybe"},"deviceListen":"127.0.0.1:7443"}`)
-	reg, _ := deviceRegistryListening(t, deviceListenConfigured(newHostMessages()))
+	reg, _ := deviceRegistryListening(t, deviceListenConfigured(clitext.NewMessages()))
 	out, err := dispatchDevice(t, reg, "device", "pair")
 	if err != nil {
 		t.Fatalf("device pair beside a contextDelta read as off: %v", err)
@@ -30,7 +32,7 @@ func TestDevicePairIsNotBlockedByAContextDeltaReadAsOff(t *testing.T) {
 
 func TestDevicePairRefusesToOpenAWindowWhenConfigIsUnreadable(t *testing.T) {
 	stateDirWithConfig(t, `{"deviceListen":`)
-	reg, st := deviceRegistryListening(t, deviceListenConfigured(newHostMessages()))
+	reg, st := deviceRegistryListening(t, deviceListenConfigured(clitext.NewMessages()))
 	if _, err := dispatchDevice(t, reg, "device", "pair"); err == nil {
 		t.Fatal("device pair with an unreadable config.json must fail, not assume no listener")
 	}
@@ -41,7 +43,7 @@ func TestDevicePairRefusesToOpenAWindowWhenConfigIsUnreadable(t *testing.T) {
 
 func TestDevicePairWarnsWhenValidConfigHasNoDeviceListener(t *testing.T) {
 	stateDirWithConfig(t, `{}`)
-	reg, _ := deviceRegistryListening(t, deviceListenConfigured(newHostMessages()))
+	reg, _ := deviceRegistryListening(t, deviceListenConfigured(clitext.NewMessages()))
 	out, err := dispatchDevice(t, reg, "device", "pair")
 	if err != nil {
 		t.Fatalf("device pair with a valid config: %v", err)
@@ -53,7 +55,7 @@ func TestDevicePairWarnsWhenValidConfigHasNoDeviceListener(t *testing.T) {
 
 func TestDevicePairDoesNotWarnWhenValidConfigHasADeviceListener(t *testing.T) {
 	stateDirWithConfig(t, `{"deviceListen":"127.0.0.1:7443"}`)
-	reg, _ := deviceRegistryListening(t, deviceListenConfigured(newHostMessages()))
+	reg, _ := deviceRegistryListening(t, deviceListenConfigured(clitext.NewMessages()))
 	out, err := dispatchDevice(t, reg, "device", "pair")
 	if err != nil {
 		t.Fatalf("device pair with a listener configured: %v", err)

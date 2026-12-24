@@ -98,7 +98,7 @@ func TestNoSessionChangesTheMCPRegistryNorAsksTheOperatorForIt(t *testing.T) {
 	h := mcpSessionsHub(t)
 	for _, session := range []string{"revue", "lead"} {
 		for _, args := range append(mcpOwnerWrites(), mcpHeaderFor(session)) {
-			if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), session), h, args); !typed || kind != authz.RefusalNeverForSession {
+			if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal(session)), h, args); !typed || kind != authz.RefusalNeverForSession {
 				t.Fatalf("session %q running %v: refusal = %v, want never-for-session", session, args[:2], kind)
 			}
 			request := authz.RequestOf(h.reg.Index().Verb(args[:2]))
@@ -115,7 +115,7 @@ func TestNoSessionChangesTheMCPRegistryNorAsksTheOperatorForIt(t *testing.T) {
 func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *testing.T) {
 	h := mcpSessionsHub(t)
 	for _, args := range mcpOperatorLeaves() {
-		if kind, typed := hubRefusal(withSessionPrincipal(context.Background(), "revue"), h, args); !typed || kind != authz.RefusalSessionAlone {
+		if kind, typed := hubRefusal(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), h, args); !typed || kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session running %v: refusal = %v, want session-alone", args[:2], kind)
 		}
 		request := authz.RequestOf(h.reg.Index().Verb(args[:2]))
@@ -123,7 +123,7 @@ func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *t
 		if !authz.Escalable(request, authz.Agent()) {
 			t.Fatalf("a session's %v is not put to the operator", args[:2])
 		}
-		admitted, err := h.authorize(withSessionPrincipal(context.Background(), "lead"), args)
+		admitted, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), args)
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
@@ -136,21 +136,21 @@ func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *t
 
 func mcpHeaderRefusalIn(t *testing.T, lang i18n.Language, session string) string {
 	t.Helper()
-	refusal, typed := errors.AsType[*hostRefusalError](nameRefusal(newHostMessages(), errMCPHeaderUnauthenticated, msgMcpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session))
+	refusal, typed := errors.AsType[*hostRefusalError](nameRefusal(clitext.NewMessages(), errMCPHeaderUnauthenticated, clitext.McpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session))
 	if !typed {
 		t.Fatal("the refusal of mcp header is not a host refusal")
 	}
-	return refusal.render(newHostMessages(), lang)
+	return refusal.Phrase(clitext.NewMessages(), lang)
 }
 
 func TestTheErrorOfMCPHeaderSpeaksTheLanguageOfTheSessionItsSessionParameterNames(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead", Language: "fr"}, {Name: "docs", Language: "fr"}, {Name: "revue"}}, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	header := mcpHeaderRun(newHostMessages(), st, testKeeper(t), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil))
+	header := mcpHeaderRun(clitext.NewMessages(), st, testKeeper(t), newSessionTable(clitext.NewMessages(), nil, nil))
 	if err := mountMCPFamily(reg, mcpRegistry{}, weighedRunner, header); err != nil {
 		t.Fatalf("mountMCPFamily: %v", err)
 	}
-	localizeCommandErrors(newHostMessages(), clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))
+	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))
 	if mcpHeaderRefusalIn(t, i18n.English, "lead") == mcpHeaderRefusalIn(t, i18n.French, "lead") {
 		t.Fatal("the french and english refusals of mcp header are identical, the test proves nothing")
 	}

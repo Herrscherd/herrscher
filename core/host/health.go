@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/usage"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -117,7 +118,7 @@ func selfToolsProbes(inputs healthInputs) []health.Probe {
 	return []health.Probe{{
 		Check: health.Check{Group: health.GroupCore, Name: health.ServiceSelfTools, Facts: health.Facts{SelfTools: &facts}},
 		Run: func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Facts) {
-			if !deep || !facts.Enabled || inputs.selfToolsAnswer == nil || principalOf(ctx).Session != "" {
+			if !deep || !facts.Enabled || inputs.selfToolsAnswer == nil || authz.PrincipalFrom(ctx).Session != "" {
 				return contracts.ProbeReport{State: state}, health.Facts{SelfTools: &facts}
 			}
 			answered, err := inputs.selfToolsAnswer(ctx, inputs.daemon.Socket)
@@ -527,7 +528,7 @@ func compactorPlugin(name string) (contracts.Plugin, bool) {
 	return contracts.Plugin{}, false
 }
 
-func newHealthInputs(messages *hostMessages, layout runtimedir.Layout, instanceID string, keys *keyproxy.Proxy, gws []Deps, policy compactionPolicy, partDir string, forges []connectors.ForgeConnection, log *slog.Logger) healthInputs {
+func newHealthInputs(messages *clitext.Messages, layout runtimedir.Layout, instanceID string, keys *keyproxy.Proxy, gws []Deps, policy compactionPolicy, partDir string, forges []connectors.ForgeConnection, log *slog.Logger) healthInputs {
 	store, err := accountStore(messages, BackendRequest{})
 	if err != nil {
 		slog.Warn("health: account store unavailable", "err", err)

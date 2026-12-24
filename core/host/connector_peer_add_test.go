@@ -50,8 +50,8 @@ func peerAddVerbs(t *testing.T) (*connectorVerbs, context.Context) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "worker"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	verbs := newConnectorVerbs(newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, peerDeclaringConnector())
-	return verbs, context.WithValue(t.Context(), corePrincipalKey{}, authz.SessionPrincipal("worker"))
+	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, peerDeclaringConnector())
+	return verbs, authz.WithPrincipal(t.Context(), authz.SessionPrincipal("worker"))
 }
 
 func TestAddRefusesADeclaredPeerThatTheHostDoesNotHold(t *testing.T) {

@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -89,7 +90,7 @@ func runCheck(t *testing.T, run checkStallRunner, rounds checkRounds, lang i18n.
 	if err := st.AddHost(spec); err != nil {
 		t.Fatal(err)
 	}
-	open := func(*hostMessages, languageSource, io.Writer, RuntimeLayout, state.Host) (hostRunner, error) {
+	open := func(*clitext.Messages, languageSource, io.Writer, RuntimeLayout, *runner.SSHVersion, state.Host) (hostRunner, error) {
 		return run, nil
 	}
 	plan := checkPlan{open: open, rounds: rounds}
@@ -97,7 +98,7 @@ func runCheck(t *testing.T, run checkStallRunner, rounds checkRounds, lang i18n.
 	defer cancel()
 
 	started := time.Now()
-	rep, err := checkRegisteredHost(ctx, plan, newHostMessages(), clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, st, contracts.Input{Args: map[string]string{paramName: name}})
+	rep, err := checkRegisteredHost(ctx, plan, clitext.NewMessages(), fixedLanguageSource(lang), io.Discard, RuntimeLayout{}, runner.NewSSHVersion(), st, contracts.Input{Args: map[string]string{paramName: name}})
 	var text string
 	if err == nil {
 		text, err = cli.Render(clitext.NewMessages(), contracts.DataResult(&rep), nil, asJSON, lang)
@@ -225,7 +226,7 @@ func runKeyScanUnderRound(t *testing.T, lang i18n.Language) (state.Host, hostPro
 	host := state.Host{Name: "build1", SSH: checkTestSSH, HostKey: checkTestPinned}
 	ctx, cancel := context.WithTimeout(t.Context(), checkTestKeyRound)
 	defer cancel()
-	probe := probeHost(ctx, newHostMessages(), clitext.NewMessages(), lang, host, nil, true, 0)
+	probe := probeHost(ctx, clitext.NewMessages(), lang, runner.NewSSHVersion(), host, nil, true, 0)
 	if err := probe.apply(&host); err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,7 +25,7 @@ func TestMoveFromItsOwnTurnReturnsAtOnceAndRunsAfterTheTurn(t *testing.T) {
 	var deferred []func(context.Context)
 	f.deps.spawn = func(run func(context.Context)) bool { deferred = append(deferred, run); return true }
 
-	reply, err := f.deps.run(withSessionPrincipal(t.Context(), "alpha"), moveInput("alpha", "spare"))
+	reply, err := f.deps.run(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("alpha")), moveInput("alpha", "spare"))
 	if err != nil {
 		t.Fatalf("own-turn move: %v", err)
 	}
@@ -54,7 +55,7 @@ func TestDeferredMoveFailureIsSeededIntoTheSession(t *testing.T) {
 	var deferred []func(context.Context)
 	f.deps.spawn = func(run func(context.Context)) bool { deferred = append(deferred, run); return true }
 
-	if _, err := f.deps.run(withSessionPrincipal(t.Context(), "alpha"), moveInput("alpha", "spare")); err != nil {
+	if _, err := f.deps.run(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("alpha")), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("own-turn move: %v", err)
 	}
 	deferred[0](context.Background())
@@ -62,7 +63,7 @@ func TestDeferredMoveFailureIsSeededIntoTheSession(t *testing.T) {
 	if sess, _ := f.st.FindSession("alpha"); sess.Host != "" {
 		t.Fatalf("a failed deferred move changed the host to %q", sess.Host)
 	}
-	reason := localizeHostError(f.deps.messages, f.deps.cliMessages, i18n.English, errMoveScratch).Error()
+	reason := LocalizeError(f.deps.messages, i18n.English, errMoveScratch).Error()
 	if len(f.seeded) != 1 || !strings.Contains(f.seeded[0], "alpha") || !strings.Contains(f.seeded[0], "spare") || !strings.Contains(f.seeded[0], reason) {
 		t.Fatalf("seeded = %q, want one notice naming alpha and spare with the reason %q", f.seeded, reason)
 	}
@@ -72,7 +73,7 @@ func TestSecondDeferredMoveOfASessionIsRefusedWhileOneWaits(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"), provisioned("third"))
 	var deferred []func(context.Context)
 	f.deps.spawn = func(run func(context.Context)) bool { deferred = append(deferred, run); return true }
-	ctx := withSessionPrincipal(t.Context(), "alpha")
+	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("alpha"))
 
 	if _, err := f.deps.run(ctx, moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("first deferred move: %v", err)
@@ -94,7 +95,7 @@ func TestDeferredMoveRechecksTheHostAtExecution(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	var deferred []func(context.Context)
 	f.deps.spawn = func(run func(context.Context)) bool { deferred = append(deferred, run); return true }
-	if _, err := f.deps.run(withSessionPrincipal(t.Context(), "alpha"), moveInput("alpha", "spare")); err != nil {
+	if _, err := f.deps.run(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("alpha")), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("own-turn move: %v", err)
 	}
 	if err := f.st.SetMovedSession("alpha", "spare", "/srv/work/moved", "tok"); err != nil {
@@ -106,7 +107,7 @@ func TestDeferredMoveRechecksTheHostAtExecution(t *testing.T) {
 	if calls := f.log.snapshot(); len(calls) != 0 || len(f.restart) != 0 {
 		t.Fatalf("a session already on its destination was moved again: calls %v, restarts %v", calls, f.restart)
 	}
-	reason := localizeHostError(f.deps.messages, f.deps.cliMessages, i18n.English, errMoveSameHost).Error()
+	reason := LocalizeError(f.deps.messages, i18n.English, errMoveSameHost).Error()
 	if len(f.seeded) != 1 || !strings.Contains(f.seeded[0], reason) {
 		t.Fatalf("seeded = %q, want one notice carrying %q", f.seeded, reason)
 	}
@@ -116,7 +117,7 @@ func TestDeferredMoveStopsWhenTheSessionIsGone(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
 	var deferred []func(context.Context)
 	f.deps.spawn = func(run func(context.Context)) bool { deferred = append(deferred, run); return true }
-	if _, err := f.deps.run(withSessionPrincipal(t.Context(), "alpha"), moveInput("alpha", "spare")); err != nil {
+	if _, err := f.deps.run(authz.WithPrincipal(t.Context(), authz.SessionPrincipal("alpha")), moveInput("alpha", "spare")); err != nil {
 		t.Fatalf("own-turn move: %v", err)
 	}
 	if _, err := f.st.RemoveSession("alpha"); err != nil {

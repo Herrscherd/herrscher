@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -26,7 +27,7 @@ func inflightPaths() []inflightPath {
 	return []inflightPath{
 		{name: "goDead", run: func(h *hub, session string) { h.goDead(session) }},
 		{name: "stopLive", run: func(h *hub, _ string) { h.stopLive() }},
-		{name: "closeAndRemoveSockets", run: func(h *hub, _ string) { logCleanup(h.closeAndRemoveSockets()) }},
+		{name: "closeAndRemoveSockets", run: func(h *hub, _ string) { obs.LogCleanup(h.closeAndRemoveSockets()) }},
 	}
 }
 
@@ -65,8 +66,8 @@ func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
-	owner := newHostMessages()
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(owner, clitext.NewMessages(), nil, nil), pluginWritesAllow, append([]hubOption{withWarnings(warnings)}, opts...)...)
+	owner := clitext.NewMessages()
+	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(owner, nil, nil), pluginWritesAllow, append([]hubOption{withWarnings(warnings)}, opts...)...)
 	h.runtime = layout
 	h.teardownGrace = grace
 	t.Cleanup(func() {
@@ -107,15 +108,15 @@ func runInBackground(run func()) <-chan struct{} {
 }
 
 func hubOverrunText(h *hub, _ string) string {
-	return newHostMessages().text(h.textLanguage()(), msgWarnHubTeardownOverrun, map[string]any{graceParam: h.teardownGrace.String()})
+	return clitext.NewMessages().For(h.textLanguage()()).Text(clitext.WarnHubTeardownOverrun, map[string]any{clitext.ParamGrace: h.teardownGrace.String()})
 }
 
 func commandOverrunText(h *hub, budget time.Duration) string {
-	return newHostMessages().text(h.textLanguage()(), msgWarnCommandHandlerOverrun, map[string]any{graceParam: budget.String()})
+	return clitext.NewMessages().For(h.textLanguage()()).Text(clitext.WarnCommandHandlerOverrun, map[string]any{clitext.ParamGrace: budget.String()})
 }
 
 func sessionOverrunText(h *hub, name string) string {
-	return newHostMessages().text(h.sessionLanguageSource(name)(), msgWarnSessionTeardownOverrun, map[string]any{nameParam: name, graceParam: h.teardownGrace.String()})
+	return clitext.NewMessages().For(h.sessionLanguageSource(name)()).Text(clitext.WarnSessionTeardownOverrun, map[string]any{clitext.ParamName: name, clitext.ParamGrace: h.teardownGrace.String()})
 }
 
 func stuckStartupMarker(string) string {
@@ -209,7 +210,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.startBridge = func(state.Session, time.Duration) error { return errors.New("bridge refused") }
 				sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}
-				sessionStart := runInBackground(func() { logCleanup(h.goLiveBridged(t.Context(), sess)) })
+				sessionStart := runInBackground(func() { obs.LogCleanup(h.goLiveBridged(t.Context(), sess)) })
 				t.Cleanup(func() {
 					warnings.open()
 					awaitBackground(t, sessionStart, "the refused session start did not return once its warning was written")
@@ -220,7 +221,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 		},
 		{
 			name:  "startup ignoring cancel",
-			paths: []inflightPath{{name: "closeAndRemoveSockets", run: func(h *hub, _ string) { logCleanup(h.closeAndRemoveSockets()) }}},
+			paths: []inflightPath{{name: "closeAndRemoveSockets", run: func(h *hub, _ string) { obs.LogCleanup(h.closeAndRemoveSockets()) }}},
 			bound: blockedStopBound(budget),
 			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
 				t.Helper()
@@ -322,7 +323,7 @@ func assertBlockedWriterOutcome(t *testing.T, c blockedWriterCase, h *hub, name 
 	}
 }
 
-func announcedLostOnOutput(messages *hostMessages, out string, dropped int) int {
+func announcedLostOnOutput(messages *clitext.Messages, out string, dropped int) int {
 	total := 0
 	for lost := 1; lost <= dropped; lost++ {
 		total += lost * strings.Count(out, englishLostLine(messages)(lost)+"\n")

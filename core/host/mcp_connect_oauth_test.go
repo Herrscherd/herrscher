@@ -96,9 +96,9 @@ func TestConnectRunsTheSignInAgainstTheProviderAndLeavesTheServerConnected(t *te
 	}
 	var linked, probed []string
 	registry := mcpRegistry{
-		cliMessages: clitext.NewMessages(),
-		lang:        func() i18n.Language { return i18n.English },
-		store:       store,
+		messages: clitext.NewMessages(),
+		lang:     func() i18n.Language { return i18n.English },
+		store:    store,
 		probe: func(_ context.Context, server agent.MCPServer) mcpweight.Result {
 			probed = append(probed, server.Headers["Authorization"])
 			return mcpweight.Result{Measured: true}
@@ -180,7 +180,7 @@ func TestMCPListNamesWhyAnOAuthServerStoppedInEnglishAndFrench(t *testing.T) {
 			}); err != nil {
 				t.Fatalf("AddMCPServers: %v", err)
 			}
-			registry := mcpRegistry{cliMessages: clitext.NewMessages(), lang: func() i18n.Language { return tc.lang }, store: store}
+			registry := mcpRegistry{messages: clitext.NewMessages(), lang: func() i18n.Language { return tc.lang }, store: store}
 			cmds := mcpRegistryCommands(t, registry)
 			list, err := runMCP(t, cmds, verbMCPList, nil)
 			if err != nil {
@@ -205,11 +205,11 @@ func TestConnectRefusesAPlainHTTPServerBeforeAnyRequest(t *testing.T) {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	registry := mcpRegistry{
-		cliMessages: clitext.NewMessages(),
-		lang:        func() i18n.Language { return i18n.English },
-		store:       store,
-		keeper:      mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
-		signIn:      new(oauthflow.Gate),
+		messages: clitext.NewMessages(),
+		lang:     func() i18n.Language { return i18n.English },
+		store:    store,
+		keeper:   mcpregistry.NewKeeperWithClient(dir, providerClient(provider)),
+		signIn:   new(oauthflow.Gate),
 		linkTo: func(authURL string) {
 			t.Errorf("an authorization link %q was handed out for a plain HTTP server", authURL)
 		},
@@ -229,9 +229,9 @@ func TestConnectRefusesAServerOfAnotherPerson(t *testing.T) {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
 	registry := mcpRegistry{
-		cliMessages: clitext.NewMessages(),
-		lang:        func() i18n.Language { return i18n.English },
-		store:       store,
+		messages: clitext.NewMessages(),
+		lang:     func() i18n.Language { return i18n.English },
+		store:    store,
 		probe: func(context.Context, agent.MCPServer) mcpweight.Result {
 			return mcpweight.Result{Measured: true}
 		},

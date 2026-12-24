@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -207,7 +208,7 @@ type socketReader struct {
 func subscribeToSocket(t *testing.T, es *eventSocket, cursor *EventCursor) *socketReader {
 	t.Helper()
 	server, client := net.Pipe()
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	es.add(server)
 	if cursor != nil {
 		line, err := json.Marshal(cursor)
@@ -223,7 +224,7 @@ func subscribeToSocket(t *testing.T, es *eventSocket, cursor *EventCursor) *sock
 
 func (r *socketReader) next() wireEvent {
 	r.t.Helper()
-	logCleanup(r.conn.SetReadDeadline(time.Now().Add(5 * time.Second)))
+	obs.LogCleanup(r.conn.SetReadDeadline(time.Now().Add(5 * time.Second)))
 	if !r.scanner.Scan() {
 		r.t.Fatalf("socket closed: %v", r.scanner.Err())
 	}
@@ -300,7 +301,7 @@ func TestEventSocketAnswersACursorItCouldNotReadWithItsErrorCode(t *testing.T) {
 			es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
 			defer es.closeAll()
 			server, client := net.Pipe()
-			t.Cleanup(func() { logCleanup(client.Close()) })
+			t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 			es.add(server)
 			if _, err := client.Write([]byte(tc.line)); err != nil {
 				t.Fatal(err)
@@ -329,7 +330,7 @@ func TestEventSocketReplaysACursorEndedByTheEndOfTheStream(t *testing.T) {
 	seen := es.journal.record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "missed"})
 	server, client := net.Pipe()
-	t.Cleanup(func() { logCleanup(client.Close()) })
+	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
 	es.add(endedConn{Conn: server, in: strings.NewReader(strings.TrimSuffix(cursorLine(t, EventCursor{Session: "a", Since: since(seen.Seq)}), "\n"))})
 	reader := &socketReader{t: t, conn: client, scanner: bufio.NewScanner(client)}
 	if got := reader.read(2); !sameTexts(got, "status:missed", "caught_up:running") {
@@ -345,7 +346,7 @@ func subscribeWithLateCursor(t *testing.T, es *eventSocket, cursor EventCursor) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	logCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
+	obs.LogCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
 	if _, err := reader.conn.Write(append(line, '\n')); err != nil {
 		t.Fatal(err)
 	}
@@ -429,7 +430,7 @@ func cursorLine(t *testing.T, cursor EventCursor) string {
 func sendLateLine(t *testing.T, reader *socketReader, line string) {
 	t.Helper()
 	time.Sleep(cursorWait * 2)
-	logCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
+	obs.LogCleanup(reader.conn.SetWriteDeadline(time.Now().Add(5 * time.Second)))
 	if _, err := reader.conn.Write([]byte(line)); err != nil {
 		t.Fatal(err)
 	}
@@ -558,7 +559,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	}
 	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
 	partDir := t.TempDir()
-	hdl := newManagerHandler(t.Context(), newHostMessages(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil)
 	reg := sessionVerbs(t, map[string]func() error{"touch": func() error { return nil }})
 	lifecycle, err := hdl.SessionLifecycleCommands()
 	if err != nil {
@@ -568,7 +569,8 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	mountSessionSettingsForTest(t, reg, st, hdl)
-	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	sup.SetFailureSink(func(state.Session, supervisor.Stage, error) {})
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
 	events := newJournaledEventSocket(h.eventJournal())
@@ -604,7 +606,7 @@ func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	run := sessionWatchRun(newHostMessages(), st, newEventJournalFrom(journalTestBase))
+	run := sessionWatchRun(clitext.NewMessages(), st, newEventJournalFrom(journalTestBase))
 	for _, flag := range []string{paramHistory, paramSinceTurn} {
 		_, err := run(context.Background(), contracts.Input{Args: map[string]string{paramName: "a", flag: "1"}})
 		if !errors.Is(err, errSessionWatchLocalOnly) {
@@ -621,7 +623,7 @@ func TestSessionWatchVerb(t *testing.T) {
 	journal := newEventJournalFrom(journalTestBase)
 	first := journal.record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	journal.record("a", contracts.Event{T: eventwire.EventStatus, Text: "x"})
-	watch := sessionWatchRun(newHostMessages(), st, journal)
+	watch := sessionWatchRun(clitext.NewMessages(), st, journal)
 	run := func(args map[string]string) ([]wireEvent, error) {
 		res, err := watch(context.Background(), contracts.Input{Args: args})
 		if err != nil {

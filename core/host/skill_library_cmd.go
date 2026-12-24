@@ -7,11 +7,13 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -27,16 +29,15 @@ const (
 )
 
 type skillLibraryVerbs struct {
-	messages    *hostMessages
-	cliMessages *clitext.Messages
-	lang        languageSource
-	store       *state.State
+	messages *clitext.Messages
+	lang     languageSource
+	store    *state.State
 }
 
-func skillLibraryCommands(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) ([]contracts.Command, error) {
+func skillLibraryCommands(messages *clitext.Messages, lang languageSource, store *state.State) ([]contracts.Command, error) {
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	verbs := skillLibraryVerbs{messages: messages, cliMessages: cliMessages, lang: lang, store: store}
+	verbs := skillLibraryVerbs{messages: messages, lang: lang, store: store}
 	commands := []contracts.Command{
 		contracts.Leaf(name(skillVerbShow), contracts.EffectRead, verbs.show).Access(skillResource).Sessions(contracts.SessionReads),
 		contracts.Leaf(name(skillVerbVersions), contracts.EffectRead, verbs.versions).Access(skillResource).Sessions(contracts.SessionReads),
@@ -63,27 +64,29 @@ func skillLibraryCommands(messages *hostMessages, cliMessages *clitext.Messages,
 }
 
 func (v skillLibraryVerbs) textIn(lang i18n.Language, key clitext.Key, params clitext.Params) string {
-	return replyText(v.cliMessages, lang).Text(key, params)
+	return v.messages.For(lang).Text(key, params)
 }
 
 type skillView struct {
-	Name        string   `json:"name"`
-	Owner       string   `json:"owner"`
-	Source      string   `json:"source"`
-	Version     int      `json:"version"`
-	Author      string   `json:"author"`
-	At          string   `json:"at"`
-	Description string   `json:"description"`
-	Files       []string `json:"files"`
-	Body        string   `json:"body"`
+	Name        string    `json:"name"`
+	Owner       string    `json:"owner"`
+	Source      string    `json:"source"`
+	Version     int       `json:"version"`
+	Author      string    `json:"author"`
+	At          time.Time `json:"at"`
+	Digest      string    `json:"digest"`
+	Description string    `json:"description"`
+	Files       []string  `json:"files"`
+	Body        string    `json:"body"`
 }
 
 type versionView struct {
-	Number int    `json:"number"`
-	At     string `json:"at"`
-	Author string `json:"author"`
-	Note   string `json:"note"`
-	Origin int    `json:"origin,omitempty"`
+	Number int       `json:"number"`
+	At     time.Time `json:"at"`
+	Digest string    `json:"digest"`
+	Author string    `json:"author"`
+	Note   string    `json:"note"`
+	Origin int       `json:"origin,omitempty"`
 }
 
 type findingView struct {
@@ -108,7 +111,7 @@ func (v skillLibraryVerbs) show(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	defer func() { logCleanup(content.Close()) }()
+	defer func() { obs.LogCleanup(content.Close()) }()
 	view, err := v.skillViewOf(skill, content.FS())
 	if err != nil {
 		return contracts.Result{}, err
@@ -147,7 +150,8 @@ func (v skillLibraryVerbs) skillViewOf(skill skilllibrary.Skill, fsys fs.FS) (sk
 		Source:      skillSourceLabel(skill.Source()),
 		Version:     current.Number,
 		Author:      current.Author.Person(),
-		At:          current.At.Format(skillTimeLayout),
+		At:          current.At,
+		Digest:      current.Digest,
 		Description: skills.Describe(fsys),
 		Files:       cli.Rows(otherSkillFiles(fsys)),
 		Body:        string(body),
@@ -161,7 +165,7 @@ func (v skillLibraryVerbs) showText(lang i18n.Language, view skillView) string {
 		clitext.ParamSource:  view.Source,
 		clitext.ParamVersion: view.Version,
 		clitext.ParamAuthor:  view.Author,
-		clitext.ParamWhen:    view.At,
+		clitext.ParamWhen:    view.At.Format(skillTimeLayout),
 	})}
 	if view.Description != "" {
 		lines = append(lines, v.textIn(lang, clitext.HostSkillLibDescription, clitext.Params{clitext.ParamDescription: view.Description}))
@@ -177,7 +181,7 @@ func (v skillLibraryVerbs) showText(lang i18n.Language, view skillView) string {
 
 func otherSkillFiles(fsys fs.FS) []string {
 	var others []string
-	logCleanup(fs.WalkDir(fsys, ".", func(file string, entry fs.DirEntry, err error) error {
+	obs.LogCleanup(fs.WalkDir(fsys, ".", func(file string, entry fs.DirEntry, err error) error {
 		if err == nil && !entry.IsDir() && file != skillMarkdownFile {
 			others = append(others, path.Clean(file))
 		}
@@ -204,7 +208,8 @@ func (v skillLibraryVerbs) versions(ctx context.Context, input contracts.Input) 
 	for _, version := range slices.Backward(history) {
 		views = append(views, versionView{
 			Number: version.Number,
-			At:     version.At.Format(skillTimeLayout),
+			At:     version.At,
+			Digest: version.Digest,
 			Author: version.Author.Person(),
 			Note:   version.Note,
 			Origin: version.Origin,
@@ -228,7 +233,7 @@ func (v skillLibraryVerbs) versionsText(lang i18n.Language, views []versionView)
 		}
 		lines = append(lines, v.textIn(lang, clitext.HostSkillLibVersionRow, clitext.Params{
 			clitext.ParamVersion: view.Number,
-			clitext.ParamWhen:    view.At,
+			clitext.ParamWhen:    view.At.Format(skillTimeLayout),
 			clitext.ParamAuthor:  view.Author,
 			clitext.ParamNote:    note,
 		}))
@@ -249,20 +254,17 @@ func (v skillLibraryVerbs) create(ctx context.Context, input contracts.Input) (c
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if err = skillWritableBy(v.store, actor, owner); err != nil {
-		return contracts.Result{}, v.failure(ctx, name, 0, err)
-	}
 	content, release, err := skillContentOf(v.messages, actor, input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	defer func() { logCleanup(release()) }()
+	defer func() { obs.LogCleanup(release()) }()
 	author, err := skilllibrary.NewAuthor(actor.Person)
 	if err != nil {
 		return contracts.Result{}, v.failure(ctx, name, 0, err)
 	}
 	spec := skilllibrary.Spec{Name: name, Owner: owner, Source: skilllibrary.SourceCreated}
-	created, notices, err := skillLibraryOf(v.store).Create(ctx, spec, author, content, input.Get(skillParamNote))
+	created, notices, err := skillLibraryOf(v.store).Create(ctx, spec, author, content, input.Get(skillParamNote), skillCreatePermit(v.store, actor))
 	if err != nil {
 		return contracts.Result{}, v.failure(ctx, name, 0, err)
 	}
@@ -283,7 +285,7 @@ func (v skillLibraryVerbs) edit(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	defer func() { logCleanup(release()) }()
+	defer func() { obs.LogCleanup(release()) }()
 	author, err := skilllibrary.NewAuthor(actor.Person)
 	if err != nil {
 		return contracts.Result{}, v.failure(ctx, name, 0, err)
@@ -293,15 +295,12 @@ func (v skillLibraryVerbs) edit(ctx context.Context, input contracts.Input) (con
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	version, notices, err := lib.AddVersion(ctx, name, expected, author, content, input.Get(skillParamNote), skillPermit(v.store, actor, nil))
+	skill, notices, err := lib.AddVersion(ctx, name, expected, author, content, input.Get(skillParamNote), skillPermit(v.store, actor, nil))
 	if err != nil {
 		return contracts.Result{}, v.failure(ctx, name, 0, err)
 	}
-	view, err := v.writeView(ctx, name, version.Number, notices)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return v.written(v.lang(), clitext.HostSkillLibEdited, clitext.Params{clitext.ParamName: name, clitext.ParamVersion: version.Number}, view), nil
+	view := v.writeView(skill, notices)
+	return v.written(v.lang(), clitext.HostSkillLibEdited, clitext.Params{clitext.ParamName: name, clitext.ParamVersion: view.Version}, view), nil
 }
 
 func (v skillLibraryVerbs) expectedVersion(ctx context.Context, lib *skilllibrary.Library, name string, input contracts.Input) (int, error) {
@@ -326,7 +325,7 @@ func (v skillLibraryVerbs) revert(ctx context.Context, input contracts.Input) (c
 	}
 	raw := input.Get(skillParamTo)
 	if strings.TrimSpace(raw) == "" {
-		return contracts.Result{}, wrapHost(v.messages, nil, msgSkillLibToMissing, nil)
+		return contracts.Result{}, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillToMissing, nil)
 	}
 	target, err := parseSkillVersion(v.messages, raw)
 	if err != nil {
@@ -341,15 +340,12 @@ func (v skillLibraryVerbs) revert(ctx context.Context, input contracts.Input) (c
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	version, notices, err := lib.Revert(ctx, name, target, expected, author, input.Get(skillParamNote), skillPermit(v.store, actor, nil))
+	skill, notices, err := lib.Revert(ctx, name, target, expected, author, input.Get(skillParamNote), skillPermit(v.store, actor, nil))
 	if err != nil {
 		return contracts.Result{}, v.failure(ctx, name, target, err)
 	}
-	view, err := v.writeView(ctx, name, version.Number, notices)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	return v.written(v.lang(), clitext.HostSkillLibReverted, clitext.Params{clitext.ParamName: name, clitext.ParamVersion: version.Number, clitext.ParamFrom: target}, view), nil
+	view := v.writeView(skill, notices)
+	return v.written(v.lang(), clitext.HostSkillLibReverted, clitext.Params{clitext.ParamName: name, clitext.ParamVersion: view.Version, clitext.ParamFrom: target}, view), nil
 }
 
 func (v skillLibraryVerbs) share(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -373,12 +369,8 @@ func (v skillLibraryVerbs) share(ctx context.Context, input contracts.Input) (co
 	return v.written(v.lang(), clitext.HostSkillLibShared, clitext.Params{clitext.ParamName: name, clitext.ParamOwner: view.Owner}, view), nil
 }
 
-func (v skillLibraryVerbs) writeView(ctx context.Context, name string, version int, notices []skills.Finding) (skillWriteView, error) {
-	skill, err := skillLibraryOf(v.store).Get(name)
-	if err != nil {
-		return skillWriteView{}, v.failure(ctx, name, version, err)
-	}
-	return skillWriteView{Name: name, Owner: skillOwnerLabel(v.store, skill.Owner()), Version: version, Findings: findingViews(notices)}, nil
+func (v skillLibraryVerbs) writeView(skill skilllibrary.Skill, notices []skills.Finding) skillWriteView {
+	return skillWriteView{Name: skill.Name(), Owner: skillOwnerLabel(v.store, skill.Owner()), Version: skill.Current().Number, Findings: findingViews(notices)}
 }
 
 func (v skillLibraryVerbs) written(lang i18n.Language, key clitext.Key, params clitext.Params, view skillWriteView) contracts.Result {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -178,7 +179,7 @@ func (p sessionPRs) failReview(name string, review *state.AgentReview) error {
 }
 
 func (p sessionPRs) recordVerdict(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-	reviewer := principalOf(ctx).Session
+	reviewer := authz.PrincipalFrom(ctx).Session
 	name := input.Get(paramName)
 	language := namedSessionLanguage(p.store, name, p.lang())
 	if reviewer == "" || name != reviewer {
@@ -322,11 +323,11 @@ func neutralizeTags(text string) string {
 	return strings.NewReplacer("<", "&lt;", ">", "&gt;").Replace(text)
 }
 
-func sessionTableAfterRestart(messages *hostMessages, cliMessages *clitext.Messages, lang languageSource, store *state.State) (*sessionTable, error) {
+func sessionTableAfterRestart(messages *clitext.Messages, lang languageSource, store *state.State) (*sessionTable, error) {
 	if _, err := store.FailRunningAgentReviews(); err != nil {
 		return nil, err
 	}
-	sessions := newSessionTable(messages, cliMessages, lang, store)
+	sessions := newSessionTable(messages, lang, store)
 	store.SetSessionLiveness(sessions.runLoopHeld)
 	return sessions, nil
 }

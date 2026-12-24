@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -29,7 +30,7 @@ func backstageRulesHub(t *testing.T) (*hub, string) {
 		t.Fatal(err)
 	}
 	h := authzHubOver(t, st, reg)
-	h.sessions = newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	h.sessions = newSessionTable(clitext.NewMessages(), nil, nil)
 	h.sessions.readAdmission = h.admitTranscriptRead
 	partDir := t.TempDir()
 	for _, name := range []string{"revue", "release", "w1"} {
@@ -72,8 +73,10 @@ func TestBackstageAdmissionFollowsTheRealRules(t *testing.T) {
 			entries: []string{"w1 entry"},
 		},
 		{
-			name:    "agent outside the subtree reads nothing of the parent",
-			ctx:     func(ctx context.Context) context.Context { return withSessionPrincipal(ctx, "release") },
+			name: "agent outside the subtree reads nothing of the parent",
+			ctx: func(ctx context.Context) context.Context {
+				return authz.WithPrincipal(ctx, authz.SessionPrincipal("release"))
+			},
 			target:  "revue",
 			hidden:  true,
 			entries: nil,
@@ -107,7 +110,7 @@ func TestAdmitTranscriptReadNeverOpensAQuestionToTheOperator(t *testing.T) {
 	h, _ := backstageRulesHub(t)
 	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	fillPendingApprovals(approvals)
-	h.desk = newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, h.st, nil, approvals, h.sessions)
+	h.desk = newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, h.st, nil, approvals, h.sessions)
 
 	err := h.admitTranscriptRead(contracts.WithPrincipal(context.Background(), "user:alex"), "revue")
 	if !isAccessRefusal(err) {
@@ -141,12 +144,12 @@ func entryTexts(entries []backstageLine) []string {
 
 func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	gateway := &backstageGateway{}
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("w1", d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
 
-	if err := sendToSession(withSessionPrincipal(context.Background(), "lead"), sessions, input); err != nil {
+	if err := sendToSession(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), sessions, input); err != nil {
 		t.Fatalf("send from a session: %v", err)
 	}
 	item, ok := d.queue.take()
@@ -170,8 +173,8 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 
 func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 	gateway := &backstageGateway{}
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
-	sessions := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("w1", d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "bonjour"}}
 
@@ -189,7 +192,7 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 
 func TestAbandonedSessionMessageReachesOnlyTheTap(t *testing.T) {
 	gateway := &backstageGateway{}
-	d := newSessionDriver(newHostMessages(), clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
 	var tapped []contracts.Event
 	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
 	item := queued{

@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -70,13 +71,13 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	}
 	reg := newRegistry(clitext.NewMessages())
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessionTab := newSessionTable(newHostMessages(), clitext.NewMessages(), nil, nil)
+	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	if publish != nil {
 		sessionTab.register("s1", newApprovalStreamDriver(publish))
 	} else {
-		sessionTab.register("s1", newSessionDriver(newHostMessages(), clitext.NewMessages(), "s1", nil, nil, nil, io.Discard))
+		sessionTab.register("s1", newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard))
 	}
-	if approveErr := mountApproveFamily(reg, newHostMessages(), clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
+	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
 		t.Fatalf("mountApproveFamily: %v", approveErr)
 	}
 	if err := mountSessionFamily(reg, sessionSendLeaf(testSessionLeafNames(), sessionTab), sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {
@@ -85,9 +86,9 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	mountConfigFamily(t, reg, envFile)
 	notices := &noticeSlot{}
 	mountEnvFamily(t, reg, envFile, notices)
-	desk := newApprovalDesk(newHostMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
+	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
-	h := testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	socket := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
@@ -100,7 +101,7 @@ func (r escalationRig) dispatchAsync(t *testing.T, argv []string) <-chan error {
 	t.Helper()
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := dispatchLiveCommand(t.Context(), newHostMessages(), isolatedRuntimeDir(t), r.socket, argv)
+		_, _, err := dispatchLiveCommand(t.Context(), clitext.NewMessages(), isolatedRuntimeDir(t), r.socket, argv)
 		done <- err
 	}()
 	return done
@@ -123,7 +124,7 @@ func (r escalationRig) refusalWithoutAQuestion(t *testing.T, argv ...string) err
 
 func (r escalationRig) dispatch(t *testing.T, argv ...string) (string, error) {
 	t.Helper()
-	out, _, err := dispatchLiveCommand(t.Context(), newHostMessages(), isolatedRuntimeDir(t), r.socket, argv)
+	out, _, err := dispatchLiveCommand(t.Context(), clitext.NewMessages(), isolatedRuntimeDir(t), r.socket, argv)
 	return out, err
 }
 
@@ -270,7 +271,7 @@ func TestAClientThatHangsUpWithdrawsItsQuestion(t *testing.T) {
 	ctx, hangUp := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := dispatchLiveCommand(ctx, newHostMessages(), isolatedRuntimeDir(t), rig.socket, []string{"approve", "rule", "allow Read(*)"})
+		_, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), rig.socket, []string{"approve", "rule", "allow Read(*)"})
 		done <- err
 	}()
 	onlyPending(t, rig.approvals)
@@ -360,7 +361,7 @@ func TestASecretValueNeverReachesTheStreamOnItsWayToTheOperator(t *testing.T) {
 	es := newEventSocket()
 	defer es.closeAll()
 	server, client := net.Pipe()
-	defer closeRead(client)
+	defer obs.CloseRead(client)
 	es.add(server)
 
 	rig := newEscalationRigOn(t, es.Publish)

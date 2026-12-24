@@ -14,10 +14,10 @@ func sessionSettingsCommands(sessions *sessionTable, lang languageSource, store 
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
 	commands := []contracts.Command{
-		sessionLangLeaf(name, sessions.cliMessages, store, lang),
+		sessionLangLeaf(name, sessions.messages, store, lang),
 		sessionSetCompactLeaf(name, sessions.messages, store),
-		sessionSetAccountLeaf(name, sessions.cliMessages, lang, store, sessions, ends),
-		sessionTitleLeaf(name, sessions.cliMessages, store, lang),
+		sessionSetAccountLeaf(name, sessions.messages, lang, store, sessions, ends),
+		sessionTitleLeaf(name, sessions.messages, store, lang),
 	}
 	managed, err := handler.SessionSettingsCommands()
 	if err != nil {

@@ -5,6 +5,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func hookSession(t *testing.T) {
@@ -18,7 +20,7 @@ func TestHookSendsTheSessionTokenWithTheAsk(t *testing.T) {
 	hookSession(t)
 	var presented string
 	ask := func(ctx context.Context, _ []string) (string, bool, error) {
-		presented = callerTokenFrom(ctx)
+		presented = authz.CallerToken(ctx)
 		return `{"decision":"allow"}`, true, nil
 	}
 	in := strings.NewReader(`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`)

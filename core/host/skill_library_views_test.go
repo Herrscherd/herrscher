@@ -45,7 +45,7 @@ func TestShowDecodesAsASkillView(t *testing.T) {
 	if view.Name != "notes" || view.Version != 1 || view.Description != "a test skill" || !strings.Contains(view.Body, "write things down") {
 		t.Fatalf("show view = %+v", view)
 	}
-	if !strings.Contains(view.Owner, skillTestAliceOwner) || view.At == "" || view.Author != skillTestAliceOwner {
+	if !strings.Contains(view.Owner, skillTestAliceOwner) || view.At.IsZero() || view.Digest == "" || view.Author != skillTestAliceOwner {
 		t.Fatalf("show view owner and dating = %+v", view)
 	}
 	if view.Files == nil || len(view.Files) != 0 {
@@ -63,7 +63,7 @@ func TestVersionsDecodeAsVersionViews(t *testing.T) {
 	if len(versions) != 2 || versions[0].Number != 2 || versions[1].Number != 1 {
 		t.Fatalf("versions = %+v, want versions 2 and 1, newest first", versions)
 	}
-	if versions[0].Author != skillTestAliceOwner || versions[0].At == "" {
+	if versions[0].Author != skillTestAliceOwner || versions[0].At.IsZero() || versions[0].Digest == "" {
 		t.Fatalf("version 2 = %+v", versions[0])
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -242,7 +243,7 @@ func TestReviewVerbsReachAnAgentOnItsOwnSessionOnly(t *testing.T) {
 		{"session", "pr", "comment-line", "--path", "p", "--line", "1", "--body", "b"},
 	}
 	h := authzHubOver(t, st, productionRegistry(t))
-	ctx := withSessionPrincipal(t.Context(), "revue")
+	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("revue"))
 	for _, verb := range reviews {
 		own := append(append([]string{}, verb...), "--name", "revue")
 		if _, err := h.authorize(ctx, own); err != nil {

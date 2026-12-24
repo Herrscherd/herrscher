@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
@@ -40,19 +41,19 @@ func skillTestStore(t *testing.T) *state.State {
 func skillTestHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
 	lang := func() i18n.Language { return i18n.English }
-	verbs, err := skillLibraryCommands(newHostMessages(), clitext.NewMessages(), lang, st)
+	verbs, err := skillLibraryCommands(clitext.NewMessages(), lang, st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	node, err := skillFamilyNode(newHostMessages(), clitext.NewMessages(), lang, st, verbs...)
+	node, err := skillFamilyNode(clitext.NewMessages(), lang, st, verbs...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountNative(reg, node); err != nil {
+	if err := reg.MountNative(node); err != nil {
 		t.Fatal(err)
 	}
-	return testHub(t, &hub{messages: newHostMessages(), cliMessages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
+	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
 func skillTestResult(ctx context.Context, t *testing.T, h *hub, args ...string) (contracts.Result, error) {
@@ -234,7 +235,7 @@ func TestARevertBringsBackAnOlderVersionAsANewOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { logCleanup(content.Close()) }()
+	defer func() { obs.LogCleanup(content.Close()) }()
 	body, err := fs.ReadFile(content.FS(), skillMarkdownFile)
 	if err != nil || !strings.HasSuffix(string(body), "one") {
 		t.Fatalf("version 3 body = %q (%v), want the content of version 1", body, err)
@@ -289,7 +290,7 @@ func TestAPluginSkillIsReadOnly(t *testing.T) {
 	}
 	spec := skilllibrary.Spec{Name: "core", Owner: owner, Source: skilllibrary.SourcePlugin}
 	content := skillTestContent(t, skillTestBody("core", "shipped"))
-	if _, _, err := skilllibrary.Open(skillLibraryRoot(st.Path()), nil).Create(t.Context(), spec, author, content, ""); err != nil {
+	if _, _, err := skilllibrary.Open(skillLibraryRoot(st.Path()), nil).Create(t.Context(), spec, author, content, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := skillTestRun(t, h, skillTestAlice, "skill", "edit", "core", "--body="+skillTestBody("core", "mine"), "--expect", "1"); err == nil {
@@ -430,7 +431,7 @@ func TestFromRoundTripsTheBytesOfTheFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { logCleanup(content.Close()) }()
+	defer func() { obs.LogCleanup(content.Close()) }()
 	got, err := fs.ReadFile(content.FS(), "scripts/run.sh")
 	if err != nil || !bytes.Equal(got, script) {
 		t.Fatalf("round trip script = %q (%v), want %q", got, err, script)
@@ -484,7 +485,7 @@ func TestASessionNeverWritesAndReadsOnlyWhatItsPersonSees(t *testing.T) {
 	st := skillTestStore(t)
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
-	ctx := withSessionPrincipal(context.Background(), "s1")
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("s1"))
 	if _, err := h.authorize(ctx, []string{"skill", "create", "other", "--body=" + skillTestBody("other", "x")}); err == nil {
 		t.Fatal("a session may create a skill")
 	}
@@ -538,4 +539,8 @@ func skillTestListHas(t *testing.T, h *hub, principal, name string) bool {
 		}
 	}
 	return false
+}
+
+func withSessionPrincipal(ctx context.Context, name string) context.Context {
+	return authz.WithPrincipal(ctx, authz.SessionPrincipal(name))
 }

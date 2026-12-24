@@ -105,7 +105,7 @@ func (c commands) issuesText(language i18n.Language, list sessionforge.IssueList
 	lines := make([]string, 0, len(list.Items)+1)
 	for index := range list.Items {
 		issue := list.Items[index]
-		lines = append(lines, "#"+strconv.Itoa(issue.Ref.Number())+"\t"+sessionforge.IssueState(issue)+"\t"+termpaint.Escape(issue.Title).String()+"\t"+issue.URL)
+		lines = append(lines, "#"+strconv.Itoa(issue.Ref.Number())+"\t"+sessionforge.IssueState(issue)+"\t"+termpaint.Escape(issue.Title).String()+"\t"+termpaint.Escape(issue.URL).String())
 	}
 	if list.Truncated {
 		more, err := c.say(language, clitext.SessionIssueTruncated, clitext.Params{clitext.ParamCount: list.Limit})
@@ -129,11 +129,11 @@ func (c commands) showIssue(ctx context.Context, asked request) (contracts.Resul
 }
 
 func issueText(view issueView) string {
-	text := "#" + strconv.Itoa(view.Number) + " " + termpaint.Escape(view.Title).String() + "\n" + view.State + "\t" + view.URL
+	text := "#" + strconv.Itoa(view.Number) + " " + termpaint.Escape(view.Title).String() + "\n" + view.State + "\t" + termpaint.Escape(view.URL).String()
 	if len(view.Labels) > 0 {
-		text += "\n" + strings.Join(view.Labels, ", ")
+		text += "\n" + termpaint.Escape(strings.Join(view.Labels, ", ")).String()
 	}
-	return text + "\n\n" + view.Body
+	return text + "\n\n" + remoteBody(view.Body)
 }
 
 func (c commands) recordIssue(ctx context.Context, asked request) (contracts.Result, error) {

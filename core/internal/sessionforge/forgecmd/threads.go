@@ -124,7 +124,7 @@ func (c commands) threadText(language i18n.Language, thread contracts.ReviewThre
 	for _, comment := range thread.Comments {
 		line, err := c.Messages.Text(language, clitext.SessionPRComment, clitext.Params{
 			clitext.ParamAuthor: termpaint.Escape(comment.Author.Login).String(),
-			clitext.ParamBody:   termpaint.EscapeLines(comment.Body).String(),
+			clitext.ParamBody:   remoteBody(comment.Body),
 		})
 		if err != nil {
 			return "", err

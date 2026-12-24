@@ -200,6 +200,30 @@ func TestIssueShowGivesTheBodyAndRefusesANumberThatIsNotOne(t *testing.T) {
 	}
 }
 
+func TestIssueTextNeverSendsAControlSequenceOfTheForgeToTheTerminal(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.Clone(t), "")
+	issue := issueNumbered(t, 7, "seven")
+	issue.Body = "first\r\nsecond\x1b[2J"
+	issue.URL = "https://forge.example.test/\x1b[31m"
+	issue.Labels = []string{"bug\x1b[0m"}
+	reg := prRegistry(t, st, &fakeIssueForge{issue: issue, pages: [][]contracts.Issue{{issue}}})
+
+	shown, err := runIssue(t, reg, "show", "--name", "alpha", "--number", "7")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	listed, err := runIssue(t, reg, "list", "--name", "alpha")
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if strings.ContainsAny(shown+listed, "\x1b\r") {
+		t.Fatalf("a raw control reaches the terminal: show %q, list %q", shown, listed)
+	}
+	if !strings.Contains(shown, "first\nsecond") {
+		t.Fatalf("show output %q, want the lines of the body kept", shown)
+	}
+}
+
 type writingIssueForge struct {
 	fakeIssueForge
 

@@ -1,5 +1,6 @@
 package clitext
 
+// Keys of the skill activation command: its parameters and the replies of skill activate.
 const (
 	CmdParamSkillName    = "cli.help.param.skill.name"
 	CmdParamSkillAgent   = "cli.help.param.skill.agent"

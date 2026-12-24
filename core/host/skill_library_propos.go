@@ -366,7 +366,7 @@ func (v skillLibraryVerbs) proposalFile(ctx context.Context, lib *skilllibrary.L
 	}), nil
 }
 
-var errNoProposalFile = errors.New("no such file in the proposal")
+var errNoProposalFile = errors.New("no-proposal-file")
 
 func proposalFileOf(lib *skilllibrary.Library, name string, proposalID int, file string) (proposalFileView, error) {
 	if !fs.ValidPath(file) || file == "." {

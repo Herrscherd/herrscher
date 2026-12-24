@@ -20,14 +20,15 @@ func skillTestActivateLeaf(t *testing.T, st *state.State) contracts.Command {
 	return leaf
 }
 
-func skillActivateAs(t *testing.T, h *hub, principal string, argv ...string) (string, error) {
+func skillActivateAs(t *testing.T, h *hub, principal string, argv ...string) error {
 	t.Helper()
 	ctx := principalCtx(t, principal)
 	full := append([]string{"skill", "activate"}, argv...)
 	if _, err := h.authorize(ctx, full); err != nil {
-		return "", err
+		return err
 	}
-	return dispatchText(ctx, h.reg, full)
+	_, err := dispatchText(ctx, h.reg, full)
+	return err
 }
 
 func TestSkillActivateRefusesAPrivateSkillOfAnotherPersonLikeAnUnknownOne(t *testing.T) {
@@ -37,8 +38,8 @@ func TestSkillActivateRefusesAPrivateSkillOfAnotherPersonLikeAnUnknownOne(t *tes
 
 	for _, caller := range []string{skillTestAlice, authz.LocalPrincipal} {
 		for _, format := range [][]string{nil, {"--json"}} {
-			_, hidden := skillActivateAs(t, h, caller, append([]string{"secret", "--default"}, format...)...)
-			_, unknown := skillActivateAs(t, h, caller, append([]string{"ghost", "--default"}, format...)...)
+			hidden := skillActivateAs(t, h, caller, append([]string{"secret", "--default"}, format...)...)
+			unknown := skillActivateAs(t, h, caller, append([]string{"ghost", "--default"}, format...)...)
 			if hidden == nil || unknown == nil || strings.ReplaceAll(hidden.Error(), "secret", "ghost") != unknown.Error() {
 				t.Fatalf("%s activate of a hidden skill (%v) = %v, of an unknown one = %v: they must answer alike", caller, format, hidden, unknown)
 			}
@@ -57,7 +58,7 @@ func TestSkillActivateOfAnOrgSkillSucceedsForAMemberOfTheOrg(t *testing.T) {
 	h := skillTestHub(t, st, skillTestActivateLeaf(t, st))
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "team", "--owner", "org:"+skillTestOrg, "--body="+skillTestBody("team", "shared"))
 
-	if _, err := skillActivateAs(t, h, skillTestAlice, "team", "--default"); err != nil {
+	if err := skillActivateAs(t, h, skillTestAlice, "team", "--default"); err != nil {
 		t.Fatalf("activate of an org skill by a member = %v, want it activated", err)
 	}
 	if !st.SkillDefaultUseHas("team") {
@@ -73,7 +74,7 @@ func TestSkillActivateOffOfASkillThatBecameInvisibleStillSucceeds(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	if _, err := skillActivateAs(t, h, skillTestAlice, "secret", "--default", "--off"); err != nil {
+	if err := skillActivateAs(t, h, skillTestAlice, "secret", "--default", "--off"); err != nil {
 		t.Fatalf("off of a hidden skill still in the set = %v, want it removed", err)
 	}
 	if st.SkillDefaultUseHas("secret") {
@@ -87,12 +88,12 @@ func TestSkillActivateOfAnUnreadableRecordAnswersTheMemberAsUnknownAndTheOperato
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "broken", "--body="+skillTestBody("broken", "x"))
 	skillTestCorruptRecord(t, st, "broken")
 
-	_, member := skillActivateAs(t, h, skillTestAlice, "broken", "--default")
-	_, unknown := skillActivateAs(t, h, skillTestAlice, "ghost", "--default")
+	member := skillActivateAs(t, h, skillTestAlice, "broken", "--default")
+	unknown := skillActivateAs(t, h, skillTestAlice, "ghost", "--default")
 	if member == nil || unknown == nil || strings.ReplaceAll(member.Error(), "broken", "ghost") != unknown.Error() {
 		t.Fatalf("member activate of an unreadable skill = %v, of an unknown one = %v: they must answer alike", member, unknown)
 	}
-	_, operator := skillActivateAs(t, h, authz.LocalPrincipal, "broken", "--default")
+	operator := skillActivateAs(t, h, authz.LocalPrincipal, "broken", "--default")
 	if operator == nil || operator.Error() == unknown.Error() {
 		t.Fatalf("operator activate of an unreadable skill = %v, want its cause and not the unknown-skill answer", operator)
 	}

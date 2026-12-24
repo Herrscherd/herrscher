@@ -25,8 +25,8 @@ type ReminderKey struct {
 // Withdrawal takes the messages of a reminder back and reports whether none stays visible.
 type Withdrawal func(ctx context.Context) bool
 
-// Mailbox is where the operator reads the reminders of a family. Post reports whether the operator can read the notice, and returns how to take back whatever part of it was posted. Withdrawal takes back every message posted under a key.
-type Mailbox interface {
+// NoticeBoard is where the operator reads the reminders of a family. Post reports whether the operator can read the notice, and returns how to take back whatever part of it was posted. Withdrawal takes back every message posted under a key.
+type NoticeBoard interface {
 	Post(ctx context.Context, key ReminderKey, notice contracts.OperatorNotice) (Withdrawal, bool, error)
 	Withdrawal(key ReminderKey) Withdrawal
 }
@@ -47,16 +47,16 @@ func NewReminders() *Reminders {
 	return &Reminders{byKey: make(map[ReminderKey]*pendingWithdrawal)}
 }
 
-// Deliver posts notice to mailbox, or takes back what was posted under its identifier when it asks for that, and reports whether the notice is settled.
-func (r *Reminders) Deliver(ctx context.Context, mailbox Mailbox, instance string, notice contracts.OperatorNotice) (bool, error) {
+// Deliver posts notice to noticeBoard, or takes back what was posted under its identifier when it asks for that, and reports whether the notice is settled.
+func (r *Reminders) Deliver(ctx context.Context, noticeBoard NoticeBoard, instance string, notice contracts.OperatorNotice) (bool, error) {
 	key := ReminderKey{Instance: instance, NoticeID: notice.ID}
 	if r.Pending(key) {
 		return false, ErrWithdrawPending
 	}
 	if notice.Withdraw {
-		return r.settle(ctx, key, mailbox.Withdrawal(key)), nil
+		return r.settle(ctx, key, noticeBoard.Withdrawal(key)), nil
 	}
-	withdraw, posted, err := mailbox.Post(ctx, key, notice)
+	withdraw, posted, err := noticeBoard.Post(ctx, key, notice)
 	if !posted {
 		r.settle(ctx, key, withdraw)
 	}

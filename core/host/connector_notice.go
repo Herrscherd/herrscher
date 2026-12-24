@@ -13,7 +13,7 @@ import (
 
 const noticeTextParam = "Text"
 
-type connectorMailbox struct {
+type connectorNoticeBoard struct {
 	notices  *noticeSlot
 	sessions []string
 	ledger   *operatorPostLedger
@@ -21,7 +21,7 @@ type connectorMailbox struct {
 	gateways func() []Deps
 }
 
-func (m connectorMailbox) Post(ctx context.Context, key connectors.ReminderKey, notice contracts.OperatorNotice) (connectors.Withdrawal, bool, error) {
+func (m connectorNoticeBoard) Post(ctx context.Context, key connectors.ReminderKey, notice contracts.OperatorNotice) (connectors.Withdrawal, bool, error) {
 	session, reached := operatorSession(m.notices, m.sessions)
 	if !reached {
 		return func(context.Context) bool { return true }, false, nil
@@ -30,12 +30,12 @@ func (m connectorMailbox) Post(ctx context.Context, key connectors.ReminderKey, 
 	return m.notices.postToOperator(ctx, session, contracts.Notice{Code: contracts.CodeConnectorNotice, Args: []contracts.Arg{contracts.Text(noticeTextParam, text)}}, m.ledger.visibleOnly(key))
 }
 
-func (m connectorMailbox) Withdrawal(key connectors.ReminderKey) connectors.Withdrawal {
+func (m connectorNoticeBoard) Withdrawal(key connectors.ReminderKey) connectors.Withdrawal {
 	return m.ledger.withdrawNoticeRecords(key, m.gateways)
 }
 
-func (f *connectorFamily) mailbox(notices *noticeSlot, sessions []string, gateways func() []Deps) connectorMailbox {
-	return connectorMailbox{notices: notices, sessions: sessions, ledger: f.operator.ledger, text: f.operator.messages.External, gateways: gateways}
+func (f *connectorFamily) noticeBoard(notices *noticeSlot, sessions []string, gateways func() []Deps) connectorNoticeBoard {
+	return connectorNoticeBoard{notices: notices, sessions: sessions, ledger: f.operator.ledger, text: f.operator.messages.External, gateways: gateways}
 }
 
 func reportUnheardConnectorNotice(log *slog.Logger, heldByWindow bool, family, instance, key string) {
@@ -55,7 +55,7 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 		running.Go(func() {
 			family.service.RunNotifies(ctx,
 				func(instance string, notice contracts.OperatorNotice) bool {
-					delivered, err := family.reminders.Deliver(ctx, family.mailbox(notices, sessions(), gateways), instance, notice)
+					delivered, err := family.reminders.Deliver(ctx, family.noticeBoard(notices, sessions(), gateways), instance, notice)
 					heldByWindow := errors.Is(err, errHeldByQuietWindow)
 					if err != nil && !heldByWindow {
 						log.Warn("connector notice post reported an error", "family", family.name, "instance", instance, "key", notice.Key, "err", err)

@@ -1,6 +1,7 @@
 package host
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"testing/fstest"
@@ -81,5 +82,16 @@ func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testi
 	}
 	if !hidden["web"] {
 		t.Fatalf("after removal hidden = %v, want web hidden on the next turn", hidden)
+	}
+}
+
+func TestSkillsHiddenReaderReturnsNoSetWhenTheStateIsUnreadable(t *testing.T) {
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(statePath, []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	hidden, err := SkillsHiddenReader(statePath, t.TempDir(), "lead")()
+	if err == nil || hidden != nil {
+		t.Fatalf("hidden = %v, err = %v; want no set and an error", hidden, err)
 	}
 }

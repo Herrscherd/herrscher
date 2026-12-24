@@ -11,8 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
 
@@ -32,23 +30,6 @@ type BudgetReader func() (skills.Budget, error)
 
 // HiddenReader returns the skills a session must not offer. The bridge calls it on every turn, so an activation changed from the CLI applies from the next turn on. A nil map with an error means the state could not be read and the set in force stays; a map with an error means the set applies and the problem is reported.
 type HiddenReader func() (map[string]bool, error)
-
-// LibraryHiddenReader reads the state on every call and hides with HiddenSkills.
-func LibraryHiddenReader(statePath, libraryDir, dir, agentName, parent string) HiddenReader {
-	return func() (map[string]bool, error) {
-		live, err := state.ReadState(statePath)
-		if err != nil {
-			return nil, err
-		}
-		return HiddenSkills(live, libraryDir, dir, agentName, parent)
-	}
-}
-
-// HiddenSkills returns the skills of the library that a session of the agent agentName, whose parent session is named parent, must not load in dir.
-func HiddenSkills(live *state.State, libraryDir, dir, agentName, parent string) (map[string]bool, error) {
-	standings, err := skilllibrary.Standings(skilllibrary.Open(libraryDir, nil), live.SkillActivationsFor(agentName, parent), dir)
-	return skilllibrary.Hidden(standings), err
-}
 
 // AgentBudgetReader reads the skills budget stored for the named agent on every call.
 func AgentBudgetReader(agentsRoot, name string) BudgetReader {

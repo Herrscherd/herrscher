@@ -1,6 +1,7 @@
 package host
 
 import (
+	"maps"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -10,76 +11,21 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func TestProjectCountsByAccountCountsDistinctProjects(t *testing.T) {
+func TestASessionIsCountedFromWhatTheStateKeeps(t *testing.T) {
 	sessions := []state.Session{
-		{Name: "a", Vendor: "banyan", Account: "work", MemoryProject: "alpha"},
-		{Name: "b", Vendor: "banyan", Account: "work", MemoryProject: "alpha"},
-		{Name: "c", Vendor: "banyan", Account: "work", MemoryProject: "beta"},
-		{Name: "d", Vendor: "banyan", Account: "home", MemoryProject: "alpha"},
-		{Name: "e", Vendor: "banyan", Account: "work"},
+		{Name: "first", Vendor: "banyan", MemoryProject: "alpha", MemoryProjectID: "p-1"},
+		{Name: "renamed", Vendor: "banyan", MemoryProject: "beta", MemoryProjectID: "p-1"},
+		{Name: "home", Vendor: "banyan", Account: "home", MemoryProject: "alpha"},
+		{Name: "old", Vendor: "banyan", MemoryProject: "gamma", Archived: true},
+		{Name: "none", Vendor: "banyan"},
 	}
-	counts := projectCountsByAccount(sessions, nil)
-	want := map[usage.AccountKey]int{
-		{Vendor: "banyan", Account: "work"}: 2,
-		{Vendor: "banyan", Account: "home"}: 1,
-	}
-	if len(counts) != len(want) {
-		t.Fatalf("counts = %+v, want %d accounts", counts, len(want))
-	}
-	for key, count := range want {
-		if counts[key] != count {
-			t.Fatalf("counts[%+v] = %d, want %d", key, counts[key], count)
-		}
-	}
-}
-
-func TestProjectCountsByAccountDeduplicatesOnProjectIDThenName(t *testing.T) {
-	sessions := []state.Session{
-		{Name: "a", Vendor: "banyan", Account: "work", MemoryProject: "alpha", MemoryProjectID: "p-1"},
-		{Name: "b", Vendor: "banyan", Account: "work", MemoryProject: "renamed", MemoryProjectID: "p-1"},
-		{Name: "c", Vendor: "banyan", Account: "work", MemoryProject: "gamma"},
-		{Name: "d", Vendor: "banyan", Account: "work", MemoryProject: "gamma"},
-	}
-	counts := projectCountsByAccount(sessions, nil)
-	key := usage.AccountKey{Vendor: "banyan", Account: "work"}
-	if len(counts) != 1 || counts[key] != 2 {
-		t.Fatalf("counts = %+v, want 2 projects (one by id, one by name) on one account", counts)
-	}
-}
-
-func TestProjectCountsByAccountSkipsArchivedAndProjectlessSessions(t *testing.T) {
-	sessions := []state.Session{
-		{Name: "live", Vendor: "banyan", Account: "work", MemoryProject: "alpha"},
-		{Name: "old", Vendor: "banyan", Account: "work", MemoryProject: "beta", Archived: true},
-		{Name: "none", Vendor: "banyan", Account: "work"},
-	}
-	counts := projectCountsByAccount(sessions, nil)
-	key := usage.AccountKey{Vendor: "banyan", Account: "work"}
-	if len(counts) != 1 || counts[key] != 1 {
-		t.Fatalf("counts = %+v, want one project for the live session only", counts)
-	}
-}
-
-func TestProjectCountsByAccountKeysSessionsLikeUsageKeysAccounts(t *testing.T) {
-	profiles := []accounts.Profile{{Vendor: "banyan", Name: "work", Default: true}}
-	sessions := []state.Session{
-		{Name: "default", Vendor: "banyan", MemoryProject: "alpha"},
-		{Name: "native", Vendor: "banyan", Account: "native", MemoryProject: "beta"},
-		{Name: "bare", Vendor: "cedar", MemoryProject: "gamma"},
-	}
-	counts := projectCountsByAccount(sessions, profiles)
+	counts := projectCountsByAccount(sessions, []accounts.Profile{{Vendor: "banyan", Name: "work", Default: true}})
 	want := map[usage.AccountKey]int{
 		{Vendor: "banyan", Account: "work"}: 1,
-		{Vendor: "banyan"}:                  1,
-		{Vendor: "cedar"}:                   1,
+		{Vendor: "banyan", Account: "home"}: 1,
 	}
-	if len(counts) != len(want) {
-		t.Fatalf("counts = %+v, want %d accounts", counts, len(want))
-	}
-	for key, count := range want {
-		if counts[key] != count {
-			t.Fatalf("counts[%+v] = %d, want %d: %+v", key, counts[key], count, counts)
-		}
+	if !maps.Equal(counts, want) {
+		t.Fatalf("counts = %+v, want %+v", counts, want)
 	}
 }
 

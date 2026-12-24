@@ -224,16 +224,13 @@ func limitTarget(plugin contracts.Plugin, account contracts.ProfileName, isDefau
 		Default: isDefault,
 		Read:    limitReader(plugin, getenv, models),
 		Access:  contracts.ProbeAccess{Getenv: getenv, Account: account},
-		Auth:    authModeOf(plugin.Manifest.Kind, getenv),
+		Auth:    usage.AuthModeWith(apiKeySet(plugin.Manifest.Kind, getenv)),
 	}
 }
 
-func authModeOf(kind string, getenv func(string) string) usage.AuthMode {
-	decl, declared := declaration.Token(kind)
-	if declared && getenv(decl.Env) != "" {
-		return usage.AuthKey
-	}
-	return usage.AuthSubscription
+func apiKeySet(kind string, getenv func(string) string) bool {
+	token, declared := declaration.Token(kind)
+	return declared && getenv(token.Env) != ""
 }
 
 func limitReader(plugin contracts.Plugin, getenv func(string) string, models *modelcatalog.Discovery) contracts.LimitReader {

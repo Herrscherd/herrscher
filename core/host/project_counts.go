@@ -17,20 +17,16 @@ func projectCountsByAccount(sessions []state.Session, profiles []accounts.Profil
 }
 
 func projectAttachments(sessions []state.Session) []usage.Attachment {
-	attachments := make([]usage.Attachment, 0, len(sessions))
+	attachments := make([]usage.Attachment, len(sessions))
 	for index := range sessions {
 		sess := &sessions[index]
-		if sess.Archived || sess.MemoryProject == "" {
-			continue
+		attachments[index] = usage.Attachment{
+			Vendor:    sess.Vendor,
+			Account:   sess.Account,
+			ProjectID: sess.MemoryProjectID,
+			Project:   sess.MemoryProject,
+			Archived:  sess.Archived,
 		}
-		attachments = append(attachments, usage.Attachment{Vendor: sess.Vendor, Account: sess.Account, Project: projectIdentity(sess)})
 	}
 	return attachments
-}
-
-func projectIdentity(sess *state.Session) string {
-	if sess.MemoryProjectID != "" {
-		return sess.MemoryProjectID
-	}
-	return sess.MemoryProject
 }

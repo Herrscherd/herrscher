@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
@@ -49,7 +50,7 @@ type hub struct {
 	sup         *supervisor.Supervisor
 	gws         []Deps
 	connectors  *connectorHost
-	writes      pluginWrites
+	writes      config.PluginWrites
 	partDir     string
 	reg         *cli.Registry
 	metrics     *metrics.Registry
@@ -147,7 +148,7 @@ func (h *hub) bindSessionState() {
 	}
 }
 
-func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, writes pluginWrites, opts ...hubOption) *hub {
+func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvalTable, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
 	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead

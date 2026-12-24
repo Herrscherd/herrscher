@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -88,7 +89,7 @@ func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 		nil,
 		approvalTab,
 		sessionTab,
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -137,7 +138,7 @@ func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -192,7 +193,7 @@ func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
@@ -224,7 +225,7 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		sessionTab,
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	h.teardownGrace = 0
@@ -308,7 +309,7 @@ func TestReleasedCommandSocketIsUnreachableOnceGoDeadReturns(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	h.teardownGrace = 0

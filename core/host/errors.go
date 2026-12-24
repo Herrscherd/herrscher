@@ -121,22 +121,6 @@ func (e *choiceRefusedError) Phrase(messages *clitext.Messages, lang i18n.Langua
 	return messages.For(lang).Text(clitext.SessionChoiceRefused, map[string]any{clitext.ParamName: e.Name})
 }
 
-type noSuchRuleError struct {
-	Rule string
-}
-
-func (e *noSuchRuleError) Error() string {
-	return "no such rule: " + e.Rule
-}
-
-type lockedRuleError struct {
-	Rule string
-}
-
-func (e lockedRuleError) Error() string {
-	return "locked rule: " + e.Rule
-}
-
 type approveModeSyntaxError struct{}
 
 func (approveModeSyntaxError) Error() string {

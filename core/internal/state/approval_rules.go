@@ -4,63 +4,36 @@ import (
 	"maps"
 	"slices"
 	"time"
-)
 
-// Origins a daemon-wide rule can carry.
-const (
-	OriginDefault   = "default"
-	OriginAgreement = "agreement"
-	OriginManual    = "manual"
-	OriginSession   = "session"
-	OriginLocked    = "locked"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 // RuleRecord is where a daemon-wide rule came from and when it was added.
 type RuleRecord struct {
-	Origin string    `json:"origin"`
-	Added  time.Time `json:"added"`
+	Origin approval.Origin `json:"origin"`
+	Added  time.Time       `json:"added"`
 }
 
-// RuleEntry is one daemon-wide rule with its origin and the time it was added.
-type RuleEntry struct {
-	Rule   string
-	Origin string
-	Added  time.Time
-}
-
-// ApprovalRules returns a copy of the daemon-wide rule set.
-func (s *State) ApprovalRules() []string {
+// ApprovalRules returns the daemon-wide rules in order, each with its origin
+// and date. A rule stored without a record reads as manual with no date.
+func (s *State) ApprovalRules() []approval.StandingRule {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]string(nil), s.Approvals...)
-}
-
-// ApprovalRuleEntries returns the daemon-wide rules in order, each with its
-// origin and date. A rule stored before origins were recorded reads as manual
-// with no date.
-func (s *State) ApprovalRuleEntries() []RuleEntry {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	entries := make([]RuleEntry, 0, len(s.Approvals))
+	standing := make([]approval.StandingRule, 0, len(s.Approvals))
 	for _, rule := range s.Approvals {
-		entry := RuleEntry{Rule: rule, Origin: OriginManual}
+		stood := approval.StandingRule{Rule: rule, Origin: approval.OriginManual}
 		if record, ok := s.ApprovalRecords[rule]; ok {
-			entry.Origin, entry.Added = record.Origin, record.Added
+			stood.Origin, stood.Added = record.Origin, record.Added
 		}
-		entries = append(entries, entry)
+		standing = append(standing, stood)
 	}
-	return entries
+	return standing
 }
 
-// AddApprovalRule appends a rendered rule recorded as added by hand.
-func (s *State) AddApprovalRule(rendered string) error {
-	return s.AddApprovalRuleFrom(rendered, OriginManual)
-}
-
-// AddApprovalRuleFrom appends a rendered rule, ignoring one already present,
+// AddApprovalRule appends a rendered rule, ignoring one already present,
 // records its origin and the current time, and persists. The caller parses
 // first: this stores text it was told is valid.
-func (s *State) AddApprovalRuleFrom(rendered, origin string) error {
+func (s *State) AddApprovalRule(rendered string, origin approval.Origin) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if slices.Contains(s.Approvals, rendered) {

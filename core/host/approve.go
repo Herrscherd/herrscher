@@ -90,7 +90,7 @@ type notificationSettings interface {
 }
 
 type approvalRules interface {
-	AddApprovalRuleFrom(rendered, origin string) error
+	Agree(rule approval.Rule) error
 }
 
 type approvalLedger interface {
@@ -451,7 +451,7 @@ func (t *approvalTable) addRule(req approval.Request) {
 		warnTo(t.messages, t.warn, t.lang(), clitext.ApprovalNoRuleStore, displayedRequestParams(req))
 		return
 	}
-	if err := t.rules.AddApprovalRuleFrom(rule.String(), state.OriginAgreement); err != nil {
+	if err := t.rules.Agree(rule); err != nil {
 		warnToCaused(t.messages, t.warn, t.lang(), err, clitext.ApprovalRuleNotSaved, map[string]any{clitext.ParamRequest: displayedRequest(req), "Rule": rule.String()})
 	}
 }

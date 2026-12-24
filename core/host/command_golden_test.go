@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -146,7 +147,7 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenHumanLine(reg, key, paths[key]))
 	}
-	verbs := pluginVerbs(reg.Index(), pluginWritesAllow)
+	verbs := pluginVerbs(reg.Index(), config.PluginWritesAllow)
 	for _, role := range goldenRoleNames() {
 		text := accesscmd.ScopeText(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))

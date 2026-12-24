@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -26,7 +27,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountTestFamily(t, reg, "session", sessionListLeaf(t))
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = layout
 	h.teardownGrace = time.Hour
 	settling := make(chan struct{})

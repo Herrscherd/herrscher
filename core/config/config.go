@@ -94,12 +94,7 @@ const (
 	issueTriggersKey     = "issueTriggers"
 	keysKey              = "keys"
 	outboundFileMaxMBKey = "outboundFileMaxMB"
-	pluginWritesAskValue = "ask"
 )
-
-// PluginWritesKey is the config key of how a session's agent role treats the
-// verbs plugins contribute that are not declared read only.
-const PluginWritesKey = "approvals.pluginWrites"
 
 // LockedRulesKey is the config key of the approval rules the app cannot remove.
 const LockedRulesKey = "approvals.locked"
@@ -110,20 +105,6 @@ const LockedRulesKey = "approvals.locked"
 type ApprovalsConfig struct {
 	PluginWrites string   `json:"pluginWrites,omitempty"`
 	Locked       []string `json:"locked,omitempty"`
-}
-
-// ErrPluginWrites reports a treatment of the plugin writes that is none of
-// allow and ask.
-var ErrPluginWrites = errors.New("the accepted values are allow and ask")
-
-func repairPluginWrites(cfg *Config) []IgnoredValue {
-	switch strings.ToLower(strings.TrimSpace(cfg.PluginWrites())) {
-	case "", "allow", pluginWritesAskValue:
-		return nil
-	}
-	ignored := ignore(PluginWritesKey, cfg.PluginWrites(), ErrPluginWrites, FallbackAsk)
-	cfg.Approvals.PluginWrites = pluginWritesAskValue
-	return []IgnoredValue{ignored}
 }
 
 // LockedRules is the approval rules the configuration locks, blank entries dropped.
@@ -138,15 +119,6 @@ func (c Config) LockedRules() []string {
 		}
 	}
 	return locked
-}
-
-// PluginWrites is the treatment of the plugin writes the configuration asks
-// for, empty when it says none.
-func (c Config) PluginWrites() string {
-	if c.Approvals == nil {
-		return ""
-	}
-	return c.Approvals.PluginWrites
 }
 
 // ContextDeltaConfig configures the context delta: a block is sent only when it changed since the previous turn of a session that keeps its history. A nil Enabled means off.

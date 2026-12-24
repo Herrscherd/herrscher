@@ -4,18 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"path/filepath"
 	"strings"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -62,221 +59,6 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 		scope = scopes[0]
 	}
 	return operands[0], scope, nil
-}
-
-func approveRulesRun(store *state.State) approveRunner {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		session := cli.FirstOperand(input.Get(paramSession), input.Rest)
-		if session == "" {
-			session = authz.PrincipalFrom(ctx).Session
-		}
-		if session == "" {
-			return listApprovalRules(store)
-		}
-		return listSessionRules(store, session)
-	}
-}
-
-func approveRuleRun(messages *clitext.Messages, lang languageSource, store *state.State) approveRunner {
-	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		scope := strings.TrimSpace(input.Get(paramSession))
-		if caller := authz.PrincipalFrom(ctx).Session; caller != "" {
-			if scope == "" {
-				scope = caller
-			}
-			if !inSubtreeOf(store, caller, scope) {
-				return contracts.Result{}, &accessDeniedError{Reason: fmt.Sprintf("herrscher: `approve rule` names session %q, and you are session %q. A session reaches itself and the sessions it delegated, nothing else.", scope, caller)}
-			}
-		}
-		removal, raw := ruleArgs(input)
-		if noRuleNamed(removal, raw) {
-			return contracts.Result{}, errApproveRuleUsesRules
-		}
-		if scope != "" {
-			return cli.Data(sessionApprovalRule(messages, lang(), store, scope, removal, raw))
-		}
-		if removal != "" {
-			return cli.Data(removeApprovalRule(messages, lang(), store, removal))
-		}
-		return cli.Data(addApprovalRule(messages, lang(), store, raw))
-	}
-}
-
-func sessionApprovalRule(messages *clitext.Messages, lang i18n.Language, store *state.State, session, removal, raw string) (string, error) {
-	if _, err := rulesOfSession(store, session); err != nil {
-		return "", err
-	}
-	if removal != "" {
-		return removeSessionApprovalRule(messages, lang, store, session, removal)
-	}
-	parsed, err := approval.ParseRule(raw)
-	if err != nil {
-		return "", err
-	}
-	if _, err := store.AddSessionApprovalRule(session, parsed.String()); err != nil {
-		return "", err
-	}
-	return messages.For(lang).Text(clitext.HostApproveRuleSessionAdded, clitext.Params{clitext.ParamRule: parsed.String(), clitext.ParamName: session}), nil
-}
-
-func removeSessionApprovalRule(messages *clitext.Messages, lang i18n.Language, store *state.State, session, raw string) (string, error) {
-	parsed, err := approval.ParseRule(raw)
-	if err != nil {
-		return "", err
-	}
-	removed, err := store.RemoveSessionApprovalRule(session, parsed.String())
-	if err != nil {
-		return "", err
-	}
-	if !removed {
-		return "", &noSuchRuleError{Rule: parsed.String()}
-	}
-	return messages.For(lang).Text(clitext.HostApproveRuleRemoved, clitext.Params{clitext.ParamRule: parsed.String()}), nil
-}
-
-func listSessionRules(store *state.State, session string) (contracts.Result, error) {
-	rules, err := rulesOfSession(store, session)
-	if err != nil {
-		return contracts.Result{}, err
-	}
-	views := make(ruleList, 0, len(rules))
-	for _, rule := range rules {
-		views = append(views, ruleView{Rule: rule, Origin: state.OriginSession})
-	}
-	return contracts.DataResult(views), nil
-}
-
-func rulesOfSession(store *state.State, session string) ([]string, error) {
-	rules, found := store.SessionApprovalRules(session)
-	if !found {
-		return nil, &NotFoundError{Kind: kindSession, Name: session}
-	}
-	return rules, nil
-}
-
-func removeApprovalRule(messages *clitext.Messages, lang i18n.Language, store *state.State, raw string) (string, error) {
-	parsed, err := approval.ParseRule(raw)
-	if err != nil {
-		return "", err
-	}
-	if isLockedRule(parsed.String()) {
-		return "", lockedRuleRefusal(messages, lang, parsed.String())
-	}
-	removed, err := store.RemoveApprovalRule(parsed.String())
-	if err != nil {
-		return "", err
-	}
-	if !removed {
-		return "", &noSuchRuleError{Rule: parsed.String()}
-	}
-	return messages.For(lang).Text(clitext.HostApproveRuleRemoved, clitext.Params{clitext.ParamRule: parsed.String()}), nil
-}
-
-func lockedRuleRefusal(messages *clitext.Messages, lang i18n.Language, rule string) error {
-	return cli.Phrase(messages.Line(lang, clitext.HostFaultApproveRuleLocked, clitext.Params{clitext.ParamRule: rule}), lockedRuleError{Rule: rule})
-}
-
-func isLockedRule(rule string) bool {
-	locked, _ := parseLockedRules(configuredLockedRules())
-	for _, lockedRule := range locked {
-		if lockedRule.String() == rule {
-			return true
-		}
-	}
-	return false
-}
-
-func configuredLockedRules() []string {
-	cfg, err := config.Load(config.DefaultPath())
-	if err != nil {
-		return nil
-	}
-	return cfg.LockedRules()
-}
-
-type lockedRuleIssue struct {
-	raw string
-	err error
-}
-
-func parseLockedRules(raw []string) ([]approval.Rule, []lockedRuleIssue) {
-	var rules []approval.Rule
-	var issues []lockedRuleIssue
-	for _, text := range raw {
-		rule, err := approval.ParseRule(text)
-		if err != nil {
-			issues = append(issues, lockedRuleIssue{raw: text, err: err})
-			continue
-		}
-		rules = append(rules, rule)
-	}
-	return rules, issues
-}
-
-func listApprovalRules(hostState *state.State) (contracts.Result, error) {
-	views := lockedRuleViews()
-	for _, entry := range hostState.ApprovalRuleEntries() {
-		if hasRule(views, entry.Rule) {
-			continue
-		}
-		views = append(views, ruleView{Rule: entry.Rule, Origin: entry.Origin, Date: dateText(entry.Added)})
-	}
-	return contracts.DataResult(views), nil
-}
-
-func lockedRuleViews() ruleList {
-	locked, _ := parseLockedRules(configuredLockedRules())
-	views := make(ruleList, 0, len(locked))
-	for _, rule := range locked {
-		views = append(views, ruleView{Rule: rule.String(), Origin: state.OriginLocked})
-	}
-	return views
-}
-
-func hasRule(views []ruleView, rule string) bool {
-	for _, view := range views {
-		if view.Rule == rule {
-			return true
-		}
-	}
-	return false
-}
-
-func dateText(added time.Time) string {
-	if added.IsZero() {
-		return ""
-	}
-	return added.Format(time.RFC3339)
-}
-
-type ruleView struct {
-	Rule   string `json:"rule"`
-	Origin string `json:"origin"`
-	Date   string `json:"date"`
-}
-
-type ruleList []ruleView
-
-func (views ruleList) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
-	if len(views) == 0 {
-		return messages.For(lang).Text(clitext.HostApproveRuleNone, nil), nil
-	}
-	texts := make([]string, 0, len(views))
-	for _, view := range views {
-		texts = append(texts, view.Rule)
-	}
-	return "- " + strings.Join(texts, "\n- "), nil
-}
-
-func addApprovalRule(messages *clitext.Messages, lang i18n.Language, store *state.State, raw string) (string, error) {
-	parsed, err := approval.ParseRule(raw)
-	if err != nil {
-		return "", err
-	}
-	if err := store.AddApprovalRuleFrom(parsed.String(), state.OriginManual); err != nil {
-		return "", err
-	}
-	return messages.For(lang).Text(clitext.HostApproveRuleAdded, clitext.Params{clitext.ParamRule: parsed.String()}), nil
 }
 
 func approveAskRun(desk *approvalDesk) approveRunner {
@@ -379,45 +161,18 @@ func readAgentPolicy(messages *clitext.Messages, lang languageSource, warn io.Wr
 }
 
 func sessionPolicy(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, session string) (approval.Policy, approval.Mode) {
-	daemon := stateRulesPolicy(messages, lang, warn, hostState, session)
-	daemon = append(daemon, lockedRulesPolicy(messages, lang, warn)...)
+	daemon := standingPolicy(messages, lang, warn, hostState, session)
 	daemon = append(daemon, mcpToolPolicy(hostState)...)
 	daemon = append(daemon, subagentPolicy(hostState)...)
 	mode, home := sessionModeAndHome(hostState, agents, session)
 	return approval.Merge(daemon, readAgentPolicy(messages, lang, warn, home)), mode
 }
 
-func stateRulesPolicy(messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, session string) approval.Policy {
-	own, _ := hostState.SessionApprovalRules(session)
-	var policy approval.Policy
-	for _, raw := range append(hostState.ApprovalRules(), own...) {
-		rule, err := approval.ParseRule(raw)
-		if err != nil {
-			warnLiveCaused(messages, warn, lang, err, clitext.WarnApprovalsStateRule, map[string]any{clitext.ParamRule: raw})
-			continue
-		}
-		policy = append(policy, rule)
-	}
-	return policy
-}
-
-func lockedRulesPolicy(messages *clitext.Messages, lang languageSource, warn io.Writer) approval.Policy {
-	locked, lockedIssues := parseLockedRules(configuredLockedRules())
-	for _, issue := range lockedIssues {
-		warnLiveCaused(messages, warn, lang, issue.err, clitext.WarnApprovalsLockedRule, map[string]any{clitext.ParamRule: issue.raw})
-	}
-	return locked
-}
-
 func subagentPolicy(hostState *state.State) approval.Policy {
 	if hostState.ExecutionDefaults().Subagents {
 		return nil
 	}
-	var policy approval.Policy
-	for _, tool := range approval.SubagentTools() {
-		policy = append(policy, approval.Rule{Decision: approval.Deny, Tool: tool})
-	}
-	return policy
+	return approval.WithoutSubagents()
 }
 
 func sessionModeAndHome(hostState *state.State, agents *agent.Store, session string) (approval.Mode, string) {

@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -271,7 +272,7 @@ func TestGoLiveUsesTheSessionLanguage(t *testing.T) {
 		nil,
 		newApprovalTableWithNoMountedLeaf(io.Discard),
 		sessions,
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = isolatedRuntimeDir(t)
 	h.lang = i18n.French

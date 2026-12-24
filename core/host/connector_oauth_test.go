@@ -19,6 +19,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
@@ -143,7 +144,7 @@ func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string)
 	fake := connectorstest.New(t, "alpha")
 	fake.UseOAuth(provider.endpoint())
 	tokens := newMemoryOAuthTokens()
-	rig := newConnectorRigServed(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked}, person, pluginWritesAllow, func(service connectors.Service) connectors.Service {
+	rig := newConnectorRigServed(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked}, person, config.PluginWritesAllow, func(service connectors.Service) connectors.Service {
 		return service.WithTokenStore(tokens).WithOAuthClient(provider.server.Client())
 	})
 	rig.fake = fake

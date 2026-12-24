@@ -18,7 +18,7 @@ func newStoredWaitDesk(t *testing.T, wait time.Duration) *approvalDesk {
 	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	_, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
+	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	if err := st.SetExecutionDefaults(state.ExecutionDefaults{ApprovalWait: wait, Subagents: true, Subscriptions: true}); err != nil {

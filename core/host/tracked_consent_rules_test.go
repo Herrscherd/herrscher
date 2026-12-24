@@ -4,11 +4,13 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 func TestTrackedConsentFollowsAnAllowRuleOnTheFile(t *testing.T) {
 	desk, _, _ := newTestDesk(t)
-	if err := desk.store.AddApprovalRule("allow Herrscher(mcp write .mcp.json)"); err != nil {
+	if err := desk.store.AddApprovalRule("allow Herrscher(mcp write .mcp.json)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	if got := trackedConsentWithin(t, desk, true); !got {
@@ -18,7 +20,7 @@ func TestTrackedConsentFollowsAnAllowRuleOnTheFile(t *testing.T) {
 
 func TestTrackedConsentFollowsADenyRuleOnTheFile(t *testing.T) {
 	desk, _, _ := newTestDesk(t)
-	if err := desk.store.AddApprovalRule("deny Herrscher(mcp write .mcp.json)"); err != nil {
+	if err := desk.store.AddApprovalRule("deny Herrscher(mcp write .mcp.json)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	if got := trackedConsentWithin(t, desk, true); got {
@@ -28,7 +30,7 @@ func TestTrackedConsentFollowsADenyRuleOnTheFile(t *testing.T) {
 
 func TestTrackedConsentWithoutAskingRefusesADenyRuleOnTheFile(t *testing.T) {
 	desk, _, _ := newTestDesk(t)
-	if err := desk.store.AddApprovalRule("deny Herrscher(mcp write .mcp.json)"); err != nil {
+	if err := desk.store.AddApprovalRule("deny Herrscher(mcp write .mcp.json)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	if got := trackedConsentWithin(t, desk, false); got {

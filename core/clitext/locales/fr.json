@@ -4027,6 +4027,11 @@
     "other": "approve rule écrit ou retire une règle : en nommer une, ou lister les règles avec `approve rules`"
   },
   {
+    "id": "cli.host.fault.approve_rule_unknown",
+    "description": "Refus quand la règle à retirer ne figure pas parmi les règles d'approbation. Rule est la règle telle qu'elle a été écrite",
+    "other": "cette règle n'existe pas : {{.Rule}}"
+  },
+  {
     "id": "cli.host.fault.approve_rule_locked",
     "description": "Erreur de suppression d une règle verrouillée par la configuration (approbations, ligne Rule)",
     "other": "approve rule : la règle \"{{.Rule}}\" est verrouillée par la configuration (approvals.locked), elle ne peut pas être retirée"

@@ -58,7 +58,7 @@ func approveFamilyNode(messages *clitext.Messages, lang languageSource, warn io.
 			ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
 			ValueParam("rm", clitext.CmdParamApproveRuleRm, false).
 			ValueParam(paramSession, clitext.CmdParamApproveRuleSession, false),
-		contracts.Leaf(name("rules"), contracts.EffectRead, approveRulesRun(hostState)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).SessionParam(paramSession).
+		contracts.Leaf(name("rules"), contracts.EffectRead, approveRulesRun(messages, lang, ruleBookOf(hostState))).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveRulesSession, false),
 		contracts.Leaf(name("ask"), contracts.EffectSend, approveAskRun(desk)).Role(contracts.RoleMember).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Daemon(contracts.DaemonRequired).Announced(false).Bound(hookDeskBound()).Access(approveResource).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).

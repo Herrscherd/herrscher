@@ -238,7 +238,7 @@ func TestSessionPolicyMergesAgentFile(t *testing.T) {
 		t.Fatalf("LoadState: %v", err)
 	}
 	for _, r := range []string{"nonsense", "ask Bash(git push*)", "ask Write"} {
-		if err := st.AddApprovalRule(r); err != nil {
+		if err := st.AddApprovalRule(r, approval.OriginManual); err != nil {
 			t.Fatalf("AddApprovalRule %q: %v", r, err)
 		}
 	}
@@ -263,7 +263,7 @@ func TestSessionPolicyOfAnUnknownSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if err := st.AddApprovalRule("deny Bash(rm -rf*)"); err != nil {
+	if err := st.AddApprovalRule("deny Bash(rm -rf*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	pol, mode := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, st, nil, "never-created")

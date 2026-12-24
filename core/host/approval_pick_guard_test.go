@@ -3,21 +3,19 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	p := newTestPendingApproval("alpha")
-	release := registerTestApproval(t, approvalTab, p)
-	defer release()
+	approvalTab := testApprovals(t, servedTo(sessionTab))
+	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "beta", "value": approvalPickPrefix + p.id + ":allow"}})
@@ -28,13 +26,11 @@ func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
 }
 
 func TestHubPickRefusesAnotherSessionsApprovalEvenWhenItsDriverAccepts(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	beta := &sessionDriver{name: "beta", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("beta", beta)
-	p := newTestPendingApproval("alpha")
-	release := registerTestApproval(t, approvalTab, p)
-	defer release()
+	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
 	h := &hub{approvals: approvalTab, sessions: sessionTab}
 	if h.Pick("beta", approvalPickPrefix+p.id+":allow") {

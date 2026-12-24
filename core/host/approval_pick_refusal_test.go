@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"strings"
 	"testing"
 	"time"
@@ -10,17 +9,20 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
 func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	var elapsed time.Duration
+	approvalTab := testApprovals(t, servedTo(sessionTab), func(needs *approvaldesk.Needs) {
+		needs.Now = func() time.Time { return time.Now().Add(elapsed) }
+	})
 	alpha := &sessionDriver{name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
-	p := newTestPendingApproval("alpha")
-	p.deadline = time.Now().Add(-time.Second)
-	release := registerTestApproval(t, approvalTab, p)
-	defer release()
+	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
+	elapsed = 2 * time.Hour
 	value := approvalPickPrefix + p.id + ":allow"
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
@@ -41,8 +43,8 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 }
 
 func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	alpha := &sessionDriver{name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
 	value := approvalPickPrefix + "unknown-approval:allow"

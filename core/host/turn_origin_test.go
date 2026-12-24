@@ -107,8 +107,8 @@ func TestTurnSaidInABoundChannelIsPostedThere(t *testing.T) {
 }
 
 func TestSessionSendCarriesTheOriginItWasTypedIn(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	dir := t.TempDir()

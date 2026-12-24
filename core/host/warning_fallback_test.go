@@ -56,8 +56,8 @@ func emitNilWarnings() {
 	messages := clitext.NewMessages()
 
 	warnToCaused(messages, nil, i18n.English, errors.New("probe-warnto"), clitext.WarnHealthServer, nil)
-	newApprovalTableWithNoMountedLeaf(nil).warnf("approvals: probe-warnf\n")
-	newApprovalTableWithNoMountedLeaf(nil).warnWaitTruncated(agent.HookWait, HookAnswerWait())
+	testApprovals(t, reportedTo(testLanguage(), nil)).warnf("approvals: probe-warnf\n")
+	testApprovals(t, reportedTo(testLanguage(), nil)).warnWaitTruncated(agent.HookWait, HookAnswerWait())
 	serveHealth(ctx, "bad addr", health.NewHealth(time.Now()), messages, fixedLanguageSource(i18n.English), nil)
 	consolidateOneShot(ctx, &consolidateSpy{err: consolidated}, newSeedGate(messages, "nil-writer", nil, fixedLanguageSource(i18n.English)), state.Session{Person: state.LocalPersonID, Name: "nil-writer"}, messages, nil, fixedLanguageSource(i18n.English))
 }

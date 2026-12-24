@@ -21,7 +21,7 @@ import (
 
 func TestApproveVerbsAreDecidedByTheirLeafThroughTheHub(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"chat:2": "operator", "chat:3": "member", "chat:4": "viewer"})
-	h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := authzHubWithApprovals(t, st, testApprovals(t))
 	for _, tc := range []struct {
 		name    string
 		who     string
@@ -215,7 +215,7 @@ func TestApproveDecisionsPerPrincipalThroughTheHub(t *testing.T) {
 	} {
 		st := authzState(t, sessions, tc.roles)
 		linkDeviceToPerson(t, st, "0123")
-		h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+		h := authzHubWithApprovals(t, st, testApprovals(t))
 		_, err := h.authorize(approvePrincipalContext(tc.who), tc.args)
 		if refused := err != nil; refused != tc.refused {
 			t.Errorf("%s, %s %v: refused = %v (%v), want %v", tc.table, tc.who, tc.args, refused, err, tc.refused)
@@ -232,7 +232,7 @@ func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessi
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), table, accessOver(t, st, table), nil); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, testApprovals(t), table, accessOver(t, st, table), nil); err != nil {
 		t.Fatal(err)
 	}
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(operator))

@@ -2,21 +2,19 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	p := newTestPendingApproval("alpha")
-	release := registerTestApproval(t, approvalTab, p)
-	defer release()
+	approvalTab := testApprovals(t, servedTo(sessionTab))
+	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 	mustAnswerApprovalPick(t, approvalTab, "alpha", approvalPickPrefix+p.id+":deny")
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
@@ -27,13 +25,11 @@ func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
 }
 
 func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	alpha := &sessionDriver{name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
-	p := newTestPendingApproval("alpha")
-	release := registerTestApproval(t, approvalTab, p)
-	defer release()
+	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 	mustAnswerApprovalPick(t, approvalTab, "alpha", approvalPickPrefix+p.id+":deny")
 
 	h := &hub{approvals: approvalTab, sessions: sessionTab}
@@ -46,13 +42,11 @@ func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 }
 
 func TestHubPickRefusesAMalformedApprovalPick(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	alpha := &sessionDriver{name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
-	p := newTestPendingApproval("alpha")
-	release := registerTestApproval(t, approvalTab, p)
-	defer release()
+	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
 	h := &hub{approvals: approvalTab, sessions: sessionTab}
 	for _, value := range []string{approvalPickPrefix + p.id, approvalPickPrefix + p.id + ":bogus"} {

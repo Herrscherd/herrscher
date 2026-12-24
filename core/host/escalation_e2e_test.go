@@ -19,13 +19,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type escalationRig struct {
 	store     *state.State
-	approvals *approvalTable
+	approvals *approvaldesk.Desk
 	sessions  *sessionTable
 	socket    string
 	envFile   string
@@ -70,8 +71,8 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 		t.Fatal(err)
 	}
 	reg := newRegistry(clitext.NewMessages())
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	if publish != nil {
 		sessionTab.register("s1", newApprovalStreamDriver(publish))
 	} else {
@@ -114,8 +115,8 @@ func (r escalationRig) refusalWithoutAQuestion(t *testing.T, argv ...string) err
 	case err := <-done:
 		return err
 	case <-time.After(5 * time.Second):
-		for _, pending := range pendingApprovals(r.approvals, nil) {
-			settleApproval(r.approvals, pending.ID, approvalAnswer{scope: scopeDeny})
+		for _, pending := range r.approvals.Waiting() {
+			r.approvals.Settle(pending.ID, approvaldesk.Answer{Scope: approvaldesk.Refused})
 		}
 		t.Fatalf("%v did not come back within 5s: the operator was asked", argv)
 		return nil
@@ -133,7 +134,7 @@ func TestAVerbTheAgentMayNotRunIsPutToTheOperatorAndRunsOnAllow(t *testing.T) {
 	done := rig.dispatchAsync(t, []string{"approve", "rule", "allow Read(*)"})
 
 	pending := onlyPending(t, rig.approvals)
-	if pending.Session != "s1" || pending.Tool != approval.VerbTool || pending.Subject != `approve rule "allow Read(*)"` {
+	if pending.Session != "s1" || pending.Request.Tool != approval.VerbTool || pending.Request.Subject != `approve rule "allow Read(*)"` {
 		t.Fatalf("pending = %+v, want the verb asked as Herrscher(approve rule \"allow Read(*)\") for s1", pending)
 	}
 	if !answerApproval(rig.approvals, pending.ID, approval.Allow) {
@@ -170,7 +171,7 @@ func TestAnsweringAnApprovalIsRefusedWithoutAQuestion(t *testing.T) {
 	if err == nil {
 		t.Fatal("a session must not answer an approval")
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("pending = %+v, want no question: a session cannot ask to answer its own", pending)
 	}
 }
@@ -186,7 +187,7 @@ func TestASessionPickIsRefusedBeforeEscalation(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rig := newEscalationRig(t)
-			go askApproval(t.Context(), rig.approvals, rig.sessions, "s2", tc.request,
+			go askDesk(t.Context(), rig.approvals, "s2", tc.request,
 				approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "*"}}, approval.ModeAsk, time.Minute, 0)
 			asked := onlyPending(t, rig.approvals)
 
@@ -199,7 +200,7 @@ func TestASessionPickIsRefusedBeforeEscalation(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatal("the pick went to the operator as an escalation instead of being refused first")
 			}
-			if pending := pendingApprovals(rig.approvals, nil); len(pending) != 1 || pending[0].ID != asked.ID {
+			if pending := rig.approvals.Waiting(); len(pending) != 1 || pending[0].ID != asked.ID {
 				t.Fatalf("pending = %+v, want only the original question: the refused pick must not ask the operator", pending)
 			}
 		})
@@ -231,7 +232,7 @@ func TestASecretIsRefusedBeforeTheOperatorIsAskedAndHiddenOnRead(t *testing.T) {
 	if err := rig.refusalWithoutAQuestion(t, "env", "set", "--key", "GATEWAY_BOT_TOKEN", "--value", "leaked"); err == nil || !strings.Contains(err.Error(), "never writes a secret") {
 		t.Fatalf("setting a secret from a session: %v, want the refusal", err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("pending = %+v: the secret must never reach a question", pending)
 	}
 	out, err := rig.dispatch(t, "env", "get")
@@ -247,7 +248,7 @@ func TestApproveListShowsASessionOnlyItsOwnQuestions(t *testing.T) {
 	rig := newEscalationRig(t)
 	other := make(chan approval.Decision, 1)
 	go func() {
-		decision, _ := askApproval(t.Context(), rig.approvals, rig.sessions, "s2", approval.Request{Tool: "Bash", Subject: "git push"},
+		decision, _ := askDesk(t.Context(), rig.approvals, "s2", approval.Request{Tool: "Bash", Subject: "git push"},
 			approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "git push*"}}, approval.ModeAsk, time.Minute, 0)
 		other <- decision
 	}()
@@ -259,7 +260,7 @@ func TestApproveListShowsASessionOnlyItsOwnQuestions(t *testing.T) {
 	if strings.Contains(out, "s2") || strings.Contains(out, "git push") {
 		t.Fatalf("approve list from s1 = %q, want nothing of s2's question", out)
 	}
-	pending := pendingApprovals(rig.approvals, nil)
+	pending := rig.approvals.Waiting()
 	if !answerApproval(rig.approvals, pending[0].ID, approval.Deny) {
 		t.Fatal("s2's question vanished")
 	}
@@ -280,9 +281,9 @@ func TestAClientThatHangsUpWithdrawsItsQuestion(t *testing.T) {
 		t.Fatal("a call withdrawn by its client reported success")
 	}
 	if !holdsWithin(t, pollEvery(t, 10*time.Millisecond), 5*time.Second, func() bool {
-		return len(pendingApprovals(rig.approvals, nil)) == 0
+		return len(rig.approvals.Waiting()) == 0
 	}) {
-		t.Fatalf("pending = %+v: the question outlived the call that asked it", pendingApprovals(rig.approvals, nil))
+		t.Fatalf("pending = %+v: the question outlived the call that asked it", rig.approvals.Waiting())
 	}
 	if got := rig.store.ApprovalRules(); len(got) != 0 {
 		t.Fatalf("rules = %v, want none: the call was withdrawn", got)
@@ -299,7 +300,7 @@ func TestASessionAsksTheOperatorForASecretWithoutSendingIt(t *testing.T) {
 	if len(notices) != 1 || !strings.Contains(notices[0], "GATEWAY_BOT_TOKEN") || !strings.Contains(notices[0], "herrscher env set") {
 		t.Fatalf("notices = %q, out = %q, want one asking the operator to set the key", notices, out)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("pending = %+v, want no question: a request carries no value", pending)
 	}
 }
@@ -342,7 +343,7 @@ func TestASessionListsItsOwnRulesWithoutAQuestionOrANotice(t *testing.T) {
 	if err := rig.refusalWithoutAQuestion(t, "approve", "rule"); err == nil || !strings.Contains(err.Error(), "approve rules") {
 		t.Fatalf("bare approve rule = %v, want a refusal naming approve rules before any question", err)
 	}
-	if pending, notices := pendingApprovals(rig.approvals, nil), rig.events.all(); len(pending) != 0 || len(notices) != 0 {
+	if pending, notices := rig.approvals.Waiting(), rig.events.all(); len(pending) != 0 || len(notices) != 0 {
 		t.Fatalf("pending = %+v, notices = %q, want a silent read", pending, notices)
 	}
 }
@@ -352,7 +353,7 @@ func TestASessionNeverUnsetsASecret(t *testing.T) {
 	if err := rig.refusalWithoutAQuestion(t, "env", "unset", "--key", "GATEWAY_BOT_TOKEN"); err == nil {
 		t.Fatal("a session unset a secret")
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("pending = %+v, want the refusal before any question", pending)
 	}
 }

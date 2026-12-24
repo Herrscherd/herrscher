@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -13,8 +12,8 @@ import (
 )
 
 func TestSessionPickRefusedByAnUnknownSessionReturnsTheChoiceRefusedNotice(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "revue", "value": "no-such-choice"}})

@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -14,8 +13,8 @@ import (
 )
 
 func TestReconcileSkipsArchived(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -45,8 +44,8 @@ func TestReconcileSkipsArchived(t *testing.T) {
 }
 
 func TestReconcileReapsInPlaceArchived(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")

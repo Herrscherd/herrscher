@@ -133,7 +133,7 @@ func auditedRigAt(t *testing.T, spans commandExporter, counts *metrics.Registry,
 	fixture.hub.deviceSpans = spans
 	fixture.hub.metrics = counts
 	fixture.hub.now = now
-	fixture.hub.approvals = newApprovalTableWithNoMountedLeaf(io.Discard)
+	fixture.hub.approvals = testApprovals(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	listener, err := openDeviceListener(ctx, clitext.NewMessages(), "127.0.0.1:0", fixture.st, time.Now)
 	if err != nil {
@@ -444,23 +444,17 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	spans := &recordedCommands{}
 	counts := metrics.NewRegistry()
 	rig := auditedRig(t, spans, counts)
+	const approvalID = "audit-human"
+	rig.hub.approvals = testApprovals(t, named(approvalID))
 	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, rig.st, nil, rig.hub.approvals, nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
 		t.Fatal(err)
 	}
 	operator, _ := rig.pairAndApprove("operator")
-	const approvalID = "audit-human"
-	rig.hub.approvals.m[approvalID] = &pendingApproval{
-		id:       approvalID,
-		session:  "s1",
-		req:      approval.Request{Tool: "Bash", Subject: "herrscher device pair"},
-		asked:    time.Now(),
-		deadline: time.Now().Add(time.Minute),
-		answer:   make(chan approvalVerdict, 1),
-	}
+	askAndWait(t, rig.hub.approvals, "s1", approval.Request{Tool: "Bash", Subject: "herrscher device pair"})
 	if resp := deviceCommand(t, operator, rig.addr, "approve", "allow", approvalID); resp.Err == nil {
 		t.Fatal("an operator answered a request only the owner may answer")
 	}
-	if _, still := rig.hub.approvals.requestOf(approvalID); !still {
+	if _, still := rig.hub.approvals.Find(approvalID); !still {
 		t.Fatal("the refused answer settled the approval")
 	}
 	requireAuditLine(t, logged.String(), "role=operator", "verb=approve", "subverb=allow", "outcome=refused_human")

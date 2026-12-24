@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"path/filepath"
 	"testing"
 	"time"
@@ -48,7 +47,7 @@ func dispatchRevokesTheDoomedSession(t *testing.T, verb string, remove func(*sta
 		return contracts.Result{}, remove(st)
 	}).Help(clitext.CmdParamHealthDeep)
 	mountTestFamily(t, reg, "session", command)
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), sessionTab, config.PluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), reg, nil, testApprovals(t), sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	h.startBridge = func(state.Session, time.Duration) error { return nil }
 	h.stopBridge = func(string) error { return nil }

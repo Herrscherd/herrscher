@@ -266,7 +266,7 @@ func refuseOAuthAddByOperator(t *testing.T, rig connRig, session string) {
 	t.Helper()
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	pending := onlyPending(t, rig.approvals)
-	if pending.Subject != oauthAddSubject {
+	if pending.Request.Subject != oauthAddSubject {
 		t.Fatalf("%s: pending = %+v, want the add put to the operator", session, pending)
 	}
 	answerApproval(rig.approvals, pending.ID, approval.Deny)
@@ -307,7 +307,7 @@ func TestAnOAuthAddIsRefusedForAHumanWhoMayNotAsk(t *testing.T) {
 		if _, err := rig.hub.authorize(ctx, []string{"alpha", "add", "box", "--kind", "oauth", "--agents", "read"}); err == nil {
 			t.Fatalf("%s as %s: an oauth add was admitted", claim.principal, claim.role)
 		}
-		if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+		if pending := rig.approvals.Waiting(); len(pending) != 0 {
 			t.Fatalf("%s as %s: the operator was asked about an oauth add: %+v", claim.principal, claim.role, pending)
 		}
 	}
@@ -329,7 +329,7 @@ func TestAnOAuthAddIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T
 	if err == nil || !strings.Contains(err.Error(), "nowhere safe") {
 		t.Fatalf("alpha add = %q, %v, want a refusal naming why the link cannot be sent", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("the operator was asked about a sign in whose link could not be sent: %+v", pending)
 	}
 	if got := strings.Join(plain.received(), "\n"); strings.Contains(got, provider.server.URL) {

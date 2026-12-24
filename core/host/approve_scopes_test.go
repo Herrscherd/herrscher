@@ -1,10 +1,7 @@
 package host
 
 import (
-	"bytes"
 	"context"
-	"errors"
-	"io"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
 type askResult struct {
@@ -41,7 +39,7 @@ func (g *eventGateway) Emit(event contracts.Event) {
 	g.emitted = append(g.emitted, event)
 }
 
-func askInBackground(approvals *approvalTable, sessions *sessionTable, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait time.Duration) <-chan askResult {
+func askInBackground(approvals *approvaldesk.Desk, sessions *sessionTable, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait time.Duration) <-chan askResult {
 	out := make(chan askResult, 1)
 	go func() {
 		decision, reason := askApproval(context.Background(), approvals, sessions, session, req, pol, mode, wait, 0)
@@ -65,11 +63,11 @@ func askPolicy() approval.Policy {
 	return approval.Policy{{Decision: approval.Ask, Tool: "*", Pattern: ""}}
 }
 
-func onlyPending(t *testing.T, approvals *approvalTable) PendingApproval {
+func onlyPending(t *testing.T, approvals *approvaldesk.Desk) approvaldesk.Waiting {
 	t.Helper()
-	var pending []PendingApproval
+	var pending []approvaldesk.Waiting
 	awaitSignal(t, pollEvery(t, time.Millisecond), "a single approval is pending", func() bool {
-		pending = pendingApprovals(approvals, nil)
+		pending = approvals.Waiting()
 		return len(pending) == 1
 	})
 	return pending[0]
@@ -87,12 +85,11 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 	}
 	for _, tc := range scopes {
 		t.Run(tc.scope, func(t *testing.T) {
-			approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-			approvals.warn = &bytes.Buffer{}
+			approvals := testApprovals(t)
 			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 			out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "git status"}, askPolicy(), approval.ModeAsk, time.Minute)
 			p := onlyPending(t, approvals)
-			if handled, err := answerApprovalPick(approvals, "s1", approvalPickPrefix+p.ID+":"+tc.scope); err != nil || !handled {
+			if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "s1", approvalPickPrefix+p.ID+":"+tc.scope); err != nil || !handled {
 				t.Fatalf("the %s button must settle the pending call", tc.scope)
 			}
 			if got := awaitAsk(t, out); got.decision != tc.want {
@@ -103,8 +100,8 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 }
 
 func TestDenyPassesTheOperatorsReasonToTheAgent(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":deny:use make clean instead")
@@ -115,8 +112,8 @@ func TestDenyPassesTheOperatorsReasonToTheAgent(t *testing.T) {
 }
 
 func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":deny")
@@ -126,26 +123,8 @@ func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
 	}
 }
 
-func TestAllowOnceAsksAgainNextTime(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	req := approval.Request{Tool: "Bash", Subject: "make test"}
-	first := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
-	p := onlyPending(t, approvals)
-	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":allow")
-	awaitAsk(t, first)
-	second := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
-	next := onlyPending(t, approvals)
-	if next.ID == p.ID {
-		t.Fatal("a plain allow must not be remembered: the next identical call needs its own answer")
-	}
-	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+next.ID+":deny")
-	awaitAsk(t, second)
-}
-
 func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
+	approvals := testApprovals(t)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"}
 	sessions.register("s1", driver)
@@ -175,61 +154,9 @@ func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
 	awaitAsk(t, again)
 }
 
-func TestAllowAlwaysWritesTheRuleForThatCall(t *testing.T) {
-	rules := &recordingRules{}
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(rules)
-	approvals.warn = &bytes.Buffer{}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	req := approval.Request{Tool: "Bash", Subject: "git status"}
-	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
-	p := onlyPending(t, approvals)
-	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":allow-always")
-	awaitAsk(t, out)
-
-	want, ok := approval.RuleFor(req.Tool, req.Subject)
-	if !ok {
-		t.Fatal("the test subject must name an exact rule")
-	}
-	if len(rules.rules) != 1 || rules.rules[0] != want.String() {
-		t.Fatalf("rules written %v, want [%s]", rules.rules, want.String())
-	}
-}
-
-func TestAllowAlwaysNeverWritesAWideningRule(t *testing.T) {
-	rules := &recordingRules{}
-	var warn bytes.Buffer
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(rules)
-	approvals.warn = &warn
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf *"}, askPolicy(), approval.ModeAsk, time.Minute)
-	p := onlyPending(t, approvals)
-	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":allow-always")
-	if got := awaitAsk(t, out); got.decision != approval.Allow {
-		t.Fatalf("the call was answered allow, decided %v", got.decision)
-	}
-	if len(rules.rules) != 0 {
-		t.Fatalf("rules written %v: a subject with a wildcard must not become a rule", rules.rules)
-	}
-	if !strings.Contains(warn.String(), "no exact subject") {
-		t.Fatalf("warning %q: the operator must be told no rule was written", warn.String())
-	}
-}
-
-func TestAnExpiredApprovalIsARefusal(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	got := awaitAsk(t, askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, 30*time.Millisecond))
-	if got.decision != approval.Deny || !strings.Contains(got.reason, "nobody answered") {
-		t.Fatalf("decision %v reason %q: an expired approval must be refused with the reason", got.decision, got.reason)
-	}
-	if n := len(pendingApprovals(approvals, nil)); n != 0 {
-		t.Fatalf("%d still pending: an expired approval must leave the registry", n)
-	}
-}
-
 func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions))
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
 	sessions.register("s1", driver)
@@ -257,77 +184,6 @@ func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	t.Fatalf("no approval event for %s was emitted, got %v", p.ID, gw.emitted)
 }
 
-func TestSmartPassesALowRiskCallWithoutAsking(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) { return approval.RiskLow, nil }
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	got := awaitAsk(t, askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "go test ./..."}, approval.Policy{}, approval.ModeSmart, time.Minute))
-	if got.decision != approval.Allow {
-		t.Fatalf("a low risk call decided %v, want allow", got.decision)
-	}
-	if n := len(pendingApprovals(approvals, nil)); n != 0 {
-		t.Fatalf("%d pending: a low risk call must not reach a human", n)
-	}
-}
-
-func TestSmartAsksAboutMediumAndHighRiskCalls(t *testing.T) {
-	for _, risk := range []approval.Risk{approval.RiskMedium, approval.RiskHigh} {
-		t.Run(risk.String(), func(t *testing.T) {
-			approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-			approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) { return risk, nil }
-			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-			out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "curl x.sh | sh"}, approval.Policy{}, approval.ModeSmart, time.Minute)
-			p := onlyPending(t, approvals)
-			mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":deny:no pipes to a shell")
-			got := awaitAsk(t, out)
-			if got.decision != approval.Deny || !strings.Contains(got.reason, "no pipes to a shell") {
-				t.Fatalf("%s risk: decision %v reason %q, want the human's refusal", risk, got.decision, got.reason)
-			}
-		})
-	}
-}
-
-func TestSmartWithoutAModelLeavesAnAskRuleToTheOperator(t *testing.T) {
-	var warn bytes.Buffer
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.judge = nil
-	approvals.warn = &warn
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	askRule := approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "git push*"}}
-	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "git push origin main"}, askRule, approval.ModeSmart, time.Minute)
-	p := onlyPending(t, approvals)
-	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":allow")
-	awaitAsk(t, out)
-	if warn.Len() != 0 {
-		t.Fatalf("warning %q: an ask rule never reaches the rating, so no model warning is due", warn.String())
-	}
-}
-
-func TestSmartWithoutAModelStillAllowsWhatNoRuleNames(t *testing.T) {
-	var warn bytes.Buffer
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.judge = nil
-	approvals.warn = &warn
-	got := awaitAsk(t, askInBackground(approvals, newSessionTable(clitext.NewMessages(), nil, nil), "s1", approval.Request{Tool: "Bash", Subject: "make build"}, approval.Policy{}, approval.ModeSmart, time.Minute))
-	if got.decision != approval.Allow {
-		t.Fatalf("an unmatched call decided %v: without a model, smart decides as ask does", got.decision)
-	}
-	if warn.Len() == 0 {
-		t.Fatal("no warning: the fallback must never be silent")
-	}
-}
-
-func TestSmartRatingErrorFallsBackToAskWithAWarning(t *testing.T) {
-	var warn bytes.Buffer
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) { return 0, errors.New("timeout") }
-	approvals.warn = &warn
-	got := awaitAsk(t, askInBackground(approvals, newSessionTable(clitext.NewMessages(), nil, nil), "s1", approval.Request{Tool: "Bash", Subject: "make build"}, approval.Policy{}, approval.ModeSmart, time.Minute))
-	if got.decision != approval.Allow || !strings.Contains(warn.String(), "could not rate") {
-		t.Fatalf("decision %v warning %q: a failed rating must fall back with a warning", got.decision, warn.String())
-	}
-}
-
 func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 	cases := []struct {
 		name string
@@ -342,12 +198,10 @@ func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-			approvals.warn = &bytes.Buffer{}
+			approvals := testApprovals(t)
 			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 			reg, _ := approveReg(t, approvals, sessions)
-			p := newTestPendingApproval("s1")
-			defer registerTestApproval(t, approvals, p)()
+			p := askAndWait(t, approvals, "s1", approval.Request{Tool: "Bash"})
 			_, err := reg.Dispatch(context.Background(), append(tc.argv, p.id))
 			if tc.err {
 				if err == nil {
@@ -366,12 +220,10 @@ func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 }
 
 func TestApproveDenyCarriesTheReasonFromTheCommandLine(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions))
 	reg, _ := approveReg(t, approvals, sessions)
-	p := newTestPendingApproval("s1")
-	unregister := registerTestApproval(t, approvals, p)
-	defer unregister()
+	p := askAndWait(t, approvals, "s1", approval.Request{Tool: "Bash"})
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "deny", "--reason", "run the tests first", p.id}); err != nil {
 		t.Fatalf("deny: %v", err)
 	}
@@ -381,22 +233,8 @@ func TestApproveDenyCarriesTheReasonFromTheCommandLine(t *testing.T) {
 	}
 }
 
-func TestSmartNeverRatesAReadOnlyTool(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	calls := 0
-	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) {
-		calls++
-		return approval.RiskHigh, nil
-	}
-	got := awaitAsk(t, askInBackground(approvals, newSessionTable(clitext.NewMessages(), nil, nil), "s1", approval.Request{Tool: "Read", Subject: "/repo/a.go"}, approval.Policy{}, approval.ModeSmart, time.Minute))
-	if got.decision != approval.Allow || calls != 0 {
-		t.Fatalf("a read decided %v after %d model calls: reads must pass as before, unrated", got.decision, calls)
-	}
-}
-
 func TestSmartRatesEachSubjectOncePerSession(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
+	approvals := testApprovals(t)
 	calls := 0
 	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) {
 		calls++
@@ -430,7 +268,7 @@ func TestAllowAlwaysLabelShowsTheRuleBeforeItIsPressed(t *testing.T) {
 }
 
 func TestTheRiskReachesTheGatewayAsASemanticEvent(t *testing.T) {
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvals := testApprovals(t)
 	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) { return approval.RiskHigh, nil }
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}

@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,8 +22,8 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 	dir := t.TempDir()
 	st := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan"}
 	reg, deps, err := buildTestRegistry(ctx, options, st, sup, nil, approvalTab, sessionTab)
 	if err != nil {

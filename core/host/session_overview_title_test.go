@@ -2,7 +2,6 @@ package host
 
 import (
 	"encoding/json"
-	"io"
 	"path/filepath"
 	"testing"
 	"time"
@@ -27,7 +26,7 @@ func TestSessionOverviewJSONCarriesTheTitleOnlyWhenSet(t *testing.T) {
 		branches:  &fakeWTC{},
 		partDir:   t.TempDir(),
 		sessions:  newSessionTable(clitext.NewMessages(), nil, nil),
-		approvals: newApprovalTableWithNoMountedLeaf(io.Discard),
+		approvals: testApprovals(t),
 		folds:     transcripts.NewCache(discardLogger()),
 		seen:      newSeenTable(time.Now()),
 	}})

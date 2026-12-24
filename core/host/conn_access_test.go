@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
 func TestAnAgentReadsADriveInstanceItHoldsWithoutAQuestion(t *testing.T) {
@@ -18,7 +19,7 @@ func TestAnAgentReadsADriveInstanceItHoldsWithoutAQuestion(t *testing.T) {
 	if err != nil || !strings.Contains(out, "dans A") {
 		t.Fatalf("read in A = %q, %v, want the file of A", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("a read in A asked the operator: %+v", pending)
 	}
 }
@@ -44,7 +45,7 @@ func TestAnAgentWithAWriteGrantOnAnInstanceWaitsForTheOperatorBeforeWriting(t *t
 	if got := rig.fake.Get(t, "bravo", "projet-a/report.md"); got != "" {
 		t.Fatalf("the write reached the remote while the operator was asked: %q", got)
 	}
-	if !settleApproval(rig.approvals, pending.ID, approvalAnswer{scope: scopeDeny}) {
+	if !rig.approvals.Settle(pending.ID, approvaldesk.Answer{Scope: approvaldesk.Refused}) {
 		t.Fatal("the question vanished before the operator answered")
 	}
 	if err := <-done; err == nil {

@@ -1,7 +1,6 @@
 package host
 
 import (
-	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -18,7 +17,7 @@ func TestAStuckUnderLockStopWarnsOncePerSession(t *testing.T) {
 		st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 		names := []string{"warn-a", "warn-b", "warn-c"}
 		var warnings lockedBuffer
-		h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&warnings))
+		h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&warnings))
 		h.runtime = isolatedRuntimeDir(t)
 		h.teardownGrace = reconcileGrace
 		release := make(chan struct{})

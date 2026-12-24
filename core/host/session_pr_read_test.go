@@ -4,18 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -130,9 +129,9 @@ func TestPRInboxShowsEverySessionToTheOwner(t *testing.T) {
 
 func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
 	st := twoPersonState(t)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvals := testApprovals(t, named("alpha", "beta"))
 	for _, session := range []string{"alpha", "beta"} {
-		approvals.m[session] = &pendingApproval{id: session, session: session, req: approval.Request{Tool: "shell"}, asked: time.Now(), deadline: time.Now().Add(time.Hour)}
+		askAndWait(t, approvals, session, approval.Request{Tool: "shell"})
 	}
 	list := approveListRun(st, approvals, &sessionTable{}, newAccessRig(t, st).access, cli.NewRegistry(clitext.NewMessages()).Index())
 
@@ -157,7 +156,7 @@ func listedApprovalSessions(ctx context.Context, t *testing.T, list func(context
 	if err != nil {
 		t.Fatalf("approve list render: %v", err)
 	}
-	var pending []PendingApproval
+	var pending []approvaldesk.Waiting
 	if err := json.Unmarshal([]byte(raw), &pending); err != nil {
 		t.Fatalf("approve list %q does not decode: %v", raw, err)
 	}

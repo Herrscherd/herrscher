@@ -3,22 +3,145 @@ package host
 import (
 	"context"
 	"io"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func newApprovalTableWithNoMountedLeaf(warn io.Writer) *approvalTable {
-	return newApprovalTableIn(testLanguage(), warn)
+func testApprovals(t *testing.T, change ...func(*approvaldesk.Needs)) *approvaldesk.Desk {
+	t.Helper()
+	messages := clitext.NewMessages()
+	store, err := state.LoadState(filepath.Join(t.TempDir(), "approvals.json"))
+	if err != nil {
+		t.Fatalf("LoadState: %v", err)
+	}
+	needs := approvalNeeds(messages, testLanguage(), io.Discard, store, newSessionTable(messages, nil, nil), cli.NewRegistry(messages).Index())
+	for _, apply := range change {
+		apply(&needs)
+	}
+	return approvaldesk.New(needs)
 }
 
-func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, sup *supervisor.Supervisor, extra []ContributedFamily, approvals *approvalTable, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
-	built, err := buildRegistry(ctx, Deps{}, options, hostState, sup, "", extra, approvals.reg, approvals, sessions)
-	return approvals.reg, built, err
+func servedTo(sessions *sessionTable) func(*approvaldesk.Needs) {
+	return func(needs *approvaldesk.Needs) { needs.Sessions = approvalSessions{sessions: sessions} }
 }
 
-func newApprovalTableIn(lang languageSource, warn io.Writer) *approvalTable {
-	return newApprovalTable(clitext.NewMessages(), lang, warn, newRegistry(clitext.NewMessages()))
+func reportedTo(lang languageSource, warn io.Writer) func(*approvaldesk.Needs) {
+	return func(needs *approvaldesk.Needs) {
+		needs.Report = approvalTroubleReporter(clitext.NewMessages(), lang, warn)
+	}
+}
+
+type riskJudge func(context.Context, approval.Request) (approval.Risk, error)
+
+func ratedBy(judge riskJudge) func(*approvaldesk.Needs) {
+	return func(needs *approvaldesk.Needs) { needs.Judge = judge }
+}
+
+func ruledIn(rules approvaldesk.Rules) func(*approvaldesk.Needs) {
+	return func(needs *approvaldesk.Needs) { needs.Rules = rules }
+}
+
+func named(ids ...string) func(*approvaldesk.Needs) {
+	return func(needs *approvaldesk.Needs) {
+		needs.NewID = func() string {
+			next := ids[0]
+			ids = ids[1:]
+			return next
+		}
+	}
+}
+
+func remindedAfter(delay time.Duration) func(*approvaldesk.Needs) {
+	return func(needs *approvaldesk.Needs) {
+		needs.ReminderAfter = func() time.Duration { return delay }
+	}
+}
+
+func buildTestRegistry(ctx context.Context, options Options, hostState *state.State, sup *supervisor.Supervisor, extra []ContributedFamily, approvals *approvaldesk.Desk, sessions *sessionTable) (*cli.Registry, hostDeps, error) {
+	reg := newRegistry(clitext.NewMessages())
+	built, err := buildRegistry(ctx, Deps{}, options, hostState, sup, "", extra, reg, approvals, sessions)
+	return reg, built, err
+}
+
+func askDesk(ctx context.Context, approvals *approvaldesk.Desk, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait, bound time.Duration) (approval.Decision, string) {
+	decision, denial := approvals.Decide(ctx, approvaldesk.Question{Session: session, Request: req, Policy: pol, Mode: mode, Wait: wait, Bound: bound})
+	return decision, approvalDenialText(clitext.NewMessages(), testLanguage(), denial, describeRequest(req))
+}
+
+type settledRequest struct {
+	decision approval.Decision
+	denial   approvaldesk.Denial
+}
+
+type waitingRequest struct {
+	id        string
+	approvals *approvaldesk.Desk
+	settled   <-chan settledRequest
+}
+
+func askAndWait(t *testing.T, approvals *approvaldesk.Desk, session string, req approval.Request) waitingRequest {
+	t.Helper()
+	ctx, stop := context.WithCancel(context.Background())
+	settled := make(chan settledRequest, 1)
+	left := make(chan struct{})
+	t.Cleanup(func() {
+		stop()
+		<-left
+	})
+	before := waitingIDs(approvals)
+	go func() {
+		defer close(left)
+		decision, denial := approvals.Decide(ctx, approvaldesk.Question{Session: session, Request: req, Policy: askPolicy(), Mode: approval.ModeAsk, Wait: time.Hour})
+		settled <- settledRequest{decision: decision, denial: denial}
+	}()
+	asked := waitingRequest{approvals: approvals, settled: settled}
+	awaitSignal(t, pollEvery(t, time.Millisecond), "the request waits for an answer", func() bool {
+		for _, id := range waitingIDs(approvals) {
+			if !slices.Contains(before, id) {
+				asked.id = id
+				return true
+			}
+		}
+		return false
+	})
+	return asked
+}
+
+func askAndSettle(t *testing.T, approvals *approvaldesk.Desk, req approval.Request, scope approvaldesk.Scope) {
+	t.Helper()
+	asked := askAndWait(t, approvals, "s1", req)
+	if !approvals.Settle(asked.id, approvaldesk.Answer{Scope: scope}) {
+		t.Fatal("the answer was not taken")
+	}
+	<-asked.settled
+}
+
+func allowAlways(t *testing.T, approvals *approvaldesk.Desk, req approval.Request) {
+	t.Helper()
+	askAndSettle(t, approvals, req, approvaldesk.Always)
+}
+
+func waitingIDs(approvals *approvaldesk.Desk) []string {
+	waiting := approvals.Waiting()
+	ids := make([]string, 0, len(waiting))
+	for idx := range waiting {
+		ids = append(ids, waiting[idx].ID)
+	}
+	return ids
+}
+
+func assertSettlement(t *testing.T, asked waitingRequest, answered bool) {
+	t.Helper()
+	if _, waits := asked.approvals.Find(asked.id); waits == answered {
+		t.Fatalf("the request still waits: %v, want settled: %v", waits, answered)
+	}
 }

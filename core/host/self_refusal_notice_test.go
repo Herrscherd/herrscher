@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
 const (
@@ -25,7 +26,7 @@ type refusedOutcome struct {
 
 type refusedNoticeCase struct {
 	name  string
-	cause func(*testing.T, *approvalTable, *sessionTable) denial
+	cause func(*testing.T, *approvaldesk.Desk, *sessionTable) denial
 	want  string
 }
 
@@ -33,7 +34,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 	return []refusedNoticeCase{
 		{
 			name: "timeout",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
+			cause: func(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable) denial {
 				t.Helper()
 				return refusalCause(t, approvals, sessions, askPolicy(), approval.ModeAsk, 20*time.Millisecond)
 			},
@@ -41,7 +42,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 		},
 		{
 			name: "policy",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
+			cause: func(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable) denial {
 				t.Helper()
 				return refusalCause(t, approvals, sessions, approval.Policy{{Decision: approval.Deny, Tool: "*", Pattern: ""}}, approval.ModeAsk, time.Minute)
 			},
@@ -49,7 +50,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 		},
 		{
 			name: "plan",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
+			cause: func(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable) denial {
 				t.Helper()
 				return refusalCause(t, approvals, sessions, askPolicy(), approval.ModePlan, time.Minute)
 			},
@@ -57,7 +58,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 		},
 		{
 			name: "fleet",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
+			cause: func(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable) denial {
 				t.Helper()
 				for i := range maxPendingApprovals {
 					id := strconv.Itoa(i)
@@ -69,7 +70,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 		},
 		{
 			name: "operator without a reason",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
+			cause: func(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable) denial {
 				t.Helper()
 				return settleByOperator(t, approvals, sessions, "")
 			},
@@ -77,7 +78,7 @@ func refusedNoticeCases() []refusedNoticeCase {
 		},
 		{
 			name: "operator with a reason",
-			cause: func(t *testing.T, approvals *approvalTable, sessions *sessionTable) denial {
+			cause: func(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable) denial {
 				t.Helper()
 				return settleByOperator(t, approvals, sessions, "utilise make clean")
 			},
@@ -133,7 +134,7 @@ func assertRefusedNotice(t *testing.T, notice contracts.Notice, want string) {
 	}
 }
 
-func refusalCause(t *testing.T, approvals *approvalTable, sessions *sessionTable, pol approval.Policy, mode approval.Mode, wait time.Duration) denial {
+func refusalCause(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable, pol approval.Policy, mode approval.Mode, wait time.Duration) denial {
 	t.Helper()
 	decision, cause := decideApproval(context.Background(), approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "session send alpha " + refusedSecret}, pol, mode, wait, 0)
 	if decision != approval.Deny {
@@ -142,7 +143,7 @@ func refusalCause(t *testing.T, approvals *approvalTable, sessions *sessionTable
 	return cause
 }
 
-func settleByOperator(t *testing.T, approvals *approvalTable, sessions *sessionTable, reason string) denial {
+func settleByOperator(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable, reason string) denial {
 	t.Helper()
 	out := make(chan refusedOutcome, 1)
 	go func() {
@@ -154,7 +155,7 @@ func settleByOperator(t *testing.T, approvals *approvalTable, sessions *sessionT
 	if reason != "" {
 		value += ":" + reason
 	}
-	if handled, err := answerApprovalPick(approvals, "s1", value); err != nil || !handled {
+	if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "s1", value); err != nil || !handled {
 		t.Fatal("the operator's pick was not taken")
 	}
 	select {

@@ -245,12 +245,9 @@ func (d *Desk) deliver(id string, answer Answer) bool {
 	if asked == nil || !d.needs.Now().Before(asked.Deadline) {
 		return false
 	}
-	select {
-	case asked.answer <- answer:
-		return true
-	default:
-		return false
-	}
+	delete(d.waiting, id)
+	asked.answer <- answer
+	return true
 }
 
 // Find returns the waiting request that id names.

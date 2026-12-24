@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -79,11 +80,11 @@ func awaitBridgeAnswer(t *testing.T, answers <-chan contracts.ApprovalAnswer) co
 	return contracts.ApprovalAnswer{}
 }
 
-func awaitPendingLive(t *testing.T, tab *approvalTable, want int) []PendingApproval {
+func awaitPendingLive(t *testing.T, tab *approvaldesk.Desk, want int) []approvaldesk.Waiting {
 	t.Helper()
-	var pending []PendingApproval
+	var pending []approvaldesk.Waiting
 	awaitSignal(t, pollEvery(t, time.Millisecond), fmt.Sprintf("%d approvals are pending", want), func() bool {
-		pending = pendingApprovals(tab, nil)
+		pending = tab.Waiting()
 		return len(pending) == want
 	})
 	return pending
@@ -125,7 +126,7 @@ func TestDaemonRefusesARequestItCannotDecodeWithItsOwnID(t *testing.T) {
 	if answer.ID != "req-10" || answer.Allowed() || answer.Reason == "" {
 		t.Fatalf("answer %+v, want req-10 refused with a reason", answer)
 	}
-	if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
+	if pending := approvalTab.Waiting(); len(pending) != 0 {
 		t.Fatalf("pending %+v, want nothing asked of the operator", pending)
 	}
 }
@@ -145,7 +146,7 @@ func TestDaemonRefusesAnUnreadableRequestWithoutEchoingItsNumbers(t *testing.T) 
 		t.Fatalf("answer %+v, want req-12 refused with a reason", answer)
 	}
 	echotest.RequireNoSecretFragment(t, answer.Reason, secret)
-	if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
+	if pending := approvalTab.Waiting(); len(pending) != 0 {
 		t.Fatalf("pending %+v, want nothing asked of the operator", pending)
 	}
 }
@@ -175,7 +176,7 @@ func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
 			if answer.Protocol != protocol.Version {
 				t.Fatalf("answer protocol %d, want %d: the daemon writes its version on every answer to the bridge", answer.Protocol, protocol.Version)
 			}
-			if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
+			if pending := approvalTab.Waiting(); len(pending) != 0 {
 				t.Fatalf("pending %+v, want nothing asked of the operator", pending)
 			}
 		})

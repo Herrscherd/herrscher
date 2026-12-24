@@ -56,7 +56,7 @@ func TestUnderAllowAPluginWriteRunsWithoutAQuestion(t *testing.T) {
 	if out, err := rig.dispatch(t, "chat", "channel", "post", "--text", "hi"); err != nil || out != "posted" {
 		t.Fatalf("post = %q, %v", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 || verbs.posts.Load() != 1 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 || verbs.posts.Load() != 1 {
 		t.Fatalf("pending %+v, posts %d, want the post run at once", pending, verbs.posts.Load())
 	}
 }
@@ -74,7 +74,7 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 		}
 		done := rig.dispatchAsync(t, []string{"chat", "channel", "post", "--text", "hi"})
 		pending := onlyPending(t, rig.approvals)
-		if pending.Tool != approval.VerbTool || pending.Subject != "chat channel post --text hi" {
+		if pending.Request.Tool != approval.VerbTool || pending.Request.Subject != "chat channel post --text hi" {
 			t.Fatalf("steward %v: pending = %+v, want the post asked", steward, pending)
 		}
 		answerApproval(rig.approvals, pending.ID, approval.Deny)
@@ -146,7 +146,7 @@ func TestAMountedPluginWriteIsPutToTheOperatorUnderAskAndRunsUnderAllow(t *testi
 		rig, verbs := newMountedPluginWritesRig(t, config.PluginWritesAsk)
 		done := rig.dispatchAsync(t, []string{"chat", "channel", "post"})
 		pending := onlyPending(t, rig.approvals)
-		if pending.Tool != approval.VerbTool || pending.Subject != "chat channel post" {
+		if pending.Request.Tool != approval.VerbTool || pending.Request.Subject != "chat channel post" {
 			t.Fatalf("pending = %+v, want the mounted plugin write asked to the operator", pending)
 		}
 		answerApproval(rig.approvals, pending.ID, approval.Deny)
@@ -162,7 +162,7 @@ func TestAMountedPluginWriteIsPutToTheOperatorUnderAskAndRunsUnderAllow(t *testi
 		if out, err := rig.dispatch(t, "chat", "channel", "post"); err != nil || out != "posted" {
 			t.Fatalf("post = %q, %v, want it run at once", out, err)
 		}
-		if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 || verbs.posts.Load() != 1 {
+		if pending := rig.approvals.Waiting(); len(pending) != 0 || verbs.posts.Load() != 1 {
 			t.Fatalf("pending %+v, posts %d, want the mounted write run without a question", pending, verbs.posts.Load())
 		}
 	})
@@ -176,7 +176,7 @@ func TestUnderAskARuleLetsThePluginWriteThrough(t *testing.T) {
 	if out, err := rig.dispatch(t, "chat", "channel", "post", "--text", "hi"); err != nil || out != "posted" {
 		t.Fatalf("post under a rule = %q, %v", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 || verbs.posts.Load() != 1 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 || verbs.posts.Load() != 1 {
 		t.Fatalf("pending %+v, posts %d, want the rule to let it through unasked", pending, verbs.posts.Load())
 	}
 }
@@ -210,7 +210,7 @@ func assertAdminPluginVerbRefused(t *testing.T, policy config.PluginWrites, stew
 	if err := <-rig.dispatchAsync(t, []string{"chat", "channel", "wipe"}); err == nil {
 		t.Fatal("a session ran a plugin verb declared admin")
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("pending %+v, want no question put to the operator for an admin plugin verb", pending)
 	}
 	if verbs.posts.Load() != 0 {

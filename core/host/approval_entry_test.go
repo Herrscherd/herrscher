@@ -86,7 +86,7 @@ func TestTheSessionEntryPointRefusesAnUnansweredBridgeQuestionAtItsDeskBound(t *
 		case <-time.After(bridgeDeskBound() + time.Second):
 			t.Fatal("the session never answered the bridge within the desk bound")
 		}
-		if desk.sessions.remembers("s1", approval.Request{Tool: "Bash", Subject: "git push"}) {
+		if (approvalSessions{sessions: desk.sessions}).Agreed("s1", approval.Request{Tool: "Bash", Subject: "git push"}) {
 			t.Fatal("an unanswered bridge question recorded a rule")
 		}
 	})

@@ -25,7 +25,11 @@ func hookDeskBound() time.Duration {
 }
 
 func newApprovals(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, sessions *sessionTable, tree approval.Tree) *approvaldesk.Desk {
-	return approvaldesk.New(approvaldesk.Needs{
+	return approvaldesk.New(approvalNeeds(messages, lang, warn, store, sessions, tree))
+}
+
+func approvalNeeds(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, sessions *sessionTable, tree approval.Tree) approvaldesk.Needs {
+	return approvaldesk.Needs{
 		Sessions:      approvalSessions{sessions: sessions},
 		Rules:         ruleBookOf(store),
 		Ledger:        store,
@@ -36,7 +40,7 @@ func newApprovals(messages *clitext.Messages, lang languageSource, warn io.Write
 		Report:        approvalTroubleReporter(messages, lang, warn),
 		Now:           time.Now,
 		NewID:         rand.Text,
-	})
+	}
 }
 
 type approvalDesk struct {

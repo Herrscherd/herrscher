@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -95,7 +94,7 @@ func TestASecondConnectorGetsItsVerbsAndToolsWithNoHostChange(t *testing.T) {
 	if err != nil || out != `"write the port"` {
 		t.Fatalf("notes get = %q, %v, want the note as its JSON data", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("a read asked the operator: %+v", pending)
 	}
 }
@@ -104,7 +103,7 @@ func TestASecondConnectorsWriteIsAskedUnderItsCanonicalSubjectAndJournaled(t *te
 	rig, store := newNotesRig(t, connectors.AccessWrite)
 	done := rig.dispatchAsync(t, []string{"notes", "put", "--key", "ideas/tomorrow", "--book", "mine", "--text", "ship it"})
 	pending := onlyPending(t, rig.approvals)
-	if pending.Tool != approval.VerbTool || pending.Subject != `notes put mine ideas/tomorrow --text "ship it"` {
+	if pending.Request.Tool != approval.VerbTool || pending.Request.Subject != `notes put mine ideas/tomorrow --text "ship it"` {
 		t.Fatalf("pending = %+v, want the write asked under its canonical subject", pending)
 	}
 	answerApproval(rig.approvals, pending.ID, approval.Allow)
@@ -162,7 +161,7 @@ func TestAnAdminVerbIsRefusedToASessionWithoutAQuestionAndChangesNothing(t *test
 	if _, err := rig.dispatch(t, "notes", "purge", "--key", "ideas/today", "--book", "mine"); err == nil || !strings.Contains(err.Error(), "only the operator") {
 		t.Fatalf("an admin verb from a session: err = %v, want the operator-only refusal", err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("the operator was asked about an admin verb the session may not run: %+v", pending)
 	}
 	store.mu.Lock()
@@ -217,7 +216,7 @@ func TestRoleShowOnTheLocalPathClassesHostedReadAndWriteVerbs(t *testing.T) {
 	st := state.NewState(statePath)
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: statePath, DefaultCmd: "banyan", Connectors: []*contracts.Connector{notes}}
-	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}

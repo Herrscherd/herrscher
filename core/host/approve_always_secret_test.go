@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
 func envSecretRequest(t *testing.T) approval.Request {
@@ -21,11 +22,11 @@ func envSecretRequest(t *testing.T) approval.Request {
 func TestAlwaysOnASecretAllowsOnceWithoutWritingARule(t *testing.T) {
 	var warn bytes.Buffer
 	rules := &recordingRules{}
-	approvals := newApprovalTableWithNoMountedLeaf(&warn).withRules(rules)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
 	out := askInBackground(approvals, sessions, "s1", envSecretRequest(t), askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
-	if handled, err := answerApprovalPick(approvals, "s1", approvalPickPrefix+pending.ID+":allow-always"); err != nil || !handled {
+	if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "s1", approvalPickPrefix+pending.ID+":allow-always"); err != nil || !handled {
 		t.Fatal("the operator's pick was not taken")
 	}
 	if got := awaitAsk(t, out); got.decision != approval.Allow {
@@ -45,10 +46,10 @@ func TestAlwaysOnASecretAllowsOnceWithoutWritingARule(t *testing.T) {
 func TestAlwaysOnACloneURLWithCredentialsWritesNoRule(t *testing.T) {
 	var warn bytes.Buffer
 	rules := &recordingRules{}
-	approvals := newApprovalTableWithNoMountedLeaf(&warn).withRules(rules)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
 	req := secretVerbRequest(t, "session", "create", "--name", "s2", "--clone", "https://u:hunter2@example.com/o/r.git")
-	approvals.remember(sessions, &pendingApproval{id: "p1", session: "s1", req: req}, scopeAlways)
+	allowAlways(t, approvals, req)
 	if len(rules.rules) != 0 {
 		t.Fatalf("rules written %q, want none", rules.rules)
 	}
@@ -62,14 +63,14 @@ func TestAlwaysOnACloneURLWithCredentialsWritesNoRule(t *testing.T) {
 
 func TestAlwaysOnAPlainSubjectWritesItsRule(t *testing.T) {
 	rules := &recordingRules{}
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard).withRules(rules)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), io.Discard), ruledIn(rules))
 	req := approval.Request{Tool: "Bash", Subject: "git push"}
 	rule, ok := approval.RuleFor(req.Tool, req.Subject)
 	if !ok {
 		t.Fatal("the subject must have an exact rule")
 	}
-	approvals.remember(sessions, &pendingApproval{id: "p1", session: "s1", req: req}, scopeAlways)
+	allowAlways(t, approvals, req)
 	if want := []string{rule.String()}; !slices.Equal(rules.rules, want) {
 		t.Fatalf("rules written %q, want %q", rules.rules, want)
 	}
@@ -78,20 +79,19 @@ func TestAlwaysOnAPlainSubjectWritesItsRule(t *testing.T) {
 func TestNoWarningOnASecretRequestCarriesTheSecret(t *testing.T) {
 	tests := []struct {
 		name  string
-		scope approvalScope
-		rules approvalRules
+		scope approvaldesk.Scope
 		want  string
 	}{
-		{name: "a session scope without a driver", scope: scopeSession, want: `session "s1" is not running`},
-		{name: "an always scope without a rule store", scope: scopeAlways, want: "shown masked"},
-		{name: "an always scope with a rule store it never reaches", scope: scopeAlways, rules: &recordingRules{}, want: "shown masked"},
+		{name: "a session scope without a driver", scope: approvaldesk.ForSession, want: `session "s1" is not running`},
+		{name: "an always scope", scope: approvaldesk.Always, want: "shown masked"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var warn bytes.Buffer
-			approvals := newApprovalTableWithNoMountedLeaf(&warn).withRules(tt.rules)
+			rules := &recordingRules{}
 			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-			approvals.remember(sessions, &pendingApproval{id: "p1", session: "s1", req: envSecretRequest(t)}, tt.scope)
+			approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
+			askAndSettle(t, approvals, envSecretRequest(t), tt.scope)
 			got := warn.String()
 			if strings.Contains(got, "hunter2") {
 				t.Fatalf("warning %q carries the secret", got)
@@ -99,8 +99,8 @@ func TestNoWarningOnASecretRequestCarriesTheSecret(t *testing.T) {
 			if !strings.Contains(got, tt.want) {
 				t.Fatalf("warning %q, want it to contain %q", got, tt.want)
 			}
-			if recorded, ok := tt.rules.(*recordingRules); ok && len(recorded.rules) != 0 {
-				t.Fatalf("rules written %q, want none", recorded.rules)
+			if len(rules.rules) != 0 {
+				t.Fatalf("rules written %q, want none", rules.rules)
 			}
 		})
 	}
@@ -108,12 +108,12 @@ func TestNoWarningOnASecretRequestCarriesTheSecret(t *testing.T) {
 
 func TestTheAlwaysChoiceIsNotOfferedForAHiddenSubject(t *testing.T) {
 	values := choiceValues(approvalChoices("p1", envSecretRequest(t)))
-	if slices.Contains(values, approvalPickPrefix+"p1:"+scopeAlways.String()) {
+	if slices.Contains(values, approvalPickPrefix+"p1:"+scopeWord(approvaldesk.Always)) {
 		t.Fatalf("choices %q offer allow-always for a masked subject", values)
 	}
-	for _, want := range []approvalScope{scopeOnce, scopeSession, scopeDeny} {
-		if !slices.Contains(values, approvalPickPrefix+"p1:"+want.String()) {
-			t.Fatalf("choices %q lack %q", values, want.String())
+	for _, want := range []approvaldesk.Scope{approvaldesk.Once, approvaldesk.ForSession, approvaldesk.Refused} {
+		if !slices.Contains(values, approvalPickPrefix+"p1:"+scopeWord(want)) {
+			t.Fatalf("choices %q lack %q", values, scopeWord(want))
 		}
 	}
 	for _, choice := range approvalChoices("p1", envSecretRequest(t)) {
@@ -126,7 +126,7 @@ func TestTheAlwaysChoiceIsNotOfferedForAHiddenSubject(t *testing.T) {
 func TestTheAlwaysChoiceIsOfferedForAPlainSubject(t *testing.T) {
 	req := approval.Request{Tool: "Bash", Subject: "go test ./..."}
 	values := choiceValues(approvalChoices("p1", req))
-	if !slices.Contains(values, approvalPickPrefix+"p1:"+scopeAlways.String()) {
+	if !slices.Contains(values, approvalPickPrefix+"p1:"+scopeWord(approvaldesk.Always)) {
 		t.Fatalf("choices %q do not offer allow-always for a plain subject", values)
 	}
 }
@@ -134,10 +134,10 @@ func TestTheAlwaysChoiceIsOfferedForAPlainSubject(t *testing.T) {
 func TestAlwaysOnAMaskedCommandAllowsOnceAndWarns(t *testing.T) {
 	var warn bytes.Buffer
 	rules := &recordingRules{}
-	approvals := newApprovalTableWithNoMountedLeaf(&warn).withRules(rules)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
 	req := approval.Request{Tool: "Bash", Subject: "curl -H 'Authorization: Bearer hunter2' https://x.example"}
-	approvals.remember(sessions, &pendingApproval{id: "p1", session: "s1", req: req}, scopeAlways)
+	allowAlways(t, approvals, req)
 	if len(rules.rules) != 0 {
 		t.Fatalf("rules written %q, want none", rules.rules)
 	}

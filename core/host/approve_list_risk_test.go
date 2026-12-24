@@ -3,10 +3,8 @@
 package host
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
 type listedApprovalRow struct {
@@ -34,19 +33,27 @@ func listedApprovalRows(t *testing.T, listed string) []listedApprovalRow {
 	return rows
 }
 
-func listPendingApprovalsJSON(t *testing.T, approvals *approvalTable, sessions *sessionTable) string {
+func pendingRows(approvals *approvaldesk.Desk, sessions *sessionTable) []PendingApproval {
+	waiting := approvals.Waiting()
+	rows := make([]PendingApproval, 0, len(waiting))
+	for idx := range waiting {
+		rows = append(rows, pendingApprovalOf(sessions, waiting[idx], time.Now()))
+	}
+	return rows
+}
+
+func listPendingApprovalsJSON(t *testing.T, approvals *approvaldesk.Desk, sessions *sessionTable) string {
 	t.Helper()
-	listed, err := renderApprovalListing(i18n.English, pendingApprovals(approvals, sessions), true)
+	listed, err := renderApprovalListing(i18n.English, pendingRows(approvals, sessions), true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return listed
 }
 
-func pendingDeadline(approvals *approvalTable, id string) time.Time {
-	approvals.mu.Lock()
-	defer approvals.mu.Unlock()
-	return approvals.m[id].deadline.UTC().Truncate(time.Second)
+func pendingDeadline(approvals *approvaldesk.Desk, id string) time.Time {
+	waiting, _ := approvals.Find(id)
+	return waiting.Deadline.UTC().Truncate(time.Second)
 }
 
 func gatewayText(events []contracts.Event, kind, approvalID string) (string, bool) {
@@ -72,8 +79,7 @@ func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testin
 	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	sessions.setVerdict("s1", req, approval.RiskHigh)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
+	approvals := testApprovals(t)
 	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
@@ -96,8 +102,7 @@ func TestApproveListJSONCarriesAnUnknownRiskAsNull(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
+	approvals := testApprovals(t)
 	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
@@ -124,8 +129,7 @@ func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 	sessions.register("s1", driver)
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	sessions.setVerdict("s1", req, approval.RiskMedium)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
+	approvals := testApprovals(t)
 	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
@@ -192,8 +196,7 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 
 func TestApproveListStatesTheDeadlineInUTCWhateverTheZone(t *testing.T) {
 	zone := time.FixedZone("UTC+2", 2*60*60)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.warn = &bytes.Buffer{}
+	approvals := testApprovals(t)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	pending := newTestPendingApproval("s1")
 	pending.deadline = time.Date(2026, 12, 21, 12, 0, 0, 0, zone)
@@ -203,7 +206,7 @@ func TestApproveListStatesTheDeadlineInUTCWhateverTheZone(t *testing.T) {
 	if listed := listPendingApprovalsJSON(t, approvals, sessions); !strings.Contains(listed, `"deadline":"2026-12-21T10:00:00Z"`) {
 		t.Fatalf("approve list --json = %s, want the deadline in UTC with the Z suffix", listed)
 	}
-	listed, err := renderApprovalListing(i18n.French, pendingApprovals(approvals, sessions), false)
+	listed, err := renderApprovalListing(i18n.French, pendingRows(approvals, sessions), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +218,7 @@ func TestApproveListStatesTheDeadlineInUTCWhateverTheZone(t *testing.T) {
 func TestApproveListTextNamesTheDeadlineAndRiskInFrench(t *testing.T) {
 	high := approval.RiskHigh
 	deadline := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
-	pending := []PendingApproval{
+	pending := []approvaldesk.Waiting{
 		{ID: "a1", Session: "s1", Tool: "Bash", Subject: "make test", Age: time.Minute, Deadline: deadline, Risk: &high},
 		{ID: "b2", Session: "s2", Tool: "Bash", Subject: "make lint", Age: time.Minute, Deadline: deadline},
 	}
@@ -246,6 +249,6 @@ func TestApproveListNamesEveryRiskLevelApartFromUnknown(t *testing.T) {
 	}
 }
 
-func renderApprovalListing(lang i18n.Language, pending []PendingApproval, asJSON bool) (string, error) {
+func renderApprovalListing(lang i18n.Language, pending []approvaldesk.Waiting, asJSON bool) (string, error) {
 	return cli.Render(clitext.NewMessages(), contracts.DataResult(approvalListing(pending)), nil, asJSON, lang)
 }

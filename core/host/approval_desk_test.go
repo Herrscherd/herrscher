@@ -15,13 +15,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func newTestDesk(t *testing.T) (*approvalDesk, *approvalTable, *cli.Registry) {
+func newTestDesk(t *testing.T) (*approvalDesk, *approvaldesk.Desk, *cli.Registry) {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
@@ -31,10 +32,10 @@ func newTestDesk(t *testing.T) (*approvalDesk, *approvalTable, *cli.Registry) {
 }
 
 func stubSeedDesk() *approvalDesk {
-	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
+	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 }
 
-func hubDesk(st *state.State, approvals *approvalTable, sessions *sessionTable) *approvalDesk {
+func hubDesk(st *state.State, approvals *approvaldesk.Desk, sessions *sessionTable) *approvalDesk {
 	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, sessions)
 }
 

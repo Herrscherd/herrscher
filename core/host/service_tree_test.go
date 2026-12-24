@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -106,17 +106,17 @@ func TestAFailedServiceUpdateDropsTheResumeOfTheRestartItAskedFor(t *testing.T) 
 	}
 }
 
-func approvedSessionHub(t *testing.T) (*hub, *state.State, *approvalTable) {
+func approvedSessionHub(t *testing.T) (*hub, *state.State, *approvaldesk.Desk) {
 	t.Helper()
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "other"}}, map[string]string{authz.SessionPrefix + "other": "steward"})
 	h := authzHubOver(t, st, productionRegistry(t))
 	h.selfRestarts = newSelfRestarts(st)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvals := testApprovals(t)
 	h.desk = hubDesk(st, approvals, newSessionTable(clitext.NewMessages(), nil, nil))
 	return h, st, approvals
 }
 
-func allowNextApproval(t *testing.T, approvals *approvalTable) {
+func allowNextApproval(t *testing.T, approvals *approvaldesk.Desk) {
 	t.Helper()
 	id := awaitPending(t, approvals, 1)[0].ID
 	if !answerApproval(approvals, id, approval.Allow) {
@@ -124,7 +124,7 @@ func allowNextApproval(t *testing.T, approvals *approvalTable) {
 	}
 }
 
-func authorizeAllowed(t *testing.T, h *hub, approvals *approvalTable, args []string) (admission, error) {
+func authorizeAllowed(t *testing.T, h *hub, approvals *approvaldesk.Desk, args []string) (admission, error) {
 	t.Helper()
 	type outcome struct {
 		admitted admission

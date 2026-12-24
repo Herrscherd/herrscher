@@ -4,7 +4,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"os"
 	"testing"
 
@@ -17,7 +16,7 @@ import (
 func TestSocketRefusesASessionAskingForAnotherSession(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvalTab := testApprovals(t)
 	menus := &menuRecorder{menus: make(chan []contracts.Choice, 4)}
 	sock := startApprovalSocket(ctx, t, newApprovalRegistry(t, approvalTab, menus))
 	ownToken := os.Getenv(control.ApprovalKeyVar)

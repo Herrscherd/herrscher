@@ -358,5 +358,5 @@ func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings, Connectors: connectors}
-	return buildTestRegistry(ctx, options, store, sup, extra, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
+	return buildTestRegistry(ctx, options, store, sup, extra, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 }

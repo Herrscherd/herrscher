@@ -68,7 +68,7 @@ func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.
 	t.Cleanup(cancel)
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
 	owner := clitext.NewMessages()
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(owner, nil, nil), config.PluginWritesAllow, append([]hubOption{withWarnings(warnings)}, opts...)...)
+	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(owner, nil, nil), config.PluginWritesAllow, append([]hubOption{withWarnings(warnings)}, opts...)...)
 	h.runtime = layout
 	h.teardownGrace = grace
 	t.Cleanup(func() {

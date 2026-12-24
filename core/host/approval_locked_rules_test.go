@@ -32,8 +32,8 @@ func lockConfiguredRules(t *testing.T, rules ...string) {
 
 func TestApproveRulesJSONExposesOriginAndDate(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule("allow Bash(ls*)", approval.OriginAgreement); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
@@ -62,8 +62,8 @@ func TestApproveRulesJSONExposesOriginAndDate(t *testing.T) {
 
 func TestLockedRuleCannotBeRemoved(t *testing.T) {
 	lockConfiguredRules(t, lockedRuleLine)
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, st := approveReg(t, approvalTab, sessionTab)
 	if err := st.AddApprovalRule(lockedRuleLine, approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
@@ -80,8 +80,8 @@ func TestLockedRuleCannotBeRemoved(t *testing.T) {
 
 func TestLockedRuleListedAsLockedAndEnforced(t *testing.T) {
 	lockConfiguredRules(t, lockedRuleLine)
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	reg, _ := approveReg(t, approvalTab, sessionTab)
 	out, err := dispatchText(context.Background(), reg, []string{"approve", "rules", "--json"})
 	if err != nil {

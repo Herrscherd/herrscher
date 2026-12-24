@@ -21,16 +21,21 @@ func (s *State) reviewerLive(name string) bool {
 	return live == nil || live(name)
 }
 
-// SettleAgentReview returns the review as it stands now, a running review whose reviewer is gone or killed becoming failed.
+// SettleAgentReview returns the review as it stands now that its reviewer may be gone.
 func (s *State) SettleAgentReview(review *forge.AgentReview) *forge.AgentReview {
 	if !review.Running() {
 		return review
 	}
 	reviewer, ok := s.FindSession(review.Session)
-	if ok && !reviewer.Archived && review.RunningBy(reviewer.Name, reviewer.Incarnation) && s.reviewerLive(review.Session) {
-		return review
+	if !ok {
+		return review.Settled(forge.Reviewer{})
 	}
-	return review.Failed()
+	return review.Settled(forge.Reviewer{
+		Session:     reviewer.Name,
+		Incarnation: reviewer.Incarnation,
+		Archived:    reviewer.Archived,
+		Live:        s.reviewerLive(reviewer.Name),
+	})
 }
 
 // SetAgentReview stores review as the agent review of the session name, replacing the last one.

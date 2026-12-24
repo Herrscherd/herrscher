@@ -62,3 +62,37 @@ func TestAnOutcomeLeavesTheReviewItComesFromUntouched(t *testing.T) {
 		t.Fatalf("review after its outcomes = %+v, want it still running", review)
 	}
 }
+
+func TestARunningReviewFailsOnceItsReviewerCanNoLongerAnswer(t *testing.T) {
+	present := forge.Reviewer{Session: "rev", Incarnation: "i1", Live: true}
+	cases := []struct {
+		name     string
+		reviewer forge.Reviewer
+		want     forge.AgentReviewState
+	}{
+		{name: "present", reviewer: present, want: forge.AgentReviewRunning},
+		{name: "gone", want: forge.AgentReviewFailed},
+		{name: "replaced", reviewer: forge.Reviewer{Session: "rev", Incarnation: "i2", Live: true}, want: forge.AgentReviewFailed},
+		{name: "archived", reviewer: forge.Reviewer{Session: "rev", Incarnation: "i1", Live: true, Archived: true}, want: forge.AgentReviewFailed},
+		{name: "killed", reviewer: forge.Reviewer{Session: "rev", Incarnation: "i1"}, want: forge.AgentReviewFailed},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			review := &forge.AgentReview{Session: "rev", Incarnation: "i1", State: forge.AgentReviewRunning}
+			if settled := review.Settled(tc.reviewer); settled.State != tc.want {
+				t.Fatalf("settled review = %s, want %s", settled.State, tc.want)
+			}
+			decided := &forge.AgentReview{Session: "rev", Incarnation: "i1", State: forge.AgentReviewApproved}
+			if settled := decided.Settled(tc.reviewer); settled.State != forge.AgentReviewApproved {
+				t.Fatalf("a verdict already given became %s", settled.State)
+			}
+		})
+	}
+}
+
+func TestAReviewIsStaleOnceThePullRequestMovedOn(t *testing.T) {
+	review := &forge.AgentReview{Commit: reviewedCommit}
+	if review.Stale(reviewedCommit) || !review.Stale(laterCommit) {
+		t.Fatal("a review is stale at every commit but its own")
+	}
+}

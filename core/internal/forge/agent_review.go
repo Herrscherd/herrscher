@@ -97,12 +97,32 @@ func (r *AgentReview) RunningBy(reviewer, incarnation string) bool {
 // HoldsBack reports whether the review keeps the pull request from its merge at that head: the
 // reviewer still reads this commit, or asked to change it.
 func (r *AgentReview) HoldsBack(head string) bool {
-	return r.RunningOn(head) || r != nil && r.State == AgentReviewChanges && r.Commit == head
+	return r.RunningOn(head) || (r != nil && r.State == AgentReviewChanges && r.Commit == head)
 }
 
 // Stale reports whether the pull request moved on since the reviewed commit.
 func (r *AgentReview) Stale(head string) bool {
 	return r.Commit != head
+}
+
+// Reviewer is what the session that holds a review has become.
+type Reviewer struct {
+	Session     string
+	Incarnation string
+	Archived    bool
+	Live        bool
+}
+
+// Settled returns the review as it stands now, a running one whose reviewer is gone, replaced,
+// archived or no longer live becoming failed.
+func (r *AgentReview) Settled(reviewer Reviewer) *AgentReview {
+	if !r.Running() {
+		return r
+	}
+	if r.RunningBy(reviewer.Session, reviewer.Incarnation) && !reviewer.Archived && reviewer.Live {
+		return r
+	}
+	return r.Failed()
 }
 
 // Failed returns the review as it stands once its reviewer can no longer give a verdict.

@@ -28,6 +28,15 @@ func createHostLibrarySkill(t *testing.T, libraryDir, name string) {
 	}
 }
 
+func readHidden(t *testing.T, read func() (map[string]bool, error)) map[string]bool {
+	t.Helper()
+	hidden, err := read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hidden
+}
+
 func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
 	libraryDir := skillLibraryRoot(statePath)
@@ -55,35 +64,23 @@ func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testi
 	child := SkillsHiddenReader(statePath, sessionDir, "child")
 	free := SkillsHiddenReader(statePath, sessionDir, "free")
 
-	hidden, err := lead()
-	if err != nil {
-		t.Fatal(err)
-	}
+	hidden := readHidden(t, lead)
 	if !hidden["pdf-fill"] || hidden["web"] {
 		t.Fatalf("agent session hidden = %v, want pdf-fill hidden and web shown", hidden)
 	}
-	hidden, err = child()
-	if err != nil {
-		t.Fatal(err)
-	}
+	hidden = readHidden(t, child)
 	if hidden["web"] {
 		t.Fatalf("child hidden = %v, want web shown through the parent set", hidden)
 	}
-	hidden, err = free()
-	if err != nil {
-		t.Fatal(err)
-	}
+	hidden = readHidden(t, free)
 	if !hidden["web"] || !hidden["pdf-fill"] {
 		t.Fatalf("session without agent hidden = %v, want both hidden with no default set", hidden)
 	}
 
-	if _, err = st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, false); err != nil {
+	if _, err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, false); err != nil {
 		t.Fatal(err)
 	}
-	hidden, err = lead()
-	if err != nil {
-		t.Fatal(err)
-	}
+	hidden = readHidden(t, lead)
 	if hidden["web"] {
 		t.Fatalf("after removal hidden = %v, want web back in the local copies: no set cites it", hidden)
 	}

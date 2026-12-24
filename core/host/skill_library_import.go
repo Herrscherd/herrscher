@@ -101,19 +101,26 @@ func (v skillLibraryVerbs) importListingText(lang i18n.Language, rows []importRo
 	return strings.Join(lines, "\n")
 }
 
-var skillImportStateKeys = map[string]clitext.Key{
-	skillImportAbsent:   clitext.HostSkillImportAbsent,
-	skillImportSame:     clitext.HostSkillImportSame,
-	skillImportOlder:    clitext.HostSkillImportOlder,
-	skillImportDiverged: clitext.HostSkillImportDiverged,
-	skillImportTaken:    clitext.HostSkillImportTaken,
+func skillImportStateKey(state string) clitext.Key {
+	switch state {
+	case skillImportAbsent:
+		return clitext.HostSkillImportAbsent
+	case skillImportSame:
+		return clitext.HostSkillImportSame
+	case skillImportOlder:
+		return clitext.HostSkillImportOlder
+	case skillImportDiverged:
+		return clitext.HostSkillImportDiverged
+	default:
+		return clitext.HostSkillImportTaken
+	}
 }
 
 func (v skillLibraryVerbs) importStateText(lang i18n.Language, row importRowView) string {
 	if row.State == skillImportUnreadable {
 		return v.textIn(lang, clitext.HostSkillImportUnreadable, clitext.Params{clitext.ParamReason: row.Reason})
 	}
-	return v.textIn(lang, skillImportStateKeys[row.State], nil)
+	return v.textIn(lang, skillImportStateKey(row.State), nil)
 }
 
 func (v skillLibraryVerbs) importRowOf(actor authz.Actor, candidate importCandidate) importRowView {

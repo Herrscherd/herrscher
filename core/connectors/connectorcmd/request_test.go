@@ -1,6 +1,6 @@
 //go:build !windows
 
-package host
+package connectorcmd
 
 import (
 	"errors"
@@ -9,7 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func linkSpecForRequestTest(family string) contracts.OperationSpec {
+func linkSpec(family string) contracts.OperationSpec {
 	return contracts.OperationSpec{
 		Name:   "link",
 		Effect: contracts.EffectAdmin,
@@ -23,10 +23,10 @@ func linkSpecForRequestTest(family string) contracts.OperationSpec {
 
 func TestAValueParamIsAFlagAndOnlyTheTargetTakesAWord(t *testing.T) {
 	const family = "alpha"
-	verbs := &connectorVerbs{}
-	spec := linkSpecForRequestTest(family)
+	commands := &Commands{}
+	spec := linkSpec(family)
 
-	request, err := verbs.request(spec, contracts.Input{
+	request, err := commands.request(spec, contracts.Input{
 		Rest: []string{"acct"},
 		Args: map[string]string{"meeting": "m1", "session": "s1"},
 	})
@@ -42,11 +42,11 @@ func TestAValueParamIsAFlagAndOnlyTheTargetTakesAWord(t *testing.T) {
 }
 
 func TestThePositionalLinkFormIsRefusedAsMixedForms(t *testing.T) {
-	verbs := &connectorVerbs{}
-	spec := linkSpecForRequestTest("alpha")
+	commands := &Commands{}
+	spec := linkSpec("alpha")
 
-	_, err := verbs.request(spec, contracts.Input{Rest: []string{"acct", "m1", "s1"}})
-	if !errors.Is(err, errConnectorMixedForms) {
-		t.Fatalf("link <account> <meeting> <session>: err = %v, want errConnectorMixedForms", err)
+	_, err := commands.request(spec, contracts.Input{Rest: []string{"acct", "m1", "s1"}})
+	if !errors.Is(err, errMixedForms) {
+		t.Fatalf("link <account> <meeting> <session>: err = %v, want errMixedForms", err)
 	}
 }

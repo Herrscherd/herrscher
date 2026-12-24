@@ -76,8 +76,8 @@ func sessionContext(session string) func() context.Context {
 	}
 }
 
-func addConnectionFamilyForTest(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, catalog connectionCatalog, relay *relayHub) error {
-	return mountConnectionFamily(reg, connectionFamily{messages: messages, lang: lang, store: store, catalog: catalog, relay: relay, secrets: consoleSecrets(), tokens: defaultConnectionTokens()})
+func addConnectionFamilyForTest(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, catalog connectionSources, relay *relayHub) error {
+	return mountConnectionFamily(reg, connectionFamily{messages: messages, lang: lang, store: store, directory: catalog.over(store), relay: relay, secrets: consoleSecrets(), tokens: storedTokens()})
 }
 
 func TestTheAgentBlockPromisesConnectionRequestAndNothingElseOfTheFamily(t *testing.T) {

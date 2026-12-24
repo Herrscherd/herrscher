@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -43,19 +44,9 @@ func tokenDefaultOf(store *state.State) func(ctx context.Context, person, vendor
 		if _, declared := declaration.Token(vendor); !declared {
 			return false
 		}
-		connID := chooseConnection(store, person, vendor, declaredConnections(store))
-		return connID != "" && holdsStoredToken(ctx, connID)
+		connID := connection.ChooseDeclared(store, person, vendor)
+		return connID != "" && storedTokens().Holds(ctx, connID)
 	}
-}
-
-func declaredConnections(store *state.State) map[string]bool {
-	live := make(map[string]bool)
-	for _, mark := range store.SnapshotConnectionMarks() {
-		if mark.Declared {
-			live[mark.ID] = true
-		}
-	}
-	return live
 }
 
 func (f *accountFallback) TokenConnection(ctx context.Context, person, vendor string) bool {

@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -84,7 +85,7 @@ func TestAOnceLeaseDeniedBeforeItsGrantIsNoLongerHeld(t *testing.T) {
 	store := shareTestStore(t, shareTestConnection)
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
-	once := state.AccessGrant{Connection: shareTestConnection, Person: "ana", Kind: state.AccessGrantOnce, Level: accessLevel, Expires: clock.Add(time.Hour)}
+	once := connection.Grant{Connection: shareTestConnection, Person: "ana", Kind: connection.GrantOnce, Level: accessLevel, Expires: clock.Add(time.Hour)}
 	if err := store.PutAccessGrant(once, clock); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestAOnceLeaseDeniedBeforeItsGrantIsNoLongerHeld(t *testing.T) {
 	if !held.stillHeld() {
 		t.Fatal("a fresh once lease is not held")
 	}
-	denial := state.AccessGrant{Connection: shareTestConnection, Person: "ana", Kind: state.AccessGrantDenied, Expires: clock.Add(time.Hour)}
+	denial := connection.Grant{Connection: shareTestConnection, Person: "ana", Kind: connection.GrantDenied, Expires: clock.Add(time.Hour)}
 	if err := store.PutAccessGrant(denial, clock); err != nil {
 		t.Fatal(err)
 	}

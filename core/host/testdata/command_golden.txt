@@ -1537,771 +1537,771 @@ dispatch	worktree list	ran=true	restarter=true	err=-
 usage	worktree list	ran=false	en=worktree list: unknown flag --golden-unknown-flag	fr=worktree list : option inconnue --golden-unknown-flag
 dispatch	worktree prune-merged	ran=false	restarter=false	err=cli.usageError
 usage	worktree prune-merged	ran=false	en=worktree prune-merged: unknown flag --golden-unknown-flag	fr=worktree prune-merged : option inconnue --golden-unknown-flag
-caller	account add	session	ran=false	err=host.localizedHostError
+caller	account add	session	ran=false	err=*cli.phrase
 caller	account add	operator	ran=true	err=-
-caller	account add	device	ran=false	err=host.localizedHostError
-caller	account default	session	ran=false	err=host.localizedHostError
+caller	account add	device	ran=false	err=*cli.phrase
+caller	account default	session	ran=false	err=*cli.phrase
 caller	account default	operator	ran=true	err=-
-caller	account default	device	ran=false	err=host.localizedHostError
-caller	account list	session	ran=false	err=host.localizedHostError
+caller	account default	device	ran=false	err=*cli.phrase
+caller	account list	session	ran=false	err=*cli.phrase
 caller	account list	operator	ran=true	err=-
-caller	account list	device	ran=false	err=host.localizedHostError
-caller	account remove	session	ran=false	err=host.localizedHostError
+caller	account list	device	ran=false	err=*cli.phrase
+caller	account remove	session	ran=false	err=*cli.phrase
 caller	account remove	operator	ran=true	err=-
-caller	account remove	device	ran=false	err=host.localizedHostError
-caller	agent create	session	ran=false	err=host.localizedHostError
+caller	account remove	device	ran=false	err=*cli.phrase
+caller	agent create	session	ran=false	err=*cli.phrase
 caller	agent create	operator	ran=false	err=cli.renderedError
-caller	agent create	device	ran=false	err=host.localizedHostError
-caller	agent delete	session	ran=false	err=host.localizedHostError
+caller	agent create	device	ran=false	err=*cli.phrase
+caller	agent delete	session	ran=false	err=*cli.phrase
 caller	agent delete	operator	ran=false	err=cli.renderedError
-caller	agent delete	device	ran=false	err=host.localizedHostError
+caller	agent delete	device	ran=false	err=*cli.phrase
 caller	agent list	session	ran=true	err=-
 caller	agent list	operator	ran=true	err=-
-caller	agent list	device	ran=false	err=host.localizedHostError
-caller	agent rename	session	ran=false	err=host.localizedHostError
+caller	agent list	device	ran=false	err=*cli.phrase
+caller	agent rename	session	ran=false	err=*cli.phrase
 caller	agent rename	operator	ran=false	err=cli.renderedError
-caller	agent rename	device	ran=false	err=host.localizedHostError
-caller	agent set-account	session	ran=false	err=host.localizedHostError
+caller	agent rename	device	ran=false	err=*cli.phrase
+caller	agent set-account	session	ran=false	err=*cli.phrase
 caller	agent set-account	operator	ran=false	err=cli.renderedError
-caller	agent set-account	device	ran=false	err=host.localizedHostError
-caller	agent set-avatar	session	ran=false	err=host.localizedHostError
+caller	agent set-account	device	ran=false	err=*cli.phrase
+caller	agent set-avatar	session	ran=false	err=*cli.phrase
 caller	agent set-avatar	operator	ran=false	err=cli.renderedError
-caller	agent set-avatar	device	ran=false	err=host.localizedHostError
-caller	agent set-budget	session	ran=false	err=host.localizedHostError
+caller	agent set-avatar	device	ran=false	err=*cli.phrase
+caller	agent set-budget	session	ran=false	err=*cli.phrase
 caller	agent set-budget	operator	ran=false	err=cli.renderedError
-caller	agent set-budget	device	ran=false	err=host.localizedHostError
-caller	agent set-color	session	ran=false	err=host.localizedHostError
+caller	agent set-budget	device	ran=false	err=*cli.phrase
+caller	agent set-color	session	ran=false	err=*cli.phrase
 caller	agent set-color	operator	ran=false	err=cli.renderedError
-caller	agent set-color	device	ran=false	err=host.localizedHostError
-caller	agent set-default	session	ran=false	err=host.localizedHostError
+caller	agent set-color	device	ran=false	err=*cli.phrase
+caller	agent set-default	session	ran=false	err=*cli.phrase
 caller	agent set-default	operator	ran=true	err=-
-caller	agent set-default	device	ran=false	err=host.localizedHostError
-caller	agent set-description	session	ran=false	err=host.localizedHostError
+caller	agent set-default	device	ran=false	err=*cli.phrase
+caller	agent set-description	session	ran=false	err=*cli.phrase
 caller	agent set-description	operator	ran=false	err=cli.renderedError
-caller	agent set-description	device	ran=false	err=host.localizedHostError
-caller	agent set-fallback	session	ran=false	err=host.localizedHostError
+caller	agent set-description	device	ran=false	err=*cli.phrase
+caller	agent set-fallback	session	ran=false	err=*cli.phrase
 caller	agent set-fallback	operator	ran=false	err=cli.renderedError
-caller	agent set-fallback	device	ran=false	err=host.localizedHostError
-caller	agent set-host	session	ran=false	err=host.localizedHostError
+caller	agent set-fallback	device	ran=false	err=*cli.phrase
+caller	agent set-host	session	ran=false	err=*cli.phrase
 caller	agent set-host	operator	ran=false	err=cli.renderedError
-caller	agent set-host	device	ran=false	err=host.localizedHostError
-caller	agent set-language	session	ran=false	err=host.localizedHostError
+caller	agent set-host	device	ran=false	err=*cli.phrase
+caller	agent set-language	session	ran=false	err=*cli.phrase
 caller	agent set-language	operator	ran=false	err=cli.renderedError
-caller	agent set-language	device	ran=false	err=host.localizedHostError
-caller	agent set-memory-budget	session	ran=false	err=host.localizedHostError
+caller	agent set-language	device	ran=false	err=*cli.phrase
+caller	agent set-memory-budget	session	ran=false	err=*cli.phrase
 caller	agent set-memory-budget	operator	ran=false	err=cli.renderedError
-caller	agent set-memory-budget	device	ran=false	err=host.localizedHostError
-caller	agent set-model	session	ran=false	err=host.localizedHostError
+caller	agent set-memory-budget	device	ran=false	err=*cli.phrase
+caller	agent set-model	session	ran=false	err=*cli.phrase
 caller	agent set-model	operator	ran=false	err=cli.renderedError
-caller	agent set-model	device	ran=false	err=host.localizedHostError
-caller	agent set-reply	session	ran=false	err=host.localizedHostError
+caller	agent set-model	device	ran=false	err=*cli.phrase
+caller	agent set-reply	session	ran=false	err=*cli.phrase
 caller	agent set-reply	operator	ran=true	err=-
-caller	agent set-reply	device	ran=false	err=host.localizedHostError
-caller	agent set-soul	session	ran=false	err=host.localizedHostError
+caller	agent set-reply	device	ran=false	err=*cli.phrase
+caller	agent set-soul	session	ran=false	err=*cli.phrase
 caller	agent set-soul	operator	ran=false	err=cli.renderedError
-caller	agent set-soul	device	ran=false	err=host.localizedHostError
-caller	agent set-tags	session	ran=false	err=host.localizedHostError
+caller	agent set-soul	device	ran=false	err=*cli.phrase
+caller	agent set-tags	session	ran=false	err=*cli.phrase
 caller	agent set-tags	operator	ran=false	err=cli.renderedError
-caller	agent set-tags	device	ran=false	err=host.localizedHostError
+caller	agent set-tags	device	ran=false	err=*cli.phrase
 caller	agent show	session	ran=false	err=cli.renderedError
 caller	agent show	operator	ran=false	err=cli.renderedError
-caller	agent show	device	ran=false	err=host.localizedHostError
-caller	approve allow	session	ran=false	err=host.localizedHostError
+caller	agent show	device	ran=false	err=*cli.phrase
+caller	approve allow	session	ran=false	err=*cli.phrase
 caller	approve allow	operator	ran=true	err=-
-caller	approve allow	device	ran=false	err=host.localizedHostError
+caller	approve allow	device	ran=false	err=*cli.phrase
 caller	approve ask	session	ran=false	err=cli.renderedError
 caller	approve ask	operator	ran=false	err=cli.renderedError
-caller	approve ask	device	ran=false	err=host.localizedHostError
-caller	approve defaults	session	ran=false	err=host.localizedHostError
+caller	approve ask	device	ran=false	err=*cli.phrase
+caller	approve defaults	session	ran=false	err=*cli.phrase
 caller	approve defaults	operator	ran=true	err=-
-caller	approve defaults	device	ran=false	err=host.localizedHostError
-caller	approve deny	session	ran=false	err=host.localizedHostError
+caller	approve defaults	device	ran=false	err=*cli.phrase
+caller	approve deny	session	ran=false	err=*cli.phrase
 caller	approve deny	operator	ran=true	err=-
-caller	approve deny	device	ran=false	err=host.localizedHostError
+caller	approve deny	device	ran=false	err=*cli.phrase
 caller	approve granted	session	ran=true	err=-
 caller	approve granted	operator	ran=true	err=-
-caller	approve granted	device	ran=false	err=host.localizedHostError
+caller	approve granted	device	ran=false	err=*cli.phrase
 caller	approve list	session	ran=true	err=-
 caller	approve list	operator	ran=true	err=-
-caller	approve list	device	ran=false	err=host.localizedHostError
-caller	approve mode	session	ran=false	err=host.localizedHostError
+caller	approve list	device	ran=false	err=*cli.phrase
+caller	approve mode	session	ran=false	err=*cli.phrase
 caller	approve mode	operator	ran=true	err=-
-caller	approve mode	device	ran=false	err=host.localizedHostError
-caller	approve quiet	session	ran=false	err=host.localizedHostError
+caller	approve mode	device	ran=false	err=*cli.phrase
+caller	approve quiet	session	ran=false	err=*cli.phrase
 caller	approve quiet	operator	ran=true	err=-
-caller	approve quiet	device	ran=false	err=host.localizedHostError
+caller	approve quiet	device	ran=false	err=*cli.phrase
 caller	approve rule	session	ran=false	err=localized.SentinelError
 caller	approve rule	operator	ran=false	err=localized.SentinelError
-caller	approve rule	device	ran=false	err=host.localizedHostError
+caller	approve rule	device	ran=false	err=*cli.phrase
 caller	approve rules	session	ran=true	err=-
 caller	approve rules	operator	ran=true	err=-
-caller	approve rules	device	ran=false	err=host.localizedHostError
-caller	attach	session	ran=false	err=host.localizedHostError
+caller	approve rules	device	ran=false	err=*cli.phrase
+caller	attach	session	ran=false	err=*cli.phrase
 caller	attach	operator	ran=false	err=cli.renderedError
-caller	attach	device	ran=false	err=host.localizedHostError
+caller	attach	device	ran=false	err=*cli.phrase
 caller	commands	session	ran=true	err=-
 caller	commands	operator	ran=true	err=-
-caller	commands	device	ran=false	err=host.localizedHostError
+caller	commands	device	ran=false	err=*cli.phrase
 caller	condense	session	ran=false	err=cli.renderedError
 caller	condense	operator	ran=false	err=cli.renderedError
-caller	condense	device	ran=false	err=host.localizedHostError
+caller	condense	device	ran=false	err=*cli.phrase
 caller	config get	session	ran=true	err=-
 caller	config get	operator	ran=true	err=-
-caller	config get	device	ran=false	err=host.localizedHostError
-caller	config set	session	ran=false	err=host.localizedHostError
+caller	config get	device	ran=false	err=*cli.phrase
+caller	config set	session	ran=false	err=*cli.phrase
 caller	config set	operator	ran=false	err=cli.renderedError
-caller	config set	device	ran=false	err=host.localizedHostError
-caller	config unset	session	ran=false	err=host.localizedHostError
+caller	config set	device	ran=false	err=*cli.phrase
+caller	config unset	session	ran=false	err=*cli.phrase
 caller	config unset	operator	ran=false	err=cli.renderedError
-caller	config unset	device	ran=false	err=host.localizedHostError
-caller	connect login	session	ran=false	err=host.localizedHostError
+caller	config unset	device	ran=false	err=*cli.phrase
+caller	connect login	session	ran=false	err=*cli.phrase
 caller	connect login	operator	ran=true	err=-
-caller	connect login	device	ran=false	err=host.localizedHostError
-caller	connect logout	session	ran=false	err=host.localizedHostError
+caller	connect login	device	ran=false	err=*cli.phrase
+caller	connect logout	session	ran=false	err=*cli.phrase
 caller	connect logout	operator	ran=true	err=-
-caller	connect logout	device	ran=false	err=host.localizedHostError
+caller	connect logout	device	ran=false	err=*cli.phrase
 caller	connect status	session	ran=true	err=-
 caller	connect status	operator	ran=true	err=-
-caller	connect status	device	ran=false	err=host.localizedHostError
-caller	connection add	session	ran=false	err=host.localizedHostError
+caller	connect status	device	ran=false	err=*cli.phrase
+caller	connection add	session	ran=false	err=*cli.phrase
 caller	connection add	operator	ran=true	err=-
-caller	connection add	device	ran=false	err=host.localizedHostError
-caller	connection default	session	ran=false	err=host.localizedHostError
+caller	connection add	device	ran=false	err=*cli.phrase
+caller	connection default	session	ran=false	err=*cli.phrase
 caller	connection default	operator	ran=true	err=-
-caller	connection default	device	ran=false	err=host.localizedHostError
-caller	connection list	session	ran=false	err=host.localizedHostError
+caller	connection default	device	ran=false	err=*cli.phrase
+caller	connection list	session	ran=false	err=*cli.phrase
 caller	connection list	operator	ran=true	err=-
-caller	connection list	device	ran=false	err=host.localizedHostError
-caller	connection log	session	ran=false	err=host.localizedHostError
+caller	connection list	device	ran=false	err=*cli.phrase
+caller	connection log	session	ran=false	err=*cli.phrase
 caller	connection log	operator	ran=true	err=-
-caller	connection log	device	ran=false	err=host.localizedHostError
-caller	connection move	session	ran=false	err=host.localizedHostError
+caller	connection log	device	ran=false	err=*cli.phrase
+caller	connection move	session	ran=false	err=*cli.phrase
 caller	connection move	operator	ran=true	err=-
-caller	connection move	device	ran=false	err=host.localizedHostError
-caller	connection remove	session	ran=false	err=host.localizedHostError
+caller	connection move	device	ran=false	err=*cli.phrase
+caller	connection remove	session	ran=false	err=*cli.phrase
 caller	connection remove	operator	ran=true	err=-
-caller	connection remove	device	ran=false	err=host.localizedHostError
+caller	connection remove	device	ran=false	err=*cli.phrase
 caller	connection request	session	ran=true	err=-
 caller	connection request	operator	ran=true	err=-
-caller	connection request	device	ran=false	err=host.localizedHostError
-caller	connection revoke	session	ran=false	err=host.localizedHostError
+caller	connection request	device	ran=false	err=*cli.phrase
+caller	connection revoke	session	ran=false	err=*cli.phrase
 caller	connection revoke	operator	ran=true	err=-
-caller	connection revoke	device	ran=false	err=host.localizedHostError
-caller	connection share	session	ran=false	err=host.localizedHostError
+caller	connection revoke	device	ran=false	err=*cli.phrase
+caller	connection share	session	ran=false	err=*cli.phrase
 caller	connection share	operator	ran=true	err=-
-caller	connection share	device	ran=false	err=host.localizedHostError
-caller	connection unshare	session	ran=false	err=host.localizedHostError
+caller	connection share	device	ran=false	err=*cli.phrase
+caller	connection unshare	session	ran=false	err=*cli.phrase
 caller	connection unshare	operator	ran=true	err=-
-caller	connection unshare	device	ran=false	err=host.localizedHostError
-caller	device approve	session	ran=false	err=host.localizedHostError
+caller	connection unshare	device	ran=false	err=*cli.phrase
+caller	device approve	session	ran=false	err=*cli.phrase
 caller	device approve	operator	ran=true	err=-
-caller	device approve	device	ran=false	err=host.localizedHostError
-caller	device deny	session	ran=false	err=host.localizedHostError
+caller	device approve	device	ran=false	err=*cli.phrase
+caller	device deny	session	ran=false	err=*cli.phrase
 caller	device deny	operator	ran=true	err=-
-caller	device deny	device	ran=false	err=host.localizedHostError
-caller	device list	session	ran=false	err=host.localizedHostError
+caller	device deny	device	ran=false	err=*cli.phrase
+caller	device list	session	ran=false	err=*cli.phrase
 caller	device list	operator	ran=true	err=-
-caller	device list	device	ran=false	err=host.localizedHostError
-caller	device pair	session	ran=false	err=host.localizedHostError
+caller	device list	device	ran=false	err=*cli.phrase
+caller	device pair	session	ran=false	err=*cli.phrase
 caller	device pair	operator	ran=true	err=-
-caller	device pair	device	ran=false	err=host.localizedHostError
-caller	device revoke	session	ran=false	err=host.localizedHostError
+caller	device pair	device	ran=false	err=*cli.phrase
+caller	device revoke	session	ran=false	err=*cli.phrase
 caller	device revoke	operator	ran=true	err=-
-caller	device revoke	device	ran=false	err=host.localizedHostError
+caller	device revoke	device	ran=false	err=*cli.phrase
 caller	env get	session	ran=true	err=-
 caller	env get	operator	ran=true	err=-
-caller	env get	device	ran=false	err=host.localizedHostError
+caller	env get	device	ran=false	err=*cli.phrase
 caller	env request	session	ran=false	err=cli.renderedError
 caller	env request	operator	ran=false	err=cli.renderedError
-caller	env request	device	ran=false	err=host.localizedHostError
+caller	env request	device	ran=false	err=*cli.phrase
 caller	env set	session	ran=false	err=*host.accessDeniedError
 caller	env set	operator	ran=false	err=cli.renderedError
-caller	env set	device	ran=false	err=host.localizedHostError
+caller	env set	device	ran=false	err=*cli.phrase
 caller	env unset	session	ran=false	err=*host.accessDeniedError
 caller	env unset	operator	ran=false	err=cli.renderedError
-caller	env unset	device	ran=false	err=host.localizedHostError
-caller	forge issues	session	ran=false	err=host.localizedHostError
+caller	env unset	device	ran=false	err=*cli.phrase
+caller	forge issues	session	ran=false	err=*cli.phrase
 caller	forge issues	operator	ran=false	err=cli.renderedError
-caller	forge issues	device	ran=false	err=host.localizedHostError
-caller	forge pulls	session	ran=false	err=host.localizedHostError
+caller	forge issues	device	ran=false	err=*cli.phrase
+caller	forge pulls	session	ran=false	err=*cli.phrase
 caller	forge pulls	operator	ran=false	err=cli.renderedError
-caller	forge pulls	device	ran=false	err=host.localizedHostError
+caller	forge pulls	device	ran=false	err=*cli.phrase
 caller	health	session	ran=true	err=-
 caller	health	operator	ran=true	err=-
-caller	health	device	ran=false	err=host.localizedHostError
-caller	host add	session	ran=false	err=host.localizedHostError
+caller	health	device	ran=false	err=*cli.phrase
+caller	host add	session	ran=false	err=*cli.phrase
 caller	host add	operator	ran=false	err=cli.renderedError
-caller	host add	device	ran=false	err=host.localizedHostError
-caller	host check	session	ran=false	err=host.localizedHostError
+caller	host add	device	ran=false	err=*cli.phrase
+caller	host check	session	ran=false	err=*cli.phrase
 caller	host check	operator	ran=true	err=-
-caller	host check	device	ran=false	err=host.localizedHostError
-caller	host discover	session	ran=false	err=host.localizedHostError
+caller	host check	device	ran=false	err=*cli.phrase
+caller	host discover	session	ran=false	err=*cli.phrase
 caller	host discover	operator	ran=true	err=-
-caller	host discover	device	ran=false	err=host.localizedHostError
+caller	host discover	device	ran=false	err=*cli.phrase
 caller	host list	session	ran=true	err=-
 caller	host list	operator	ran=true	err=-
-caller	host list	device	ran=false	err=host.localizedHostError
-caller	host provision	session	ran=false	err=host.localizedHostError
+caller	host list	device	ran=false	err=*cli.phrase
+caller	host provision	session	ran=false	err=*cli.phrase
 caller	host provision	operator	ran=true	err=-
-caller	host provision	device	ran=false	err=host.localizedHostError
-caller	host rm	session	ran=false	err=host.localizedHostError
+caller	host provision	device	ran=false	err=*cli.phrase
+caller	host rm	session	ran=false	err=*cli.phrase
 caller	host rm	operator	ran=true	err=-
-caller	host rm	device	ran=false	err=host.localizedHostError
-caller	host set	session	ran=false	err=host.localizedHostError
+caller	host rm	device	ran=false	err=*cli.phrase
+caller	host set	session	ran=false	err=*cli.phrase
 caller	host set	operator	ran=true	err=-
-caller	host set	device	ran=false	err=host.localizedHostError
-caller	host trust	session	ran=false	err=host.localizedHostError
+caller	host set	device	ran=false	err=*cli.phrase
+caller	host trust	session	ran=false	err=*cli.phrase
 caller	host trust	operator	ran=true	err=-
-caller	host trust	device	ran=false	err=host.localizedHostError
+caller	host trust	device	ran=false	err=*cli.phrase
 caller	install	session	ran=false	err=cli.renderedError
 caller	install	operator	ran=false	err=cli.renderedError
-caller	install	device	ran=false	err=host.localizedHostError
-caller	mcp add	session	ran=false	err=host.localizedHostError
+caller	install	device	ran=false	err=*cli.phrase
+caller	mcp add	session	ran=false	err=*cli.phrase
 caller	mcp add	operator	ran=true	err=-
-caller	mcp add	device	ran=false	err=host.localizedHostError
-caller	mcp connect	session	ran=false	err=host.localizedHostError
+caller	mcp add	device	ran=false	err=*cli.phrase
+caller	mcp connect	session	ran=false	err=*cli.phrase
 caller	mcp connect	operator	ran=true	err=-
-caller	mcp connect	device	ran=false	err=host.localizedHostError
-caller	mcp disable	session	ran=false	err=host.localizedHostError
+caller	mcp connect	device	ran=false	err=*cli.phrase
+caller	mcp disable	session	ran=false	err=*cli.phrase
 caller	mcp disable	operator	ran=true	err=-
-caller	mcp disable	device	ran=false	err=host.localizedHostError
-caller	mcp enable	session	ran=false	err=host.localizedHostError
+caller	mcp disable	device	ran=false	err=*cli.phrase
+caller	mcp enable	session	ran=false	err=*cli.phrase
 caller	mcp enable	operator	ran=true	err=-
-caller	mcp enable	device	ran=false	err=host.localizedHostError
-caller	mcp header	session	ran=false	err=host.localizedHostError
+caller	mcp enable	device	ran=false	err=*cli.phrase
+caller	mcp header	session	ran=false	err=*cli.phrase
 caller	mcp header	operator	ran=false	err=cli.renderedError
-caller	mcp header	device	ran=false	err=host.localizedHostError
-caller	mcp import	session	ran=false	err=host.localizedHostError
+caller	mcp header	device	ran=false	err=*cli.phrase
+caller	mcp import	session	ran=false	err=*cli.phrase
 caller	mcp import	operator	ran=false	err=cli.renderedError
-caller	mcp import	device	ran=false	err=host.localizedHostError
-caller	mcp list	session	ran=false	err=host.localizedHostError
+caller	mcp import	device	ran=false	err=*cli.phrase
+caller	mcp list	session	ran=false	err=*cli.phrase
 caller	mcp list	operator	ran=true	err=-
-caller	mcp list	device	ran=false	err=host.localizedHostError
-caller	mcp remove	session	ran=false	err=host.localizedHostError
+caller	mcp list	device	ran=false	err=*cli.phrase
+caller	mcp remove	session	ran=false	err=*cli.phrase
 caller	mcp remove	operator	ran=true	err=-
-caller	mcp remove	device	ran=false	err=host.localizedHostError
-caller	mcp restart	session	ran=false	err=host.localizedHostError
+caller	mcp remove	device	ran=false	err=*cli.phrase
+caller	mcp restart	session	ran=false	err=*cli.phrase
 caller	mcp restart	operator	ran=true	err=-
-caller	mcp restart	device	ran=false	err=host.localizedHostError
-caller	mcp rule	session	ran=false	err=host.localizedHostError
+caller	mcp restart	device	ran=false	err=*cli.phrase
+caller	mcp rule	session	ran=false	err=*cli.phrase
 caller	mcp rule	operator	ran=true	err=-
-caller	mcp rule	device	ran=false	err=host.localizedHostError
-caller	mcp weight	session	ran=false	err=host.localizedHostError
+caller	mcp rule	device	ran=false	err=*cli.phrase
+caller	mcp weight	session	ran=false	err=*cli.phrase
 caller	mcp weight	operator	ran=false	err=cli.renderedError
-caller	mcp weight	device	ran=false	err=host.localizedHostError
-caller	memory forget	session	ran=false	err=host.localizedHostError
+caller	mcp weight	device	ran=false	err=*cli.phrase
+caller	memory forget	session	ran=false	err=*cli.phrase
 caller	memory forget	operator	ran=false	err=cli.renderedError
-caller	memory forget	device	ran=false	err=host.localizedHostError
+caller	memory forget	device	ran=false	err=*cli.phrase
 caller	memory list	session	ran=true	err=-
 caller	memory list	operator	ran=true	err=-
-caller	memory list	device	ran=false	err=host.localizedHostError
+caller	memory list	device	ran=false	err=*cli.phrase
 caller	memory locate	session	ran=false	err=cli.renderedError
 caller	memory locate	operator	ran=false	err=cli.renderedError
-caller	memory locate	device	ran=false	err=host.localizedHostError
+caller	memory locate	device	ran=false	err=*cli.phrase
 caller	memory record	session	ran=false	err=cli.renderedError
 caller	memory record	operator	ran=false	err=cli.renderedError
-caller	memory record	device	ran=false	err=host.localizedHostError
+caller	memory record	device	ran=false	err=*cli.phrase
 caller	memory search	session	ran=false	err=cli.renderedError
 caller	memory search	operator	ran=false	err=cli.renderedError
-caller	memory search	device	ran=false	err=host.localizedHostError
+caller	memory search	device	ran=false	err=*cli.phrase
 caller	memory unlink	session	ran=false	err=cli.renderedError
 caller	memory unlink	operator	ran=false	err=cli.renderedError
-caller	memory unlink	device	ran=false	err=host.localizedHostError
+caller	memory unlink	device	ran=false	err=*cli.phrase
 caller	models list	session	ran=true	err=-
 caller	models list	operator	ran=true	err=-
-caller	models list	device	ran=false	err=host.localizedHostError
-caller	models refresh	session	ran=false	err=host.localizedHostError
+caller	models list	device	ran=false	err=*cli.phrase
+caller	models refresh	session	ran=false	err=*cli.phrase
 caller	models refresh	operator	ran=true	err=-
-caller	models refresh	device	ran=false	err=host.localizedHostError
-caller	org create	session	ran=false	err=host.localizedHostError
+caller	models refresh	device	ran=false	err=*cli.phrase
+caller	org create	session	ran=false	err=*cli.phrase
 caller	org create	operator	ran=true	err=-
-caller	org create	device	ran=false	err=host.localizedHostError
-caller	org invite	session	ran=false	err=host.localizedHostError
+caller	org create	device	ran=false	err=*cli.phrase
+caller	org invite	session	ran=false	err=*cli.phrase
 caller	org invite	operator	ran=true	err=-
-caller	org invite	device	ran=false	err=host.localizedHostError
-caller	org join	session	ran=false	err=host.localizedHostError
+caller	org invite	device	ran=false	err=*cli.phrase
+caller	org join	session	ran=false	err=*cli.phrase
 caller	org join	operator	ran=true	err=-
-caller	org join	device	ran=false	err=host.localizedHostError
-caller	org leave	session	ran=false	err=host.localizedHostError
+caller	org join	device	ran=false	err=*cli.phrase
+caller	org leave	session	ran=false	err=*cli.phrase
 caller	org leave	operator	ran=true	err=-
-caller	org leave	device	ran=false	err=host.localizedHostError
-caller	org members	session	ran=false	err=host.localizedHostError
+caller	org leave	device	ran=false	err=*cli.phrase
+caller	org members	session	ran=false	err=*cli.phrase
 caller	org members	operator	ran=true	err=-
-caller	org members	device	ran=false	err=host.localizedHostError
-caller	org remove	session	ran=false	err=host.localizedHostError
+caller	org members	device	ran=false	err=*cli.phrase
+caller	org remove	session	ran=false	err=*cli.phrase
 caller	org remove	operator	ran=true	err=-
-caller	org remove	device	ran=false	err=host.localizedHostError
-caller	org usage	session	ran=false	err=host.localizedHostError
+caller	org remove	device	ran=false	err=*cli.phrase
+caller	org usage	session	ran=false	err=*cli.phrase
 caller	org usage	operator	ran=true	err=-
-caller	org usage	device	ran=false	err=host.localizedHostError
-caller	person add	session	ran=false	err=host.localizedHostError
+caller	org usage	device	ran=false	err=*cli.phrase
+caller	person add	session	ran=false	err=*cli.phrase
 caller	person add	operator	ran=true	err=-
-caller	person add	device	ran=false	err=host.localizedHostError
-caller	person link	session	ran=false	err=host.localizedHostError
+caller	person add	device	ran=false	err=*cli.phrase
+caller	person link	session	ran=false	err=*cli.phrase
 caller	person link	operator	ran=true	err=-
-caller	person link	device	ran=false	err=host.localizedHostError
-caller	person list	session	ran=false	err=host.localizedHostError
+caller	person link	device	ran=false	err=*cli.phrase
+caller	person list	session	ran=false	err=*cli.phrase
 caller	person list	operator	ran=true	err=-
-caller	person list	device	ran=false	err=host.localizedHostError
-caller	plugin add	session	ran=false	err=host.localizedHostError
+caller	person list	device	ran=false	err=*cli.phrase
+caller	plugin add	session	ran=false	err=*cli.phrase
 caller	plugin add	operator	ran=true	err=-
-caller	plugin add	device	ran=false	err=host.localizedHostError
+caller	plugin add	device	ran=false	err=*cli.phrase
 caller	plugin list	session	ran=true	err=-
 caller	plugin list	operator	ran=true	err=-
-caller	plugin list	device	ran=false	err=host.localizedHostError
-caller	plugin pin	session	ran=false	err=host.localizedHostError
+caller	plugin list	device	ran=false	err=*cli.phrase
+caller	plugin pin	session	ran=false	err=*cli.phrase
 caller	plugin pin	operator	ran=true	err=-
-caller	plugin pin	device	ran=false	err=host.localizedHostError
-caller	plugin rm	session	ran=false	err=host.localizedHostError
+caller	plugin pin	device	ran=false	err=*cli.phrase
+caller	plugin rm	session	ran=false	err=*cli.phrase
 caller	plugin rm	operator	ran=true	err=-
-caller	plugin rm	device	ran=false	err=host.localizedHostError
-caller	plugin unpin	session	ran=false	err=host.localizedHostError
+caller	plugin rm	device	ran=false	err=*cli.phrase
+caller	plugin unpin	session	ran=false	err=*cli.phrase
 caller	plugin unpin	operator	ran=true	err=-
-caller	plugin unpin	device	ran=false	err=host.localizedHostError
-caller	project abbrev-clear	session	ran=false	err=host.localizedHostError
+caller	plugin unpin	device	ran=false	err=*cli.phrase
+caller	project abbrev-clear	session	ran=false	err=*cli.phrase
 caller	project abbrev-clear	operator	ran=false	err=cli.renderedError
-caller	project abbrev-clear	device	ran=false	err=host.localizedHostError
-caller	project abbrev-set	session	ran=false	err=host.localizedHostError
+caller	project abbrev-clear	device	ran=false	err=*cli.phrase
+caller	project abbrev-set	session	ran=false	err=*cli.phrase
 caller	project abbrev-set	operator	ran=false	err=cli.renderedError
-caller	project abbrev-set	device	ran=false	err=host.localizedHostError
-caller	project add	session	ran=false	err=host.localizedHostError
+caller	project abbrev-set	device	ran=false	err=*cli.phrase
+caller	project add	session	ran=false	err=*cli.phrase
 caller	project add	operator	ran=false	err=cli.renderedError
-caller	project add	device	ran=false	err=host.localizedHostError
-caller	project create	session	ran=false	err=host.localizedHostError
+caller	project add	device	ran=false	err=*cli.phrase
+caller	project create	session	ran=false	err=*cli.phrase
 caller	project create	operator	ran=false	err=cli.renderedError
-caller	project create	device	ran=false	err=host.localizedHostError
-caller	project element	session	ran=false	err=host.localizedHostError
+caller	project create	device	ran=false	err=*cli.phrase
+caller	project element	session	ran=false	err=*cli.phrase
 caller	project element	operator	ran=false	err=cli.renderedError
-caller	project element	device	ran=false	err=host.localizedHostError
-caller	project host-add	session	ran=false	err=host.localizedHostError
+caller	project element	device	ran=false	err=*cli.phrase
+caller	project host-add	session	ran=false	err=*cli.phrase
 caller	project host-add	operator	ran=false	err=cli.renderedError
-caller	project host-add	device	ran=false	err=host.localizedHostError
-caller	project invite	session	ran=false	err=host.localizedHostError
+caller	project host-add	device	ran=false	err=*cli.phrase
+caller	project invite	session	ran=false	err=*cli.phrase
 caller	project invite	operator	ran=false	err=cli.renderedError
-caller	project invite	device	ran=false	err=host.localizedHostError
-caller	project invite-revoke	session	ran=false	err=host.localizedHostError
+caller	project invite	device	ran=false	err=*cli.phrase
+caller	project invite-revoke	session	ran=false	err=*cli.phrase
 caller	project invite-revoke	operator	ran=true	err=-
-caller	project invite-revoke	device	ran=false	err=host.localizedHostError
-caller	project join	session	ran=false	err=host.localizedHostError
+caller	project invite-revoke	device	ran=false	err=*cli.phrase
+caller	project join	session	ran=false	err=*cli.phrase
 caller	project join	operator	ran=true	err=-
-caller	project join	device	ran=false	err=host.localizedHostError
+caller	project join	device	ran=false	err=*cli.phrase
 caller	project list	session	ran=true	err=-
 caller	project list	operator	ran=true	err=-
-caller	project list	device	ran=false	err=host.localizedHostError
-caller	project remove	session	ran=false	err=host.localizedHostError
+caller	project list	device	ran=false	err=*cli.phrase
+caller	project remove	session	ran=false	err=*cli.phrase
 caller	project remove	operator	ran=false	err=cli.renderedError
-caller	project remove	device	ran=false	err=host.localizedHostError
-caller	project repo-add	session	ran=false	err=host.localizedHostError
+caller	project remove	device	ran=false	err=*cli.phrase
+caller	project repo-add	session	ran=false	err=*cli.phrase
 caller	project repo-add	operator	ran=false	err=cli.renderedError
-caller	project repo-add	device	ran=false	err=host.localizedHostError
-caller	project repo-remove	session	ran=false	err=host.localizedHostError
+caller	project repo-add	device	ran=false	err=*cli.phrase
+caller	project repo-remove	session	ran=false	err=*cli.phrase
 caller	project repo-remove	operator	ran=false	err=cli.renderedError
-caller	project repo-remove	device	ran=false	err=host.localizedHostError
-caller	project role	session	ran=false	err=host.localizedHostError
+caller	project repo-remove	device	ran=false	err=*cli.phrase
+caller	project role	session	ran=false	err=*cli.phrase
 caller	project role	operator	ran=false	err=cli.renderedError
-caller	project role	device	ran=false	err=host.localizedHostError
-caller	project show	session	ran=false	err=host.localizedHostError
+caller	project role	device	ran=false	err=*cli.phrase
+caller	project show	session	ran=false	err=*cli.phrase
 caller	project show	operator	ran=false	err=cli.renderedError
-caller	project show	device	ran=false	err=host.localizedHostError
-caller	project visibility	session	ran=false	err=host.localizedHostError
+caller	project show	device	ran=false	err=*cli.phrase
+caller	project visibility	session	ran=false	err=*cli.phrase
 caller	project visibility	operator	ran=false	err=cli.renderedError
-caller	project visibility	device	ran=false	err=host.localizedHostError
-caller	proxy command	session	ran=false	err=host.localizedHostError
+caller	project visibility	device	ran=false	err=*cli.phrase
+caller	proxy command	session	ran=false	err=*cli.phrase
 caller	proxy command	operator	ran=true	err=-
-caller	proxy command	device	ran=false	err=host.localizedHostError
-caller	proxy events	session	ran=false	err=host.localizedHostError
+caller	proxy command	device	ran=false	err=*cli.phrase
+caller	proxy events	session	ran=false	err=*cli.phrase
 caller	proxy events	operator	ran=true	err=-
-caller	proxy events	device	ran=false	err=host.localizedHostError
-caller	queue drop	session	ran=false	err=host.localizedHostError
+caller	proxy events	device	ran=false	err=*cli.phrase
+caller	queue drop	session	ran=false	err=*cli.phrase
 caller	queue drop	operator	ran=false	err=cli.renderedError
-caller	queue drop	device	ran=false	err=host.localizedHostError
-caller	queue edit	session	ran=false	err=host.localizedHostError
+caller	queue drop	device	ran=false	err=*cli.phrase
+caller	queue edit	session	ran=false	err=*cli.phrase
 caller	queue edit	operator	ran=false	err=cli.renderedError
-caller	queue edit	device	ran=false	err=host.localizedHostError
-caller	queue list	session	ran=false	err=host.localizedHostError
+caller	queue edit	device	ran=false	err=*cli.phrase
+caller	queue list	session	ran=false	err=*cli.phrase
 caller	queue list	operator	ran=false	err=cli.renderedError
-caller	queue list	device	ran=false	err=host.localizedHostError
-caller	role grant	session	ran=false	err=host.localizedHostError
+caller	queue list	device	ran=false	err=*cli.phrase
+caller	role grant	session	ran=false	err=*cli.phrase
 caller	role grant	operator	ran=true	err=-
-caller	role grant	device	ran=false	err=host.localizedHostError
-caller	role list	session	ran=false	err=host.localizedHostError
+caller	role grant	device	ran=false	err=*cli.phrase
+caller	role list	session	ran=false	err=*cli.phrase
 caller	role list	operator	ran=true	err=-
-caller	role list	device	ran=false	err=host.localizedHostError
-caller	role map add	session	ran=false	err=host.localizedHostError
+caller	role list	device	ran=false	err=*cli.phrase
+caller	role map add	session	ran=false	err=*cli.phrase
 caller	role map add	operator	ran=true	err=-
-caller	role map add	device	ran=false	err=host.localizedHostError
-caller	role map list	session	ran=false	err=host.localizedHostError
+caller	role map add	device	ran=false	err=*cli.phrase
+caller	role map list	session	ran=false	err=*cli.phrase
 caller	role map list	operator	ran=true	err=-
-caller	role map list	device	ran=false	err=host.localizedHostError
-caller	role map remove	session	ran=false	err=host.localizedHostError
+caller	role map list	device	ran=false	err=*cli.phrase
+caller	role map remove	session	ran=false	err=*cli.phrase
 caller	role map remove	operator	ran=true	err=-
-caller	role map remove	device	ran=false	err=host.localizedHostError
-caller	role revoke	session	ran=false	err=host.localizedHostError
+caller	role map remove	device	ran=false	err=*cli.phrase
+caller	role revoke	session	ran=false	err=*cli.phrase
 caller	role revoke	operator	ran=true	err=-
-caller	role revoke	device	ran=false	err=host.localizedHostError
-caller	role show	session	ran=false	err=host.localizedHostError
+caller	role revoke	device	ran=false	err=*cli.phrase
+caller	role show	session	ran=false	err=*cli.phrase
 caller	role show	operator	ran=true	err=-
-caller	role show	device	ran=false	err=host.localizedHostError
-caller	routes	session	ran=false	err=host.localizedHostError
+caller	role show	device	ran=false	err=*cli.phrase
+caller	routes	session	ran=false	err=*cli.phrase
 caller	routes	operator	ran=true	err=-
-caller	routes	device	ran=false	err=host.localizedHostError
-caller	schedule add	session	ran=false	err=host.localizedHostError
+caller	routes	device	ran=false	err=*cli.phrase
+caller	schedule add	session	ran=false	err=*cli.phrase
 caller	schedule add	operator	ran=false	err=cli.renderedError
-caller	schedule add	device	ran=false	err=host.localizedHostError
+caller	schedule add	device	ran=false	err=*cli.phrase
 caller	schedule list	session	ran=true	err=-
 caller	schedule list	operator	ran=true	err=-
-caller	schedule list	device	ran=false	err=host.localizedHostError
-caller	schedule pause	session	ran=false	err=host.localizedHostError
+caller	schedule list	device	ran=false	err=*cli.phrase
+caller	schedule pause	session	ran=false	err=*cli.phrase
 caller	schedule pause	operator	ran=false	err=cli.renderedError
-caller	schedule pause	device	ran=false	err=host.localizedHostError
-caller	schedule resume	session	ran=false	err=host.localizedHostError
+caller	schedule pause	device	ran=false	err=*cli.phrase
+caller	schedule resume	session	ran=false	err=*cli.phrase
 caller	schedule resume	operator	ran=false	err=cli.renderedError
-caller	schedule resume	device	ran=false	err=host.localizedHostError
-caller	schedule rm	session	ran=false	err=host.localizedHostError
+caller	schedule resume	device	ran=false	err=*cli.phrase
+caller	schedule rm	session	ran=false	err=*cli.phrase
 caller	schedule rm	operator	ran=false	err=cli.renderedError
-caller	schedule rm	device	ran=false	err=host.localizedHostError
-caller	schedule run	session	ran=false	err=host.localizedHostError
+caller	schedule rm	device	ran=false	err=*cli.phrase
+caller	schedule run	session	ran=false	err=*cli.phrase
 caller	schedule run	operator	ran=false	err=cli.renderedError
-caller	schedule run	device	ran=false	err=host.localizedHostError
-caller	service restart	session	ran=false	err=host.localizedHostError
+caller	schedule run	device	ran=false	err=*cli.phrase
+caller	service restart	session	ran=false	err=*cli.phrase
 caller	service restart	operator	ran=true	err=-
-caller	service restart	device	ran=false	err=host.localizedHostError
-caller	service update	session	ran=false	err=host.localizedHostError
+caller	service restart	device	ran=false	err=*cli.phrase
+caller	service update	session	ran=false	err=*cli.phrase
 caller	service update	operator	ran=true	err=-
-caller	service update	device	ran=false	err=host.localizedHostError
-caller	session accounts	session	ran=false	err=host.localizedHostError
+caller	service update	device	ran=false	err=*cli.phrase
+caller	session accounts	session	ran=false	err=*cli.phrase
 caller	session accounts	operator	ran=false	err=cli.renderedError
-caller	session accounts	device	ran=false	err=host.localizedHostError
-caller	session adopt-salon	session	ran=false	err=host.localizedHostError
+caller	session accounts	device	ran=false	err=*cli.phrase
+caller	session adopt-salon	session	ran=false	err=*cli.phrase
 caller	session adopt-salon	operator	ran=false	err=cli.renderedError
-caller	session adopt-salon	device	ran=false	err=host.localizedHostError
-caller	session archive	session	ran=false	err=host.localizedHostError
+caller	session adopt-salon	device	ran=false	err=*cli.phrase
+caller	session archive	session	ran=false	err=*cli.phrase
 caller	session archive	operator	ran=false	err=cli.renderedError
-caller	session archive	device	ran=false	err=host.localizedHostError
+caller	session archive	device	ran=false	err=*cli.phrase
 caller	session backstage	session	ran=false	err=cli.renderedError
 caller	session backstage	operator	ran=false	err=cli.renderedError
-caller	session backstage	device	ran=false	err=host.localizedHostError
-caller	session changes	session	ran=false	err=host.localizedHostError
+caller	session backstage	device	ran=false	err=*cli.phrase
+caller	session changes	session	ran=false	err=*cli.phrase
 caller	session changes	operator	ran=false	err=cli.renderedError
-caller	session changes	device	ran=false	err=host.localizedHostError
+caller	session changes	device	ran=false	err=*cli.phrase
 caller	session checkpoints	session	ran=false	err=cli.renderedError
 caller	session checkpoints	operator	ran=false	err=cli.renderedError
-caller	session checkpoints	device	ran=false	err=host.localizedHostError
-caller	session close	session	ran=false	err=host.localizedHostError
+caller	session checkpoints	device	ran=false	err=*cli.phrase
+caller	session close	session	ran=false	err=*cli.phrase
 caller	session close	operator	ran=false	err=cli.renderedError
-caller	session close	device	ran=false	err=host.localizedHostError
-caller	session commit	session	ran=false	err=host.localizedHostError
+caller	session close	device	ran=false	err=*cli.phrase
+caller	session commit	session	ran=false	err=*cli.phrase
 caller	session commit	operator	ran=false	err=cli.renderedError
-caller	session commit	device	ran=false	err=host.localizedHostError
-caller	session commits	session	ran=false	err=host.localizedHostError
+caller	session commit	device	ran=false	err=*cli.phrase
+caller	session commits	session	ran=false	err=*cli.phrase
 caller	session commits	operator	ran=false	err=cli.renderedError
-caller	session commits	device	ran=false	err=host.localizedHostError
-caller	session compact	session	ran=false	err=host.localizedHostError
+caller	session commits	device	ran=false	err=*cli.phrase
+caller	session compact	session	ran=false	err=*cli.phrase
 caller	session compact	operator	ran=false	err=cli.renderedError
-caller	session compact	device	ran=false	err=host.localizedHostError
+caller	session compact	device	ran=false	err=*cli.phrase
 caller	session context	session	ran=false	err=cli.renderedError
 caller	session context	operator	ran=false	err=cli.renderedError
-caller	session context	device	ran=false	err=host.localizedHostError
-caller	session create	session	ran=false	err=host.localizedHostError
+caller	session context	device	ran=false	err=*cli.phrase
+caller	session create	session	ran=false	err=*cli.phrase
 caller	session create	operator	ran=false	err=cli.renderedError
-caller	session create	device	ran=false	err=host.localizedHostError
+caller	session create	device	ran=false	err=*cli.phrase
 caller	session delegate	session	ran=false	err=cli.renderedError
 caller	session delegate	operator	ran=false	err=cli.renderedError
-caller	session delegate	device	ran=false	err=host.localizedHostError
+caller	session delegate	device	ran=false	err=*cli.phrase
 caller	session done	session	ran=false	err=cli.renderedError
 caller	session done	operator	ran=false	err=cli.renderedError
-caller	session done	device	ran=false	err=host.localizedHostError
-caller	session end	session	ran=false	err=host.localizedHostError
+caller	session done	device	ran=false	err=*cli.phrase
+caller	session end	session	ran=false	err=*cli.phrase
 caller	session end	operator	ran=false	err=cli.renderedError
-caller	session end	device	ran=false	err=host.localizedHostError
+caller	session end	device	ran=false	err=*cli.phrase
 caller	session fanout	session	ran=false	err=cli.renderedError
 caller	session fanout	operator	ran=false	err=cli.renderedError
-caller	session fanout	device	ran=false	err=host.localizedHostError
-caller	session follow	session	ran=false	err=host.localizedHostError
+caller	session fanout	device	ran=false	err=*cli.phrase
+caller	session follow	session	ran=false	err=*cli.phrase
 caller	session follow	operator	ran=false	err=cli.renderedError
-caller	session follow	device	ran=false	err=host.localizedHostError
-caller	session fork	session	ran=false	err=host.localizedHostError
+caller	session follow	device	ran=false	err=*cli.phrase
+caller	session fork	session	ran=false	err=*cli.phrase
 caller	session fork	operator	ran=false	err=cli.renderedError
-caller	session fork	device	ran=false	err=host.localizedHostError
-caller	session get-mode	session	ran=false	err=host.localizedHostError
+caller	session fork	device	ran=false	err=*cli.phrase
+caller	session get-mode	session	ran=false	err=*cli.phrase
 caller	session get-mode	operator	ran=false	err=cli.renderedError
-caller	session get-mode	device	ran=false	err=host.localizedHostError
-caller	session git	session	ran=false	err=host.localizedHostError
+caller	session get-mode	device	ran=false	err=*cli.phrase
+caller	session git	session	ran=false	err=*cli.phrase
 caller	session git	operator	ran=false	err=cli.renderedError
-caller	session git	device	ran=false	err=host.localizedHostError
+caller	session git	device	ran=false	err=*cli.phrase
 caller	session handoff	session	ran=true	err=-
 caller	session handoff	operator	ran=true	err=-
-caller	session handoff	device	ran=false	err=host.localizedHostError
+caller	session handoff	device	ran=false	err=*cli.phrase
 caller	session history	session	ran=false	err=cli.renderedError
 caller	session history	operator	ran=false	err=cli.renderedError
-caller	session history	device	ran=false	err=host.localizedHostError
+caller	session history	device	ran=false	err=*cli.phrase
 caller	session info	session	ran=true	err=-
 caller	session info	operator	ran=true	err=-
-caller	session info	device	ran=false	err=host.localizedHostError
-caller	session interrupt	session	ran=false	err=host.localizedHostError
+caller	session info	device	ran=false	err=*cli.phrase
+caller	session interrupt	session	ran=false	err=*cli.phrase
 caller	session interrupt	operator	ran=false	err=cli.renderedError
-caller	session interrupt	device	ran=false	err=host.localizedHostError
+caller	session interrupt	device	ran=false	err=*cli.phrase
 caller	session issue comment	session	ran=false	err=cli.renderedError
 caller	session issue comment	operator	ran=false	err=cli.renderedError
-caller	session issue comment	device	ran=false	err=host.localizedHostError
+caller	session issue comment	device	ran=false	err=*cli.phrase
 caller	session issue list	session	ran=false	err=cli.renderedError
 caller	session issue list	operator	ran=false	err=cli.renderedError
-caller	session issue list	device	ran=false	err=host.localizedHostError
+caller	session issue list	device	ran=false	err=*cli.phrase
 caller	session issue open	session	ran=false	err=cli.renderedError
 caller	session issue open	operator	ran=false	err=cli.renderedError
-caller	session issue open	device	ran=false	err=host.localizedHostError
+caller	session issue open	device	ran=false	err=*cli.phrase
 caller	session issue show	session	ran=false	err=cli.renderedError
 caller	session issue show	operator	ran=false	err=cli.renderedError
-caller	session issue show	device	ran=false	err=host.localizedHostError
-caller	session lang	session	ran=false	err=host.localizedHostError
+caller	session issue show	device	ran=false	err=*cli.phrase
+caller	session lang	session	ran=false	err=*cli.phrase
 caller	session lang	operator	ran=false	err=cli.renderedError
-caller	session lang	device	ran=false	err=host.localizedHostError
+caller	session lang	device	ran=false	err=*cli.phrase
 caller	session list	session	ran=true	err=-
 caller	session list	operator	ran=true	err=-
-caller	session list	device	ran=false	err=host.localizedHostError
+caller	session list	device	ran=false	err=*cli.phrase
 caller	session log	session	ran=false	err=cli.renderedError
 caller	session log	operator	ran=false	err=cli.renderedError
-caller	session log	device	ran=false	err=host.localizedHostError
+caller	session log	device	ran=false	err=*cli.phrase
 caller	session merge	session	ran=false	err=cli.renderedError
 caller	session merge	operator	ran=false	err=cli.renderedError
-caller	session merge	device	ran=false	err=host.localizedHostError
-caller	session move	session	ran=false	err=host.localizedHostError
+caller	session merge	device	ran=false	err=*cli.phrase
+caller	session move	session	ran=false	err=*cli.phrase
 caller	session move	operator	ran=false	err=cli.renderedError
-caller	session move	device	ran=false	err=host.localizedHostError
-caller	session open-project	session	ran=false	err=host.localizedHostError
+caller	session move	device	ran=false	err=*cli.phrase
+caller	session open-project	session	ran=false	err=*cli.phrase
 caller	session open-project	operator	ran=false	err=cli.renderedError
-caller	session open-project	device	ran=false	err=host.localizedHostError
-caller	session overview	session	ran=false	err=host.localizedHostError
+caller	session open-project	device	ran=false	err=*cli.phrase
+caller	session overview	session	ran=false	err=*cli.phrase
 caller	session overview	operator	ran=true	err=-
-caller	session overview	device	ran=false	err=host.localizedHostError
-caller	session pick	session	ran=false	err=host.localizedHostError
+caller	session overview	device	ran=false	err=*cli.phrase
+caller	session pick	session	ran=false	err=*cli.phrase
 caller	session pick	operator	ran=false	err=cli.renderedError
 caller	session pick	device	ran=false	err=cli.renderedError
-caller	session pr approve	session	ran=false	err=host.localizedHostError
+caller	session pr approve	session	ran=false	err=*cli.phrase
 caller	session pr approve	operator	ran=false	err=cli.renderedError
-caller	session pr approve	device	ran=false	err=host.localizedHostError
+caller	session pr approve	device	ran=false	err=*cli.phrase
 caller	session pr checks	session	ran=false	err=cli.renderedError
 caller	session pr checks	operator	ran=false	err=cli.renderedError
-caller	session pr checks	device	ran=false	err=host.localizedHostError
+caller	session pr checks	device	ran=false	err=*cli.phrase
 caller	session pr comment-line	session	ran=false	err=cli.renderedError
 caller	session pr comment-line	operator	ran=false	err=cli.renderedError
-caller	session pr comment-line	device	ran=false	err=host.localizedHostError
+caller	session pr comment-line	device	ran=false	err=*cli.phrase
 caller	session pr comments	session	ran=false	err=cli.renderedError
 caller	session pr comments	operator	ran=false	err=cli.renderedError
-caller	session pr comments	device	ran=false	err=host.localizedHostError
+caller	session pr comments	device	ran=false	err=*cli.phrase
 caller	session pr commits	session	ran=false	err=cli.renderedError
 caller	session pr commits	operator	ran=false	err=cli.renderedError
-caller	session pr commits	device	ran=false	err=host.localizedHostError
-caller	session pr file	session	ran=false	err=host.localizedHostError
+caller	session pr commits	device	ran=false	err=*cli.phrase
+caller	session pr file	session	ran=false	err=*cli.phrase
 caller	session pr file	operator	ran=false	err=cli.renderedError
-caller	session pr file	device	ran=false	err=host.localizedHostError
+caller	session pr file	device	ran=false	err=*cli.phrase
 caller	session pr inbox	session	ran=true	err=-
 caller	session pr inbox	operator	ran=true	err=-
-caller	session pr inbox	device	ran=false	err=host.localizedHostError
-caller	session pr merge	session	ran=false	err=host.localizedHostError
+caller	session pr inbox	device	ran=false	err=*cli.phrase
+caller	session pr merge	session	ran=false	err=*cli.phrase
 caller	session pr merge	operator	ran=false	err=cli.renderedError
-caller	session pr merge	device	ran=false	err=host.localizedHostError
+caller	session pr merge	device	ran=false	err=*cli.phrase
 caller	session pr open	session	ran=false	err=cli.renderedError
 caller	session pr open	operator	ran=false	err=cli.renderedError
-caller	session pr open	device	ran=false	err=host.localizedHostError
+caller	session pr open	device	ran=false	err=*cli.phrase
 caller	session pr ready	session	ran=false	err=cli.renderedError
 caller	session pr ready	operator	ran=false	err=cli.renderedError
-caller	session pr ready	device	ran=false	err=host.localizedHostError
+caller	session pr ready	device	ran=false	err=*cli.phrase
 caller	session pr reply	session	ran=false	err=cli.renderedError
 caller	session pr reply	operator	ran=false	err=cli.renderedError
-caller	session pr reply	device	ran=false	err=host.localizedHostError
-caller	session pr request-changes	session	ran=false	err=host.localizedHostError
+caller	session pr reply	device	ran=false	err=*cli.phrase
+caller	session pr request-changes	session	ran=false	err=*cli.phrase
 caller	session pr request-changes	operator	ran=false	err=cli.renderedError
-caller	session pr request-changes	device	ran=false	err=host.localizedHostError
+caller	session pr request-changes	device	ran=false	err=*cli.phrase
 caller	session pr resolve	session	ran=false	err=cli.renderedError
 caller	session pr resolve	operator	ran=false	err=cli.renderedError
-caller	session pr resolve	device	ran=false	err=host.localizedHostError
-caller	session pr review	session	ran=false	err=host.localizedHostError
+caller	session pr resolve	device	ran=false	err=*cli.phrase
+caller	session pr review	session	ran=false	err=*cli.phrase
 caller	session pr review	operator	ran=false	err=cli.renderedError
-caller	session pr review	device	ran=false	err=host.localizedHostError
+caller	session pr review	device	ran=false	err=*cli.phrase
 caller	session pr reviewers	session	ran=false	err=cli.renderedError
 caller	session pr reviewers	operator	ran=false	err=cli.renderedError
-caller	session pr reviewers	device	ran=false	err=host.localizedHostError
-caller	session pr show	session	ran=false	err=host.localizedHostError
+caller	session pr reviewers	device	ran=false	err=*cli.phrase
+caller	session pr show	session	ran=false	err=*cli.phrase
 caller	session pr show	operator	ran=false	err=cli.renderedError
-caller	session pr show	device	ran=false	err=host.localizedHostError
+caller	session pr show	device	ran=false	err=*cli.phrase
 caller	session pr status	session	ran=false	err=cli.renderedError
 caller	session pr status	operator	ran=false	err=cli.renderedError
-caller	session pr status	device	ran=false	err=host.localizedHostError
-caller	session pr verdict	session	ran=false	err=host.localizedHostError
+caller	session pr status	device	ran=false	err=*cli.phrase
+caller	session pr verdict	session	ran=false	err=*cli.phrase
 caller	session pr verdict	operator	ran=false	err=cli.renderedError
-caller	session pr verdict	device	ran=false	err=host.localizedHostError
-caller	session push	session	ran=false	err=host.localizedHostError
+caller	session pr verdict	device	ran=false	err=*cli.phrase
+caller	session push	session	ran=false	err=*cli.phrase
 caller	session push	operator	ran=false	err=cli.renderedError
-caller	session push	device	ran=false	err=host.localizedHostError
+caller	session push	device	ran=false	err=*cli.phrase
 caller	session relay	session	ran=false	err=cli.renderedError
 caller	session relay	operator	ran=false	err=cli.renderedError
-caller	session relay	device	ran=false	err=host.localizedHostError
-caller	session rename	session	ran=false	err=host.localizedHostError
+caller	session relay	device	ran=false	err=*cli.phrase
+caller	session rename	session	ran=false	err=*cli.phrase
 caller	session rename	operator	ran=false	err=cli.renderedError
-caller	session rename	device	ran=false	err=host.localizedHostError
-caller	session resume	session	ran=false	err=host.localizedHostError
+caller	session rename	device	ran=false	err=*cli.phrase
+caller	session resume	session	ran=false	err=*cli.phrase
 caller	session resume	operator	ran=false	err=cli.renderedError
-caller	session resume	device	ran=false	err=host.localizedHostError
-caller	session revert	session	ran=false	err=host.localizedHostError
+caller	session resume	device	ran=false	err=*cli.phrase
+caller	session revert	session	ran=false	err=*cli.phrase
 caller	session revert	operator	ran=false	err=cli.renderedError
-caller	session revert	device	ran=false	err=host.localizedHostError
-caller	session rewind	session	ran=false	err=host.localizedHostError
+caller	session revert	device	ran=false	err=*cli.phrase
+caller	session rewind	session	ran=false	err=*cli.phrase
 caller	session rewind	operator	ran=false	err=cli.renderedError
-caller	session rewind	device	ran=false	err=host.localizedHostError
+caller	session rewind	device	ran=false	err=*cli.phrase
 caller	session route	session	ran=false	err=cli.renderedError
 caller	session route	operator	ran=false	err=cli.renderedError
-caller	session route	device	ran=false	err=host.localizedHostError
+caller	session route	device	ran=false	err=*cli.phrase
 caller	session scrollback	session	ran=false	err=cli.renderedError
 caller	session scrollback	operator	ran=false	err=cli.renderedError
-caller	session scrollback	device	ran=false	err=host.localizedHostError
+caller	session scrollback	device	ran=false	err=*cli.phrase
 caller	session seal	session	ran=false	err=cli.renderedError
 caller	session seal	operator	ran=false	err=cli.renderedError
-caller	session seal	device	ran=false	err=host.localizedHostError
+caller	session seal	device	ran=false	err=*cli.phrase
 caller	session seed	session	ran=false	err=cli.renderedError
 caller	session seed	operator	ran=false	err=cli.renderedError
-caller	session seed	device	ran=false	err=host.localizedHostError
-caller	session seen	session	ran=false	err=host.localizedHostError
+caller	session seed	device	ran=false	err=*cli.phrase
+caller	session seen	session	ran=false	err=*cli.phrase
 caller	session seen	operator	ran=false	err=cli.renderedError
-caller	session seen	device	ran=false	err=host.localizedHostError
+caller	session seen	device	ran=false	err=*cli.phrase
 caller	session send	session	ran=false	err=cli.renderedError
 caller	session send	operator	ran=false	err=cli.renderedError
-caller	session send	device	ran=false	err=host.localizedHostError
-caller	session set-account	session	ran=false	err=host.localizedHostError
+caller	session send	device	ran=false	err=*cli.phrase
+caller	session set-account	session	ran=false	err=*cli.phrase
 caller	session set-account	operator	ran=false	err=cli.renderedError
-caller	session set-account	device	ran=false	err=host.localizedHostError
-caller	session set-budget	session	ran=false	err=host.localizedHostError
+caller	session set-account	device	ran=false	err=*cli.phrase
+caller	session set-budget	session	ran=false	err=*cli.phrase
 caller	session set-budget	operator	ran=false	err=cli.renderedError
-caller	session set-budget	device	ran=false	err=host.localizedHostError
-caller	session set-compact	session	ran=false	err=host.localizedHostError
+caller	session set-budget	device	ran=false	err=*cli.phrase
+caller	session set-compact	session	ran=false	err=*cli.phrase
 caller	session set-compact	operator	ran=false	err=cli.renderedError
-caller	session set-compact	device	ran=false	err=host.localizedHostError
-caller	session set-mode	session	ran=false	err=host.localizedHostError
+caller	session set-compact	device	ran=false	err=*cli.phrase
+caller	session set-mode	session	ran=false	err=*cli.phrase
 caller	session set-mode	operator	ran=false	err=cli.renderedError
-caller	session set-mode	device	ran=false	err=host.localizedHostError
-caller	session set-project	session	ran=false	err=host.localizedHostError
+caller	session set-mode	device	ran=false	err=*cli.phrase
+caller	session set-project	session	ran=false	err=*cli.phrase
 caller	session set-project	operator	ran=false	err=cli.renderedError
-caller	session set-project	device	ran=false	err=host.localizedHostError
+caller	session set-project	device	ran=false	err=*cli.phrase
 caller	session set-title	session	ran=false	err=cli.renderedError
 caller	session set-title	operator	ran=false	err=cli.renderedError
-caller	session set-title	device	ran=false	err=host.localizedHostError
-caller	session shell	session	ran=false	err=host.localizedHostError
+caller	session set-title	device	ran=false	err=*cli.phrase
+caller	session shell	session	ran=false	err=*cli.phrase
 caller	session shell	operator	ran=false	err=cli.renderedError
-caller	session shell	device	ran=false	err=host.localizedHostError
-caller	session switch	session	ran=false	err=host.localizedHostError
+caller	session shell	device	ran=false	err=*cli.phrase
+caller	session switch	session	ran=false	err=*cli.phrase
 caller	session switch	operator	ran=false	err=cli.renderedError
-caller	session switch	device	ran=false	err=host.localizedHostError
-caller	session undo	session	ran=false	err=host.localizedHostError
+caller	session switch	device	ran=false	err=*cli.phrase
+caller	session undo	session	ran=false	err=*cli.phrase
 caller	session undo	operator	ran=false	err=cli.renderedError
-caller	session undo	device	ran=false	err=host.localizedHostError
-caller	session unfollow	session	ran=false	err=host.localizedHostError
+caller	session undo	device	ran=false	err=*cli.phrase
+caller	session unfollow	session	ran=false	err=*cli.phrase
 caller	session unfollow	operator	ran=false	err=cli.renderedError
-caller	session unfollow	device	ran=false	err=host.localizedHostError
+caller	session unfollow	device	ran=false	err=*cli.phrase
 caller	session watch	session	ran=false	err=cli.renderedError
 caller	session watch	operator	ran=false	err=cli.renderedError
-caller	session watch	device	ran=false	err=host.localizedHostError
+caller	session watch	device	ran=false	err=*cli.phrase
 caller	session who	session	ran=false	err=cli.renderedError
 caller	session who	operator	ran=false	err=cli.renderedError
-caller	session who	device	ran=false	err=host.localizedHostError
-caller	set home	session	ran=false	err=host.localizedHostError
+caller	session who	device	ran=false	err=*cli.phrase
+caller	set home	session	ran=false	err=*cli.phrase
 caller	set home	operator	ran=false	err=cli.renderedError
-caller	set home	device	ran=false	err=host.localizedHostError
-caller	set lang	session	ran=false	err=host.localizedHostError
+caller	set home	device	ran=false	err=*cli.phrase
+caller	set lang	session	ran=false	err=*cli.phrase
 caller	set lang	operator	ran=true	err=-
-caller	set lang	device	ran=false	err=host.localizedHostError
-caller	set source	session	ran=false	err=host.localizedHostError
+caller	set lang	device	ran=false	err=*cli.phrase
+caller	set source	session	ran=false	err=*cli.phrase
 caller	set source	operator	ran=false	err=cli.renderedError
-caller	set source	device	ran=false	err=host.localizedHostError
+caller	set source	device	ran=false	err=*cli.phrase
 caller	settings describe	session	ran=true	err=-
 caller	settings describe	operator	ran=true	err=-
-caller	settings describe	device	ran=false	err=host.localizedHostError
-caller	settings get	session	ran=false	err=host.localizedHostError
+caller	settings describe	device	ran=false	err=*cli.phrase
+caller	settings get	session	ran=false	err=*cli.phrase
 caller	settings get	operator	ran=true	err=-
-caller	settings get	device	ran=false	err=host.localizedHostError
-caller	settings set	session	ran=false	err=host.localizedHostError
+caller	settings get	device	ran=false	err=*cli.phrase
+caller	settings set	session	ran=false	err=*cli.phrase
 caller	settings set	operator	ran=false	err=cli.renderedError
-caller	settings set	device	ran=false	err=host.localizedHostError
+caller	settings set	device	ran=false	err=*cli.phrase
 caller	setup check	session	ran=true	err=-
 caller	setup check	operator	ran=true	err=-
-caller	setup check	device	ran=false	err=host.localizedHostError
-caller	setup run	session	ran=false	err=host.localizedHostError
+caller	setup check	device	ran=false	err=*cli.phrase
+caller	setup run	session	ran=false	err=*cli.phrase
 caller	setup run	operator	ran=true	err=-
-caller	setup run	device	ran=false	err=host.localizedHostError
+caller	setup run	device	ran=false	err=*cli.phrase
 caller	setup screen	session	ran=true	err=-
 caller	setup screen	operator	ran=true	err=-
-caller	setup screen	device	ran=false	err=host.localizedHostError
-caller	skill activate	session	ran=false	err=host.localizedHostError
+caller	setup screen	device	ran=false	err=*cli.phrase
+caller	skill activate	session	ran=false	err=*cli.phrase
 caller	skill activate	operator	ran=true	err=-
-caller	skill activate	device	ran=false	err=host.localizedHostError
+caller	skill activate	device	ran=false	err=*cli.phrase
 caller	skill list	session	ran=true	err=-
 caller	skill list	operator	ran=true	err=-
-caller	skill list	device	ran=false	err=host.localizedHostError
-caller	ui apps delete	session	ran=false	err=host.localizedHostError
+caller	skill list	device	ran=false	err=*cli.phrase
+caller	ui apps delete	session	ran=false	err=*cli.phrase
 caller	ui apps delete	operator	ran=false	err=cli.renderedError
-caller	ui apps delete	device	ran=false	err=host.localizedHostError
-caller	ui apps get	session	ran=false	err=host.localizedHostError
+caller	ui apps delete	device	ran=false	err=*cli.phrase
+caller	ui apps get	session	ran=false	err=*cli.phrase
 caller	ui apps get	operator	ran=false	err=cli.renderedError
-caller	ui apps get	device	ran=false	err=host.localizedHostError
-caller	ui apps list	session	ran=false	err=host.localizedHostError
+caller	ui apps get	device	ran=false	err=*cli.phrase
+caller	ui apps list	session	ran=false	err=*cli.phrase
 caller	ui apps list	operator	ran=true	err=-
-caller	ui apps list	device	ran=false	err=host.localizedHostError
-caller	ui apps set	session	ran=false	err=host.localizedHostError
+caller	ui apps list	device	ran=false	err=*cli.phrase
+caller	ui apps set	session	ran=false	err=*cli.phrase
 caller	ui apps set	operator	ran=false	err=cli.renderedError
-caller	ui apps set	device	ran=false	err=host.localizedHostError
+caller	ui apps set	device	ran=false	err=*cli.phrase
 caller	ui catalog	session	ran=true	err=-
 caller	ui catalog	operator	ran=true	err=-
-caller	ui catalog	device	ran=false	err=host.localizedHostError
+caller	ui catalog	device	ran=false	err=*cli.phrase
 caller	ui contributions	session	ran=true	err=-
 caller	ui contributions	operator	ran=true	err=-
-caller	ui contributions	device	ran=false	err=host.localizedHostError
-caller	ui prefs get	session	ran=false	err=host.localizedHostError
+caller	ui contributions	device	ran=false	err=*cli.phrase
+caller	ui prefs get	session	ran=false	err=*cli.phrase
 caller	ui prefs get	operator	ran=true	err=-
-caller	ui prefs get	device	ran=false	err=host.localizedHostError
-caller	ui prefs reset	session	ran=false	err=host.localizedHostError
+caller	ui prefs get	device	ran=false	err=*cli.phrase
+caller	ui prefs reset	session	ran=false	err=*cli.phrase
 caller	ui prefs reset	operator	ran=true	err=-
-caller	ui prefs reset	device	ran=false	err=host.localizedHostError
-caller	ui prefs set	session	ran=false	err=host.localizedHostError
+caller	ui prefs reset	device	ran=false	err=*cli.phrase
+caller	ui prefs set	session	ran=false	err=*cli.phrase
 caller	ui prefs set	operator	ran=false	err=cli.renderedError
-caller	ui prefs set	device	ran=false	err=host.localizedHostError
+caller	ui prefs set	device	ran=false	err=*cli.phrase
 caller	update	session	ran=false	err=cli.renderedError
 caller	update	operator	ran=false	err=cli.renderedError
-caller	update	device	ran=false	err=host.localizedHostError
+caller	update	device	ran=false	err=*cli.phrase
 caller	usage	session	ran=true	err=-
 caller	usage	operator	ran=true	err=-
-caller	usage	device	ran=false	err=host.localizedHostError
-caller	vault export	session	ran=false	err=host.localizedHostError
+caller	usage	device	ran=false	err=*cli.phrase
+caller	vault export	session	ran=false	err=*cli.phrase
 caller	vault export	operator	ran=false	err=cli.renderedError
-caller	vault export	device	ran=false	err=host.localizedHostError
-caller	vault list	session	ran=false	err=host.localizedHostError
+caller	vault export	device	ran=false	err=*cli.phrase
+caller	vault list	session	ran=false	err=*cli.phrase
 caller	vault list	operator	ran=true	err=-
-caller	vault list	device	ran=false	err=host.localizedHostError
-caller	vault rm	session	ran=false	err=host.localizedHostError
+caller	vault list	device	ran=false	err=*cli.phrase
+caller	vault rm	session	ran=false	err=*cli.phrase
 caller	vault rm	operator	ran=false	err=cli.renderedError
-caller	vault rm	device	ran=false	err=host.localizedHostError
-caller	vault rotate	session	ran=false	err=host.localizedHostError
+caller	vault rm	device	ran=false	err=*cli.phrase
+caller	vault rotate	session	ran=false	err=*cli.phrase
 caller	vault rotate	operator	ran=true	err=-
-caller	vault rotate	device	ran=false	err=host.localizedHostError
-caller	vault set	session	ran=false	err=host.localizedHostError
+caller	vault rotate	device	ran=false	err=*cli.phrase
+caller	vault set	session	ran=false	err=*cli.phrase
 caller	vault set	operator	ran=false	err=cli.renderedError
-caller	vault set	device	ran=false	err=host.localizedHostError
+caller	vault set	device	ran=false	err=*cli.phrase
 caller	whoami	session	ran=true	err=-
 caller	whoami	operator	ran=true	err=-
-caller	whoami	device	ran=false	err=host.localizedHostError
-caller	worktree attach	session	ran=false	err=host.localizedHostError
+caller	whoami	device	ran=false	err=*cli.phrase
+caller	worktree attach	session	ran=false	err=*cli.phrase
 caller	worktree attach	operator	ran=false	err=cli.renderedError
-caller	worktree attach	device	ran=false	err=host.localizedHostError
-caller	worktree branches	session	ran=false	err=host.localizedHostError
+caller	worktree attach	device	ran=false	err=*cli.phrase
+caller	worktree branches	session	ran=false	err=*cli.phrase
 caller	worktree branches	operator	ran=false	err=cli.renderedError
-caller	worktree branches	device	ran=false	err=host.localizedHostError
-caller	worktree delete-branch	session	ran=false	err=host.localizedHostError
+caller	worktree branches	device	ran=false	err=*cli.phrase
+caller	worktree delete-branch	session	ran=false	err=*cli.phrase
 caller	worktree delete-branch	operator	ran=false	err=cli.renderedError
-caller	worktree delete-branch	device	ran=false	err=host.localizedHostError
-caller	worktree list	session	ran=false	err=host.localizedHostError
+caller	worktree delete-branch	device	ran=false	err=*cli.phrase
+caller	worktree list	session	ran=false	err=*cli.phrase
 caller	worktree list	operator	ran=true	err=-
-caller	worktree list	device	ran=false	err=host.localizedHostError
-caller	worktree prune-merged	session	ran=false	err=host.localizedHostError
+caller	worktree list	device	ran=false	err=*cli.phrase
+caller	worktree prune-merged	session	ran=false	err=*cli.phrase
 caller	worktree prune-merged	operator	ran=false	err=cli.renderedError
-caller	worktree prune-merged	device	ran=false	err=host.localizedHostError
+caller	worktree prune-merged	device	ran=false	err=*cli.phrase
 argv	account add	json=false	account add
 argv	account add	json=true	account add --json
 argv	account default	json=false	account default

@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -23,15 +24,15 @@ func stateFaults() []stateFault {
 		{state.ErrHostFull, clitext.HostFaultHostFull},
 		{state.ErrPriceAmount, clitext.HostFaultPriceAmount},
 		{state.ErrPriceCurrency, clitext.HostFaultPriceCurrency},
-		{state.ErrConnectionUnknown, clitext.StateFaultConnectionUnknown},
-		{state.ErrConnectionInUse, clitext.StateFaultConnectionInUse},
-		{state.ErrConnectionExists, clitext.StateFaultConnectionExists},
-		{state.ErrConnectionNotMember, clitext.HostFaultConnectionNotMember},
+		{connection.ErrUnknown, clitext.StateFaultConnectionUnknown},
+		{connection.ErrInUse, clitext.StateFaultConnectionInUse},
+		{connection.ErrExists, clitext.StateFaultConnectionExists},
+		{connection.ErrNotMember, clitext.HostFaultConnectionNotMember},
 		{state.ErrConnectionAlreadyInOrg, clitext.StateFaultConnectionAlreadyInOrg},
-		{state.ErrShareUnknown, clitext.HostFaultConnectionShareUnknown},
-		{state.ErrShareTargetUnknown, clitext.HostFaultConnectionShareTargetUnknown},
-		{state.ErrShareKindUnsupported, clitext.HostFaultConnectionShareKind},
-		{state.ErrSharePermission, clitext.StateFaultSharePermission},
+		{connection.ErrShareUnknown, clitext.HostFaultConnectionShareUnknown},
+		{connection.ErrShareTargetUnknown, clitext.HostFaultConnectionShareTargetUnknown},
+		{connection.ErrShareKindUnsupported, clitext.HostFaultConnectionShareKind},
+		{connection.ErrSharePermission, clitext.StateFaultSharePermission},
 		{state.ErrOrgExists, clitext.StateFaultOrgExists},
 		{state.ErrOrgUnknown, clitext.StateFaultOrgUnknown},
 		{state.ErrOrgNotMember, clitext.StateFaultOrgNotMember},

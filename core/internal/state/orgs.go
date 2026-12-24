@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
 // OrgRole is the role a person holds in an organisation. It is not a daemon role: an organisation admin gets no authz role from it.
@@ -34,8 +36,6 @@ var (
 	ErrOrgLastAdmin = errors.New("the last admin cannot leave while other members remain")
 	// ErrOrgOwnsConnections reports a departure of the last member of an organisation that still owns connections.
 	ErrOrgOwnsConnections = errors.New("the organisation still owns connections, so its last member cannot leave")
-	// ErrConnectionNotMember reports a request or an answer that would reach an organisation connection for a person who is not a member of its organisation.
-	ErrConnectionNotMember = errors.New("herrscher: this connection belongs to an organisation, and only its members can ask for it or use it: join the organisation again to get access")
 	// ErrConnectionAlreadyInOrg reports a move of a connection the organisation already owns.
 	ErrConnectionAlreadyInOrg = errors.New("the connection already belongs to this organisation")
 	// ErrInviteUnknown reports an invitation that is not held, or was already used.
@@ -123,6 +123,16 @@ func (s *State) OrgRoleOf(org, person string) (OrgRole, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.orgRoleLocked(org, person)
+}
+
+// OrgOwnersOf returns the owners the organisations of a person stand for on their connections, in registration order.
+func (s *State) OrgOwnersOf(person string) []string {
+	names := s.OrgsOf(person)
+	owners := make([]string, 0, len(names))
+	for _, name := range names {
+		owners = append(owners, OrgOwner(name))
+	}
+	return owners
 }
 
 // OrgsOf returns the names of the organisations a person belongs to, in registration order.
@@ -249,7 +259,7 @@ func (s *State) dropMemberLocked(orgIdx int, person string) error {
 	}
 	previousInvites, previousOrgs, previousGrants := slices.Clone(s.OrgInvites), cloneOrgs(s.Orgs), slices.Clone(s.AccessGrants)
 	org := s.Orgs[orgIdx].Name
-	s.AccessGrants = slices.DeleteFunc(slices.Clone(s.AccessGrants), func(grant AccessGrant) bool {
+	s.AccessGrants = slices.DeleteFunc(slices.Clone(s.AccessGrants), func(grant connection.Grant) bool {
 		return grant.Person == person && s.ownerLocked(grant.Connection) == OrgOwner(org)
 	})
 	s.Orgs[orgIdx].Members = slices.DeleteFunc(slices.Clone(s.Orgs[orgIdx].Members), func(m OrgMember) bool { return m.Person == person })
@@ -278,7 +288,7 @@ func (s *State) MoveConnectionToOrg(connID, org string) error {
 	}
 	idx := s.markIndexLocked(connID)
 	if idx < 0 {
-		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
+		return fmt.Errorf("%w: %q", connection.ErrUnknown, connID)
 	}
 	if s.ConnectionMarks[idx].Owner == OrgOwner(org) {
 		return fmt.Errorf("%w: %q", ErrConnectionAlreadyInOrg, connID)
@@ -289,25 +299,16 @@ func (s *State) MoveConnectionToOrg(connID, org string) error {
 	return s.saveOrRevertLocked(func() { s.ConnectionMarks = previous })
 }
 
-// Right is what a person may do on a connection, resolved by RightOn from its owner, the organisation that owns it and the shares.
-type Right struct {
-	Holds   bool
-	Manages bool
-	Kept    bool
-	Shared  bool
-	Share   Share
-}
-
 // RightOn resolves what a person may do on a connection. Ownership, membership and shares are all read here, so that a person who has left the organisation that owns a connection holds no right on it, its shares included.
-func (s *State) RightOn(connID, person string) Right {
+func (s *State) RightOn(connID, person string) connection.Right {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.rightOnLocked(connID, person)
 }
 
-func (s *State) rightOnLocked(connID, person string) Right {
+func (s *State) rightOnLocked(connID, person string) connection.Right {
 	owner := s.ownerLocked(connID)
-	right := Right{Kept: true}
+	right := connection.Right{Kept: true}
 	if org, isOrg := OrgOfOwner(owner); isOrg {
 		role, member := s.orgRoleLocked(org, person)
 		right.Holds = member

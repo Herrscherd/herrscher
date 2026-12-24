@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
+	"github.com/Herrscherd/herrscher/core/internal/deadline"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -442,7 +443,7 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		}
 	}()
 	return func(forgetCtx context.Context) {
-		runWithin(forgetCtx, func() {
+		deadline.Within(forgetCtx, func() {
 			<-recorded
 			if err := ledger.forget(posts); err != nil {
 				slog.Warn("the ledger of the posts for the gateways was not cleared", "err", err)

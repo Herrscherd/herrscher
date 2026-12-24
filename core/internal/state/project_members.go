@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
 // ProjectRole is what a member may do in a project. It is a third axis, apart from the daemon's roles and an organisation's.
@@ -414,7 +416,7 @@ func (s *State) AttachProjectConnection(project, connID string, actor Actor, now
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.markIndexLocked(connID) < 0 {
-		return fmt.Errorf("%w: %q", ErrConnectionUnknown, connID)
+		return fmt.Errorf("%w: %q", connection.ErrUnknown, connID)
 	}
 	return s.changeProjectLocked(project, actor, func(target *Project) error {
 		if slices.Contains(target.Connections, connID) {

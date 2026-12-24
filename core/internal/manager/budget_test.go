@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -196,7 +197,7 @@ func TestSessionBudgetGate_CheckReadsNoCohortMemberWithoutACohortCap(t *testing.
 
 func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.ConnectionMarks = []state.ConnectionMark{{ID: "sub", Subscription: true}}
+	st.ConnectionMarks = []connection.Mark{{ID: "sub", Subscription: true}}
 	st.Sessions = []state.Session{{Name: "game", Connection: "sub", TokenCap: 100}}
 	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "game"), state.TranscriptEntry{
 		Ts: "2026-08-04T00:00:00Z", Role: "assistant", Text: "done", TokensIn: 60, TokensOut: 40,
@@ -226,7 +227,7 @@ func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
 
 func TestSessionBudgetGate_SubscriptionCohortTokensFollowTheSwitch(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.ConnectionMarks = []state.ConnectionMark{{ID: "api"}, {ID: "sub", Subscription: true}}
+	st.ConnectionMarks = []connection.Mark{{ID: "api"}, {ID: "sub", Subscription: true}}
 	st.Sessions = []state.Session{
 		{Name: "parent", Connection: "api", CohortTokenCap: 100},
 		{Name: "child", Parent: "parent", Connection: "sub"},

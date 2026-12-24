@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -18,7 +19,7 @@ func TestSessionOnADeclaredConnectionWithoutItsTokenFailsInsteadOfFallingBack(t 
 	}
 	req := BackendRequest{AccountRoot: root, Connection: "testbackend:key-1", Person: state.LocalPersonID}
 	env, _, err := sessionEnv(t.Context(), clitext.NewMessages(), req, backendfixture.Kind, modelRoute{})
-	if !errors.Is(err, errConnectionNoToken) {
-		t.Fatalf("sessionEnv err = %v, env = %v; want errConnectionNoToken, not a fallback to the default account", err, env)
+	if !errors.Is(err, connection.ErrNoToken) {
+		t.Fatalf("sessionEnv err = %v, env = %v; want connection.ErrNoToken, not a fallback to the default account", err, env)
 	}
 }

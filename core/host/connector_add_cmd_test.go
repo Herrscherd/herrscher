@@ -22,6 +22,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -540,7 +541,7 @@ func TestATypedSecretInstanceFromASessionPostsTheCommandAndCreatesNothing(t *tes
 	}
 	for _, tc := range cases {
 		done := rig.callAsync(t.Context(), t, tc.argv...)
-		rig.allowOnly(t, verbSubject(tc.argv))
+		rig.allowOnly(t, cli.CommandLine(tc.argv))
 		call := <-done
 		if call.err != nil {
 			t.Fatalf("%v: %v", tc.argv, call.err)
@@ -703,9 +704,9 @@ func TestTheStartupNoticesReadInEnglishAndFrench(t *testing.T) {
 func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
-	verbs := rig.hub.connectors.families["alpha"]
+	ledger := rig.hub.connectors.families["alpha"].operator.ledger
 	var failWrites atomic.Bool
-	verbs.ledger.write = func(path string, raw []byte, mode os.FileMode) error {
+	ledger.write = func(path string, raw []byte, mode os.FileMode) error {
 		if failWrites.Load() {
 			return errors.New("the disk is full")
 		}
@@ -736,7 +737,7 @@ func TestALinkThatCannotBeRecordedIsStillWithdrawnAndTheOperatorIsTold(t *testin
 func TestASessionNoticeStaysOnTheEventStreamAndNeverReachesAGateway(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, _ := newOAuthAddRig(t, provider)
-	rig.hub.connectors.families["alpha"].notices.send("s1", ledgerUnreadable())
+	rig.hub.connectors.families["alpha"].operator.notices.send("s1", ledgerUnreadable())
 	if !strings.Contains(strings.Join(rig.events.all(), "\n"), "unreadable") {
 		t.Fatalf("the event stream does not carry the notice: %q", rig.events.all())
 	}
@@ -810,7 +811,7 @@ func TestNoConversationOfAnyGatewayReceivesAHostNotice(t *testing.T) {
 		watchers = append(watchers, watcher)
 		rig.sessions.register(name, startedSessionDriver(t, name, []contracts.GatewaySet{{Gateway: watcher}}))
 	}
-	notices := rig.hub.connectors.families["alpha"].notices
+	notices := rig.hub.connectors.families["alpha"].operator.notices
 	sessions := []string{"s1", "watch0", "watch1"}
 	for _, name := range sessions {
 		notices.send(name, ledgerUnreadable())

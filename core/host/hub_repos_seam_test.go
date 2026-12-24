@@ -45,9 +45,7 @@ func connectedHubWithForge(t *testing.T, listed []contracts.ForgeRepo, folders .
 	if !ok {
 		t.Fatal("the covering gate is not a connectors.Service")
 	}
-	h.forges = &connectorHost{families: map[string]*connectorVerbs{
-		testForgeKind: {service: service},
-	}}
+	h.forges = hostOfService(service)
 	return h
 }
 

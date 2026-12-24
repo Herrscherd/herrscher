@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
 func TestPutShareWhenEvaluatesTheRightUnderTheStateLock(t *testing.T) {
@@ -15,8 +16,8 @@ func TestPutShareWhenEvaluatesTheRightUnderTheStateLock(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	share := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand, GrantedBy: LocalPersonID}
-	permit := func(Right) bool {
+	share := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand, GrantedBy: LocalPersonID}
+	permit := func(connection.Right) bool {
 		if s.mu.TryLock() {
 			s.mu.Unlock()
 			t.Error("the permit ran without the state lock: a right could change between the check and the write")
@@ -36,9 +37,9 @@ func TestPutShareWhenRefusedWritesNothing(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	share := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand, GrantedBy: LocalPersonID}
-	refused := func(Right) bool { return false }
-	if err := s.PutShareWhen(share, computed("banyan:max-1"), "sam", refused); !errors.Is(err, ErrSharePermission) {
+	share := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand, GrantedBy: LocalPersonID}
+	refused := func(connection.Right) bool { return false }
+	if err := s.PutShareWhen(share, computed("banyan:max-1"), "sam", refused); !errors.Is(err, connection.ErrSharePermission) {
 		t.Fatalf("err = %v, want ErrSharePermission", err)
 	}
 	if shares := s.SnapshotShares(); len(shares) != 0 {
@@ -54,9 +55,9 @@ func TestPutShareWhenPassesTheRightOfTheActor(t *testing.T) {
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
 		t.Fatal(err)
 	}
-	share := Share{Connection: "banyan:max-1", Kind: ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: ShareOriginCommand, GrantedBy: LocalPersonID}
-	var seen Right
-	capture := func(right Right) bool {
+	share := connection.Share{Connection: "banyan:max-1", Kind: connection.ShareToPerson, Target: "sam", Level: contracts.LevelRead, Origin: connection.ShareOriginCommand, GrantedBy: LocalPersonID}
+	var seen connection.Right
+	capture := func(right connection.Right) bool {
 		seen = right
 		return true
 	}

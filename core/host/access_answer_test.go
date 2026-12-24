@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -22,7 +23,7 @@ func addManagerOfConnection(t *testing.T, store *state.State, person string) {
 		t.Fatal(err)
 	}
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
-	share := state.Share{Connection: shareTestConnection, Kind: state.ShareToPerson, Target: person, Level: contracts.LevelAdmin, Origin: state.ShareOriginCommand, GrantedBy: state.LocalPersonID}
+	share := connection.Share{Connection: shareTestConnection, Kind: connection.ShareToPerson, Target: person, Level: contracts.LevelAdmin, Origin: connection.ShareOriginCommand, GrantedBy: state.LocalPersonID}
 	if err := store.PutShare(share, live); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ func TestARefusedPersonGetsNoOnceGrantBack(t *testing.T) {
 	if _, err := memoized.connectionLease(context.Background(), accessLevel); err != nil {
 		t.Fatalf("lease spending the once grant: %v", err)
 	}
-	denial := state.AccessGrant{Connection: shareTestConnection, Person: req.Person, Kind: state.AccessGrantDenied, Expires: clock.Add(time.Hour)}
+	denial := connection.Grant{Connection: shareTestConnection, Person: req.Person, Kind: connection.GrantDenied, Expires: clock.Add(time.Hour)}
 	if err := store.PutAccessGrant(denial, clock); err != nil {
 		t.Fatalf("deny: %v", err)
 	}
@@ -196,7 +197,7 @@ func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := contracts.Input{Rest: []string{"testbackend:work"}}
-	reply, err := requestConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, fx.store, fx.catalog, sessions, input)
+	reply, err := requestConnection(principalCtx(t, "ana"), clitext.NewMessages(), i18n.English, fx.store, fx.catalog.over(fx.store), sessions, input)
 	if err != nil {
 		t.Fatalf("connection request: %v", err)
 	}
@@ -212,7 +213,7 @@ func requireNoToken(t *testing.T, where, text string) {
 
 func TestBuildBackendGivesTheOnceGrantBackWhenTheBackendFailsToStart(t *testing.T) {
 	fx := isolateTokenTest(t)
-	if err := fx.tokens.store(t.Context(), shareTestConnection, tokenSentinel); err != nil {
+	if err := fx.tokens.Store(t.Context(), shareTestConnection, tokenSentinel); err != nil {
 		t.Fatal(err)
 	}
 	store := shareTestStore(t, shareTestConnection)

@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -329,7 +330,7 @@ func TestWithoutAnExportTheCommandStillRunsAndIsStillLogged(t *testing.T) {
 }
 
 func TestTheOutcomeOfAFailedCommandNamesItsKind(t *testing.T) {
-	human := localizedHostError{text: "answered by the owner", cause: errHumanAnswerRole}
+	human := cli.Phrase("answered by the owner", errHumanAnswerRole)
 	for _, tc := range []struct {
 		name string
 		err  error

@@ -65,6 +65,11 @@ func newConnectorRigOwnedBy(t *testing.T, connector *contracts.Connector, entry 
 
 func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy pluginWrites) connRig {
 	t.Helper()
+	return newConnectorRigServed(t, connector, entry, person, policy, func(service connectors.Service) connectors.Service { return service })
+}
+
+func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry connectors.Instance, person string, policy pluginWrites, serve func(connectors.Service) connectors.Service) connRig {
+	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
 	if err != nil {
@@ -90,7 +95,7 @@ func newConnectorRigClassed(t *testing.T, connector *contracts.Connector, entry 
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	notices := &noticeSlot{}
-	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, notices, []*contracts.Connector{connector})
+	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), st, notices, []connectors.Service{serve(connectorService(partDir, st, connector).WithPeerFamilies([]*contracts.Connector{connector}))})
 	hosted.register(reg)
 	journal := newEventJournal()
 	watch, err := sessionWatchNode(clitext.NewMessages(), st, journal)
@@ -174,10 +179,10 @@ type ledgerWatch struct {
 }
 
 func watchLedgerWrites(rig connRig) *ledgerWatch {
-	verbs := rig.hub.connectors.families["alpha"]
+	ledger := rig.hub.connectors.families["alpha"].operator.ledger
 	watch := &ledgerWatch{changed: make(chan struct{}, 1)}
-	write := verbs.ledger.write
-	verbs.ledger.write = func(path string, raw []byte, mode os.FileMode) error {
+	write := ledger.write
+	ledger.write = func(path string, raw []byte, mode os.FileMode) error {
 		if err := write(path, raw, mode); err != nil {
 			return err
 		}
@@ -361,16 +366,7 @@ func TestAMemberWhoNamesNoInstanceIsToldWhyTheVerbFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := authz.WithPrincipal(t.Context(), authz.Principal{ID: device})
-	path := []string{"alpha", "read"}
-	verbs, isConnector := rig.hub.connectors.of(path)
-	if !isConnector {
-		t.Fatal("alpha read is not a connector verb")
-	}
-	spec, ok := verbs.operationOf(path)
-	if !ok {
-		t.Fatal("alpha read declares no operation")
-	}
-	_, err := verbs.runOperation(ctx, spec, contracts.Input{})
+	_, err := rig.hub.connectors.families["alpha"].run(ctx, "read", contracts.Input{})
 	if err == nil || !strings.Contains(err.Error(), "name an instance") {
 		t.Fatalf("alpha read without an instance name = %v, want the instance reason", err)
 	}
@@ -588,7 +584,7 @@ func TestASessionReadsItsOwnJournalEntriesAlone(t *testing.T) {
 
 func TestAQuestionSubjectQuotesWhatCouldDisguiseIt(t *testing.T) {
 	for _, token := range []string{"out.md\nallow", "\u202edm.tuo", "a\u200bb"} {
-		subject := verbSubject([]string{"alpha", "write", "bravo", "a.md", "--from", token})
+		subject := cli.CommandLine([]string{"alpha", "write", "bravo", "a.md", "--from", token})
 		if strings.ContainsAny(subject, "\n\u202e\u200b") {
 			t.Fatalf("subject %q holds the raw character", subject)
 		}
@@ -602,7 +598,7 @@ func TestASessionNeverReadsTheUsageNorPrunesTheJournal(t *testing.T) {
 	}
 }
 
-func operatorUsageRig(t *testing.T) (*connectorVerbs, connectors.Catalog) {
+func operatorUsageRig(t *testing.T) (*connectorFamily, connectors.Catalog) {
 	t.Helper()
 	partDir := t.TempDir()
 	st, err := state.LoadState(filepath.Join(partDir, "state.json"))
@@ -626,7 +622,7 @@ func operatorUsageRig(t *testing.T) (*connectorVerbs, connectors.Catalog) {
 			t.Fatal(appendErr)
 		}
 	}
-	return newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), st, partDir, &noticeSlot{}, connectorstest.New(t, "alpha").Connector()), catalog
+	return openConnectorFamily(t, testLanguage(), st, partDir, &noticeSlot{}, connectorstest.New(t, "alpha").Connector()), catalog
 }
 
 func resultText(t *testing.T, res contracts.Result, err error) string {
@@ -642,8 +638,8 @@ func resultText(t *testing.T, res contracts.Result, err error) string {
 }
 
 func TestTheOperatorSeesTheJournalUsage(t *testing.T) {
-	verbs, _ := operatorUsageRig(t)
-	res, err := verbs.usage(WithLocalOperator(t.Context()), contracts.Input{})
+	family, _ := operatorUsageRig(t)
+	res, err := family.run(WithLocalOperator(t.Context()), "usage", contracts.Input{})
 	out := resultText(t, res, err)
 	for _, want := range []string{"worker  lead", "unknown", "tree lead:", "in all:"} {
 		if !strings.Contains(out, want) {
@@ -653,12 +649,12 @@ func TestTheOperatorSeesTheJournalUsage(t *testing.T) {
 }
 
 func TestTheOperatorPrunesTheSessionsGone(t *testing.T) {
-	verbs, catalog := operatorUsageRig(t)
+	family, catalog := operatorUsageRig(t)
 	ctx := WithLocalOperator(t.Context())
-	if _, err := verbs.prune(ctx, contracts.Input{Args: make(map[string]string)}); !errors.Is(err, errConnectorPruneTarget) {
+	if _, err := family.run(ctx, "prune", contracts.Input{Args: make(map[string]string)}); err == nil || !strings.Contains(err.Error(), "name what to prune") {
 		t.Fatalf("a prune naming nothing: err = %v", err)
 	}
-	res, err := verbs.prune(ctx, contracts.Input{Args: map[string]string{paramConnectorGone: "true"}})
+	res, err := family.run(ctx, "prune", contracts.Input{Args: map[string]string{"gone": "true"}})
 	out := resultText(t, res, err)
 	if !strings.Contains(out, "1 journal file removed") {
 		t.Fatalf("prune = %q", out)
@@ -723,31 +719,6 @@ func TestNoVerbPrintsTheSecretOfAKeyedInstance(t *testing.T) {
 	}
 }
 
-func TestAFileCopyNeedsASessionOrTheOperatorsTerminal(t *testing.T) {
-	fake := connectorstest.New(t, "alpha")
-	partDir := t.TempDir()
-	catalog := connectors.Open(partDir, "alpha")
-	if err := catalog.Add(t.Context(), connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, nil, ""); err != nil {
-		t.Fatal(err)
-	}
-	fake.Put(t, "bravo", "a.md", "x")
-	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
-	read, _ := verbs.connector().Operation("read")
-	dest := filepath.Join(t.TempDir(), "copy")
-	input := contracts.Input{Args: map[string]string{"to": dest}, Rest: []string{"bravo", "a.md"}}
-	for name, ctx := range map[string]context.Context{"no principal": t.Context(), "a gateway human": contracts.WithPrincipal(t.Context(), "chat:42")} {
-		if _, err := verbs.runOperation(ctx, read, input); !errors.Is(err, errConnectorLocalForbidden) {
-			t.Errorf("%s: err = %v, want errConnectorLocalForbidden", name, err)
-		}
-	}
-	if _, err := verbs.runOperation(WithLocalOperator(t.Context()), read, input); err != nil {
-		t.Fatalf("the operator's terminal: %v", err)
-	}
-	if raw, err := os.ReadFile(dest); err != nil || string(raw) != "x" {
-		t.Fatalf("copy = %q, %v", raw, err)
-	}
-}
-
 func TestTheConnectorCheckDegradesOnlyWhenAnInstanceNeedsItsCommand(t *testing.T) {
 	partDir := t.TempDir()
 	fake := connectorstest.New(t, "alpha")
@@ -790,60 +761,9 @@ func TestAListingCutShortSaysSoAndItsJSONStaysTheEntries(t *testing.T) {
 	}
 }
 
-func TestTheLogShowsEveryPathOfACallWhole(t *testing.T) {
-	entry := connectors.Entry{Time: time.Now(), Instance: "bravo", Path: "a.md", Paths: []string{"a.md", "Mon Archive/a.md"}, Op: "move", Outcome: connectors.OutcomeDone}
-	line := journalLine(&entry, clitext.For(i18n.English))
-	if !strings.Contains(line, `move bravo:a.md "Mon Archive/a.md"  done`) {
-		t.Fatalf("log line = %q, want both paths, the one with a space quoted", line)
-	}
-}
-
 func startedSessionDriver(t *testing.T, name string, gateways []contracts.GatewaySet) *sessionDriver {
 	t.Helper()
 	driver := newSessionDriver(clitext.NewMessages(), name, gateways, nil, nil, io.Discard)
 	go driver.deliverNotices(t.Context())
 	return driver
-}
-
-func TestTheJournalLineReadsItsReasonInTheOperatorLanguage(t *testing.T) {
-	phrases := map[connectors.Reason]clitext.Key{
-		connectors.ReasonRefused:            clitext.HostConnectorReasonRefused,
-		connectors.ReasonOperatorOnly:       clitext.HostConnectorReasonOperatorOnly,
-		connectors.ReasonOperatorOnlyParam:  clitext.HostConnectorReasonOperatorOnlyParam,
-		connectors.ReasonJournalFull:        clitext.HostConnectorReasonJournalFull,
-		connectors.ReasonFailed:             clitext.HostConnectorReasonFailed,
-		connectors.ReasonCopyNotPlaced:      clitext.HostConnectorReasonCopyNotPlaced,
-		connectors.ReasonPruned:             clitext.HostConnectorReasonPruned,
-		connectors.ReasonPathNotUTF8:        clitext.HostConnectorReasonPathNotUTF8,
-		connectors.ReasonPathControl:        clitext.HostConnectorReasonPathControl,
-		connectors.ReasonPathInvisible:      clitext.HostConnectorReasonPathInvisible,
-		connectors.ReasonUnknownOperation:   clitext.HostConnectorReasonUnknownOperation,
-		connectors.ReasonLocalSymlink:       clitext.HostFaultConnectorLocalSymlink,
-		connectors.ReasonLocalShortName:     clitext.HostFaultConnectorLocalShortName,
-		connectors.ReasonLocalPathProtected: clitext.HostFaultConnectorLocalProtected,
-		connectors.ReasonLocalPathOutside:   clitext.HostFaultConnectorLocalOutside,
-	}
-	for reason, key := range phrases {
-		t.Run(string(reason), func(t *testing.T) {
-			entry := connectors.Entry{Time: time.Now(), Instance: "bravo", Path: "a.md", Op: "read", Outcome: connectors.OutcomeFailed, Reason: reason, Count: 2}
-			english := journalLine(&entry, clitext.For(i18n.English))
-			french := journalLine(&entry, clitext.For(i18n.French))
-			phrase, err := clitext.NewMessages().Text(i18n.French, key, journalReasonParams(&entry))
-			if err != nil {
-				t.Fatalf("French phrase: %v", err)
-			}
-			if !strings.HasSuffix(french, "  "+phrase) || french == english {
-				t.Fatalf("French line = %q, want it to end with %q and not the English line %q", french, phrase, english)
-			}
-		})
-	}
-}
-
-func TestTheJournalLineSeparatesTheReasonFromItsCause(t *testing.T) {
-	entry := connectors.Entry{Time: time.Now(), Instance: "bravo", Path: "a.md", Op: "read", Outcome: connectors.OutcomeFailed, Reason: connectors.ReasonFailed, Cause: "disk full"}
-	translator := clitext.For(i18n.French)
-	want := translator.Text(clitext.HostConnectorReasonFailed, nil) + clitext.DetailOf(translator, "disk full")
-	if line := journalLine(&entry, translator); !strings.HasSuffix(line, "  "+want) {
-		t.Fatalf("line = %q, want it to end with %q", line, want)
-	}
 }

@@ -4,8 +4,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
@@ -75,8 +73,8 @@ func listedAs(t *testing.T, instances ...connectors.Instance) string {
 		}
 	}
 	fake := connectorstest.New(t, "alpha")
-	verbs := newConnectorVerbs(clitext.NewMessages(), fixedLanguage(i18n.English), nil, partDir, &noticeSlot{}, fake.Connector())
-	res, err := verbs.list(WithLocalOperator(t.Context()), contracts.Input{JSON: true})
+	family := openConnectorFamily(t, testLanguage(), nil, partDir, &noticeSlot{}, fake.Connector())
+	res, err := family.run(WithLocalOperator(t.Context()), verbList, contracts.Input{JSON: true})
 	if err != nil {
 		t.Fatalf("alpha list --json: %v", err)
 	}

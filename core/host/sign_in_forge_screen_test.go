@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -27,11 +26,8 @@ func TestTheLoginCommandTheScreenShowsIsACommandOfTheConnectorTree(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	verbs := newConnectorVerbs(clitext.NewMessages(), func() i18n.Language { return i18n.English }, state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
-	node, err := verbs.node()
-	if err != nil {
-		t.Fatal(err)
-	}
+	family := openConnectorFamily(t, testLanguage(), state.NewState(t.TempDir()+"/state.json"), t.TempDir(), nil, connector)
+	node := family.commands.Node()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := reg.Mount(contracts.Native(), node); err != nil {
 		t.Fatal(err)

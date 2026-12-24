@@ -12,10 +12,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
+type keyedError interface {
+	error
+	Key() localized.Key
+}
+
 func requireKey(t *testing.T, err error, want clitext.Key) {
 	t.Helper()
-	keyed, found := errors.AsType[localized.Keyed](err)
-	if !found || keyed.MessageKey() != want {
+	keyed, found := errors.AsType[keyedError](err)
+	if !found || keyed.Key() != want {
 		t.Fatalf("err = %v, want the message %q", err, want)
 	}
 }

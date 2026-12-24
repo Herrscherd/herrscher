@@ -78,7 +78,7 @@ func TestALeaseWhoseShareLevelDroppedBeforeItsGrantIsRefused(t *testing.T) {
 
 func TestALeaseLostBeforeItsGrantIsReleasedAndRefused(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, organisation.RoleMember)
+	reviewJoin(t, store, organisation.RoleMember)
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}

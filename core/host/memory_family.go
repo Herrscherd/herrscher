@@ -7,12 +7,12 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/memory/memorycmd"
 	"github.com/Herrscherd/herrscher/core/internal/memory/recallfile"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -21,15 +21,15 @@ import (
 )
 
 func mountMemoryFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State) error {
+	ledger := recallfile.Beside(statePathOf(store))
 	return memorycmd.Mount(reg, memorycmd.Needs{
-		Messages: messages,
-		Language: lang,
-		Lend:     lendFirstMemory(messages),
-		MayRead:  sessionMemoryGate(store, projects.RoleRead),
-		MayWrite: sessionMemoryGate(store, projects.RoleWrite),
-		Ledger:   recallfile.Beside(statePathOf(store)),
-		Now:      time.Now,
-		Log:      slog.Default(),
+		Messages:   messages,
+		Language:   lang,
+		Lend:       lendFirstMemory(messages),
+		MayRead:    sessionMemoryGate(store, projects.RoleRead),
+		MayWrite:   sessionMemoryGate(store, projects.RoleWrite),
+		Shelf:      memory.NewShelf(recallNeeds(ledger, slog.Default())),
+		LedgerPath: ledger.Path(),
 	})
 }
 

@@ -76,10 +76,7 @@ func stampUsage(records []usage.Record, current *state.State, sess state.Session
 		Project:      sess.Project,
 		Subscription: current.ConnectionSubscription(sess.Connection),
 	}
-	if owner.Account == "" && owner.Connection != "" && holdsToken(owner.Connection) {
-		owner.Account = usage.ConnectionAccount(owner.Connection)
-	}
-	owner.Own(records)
+	owner.PaidByToken(holdsToken).Own(records)
 	return records
 }
 

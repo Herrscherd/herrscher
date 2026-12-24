@@ -25,6 +25,14 @@ func (o Owner) Own(records []Record) {
 	}
 }
 
+// PaidByToken names the account after the connection when the session runs on no account and the token of its connection pays for it.
+func (o Owner) PaidByToken(holdsToken func(connection string) bool) Owner {
+	if o.Account == "" && o.Connection != "" && holdsToken(o.Connection) {
+		o.Account = ConnectionAccount(o.Connection)
+	}
+	return o
+}
+
 // ConnectionAccount is the account name of the turns paid by the token of a connection, which has no profile.
 func ConnectionAccount(connection string) string {
 	return connectionLabelPrefix + connection

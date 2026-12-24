@@ -23,7 +23,6 @@ const (
 	hostWatchEvery      = 5 * time.Minute
 	hostWatchReachLimit = hostCheckReachLimit
 	quotaWatchEvery     = 5 * time.Minute
-	quotaLowPercent     = 90
 	skillWatchEvery     = 5 * time.Minute
 	skillWatchLimit     = 500
 )
@@ -168,21 +167,14 @@ func hostReachability(messages *clitext.Messages, lang languageSource, warn io.W
 	}
 }
 
-type quotaKey struct {
-	vendor  string
-	account string
-	window  contracts.LimitWindow
-	scope   string
-}
-
 type quotaWatch struct {
-	read      func(ctx context.Context) []usage.AccountLimits
-	notices   *sessionNotices
-	announced map[quotaKey]time.Time
+	read    func(ctx context.Context) []usage.AccountLimits
+	notices *sessionNotices
+	alarm   *usage.QuotaAlarm
 }
 
 func newQuotaWatch(read func(ctx context.Context) []usage.AccountLimits, notices *sessionNotices) *quotaWatch {
-	return &quotaWatch{read: read, notices: notices, announced: make(map[quotaKey]time.Time)}
+	return &quotaWatch{read: read, notices: notices, alarm: usage.NewQuotaAlarm()}
 }
 
 func (w *quotaWatch) run(ctx context.Context) {
@@ -192,34 +184,20 @@ func (w *quotaWatch) run(ctx context.Context) {
 }
 
 func (w *quotaWatch) observe(readings []usage.AccountLimits) {
-	for index := range readings {
-		reading := &readings[index]
-		if reading.Status != usage.LimitsReady {
-			continue
-		}
-		for _, limit := range reading.Limits {
-			if limit.UsedPercent < quotaLowPercent {
-				continue
-			}
-			key := quotaKey{vendor: reading.Vendor, account: reading.Account, window: limit.Window, scope: limit.Scope}
-			if last, seen := w.announced[key]; seen && last.Equal(limit.ResetsAt) {
-				continue
-			}
-			w.announced[key] = limit.ResetsAt
-			w.notices.fleet(quotaNotice(reading, limit))
-		}
+	for _, low := range w.alarm.Ring(readings) {
+		w.notices.fleet(quotaNotice(low))
 	}
 }
 
-func quotaNotice(reading *usage.AccountLimits, limit contracts.Limit) contracts.Notice {
-	account := reading.Account
+func quotaNotice(low usage.LowQuota) contracts.Notice {
+	account := low.Account
 	if account == "" {
-		account = reading.Vendor
+		account = low.Vendor
 	}
 	return contracts.Notice{Code: contracts.CodeQuotaLow, Args: []contracts.Arg{
-		contracts.Text("Backend", reading.Vendor),
+		contracts.Text("Backend", low.Vendor),
 		contracts.Text("Account", account),
-		contracts.Text("Percent", strconv.Itoa(int(limit.UsedPercent))),
+		contracts.Text("Percent", strconv.Itoa(int(low.UsedPercent))),
 	}}
 }
 

@@ -9,14 +9,39 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// Needs is what a Reporter reads. Without Transcripts and Prices the ledger alone is
-// counted, at the costs it holds. Any function may be left out: nothing is then reported
-// of what it would answer.
+// TurnJournal is where the turns of the sessions are written down, and the clock they are dated by.
+type TurnJournal interface {
+	LocalNow() time.Time
+	Records(rng Range) ([]Record, error)
+	RecordsFrom(since time.Time) ([]Record, error)
+}
+
+// LimitReadings asks the vendors what is left on the accounts. ReadRecent may answer from an older reading.
+type LimitReadings interface {
+	Read(ctx context.Context, targets []Target) []AccountLimits
+	ReadRecent(ctx context.Context, targets []Target) []AccountLimits
+}
+
+// TranscriptTotals counts what the vendors wrote down on their own. Scan reads the sources again, View answers from the last scan.
+type TranscriptTotals interface {
+	Scan(ctx context.Context, sources []TranscriptSource) error
+	View(since time.Time) TranscriptView
+}
+
+// PriceList is the published prices. Refresh fetches them again when they are due, Book holds the last ones fetched.
+type PriceList interface {
+	Refresh(ctx context.Context) error
+	Book() PriceBook
+}
+
+// Needs is what a Reporter reads. Ledger and Limits are required. Without Transcripts
+// and Prices the ledger alone is counted, at the costs it holds. Any function may be left
+// out: nothing is then reported of what it would answer.
 type Needs struct {
-	Ledger        Ledger
-	Limits        *LimitsCache
-	Transcripts   *TranscriptIndex
-	Prices        *PriceSource
+	Ledger        TurnJournal
+	Limits        LimitReadings
+	Transcripts   TranscriptTotals
+	Prices        PriceList
 	Targets       func() []Target
 	Homes         func() []TranscriptSource
 	ProjectCounts func() map[AccountKey]int
@@ -120,11 +145,15 @@ func (r *Reporter) Warm(ctx context.Context) {
 
 // Refresh brings the price list and the totals of the transcripts up to date.
 func (r *Reporter) Refresh(ctx context.Context) {
-	if err := r.needs.Prices.Refresh(ctx); err != nil && ctx.Err() == nil {
-		r.needs.Log.Warn("usage: price list not refreshed", "err", err)
+	if r.needs.Prices != nil {
+		if err := r.needs.Prices.Refresh(ctx); err != nil && ctx.Err() == nil {
+			r.needs.Log.Warn("usage: price list not refreshed", "err", err)
+		}
 	}
-	if err := r.needs.Transcripts.Scan(ctx, r.needs.Homes()); err != nil && ctx.Err() == nil {
-		r.needs.Log.Warn("usage: transcripts not read", "err", err)
+	if r.needs.Transcripts != nil {
+		if err := r.needs.Transcripts.Scan(ctx, r.needs.Homes()); err != nil && ctx.Err() == nil {
+			r.needs.Log.Warn("usage: transcripts not read", "err", err)
+		}
 	}
 }
 
@@ -167,11 +196,11 @@ func (r *Reporter) ledgerViews(rng Range) ledgerViews {
 	ledger := r.needs.Ledger
 	if rng.Span() >= Range7d.Span() {
 		records, err := ledger.Records(rng)
-		return ledgerViews{ranged: records, week: RecordsSince(records, ledger.Now().Add(-Range7d.Span())), rangedErr: err, weekErr: err}
+		return ledgerViews{ranged: records, week: RecordsSince(records, ledger.LocalNow().Add(-Range7d.Span())), rangedErr: err, weekErr: err}
 	}
 	week, weekErr := ledger.Records(Range7d)
 	if weekErr == nil {
-		return ledgerViews{ranged: RecordsSince(week, ledger.Now().Add(-rng.Span())), week: week}
+		return ledgerViews{ranged: RecordsSince(week, ledger.LocalNow().Add(-rng.Span())), week: week}
 	}
 	ranged, err := ledger.Records(rng)
 	return ledgerViews{ranged: ranged, week: week, rangedErr: err, weekErr: weekErr}

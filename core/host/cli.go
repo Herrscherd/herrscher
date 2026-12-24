@@ -542,19 +542,6 @@ func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
 	})
 }
 
-func memoryKinds() []contracts.NodeKind {
-	return []contracts.NodeKind{
-		contracts.KindOrganization, contracts.KindProject, contracts.KindRepo,
-		contracts.KindServer, contracts.KindArchitecture, contracts.KindProduction,
-		contracts.KindSession, contracts.KindDecision, contracts.KindUser,
-		contracts.KindAgent, contracts.KindDomain,
-	}
-}
-
-func memoryKindAllowed(kind contracts.NodeKind) bool {
-	return slices.Contains(memoryKinds(), kind)
-}
-
 func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, seedCoord *coordinatorSlot, commands []contracts.Command) error {
 	repo, err := sessionRepoCommands(sessions.messages, options.live.Get, hostState, filepath.Dir(options.StatePath), sessions, options.Models)
 	if err != nil {

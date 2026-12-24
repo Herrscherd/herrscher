@@ -13831,6 +13831,11 @@
     "other": "verrou d'état"
   },
   {
+    "id": "cli.memory.unknown_kind",
+    "description": "`memory record` refuses a kind that is not one of a memory, Kind carries it",
+    "other": "type de mémoire inconnu : « {{.Kind}} »"
+  },
+  {
     "id": "cli.memory.wrap",
     "description": "A memory failure at first start, Detail carries the cause",
     "other": "mémoire"

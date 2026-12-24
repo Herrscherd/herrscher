@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
@@ -272,8 +273,8 @@ func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 }
 
 func (d *sessionDriver) settleRecalls(event contracts.Event) contracts.Event {
-	d.recalls.observe(event)
-	event.Injected = withoutRecallKeys(event.Injected)
+	d.recalls.Observe(event)
+	event.Injected = memory.WithoutKeys(event.Injected)
 	return event
 }
 

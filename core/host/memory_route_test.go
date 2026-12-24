@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -90,7 +90,7 @@ func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	found, err := searchMemory(ctx, clitext.NewMessages(), i18n.English, first, contracts.Input{Args: map[string]string{"text": marker}})
+	found, err := runMemoryAs(t, nil, authz.Principal{}, "search", "--text", marker)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore(t *testing.T) {
 		t.Fatalf("memory search returned %q, want the key %q", found, key)
 	}
 
-	located, err := renderedText(locateMemoryNode(ctx, first, contracts.Input{Args: map[string]string{"key": gotKey}}))
+	located, err := runMemoryAs(t, nil, authz.Principal{}, "locate", "--key", gotKey)
 	if err != nil {
 		t.Fatal(err)
 	}

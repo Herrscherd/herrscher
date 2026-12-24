@@ -4167,8 +4167,8 @@
     "other": "no source set; run /set source <path> first"
   },
   {
-    "id": "cli.host.fault.worktree_sessions_read",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (worktree sessions read)",
+    "id": "cli.worktree.sessions_read",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.sessions_read)",
     "other": "worktree: cannot read the sessions directory"
   },
   {
@@ -6491,7 +6491,7 @@
     "other": "name of the local branch to delete"
   },
   {
-    "id": "cli.worktree.delete_branch.unknown",
+    "id": "cli.worktree.branch.unknown",
     "description": "Error: the branch is not a local branch of the repository",
     "other": "branch {{.Name}} is not a local branch of the repository"
   },
@@ -6516,9 +6516,9 @@
     "other": "origin's default branch names no commit, so no base is used for {{.Name}}; reset it with git remote set-head origin -a"
   },
   {
-    "id": "cli.worktree.delete_branch.bad_name",
-    "description": "Error: the name is not a valid branch name, so the branch is refused",
-    "other": "branch {{.Name}} is not a valid branch name and cannot be deleted"
+    "id": "cli.worktree.branch.bad_name",
+    "description": "Error: the branch name is not valid",
+    "other": "branch name {{.Name}} is not valid"
   },
   {
     "id": "cli.worktree.delete_branch.moved",
@@ -13117,16 +13117,6 @@
     "id": "cli.help.param.forge.repo",
     "description": "Help of the --repo param of the forge commands",
     "other": "the repository of the project, when the project holds several"
-  },
-  {
-    "id": "cli.worktree.attach.unknown",
-    "description": "Error: the branch is not a local branch of the repository",
-    "other": "branch {{.Name}} is not a local branch of the repository"
-  },
-  {
-    "id": "cli.worktree.attach.bad_name",
-    "description": "Error: the branch name is not valid",
-    "other": "branch name {{.Name}} is not valid"
   },
   {
     "id": "cli.worktree.prune_merged.unconfirmed",

@@ -14,7 +14,7 @@ func (w *Worktreer) AttachBranch(ctx context.Context, repo, name, branch string)
 	if err := ctx.Err(); err != nil {
 		return Checkout{}, err
 	}
-	path := filepath.Join(SessionsRoot(repo, w.instanceID), name)
+	path := filepath.Join(w.sessionsRoot(repo), name)
 	out, err := gitenv.Command(ctx, subWorktreeArgs(repo, attachWorktreeArgs(path, branch))...).CombinedOutput()
 	if err != nil {
 		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)

@@ -14,18 +14,26 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
+)
+
+const (
+	worktreeList         = "list"
+	worktreeBranches     = "branches"
+	worktreeDeleteBranch = "delete-branch"
+	worktreePruneMerged  = "prune-merged"
 )
 
 func worktreeListArgs() []string {
-	return []string{nsWorktree, verbWorktreeList}
+	return []string{worktreecmd.FamilyName, worktreeList}
 }
 
 func worktreeBranchesArgs() []string {
-	return []string{nsWorktree, verbWorktreeBranches, "--project", "work"}
+	return []string{worktreecmd.FamilyName, worktreeBranches, "--project", "work"}
 }
 
 func worktreeDeleteBranchArgs() []string {
-	return []string{nsWorktree, verbWorktreeDeleteBranch, "--project", "work", "--branch", "feat"}
+	return []string{worktreecmd.FamilyName, worktreeDeleteBranch, "--project", "work", "--branch", "feat"}
 }
 
 func TestAViewerAndAMemberReadTheMountedWorktreesAndWriteNothing(t *testing.T) {
@@ -56,7 +64,7 @@ func TestOnlyAnOperatorDeletesABranchThroughTheMountedWorktree(t *testing.T) {
 	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), worktreeDeleteBranchArgs()); err != nil {
 		t.Fatalf("an operator was refused worktree delete-branch through the hub: %v", err)
 	}
-	if routing := mountedRoute(t, reg, []string{nsWorktree, verbWorktreeDeleteBranch}); !routing.writes {
+	if routing := mountedRoute(t, reg, []string{worktreecmd.FamilyName, worktreeDeleteBranch}); !routing.writes {
 		t.Fatalf("worktree delete-branch routed as a read: %+v", routing)
 	}
 }
@@ -104,7 +112,7 @@ func TestAWorktreeFacadeStaysOutsideTheMountedFamily(t *testing.T) {
 		if !IsWorktreeFacade(args) {
 			t.Fatalf("worktree %s is not served by the facade", sub)
 		}
-		full := append([]string{nsWorktree}, args...)
+		full := append([]string{worktreecmd.FamilyName}, args...)
 		if path, _, found := reg.Index().Resolve(full); found {
 			t.Fatalf("worktree %s resolved to the command %v, want none", sub, path)
 		}
@@ -112,10 +120,28 @@ func TestAWorktreeFacadeStaysOutsideTheMountedFamily(t *testing.T) {
 			t.Fatalf("worktree %s dispatched on the host: err = %v, want the unknown command refusal", sub, err)
 		}
 	}
-	if IsWorktreeFacade([]string{verbWorktreeList}) || IsWorktreeFacade(nil) {
+	if IsWorktreeFacade([]string{worktreeList}) || IsWorktreeFacade(nil) {
 		t.Fatal("the facade serves worktree list or a bare worktree, want the registry")
 	}
 	if _, mounted := reg.Index().Mounted(worktreeListArgs()); !mounted {
 		t.Fatal("worktree list is not a mounted leaf")
+	}
+}
+
+func TestPruneMergedIsRefusedToStewardsAndSessions(t *testing.T) {
+	reg := realRegistry(t)
+	path := []string{worktreecmd.FamilyName, worktreePruneMerged}
+	refused := 0
+	for _, holder := range goldenHolders() {
+		if !strings.HasPrefix(holder.name, "agent") && !strings.HasPrefix(holder.name, "steward") {
+			continue
+		}
+		refused++
+		if got := goldenVerdict(reg, path, holder); !strings.HasPrefix(got, "refuse:") {
+			t.Fatalf("prune-merged for %s = %s, want a refusal: a session never prunes", holder.name, got)
+		}
+	}
+	if refused == 0 {
+		t.Fatal("no session or steward holder was checked")
 	}
 }

@@ -16,6 +16,8 @@ import (
 
 const (
 	nsForge         = "forge"
+	paramProject    = "project"
+	paramRepo       = "repo"
 	verbForgeIssues = "issues"
 	verbForgePulls  = "pulls"
 	pullRequestOpen = "open"

@@ -185,13 +185,13 @@ func TestAddSessionRegistersItsProjectWithItsIdentifier(t *testing.T) {
 	must(t, s.AddSessionInSlot(Session{Name: "lead", Project: "neublox", Repo: "neublox", ChannelID: "1"}, nil))
 	must(t, s.AddSessionInSlot(Session{Name: "bob", Project: "neublox", Repo: "neublox", ChannelID: "2"}, nil))
 
-	projects := s.SnapshotProjects()
-	if len(projects) != 1 || projects[0].Name != "neublox" || projects[0].ID == "" {
-		t.Fatalf("projects = %+v, want one project neublox with an identifier", projects)
+	listed := s.SnapshotProjects()
+	if len(listed) != 1 || listed[0].Name != "neublox" || listed[0].ID == "" {
+		t.Fatalf("projects = %+v, want one project neublox with an identifier", listed)
 	}
 	for _, name := range []string{"lead", "bob"} {
-		if sess, _ := s.FindSession(name); sess.ProjectID != projects[0].ID {
-			t.Fatalf("session %s carries project identifier %q, want %q", name, sess.ProjectID, projects[0].ID)
+		if sess, _ := s.FindSession(name); sess.ProjectID != listed[0].ID {
+			t.Fatalf("session %s carries project identifier %q, want %q", name, sess.ProjectID, listed[0].ID)
 		}
 	}
 }

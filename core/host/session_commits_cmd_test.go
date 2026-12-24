@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -37,7 +38,7 @@ func runCommits(t *testing.T, reg *cli.Registry, args ...string) (string, error)
 
 func TestSessionCommitsListsTheBranchCommitsAsJSON(t *testing.T) {
 	dir := changesFixtureRepo(t)
-	st := prState(t, dir, "")
+	st := sessionforgetest.State(t, dir, "")
 	reg := commitsRegistry(t, st)
 
 	out, err := runCommits(t, reg, "--name=alpha", "--json")
@@ -79,7 +80,7 @@ func TestSessionCommitsListsTheBranchCommitsAsJSON(t *testing.T) {
 
 func TestSessionCommitsLeavesStateUntouched(t *testing.T) {
 	dir := changesFixtureRepo(t)
-	st := prState(t, dir, "")
+	st := sessionforgetest.State(t, dir, "")
 	reg := commitsRegistry(t, st)
 	before := sessionsSnapshot(t, st)
 
@@ -93,7 +94,7 @@ func TestSessionCommitsLeavesStateUntouched(t *testing.T) {
 }
 
 func TestSessionCommitsRefusesUnknownSession(t *testing.T) {
-	st := prState(t, changesFixtureRepo(t), "")
+	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
 	reg := commitsRegistry(t, st)
 
 	_, err := runCommits(t, reg, "--name=ghost", "--json")
@@ -105,7 +106,7 @@ func TestSessionCommitsRefusesUnknownSession(t *testing.T) {
 
 func TestSessionCommitsRefusesRemoteSession(t *testing.T) {
 	dir := changesFixtureRepo(t)
-	st := prState(t, dir, "")
+	st := sessionforgetest.State(t, dir, "")
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +130,7 @@ func TestSessionCommitsRefusesAMemberOnAnotherPersonsSession(t *testing.T) {
 }
 
 func TestSessionCommitsRefusesASessionWithNoDirectory(t *testing.T) {
-	st := prState(t, changesFixtureRepo(t), "")
+	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "nodir", ChannelID: "chan-nodir"}, nil); err != nil {
 		t.Fatal(err)
 	}

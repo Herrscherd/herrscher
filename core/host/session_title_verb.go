@@ -10,6 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+const paramTitle = "title"
+
 func sessionTitleLeaf(name func(string) contracts.Name, messages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
 	return contracts.Leaf(name("set-title"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(setSessionTitle(messages, store, operator(), input.Get(paramName), input.Get(paramTitle)))

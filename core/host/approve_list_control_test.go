@@ -252,3 +252,22 @@ func TestApproveListHidesASameOwnerSessionOutsideTheAgentsSubtree(t *testing.T) 
 		t.Fatalf("agent of gamma sees %v, want no entry of alpha, a session of the same person outside its subtree", seen)
 	}
 }
+
+func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
+	st := twoPersonState(t)
+	approvals := testApprovals(t, named("alpha", "beta"))
+	for _, session := range []string{"alpha", "beta"} {
+		askAndWait(t, approvals, session, approval.Request{Tool: "shell"})
+	}
+	list := approveOver(t, st, approvals, &sessionTable{}, newAccessRig(t, st).access)
+
+	if seen := listedSessions(anaAs(authz.Human(authz.RoleMember)), t, list); len(seen) != 1 || seen[0] != "alpha" {
+		t.Fatalf("approve list seen by a member of ana = %v, want only alpha, the approval of his own session", seen)
+	}
+	if seen := listedSessions(anaAs(authz.Human(authz.RoleOperator)), t, list); len(seen) != 2 {
+		t.Fatalf("approve list seen by an operator of ana = %v, want alpha and beta, both unbound to a person", seen)
+	}
+	if owner := listedSessions(anaAs(authz.Human(authz.RoleOwner)), t, list); len(owner) != 2 {
+		t.Fatalf("approve list seen by the owner = %v, want alpha and beta", owner)
+	}
+}

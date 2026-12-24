@@ -15,9 +15,9 @@ import (
 const paramSalon = "salon"
 
 var (
-	errAdoptSalon      = sessionPRError{clitext.HostFaultAdoptSalon}
-	errAdoptSalonInUse = sessionPRError{clitext.HostFaultAdoptSalonInUse}
-	errAdoptBound      = sessionPRError{clitext.HostFaultAdoptBound}
+	errAdoptSalon      = sessionRefusalError{clitext.HostFaultAdoptSalon}
+	errAdoptSalonInUse = sessionRefusalError{clitext.HostFaultAdoptSalonInUse}
+	errAdoptBound      = sessionRefusalError{clitext.HostFaultAdoptBound}
 )
 
 func sessionAdoptSalonVerb(name func(string) contracts.Name, store *state.State, sessions *sessionTable) contracts.LeafNode {

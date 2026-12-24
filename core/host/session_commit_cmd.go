@@ -27,12 +27,12 @@ const (
 )
 
 var (
-	errSessionCommitEmpty   = sessionPRError{clitext.SessionCommitEmpty}
-	errSessionCommitTooLong = sessionPRError{clitext.SessionCommitTooLong}
-	errSessionCommitScope   = sessionPRError{clitext.SessionCommitScope}
-	errSessionCommitPath    = sessionPRError{clitext.SessionCommitBadPath}
-	errSessionCommitNothing = sessionPRError{clitext.SessionCommitNothing}
-	errSessionCommitFailed  = sessionPRError{clitext.SessionCommitFailed}
+	errSessionCommitEmpty   = sessionRefusalError{clitext.SessionCommitEmpty}
+	errSessionCommitTooLong = sessionRefusalError{clitext.SessionCommitTooLong}
+	errSessionCommitScope   = sessionRefusalError{clitext.SessionCommitScope}
+	errSessionCommitPath    = sessionRefusalError{clitext.SessionCommitBadPath}
+	errSessionCommitNothing = sessionRefusalError{clitext.SessionCommitNothing}
+	errSessionCommitFailed  = sessionRefusalError{clitext.SessionCommitFailed}
 )
 
 type sessionCommitView struct {

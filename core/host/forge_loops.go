@@ -35,7 +35,7 @@ func newReviewLoop(messages *clitext.Messages, lang languageSource, store review
 		Seed:     seed,
 		Trust:    reviewTrust(),
 		Now:      time.Now,
-		Limit:    sessionPRForgeLimit,
+		Limit:    forgeLimit,
 	})
 }
 
@@ -54,6 +54,6 @@ func newCILoop(messages *clitext.Messages, lang languageSource, store *state.Sta
 			notices.fleet(checksRedNotice(session, pull))
 		},
 		Entropy: cryptorand.Reader,
-		Limit:   sessionPRForgeLimit,
+		Limit:   forgeLimit,
 	})
 }

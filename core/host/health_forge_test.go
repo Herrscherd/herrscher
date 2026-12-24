@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 )
 
 type fakeForge struct {
@@ -297,7 +298,7 @@ func TestForgeCredentialsReachTheProbe(t *testing.T) {
 	var opened contracts.ForgeCredentials
 	creds := stubConnectionCredentials{}
 	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: testForgeKind, Category: contracts.CategoryForge},
+		Manifest: contracts.Manifest{Kind: sessionforgetest.ForgeKind, Category: contracts.CategoryForge},
 		Forge: func(_ context.Context, _ contracts.PluginConfig, _ contracts.ForgeHost, creds contracts.ForgeCredentials) (contracts.Forge, error) {
 			opened = creds
 			return connectedAs(4000), nil

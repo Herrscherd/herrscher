@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 const (
@@ -39,21 +40,21 @@ const (
 )
 
 var (
-	errSessionRevertPath          = sessionPRError{clitext.SessionRevertBadPath}
-	errSessionRevertGitDir        = sessionPRError{clitext.SessionRevertGitDir}
-	errSessionRevertBadHash       = sessionPRError{clitext.SessionRevertBadHash}
-	errSessionRevertAbsent        = sessionPRError{clitext.SessionRevertAbsent}
-	errSessionRevertSymlink       = sessionPRError{clitext.SessionRevertSymlink}
-	errSessionRevertSubmodule     = sessionPRError{clitext.SessionRevertSubmodule}
-	errSessionRevertUntracked     = sessionPRError{clitext.SessionRevertUntracked}
-	errSessionRevertStale         = sessionPRError{clitext.SessionRevertStale}
-	errSessionRevertFailed        = sessionPRError{clitext.SessionRevertFailed}
-	errSessionRevertUnstaged      = sessionPRError{clitext.SessionRevertUnstaged}
-	errRevertUnsupportedMode      = sessionPRError{clitext.SessionRevertUnsupportedMode}
-	errRevertMalformedTree        = sessionPRError{clitext.SessionRevertMalformedTree}
-	errSessionRevertKept          = sessionPRError{clitext.SessionRevertKept}
-	errSessionRevertRestoreFailed = sessionPRError{clitext.SessionRevertRestoreFailed}
-	errSessionRevertLateWrite     = sessionPRError{clitext.SessionRevertLateWrite}
+	errSessionRevertPath          = sessionRefusalError{clitext.SessionRevertBadPath}
+	errSessionRevertGitDir        = sessionRefusalError{clitext.SessionRevertGitDir}
+	errSessionRevertBadHash       = sessionRefusalError{clitext.SessionRevertBadHash}
+	errSessionRevertAbsent        = sessionRefusalError{clitext.SessionRevertAbsent}
+	errSessionRevertSymlink       = sessionRefusalError{clitext.SessionRevertSymlink}
+	errSessionRevertSubmodule     = sessionRefusalError{clitext.SessionRevertSubmodule}
+	errSessionRevertUntracked     = sessionRefusalError{clitext.SessionRevertUntracked}
+	errSessionRevertStale         = sessionRefusalError{clitext.SessionRevertStale}
+	errSessionRevertFailed        = sessionRefusalError{clitext.SessionRevertFailed}
+	errSessionRevertUnstaged      = sessionRefusalError{clitext.SessionRevertUnstaged}
+	errRevertUnsupportedMode      = sessionRefusalError{clitext.SessionRevertUnsupportedMode}
+	errRevertMalformedTree        = sessionRefusalError{clitext.SessionRevertMalformedTree}
+	errSessionRevertKept          = sessionRefusalError{clitext.SessionRevertKept}
+	errSessionRevertRestoreFailed = sessionRefusalError{clitext.SessionRevertRestoreFailed}
+	errSessionRevertLateWrite     = sessionRefusalError{clitext.SessionRevertLateWrite}
 )
 
 type sessionRevertView struct {
@@ -111,10 +112,10 @@ func sessionRevertFailures() []failureCause {
 
 func revertFailureParams(target sessionGitTarget, rawPath string, err error) clitext.Params {
 	params := maps.Clone(target.params)
-	params[clitext.ParamPath] = escapeLine(rawPath)
+	params[clitext.ParamPath] = termpaint.Escape(rawPath).String()
 	var kept revertKeptError
 	if errors.As(err, &kept) {
-		params[clitext.ParamTemp] = escapeLine(kept.temp)
+		params[clitext.ParamTemp] = termpaint.Escape(kept.temp).String()
 	}
 	return params
 }
@@ -348,7 +349,7 @@ func hashRootEntry(ctx context.Context, repo string, root *os.Root, entry, clean
 	if beforeOpen != nil {
 		beforeOpen()
 	}
-	file, err := openNonBlocking(root, entry)
+	file, err := checkout.OpenNonBlocking(root, entry)
 	if err != nil {
 		return "", err
 	}

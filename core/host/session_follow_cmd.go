@@ -30,13 +30,13 @@ const (
 )
 
 var (
-	errFollowMode       = sessionPRError{clitext.HostFaultFollowMode}
-	errFollowLevel      = sessionPRError{clitext.HostFaultFollowLevel}
-	errFollowGateway    = sessionPRError{clitext.HostFaultFollowGateway}
-	errFollowUnbound    = sessionPRError{clitext.HostFaultFollowUnbound}
-	errFollowUnlinked   = sessionPRError{clitext.HostFaultFollowUnlinked}
-	errFollowSalon      = sessionPRError{clitext.HostFaultFollowSalon}
-	errFollowSalonInUse = sessionPRError{clitext.HostFaultFollowSalonInUse}
+	errFollowMode       = sessionRefusalError{clitext.HostFaultFollowMode}
+	errFollowLevel      = sessionRefusalError{clitext.HostFaultFollowLevel}
+	errFollowGateway    = sessionRefusalError{clitext.HostFaultFollowGateway}
+	errFollowUnbound    = sessionRefusalError{clitext.HostFaultFollowUnbound}
+	errFollowUnlinked   = sessionRefusalError{clitext.HostFaultFollowUnlinked}
+	errFollowSalon      = sessionRefusalError{clitext.HostFaultFollowSalon}
+	errFollowSalonInUse = sessionRefusalError{clitext.HostFaultFollowSalonInUse}
 )
 
 type gatewaySalons interface {

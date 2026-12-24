@@ -26,6 +26,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -44,6 +46,7 @@ type hostDeps struct {
 	voices     *agent.Directory
 	handler    *manager.Handler
 	seedCoord  *coordinatorSlot
+	forge      *sessionforge.Desk
 	schedSlot  *schedulerSlot
 	notices    *noticeSlot
 	connectors *connectorHost
@@ -139,7 +142,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	return reg.MountNative(vaultNode, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
-func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer) error {
+func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, desk *sessionforge.Desk) error {
 	inventory := worktree.NewInventory(worktree.InventoryNeeds{
 		Workspaces: recordedWorkspaces{store: hostState},
 		Checkouts:  worktrees,
@@ -157,7 +160,7 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	forgeNode, err := forgeFamilyNode(messages, options.languageSource(), hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession)
+	forgeNode, err := forgecmd.Family(forgeNeeds(messages, options.languageSource(), hostState, desk, reg))
 	if err != nil {
 		return err
 	}
@@ -188,6 +191,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	directory := connectionSources{configPath: options.ConfigPath, partDir: partDir, families: func() []string { return hosted.familyNames() }}.directory(sessions.messages, hostState)
 	access := newConnectionAccess(sessions.messages, hostState, directory, sessions, time.Now)
 	seedCoord := &coordinatorSlot{}
+	desk := newForgeDesk(sessions, options, hostState, seedCoord)
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
@@ -202,7 +206,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	lot = append(lot, managerReads...)
 	err = errors.Join(
 		mountTerminalFamilies(reg, daemonTerminalRuns()),
-		mountStateFamilies(reg, hdl, sessions.messages, options, hostState, worktrees),
+		mountStateFamilies(reg, hdl, sessions.messages, options, hostState, worktrees, desk),
 		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds}),
 	)
 	if err != nil {
@@ -228,7 +232,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, placer, sup, partDir, moves)
-	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, access, schedSlot, seedCoord, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor))
+	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, access, schedSlot, desk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -267,10 +271,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted, store: hostState})
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: uiRejected}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: uiRejected}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, access *connection.Access, schedSlot *schedulerSlot, seedCoord *coordinatorSlot, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
 	settings, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler, ends)
 	if err != nil {
 		return err
@@ -281,7 +285,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 		return err
 	}
 	settings = append(settings, openProject)
-	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, seedCoord, settings); err != nil {
+	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, desk, settings); err != nil {
 		return err
 	}
 	if err := mountMemoryFamily(reg, sessions.messages, options.live.Get, hostState); err != nil {
@@ -528,19 +532,12 @@ func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
 	})
 }
 
-func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, seedCoord *coordinatorSlot, commands []contracts.Command) error {
+func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, desk *sessionforge.Desk, commands []contracts.Command) error {
 	repo, err := sessionRepoCommands(sessions.messages, options.live.Get, hostState, filepath.Dir(options.StatePath), sessions, options.Models)
 	if err != nil {
 		return err
 	}
-	prs := newSessionPRs(sessions.messages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession, sessionPRForgeLimit, sessions.notices, sessions.prSightings)
-	prs.reviews = sessions.reviewLoopFor()
-	prs.coord = seedCoord
-	forge, err := prs.commands()
-	if err != nil {
-		return err
-	}
-	end, err := prs.endCommand(reg)
+	forge, err := forgecmd.SessionCommands(forgeNeeds(sessions.messages, options.languageSource(), hostState, desk, reg))
 	if err != nil {
 		return err
 	}
@@ -561,7 +558,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if len(failures) > 0 {
 		return errors.Join(failures...)
 	}
-	return mountSessionFamily(reg, append(slices.Concat(repo, forge, commands), watch, end, adopt)...)
+	return mountSessionFamily(reg, append(slices.Concat(repo, forge, commands), watch, adopt)...)
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (*connectorHost, error) {

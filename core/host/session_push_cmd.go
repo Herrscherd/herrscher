@@ -20,14 +20,15 @@ const (
 	defaultBranchMain   = "main"
 	defaultBranchMaster = "master"
 	gitRejectedMarker   = "[rejected]"
+	gitMissingConfigKey = 1
 )
 
 var (
-	errSessionPushBase       = sessionPRError{clitext.SessionPushBase}
-	errSessionPushNoOrigin   = sessionPRError{clitext.SessionPushNoOrigin}
-	errSessionPushRejected   = sessionPRError{clitext.SessionPushRejected}
-	errSessionPushRedirected = sessionPRError{clitext.SessionPushRedirected}
-	errSessionPushFailed     = sessionPRError{clitext.SessionPushFailed}
+	errSessionPushBase       = sessionRefusalError{clitext.SessionPushBase}
+	errSessionPushNoOrigin   = sessionRefusalError{clitext.SessionPushNoOrigin}
+	errSessionPushRejected   = sessionRefusalError{clitext.SessionPushRejected}
+	errSessionPushRedirected = sessionRefusalError{clitext.SessionPushRedirected}
+	errSessionPushFailed     = sessionRefusalError{clitext.SessionPushFailed}
 )
 
 type sessionPushView struct {
@@ -107,18 +108,18 @@ func pushSession(ctx context.Context, target sessionGitTarget) (sessionPushView,
 	if err != nil {
 		return sessionPushView{}, err
 	}
-	out, err := checkout.Git(remoteCtx, target.dir, []string{gitenv.NonInteractive}, "push", "--porcelain", "--set-upstream", originRemote, "HEAD:refs/heads/"+branch)
+	out, err := checkout.Git(remoteCtx, target.dir, []string{gitenv.NonInteractive}, "push", "--porcelain", "--set-upstream", checkout.OriginRemote, "HEAD:refs/heads/"+branch)
 	if err != nil {
 		if strings.Contains(out, gitRejectedMarker) {
 			return sessionPushView{}, errSessionPushRejected
 		}
 		return sessionPushView{}, gitFailure(errSessionPushFailed, err)
 	}
-	return sessionPushView{Session: target.name, Branch: branch, Upstream: originRemote + "/" + branch, Pushed: pushed, staleOriginHead: staleOriginHead}, nil
+	return sessionPushView{Session: target.name, Branch: branch, Upstream: checkout.OriginRemote + "/" + branch, Pushed: pushed, staleOriginHead: staleOriginHead}, nil
 }
 
 func protectedBranches(ctx context.Context, dir, base string) ([]string, bool, error) {
-	names := []string{defaultBranchMain, defaultBranchMaster, strings.TrimPrefix(base, originRemote+"/")}
+	names := []string{defaultBranchMain, defaultBranchMaster, strings.TrimPrefix(base, checkout.OriginRemote+"/")}
 	resolved, err := sessiondiff.ResolveBase(ctx, dir)
 	switch {
 	case errors.Is(err, sessiondiff.ErrNoBase):
@@ -128,13 +129,13 @@ func protectedBranches(ctx context.Context, dir, base string) ([]string, bool, e
 	case err != nil:
 		return nil, false, err
 	}
-	return append(names, strings.TrimPrefix(resolved, originRemote+"/")), false, nil
+	return append(names, strings.TrimPrefix(resolved, checkout.OriginRemote+"/")), false, nil
 }
 
 func requireOrigin(ctx context.Context, dir string) error {
-	url, err := checkout.Git(ctx, dir, nil, "config", "--get", "remote."+originRemote+".url")
+	url, err := checkout.Git(ctx, dir, nil, "config", "--get", "remote."+checkout.OriginRemote+".url")
 	if err != nil {
-		if checkout.ExitedWith(err, gitMissingKey) {
+		if checkout.ExitedWith(err, gitMissingConfigKey) {
 			return errSessionPushNoOrigin
 		}
 		return gitFailure(errSessionPushFailed, err)
@@ -146,7 +147,7 @@ func requireOrigin(ctx context.Context, dir string) error {
 }
 
 func refuseRedirectedOrigin(ctx context.Context, dir string) error {
-	err := gitenv.RefuseRemoteRedirection(ctx, dir, originRemote)
+	err := gitenv.RefuseRemoteRedirection(ctx, dir, checkout.OriginRemote)
 	var redirection gitenv.RemoteRedirectionError
 	switch {
 	case errors.As(err, &redirection):
@@ -158,7 +159,7 @@ func refuseRedirectedOrigin(ctx context.Context, dir string) error {
 }
 
 func remoteBranchHead(ctx context.Context, dir, branch string) (string, error) {
-	out, err := checkout.Git(ctx, dir, []string{gitenv.NonInteractive}, "ls-remote", "--heads", originRemote, "refs/heads/"+branch)
+	out, err := checkout.Git(ctx, dir, []string{gitenv.NonInteractive}, "ls-remote", "--heads", checkout.OriginRemote, "refs/heads/"+branch)
 	if err != nil {
 		return "", gitFailure(errSessionPushFailed, err)
 	}

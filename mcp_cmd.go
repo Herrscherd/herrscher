@@ -14,13 +14,12 @@ import (
 )
 
 const (
-	mcpVerb              = "mcp"
-	mcpWeightSubcommand  = "weight"
-	mcpHeaderSubcommand  = "header"
-	mcpRelaySubcommand   = "relay"
-	selfToolsScope       = "SELF_TOOLS_EXPOSE"
-	selfToolsCallTimeout = host.SelfToolsCallWait
-	mcpRelayArgCount     = 2
+	mcpVerb             = "mcp"
+	mcpWeightSubcommand = "weight"
+	mcpHeaderSubcommand = "header"
+	mcpRelaySubcommand  = "relay"
+	selfToolsScope      = "SELF_TOOLS_EXPOSE"
+	mcpRelayArgCount    = 2
 )
 
 var (
@@ -34,7 +33,7 @@ type sessionDaemon struct {
 }
 
 func (d sessionDaemon) Dispatch(ctx context.Context, argv []string) (string, error) {
-	out, handled, err := forwardWithin(ctx, selfToolsCallTimeout, d.layout, d.messages, argv)
+	out, handled, err := forwardWithin(ctx, host.SelfToolsCallWait(), d.layout, d.messages, argv)
 	if !handled {
 		return "", errNoDaemon
 	}

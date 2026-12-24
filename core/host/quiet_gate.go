@@ -18,11 +18,6 @@ func (heldByQuietWindowError) Error() string {
 
 var errHeldByQuietWindow error = heldByQuietWindowError{}
 
-const (
-	minutesPerHour = 60
-	minutesPerDay  = 24 * minutesPerHour
-)
-
 type noticeGate struct {
 	store *state.State
 	now   func() time.Time
@@ -30,13 +25,7 @@ type noticeGate struct {
 }
 
 func (g noticeGate) untilEnd() time.Duration {
-	instant := g.instant()
-	minute := instant.Hour()*minutesPerHour + instant.Minute()
-	remaining := (int(g.store.Notifications().Quiet.To) - minute + minutesPerDay) % minutesPerDay
-	if remaining == 0 {
-		remaining = minutesPerDay
-	}
-	return time.Duration(remaining)*time.Minute - time.Duration(instant.Second())*time.Second - time.Duration(instant.Nanosecond())
+	return g.store.Notifications().Quiet.UntilEnd(g.instant())
 }
 
 func (g noticeGate) arm(release func()) {

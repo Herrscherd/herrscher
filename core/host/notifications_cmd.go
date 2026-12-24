@@ -9,17 +9,17 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const (
-	offWord     = "off"
-	verbQuiet   = "quiet"
-	flagFrom    = "from"
-	flagTo      = "to"
-	flagRemind  = "remind"
-	remindFloor = state.MinApprovalRemind
+	offWord    = "off"
+	verbQuiet  = "quiet"
+	flagFrom   = "from"
+	flagTo     = "to"
+	flagRemind = "remind"
 )
 
 type notificationsJSON struct {
@@ -40,7 +40,7 @@ func approveQuietRun(messages *clitext.Messages, lang languageSource, store *sta
 		if !wantsNotificationChange(input) {
 			return contracts.DataResult(notificationsView{settings: store.Notifications()}), nil
 		}
-		next, err := store.ChangeNotifications(func(current state.Notifications) (state.Notifications, error) {
+		next, err := store.ChangeNotifications(func(current approval.Notifications) (approval.Notifications, error) {
 			return notificationChange(messages, operator, current, input)
 		})
 		if err != nil {
@@ -54,71 +54,47 @@ func wantsNotificationChange(input contracts.Input) bool {
 	return input.Get(flagFrom) != "" || input.Get(flagTo) != "" || input.Get(flagRemind) != ""
 }
 
-func notificationChange(messages *clitext.Messages, lang i18n.Language, current state.Notifications, input contracts.Input) (state.Notifications, error) {
-	next := current
-	if err := applyQuiet(&next, messages, lang, input.Get(flagFrom), input.Get(flagTo)); err != nil {
-		return state.Notifications{}, err
+func notificationChange(messages *clitext.Messages, lang i18n.Language, current approval.Notifications, input contracts.Input) (approval.Notifications, error) {
+	quiet, err := readQuietHours(messages, lang, current.Quiet, input.Get(flagFrom), input.Get(flagTo))
+	if err != nil {
+		return approval.Notifications{}, err
 	}
-	if err := applyRemind(&next, messages, lang, input.Get(flagRemind)); err != nil {
-		return state.Notifications{}, err
+	remind, err := readReminder(messages, lang, current.Remind, input.Get(flagRemind))
+	if err != nil {
+		return approval.Notifications{}, err
 	}
-	return next, nil
+	return approval.Notifications{Quiet: quiet, Remind: remind}, nil
 }
 
-func applyQuiet(next *state.Notifications, messages *clitext.Messages, lang i18n.Language, rawFrom, rawTo string) error {
-	if rawFrom == "" && rawTo == "" {
-		return nil
+func readQuietHours(messages *clitext.Messages, lang i18n.Language, current approval.QuietHours, rawFrom, rawTo string) (approval.QuietHours, error) {
+	switch {
+	case rawFrom == "" && rawTo == "":
+		return current, nil
+	case rawFrom == offWord || rawTo == offWord:
+		return approval.QuietHours{}, nil
+	case rawFrom == "" || rawTo == "":
+		return approval.QuietHours{}, cli.Phrase(messages.Line(lang, clitext.HostFaultQuietPair, nil), nil)
 	}
-	if rawFrom == offWord || rawTo == offWord {
-		next.Quiet = state.QuietHours{}
-		return nil
-	}
-	if rawFrom == "" || rawTo == "" {
-		return cli.Phrase(messages.Line(lang, clitext.HostFaultQuietPair, nil), nil)
-	}
-	start, err := parseQuietTime(messages, lang, rawFrom)
+	quiet, err := approval.ParseQuietHours(rawFrom, rawTo)
 	if err != nil {
-		return err
+		return approval.QuietHours{}, settingRefusal(messages, lang, err)
 	}
-	end, err := parseQuietTime(messages, lang, rawTo)
-	if err != nil {
-		return err
-	}
-	if start == end {
-		return cli.Phrase(messages.Line(lang, clitext.HostFaultQuietTime, clitext.Params{clitext.ParamValue: rawTo}), nil)
-	}
-	next.Quiet = state.QuietHours{From: start, To: end, Set: true}
-	return nil
+	return quiet, nil
 }
 
-func parseQuietTime(messages *clitext.Messages, lang i18n.Language, raw string) (state.ClockTime, error) {
-	clock, err := state.ParseClockTime(raw)
-	if err != nil {
-		return 0, cli.Phrase(messages.Line(lang, clitext.HostFaultQuietTime, clitext.Params{clitext.ParamValue: raw}), err)
-	}
-	return clock, nil
-}
-
-func applyRemind(next *state.Notifications, messages *clitext.Messages, lang i18n.Language, raw string) error {
+func readReminder(messages *clitext.Messages, lang i18n.Language, current time.Duration, raw string) (time.Duration, error) {
 	if raw == "" {
-		return nil
+		return current, nil
 	}
-	remind, err := time.ParseDuration(raw)
-	if err != nil || !state.ValidApprovalRemind(remind) {
-		return cli.Phrase(
-			messages.Line(lang, clitext.HostFaultQuietRemind, clitext.Params{
-				clitext.ParamValue: raw,
-				clitext.ParamMax:   approvalWaitCeiling().String(),
-			}),
-			err,
-		)
+	remind, err := approval.ParseReminder(raw)
+	if err != nil {
+		return 0, settingRefusal(messages, lang, err)
 	}
-	next.Remind = remind
-	return nil
+	return remind, nil
 }
 
 type notificationsView struct {
-	settings state.Notifications
+	settings approval.Notifications
 }
 
 func (n notificationsView) MarshalJSON() ([]byte, error) {
@@ -131,8 +107,8 @@ func (n notificationsView) MarshalJSON() ([]byte, error) {
 		QuietTo:        quietTo,
 		QuietActive:    n.settings.Quiet.Contains(time.Now()),
 		ApprovalRemind: n.settings.Remind.String(),
-		RemindMin:      remindFloor.String(),
-		RemindMax:      approvalWaitCeiling().String(),
+		RemindMin:      approval.MinReminder.String(),
+		RemindMax:      approval.MaxWait.String(),
 	})
 }
 

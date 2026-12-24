@@ -3,13 +3,13 @@ package manager
 import (
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 func TestSessionTakesTheDaemonCostDefaultWhenNoAgentCapIsSet(t *testing.T) {
 	h, _, st := newFallbackHandler(t, readOf("perso", 10))
 	createBanyanRin(t, h)
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{ApprovalWait: state.DefaultApprovalWait, SessionCost: 4}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, SessionCost: 4}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
@@ -23,7 +23,7 @@ func TestSessionTakesTheDaemonCostDefaultWhenNoAgentCapIsSet(t *testing.T) {
 func TestSessionAgentCostCapOutranksTheDaemonDefault(t *testing.T) {
 	h, _, st := newFallbackHandler(t, readOf("perso", 10))
 	createBanyanRin(t, h)
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{ApprovalWait: state.DefaultApprovalWait, SessionCost: 4}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, SessionCost: 4}); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.agents.SetSessionCostBudget("rin", 3); err != nil {
@@ -40,7 +40,7 @@ func TestSessionAgentCostCapOutranksTheDaemonDefault(t *testing.T) {
 func TestSessionTakesTheDaemonApprovalModeWhenNoneIsGiven(t *testing.T) {
 	h, _, st := newFallbackHandler(t, readOf("perso", 10))
 	createBanyanRin(t, h)
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{ApprovalWait: state.DefaultApprovalWait, Mode: "accept-edits"}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, Mode: "accept-edits"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
@@ -54,7 +54,7 @@ func TestSessionTakesTheDaemonApprovalModeWhenNoneIsGiven(t *testing.T) {
 func TestSessionExplicitZeroCostCapMeansNoCapAndOutranksTheDaemonDefault(t *testing.T) {
 	h, _, st := newFallbackHandler(t, readOf("perso", 10))
 	createBanyanRin(t, h)
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{ApprovalWait: state.DefaultApprovalWait, SessionCost: 4}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, SessionCost: 4}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin", "cost-cap", "0")); err != nil {

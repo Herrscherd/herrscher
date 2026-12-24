@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 )
@@ -58,7 +59,7 @@ func TestWorkspaceOmitsTheSelfToolsServerWhenTheOperatorSwitchesItOff(t *testing
 func TestTheSelfToolsServerReachesItsDaemonAndWaitsForTheOperator(t *testing.T) {
 	ensureFixtureDeclared()
 	wt := t.TempDir()
-	if err := (Workspaces{}).ProvisionMCP(context.Background(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: MCPSelection{}}); err != nil {
+	if err := (Workspaces{HookWait: time.Hour}).ProvisionMCP(context.Background(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Selection: MCPSelection{}}); err != nil {
 		t.Fatal(err)
 	}
 	document := readFixtureWorkspace(t, wt)
@@ -72,7 +73,7 @@ func TestTheSelfToolsServerReachesItsDaemonAndWaitsForTheOperator(t *testing.T) 
 			t.Fatalf("%s forwards %v, missing %s", SelfToolsServer, served.EnvForward, name)
 		}
 	}
-	if served.ToolTimeout != SelfToolsCallWait {
-		t.Fatalf("%s tool timeout = %v, want %v", SelfToolsServer, served.ToolTimeout, SelfToolsCallWait)
+	if served.ToolTimeout != SelfToolsCallWait(time.Hour) {
+		t.Fatalf("%s tool timeout = %v, want %v", SelfToolsServer, served.ToolTimeout, SelfToolsCallWait(time.Hour))
 	}
 }

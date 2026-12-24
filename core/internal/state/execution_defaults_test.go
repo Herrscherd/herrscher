@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 func TestAFailedChangeLeavesTheExecutionDefaultsAsTheyWere(t *testing.T) {
@@ -17,16 +19,16 @@ func TestAFailedChangeLeavesTheExecutionDefaultsAsTheyWere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetExecutionDefaults(ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatal(err)
 	}
 	refusal := errors.New("refused")
-	if _, err := st.ChangeExecutionDefaults(func(ExecutionDefaults) (ExecutionDefaults, error) {
-		return ExecutionDefaults{}, refusal
+	if _, err := st.ChangeExecutionDefaults(func(approval.ExecutionDefaults) (approval.ExecutionDefaults, error) {
+		return approval.ExecutionDefaults{}, refusal
 	}); !errors.Is(err, refusal) {
 		t.Fatalf("ChangeExecutionDefaults error = %v, want %v", err, refusal)
 	}
-	want := ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}
+	want := approval.ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}
 	if got := st.ExecutionDefaults(); got != want {
 		t.Fatalf("defaults = %+v after a refused change, want %+v", got, want)
 	}
@@ -37,17 +39,17 @@ func TestAChangeIsComputedFromTheDefaultsItReplaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = st.SetExecutionDefaults(ExecutionDefaults{ApprovalWait: 2 * time.Minute, SessionCost: 3, Subagents: true, Subscriptions: true}); err != nil {
+	if err = st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: 2 * time.Minute, SessionCost: 3, Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatal(err)
 	}
-	next, err := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+	next, err := st.ChangeExecutionDefaults(func(current approval.ExecutionDefaults) (approval.ExecutionDefaults, error) {
 		current.Mode = "accept-edits"
 		return current, nil
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}
+	want := approval.ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}
 	if next != want || st.ExecutionDefaults() != want {
 		t.Fatalf("change returned %+v and stored %+v, want %+v", next, st.ExecutionDefaults(), want)
 	}
@@ -88,14 +90,14 @@ func TestAnIdenticalChangeNeitherSavesNorChangesTheDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}
+	want := approval.ExecutionDefaults{ApprovalWait: 2 * time.Minute, Mode: "accept-edits", SessionCost: 3, Subagents: true, Subscriptions: true}
 	if err := st.SetExecutionDefaults(want); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.ChangeExecutionDefaults(func(ExecutionDefaults) (ExecutionDefaults, error) {
+	if _, err := st.ChangeExecutionDefaults(func(approval.ExecutionDefaults) (approval.ExecutionDefaults, error) {
 		return want, nil
 	}); err != nil {
 		t.Fatal(err)
@@ -115,7 +117,7 @@ func TestConcurrentChangesToDifferentFieldsBothSurvive(t *testing.T) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		if _, changeErr := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+		if _, changeErr := st.ChangeExecutionDefaults(func(current approval.ExecutionDefaults) (approval.ExecutionDefaults, error) {
 			current.Mode = "accept-edits"
 			return current, nil
 		}); changeErr != nil {
@@ -124,7 +126,7 @@ func TestConcurrentChangesToDifferentFieldsBothSurvive(t *testing.T) {
 	}()
 	go func() {
 		defer wg.Done()
-		if _, changeErr := st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
+		if _, changeErr := st.ChangeExecutionDefaults(func(current approval.ExecutionDefaults) (approval.ExecutionDefaults, error) {
 			current.SessionCost = 7
 			return current, nil
 		}); changeErr != nil {
@@ -136,7 +138,7 @@ func TestConcurrentChangesToDifferentFieldsBothSurvive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ExecutionDefaults{ApprovalWait: DefaultApprovalWait, Mode: "accept-edits", SessionCost: 7, Subagents: true, Subscriptions: true}
+	want := approval.ExecutionDefaults{ApprovalWait: approval.DefaultWait, Mode: "accept-edits", SessionCost: 7, Subagents: true, Subscriptions: true}
 	if got := reloaded.ExecutionDefaults(); got != want {
 		t.Fatalf("after two concurrent changes the file holds %+v, want both %+v", got, want)
 	}
@@ -152,7 +154,7 @@ func TestAHandEditedOutOfBoundsWaitAndCostAreClampedWithAWarning(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := ExecutionDefaults{ApprovalWait: MaxApprovalWait, SessionCost: MaxSessionCost, Subagents: true, Subscriptions: true}
+	want := approval.ExecutionDefaults{ApprovalWait: approval.MaxWait, SessionCost: approval.MaxSessionCost, Subagents: true, Subscriptions: true}
 	if got := st.ExecutionDefaults(); got != want {
 		t.Fatalf("defaults = %+v, want the clamped %+v", got, want)
 	}
@@ -169,8 +171,8 @@ func TestALearnedSkillsDefaultSurvivesAReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = st.ChangeExecutionDefaults(func(current ExecutionDefaults) (ExecutionDefaults, error) {
-		current.LearnedSkills = SwitchOff
+	if _, err = st.ChangeExecutionDefaults(func(current approval.ExecutionDefaults) (approval.ExecutionDefaults, error) {
+		current.LearnedSkills = approval.SwitchOff
 		return current, nil
 	}); err != nil {
 		t.Fatal(err)
@@ -179,8 +181,8 @@ func TestALearnedSkillsDefaultSurvivesAReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := reloaded.ExecutionDefaults().LearnedSkills; got != SwitchOff {
-		t.Fatalf("after a reload learned skills = %q, want %q", got, SwitchOff)
+	if got := reloaded.ExecutionDefaults().LearnedSkills; got != approval.SwitchOff {
+		t.Fatalf("after a reload learned skills = %q, want %q", got, approval.SwitchOff)
 	}
 }
 

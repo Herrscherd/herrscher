@@ -13,7 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -59,7 +59,7 @@ func emitNilWarnings() {
 	warnToCaused(messages, nil, i18n.English, errors.New("probe-warnto"), clitext.WarnHealthServer, nil)
 	report := approvalTroubleReporter(messages, testLanguage(), nil)
 	report(approvaldesk.Trouble{Problem: approvaldesk.RuleNotKept, Err: errors.New("probe-warnf")})
-	report(approvaldesk.Trouble{Problem: approvaldesk.WaitShortened, Wait: agent.HookWait, Bound: HookAnswerWait()})
+	report(approvaldesk.Trouble{Problem: approvaldesk.WaitShortened, Wait: approval.HookWait, Bound: HookAnswerWait()})
 	serveHealth(ctx, "bad addr", health.NewHealth(time.Now()), messages, fixedLanguageSource(i18n.English), nil)
 	consolidateOneShot(ctx, &consolidateSpy{err: consolidated}, newSeedGate(messages, "nil-writer", nil, fixedLanguageSource(i18n.English)), state.Session{Person: state.LocalPersonID, Name: "nil-writer"}, messages, nil, fixedLanguageSource(i18n.English))
 }

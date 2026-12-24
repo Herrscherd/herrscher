@@ -23,18 +23,18 @@ func (d *desk) addWithToken(ref, typed string) (string, error) {
 	return d.run(asOperator(d.t), verbAdd, args(paramRef, ref, paramToken, flagOn))
 }
 
-func (d *desk) mustAddWithToken(ref string) string {
+func (d *desk) addWorkWithToken() string {
 	d.t.Helper()
-	reply, err := d.addWithToken(ref, tokenSentinel+"\n")
+	reply, err := d.addWithToken(work, tokenSentinel+"\n")
 	if err != nil {
 		d.t.Fatal(err)
 	}
 	return reply
 }
 
-func (d *desk) keptToken(connID string) string {
+func (d *desk) keptToken() string {
 	d.t.Helper()
-	token, _, err := d.tokens().Load(d.t.Context(), connID)
+	token, _, err := d.tokens().Load(d.t.Context(), work)
 	if err != nil {
 		d.t.Fatal(err)
 	}
@@ -43,8 +43,8 @@ func (d *desk) keptToken(connID string) string {
 
 func TestTheTokenIsKeptInTheVaultAndShownNowhere(t *testing.T) {
 	d := newDesk(t)
-	reply := d.mustAddWithToken(work)
-	if got := d.keptToken(work); got != tokenSentinel {
+	reply := d.addWorkWithToken()
+	if got := d.keptToken(); got != tokenSentinel {
 		t.Fatalf("token = %q, want the one typed", got)
 	}
 	if _, err := os.Stat(d.accounts.Root); !errors.Is(err, fs.ErrNotExist) {
@@ -80,36 +80,36 @@ func requireNoPlaintextUnder(t *testing.T, dir string) {
 func TestNoTokenIsAskedWithoutTheOption(t *testing.T) {
 	d := newDesk(t)
 	d.mustRun(asOperator(t), verbAdd, args(paramRef, work))
-	if got := d.keptToken(work); got != "" {
+	if got := d.keptToken(); got != "" {
 		t.Fatalf("token = %q, want none", got)
 	}
 }
 
 func TestRemoveForgetsTheTokenWithTheConnection(t *testing.T) {
 	d := newDesk(t)
-	d.mustAddWithToken(work)
+	d.addWorkWithToken()
 	d.mustRun(asOperator(t), verbRemove, args(paramRef, work))
-	if got := d.keptToken(work); got != "" {
+	if got := d.keptToken(); got != "" {
 		t.Fatalf("token = %q after the remove, want none", got)
 	}
 }
 
 func TestRemoveRefusedForABoundConnectionKeepsItsToken(t *testing.T) {
 	d := newDesk(t)
-	d.mustAddWithToken(work)
+	d.addWorkWithToken()
 	d.session("s1", state.LocalPersonID, work)
 	_, err := d.run(asOperator(t), verbRemove, args(paramRef, work))
 	if _, inUse := errors.AsType[*connection.InUseError](err); !inUse {
 		t.Fatalf("err = %v, want the removal refused because a session uses the connection", err)
 	}
-	if d.keptToken(work) != tokenSentinel || len(d.listed()) != 1 {
+	if d.keptToken() != tokenSentinel || len(d.listed()) != 1 {
 		t.Fatal("the refused removal must keep the connection and its token")
 	}
 }
 
 func TestAnOrphanTokenNamesTheCommandThatRemovesIt(t *testing.T) {
 	d := newDesk(t)
-	d.mustAddWithToken(work)
+	d.addWorkWithToken()
 	d.breakVault()
 	_, err := d.run(asOperator(t), verbRemove, args(paramRef, work))
 	warning, ok := errors.AsType[*localized.Error](err)
@@ -169,7 +169,7 @@ func TestARemoveDuringTheTokenPromptLeavesNoOrphanToken(t *testing.T) {
 	if !errors.Is(err, connection.ErrUnknown) {
 		t.Fatalf("err = %v, want the add refused with ErrUnknown once the connection was removed", err)
 	}
-	if d.keptToken(work) != "" || len(d.listed()) != 0 {
+	if d.keptToken() != "" || len(d.listed()) != 0 {
 		t.Fatal("a removed connection must leave no token and no row")
 	}
 }

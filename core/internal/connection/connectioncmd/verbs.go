@@ -135,7 +135,8 @@ func (c commands) makeDefault(ctx context.Context, input contracts.Input) (contr
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if err = c.Registry.MakeDefault(ctx, connID); err != nil {
+	err = c.Registry.MakeDefault(ctx, connID)
+	if err != nil {
 		return contracts.Result{}, err
 	}
 	return contracts.DataResult(c.text(clitext.HostConnectionDefault, clitext.Params{clitext.ParamID: connID})), nil

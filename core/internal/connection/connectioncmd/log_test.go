@@ -106,7 +106,7 @@ func TestTheGroupedLogOfOneConnectionCountsItsSkippedLines(t *testing.T) {
 func TestTheLogNeedsTheManageRight(t *testing.T) {
 	d := newDesk(t, work)
 	d.declare(play, ana)
-	d.lend(work, ana, contracts.LevelRead, connection.ShareOriginCommand)
+	d.lendToAna(work, contracts.LevelRead, connection.ShareOriginCommand)
 	for _, input := range []contracts.Input{args(paramRef, work), args(paramRef, work, paramGroup, flagOn)} {
 		_, err := d.run(asPerson(t, ana), verbLog, input)
 		requireAccessRefused(t, err, connection.ErrLogRight)

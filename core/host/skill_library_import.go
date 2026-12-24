@@ -88,7 +88,7 @@ func (v skillLibraryVerbs) importListingText(lang i18n.Language, rows []importRo
 	}
 	lines := make([]string, 0, len(rows))
 	for _, row := range rows {
-		line := v.textIn(lang, clitext.HostSkillImportRow, clitext.Params{
+		line := v.printedIn(lang, clitext.HostSkillImportRow, clitext.Params{
 			clitext.ParamName:  row.Name,
 			clitext.ParamRoot:  row.Root,
 			clitext.ParamState: v.importStateText(lang, row),

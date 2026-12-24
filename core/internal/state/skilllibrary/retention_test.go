@@ -185,6 +185,32 @@ func TestAFailedRemovalDoesNotFailTheDecisionAndIsFinishedByTheNext(t *testing.T
 	}
 }
 
+func TestAProposalThatCannotBeSetAsideStaysReadableUntilTheNextDecision(t *testing.T) {
+	lib, dir, by := seededProposalLibrary(t)
+	for i := range MaxDecidedProposals {
+		refuseText(t, lib, by, fmt.Sprintf("old%d", i))
+	}
+	late := proposeText(t, lib, by, OriginAgent, "late")
+	proposals := filepath.Join(dir, "demo", "proposals")
+	if err := os.Chmod(proposals, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	_, refusal := lib.Refuse(t.Context(), "demo", late.ID, by, "no", nil)
+	if err := os.Chmod(proposals, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if refusal != nil {
+		t.Fatalf("refuse while nothing can be set aside = %v, want the decision kept", refusal)
+	}
+	if _, err := lib.Proposal("demo", 1); err != nil {
+		t.Fatalf("the proposal that could not be set aside = %v, want it readable", err)
+	}
+	refuseText(t, lib, by, "next")
+	if _, err := lib.Proposal("demo", 1); !errors.Is(err, ErrUnknownProposal) {
+		t.Fatalf("the oldest proposal after the next decision = %v, want ErrUnknownProposal", err)
+	}
+}
+
 func TestANoteOrReasonOverTheLimitIsRefusedByEveryWrite(t *testing.T) {
 	lib, _, by := seededProposalLibrary(t)
 	long := strings.Repeat("n", MaxNoteBytes+1)

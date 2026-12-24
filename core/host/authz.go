@@ -245,7 +245,7 @@ func noRuleNamed(removal, raw string) bool {
 }
 
 func ruleArgs(input contracts.Input) (string, string) {
-	return strings.TrimSpace(input.Get("rm")), firstOf(input.Get("rule"), input.Rest)
+	return strings.TrimSpace(input.Get("rm")), cli.FirstOperand(input.Get("rule"), input.Rest)
 }
 
 func unprintable(char rune) bool {
@@ -425,7 +425,7 @@ func (h *hub) answeredApproval(path []string, input contracts.Input) (string, ap
 		approvalID, scope, err := allowOperands(input)
 		return approvalID, scope, err == nil, err
 	}
-	return firstOf(input.Get("id"), input.Rest), scopeDeny, true, nil
+	return cli.FirstOperand(input.Get("id"), input.Rest), scopeDeny, true, nil
 }
 
 func (h *hub) localized(err error) error {

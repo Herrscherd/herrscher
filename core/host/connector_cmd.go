@@ -497,7 +497,7 @@ func (v *connectorVerbs) log(ctx context.Context, input contracts.Input) (contra
 		}
 		limit = min(parsed, connectorLogMaximum)
 	}
-	filter := connectors.Filter{Instance: firstOf(input.Get(v.family), input.Rest), Agent: strings.TrimSpace(input.Get(paramConnectorAgent))}
+	filter := connectors.Filter{Instance: cli.FirstOperand(input.Get(v.family), input.Rest), Agent: strings.TrimSpace(input.Get(paramConnectorAgent))}
 	caller, err := v.caller(ctx)
 	if err != nil {
 		return contracts.Result{}, err

@@ -34,7 +34,7 @@ func approveFamilyNode(messages *clitext.Messages, lang languageSource, warn io.
 		name(nsApprove), contracts.RoleOperator,
 		contracts.Leaf(name("list"), contracts.EffectRead, approveListRun(hostState, approvals, sessions, tree)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Core(true).AcrossPersons(true),
 		contracts.Leaf(name("granted"), contracts.EffectRead, approveGrantedRun(hostState)).Role(contracts.RoleViewer).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll),
-		contracts.Leaf(name(verbAllow), contracts.EffectAdmin, approveAllowRun(messages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).HumanDecides(alwaysHuman).Answers(true).
+		contracts.Leaf(name(verbAllow), contracts.EffectAdmin, approveAllowRun(messages, lang, approvals, hostState, sessions)).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).Access(approveResource).HumanDecides(cli.AlwaysHuman).Answers(true).
 			ValueParam("id", clitext.CmdParamApproveAllowID, false).
 			Param(paramSession, clitext.CmdParamApproveAllowSession, false).
 			Param("always", clitext.CmdParamApproveAllowAlways, false),
@@ -53,7 +53,7 @@ func approveFamilyNode(messages *clitext.Messages, lang languageSource, warn io.
 			ValueParam(flagFrom, clitext.CmdParamApproveQuietFrom, false).
 			ValueParam(flagTo, clitext.CmdParamApproveQuietTo, false).
 			ValueParam(flagRemind, clitext.CmdParamApproveQuietRemind, false),
-		contracts.Leaf(name("rule"), contracts.EffectAdmin, approveRuleRun(messages, lang, hostState)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).
+		contracts.Leaf(name("rule"), contracts.EffectAdmin, approveRuleRun(messages, lang, hostState)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(cli.AlwaysHuman).
 			ValueParam("rule", clitext.CmdParamApproveRuleRule, false).
 			ValueParam("rm", clitext.CmdParamApproveRuleRm, false).
 			ValueParam(paramSession, clitext.CmdParamApproveRuleSession, false),
@@ -63,7 +63,7 @@ func approveFamilyNode(messages *clitext.Messages, lang languageSource, warn io.
 			ValueParam(paramSession, clitext.CmdParamApproveAskSession, true).
 			ValueParam("tool", clitext.CmdParamApproveAskTool, true).
 			ValueParam("subject", clitext.CmdParamApproveAskSubject, false).CommandLine(),
-		contracts.Leaf(name("mode"), contracts.EffectAdmin, approveModeRun(messages, hostState, lang, hook)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(alwaysHuman).Bound(manager.MCPOperationTimeout+manager.MCPRefreshMargin).SessionParam(paramSession).
+		contracts.Leaf(name("mode"), contracts.EffectAdmin, approveModeRun(messages, hostState, lang, hook)).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).Access(approveResource).HumanDecides(cli.AlwaysHuman).Bound(manager.MCPOperationTimeout+manager.MCPRefreshMargin).SessionParam(paramSession).
 			ValueParam(paramSession, clitext.CmdParamApproveModeSession, false).
 			ValueParam("mode", clitext.CmdParamApproveModeMode, false),
 	).Reconciled(false).Daemon(contracts.DaemonIfRunning)

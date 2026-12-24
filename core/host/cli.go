@@ -199,8 +199,12 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	lot = append(lot, handoff)
 	placer := newHostPlacer(sessions.messages, options.live.Get, options.Warnings, hostState, options.Runtime, options.sshVersion, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)
 	moves := newMoveRuns(ctx)
-	registry := newMCPRegistry(sessions.messages, options.live.Get, hostState, mcpMeasurer.Probe, agents, hdl, keeper, sessions.signIns)
-	err = mountMCPFamily(reg, registry, mcpWeightRun(sessions.messages, options.live.Get, agents, mcpMeasurer, hostState, keeper), mcpHeaderRun(sessions.messages, hostState, keeper, sessions))
+	mcpServers := newMCPRegistry(
+		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
+		mcpSessions{messages: sessions.messages, lang: options.live.Get, store: hostState, table: sessions, refresher: hdl},
+		keeper, mcpMeasurer,
+	)
+	err = mountMCPFamily(reg, sessions.messages, options.live.Get, mcpServers)
 	if err != nil {
 		return hostDeps{}, err
 	}

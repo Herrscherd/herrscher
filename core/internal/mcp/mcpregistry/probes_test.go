@@ -68,7 +68,7 @@ func probeRegistry(t *testing.T, provider *probeProvider) (*state.State, *Keeper
 		if err := (oauthflow.VaultStore{Dir: dir}).Save(t.Context(), OAuthSlot(name), fresh); err != nil {
 			t.Fatal(err)
 		}
-		if err := Store(t.Context(), dir, name, map[string]string{"A": name + "-a", "B": name + "-b"}); err != nil {
+		if err := storeEnvironment(t.Context(), dir, name, map[string]string{"A": name + "-a", "B": name + "-b"}); err != nil {
 			t.Fatal(err)
 		}
 	}

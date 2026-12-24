@@ -92,7 +92,7 @@ func configGetRun(path func() string) func(context.Context, contracts.Input) (co
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		return cli.Data(doc.Get(firstOf(input.Get(paramKey), input.Rest)))
+		return cli.Data(doc.Get(cli.FirstOperand(input.Get(paramKey), input.Rest)))
 	}
 }
 

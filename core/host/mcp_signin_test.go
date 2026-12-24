@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -153,7 +154,7 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 		t.Fatalf("posted %d notices, want 1", len(fixture.notice.posted))
 	}
 	text := fixture.notice.posted[0]
-	if !strings.Contains(text, signInTestServer) || !strings.Contains(text, signInCommand+" "+signInTestServer) {
+	if !strings.Contains(text, signInTestServer) || !strings.Contains(text, strings.Join(mcpcmd.ConnectArgs(signInTestServer), signInCommandSeparator)) {
 		t.Fatalf("notice %q does not name the server and the command", text)
 	}
 	for _, secret := range []string{signInTestURL, "https://", "Bearer", "token"} {
@@ -170,7 +171,7 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 	}
 	want := contracts.Notice{Code: contracts.CodeMCPSignInRequired, Args: []contracts.Arg{
 		contracts.Text(clitext.ParamName, signInTestServer),
-		contracts.Text(clitext.ParamCommand, signInCommand+" "+signInTestServer),
+		contracts.Text(clitext.ParamCommand, strings.Join(mcpcmd.ConnectArgs(signInTestServer), signInCommandSeparator)),
 	}}
 	if !sameRendering(*required[0].Notice, want) {
 		t.Fatalf("bus notice = %+v, want the code and its parameters %+v", *required[0].Notice, want)

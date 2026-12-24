@@ -65,7 +65,7 @@ func allowOperands(input contracts.Input) (string, approvalScope, error) {
 
 func approveRulesRun(store *state.State) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		session := firstOf(input.Get(paramSession), input.Rest)
+		session := cli.FirstOperand(input.Get(paramSession), input.Rest)
 		if session == "" {
 			session = authz.PrincipalFrom(ctx).Session
 		}
@@ -282,7 +282,7 @@ func approveAskRun(desk *approvalDesk) approveRunner {
 	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		session := strings.TrimSpace(input.Get(paramSession))
 		if !desk.sessions.tokenMatches(session, authz.CallerToken(ctx)) {
-			return contracts.Result{}, nameRefusal(desk.messages, errApproveAskUnauthenticated, clitext.ApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)
+			return contracts.Result{}, clitext.RefuseNamed(desk.messages, errApproveAskUnauthenticated, clitext.ApproveAskUnauthenticated, contracts.CodeApproveAskUnauthenticated, session)
 		}
 		req := approval.Request{
 			Tool:    strings.TrimSpace(input.Get("tool")),
@@ -356,16 +356,6 @@ func parseModeOperands(input contracts.Input) modeOperands {
 		mode = strings.TrimSpace(rest[len(rest)-1])
 	}
 	return modeOperands{session: name, mode: mode}
-}
-
-func firstOf(flag string, rest []string) string {
-	if v := strings.TrimSpace(flag); v != "" {
-		return v
-	}
-	if len(rest) > 0 {
-		return strings.TrimSpace(rest[0])
-	}
-	return ""
 }
 
 func readAgentPolicy(messages *clitext.Messages, lang languageSource, warn io.Writer, home string) approval.Policy {

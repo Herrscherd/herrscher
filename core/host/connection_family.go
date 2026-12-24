@@ -43,19 +43,19 @@ func (f connectionFamily) node() (contracts.FamilyNode, error) {
 			ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 			ValueParam(connLimitParam, clitext.CmdParamConnectionLimit, false).
 			Param(connGroupParam, clitext.CmdParamConnectionGroup, false),
-		contracts.Leaf(name("add"), contracts.EffectWrite, f.addRun).Role(contracts.RoleOperator).Access(connectionResource).HumanDecides(alwaysHuman).
+		contracts.Leaf(name("add"), contracts.EffectWrite, f.addRun).Role(contracts.RoleOperator).Access(connectionResource).HumanDecides(cli.AlwaysHuman).
 			ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 			ValueParam(connOwnerParam, clitext.CmdParamConnectionOwner, false).
 			Param(connDefaultParam, clitext.CmdParamConnectionDefault, false).
 			Param(connTokenParam, clitext.CmdParamConnectionOAuth, false).
 			Param(connSubscriptionParam, clitext.CmdParamConnectionSubscription, false),
-		contracts.Leaf(name("remove"), contracts.EffectWrite, f.removeRun).Role(contracts.RoleOperator).Access(connectionResource).HumanDecides(alwaysHuman).
+		contracts.Leaf(name("remove"), contracts.EffectWrite, f.removeRun).Role(contracts.RoleOperator).Access(connectionResource).HumanDecides(cli.AlwaysHuman).
 			ValueParam(connRefParam, clitext.CmdParamConnectionRef, false),
 		contracts.Leaf(name("revoke"), contracts.EffectWrite, f.revokeRun).Role(contracts.RoleOperator).Access(connectionResource).
 			SessionParam(connSessionParam).
 			ValueParam(connRefParam, clitext.CmdParamConnectionRef, false).
 			ValueParam(connSessionParam, clitext.CmdParamConnectionSession, false),
-		contracts.Leaf(name("default"), contracts.EffectWrite, f.defaultRun).Access(connectionResource).HumanDecides(alwaysHuman).
+		contracts.Leaf(name("default"), contracts.EffectWrite, f.defaultRun).Access(connectionResource).HumanDecides(cli.AlwaysHuman).
 			ValueParam(connRefParam, clitext.CmdParamConnectionRef, false),
 		contracts.Leaf(name("move"), contracts.EffectWrite, f.moveRun).Access(connectionResource).
 			ValueParam(orgToParam, clitext.CmdParamConnectionTo, false),

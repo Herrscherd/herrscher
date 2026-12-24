@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -289,7 +290,7 @@ func connectionLogLimit(messages *clitext.Messages, raw string) (int, error) {
 }
 
 func optionalConnectionOperand(input contracts.Input) string {
-	return strings.TrimSpace(firstOf(input.Get(connRefParam), input.Rest))
+	return strings.TrimSpace(cli.FirstOperand(input.Get(connRefParam), input.Rest))
 }
 
 func listConnections(ctx context.Context, messages *clitext.Messages, store *state.State, catalog connectionCatalog, withHints bool) (contracts.Result, error) {
@@ -601,7 +602,7 @@ func defaultConnection(ctx context.Context, messages *clitext.Messages, lang i18
 }
 
 func connectionIDOperand(input contracts.Input) (string, error) {
-	connID := strings.TrimSpace(firstOf(input.Get(connRefParam), input.Rest))
+	connID := strings.TrimSpace(cli.FirstOperand(input.Get(connRefParam), input.Rest))
 	if connID == "" {
 		return "", errConnectionRefMissing
 	}

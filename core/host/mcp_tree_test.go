@@ -12,30 +12,32 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func mcpOwnerWrites() [][]string {
 	return [][]string{
-		{nsMCP, verbMCPAdd, "--name", "docs", "--command", "docs-mcp"},
-		{nsMCP, verbMCPRemove, "--name", "docs"},
-		{nsMCP, verbMCPRestart, "--name", "docs"},
-		{nsMCP, verbMCPImport, "--from", "mcp.json"},
-		{nsMCP, verbMCPEnable, "--name", "docs", "--default"},
-		{nsMCP, verbMCPDisable, "--name", "docs", "--default"},
-		{nsMCP, verbMCPRule, "--name", "docs", "--tool", "search", "--rule", "never"},
+		{mcpcmd.FamilyName, "add", "--name", "docs", "--command", "docs-mcp"},
+		{mcpcmd.FamilyName, "remove", "--name", "docs"},
+		{mcpcmd.FamilyName, "restart", "--name", "docs"},
+		{mcpcmd.FamilyName, "import", "--from", "mcp.json"},
+		{mcpcmd.FamilyName, "enable", "--name", "docs", "--default"},
+		{mcpcmd.FamilyName, "disable", "--name", "docs", "--default"},
+		{mcpcmd.FamilyName, "rule", "--name", "docs", "--tool", "search", "--rule", "never"},
 	}
 }
 
 func mcpHeaderFor(session string) []string {
-	return []string{nsMCP, verbMCPHeader, "--session", session, "--name", "docs"}
+	return mcpcmd.HeaderArgs(session, "docs", false)
 }
 
 func mcpOperatorLeaves() [][]string {
 	return [][]string{
-		{nsMCP, verbMCPList},
-		{nsMCP, verbMCPConnect, "--name", "docs"},
-		{nsMCP, verbWeight, "--agent", "scout"},
+		{mcpcmd.FamilyName, "list"},
+		{mcpcmd.FamilyName, "connect", "--name", "docs"},
+		{mcpcmd.FamilyName, "weight", "--agent", "scout"},
 	}
 }
 
@@ -76,13 +78,13 @@ func TestAnOperatorReadsConnectsWeighsAndFetchesHeadersButAMemberDoesNot(t *test
 		checkLeafRoles(t, h, args, []string{"chat:1", "chat:2"}, []string{"chat:3", "chat:4"})
 	}
 	want := map[string]leafRoute{
-		verbMCPList:    {daemon: contracts.DaemonIfRunning},
-		verbMCPConnect: {daemon: contracts.DaemonIfRunning, writes: true},
-		verbMCPHeader:  {daemon: contracts.DaemonIfRunning, writes: true},
-		verbWeight:     {daemon: contracts.DaemonRequired, writes: true},
+		"list":    {daemon: contracts.DaemonIfRunning},
+		"connect": {daemon: contracts.DaemonIfRunning, writes: true},
+		"header":  {daemon: contracts.DaemonIfRunning, writes: true},
+		"weight":  {daemon: contracts.DaemonRequired, writes: true},
 	}
 	for verb, route := range want {
-		if routing := mountedRoute(t, reg, []string{nsMCP, verb}); routing != route {
+		if routing := mountedRoute(t, reg, []string{mcpcmd.FamilyName, verb}); routing != route {
 			t.Fatalf("mcp %s routed as %+v, want %+v", verb, routing, route)
 		}
 	}
@@ -127,7 +129,7 @@ func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *t
 		if err != nil {
 			t.Fatalf("a steward was refused %v through the hub: %v", args[:2], err)
 		}
-		announced := args[1] != verbMCPList
+		announced := args[1] != "list"
 		if (admitted.session == "lead") != announced {
 			t.Fatalf("the steward's %v was admitted as %+v, want announced=%v", args[:2], admitted, announced)
 		}
@@ -136,7 +138,7 @@ func TestASessionPutsTheOperatorMCPLeavesToTheOperatorWhileAStewardRunsThem(t *t
 
 func mcpHeaderRefusalIn(t *testing.T, lang i18n.Language, session string) string {
 	t.Helper()
-	refusal, typed := errors.AsType[*hostRefusalError](nameRefusal(clitext.NewMessages(), errMCPHeaderUnauthenticated, clitext.McpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session))
+	refusal, typed := errors.AsType[*clitext.RefusalError](clitext.RefuseNamed(clitext.NewMessages(), &mcpregistry.RefusedError{Refusal: mcpregistry.RefusedCaller, Subject: session}, clitext.McpHeaderUnauthenticated, contracts.CodeMCPHeaderUnauthenticated, session))
 	if !typed {
 		t.Fatal("the refusal of mcp header is not a host refusal")
 	}
@@ -145,11 +147,7 @@ func mcpHeaderRefusalIn(t *testing.T, lang i18n.Language, session string) string
 
 func TestTheErrorOfMCPHeaderSpeaksTheLanguageOfTheSessionItsSessionParameterNames(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead", Language: "fr"}, {Name: "docs", Language: "fr"}, {Name: "revue"}}, nil)
-	reg := cli.NewRegistry(clitext.NewMessages())
-	header := mcpHeaderRun(clitext.NewMessages(), st, testKeeper(t), newSessionTable(clitext.NewMessages(), nil, nil))
-	if err := mountMCPFamily(reg, mcpRegistry{}, weighedRunner, header); err != nil {
-		t.Fatalf("mountMCPFamily: %v", err)
-	}
+	reg := mcpCommandsOver(t, st)
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.English))
 	if mcpHeaderRefusalIn(t, i18n.English, "lead") == mcpHeaderRefusalIn(t, i18n.French, "lead") {
 		t.Fatal("the french and english refusals of mcp header are identical, the test proves nothing")

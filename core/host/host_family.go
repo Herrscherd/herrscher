@@ -72,7 +72,7 @@ func (f hostFamily) node() (contracts.FamilyNode, error) {
 			ValueParam(paramName, clitext.CmdParamHostCheckName, false),
 		contracts.Leaf(name("provision"), contracts.EffectAdmin, f.provisionRun(provisionLimit, runnerFor)).Bound(provisionLimit).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostCheckName, false),
-		contracts.Leaf(name("trust"), contracts.EffectAdmin, f.trustRun).HumanDecides(alwaysHuman).Access(hostResource).
+		contracts.Leaf(name("trust"), contracts.EffectAdmin, f.trustRun).HumanDecides(cli.AlwaysHuman).Access(hostResource).
 			ValueParam(paramName, clitext.CmdParamHostSetName, false).
 			ValueParam(paramHostKey, clitext.CmdParamHostTrustKey, false),
 		contracts.Leaf(name("set"), contracts.EffectAdmin, f.setRun).HumanDecides(allowFlagArgument).Access(hostResource).

@@ -54,11 +54,11 @@ func (f roleFamily) node() (contracts.FamilyNode, error) {
 	node := contracts.Family(
 		name(nsRole), contracts.RoleOwner,
 		contracts.Leaf(name("list"), contracts.EffectRead, f.listRun),
-		contracts.Leaf(name("grant"), contracts.EffectAdmin, f.grantRun).HumanDecides(alwaysHuman).Access(roleResource).
+		contracts.Leaf(name("grant"), contracts.EffectAdmin, f.grantRun).HumanDecides(cli.AlwaysHuman).Access(roleResource).
 			ValueParam(paramPrincipal, clitext.CmdParamRoleGrantPrincipal, false).
 			ValueParam(paramRole, clitext.CmdParamRoleGrantRole, false).
 			ValueParam(paramRoleLabel, clitext.CmdParamRoleGrantLabel, false),
-		contracts.Leaf(name("revoke"), contracts.EffectAdmin, f.revokeRun).HumanDecides(alwaysHuman).Access(roleResource).
+		contracts.Leaf(name("revoke"), contracts.EffectAdmin, f.revokeRun).HumanDecides(cli.AlwaysHuman).Access(roleResource).
 			ValueParam(paramPrincipal, clitext.CmdParamRoleShowPrincipal, false),
 		contracts.Leaf(name("show"), contracts.EffectRead, f.showRun).
 			ValueParam(paramPrincipal, clitext.CmdParamRoleShowPrincipal, false),
@@ -153,7 +153,7 @@ func parseGrantOperands(input contracts.Input) grantOperands {
 }
 
 func revokeRole(messages *clitext.Messages, lang i18n.Language, store *state.State, in contracts.Input) (string, error) {
-	principal := strings.TrimSpace(firstOf(in.Get(paramPrincipal), in.Rest))
+	principal := strings.TrimSpace(cli.FirstOperand(in.Get(paramPrincipal), in.Rest))
 	if principal == "" {
 		return "", errPrincipalMissing
 	}
@@ -175,7 +175,7 @@ func revokeRole(messages *clitext.Messages, lang i18n.Language, store *state.Sta
 }
 
 func showRole(messages *clitext.Messages, lang i18n.Language, store *state.State, index cli.CommandIndex, writes pluginWrites, in contracts.Input) (string, error) {
-	principal := strings.TrimSpace(firstOf(in.Get(paramPrincipal), in.Rest))
+	principal := strings.TrimSpace(cli.FirstOperand(in.Get(paramPrincipal), in.Rest))
 	if principal == "" {
 		return "", errPrincipalMissing
 	}

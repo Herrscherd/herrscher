@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -72,7 +73,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.cursorStore = sessions.store
 	driver.signInKeeper = sessions.keeper
 	driver.notice = operatorSignInNotice{table: sessions, ledger: sessions.ledger}
-	driver.signInWait = mcpSignInWait
+	driver.signInWait = mcpregistry.SignInWait
 	if sessions.store != nil {
 		driver.parkStore = sessions.store
 	}

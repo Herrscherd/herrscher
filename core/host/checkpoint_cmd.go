@@ -403,7 +403,7 @@ func (e *sessionNotCheckpointableError) Unwrap() error {
 }
 
 func (e *sessionNotCheckpointableError) Notice() contracts.Notice {
-	return namedNotice(contracts.CodeSessionNotCheckpointable, e.Name)
+	return clitext.NamedNotice(contracts.CodeSessionNotCheckpointable, e.Name)
 }
 
 func (e *sessionNotCheckpointableError) Phrase(messages *clitext.Messages, lang i18n.Language) string {

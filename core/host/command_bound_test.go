@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -68,7 +69,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"session fanout":   sessionSpawnLimit,
 		"session fork":     sessionSpawnLimit,
 		"models refresh":   modelsRefreshLimit,
-		"mcp restart":      mcpRestartLimit,
+		"mcp restart":      mcpregistry.SignInWait + manager.MCPOperationTimeout,
 		"session seed":     seedLimit,
 	}
 	for path, d := range want {
@@ -103,7 +104,7 @@ func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 		"session fanout":   spawn,
 		"session fork":     spawn,
 		"session seed":     {seedMaxTurnTimeout, seedConsolidateTimeout, 2 * seedJoinGrace, persistWriteGrace},
-		"mcp restart":      {mcpSignInWait, manager.MCPOperationTimeout},
+		"mcp restart":      {mcpregistry.SignInWait, manager.MCPOperationTimeout},
 		"approve mode":     {manager.MCPOperationTimeout, manager.MCPRefreshMargin},
 		"approve ask":      {state.MaxApprovalWait, state.DeskAnswerMargin},
 	}

@@ -4047,21 +4047,6 @@
     "other": "approve ask refused: the caller does not hold this session's approval token"
   },
   {
-    "id": "cli.host.fault.mcp_header_unauthenticated",
-    "description": "MCP header refused because the caller does not hold the session token",
-    "other": "mcp header refused: the caller does not hold this session's token"
-  },
-  {
-    "id": "cli.host.fault.mcp_header_not_yours",
-    "description": "MCP header refused because the server is not connected for this session",
-    "other": "mcp header refused: the server is not signed in for this session"
-  },
-  {
-    "id": "cli.host.fault.mcp_header_unavailable",
-    "description": "MCP header unavailable because the provider did not answer in time",
-    "other": "mcp header unavailable: the provider did not answer in time"
-  },
-  {
     "id": "cli.host.fault.mcp_header_no_daemon",
     "description": "MCP header requested with no daemon reachable on the operator socket",
     "other": "herrscher mcp header: no daemon answers on the operator socket"

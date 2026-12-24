@@ -248,7 +248,7 @@ func TestAMemberJourneyFromInvitationToDeparture(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	report, err := renderedText(orgUsage(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, &usageSource{ledger: ledger}, orgTestInput([]string{orgTestName}, nil)))
+	report, err := renderedText(orgUsage(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, ledger, orgTestInput([]string{orgTestName}, nil)))
 	if err != nil {
 		t.Fatalf("usage: %v", err)
 	}

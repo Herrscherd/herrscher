@@ -223,10 +223,6 @@ func quotaNotice(reading *usage.AccountLimits, limit contracts.Limit) contracts.
 	}}
 }
 
-func (s *usageSource) readLimits(ctx context.Context) []usage.AccountLimits {
-	return s.limits.Read(ctx, s.targets(usageQuery{}))
-}
-
 type skillWatch struct {
 	messages *clitext.Messages
 	notices  *sessionNotices

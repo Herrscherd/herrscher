@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
+	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
 )
 
 const (
@@ -56,7 +57,7 @@ func (t orgUsageTally) rows() []orgUsageRow {
 	return rows
 }
 
-func orgUsage(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, source *usageSource, input contracts.Input) (contracts.Result, error) {
+func orgUsage(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, ledger usage.Ledger, input contracts.Input) (contracts.Result, error) {
 	name, err := orgNameOf(messages, input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -68,7 +69,7 @@ func orgUsage(ctx context.Context, messages *clitext.Messages, lang i18n.Languag
 	if roleErr := store.RequireOrgRole(name, person, state.OrgRoleMember); roleErr != nil {
 		return contracts.Result{}, orgStoreError(messages, roleErr, name, person)
 	}
-	rng, err := usageRange(input)
+	rng, err := usagecmd.Range(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -83,7 +84,7 @@ func orgUsage(ctx context.Context, messages *clitext.Messages, lang i18n.Languag
 		}
 		member = person
 	}
-	records, err := source.ledger.Records(rng)
+	records, err := ledger.Records(rng)
 	if err != nil {
 		return contracts.Result{}, err
 	}

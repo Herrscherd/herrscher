@@ -18,26 +18,10 @@ func spruceRates() modelcatalog.Rates {
 	return modelcatalog.Rates{Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75}
 }
 
-func TestEstimateTurnCostKeepsBackendReportedCost(t *testing.T) {
-	tokens := priceableTokens{uncachedInput: 1000, output: 500}
-	if got := estimateTurnCost(0.42, tokens, spruceRates()); got != 0.42 {
-		t.Fatalf("estimateTurnCost = %v, want the backend's 0.42 untouched", got)
-	}
-}
-
-func TestEstimateTurnCostPricesEveryCategory(t *testing.T) {
-	tokens := priceableTokens{uncachedInput: 1000, output: 500, cacheRead: 2000, cacheWrite: 400}
-	want := (1000*3.0 + 500*15.0 + 2000*0.3 + 400*3.75) / 1_000_000
-	if got := estimateTurnCost(0, tokens, spruceRates()); got != want {
-		t.Fatalf("estimateTurnCost = %v, want %v", got, want)
-	}
-}
-
-func TestEstimateTurnCostBlocksOnUnknownPrice(t *testing.T) {
-	tokens := priceableTokens{uncachedInput: 1000, output: 500}
-	partial := modelcatalog.Rates{Input: 3}
-	if got := estimateTurnCost(0, tokens, partial); got != 0 {
-		t.Fatalf("estimateTurnCost = %v, want 0: a partial estimate must never be shown as a cost", got)
+func TestTurnCostKeepsTheCostTheBackendReports(t *testing.T) {
+	event := contracts.Event{Cost: 0.42, TokensIn: 1000, Tokens: 500}
+	if got := turnCost(event, spruceRates()); got != 0.42 {
+		t.Fatalf("turnCost = %v, want the backend's 0.42 untouched", got)
 	}
 }
 

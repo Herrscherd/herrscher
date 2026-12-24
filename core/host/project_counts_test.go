@@ -2,7 +2,6 @@ package host
 
 import (
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
@@ -84,31 +83,28 @@ func TestProjectCountsByAccountKeysSessionsLikeUsageKeysAccounts(t *testing.T) {
 	}
 }
 
-func TestUsageRunReportsProjectCountsOnTheAccountsItReads(t *testing.T) {
-	source := newFallbackSource(t, readsFrom(map[contracts.ProfileName]limitRead{
+func TestProjectCountsReadTheDefaultAccountOfTheStore(t *testing.T) {
+	paying := payingAccounts(t, readsFrom(map[contracts.ProfileName]limitRead{
 		"work": {used: 10},
 	}), "work")
-	if err := source.accounts.SetDefault(t.Context(), backendfixture.Kind, "work"); err != nil {
+	if err := paying.store.SetDefault(t.Context(), backendfixture.Kind, "work"); err != nil {
 		t.Fatalf("set default: %v", err)
 	}
-	now := time.Date(2026, time.November, 9, 12, 0, 0, 0, time.UTC)
-	source.ledger = usage.Ledger{Dir: t.TempDir(), Now: func() time.Time { return now }}
-	source.projectSessions = func() []state.Session {
+	paying.sessions = func() []state.Session {
 		return []state.Session{
 			{Name: "explicit", Vendor: backendfixture.Kind, Account: "work", MemoryProject: "alpha"},
 			{Name: "default", Vendor: backendfixture.Kind, MemoryProject: "beta"},
 			{Name: "native", Vendor: backendfixture.Kind, Account: "native", MemoryProject: "gamma"},
 		}
 	}
-	snapshot := source.run(t.Context(), usageQuery{rng: usage.Range24h})
 	counts := make(map[string]int)
-	for _, account := range snapshot.Limits {
-		counts[account.Account] = account.ProjectCount
+	for key, count := range paying.projectCounts() {
+		counts[key.Account] = count
 	}
 	if counts["work"] != 2 {
-		t.Fatalf("work ProjectCount = %d, want 2 (explicit and default session): %+v", counts["work"], snapshot.Limits)
+		t.Fatalf("work ProjectCount = %d, want 2 (explicit and default session): %+v", counts["work"], counts)
 	}
 	if counts[""] != 1 {
-		t.Fatalf("native ProjectCount = %d, want 1: %+v", counts[""], snapshot.Limits)
+		t.Fatalf("native ProjectCount = %d, want 1: %+v", counts[""], counts)
 	}
 }

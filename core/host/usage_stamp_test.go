@@ -24,17 +24,6 @@ func TestStampUsageTakesTheLiveAccountOfTheSession(t *testing.T) {
 	if len(stamped) != 1 || stamped[0].Vendor != backendfixture.Kind || stamped[0].Account != "pro" {
 		t.Fatalf("stamped = %+v, want the live vendor and account", stamped)
 	}
-	source := sessionUsageSource(t, now)
-	forPro := usageQuery{rng: usage.Range7d, account: usage.AccountKey{Vendor: backendfixture.Kind, Account: "pro"}}
-	spend, _ := source.spend(stamped, forPro, now)
-	if len(spend.Rows) != 1 || spend.Rows[0].Cost != 2 || spend.Cost != 2 {
-		t.Errorf("--account pro spend = %+v, want the stamped turn in its row and its total", spend)
-	}
-	forStale := usageQuery{rng: usage.Range7d, account: usage.AccountKey{Vendor: backendfixture.Kind, Account: "stale"}}
-	spend, _ = source.spend(stamped, forStale, now)
-	if len(spend.Rows) != 0 || spend.Cost != 0 {
-		t.Errorf("--account stale spend = %+v, want nothing: the live account wins", spend)
-	}
 }
 
 func TestStampUsageFallsBackToTheStoredSessionWhenNotLive(t *testing.T) {

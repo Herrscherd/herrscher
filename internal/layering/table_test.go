@@ -131,7 +131,9 @@ func table() []shelf {
 			"core/internal/issuewebhook",
 			"core/internal/prwatch",
 			"core/internal/reviewloop",
+			"core/internal/sessionforge",
 		}},
+		{placement{layer: commands, context: "forge"}, []string{"core/internal/sessionforge/forgecmd"}},
 		{placement{layer: domain, context: "mcp"}, []string{
 			"core/internal/mcp",
 			"core/internal/mcp/mcpauth",
@@ -185,6 +187,7 @@ func table() []shelf {
 			"core/internal/forge/forgefake",
 			"core/internal/keyguard",
 			"core/internal/schematest",
+			"core/internal/sessionforge/sessionforgetest",
 			"core/internal/testsupport/budgettest",
 			"core/internal/testsupport/gitspytest",
 			"core/internal/testsupport/statesavestest",

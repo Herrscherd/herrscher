@@ -1,26 +1,23 @@
 //go:build unix
 
-package host
+package mcpcmd_test
 
 import (
-	"context"
 	"path/filepath"
 	"syscall"
 	"testing"
 	"time"
-
-	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 func TestMCPImportRefusesAFifoWithoutBlocking(t *testing.T) {
-	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
+	desk := newDesk(t, setup{probe: answering("", false)})
 	fifo := filepath.Join(t.TempDir(), "pipe")
 	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := cmds[verbMCPImport].Run(context.Background(), contracts.Input{Args: map[string]string{paramMCPFrom: fifo}})
+		_, err := desk.run(t, "import", args{"from": fifo})
 		done <- err
 	}()
 	select {

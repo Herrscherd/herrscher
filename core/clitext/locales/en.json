@@ -4047,18 +4047,6 @@
     "other": "approve ask refused: the caller does not hold this session's approval token"
   },
   {
-    "description": "Erreur d'un en-tête MCP refusé car l'appelant ne détient pas le jeton de la session",
-    "other": "mcp header refused: the caller does not hold this session's token"
-  },
-  {
-    "description": "Erreur d'un en-tête MCP refusé car le serveur n'est pas connecté pour cette session",
-    "other": "mcp header refused: the server is not signed in for this session"
-  },
-  {
-    "description": "Erreur d'un en-tête MCP indisponible car le fournisseur n'a pas répondu à temps",
-    "other": "mcp header unavailable: the provider did not answer in time"
-  },
-  {
     "id": "cli.host.fault.mcp_header_no_daemon",
     "description": "Erreur d'un en-tête MCP demandé sans démon joignable sur la socket de l'opérateur",
     "other": "herrscher mcp header: no daemon answers on the operator socket"

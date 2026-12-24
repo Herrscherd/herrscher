@@ -1,36 +1,25 @@
-package host
+package mcpcmd_test
 
 import (
-	"context"
-	"io"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func addDocsServer(t *testing.T, cmds map[string]mountedCommand) {
-	t.Helper()
-	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "docs", paramMCPCmd: "docs-mcp"}); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestMCPRuleSetsAndListsTheRule(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
-	if _, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_file", paramMCPRule: "never"}); err != nil {
+	desk := newDesk(t, setup{probe: answering("", false)})
+	store := desk.store
+	desk.addDocs(t)
+	if _, err := desk.run(t, "rule", args{"name": "docs", "tool": "write_file", "rule": "never"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := store.FindMCPServer("docs"); got.ToolRules["write_file"] != mcp.ToolNever {
 		t.Fatalf("rule = %v, want never", got.ToolRules)
 	}
-	list, err := runMCP(t, cmds, verbMCPList, nil)
+	list, err := desk.run(t, "list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,17 +29,18 @@ func TestMCPRuleSetsAndListsTheRule(t *testing.T) {
 }
 
 func TestMCPRuleRefusesWhatItCannotRule(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
-	cases := []map[string]string{
-		{paramName: "docs", paramMCPRule: "ask"},
-		{paramName: "docs", paramMCPTool: "a/b", paramMCPRule: "ask"},
-		{paramName: "docs", paramMCPTool: "read_file", paramMCPRule: "always"},
-		{paramName: "ghost", paramMCPTool: "read_file", paramMCPRule: "ask"},
+	desk := newDesk(t, setup{probe: answering("", false)})
+	store := desk.store
+	desk.addDocs(t)
+	cases := []args{
+		{"name": "docs", "rule": "ask"},
+		{"name": "docs", "tool": "a/b", "rule": "ask"},
+		{"name": "docs", "tool": "read_file", "rule": "always"},
+		{"name": "ghost", "tool": "read_file", "rule": "ask"},
 	}
-	for _, args := range cases {
-		if _, err := runMCP(t, cmds, verbMCPRule, args); err == nil {
-			t.Fatalf("mcp rule %v must be refused", args)
+	for _, given := range cases {
+		if _, err := desk.run(t, "rule", given); err == nil {
+			t.Fatalf("mcp rule %v must be refused", given)
 		}
 	}
 	if got, _ := store.FindMCPServer("docs"); len(got.ToolRules) != 0 {
@@ -58,50 +48,11 @@ func TestMCPRuleRefusesWhatItCannotRule(t *testing.T) {
 	}
 }
 
-func TestMCPToolPolicyTurnsEachRuleIntoItsDecision(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
-	for tool, rule := range map[string]string{"write_file": "never", "search": "ask", "read_file": "auto"} {
-		if _, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: tool, paramMCPRule: rule}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	policy := mcpToolPolicy(store)
-	want := map[string]approval.Decision{
-		"write_file": approval.Deny,
-		"search":     approval.Ask,
-		"read_file":  approval.Allow,
-	}
-	for tool, decision := range want {
-		got, matched := policy.Decide(approval.Request{Tool: "mcp__docs__" + tool})
-		if !matched || got != decision {
-			t.Fatalf("%s: decision = %v (matched %v), want %v", tool, got, matched, decision)
-		}
-	}
-	if _, matched := policy.Decide(approval.Request{Tool: "mcp__docs__other"}); matched {
-		t.Fatal("a tool without a rule must not match any rule")
-	}
-}
-
-func TestMCPToolRulesReachSessionsWithoutAgent(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
-	if _, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_file", paramMCPRule: "never"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "plain", ChannelID: "c1", Approvals: "strict"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	pol, _ := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, store, nil, "plain")
-	if d, _ := pol.Decide(approval.Request{Tool: "mcp__docs__write_file"}); d != approval.Deny {
-		t.Fatalf("decision = %v, want deny for a session without agent", d)
-	}
-}
-
 func TestMCPWeightListSumsTheSetsOfEachAgentAndTheDefault(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
-	if _, err := runMCP(t, cmds, verbMCPAdd, map[string]string{paramName: "post", paramMCPCmd: "post-mcp"}); err != nil {
+	desk := newDesk(t, setup{probe: answering("", false)})
+	store := desk.store
+	desk.addDocs(t)
+	if _, err := desk.run(t, "add", args{"name": "post", "command": "post-mcp"}); err != nil {
 		t.Fatal(err)
 	}
 	weights := map[string]*mcp.Weight{
@@ -122,7 +73,7 @@ func TestMCPWeightListSumsTheSetsOfEachAgentAndTheDefault(t *testing.T) {
 	if err := store.SetMCPDefaultUse("docs", true); err != nil {
 		t.Fatal(err)
 	}
-	list, err := runMCP(t, cmds, verbMCPList, nil)
+	list, err := desk.run(t, "list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,12 +88,13 @@ func TestMCPWeightListSumsTheSetsOfEachAgentAndTheDefault(t *testing.T) {
 }
 
 func TestMCPWeightListCountsTheUnmeasuredServers(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
+	desk := newDesk(t, setup{probe: answering("", false)})
+	store := desk.store
+	desk.addDocs(t)
 	if err := store.SetMCPDefaultUse("docs", true); err != nil {
 		t.Fatal(err)
 	}
-	list, err := runMCP(t, cmds, verbMCPList, nil)
+	list, err := desk.run(t, "list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,8 +104,9 @@ func TestMCPWeightListCountsTheUnmeasuredServers(t *testing.T) {
 }
 
 func TestMCPWeightListLeavesOutTheDisabledServers(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
+	desk := newDesk(t, setup{probe: answering("", false)})
+	store := desk.store
+	desk.addDocs(t)
 	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
 		s.Status = mcp.StatusDisabled
 		s.Weight = &mcp.Weight{Tools: 3, Bytes: 100, Tokens: 25}
@@ -163,7 +116,7 @@ func TestMCPWeightListLeavesOutTheDisabledServers(t *testing.T) {
 	if err := store.SetMCPDefaultUse("docs", true); err != nil {
 		t.Fatal(err)
 	}
-	list, err := runMCP(t, cmds, verbMCPList, nil)
+	list, err := desk.run(t, "list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,14 +129,15 @@ func TestMCPWeightListLeavesOutTheDisabledServers(t *testing.T) {
 }
 
 func TestMCPListShowsAnUnknownRuleWordAsItIs(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
+	desk := newDesk(t, setup{probe: answering("", false)})
+	store := desk.store
+	desk.addDocs(t)
 	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
 		s.ToolRules = map[string]mcp.ToolRule{"write_file": "alwayz"}
 	}); err != nil {
 		t.Fatal(err)
 	}
-	list, err := runMCP(t, cmds, verbMCPList, nil)
+	list, err := desk.run(t, "list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,14 +150,15 @@ func TestMCPListShowsAnUnknownRuleWordAsItIs(t *testing.T) {
 }
 
 func TestMCPRuleWarnsWhenTheToolIsNotExposed(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
+	desk := newDesk(t, setup{probe: answering("", false)})
+	store := desk.store
+	desk.addDocs(t)
 	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
 		s.Weight = &mcp.Weight{Tools: 1, ToolNames: []string{"read_file"}}
 	}); err != nil {
 		t.Fatal(err)
 	}
-	reply, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_fiel", paramMCPRule: "never"})
+	reply, err := desk.run(t, "rule", args{"name": "docs", "tool": "write_fiel", "rule": "never"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +168,7 @@ func TestMCPRuleWarnsWhenTheToolIsNotExposed(t *testing.T) {
 	if got, _ := store.FindMCPServer("docs"); got.ToolRules["write_fiel"] != mcp.ToolNever {
 		t.Fatalf("rule = %v, a warned rule is still stored", got.ToolRules)
 	}
-	reply, err = runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "read_file", paramMCPRule: "ask"})
+	reply, err = desk.run(t, "rule", args{"name": "docs", "tool": "read_file", "rule": "ask"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,9 +178,9 @@ func TestMCPRuleWarnsWhenTheToolIsNotExposed(t *testing.T) {
 }
 
 func TestMCPRuleWarnsWhenTheServerWasNeverMeasured(t *testing.T) {
-	cmds, _ := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
-	reply, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_file", paramMCPRule: "never"})
+	desk := newDesk(t, setup{probe: answering("", false)})
+	desk.addDocs(t)
+	reply, err := desk.run(t, "rule", args{"name": "docs", "tool": "write_file", "rule": "never"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,14 +190,15 @@ func TestMCPRuleWarnsWhenTheServerWasNeverMeasured(t *testing.T) {
 }
 
 func TestMCPRuleDoesNotWarnUnverifiedOnceMeasured(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
+	desk := newDesk(t, setup{probe: answering("", false)})
+	store := desk.store
+	desk.addDocs(t)
 	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
 		s.Weight = &mcp.Weight{Tools: 1, ToolNames: []string{"write_file"}}
 	}); err != nil {
 		t.Fatal(err)
 	}
-	reply, err := runMCP(t, cmds, verbMCPRule, map[string]string{paramName: "docs", paramMCPTool: "write_file", paramMCPRule: "never"})
+	reply, err := desk.run(t, "rule", args{"name": "docs", "tool": "write_file", "rule": "never"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,14 +208,15 @@ func TestMCPRuleDoesNotWarnUnverifiedOnceMeasured(t *testing.T) {
 }
 
 func TestMCPListSaysRulesAreUncheckedUntilMeasured(t *testing.T) {
-	cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-	addDocsServer(t, cmds)
+	desk := newDesk(t, setup{probe: answering("", false)})
+	store := desk.store
+	desk.addDocs(t)
 	if _, err := store.UpdateMCPServer("docs", func(s *mcp.Record) {
 		s.ToolRules = map[string]mcp.ToolRule{"write_file": mcp.ToolNever}
 	}); err != nil {
 		t.Fatal(err)
 	}
-	list, err := runMCP(t, cmds, verbMCPList, nil)
+	list, err := desk.run(t, "list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,39 +228,12 @@ func TestMCPListSaysRulesAreUncheckedUntilMeasured(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	list, err = runMCP(t, cmds, verbMCPList, nil)
+	list, err = desk.run(t, "list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(list, "not checked against the tools yet") {
 		t.Fatalf("list = %q, measured rules must not be flagged", list)
-	}
-}
-
-func TestMCPToolRuleDecidesBeforeAnyPrompt(t *testing.T) {
-	desk, _, _ := newTestDesk(t)
-	if err := desk.store.AddMCPServers([]mcp.Record{{Name: "docs", Transport: "stdio", Command: "docs-mcp"}}); err != nil {
-		t.Fatal(err)
-	}
-	for tool, rule := range map[string]mcp.ToolRule{"write_file": mcp.ToolNever, "read_file": mcp.ToolAuto} {
-		if _, err := desk.store.SetMCPToolRule("docs", tool, rule); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for tool, want := range map[string]approval.Decision{"write_file": approval.Deny, "read_file": approval.Allow} {
-		decided := make(chan approval.Decision, 1)
-		go func() {
-			decision, _ := desk.decideWithin(context.Background(), 30*time.Second, "s1", approval.Request{Tool: "mcp__docs__" + tool})
-			decided <- decision
-		}()
-		select {
-		case decision := <-decided:
-			if decision != want {
-				t.Fatalf("%s got %v, want %v", tool, decision, want)
-			}
-		case <-time.After(2 * time.Second):
-			t.Fatalf("%s was put to the operator instead of decided by its rule", tool)
-		}
 	}
 }
 
@@ -362,10 +292,11 @@ func TestMCPListShowsEachDetailLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			cmds, store := mcpTestRegistry(t, fakeProbe("", false))
-			addDocsServer(t, cmds)
+			desk := newDesk(t, setup{probe: answering("", false)})
+			store := desk.store
+			desk.addDocs(t)
 			tc.setup(t, store)
-			list, err := runMCP(t, cmds, verbMCPList, nil)
+			list, err := desk.run(t, "list", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

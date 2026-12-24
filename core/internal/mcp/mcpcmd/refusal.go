@@ -54,7 +54,7 @@ func Explain(messages *clitext.Messages, lang i18n.Language, err error) error {
 	if key == "" {
 		return err
 	}
-	return messages.Failure(lang, refused, key, params)
+	return messages.Failure(lang, refused, key, clitext.Printable(params))
 }
 
 func headerPhrase(refusal mcpregistry.Refusal) (clitext.Key, contracts.Code, bool) {

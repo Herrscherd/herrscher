@@ -3,6 +3,8 @@ package host
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 )
 
 func TestOpenedIssueJSONSaysItIsLinkedToTheSession(t *testing.T) {
@@ -24,7 +26,7 @@ func TestOpenedIssueJSONSaysItIsLinkedToTheSession(t *testing.T) {
 
 func TestOpenedIssueJSONSaysItIsNotLinkedWhenTheSessionCannotTakeIt(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if _, err := st.ClaimIssue(prRepoRef(t).String(), 9, "beta"); err != nil {
+	if _, err := st.ClaimIssue(forgefake.Repo(t).String(), 9, "beta"); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistry(t, st, prForgeOpener(&writingIssueForge{}))

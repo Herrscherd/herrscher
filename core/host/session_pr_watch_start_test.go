@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
@@ -13,7 +15,7 @@ func TestWatchThatCannotStartRefusesTheSessionWithoutAGroup(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
+	client := &countingPRForge{Fake: forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	w.limit = nil
 	logs := &lockedBuffer{}

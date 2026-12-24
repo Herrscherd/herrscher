@@ -28,6 +28,10 @@ import (
 
 var errNoPendingChoice = localized.NewSentinel(clitext.HostFaultNoPendingChoice, "has no pending choice")
 
+type sessionFinder interface {
+	FindSession(name string) (state.Session, bool)
+}
+
 func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language) i18n.Language {
 	sess, ok := st.FindSession(name)
 	if !ok {

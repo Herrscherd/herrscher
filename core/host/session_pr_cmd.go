@@ -68,7 +68,7 @@ type sessionPRs struct {
 	opener       sessionOpener
 	refreshes    *refreshLocks
 	forgeLimit   time.Duration
-	reviews      *reviewLoop
+	reviews      *reviewloop.Loop
 	notices      *sessionNotices
 	git          checkout.Runner
 	sightings    *prSightings
@@ -168,7 +168,7 @@ func (p sessionPRs) expectReply(ctx context.Context, target prTarget, threadID, 
 		return reviewloop.Pending{}, refusedReply(errReplyLoginUnknown)
 	}
 	entry := reviewloop.Pending{Thread: threadID, Digest: reviewloop.Digest(body), Login: connection.Login}
-	recorded, err := p.reviews.expect(target.name, target.ref.Number(), entry)
+	recorded, err := p.reviews.Expect(target.name, target.ref.Number(), entry)
 	if err != nil {
 		return reviewloop.Pending{}, refusedReply(err)
 	}
@@ -196,7 +196,7 @@ func (p sessionPRs) forgetReply(target prTarget, entry reviewloop.Pending) {
 	if p.reviews == nil {
 		return
 	}
-	if err := p.reviews.forget(target.name, target.ref.Number(), entry); err != nil {
+	if err := p.reviews.Forget(target.name, target.ref.Number(), entry); err != nil {
 		slog.Warn("session reply not removed from pending after the failed publication", "session", target.name, "err", err)
 	}
 }
@@ -205,7 +205,7 @@ func (p sessionPRs) observeAfterReply(ctx context.Context, target prTarget) {
 	if p.reviews == nil {
 		return
 	}
-	p.reviews.observe(ctx, target.name, target.forge, target.ref)
+	p.reviews.Observe(ctx, target.name, target.forge, target.ref)
 }
 
 func (p sessionPRs) pushedBranch(ctx context.Context, language i18n.Language, dir string, repo contracts.ForgeRepoRef, credentials contracts.ForgeCredentials) (string, error) {

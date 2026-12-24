@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -27,7 +29,7 @@ type fakeIssueForge struct {
 
 func (f *fakeIssueForge) Issues(_ context.Context, _ contracts.ForgeRepoRef, query contracts.IssueQuery, page contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
 	f.queries = append(f.queries, query)
-	return pageAt(f.pages, page.Cursor), nil
+	return forgefake.PageAt(f.pages, page.Cursor), nil
 }
 
 func (f *fakeIssueForge) Issue(_ context.Context, ref contracts.IssueRef) (contracts.Issue, error) {
@@ -46,7 +48,7 @@ func (f *fakeIssueForge) Issue(_ context.Context, ref contracts.IssueRef) (contr
 
 func issueNumbered(t *testing.T, number int, title string) contracts.Issue {
 	t.Helper()
-	ref, err := contracts.NewIssueRef(prRepoRef(t), number)
+	ref, err := contracts.NewIssueRef(forgefake.Repo(t), number)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +245,7 @@ func TestIssueOpenAndCommentGoThroughTheForgeOfTheSessionsRepository(t *testing.
 		t.Fatalf("open output %q, want #9 and its URL", out)
 	}
 	draft := fake.drafts[0]
-	if draft.Title != "Crash" || draft.Body != "--verbose breaks it" || !slices.Equal(draft.Labels, []string{"bug"}) || draft.Repo.String() != prRepoRef(t).String() {
+	if draft.Title != "Crash" || draft.Body != "--verbose breaks it" || !slices.Equal(draft.Labels, []string{"bug"}) || draft.Repo.String() != forgefake.Repo(t).String() {
 		t.Fatalf("draft = %+v, want the title, body and label on acme/widget", draft)
 	}
 	if _, err := runIssue(t, reg, "comment", "--name", "alpha", "--number", "9", "--body", "fixed"); err != nil {
@@ -263,7 +265,7 @@ func TestIssueOpenSaysSoWhenTheForgeCannotWrite(t *testing.T) {
 }
 
 type replyingPRForge struct {
-	fakePRForge
+	forgefake.Fake
 
 	replies map[string]string
 }
@@ -278,10 +280,10 @@ func (f *replyingPRForge) ReplyToThread(_ context.Context, thread contracts.Thre
 
 func TestPRReplyAnswersTheNamedThreadOfTheSessionsPullRequest(t *testing.T) {
 	st := prState(t, prFixtureRepo(t), "")
-	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	fake := &replyingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
+	fake := &replyingPRForge{Fake: forgefake.Fake{Pull: forgefake.OpenPull(t)}}
 	reg := prRegistry(t, st, prForgeOpener(fake))
 	out, err := runPR(t, reg, verbPRReply, "--name", "alpha", "--thread", "PRRT_1", "--body", "done in abc123")
 	if err != nil {

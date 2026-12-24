@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -279,14 +281,14 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 
 func TestPRRecordKeepsTheAuthorOfThePullRequest(t *testing.T) {
 	pull := contracts.PullRequest{Ref: mustRef(t), Author: contracts.ForgeActor{Login: "shan-bot"}}
-	if got := forge.NewPullRequestRecord(prTestNumber, pull).Author; got != "shan-bot" {
+	if got := forge.NewPullRequestRecord(forgefake.Number, pull).Author; got != "shan-bot" {
 		t.Fatalf("author = %q, want shan-bot", got)
 	}
 }
 
 func mustRef(t *testing.T) contracts.PullRequestRef {
 	t.Helper()
-	ref, err := contracts.NewPullRequestRef(prRepoRef(t), prTestNumber)
+	ref, err := contracts.NewPullRequestRef(forgefake.Repo(t), forgefake.Number)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -472,9 +474,9 @@ func TestPRCommentsFlagTheTrustedReviewers(t *testing.T) {
 	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	fake := &fakePRForge{
-		pullRequest: prNumbered(t),
-		threadPages: [][]contracts.ReviewThread{{
+	fake := &forgefake.Fake{
+		Pull: forgefake.OpenPull(t),
+		ThreadPages: [][]contracts.ReviewThread{{
 			{Path: "open.go", Line: 2, Comments: []contracts.ReviewComment{{Author: contracts.ForgeActor{Login: "bo"}, Body: "fix"}, {Author: contracts.ForgeActor{Login: "stranger"}, Body: "hi"}}},
 		}},
 	}

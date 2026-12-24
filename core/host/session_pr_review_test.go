@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -83,7 +85,7 @@ func addReviewerSession(t *testing.T, st *state.State) {
 func runningReviewOn(t *testing.T, st *state.State, commit string) {
 	t.Helper()
 	addReviewerSession(t, st)
-	review := &forge.AgentReview{PullRequest: prTestNumber, Session: reviewerSession, Incarnation: st.SessionIncarnation(reviewerSession), Agent: "reviewer", Commit: commit, State: forge.AgentReviewRunning, At: time.Now()}
+	review := &forge.AgentReview{PullRequest: forgefake.Number, Session: reviewerSession, Incarnation: st.SessionIncarnation(reviewerSession), Agent: "reviewer", Commit: commit, State: forge.AgentReviewRunning, At: time.Now()}
 	if err := st.SetAgentReview("alpha", review); err != nil {
 		t.Fatal(err)
 	}
@@ -152,9 +154,9 @@ func TestReviewRefusesBeforeDelegatingWhenThePullRequestCannotBeReviewed(t *test
 		{
 			name: "closed",
 			setup: func(_ *testing.T, _ *state.State, fake *fakeReviewForge) {
-				fake.pullRequest.State = contracts.PullRequestClosed
+				fake.Pull.State = contracts.PullRequestClosed
 			},
-			want: endText(t, clitext.SessionPRReviewEnded, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamState: "closed"}),
+			want: endText(t, clitext.SessionPRReviewEnded, clitext.Params{clitext.ParamNumber: forgefake.Number, clitext.ParamState: "closed"}),
 		},
 		{
 			name: "same commit already running",
@@ -162,7 +164,7 @@ func TestReviewRefusesBeforeDelegatingWhenThePullRequestCannotBeReviewed(t *test
 				t.Helper()
 				runningReviewOn(t, st, verdictRecordedHead)
 			},
-			want: endText(t, clitext.SessionPRReviewRunning, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamHead: verdictRecordedHead}),
+			want: endText(t, clitext.SessionPRReviewRunning, clitext.Params{clitext.ParamNumber: forgefake.Number, clitext.ParamHead: verdictRecordedHead}),
 		},
 	}
 	for _, tc := range cases {
@@ -252,7 +254,7 @@ func TestVerdictComesOnlyFromTheRecordedReviewerOnItsCommit(t *testing.T) {
 		t.Fatalf("review = %+v, want approved with its summary", review)
 	}
 	_, err := prs.recordVerdict(ctx, input)
-	requireRefusalText(t, err, endText(t, clitext.SessionPRVerdictDecided, clitext.Params{clitext.ParamNumber: prTestNumber}))
+	requireRefusalText(t, err, endText(t, clitext.SessionPRVerdictDecided, clitext.Params{clitext.ParamNumber: forgefake.Number}))
 }
 
 func TestAReviewHoldsTheUserOnlyWhileItIsRunningOrAskingChangesOnTheHead(t *testing.T) {
@@ -376,7 +378,7 @@ func TestALateVerdictOnAFailedReviewIsRefused(t *testing.T) {
 	prs := reviewPRs(t, st, reviewFake(t), &reviewDelegate{})
 	ctx, input := verdictCall(reviewerSession, map[string]string{paramVerdict: agentVerdictApprove, paramHead: verdictRecordedHead, paramSummary: "late"})
 	_, err := prs.recordVerdict(ctx, input)
-	requireRefusalText(t, err, endText(t, clitext.SessionPRVerdictFailed, clitext.Params{clitext.ParamNumber: prTestNumber}))
+	requireRefusalText(t, err, endText(t, clitext.SessionPRVerdictFailed, clitext.Params{clitext.ParamNumber: forgefake.Number}))
 }
 
 func TestAFailedReviewCanBeRequestedAgainOnTheSameHead(t *testing.T) {

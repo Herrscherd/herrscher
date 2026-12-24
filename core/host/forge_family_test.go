@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -22,7 +24,7 @@ type fakePullForge struct {
 }
 
 func (f *fakePullForge) OpenPullRequests(_ context.Context, _ contracts.ForgeRepoRef, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
-	return pageAt([][]contracts.PullRequestSummary{f.pulls}, page.Cursor), nil
+	return forgefake.PageAt([][]contracts.PullRequestSummary{f.pulls}, page.Cursor), nil
 }
 
 func forgeFixture(t *testing.T) *state.State {
@@ -31,7 +33,7 @@ func forgeFixture(t *testing.T) *state.State {
 	repo := filepath.Join(workspace, "work")
 	gitIn(t.Context(), t, workspace, "init", "-q", "-b", "main", repo)
 	commitFrame(t, repo, "v1\n")
-	gitIn(t.Context(), t, repo, "remote", "add", "origin", prForgeURL)
+	gitIn(t.Context(), t, repo, "remote", "add", "origin", forgefake.URL)
 	st := prState(t, repo, "")
 	if err := st.SetWorkspace(workspace); err != nil {
 		t.Fatal(err)
@@ -102,7 +104,7 @@ func TestForgePullsListsOpenPullRequestsThroughTheListingPort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ref, err := contracts.NewPullRequestRef(prRepoRef(t), 7)
+	ref, err := contracts.NewPullRequestRef(forgefake.Repo(t), 7)
 	if err != nil {
 		t.Fatal(err)
 	}

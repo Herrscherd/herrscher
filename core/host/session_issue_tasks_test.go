@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -18,7 +20,7 @@ func TestWatcherReadsTheTaskBoxesOfTheIssueItsSessionTook(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	if _, err := st.ClaimIssue(prRepoRef(t).String(), 276, "beta"); err != nil {
+	if _, err := st.ClaimIssue(forgefake.Repo(t).String(), 276, "beta"); err != nil {
 		t.Fatal(err)
 	}
 	issue := issueNumbered(t, 276, "tasks")
@@ -27,7 +29,7 @@ func TestWatcherReadsTheTaskBoxesOfTheIssueItsSessionTook(t *testing.T) {
 
 	w.readIssueTasks(WithLocalOperator(t.Context()))
 
-	taken := st.IssueTriggerRepo(prRepoRef(t).String()).Taken
+	taken := st.IssueTriggerRepo(forgefake.Repo(t).String()).Taken
 	if len(taken) != 1 || taken[0].Checked != 2 || taken[0].Total != 3 {
 		t.Fatalf("taken issues = %+v, want #276 with 2 of 3 boxes", taken)
 	}
@@ -37,7 +39,7 @@ func TestWatcherReadsTheForgeOnceWithinTheIntervalAndAgainAfterIt(t *testing.T) 
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	if _, err := st.ClaimIssue(prRepoRef(t).String(), 276, "beta"); err != nil {
+	if _, err := st.ClaimIssue(forgefake.Repo(t).String(), 276, "beta"); err != nil {
 		t.Fatal(err)
 	}
 	remote := &fakeIssueForge{issue: issueNumbered(t, 276, "tasks")}
@@ -62,7 +64,7 @@ func TestWatcherSkipsTheIssueOfAnArchivedSession(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	if _, err := st.ClaimIssue(prRepoRef(t).String(), 276, "beta"); err != nil {
+	if _, err := st.ClaimIssue(forgefake.Repo(t).String(), 276, "beta"); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetArchived("beta", true); err != nil {
@@ -84,7 +86,7 @@ func TestOpenedIssueIsLinkedToItsSessionBeforeItsFirstRead(t *testing.T) {
 		t.Fatalf("open: %v", err)
 	}
 	claims := st.IssueClaims()
-	if len(claims) != 1 || claims[0].Repo != prRepoRef(t).String() || claims[0].Number != 9 || claims[0].Session != "alpha" {
+	if len(claims) != 1 || claims[0].Repo != forgefake.Repo(t).String() || claims[0].Number != 9 || claims[0].Session != "alpha" {
 		t.Fatalf("claims = %+v, want #9 of the repository taken by alpha", claims)
 	}
 	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil))
@@ -96,7 +98,7 @@ func TestOpenedIssueIsLinkedToItsSessionBeforeItsFirstRead(t *testing.T) {
 func TestSessionInfoShowsTheIssueOnlyOnceItIsRead(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	repo := prRepoRef(t).String()
+	repo := forgefake.Repo(t).String()
 	if _, err := st.ClaimIssue(repo, 9, "alpha"); err != nil {
 		t.Fatal(err)
 	}
@@ -133,10 +135,10 @@ func TestSessionInfoCarriesTheStoredTaskCountsOfItsIssue(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.ClaimIssue(prRepoRef(t).String(), 276, "alpha"); err != nil {
+	if _, err := st.ClaimIssue(forgefake.Repo(t).String(), 276, "alpha"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetIssueTasks(prRepoRef(t).String(), 276, 3, 8); err != nil {
+	if err := st.SetIssueTasks(forgefake.Repo(t).String(), 276, 3, 8); err != nil {
 		t.Fatal(err)
 	}
 
@@ -158,7 +160,7 @@ func TestSessionInfoCarriesTheChecksOfAKnownPullRequest(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, URL: prTestURL, Checks: contracts.ChecksFailed}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, URL: prTestURL, Checks: contracts.ChecksFailed}); err != nil {
 		t.Fatal(err)
 	}
 

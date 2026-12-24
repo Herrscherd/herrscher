@@ -12,6 +12,13 @@ func (s Session) ReviewPosition() reviewloop.Position {
 	}
 }
 
+// ReviewPositionOf returns the review position recorded on the named session, and false when there
+// is no such session.
+func (s *State) ReviewPositionOf(name string) (reviewloop.Position, bool) {
+	session, ok := s.FindSession(name)
+	return session.ReviewPosition(), ok
+}
+
 // CompareAndSetReviewPosition replaces the review position of the named session by next only when
 // it still equals prev, in one step under the state lock. It restores prev and returns the error
 // when the state cannot be saved, and reports false when the record no longer equals prev.

@@ -223,18 +223,16 @@ func TestGovernedVerbsDeclareTheirLevel(t *testing.T) {
 
 func checkGovernedVerb(t *testing.T, verb string, declared contracts.Facts, outsideDaemon bool, reads []string, levels map[string]contracts.Level) {
 	t.Helper()
+	want, leveled := levels[verb]
 	switch {
 	case slices.Contains(reads, verb):
 		checkGovernedRead(t, verb, declared)
+	case leveled:
+		checkGovernedWrite(t, verb, declared, want)
 	case outsideDaemon:
 		checkGovernedUnresourced(t, verb, declared)
 	default:
-		want, known := levels[verb]
-		if !known {
-			t.Errorf("%q: not classified in the governed table, declare Reads() or its Access level", verb)
-			return
-		}
-		checkGovernedWrite(t, verb, declared, want)
+		t.Errorf("%q: not classified in the governed table, declare Reads() or its Access level", verb)
 	}
 }
 

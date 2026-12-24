@@ -52,7 +52,7 @@ func TestRefreshPullRequestRefusesAnotherNumber(t *testing.T) {
 	must(t, s.RecordPullRequest("main", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}))
 
 	err := s.RefreshPullRequest("main", forge.PullRequestRecord{Number: 8, State: contracts.PullRequestClosed})
-	if !errors.Is(err, ErrPullRequestMismatch) {
+	if !errors.Is(err, forge.ErrPullRequestMismatch) {
 		t.Fatalf("RefreshPullRequest error = %v, want ErrPullRequestMismatch", err)
 	}
 	if got, _ := s.FindSession("main"); got.PullRequestState != contracts.PullRequestOpen || got.PullRequest != 7 {

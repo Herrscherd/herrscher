@@ -19,6 +19,17 @@ func skillTestCorruptRecord(t *testing.T, st *state.State, name string) {
 	}
 }
 
+func skillTestReplaceRecordByDirectory(t *testing.T, st *state.State, name string) {
+	t.Helper()
+	record := filepath.Join(skillLibraryRoot(st.Path()), name, "skill.json")
+	if err := os.Remove(record); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(record, 0o700); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func skillTestCorruptContent(t *testing.T, st *state.State, name string) {
 	t.Helper()
 	if err := os.RemoveAll(filepath.Join(skillLibraryRoot(st.Path()), name, "versions", "1")); err != nil {

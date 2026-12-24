@@ -38,14 +38,14 @@ func skillTestStore(t *testing.T) *state.State {
 	return authzState(t, nil, map[string]string{skillTestAlice: "member", skillTestBob: "member", skillTestCarol: "member"})
 }
 
-func skillTestHub(t *testing.T, st *state.State) *hub {
+func skillTestHub(t *testing.T, st *state.State, extra ...contracts.Command) *hub {
 	t.Helper()
 	lang := func() i18n.Language { return i18n.English }
 	verbs, err := skillLibraryCommands(clitext.NewMessages(), lang, st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	node, err := skillFamilyNode(clitext.NewMessages(), lang, st, verbs...)
+	node, err := skillFamilyNode(clitext.NewMessages(), lang, st, append(verbs, extra...)...)
 	if err != nil {
 		t.Fatal(err)
 	}

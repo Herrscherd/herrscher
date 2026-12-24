@@ -15138,6 +15138,81 @@
     "other": "herrscher : nommez le membre à retirer"
   },
   {
+    "id": "cli.help.cmd.skill.activate",
+    "description": "Aide de la commande skill activate",
+    "other": "rendre une compétence de la bibliothèque active ou inactive pour un agent ou pour les sessions sans agent"
+  },
+  {
+    "id": "cli.state.err.skill_name_missing",
+    "description": "Message of the state failure ErrNoSkillName, rendered at the operator boundary",
+    "other": "une activation de compétence nomme la compétence qu'elle active"
+  },
+  {
+    "id": "cli.state.err.skill_condition_invalid",
+    "description": "Message of the state failure ErrSkillCondition, rendered at the operator boundary",
+    "other": "une condition de compétence est un chemin relatif dans le dossier de la session, avec des jokers glob facultatifs"
+  },
+  {
+    "id": "cli.help.param.skill.name",
+    "description": "Help of the skill name of skill activate",
+    "other": "la compétence de la bibliothèque à activer ou désactiver"
+  },
+  {
+    "id": "cli.help.param.skill.agent",
+    "description": "Help of the --agent flag of skill activate",
+    "other": "modifier l'ensemble de l'agent nommé"
+  },
+  {
+    "id": "cli.help.param.skill.default",
+    "description": "Help of the --default flag of skill activate",
+    "other": "modifier l'ensemble utilisé par les sessions sans agent"
+  },
+  {
+    "id": "cli.help.param.skill.when",
+    "description": "Help of the --when flag of skill activate",
+    "other": "activer la compétence seulement si ce chemin relatif existe dans le dossier de la session, jokers glob permis"
+  },
+  {
+    "id": "cli.help.param.skill.off",
+    "description": "Help of the --off flag of skill activate",
+    "other": "désactiver la compétence au lieu de l'activer"
+  },
+  {
+    "id": "cli.skill.on.agent",
+    "description": "Reply of skill activate --agent",
+    "other": "la compétence {{.Name}} est active pour l'agent {{.Agent}}"
+  },
+  {
+    "id": "cli.skill.on.agent_when",
+    "description": "Reply of skill activate --agent with --when",
+    "other": "la compétence {{.Name}} est active pour l'agent {{.Agent}} quand {{.When}} existe"
+  },
+  {
+    "id": "cli.skill.off.agent",
+    "description": "Reply of skill activate --agent --off",
+    "other": "la compétence {{.Name}} est inactive pour l'agent {{.Agent}}"
+  },
+  {
+    "id": "cli.skill.off.agent_empty",
+    "description": "Reply of skill activate --agent --off when the agent's own set is left empty",
+    "other": "la compétence {{.Name}} est inactive pour l'agent {{.Agent}} ; cet agent a maintenant son propre ensemble, vide, et n'hérite plus de sa session parente"
+  },
+  {
+    "id": "cli.skill.on.default",
+    "description": "Reply of skill activate --default",
+    "other": "la compétence {{.Name}} est active pour les sessions sans agent"
+  },
+  {
+    "id": "cli.skill.on.default_when",
+    "description": "Reply of skill activate --default with --when",
+    "other": "la compétence {{.Name}} est active pour les sessions sans agent quand {{.When}} existe"
+  },
+  {
+    "id": "cli.skill.off.default",
+    "description": "Reply of skill activate --default --off",
+    "other": "la compétence {{.Name}} est inactive pour les sessions sans agent"
+  },
+  {
     "id": "cli.help.cmd.skill.show",
     "description": "Help of the command skill show",
     "other": "afficher une compétence de la bibliothèque : en-tête, description, autres fichiers et corps"
@@ -15381,5 +15456,20 @@
     "id": "cli.org.skill_unreadable_hidden",
     "description": "cli.org.skill_unreadable_hidden",
     "other": "herrscher : {{.Name}} détient peut-être un skill dont l'enregistrement est illisible, son dernier membre ne peut donc pas partir tant que le propriétaire du démon ne l'a pas réparé ou retiré"
+  },
+  {
+    "id": "cli.skill.error.scope",
+    "description": "Refusal of skill activate naming neither or both of --agent and --default",
+    "other": "choisissez une seule portée : --agent ou --default"
+  },
+  {
+    "id": "cli.skill.error.when_off",
+    "description": "Refusal of skill activate --off with --when",
+    "other": "--when conditionne une activation, pas une désactivation : retirez --when ou --off"
+  },
+  {
+    "id": "cli.skill.error.condition",
+    "description": "Refusal of a --when value that is not a relative path",
+    "other": "{{.When}} n'est pas un chemin relatif dans le dossier de la session, jokers glob permis"
   }
 ]

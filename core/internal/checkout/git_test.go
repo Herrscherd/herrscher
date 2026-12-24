@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/internal/boundedbuf"
@@ -136,7 +136,9 @@ func TestStderrReplacesAnOverlongPendingLineWholeAndKeepsTheNextLine(t *testing.
 func TestGitKeepsASettingsRefusalApartFromGitsOwnFailure(t *testing.T) {
 	gitenvtest.BareShim(t, "exit 128\n")
 	_, err := Git(t.Context(), t.TempDir(), nil, "rev-parse", "--verify", "HEAD")
-	if _, failed := errors.AsType[FailedError](err); failed || !clitext.IsGitRefusal(err) {
+	_, failed := errors.AsType[FailedError](err)
+	_, refused := errors.AsType[gitenv.SettingsError](err)
+	if failed || !refused {
 		t.Fatalf("Git with an unreadable settings probe = %v, want the gitenv refusal and no FailedError", err)
 	}
 }

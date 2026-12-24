@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -28,6 +29,17 @@ func Rows[Item any](rows []Item) []Item {
 		return []Item{}
 	}
 	return rows
+}
+
+// ListLimit is how many rows a listing shows when its caller sets no limit.
+const ListLimit = 50
+
+// Limit returns the number of rows that param asks for, and fallback when it holds no positive number.
+func Limit(input contracts.Input, param string, fallback int) int {
+	if asked, err := strconv.Atoi(input.Get(param)); err == nil && asked > 0 {
+		return asked
+	}
+	return fallback
 }
 
 type rendered struct {

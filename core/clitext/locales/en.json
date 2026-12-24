@@ -13831,6 +13831,11 @@
     "other": "state lock"
   },
   {
+    "id": "cli.memory.unknown_kind",
+    "description": "`memory record` refuses a kind that is not one of a memory, Kind carries it",
+    "other": "unknown memory kind \"{{.Kind}}\""
+  },
+  {
     "id": "cli.memory.wrap",
     "description": "A memory failure at first start, Detail carries the cause",
     "other": "memory"

@@ -2,11 +2,13 @@ package clitext
 
 // Keys of the memory failures.
 const (
-	MemoryWrap = "cli.memory.wrap"
+	MemoryUnknownKind = "cli.memory.unknown_kind"
+	MemoryWrap        = "cli.memory.wrap"
 )
 
 func memoryKeys() map[Key][]string {
 	return map[Key][]string{
-		MemoryWrap: nil,
+		MemoryUnknownKind: {ParamKind},
+		MemoryWrap:        nil,
 	}
 }

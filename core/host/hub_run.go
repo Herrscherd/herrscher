@@ -269,9 +269,9 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	go sessions.runDayRelief(ctx)
 	sessions.quiet = noticeGate{store: store, now: time.Now}
 	sessions.ledger = newOperatorPostLedger(partDir).withQuiet(sessions.quiet)
-	sessions.recalls = newMemoryRecalls(memoryRecallsPath(options.StatePath), log)
-	go sessions.recalls.run(ctx)
-	defer sessions.recalls.flushLogged(context.WithoutCancel(ctx))
+	sessions.recalls = openMemoryRecalls(options.StatePath, log)
+	go sessions.recalls.Run(ctx)
+	defer sessions.recalls.FlushLogged(context.WithoutCancel(ctx))
 	if outboxErr := prepareTurnOutboxes(log, sessions, options.StatePath); outboxErr != nil {
 		return outboxErr
 	}

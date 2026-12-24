@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/memory/memorycmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -120,7 +121,7 @@ func TestASessionRunningAnAnnouncedMountedWriteIsAdmittedUnderItsName(t *testing
 	reg := productionRegistry(t)
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	h := authzHubOver(t, st, reg)
-	record := []string{memoryFamily, "record", "--key", "facts/a", "--kind", "decision"}
+	record := []string{memorycmd.FamilyName, "record", "--key", "facts/a", "--kind", "decision"}
 	if _, mounted := reg.Index().Mounted(record[:2]); !mounted {
 		t.Fatal("memory record is not a mounted leaf, the test proves nothing about mounted writes")
 	}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -89,33 +90,23 @@ func requireManage(ctx context.Context, store *state.State, connID string) error
 	if person == "" {
 		return connectionRightError{sentinel: errConnectionRight}
 	}
-	if managesConnection(store.RightOn(connID, person)) {
+	if store.RightOn(connID, person).Administers() {
 		return nil
 	}
 	return connectionRightError{sentinel: errConnectionRight}
 }
 
-func managePermit(ctx context.Context, store *state.State) (string, func(state.Right) bool, error) {
+func managePermit(ctx context.Context, store *state.State) (string, func(connection.Right) bool, error) {
 	principal := authz.PrincipalFrom(ctx)
 	owner, err := isOwner(principal, store)
 	if err != nil {
 		return "", nil, err
 	}
 	if owner {
-		return "", func(state.Right) bool { return true }, nil
+		return "", func(connection.Right) bool { return true }, nil
 	}
 	person := personOf(store, principal)
-	return person, func(right state.Right) bool { return person != "" && managesConnection(right) }, nil
-}
-
-func managesConnection(right state.Right) bool {
-	if right.Manages {
-		return true
-	}
-	if !right.Shared {
-		return false
-	}
-	return right.Share.Level == contracts.LevelAdmin
+	return person, func(right connection.Right) bool { return person != "" && right.Administers() }, nil
 }
 
 func requireRevoke(ctx context.Context, store *state.State, connID, session string) error {
@@ -173,7 +164,7 @@ func connectionOperands(input contracts.Input) (string, error) {
 	return strings.TrimSpace(input.Rest[0]), nil
 }
 
-func shareConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, relay *relayHub, input contracts.Input) (string, error) {
+func shareConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, directory *connection.Directory, relay *relayHub, input contracts.Input) (string, error) {
 	connID, err := connectionOperands(input)
 	if err != nil {
 		return "", err
@@ -194,26 +185,26 @@ func shareConnection(ctx context.Context, messages *clitext.Messages, lang i18n.
 	if err != nil {
 		return "", err
 	}
-	share := state.Share{
+	share := connection.Share{
 		Connection: connID,
-		Kind:       state.ShareToPerson,
+		Kind:       connection.ShareToPerson,
 		Target:     person,
 		Level:      level,
-		Origin:     state.ShareOriginCommand,
+		Origin:     connection.ShareOriginCommand,
 		GrantedBy:  grantor,
 		CreatedAt:  time.Now(),
 	}
 	previous, held := store.ShareOf(connID, person)
-	if err := store.PutShareWhen(share, catalog.liveness(messages), actor, permit); err != nil {
-		if errors.Is(err, state.ErrSharePermission) {
+	if err := store.PutShareWhen(share, directory.FoundIDs, actor, permit); err != nil {
+		if errors.Is(err, connection.ErrSharePermission) {
 			return "", connectionRightError{sentinel: errConnectionRight}
 		}
-		return "", connectionStoreError(messages, err, connID)
+		return "", connection.Explain(messages, err, connID)
 	}
 	if held && previous.Level != share.Level {
 		relay.revokePerson(connID, person)
 	}
-	id := state.ShareID(connID, state.ShareToPerson, person)
+	id := connection.ShareID(connID, connection.ShareToPerson, person)
 	return messages.For(lang).Text(clitext.HostConnectionShareAdded, clitext.Params{clitext.ParamID: id, clitext.ParamLevel: level.String()}), nil
 }
 
@@ -229,7 +220,7 @@ func unshareConnection(ctx context.Context, messages *clitext.Messages, lang i18
 	if err != nil {
 		return "", err
 	}
-	shareID := state.ShareID(connID, state.ShareToPerson, person)
+	shareID := connection.ShareID(connID, connection.ShareToPerson, person)
 	if removeErr := store.RemoveShare(shareID); removeErr != nil {
 		return "", removeErr
 	}
@@ -260,7 +251,7 @@ func listShares(ctx context.Context, store *state.State, input contracts.Input) 
 	return contracts.DataResult(shares), nil
 }
 
-type shareListing []state.Share
+type shareListing []connection.Share
 
 func (shares shareListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {
 	if len(shares) == 0 {
@@ -296,6 +287,6 @@ func visibleShares(ctx context.Context, store *state.State) (func(connID string)
 		if person == "" {
 			return false
 		}
-		return managesConnection(store.RightOn(connID, person))
+		return store.RightOn(connID, person).Administers()
 	}, nil
 }

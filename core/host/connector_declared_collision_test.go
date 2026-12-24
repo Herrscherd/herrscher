@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -107,7 +108,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 		written = true
 		return nil
 	})
-	if !errors.Is(err, state.ErrConnectionExists) {
+	if !errors.Is(err, connection.ErrExists) {
 		t.Fatalf("a terminal add over a declared connection gave %v, want ErrConnectionExists", err)
 	}
 	if written {
@@ -186,7 +187,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 
 	declaration := make(chan error, 1)
 	go func() {
-		_, addErr := addConnection(t.Context(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
+		_, addErr := addConnection(t.Context(), clitext.NewMessages(), i18n.English, store, catalog.over(store), connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
 		declaration <- addErr
 	}()
 	declarationErr := receive(t, declaration, "the declaration while the terminal prompt is open")
@@ -195,7 +196,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	}
 	close(answered)
 	terminalErr := receive(t, terminal, "the terminal add")
-	if !errors.Is(terminalErr, state.ErrConnectionExists) {
+	if !errors.Is(terminalErr, connection.ErrExists) {
 		t.Fatalf("the terminal write after the declaration gave %v, want ErrConnectionExists", terminalErr)
 	}
 }
@@ -238,7 +239,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 
 	declaration := make(chan error, 1)
 	go func() {
-		_, addErr := addConnection(t.Context(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
+		_, addErr := addConnection(t.Context(), clitext.NewMessages(), i18n.English, store, catalog.over(store), connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
 		close(declared)
 		declaration <- addErr
 	}()
@@ -251,7 +252,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 		t.Fatalf("the terminal add gave %v, want it to write the first connection", terminalErr)
 	}
 	declarationErr := receive(t, declaration, "the connection add")
-	if !errors.Is(declarationErr, state.ErrConnectionExists) {
+	if !errors.Is(declarationErr, connection.ErrExists) {
 		t.Fatalf("the connection add after the terminal add gave %v, want ErrConnectionExists", declarationErr)
 	}
 }

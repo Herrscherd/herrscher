@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -31,10 +32,10 @@ func shareTestStore(t *testing.T, connections ...string) *state.State {
 	return store
 }
 
-func putShareTest(t *testing.T, store *state.State, connection string, level contracts.Level) {
+func putShareTest(t *testing.T, store *state.State, connID string, level contracts.Level) {
 	t.Helper()
 	live := func() (map[string]bool, error) { return make(map[string]bool), nil }
-	share := state.Share{Connection: connection, Kind: state.ShareToPerson, Target: "ana", Level: level, Origin: state.ShareOriginCommand, GrantedBy: state.LocalPersonID}
+	share := connection.Share{Connection: connID, Kind: connection.ShareToPerson, Target: "ana", Level: level, Origin: connection.ShareOriginCommand, GrantedBy: state.LocalPersonID}
 	if err := store.PutShare(share, live); err != nil {
 		t.Fatal(err)
 	}

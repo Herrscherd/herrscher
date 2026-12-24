@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -209,16 +210,16 @@ func (s *sessionTable) lastActivity(name string) time.Time {
 	return parsed
 }
 
-func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connection, person string, level contracts.Level, origin string) error {
+func (s *sessionTable) askAccess(ctx context.Context, store *state.State, connID, person string, level contracts.Level, origin string) error {
 	if s == nil || s.access == nil || store == nil {
 		return errConnectionNotShared
 	}
-	owner := store.ConnectionOwner(connection)
-	session, driver := s.ownerDriver(store, store.ConnectionApprovers(connection))
+	owner := store.ConnectionOwner(connID)
+	session, driver := s.ownerDriver(store, store.ConnectionApprovers(connID))
 	now := s.access.now()
 	question := &accessQuestion{
 		id:         newApprovalID(),
-		connection: connection,
+		connection: connID,
 		person:     person,
 		level:      level,
 		origin:     origin,
@@ -306,7 +307,7 @@ func applyAccessAnswer(ctx context.Context, store *state.State, sessions *sessio
 	now := sessions.access.now()
 	switch scope {
 	case accessOnce:
-		return store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantOnce, Level: question.level, Expires: now.Add(accessOnceTTL)}, now)
+		return store.PutAccessGrant(connection.Grant{Connection: question.connection, Person: question.person, Kind: connection.GrantOnce, Level: question.level, Expires: now.Add(accessOnceTTL)}, now)
 	case accessAlways:
 		grantor, err := grantorOf(ctx, store)
 		if err != nil {
@@ -314,7 +315,7 @@ func applyAccessAnswer(ctx context.Context, store *state.State, sessions *sessio
 		}
 		return putAccessShare(store, sessions.liveness, shareOffer{connection: question.connection, person: question.person, level: question.level, origin: question.origin, grantedBy: grantor, at: now})
 	case accessDeny:
-		if err := store.PutAccessGrant(state.AccessGrant{Connection: question.connection, Person: question.person, Kind: state.AccessGrantDenied, Expires: now.Add(accessDenyTTL)}, now); err != nil {
+		if err := store.PutAccessGrant(connection.Grant{Connection: question.connection, Person: question.person, Kind: connection.GrantDenied, Expires: now.Add(accessDenyTTL)}, now); err != nil {
 			return err
 		}
 		sessions.relay.revokePerson(question.connection, question.person)
@@ -385,7 +386,7 @@ func accessLease(ctx context.Context, req BackendRequest, level contracts.Level)
 	if ledger.store.AccessDenied(req.Connection, person, now) {
 		return heldLease{}, errAccessDenied
 	}
-	return heldLease{}, ledger.sessions.askAccess(ctx, ledger.store, req.Connection, person, level, state.ShareOriginAlways)
+	return heldLease{}, ledger.sessions.askAccess(ctx, ledger.store, req.Connection, person, level, connection.ShareOriginAlways)
 }
 
 func sharedLease(req BackendRequest, level contracts.Level) keyproxy.Lease {
@@ -409,11 +410,11 @@ type shareOffer struct {
 
 func putAccessShare(store *state.State, live func() (map[string]bool, error), offer shareOffer) error {
 	if live == nil {
-		return state.ErrConnectionUnknown
+		return connection.ErrUnknown
 	}
-	share := state.Share{
+	share := connection.Share{
 		Connection: offer.connection,
-		Kind:       state.ShareToPerson,
+		Kind:       connection.ShareToPerson,
 		Target:     offer.person,
 		Level:      offer.level,
 		Origin:     offer.origin,
@@ -423,17 +424,17 @@ func putAccessShare(store *state.State, live func() (map[string]bool, error), of
 	return store.PutShare(share, live)
 }
 
-func requestConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, catalog connectionCatalog, sessions *sessionTable, input contracts.Input) (string, error) {
+func requestConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, directory *connection.Directory, sessions *sessionTable, input contracts.Input) (string, error) {
 	connID, err := connectionOperands(input)
 	if err != nil {
 		return "", err
 	}
-	entries, err := connectionsOf(messages, catalog, store)
+	entries, err := directory.Entries()
 	if err != nil {
 		return "", err
 	}
-	if _, known := findConnection(entries, connID); !known {
-		return "", connectionStoreError(messages, state.ErrConnectionUnknown, connID)
+	if _, known := connection.Find(entries, connID); !known {
+		return "", connection.Explain(messages, connection.ErrUnknown, connID)
 	}
 	level, err := requestLevelOf(messages, input)
 	if err != nil {
@@ -446,7 +447,7 @@ func requestConnection(ctx context.Context, messages *clitext.Messages, lang i18
 	params := clitext.Params{clitext.ParamPerson: person, clitext.ParamConnection: connID}
 	right := store.RightOn(connID, person)
 	if !right.Kept {
-		return "", state.ErrConnectionNotMember
+		return "", connection.ErrNotMember
 	}
 	if right.Holds || right.Shared {
 		return messages.For(lang).Text(clitext.HostConnectionAccessHeld, params), nil
@@ -454,7 +455,7 @@ func requestConnection(ctx context.Context, messages *clitext.Messages, lang i18
 	if store.AccessDenied(connID, person, sessions.accessNow()) {
 		return "", errAccessDenied
 	}
-	if err := sessions.askAccess(ctx, store, connID, person, level, state.ShareOriginChat); err != nil && !errors.Is(err, errAccessAsked) {
+	if err := sessions.askAccess(ctx, store, connID, person, level, connection.ShareOriginChat); err != nil && !errors.Is(err, errAccessAsked) {
 		return "", err
 	}
 	return messages.For(lang).Text(clitext.HostConnectionAccessAsked, params), nil

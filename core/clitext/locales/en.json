@@ -11078,6 +11078,11 @@
     "other": "no proposal of that identifier is waiting"
   },
   {
+    "id": "cli.host.fault.connector_log_limit",
+    "description": "The log of a connector is asked with a limit that is not a positive whole number",
+    "other": "--limit takes a positive whole number"
+  },
+  {
     "id": "cli.host.fault.connector_proposal_name",
     "description": "Error of a connector verb shown to the operator",
     "other": "name a proposal (see the proposals verb of its family)"

@@ -24,7 +24,7 @@ func (c *Commands) log(ctx context.Context, input contracts.Input) (contracts.Re
 	if raw := strings.TrimSpace(input.Get(paramLimit)); raw != "" {
 		parsed, err := strconv.Atoi(raw)
 		if err != nil || parsed < 1 {
-			return contracts.Result{}, &limitError{Family: c.family, Limit: raw}
+			return contracts.Result{}, errLogLimit
 		}
 		limit = min(parsed, logMaximum)
 	}

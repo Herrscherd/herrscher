@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -39,7 +40,7 @@ func TestAnExMembersAdminShareGivesNoRightAnywhere(t *testing.T) {
 		t.Fatalf("relay lease: err = %v, want errConnectionNotShared", err)
 	}
 	live := map[string]bool{shareTestConnection: true}
-	if got := sharedConnectionOf(store, reviewAna, "testbackend", live); got != "" {
+	if got := connection.Choose(store, reviewAna, "testbackend", live); got != "" {
 		t.Fatalf("connection choice resolves to %q, want nothing", got)
 	}
 }
@@ -51,7 +52,7 @@ func TestLeavingDropsTheOnceGrantsOfTheOrganisationConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
-	grant := state.AccessGrant{Connection: shareTestConnection, Person: reviewAna, Kind: state.AccessGrantOnce, Level: accessLevel, Expires: clock.Add(time.Hour)}
+	grant := connection.Grant{Connection: shareTestConnection, Person: reviewAna, Kind: connection.GrantOnce, Level: accessLevel, Expires: clock.Add(time.Hour)}
 	if err := store.PutAccessGrant(grant, clock); err != nil {
 		t.Fatal(err)
 	}
@@ -91,9 +92,9 @@ func TestAnExMemberCannotRequestAnOrganisationConnection(t *testing.T) {
 	sessions := accessTestSessions(&clock)
 	catalog := connectionTestCatalog(t, "")
 	input := contracts.Input{Rest: []string{shareTestConnection}}
-	_, err := requestConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, catalog, sessions, input)
-	if !errors.Is(err, state.ErrConnectionNotMember) {
-		t.Fatalf("request err = %v, want state.ErrConnectionNotMember", err)
+	_, err := requestConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, catalog.over(store), sessions, input)
+	if !errors.Is(err, connection.ErrNotMember) {
+		t.Fatalf("request err = %v, want connection.ErrNotMember", err)
 	}
 	if n := len(sessions.access.pending()); n != 0 {
 		t.Fatalf("%d access question(s) asked for an ex-member, want none", n)
@@ -119,8 +120,8 @@ func TestAnAnswerToAnExMembersQuestionIsRefused(t *testing.T) {
 	}
 	owner := WithLocalOperator(context.Background())
 	for _, scope := range []accessScope{accessOnce, accessAlways} {
-		if err := answerAccessQuestion(owner, store, sessions, id, scope); !errors.Is(err, state.ErrConnectionNotMember) {
-			t.Fatalf("answer %v err = %v, want state.ErrConnectionNotMember", scope, err)
+		if err := answerAccessQuestion(owner, store, sessions, id, scope); !errors.Is(err, connection.ErrNotMember) {
+			t.Fatalf("answer %v err = %v, want connection.ErrNotMember", scope, err)
 		}
 	}
 	if _, found := store.ShareOf(shareTestConnection, reviewAna); found {

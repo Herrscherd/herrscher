@@ -15,6 +15,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -85,7 +86,7 @@ func accountEnv(ctx context.Context, messages *clitext.Messages, req BackendRequ
 	if !configured {
 		return env, noRelease, nil
 	}
-	grant, err := req.Keys.Grant(upstream, daemonLease(connectionProviderPrefix+provider, relayOwner{Session: req.Session, Person: req.Person}))
+	grant, err := req.Keys.Grant(upstream, daemonLease(connection.ProviderID(provider), relayOwner{Session: req.Session, Person: req.Person}))
 	if err != nil {
 		return nil, noRelease, err
 	}

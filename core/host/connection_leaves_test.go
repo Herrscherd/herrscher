@@ -23,19 +23,19 @@ func connectionLeafSessions() *sessionTable {
 	return accessTestSessions(&clock)
 }
 
-func connectionLeafRegistry(t *testing.T, store *state.State, relay *relayHub, sessions *sessionTable) (*cli.Registry, connectionCatalog) {
+func connectionLeafRegistry(t *testing.T, store *state.State, relay *relayHub, sessions *sessionTable) (*cli.Registry, connectionSources) {
 	t.Helper()
 	catalog := connectionTestCatalog(t, "")
 	reg := cli.NewRegistry(clitext.NewMessages())
 	family := connectionFamily{
-		messages: clitext.NewMessages(),
-		lang:     func() i18n.Language { return i18n.English },
-		store:    store,
-		catalog:  catalog,
-		relay:    relay,
-		sessions: sessions,
-		secrets:  consoleSecrets(),
-		tokens:   defaultConnectionTokens(),
+		messages:  clitext.NewMessages(),
+		lang:      func() i18n.Language { return i18n.English },
+		store:     store,
+		directory: catalog.over(store),
+		relay:     relay,
+		sessions:  sessions,
+		secrets:   consoleSecrets(),
+		tokens:    storedTokens(),
 	}
 	if err := mountConnectionFamily(reg, family); err != nil {
 		t.Fatal(err)

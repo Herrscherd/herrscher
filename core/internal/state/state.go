@@ -16,6 +16,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -249,9 +250,9 @@ type State struct {
 	Orgs            []Org               `json:"orgs,omitempty"`
 	OrgInvites      []OrgInvite         `json:"orgInvites,omitempty"`
 	ProjectInvites  []ProjectInvite     `json:"projectInvites,omitempty"`
-	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
-	Shares          []Share             `json:"shares,omitempty"`
-	AccessGrants    []AccessGrant       `json:"accessGrants,omitempty"`
+	ConnectionMarks []connection.Mark   `json:"connectionMarks,omitempty"`
+	Shares          []connection.Share  `json:"shares,omitempty"`
+	AccessGrants    []connection.Grant  `json:"accessGrants,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in

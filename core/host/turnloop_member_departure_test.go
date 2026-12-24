@@ -14,7 +14,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const departureOrgName = "vsk"
+const (
+	departureOrgName = "vsk"
+	choiceOrgConn    = "testbackend:max-1"
+	choiceAlice      = "alice"
+	choiceSession    = "revue"
+)
 
 func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t *testing.T) {
 	st := connectionTestState(t)

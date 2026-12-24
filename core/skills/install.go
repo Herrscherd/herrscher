@@ -232,6 +232,15 @@ func same(left, right map[string]string) bool {
 	return true
 }
 
+// ShippedNames returns the names of the skills under root that a plugin shipped and that the user may not edit in place.
+func ShippedNames(root string) map[string]bool {
+	names := make(map[string]bool)
+	for name := range readManifest(root) {
+		names[name] = true
+	}
+	return names
+}
+
 func readManifest(dir string) manifest {
 	payload, err := os.ReadFile(filepath.Clean(filepath.Join(dir, manifestName)))
 	if err != nil {

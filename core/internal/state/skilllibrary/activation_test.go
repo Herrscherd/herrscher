@@ -44,8 +44,19 @@ func TestStandingsHideALibrarySkillNotActivated(t *testing.T) {
 	if got := standingNamed(t, standings, "web"); got.Reason != ReasonActive || got.Current.Number == 0 {
 		t.Fatalf("web standing = %+v, want active with its current version", got)
 	}
-	if hidden := Hidden(standings); !slices.Equal(sortedKeys(hidden), []string{"pdf-fill"}) {
+	if hidden := Hidden(standings, map[string]bool{"web": true, "pdf-fill": true}); !slices.Equal(sortedKeys(hidden), []string{"pdf-fill"}) {
 		t.Fatalf("hidden = %v, want only pdf-fill", hidden)
+	}
+}
+
+func TestHiddenMasksNothingThatNoSetCites(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "pdf-fill", "web")
+	standings, err := Standings(lib, []state.SkillActivation{{Name: "web"}}, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hidden := Hidden(standings, map[string]bool{"web": true}); !slices.Equal(sortedKeys(hidden), nil) {
+		t.Fatalf("hidden = %v, want none: pdf-fill is in no set", hidden)
 	}
 }
 
@@ -60,8 +71,8 @@ func TestStandingsActivateASkillWhoseConditionMatches(t *testing.T) {
 	if got := standingNamed(t, standings, "pdf-fill").Reason; got != ReasonActive {
 		t.Fatalf("pdf-fill reason = %v, want ReasonActive", got)
 	}
-	if len(Hidden(standings)) != 0 {
-		t.Fatalf("hidden = %v, want none", Hidden(standings))
+	if hidden := Hidden(standings, map[string]bool{"pdf-fill": true}); len(hidden) != 0 {
+		t.Fatalf("hidden = %v, want none", hidden)
 	}
 }
 
@@ -105,7 +116,7 @@ func TestStandingsKeepTheReadableSkillsWhenARecordIsCorrupt(t *testing.T) {
 	if got := standingNamed(t, standings, "pdf-fill").Reason; got != ReasonActive {
 		t.Fatalf("pdf-fill reason = %v, want ReasonActive despite the corrupt record", got)
 	}
-	if hidden := Hidden(standings); !hidden["web"] || hidden["pdf-fill"] {
+	if hidden := Hidden(standings, map[string]bool{"web": true, "pdf-fill": true}); !hidden["web"] || hidden["pdf-fill"] {
 		t.Fatalf("hidden = %v, want the unreadable web hidden and pdf-fill shown", hidden)
 	}
 }
@@ -131,7 +142,7 @@ func TestStandingsOfAnEmptyLibraryAreEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(standings) != 0 || len(Hidden(standings)) != 0 {
+	if len(standings) != 0 || len(Hidden(standings, nil)) != 0 {
 		t.Fatalf("standings = %v, want none", standings)
 	}
 }

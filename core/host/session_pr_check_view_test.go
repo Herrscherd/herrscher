@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 func wireShape(t *testing.T, value any) string {
@@ -86,13 +87,13 @@ func TestCheckViewWireShape(t *testing.T) {
 func TestPRChecksJSONCarriesTheTimingOfEachCheck(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	started := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
-	fake := &fakePRForge{
-		pullRequest: prNumbered(t),
-		checkPages: [][]contracts.Check{{
+	fake := &forgefake.Fake{
+		Pull: forgefake.OpenPull(t),
+		CheckPages: [][]contracts.Check{{
 			{Name: "unit", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess, StartedAt: started, CompletedAt: started.Add(62 * time.Second)},
 			{Name: "lint", Status: contracts.CheckInProgress, StartedAt: started},
 			{Name: "deploy", Status: contracts.CheckQueued},

@@ -6,6 +6,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -13,20 +17,57 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
 )
 
+type ciWatch struct {
+	st      *state.State
+	client  *forgefake.Fake
+	watcher *prWatcher
+	group   *prGroup
+	tasks   []string
+}
+
+func newCIWatch(t *testing.T, notices *sessionNotices) *ciWatch {
+	t.Helper()
+	st := prStateWith(t, state.Session{Person: authz.LocalPersonID, Name: "alpha", PullRequest: forgefake.Number, PullRequestState: contracts.PullRequestOpen})
+	messages, lang := clitext.NewMessages(), fixedLanguage(i18n.English)
+	h := &ciWatch{st: st, client: &forgefake.Fake{CheckPages: [][]contracts.Check{{forgefake.FailingWithJob(t, "unit")}}}}
+	seed := func(_, task string) bool {
+		h.tasks = append(h.tasks, task)
+		return true
+	}
+	h.watcher = newSessionPRWatcher(messages, lang, st, coveringGate(t, prFixtureRepository), nil, notices, newReviewLoop(messages, lang, st, seed), seed, func(string, contracts.Notice) bool { return true }, newPRSightings(prwatch.SystemClock()))
+	h.group = &prGroup{key: prGroupKey{repo: forgefake.Repo(t).String(), number: forgefake.Number}, forge: h.client, members: map[string]bool{"alpha": true}}
+	return h
+}
+
+func TestSavingAPullRequestNudgesItsSessionsAndTellsTheFleet(t *testing.T) {
+	notices, got := recordedNotices()
+	h := newCIWatch(t, notices)
+	t.Cleanup(h.watcher.watches.Wait)
+
+	if err := h.watcher.save(h.group)(t.Context(), forgefake.PullAt(t, "1", contracts.ChecksFailed)); err != nil {
+		t.Fatal(err)
+	}
+	h.watcher.watches.Wait()
+	if len(h.tasks) != 1 {
+		t.Fatalf("nudges = %d after a saved red read, want 1", len(h.tasks))
+	}
+	if len(*got) != 1 || (*got)[0].Code != contracts.CodeSessionChecksRed {
+		t.Fatalf("notices = %+v, want one that says the checks are red", *got)
+	}
+	requireFleetNotices(t, *got)
+}
+
 func TestSaveAndCatchUpDoNotWaitForTheForge(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h := newCIHarness(t)
-		h.failingWithJob()
-		h.forge.block = make(chan struct{})
+		h := newCIWatch(t, nil)
+		h.client.BlockChecks = make(chan struct{})
 		var unblock sync.Once
-		w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, coveringGate(t, prFixtureRepository), nil, nil, newReviewLoop(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil), h.seeds.seed, h.notify, newPRSightings(prwatch.SystemClock()))
-		group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: h.forge, members: map[string]bool{"alpha": true}}
 		ctx := t.Context()
-		defer w.watches.Wait()
-		defer unblock.Do(func() { close(h.forge.block) })
+		defer h.watcher.watches.Wait()
+		defer unblock.Do(func() { close(h.client.BlockChecks) })
 
 		saved := make(chan error, 1)
-		go func() { saved <- w.save(group)(ctx, h.pull("1", contracts.ChecksFailed)) }()
+		go func() { saved <- h.watcher.save(h.group)(ctx, forgefake.PullAt(t, "1", contracts.ChecksFailed)) }()
 		select {
 		case err := <-saved:
 			if err != nil {
@@ -38,7 +79,7 @@ func TestSaveAndCatchUpDoNotWaitForTheForge(t *testing.T) {
 
 		caught := make(chan struct{})
 		go func() {
-			w.catchUp(ctx, group, "alpha")
+			h.watcher.catchUp(ctx, h.group, "alpha")
 			close(caught)
 		}()
 		select {
@@ -51,39 +92,36 @@ func TestSaveAndCatchUpDoNotWaitForTheForge(t *testing.T) {
 
 func TestOneObservationRunsPerPullRequest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		h := newCIHarness(t)
-		h.failingWithJob()
-		h.forge.block = make(chan struct{})
+		h := newCIWatch(t, nil)
+		h.client.BlockChecks = make(chan struct{})
 		var unblock sync.Once
-		w := newSessionPRWatcher(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, coveringGate(t, prFixtureRepository), nil, nil, newReviewLoop(clitext.NewMessages(), fixedLanguage(i18n.English), h.st, nil), h.seeds.seed, h.notify, newPRSightings(prwatch.SystemClock()))
-		group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: h.forge, members: map[string]bool{"alpha": true}}
 		ctx := t.Context()
-		defer w.watches.Wait()
-		defer unblock.Do(func() { close(h.forge.block) })
-		save := w.save(group)
+		defer h.watcher.watches.Wait()
+		defer unblock.Do(func() { close(h.client.BlockChecks) })
+		save := h.watcher.save(h.group)
 
-		if err := save(ctx, h.pull("1", contracts.ChecksFailed)); err != nil {
+		if err := save(ctx, forgefake.PullAt(t, "1", contracts.ChecksFailed)); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if !group.saveMu.TryLock() {
+		if !h.group.saveMu.TryLock() {
 			t.Fatal("the save lock is held while the forge is observed")
 		}
-		group.saveMu.Unlock()
-		if err := save(ctx, h.pull("2", contracts.ChecksFailed)); err != nil {
+		h.group.saveMu.Unlock()
+		if err := save(ctx, forgefake.PullAt(t, "2", contracts.ChecksFailed)); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if h.forge.checkCalls != 1 {
-			t.Fatalf("observations started = %d while one is in flight, want 1", h.forge.checkCalls)
+		if h.client.CheckCalls != 1 {
+			t.Fatalf("observations started = %d while one is in flight, want 1", h.client.CheckCalls)
 		}
 
-		unblock.Do(func() { close(h.forge.block) })
+		unblock.Do(func() { close(h.client.BlockChecks) })
 		synctest.Wait()
-		if len(h.seeds.tasks) != 1 {
-			t.Fatalf("messages = %d, want only the newest head nudged", len(h.seeds.tasks))
+		if len(h.tasks) != 1 {
+			t.Fatalf("messages = %d, want only the newest head nudged", len(h.tasks))
 		}
-		if got := h.nudge(); got.Head != commitOf(t, "2").String() || got.Attempts != 1 {
+		if got, _ := h.st.CINudgeOf("alpha"); got.Head != forgefake.Commit(t, "2").String() || got.Attempts != 1 {
 			t.Fatalf("record = %+v, want attempt 1 on head 2", got)
 		}
 	})

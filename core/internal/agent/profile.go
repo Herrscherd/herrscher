@@ -42,19 +42,6 @@ func (e *ProfileValueError) Error() string {
 	return fmt.Sprintf("invalid %s %q", e.Field, e.Value)
 }
 
-// ParseAccountFallback reads the per-agent account fallback switch.
-func ParseAccountFallback(text string) (Switch, error) {
-	trimmed := strings.TrimSpace(text)
-	if trimmed == "inherit" {
-		return SwitchInherit, nil
-	}
-	value := ParseSwitch(trimmed)
-	if value == SwitchUnknown {
-		return SwitchUnknown, &ProfileValueError{Field: accountFallbackFile, Value: text}
-	}
-	return value, nil
-}
-
 // Rename moves the home of an existing agent to newName.
 func (s *Store) Rename(name, newName string) error {
 	s.mu.Lock()

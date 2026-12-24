@@ -8,11 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/forgetest"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -44,14 +47,14 @@ func (c *prWatchTestClock) After(d time.Duration) <-chan time.Time {
 }
 
 type countingPRForge struct {
-	fakePRForge
+	forgefake.Fake
 
 	reads atomic.Int32
 }
 
 func (f *countingPRForge) PullRequest(ctx context.Context, ref contracts.PullRequestRef, since contracts.Revision) (contracts.PullRequest, error) {
 	f.reads.Add(1)
-	return f.fakePRForge.PullRequest(ctx, ref, since)
+	return f.Fake.PullRequest(ctx, ref, since)
 }
 
 func newPRWatchTestWatcher(t *testing.T, st *state.State, client contracts.Forge, clock *prWatchTestClock) *prWatcher {
@@ -75,7 +78,7 @@ func prWatchTestContext(t *testing.T) context.Context {
 func openPRSession(t *testing.T, st *state.State, name, dir string) {
 	t.Helper()
 	registerTestForgeHost(t)
-	addPRSession(t, st, name, dir, prTestNumber)
+	addPRSession(t, st, name, dir, forgefake.Number)
 }
 
 func addPRSession(t *testing.T, st *state.State, name, dir string, number int) {
@@ -131,15 +134,15 @@ func TestScanWatchesOnlyOpenSessionsWithAPullRequest(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "delta", ChannelID: "chan-delta", Dir: dir, PullRequest: 44, PullRequestState: contracts.PullRequestClosed}, nil); err != nil {
 		t.Fatal(err)
 	}
-	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
+	client := &countingPRForge{Fake: forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
 
 	w.scan(ctx)
 
 	wanted := w.wanted()
-	if len(wanted) != 1 || wanted["beta"] != prTestNumber {
-		t.Fatalf("wanted = %v, want only beta on PR %d", wanted, prTestNumber)
+	if len(wanted) != 1 || wanted["beta"] != forgefake.Number {
+		t.Fatalf("wanted = %v, want only beta on PR %d", wanted, forgefake.Number)
 	}
 	waitForPRWatch(t, "beta to be followed", func() bool {
 		_, ok := followOf(w, "beta")
@@ -154,7 +157,7 @@ func TestRemovedSessionStopsItsWatch(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
+	client := &countingPRForge{Fake: forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
 	w.scan(ctx)
@@ -183,7 +186,7 @@ func TestStartingTwiceKeepsOneWatchPerSession(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
+	client := &countingPRForge{Fake: forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
 	w.scan(ctx)
@@ -211,7 +214,7 @@ func TestChangedPullRequestNumberRestartsTheWatchAfterTheOldOneEnds(t *testing.T
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
+	client := &countingPRForge{Fake: forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
 	w.scan(ctx)
@@ -224,7 +227,7 @@ func TestChangedPullRequestNumberRestartsTheWatchAfterTheOldOneEnds(t *testing.T
 	if _, err := st.RemoveSession("beta"); err != nil {
 		t.Fatal(err)
 	}
-	addPRSession(t, st, "beta", dir, prTestNumber+1)
+	addPRSession(t, st, "beta", dir, forgefake.Number+1)
 	w.scan(ctx)
 
 	select {
@@ -234,7 +237,7 @@ func TestChangedPullRequestNumberRestartsTheWatchAfterTheOldOneEnds(t *testing.T
 	}
 	waitForPRWatch(t, "the replacement watch", func() bool {
 		follow, ok := followOf(w, "beta")
-		return ok && follow != old && follow.number == prTestNumber+1
+		return ok && follow != old && follow.number == forgefake.Number+1
 	})
 }
 
@@ -242,7 +245,7 @@ func TestPullRequestStateIsPersistedThroughRefresh(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestMerged, Draft: false, Revision: "r7"}}}
+	client := &countingPRForge{Fake: forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestMerged, Draft: false, Revision: "r7"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
 
@@ -297,7 +300,7 @@ func TestMemberJoiningAReadGroupGetsTheCurrentStateWithoutANewRead(t *testing.T)
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
+	client := &countingPRForge{Fake: forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx := prWatchTestContext(t)
 	w.scan(ctx)
@@ -305,7 +308,7 @@ func TestMemberJoiningAReadGroupGetsTheCurrentStateWithoutANewRead(t *testing.T)
 		return persistedRevision(st, "beta") == "r1"
 	})
 
-	addPRSession(t, st, "gamma", dir, prTestNumber)
+	addPRSession(t, st, "gamma", dir, forgefake.Number)
 	w.scan(ctx)
 
 	waitForPRWatch(t, "gamma to receive the current state", func() bool {
@@ -343,7 +346,7 @@ func TestMemberJoiningAGroupWhoseFirstReadWasNotModifiedGetsTheMergedState(t *te
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	if err := st.RefreshPullRequest("beta", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, URL: "u", Revision: "r1"}); err != nil {
+	if err := st.RefreshPullRequest("beta", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, URL: "u", Revision: "r1"}); err != nil {
 		t.Fatal(err)
 	}
 	client := &unchangedSinceForge{unchangedSince: "r1", current: contracts.PullRequest{State: contracts.PullRequestMerged, URL: "u", Revision: "r2"}}
@@ -351,7 +354,7 @@ func TestMemberJoiningAGroupWhoseFirstReadWasNotModifiedGetsTheMergedState(t *te
 	ctx := prWatchTestContext(t)
 	w.scan(ctx)
 
-	addPRSession(t, st, "gamma", dir, prTestNumber)
+	addPRSession(t, st, "gamma", dir, forgefake.Number)
 	w.scan(ctx)
 
 	for _, name := range []string{"beta", "gamma"} {
@@ -366,7 +369,7 @@ func TestRunReturnsOnlyAfterEveryWatchEnds(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
+	client := &countingPRForge{Fake: forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})
 	ctx, cancel := context.WithCancel(WithLocalOperator(t.Context()))
 	defer cancel()
@@ -422,7 +425,7 @@ func (f *feedPRForge) PullRequestEvents(ctx context.Context, _ contracts.PullReq
 }
 
 func TestPullRequestFeedPassesTheForgetestCheck(t *testing.T) {
-	ref, err := contracts.NewPullRequestRef(prRepoRef(t), prTestNumber)
+	ref, err := contracts.NewPullRequestRef(forgefake.Repo(t), forgefake.Number)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,7 +437,7 @@ func TestFeedSignalTriggersARead(t *testing.T) {
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
 	client := &feedPRForge{
-		countingPRForge: countingPRForge{fakePRForge: fakePRForge{pullRequest: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}},
+		countingPRForge: countingPRForge{Fake: forgefake.Fake{Pull: contracts.PullRequest{State: contracts.PullRequestOpen, Revision: "r1"}}},
 		signals:         make(chan contracts.PullRequestSignal),
 	}
 	w := newPRWatchTestWatcher(t, st, client, &prWatchTestClock{now: time.Unix(0, 0)})

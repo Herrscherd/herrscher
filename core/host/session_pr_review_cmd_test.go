@@ -6,12 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -43,14 +46,14 @@ func TestReviewVerbsReachTheForgeAndReportTheirOutcome(t *testing.T) {
 	opened := 0
 	gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
 	reg := reviewRegistry(t, fake, gate, &opened)
-	number := clitext.Params{clitext.ParamNumber: prTestNumber}
+	number := clitext.Params{clitext.ParamNumber: forgefake.Number}
 	cases := []struct {
 		args []string
 		want string
 	}{
 		{[]string{verbPRReady, "--name", "alpha"}, endText(t, clitext.SessionPRMarkedReady, number)},
 		{[]string{verbPRResolve, "--name", "alpha", "--thread", "t"}, endText(t, clitext.SessionPRThreadResolved, number)},
-		{commentLineArgs(), endText(t, clitext.SessionPRLineCommented, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamPath: "a.go", clitext.ParamLine: 3})},
+		{commentLineArgs(), endText(t, clitext.SessionPRLineCommented, clitext.Params{clitext.ParamNumber: forgefake.Number, clitext.ParamPath: "a.go", clitext.ParamLine: 3})},
 	}
 	for _, tc := range cases {
 		out, err := runPR(t, reg, tc.args...)
@@ -58,8 +61,8 @@ func TestReviewVerbsReachTheForgeAndReportTheirOutcome(t *testing.T) {
 			t.Fatalf("%v = %q, %v, want %q", tc.args, out, err, tc.want)
 		}
 	}
-	if len(fake.marked) != 1 || fake.marked[0].Number() != prTestNumber {
-		t.Fatalf("marked = %v, want pull request #%d once", fake.marked, prTestNumber)
+	if len(fake.marked) != 1 || fake.marked[0].Number() != forgefake.Number {
+		t.Fatalf("marked = %v, want pull request #%d once", fake.marked, forgefake.Number)
 	}
 	if len(fake.resolved) != 1 || fake.resolved[0].ID() != "t" {
 		t.Fatalf("resolved = %v, want thread t once", fake.resolved)
@@ -106,7 +109,7 @@ func requireRedirectRefused(t *testing.T, verb reviewVerb, setup func(t *testing
 	setup(t, dir, bare, decoy)
 	trace := traceGit(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
 		t.Fatal(err)
 	}
 	gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
@@ -127,7 +130,7 @@ func TestReviewVerbsSayTheHeadMovedInsteadOfRetrying(t *testing.T) {
 	opened := 0
 	reg := reviewRegistry(t, fake, coveringGate(t, prFixtureRepository), &opened)
 	_, err := runPR(t, reg, commentLineArgs()...)
-	want := endText(t, clitext.SessionPRHeadMoved, clitext.Params{clitext.ParamNumber: prTestNumber, clitext.ParamHead: verdictRecordedHead})
+	want := endText(t, clitext.SessionPRHeadMoved, clitext.Params{clitext.ParamNumber: forgefake.Number, clitext.ParamHead: verdictRecordedHead})
 	if err == nil || err.Error() != want {
 		t.Fatalf("comment-line on a moved head = %v, want %q", err, want)
 	}
@@ -143,7 +146,7 @@ func TestCommentLineRefusesAnUnrecordedHeadBeforeAnyGate(t *testing.T) {
 	opened := 0
 	reg := newPRRegistryWithGate(t, st, gate, countingOpener(fake, &opened))
 	_, err := runPR(t, reg, commentLineArgs()...)
-	want := endText(t, clitext.SessionPRHeadUnrecorded, clitext.Params{clitext.ParamNumber: prTestNumber})
+	want := endText(t, clitext.SessionPRHeadUnrecorded, clitext.Params{clitext.ParamNumber: forgefake.Number})
 	if err == nil || err.Error() != want {
 		t.Fatalf("comment-line on an unrecorded head = %v, want %q", err, want)
 	}
@@ -153,7 +156,7 @@ func TestCommentLineRefusesAnUnrecordedHeadBeforeAnyGate(t *testing.T) {
 }
 
 func TestReviewVerbsRefuseAForgeWithoutReviewSupport(t *testing.T) {
-	plain := &fakePRForge{pullRequest: prNumbered(t)}
+	plain := &forgefake.Fake{Pull: forgefake.OpenPull(t)}
 	opened := 0
 	reg := reviewRegistry(t, plain, coveringGate(t, prFixtureRepository), &opened)
 	want := endText(t, clitext.SessionPRReviewUnsupported, clitext.Params{clitext.ParamForge: forgeport.Name()})

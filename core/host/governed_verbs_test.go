@@ -198,6 +198,8 @@ func governedLevels() map[string]contracts.Level {
 	m["skill propose"] = contracts.LevelWrite
 	m["skill refuse"] = contracts.LevelWrite
 	m["skill edit"] = contracts.LevelWrite
+	m["skill import"] = contracts.LevelWrite
+	m["skill promote"] = contracts.LevelWrite
 	m["skill revert"] = contracts.LevelWrite
 	m["skill share"] = contracts.LevelWrite
 	m["ui apps delete"] = contracts.LevelWrite

@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
+	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -65,12 +66,12 @@ type sessionTable struct {
 
 	notices *sessionNotices
 
-	reviews *reviewLoop
+	reviews *reviewloop.Loop
 
 	relief dayRelief
 }
 
-func (t *sessionTable) reviewLoopFor() *reviewLoop {
+func (t *sessionTable) reviewLoopFor() *reviewloop.Loop {
 	return t.reviews
 }
 

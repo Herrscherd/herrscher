@@ -6,10 +6,11 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -21,122 +22,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-const prForgeURL = "https://forge.example.test/acme/widget.git"
-
-const prTestNumber = 42
-
-type fakePRForge struct {
-	contracts.Forge
-
-	opened      []contracts.PullRequestDraft
-	openErr     error
-	pullRequest contracts.PullRequest
-	pullErr     error
-	checkPages  [][]contracts.Check
-	threadPages [][]contracts.ReviewThread
-	replies     []string
-	replySkew   time.Duration
-	hideReplies bool
-	withheld    []withheldReply
-	replyErr    error
-	connErr     error
-	noLogin     bool
-}
-
-type withheldReply struct {
-	thread  string
-	comment contracts.ReviewComment
-}
-
-func (f *fakePRForge) ReplyToThread(_ context.Context, thread contracts.ThreadRef, body string) error {
-	if f.replyErr != nil {
-		return f.replyErr
-	}
-	f.replies = append(f.replies, body)
-	comment := contracts.ReviewComment{
-		Author:    contracts.ForgeActor{Login: "herrscher", Association: contracts.AssociationMember},
-		Body:      body,
-		CreatedAt: time.Now().Add(f.replySkew),
-	}
-	if f.hideReplies {
-		f.withheld = append(f.withheld, withheldReply{thread: thread.ID(), comment: comment})
-		return nil
-	}
-	f.appendComment(thread.ID(), comment)
-	return nil
-}
-
-func (f *fakePRForge) appendComment(threadID string, comment contracts.ReviewComment) {
-	for page := range f.threadPages {
-		for index := range f.threadPages[page] {
-			if f.threadPages[page][index].ID == threadID {
-				f.threadPages[page][index].Comments = append(f.threadPages[page][index].Comments, comment)
-			}
-		}
-	}
-}
-
-func (f *fakePRForge) reveal() {
-	for _, reply := range f.withheld {
-		f.appendComment(reply.thread, reply.comment)
-	}
-	f.withheld = nil
-}
-
-func (f *fakePRForge) Connection(context.Context) (contracts.ForgeConnection, error) {
-	if f.connErr != nil {
-		return contracts.ForgeConnection{}, f.connErr
-	}
-	if f.noLogin {
-		return contracts.ForgeConnection{}, nil
-	}
-	return contracts.ForgeConnection{Login: "herrscher"}, nil
-}
-
-func (f *fakePRForge) OpenPullRequest(_ context.Context, draft contracts.PullRequestDraft) (contracts.PullRequest, error) {
-	f.opened = append(f.opened, draft)
-	if f.openErr != nil {
-		return contracts.PullRequest{}, f.openErr
-	}
-	return f.pullRequest, nil
-}
-
-func (f *fakePRForge) PullRequest(_ context.Context, ref contracts.PullRequestRef, _ contracts.Revision) (contracts.PullRequest, error) {
-	if f.pullErr != nil {
-		return contracts.PullRequest{}, f.pullErr
-	}
-	pullRequest := f.pullRequest
-	pullRequest.Ref = ref
-	return pullRequest, nil
-}
-
-func (f *fakePRForge) Checks(_ context.Context, _ contracts.ForgeRepoRef, _ contracts.CommitSHA, page contracts.PageRequest) (contracts.Page[contracts.Check], error) {
-	return pageAt(f.checkPages, page.Cursor), nil
-}
-
-func (f *fakePRForge) ReviewThreads(_ context.Context, _ contracts.PullRequestRef, page contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
-	return pageAt(f.threadPages, page.Cursor), nil
-}
-
-func pageAt[T any](pages [][]T, cursor contracts.PageCursor) contracts.Page[T] {
-	index := 0
-	if cursor != "" {
-		parsed, err := strconv.Atoi(string(cursor))
-		if err != nil {
-			return contracts.Page[T]{}
-		}
-		index = parsed
-	}
-	if index >= len(pages) {
-		return contracts.Page[T]{}
-	}
-	var next contracts.PageCursor
-	if index+1 < len(pages) {
-		next = contracts.PageCursor(strconv.Itoa(index + 1))
-	}
-	return contracts.Page[T]{Items: pages[index], Next: next}
-}
 
 func prForgeOpener(client contracts.Forge) sessionOpener {
 	return func(context.Context, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
@@ -165,14 +50,14 @@ func prRemoteFixture(t *testing.T) string {
 	dir := filepath.Join(root, "work")
 	gitIn(ctx, t, root, "init", "-q", "--bare", bare)
 	gitIn(ctx, t, root, "init", "-q", "-b", "master", dir)
-	gitIn(ctx, t, dir, "remote", "add", originRemote, prForgeURL)
+	gitIn(ctx, t, dir, "remote", "add", originRemote, forgefake.URL)
 	routeForgeGlobally(t, bare)
 	return dir
 }
 
 func routeForgeGlobally(t *testing.T, target string) {
 	t.Helper()
-	gitenvtest.IsolateGlobalConfig(t, "[url \""+target+"\"]\n\tinsteadOf = "+prForgeURL+"\n")
+	gitenvtest.IsolateGlobalConfig(t, "[url \""+target+"\"]\n\tinsteadOf = "+forgefake.URL+"\n")
 }
 
 func commitFrame(t *testing.T, dir, content string) {
@@ -210,28 +95,10 @@ func runPR(t *testing.T, reg *cli.Registry, args ...string) (string, error) {
 	return dispatchText(WithLocalOperator(t.Context()), reg, append([]string{nsSession, verbPR}, args...))
 }
 
-func prRepoRef(t *testing.T) contracts.ForgeRepoRef {
-	t.Helper()
-	repo, err := contracts.ParseRepoRef(prForgeURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return repo
-}
-
-func prNumbered(t *testing.T) contracts.PullRequest {
-	t.Helper()
-	ref, err := contracts.NewPullRequestRef(prRepoRef(t), prTestNumber)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return contracts.PullRequest{Ref: ref, Title: "Titre", URL: "https://forge.example.test/acme/widget/pull/42", Head: "feat", Base: "master", State: contracts.PullRequestOpen}
-}
-
 func TestPROpenRecordsTheNumberAndOpensFromThePushedBranch(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	fake := &fakePRForge{pullRequest: prNumbered(t)}
+	fake := &forgefake.Fake{Pull: forgefake.OpenPull(t)}
 	reg := prRegistry(t, st, prForgeOpener(fake))
 
 	out, err := runPR(t, reg, verbPROpen, "--name", "alpha", "--title", "Titre")
@@ -241,11 +108,11 @@ func TestPROpenRecordsTheNumberAndOpensFromThePushedBranch(t *testing.T) {
 	if !strings.Contains(out, "#42") {
 		t.Fatalf("open output %q does not name pull request #42", out)
 	}
-	if len(fake.opened) != 1 {
-		t.Fatalf("forge opened %d pull requests, want 1", len(fake.opened))
+	if len(fake.Opened) != 1 {
+		t.Fatalf("forge opened %d pull requests, want 1", len(fake.Opened))
 	}
-	draft := fake.opened[0]
-	if draft.Head != "feat" || draft.Base != "master" || draft.Title != "Titre" || draft.Repo.String() != prRepoRef(t).String() {
+	draft := fake.Opened[0]
+	if draft.Head != "feat" || draft.Base != "master" || draft.Title != "Titre" || draft.Repo.String() != forgefake.Repo(t).String() {
 		t.Fatalf("draft = %+v, want head feat, base master (origin default), title Titre on acme/widget", draft)
 	}
 	sess, _ := st.FindSession("alpha")
@@ -257,10 +124,10 @@ func TestPROpenRecordsTheNumberAndOpensFromThePushedBranch(t *testing.T) {
 func TestPROpenRefusesASessionThatAlreadyHasAPullRequest(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 7, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	fake := &fakePRForge{pullRequest: prNumbered(t)}
+	fake := &forgefake.Fake{Pull: forgefake.OpenPull(t)}
 	reg := prRegistry(t, st, prForgeOpener(fake))
 
 	_, err := runPR(t, reg, verbPROpen, "--name", "alpha", "--title", "Titre", "--base", "master")
@@ -270,7 +137,7 @@ func TestPROpenRefusesASessionThatAlreadyHasAPullRequest(t *testing.T) {
 	if !strings.Contains(err.Error(), "already has pull request #7") {
 		t.Fatalf("error %q does not name the recorded pull request", err)
 	}
-	if len(fake.opened) != 0 {
+	if len(fake.Opened) != 0 {
 		t.Fatalf("forge opened a second pull request, want none")
 	}
 }
@@ -279,14 +146,14 @@ func TestPROpenRefusesAnUnpushedBranch(t *testing.T) {
 	dir := prFixtureRepo(t)
 	commitFrame(t, dir, "v3\n")
 	st := prState(t, dir, "")
-	fake := &fakePRForge{pullRequest: prNumbered(t)}
+	fake := &forgefake.Fake{Pull: forgefake.OpenPull(t)}
 	reg := prRegistry(t, st, prForgeOpener(fake))
 
 	_, err := runPR(t, reg, verbPROpen, "--name", "alpha", "--title", "Titre", "--base", "master")
 	if err == nil || !strings.Contains(err.Error(), "branch feat is not pushed") {
 		t.Fatalf("open with an unpushed commit = %v, want a refusal naming branch feat", err)
 	}
-	if len(fake.opened) != 0 {
+	if len(fake.Opened) != 0 {
 		t.Fatalf("forge opened a pull request for an unpushed branch")
 	}
 	sess, _ := st.FindSession("alpha")
@@ -299,7 +166,7 @@ func TestPROpenRefusesAnOriginOffTheForge(t *testing.T) {
 	dir := prFixtureRepo(t)
 	gitIn(t.Context(), t, dir, "remote", "set-url", originRemote, "https://other.example.test/acme/widget.git")
 	st := prState(t, dir, "")
-	fake := &fakePRForge{pullRequest: prNumbered(t)}
+	fake := &forgefake.Fake{Pull: forgefake.OpenPull(t)}
 	reg := prRegistry(t, st, prForgeOpener(fake))
 
 	_, err := runPR(t, reg, verbPROpen, "--name", "alpha", "--title", "Titre", "--base", "master")
@@ -309,7 +176,7 @@ func TestPROpenRefusesAnOriginOffTheForge(t *testing.T) {
 	if !strings.Contains(err.Error(), "forge.example.test") {
 		t.Fatalf("error %q does not name the forge host", err)
 	}
-	if len(fake.opened) != 0 {
+	if len(fake.Opened) != 0 {
 		t.Fatalf("forge opened a pull request on a foreign host")
 	}
 }
@@ -334,7 +201,7 @@ func TestPROpenFailsWhenNoForgePluginIsBuilt(t *testing.T) {
 func TestPRStatusWithoutAPullRequestSaysHowToOpenOne(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	reg := prRegistry(t, st, prForgeOpener(&fakePRForge{}))
+	reg := prRegistry(t, st, prForgeOpener(&forgefake.Fake{}))
 
 	_, err := runPR(t, reg, verbPRStatus, "--name", "alpha")
 	if err == nil || !strings.Contains(err.Error(), "session alpha has no pull request, run session pr open") {
@@ -345,10 +212,10 @@ func TestPRStatusWithoutAPullRequestSaysHowToOpenOne(t *testing.T) {
 func TestPRForgeNotConnectedNamesTheRemedy(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	reg := prRegistry(t, st, prForgeOpener(&fakePRForge{pullErr: contracts.ErrForgeNotConnected}))
+	reg := prRegistry(t, st, prForgeOpener(&forgefake.Fake{PullErr: contracts.ErrForgeNotConnected}))
 
 	_, err := runPR(t, reg, verbPRStatus, "--name", "alpha")
 	if !errors.Is(err, contracts.ErrForgeNotConnected) {
@@ -362,11 +229,11 @@ func TestPRForgeNotConnectedNamesTheRemedy(t *testing.T) {
 func TestPRRateLimitedNamesTheResetTime(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reset := time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)
-	reg := prRegistry(t, st, prForgeOpener(&fakePRForge{pullErr: &contracts.ForgeRateLimitedError{Reset: reset}}))
+	reg := prRegistry(t, st, prForgeOpener(&forgefake.Fake{PullErr: &contracts.ForgeRateLimitedError{Reset: reset}}))
 
 	_, err := runPR(t, reg, verbPRStatus, "--name", "alpha")
 	var limited *contracts.ForgeRateLimitedError
@@ -381,12 +248,12 @@ func TestPRRateLimitedNamesTheResetTime(t *testing.T) {
 func TestPRChecksReadsEveryPageInOrder(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	fake := &fakePRForge{
-		pullRequest: prNumbered(t),
-		checkPages: [][]contracts.Check{
+	fake := &forgefake.Fake{
+		Pull: forgefake.OpenPull(t),
+		CheckPages: [][]contracts.Check{
 			{{Name: "unit", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionSuccess}},
 			{{Name: "lint", Status: contracts.CheckCompleted, Conclusion: contracts.ConclusionFailure}},
 		},
@@ -413,14 +280,14 @@ func TestPRChecksReadsEveryPageInOrder(t *testing.T) {
 func TestPRChecksRefusesMoreThanTheBoundedPages(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	pages := make([][]contracts.Check, forge.MaxPages+1)
 	for index := range pages {
 		pages[index] = []contracts.Check{{Name: "check", Status: contracts.CheckCompleted}}
 	}
-	fake := &fakePRForge{pullRequest: prNumbered(t), checkPages: pages}
+	fake := &forgefake.Fake{Pull: forgefake.OpenPull(t), CheckPages: pages}
 	reg := prRegistry(t, st, prForgeOpener(fake))
 
 	_, err := runPR(t, reg, verbPRChecks, "--name", "alpha")
@@ -432,12 +299,12 @@ func TestPRChecksRefusesMoreThanTheBoundedPages(t *testing.T) {
 func TestPRCommentsListsUnresolvedThreadsFirst(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	fake := &fakePRForge{
-		pullRequest: prNumbered(t),
-		threadPages: [][]contracts.ReviewThread{{
+	fake := &forgefake.Fake{
+		Pull: forgefake.OpenPull(t),
+		ThreadPages: [][]contracts.ReviewThread{{
 			{Path: "resolved.go", Line: 1, Resolved: true, Comments: []contracts.ReviewComment{{Author: contracts.ForgeActor{Login: "ana"}, Body: "done"}}},
 			{Path: "open.go", Line: 2, Comments: []contracts.ReviewComment{{Author: contracts.ForgeActor{Login: "bo"}, Body: "fix this"}}},
 		}},
@@ -460,12 +327,12 @@ func TestPRCommentsListsUnresolvedThreadsFirst(t *testing.T) {
 func TestPRCommentsAreSanitized(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	fake := &fakePRForge{
-		pullRequest: prNumbered(t),
-		threadPages: [][]contracts.ReviewThread{{
+	fake := &forgefake.Fake{
+		Pull: forgefake.OpenPull(t),
+		ThreadPages: [][]contracts.ReviewThread{{
 			{Path: "main.go", Line: 3, Comments: []contracts.ReviewComment{{Author: contracts.ForgeActor{Login: "eve"}, Body: "\x1b[31mred\x1b[0m"}}},
 		}},
 	}
@@ -483,12 +350,12 @@ func TestPRCommentsAreSanitized(t *testing.T) {
 func TestPRCommentsReadInTheSessionLanguage(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "fr")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	fake := &fakePRForge{
-		pullRequest: prNumbered(t),
-		threadPages: [][]contracts.ReviewThread{{
+	fake := &forgefake.Fake{
+		Pull: forgefake.OpenPull(t),
+		ThreadPages: [][]contracts.ReviewThread{{
 			{Path: "main.go", Line: 3, Comments: []contracts.ReviewComment{{Author: contracts.ForgeActor{Login: "eve"}, Body: "merci"}}},
 		}},
 	}

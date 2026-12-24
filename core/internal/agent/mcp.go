@@ -67,7 +67,7 @@ func (s MCPServer) Transport() string {
 	case s.URL != "":
 		return transportURL
 	}
-	return "unknown"
+	return unknownName
 }
 
 // Stdio reports whether the server is started as a local process.

@@ -6,11 +6,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
+
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -55,7 +60,7 @@ func TestPROpenGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 func TestPRStatusGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	reg := prRegistryWithSilentLimit(t, st, prForgeOpener(silentPRForge{}))
@@ -69,10 +74,10 @@ func TestPRStatusGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 func TestPRChecksGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	reg := prRegistryWithSilentLimit(t, st, prForgeOpener(unansweredReadsForge{&fakePRForge{}}))
+	reg := prRegistryWithSilentLimit(t, st, prForgeOpener(unansweredReadsForge{&forgefake.Fake{}}))
 
 	_, err := runPR(t, reg, verbPRChecks, "--name", "alpha")
 	if errors.Is(err, errPRForgeUnbounded) || !errors.Is(err, context.DeadlineExceeded) {
@@ -83,10 +88,10 @@ func TestPRChecksGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 func TestPRCommentsGivesUpWhenTheForgeStaysSilent(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	reg := prRegistryWithSilentLimit(t, st, prForgeOpener(unansweredReadsForge{&fakePRForge{}}))
+	reg := prRegistryWithSilentLimit(t, st, prForgeOpener(unansweredReadsForge{&forgefake.Fake{}}))
 
 	_, err := runPR(t, reg, verbPRComments, "--name", "alpha")
 	if errors.Is(err, errPRForgeUnbounded) || !errors.Is(err, context.DeadlineExceeded) {
@@ -99,7 +104,7 @@ var errPRForgeUnbounded = errors.New("forge read was not bounded by the command 
 const prUnboundedGuard = 5 * time.Second
 
 type unansweredReadsForge struct {
-	*fakePRForge
+	*forgefake.Fake
 }
 
 func (unansweredReadsForge) Checks(ctx context.Context, _ contracts.ForgeRepoRef, _ contracts.CommitSHA, _ contracts.PageRequest) (contracts.Page[contracts.Check], error) {
@@ -119,14 +124,14 @@ func waitForForgeRead(ctx context.Context) error {
 	}
 }
 
-func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, notices *sessionNotices, reviews *reviewLoop, sightings *prSightings) error {
+func addSessionPRVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, notices *sessionNotices, reviews *reviewloop.Loop, sightings *prSightings) error {
 	prs := newSessionPRs(messages, lang, store, gate, opener, sessionPRForgeLimit, notices, sightings)
 	prs.reviews = reviews
 	return mountForgeAndVerbs(reg, prs)
 }
 
 func mountForgeAndVerbs(reg *cli.Registry, prs sessionPRs) error {
-	forge, err := prs.commands()
+	remote, err := prs.commands()
 	if err != nil {
 		return err
 	}
@@ -134,5 +139,5 @@ func mountForgeAndVerbs(reg *cli.Registry, prs sessionPRs) error {
 	if err != nil {
 		return err
 	}
-	return mountSessionFamily(reg, append(forge, end)...)
+	return mountSessionFamily(reg, append(remote, end)...)
 }

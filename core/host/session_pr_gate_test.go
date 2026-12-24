@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -83,13 +86,13 @@ func TestPRVerbsAskTheGateForTheEffectTheyNeed(t *testing.T) {
 			dir := prFixtureRepo(t)
 			st := prState(t, dir, "")
 			if tc.recorded {
-				if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
+				if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen, HeadSHA: verdictRecordedHead}); err != nil {
 					t.Fatal(err)
 				}
 			}
 			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
 			opened := 0
-			reg := newPRRegistryWithGate(t, st, gate, countingOpener(&fakePRForge{pullRequest: prNumbered(t)}, &opened))
+			reg := newPRRegistryWithGate(t, st, gate, countingOpener(&forgefake.Fake{Pull: forgefake.OpenPull(t)}, &opened))
 			if _, err := runPR(t, reg, tc.args...); err != nil {
 				t.Logf("%s after the gate: %v", tc.name, err)
 			}
@@ -115,7 +118,7 @@ func TestIssueVerbsAskTheGateForTheEffectTheyNeed(t *testing.T) {
 			st := prState(t, dir, "")
 			gate := &recordingGate{inner: coveringGate(t, prFixtureRepository)}
 			opened := 0
-			reg := newPRRegistryWithGate(t, st, gate, countingOpener(&fakePRForge{pullRequest: prNumbered(t)}, &opened))
+			reg := newPRRegistryWithGate(t, st, gate, countingOpener(&forgefake.Fake{Pull: forgefake.OpenPull(t)}, &opened))
 			if _, err := reg.Dispatch(t.Context(), append([]string{nsSession, verbIssue}, tc.args...)); err != nil {
 				t.Logf("%s after the gate: %v", tc.name, err)
 			}
@@ -129,11 +132,11 @@ func TestPRVerbsRefusedWithoutACoveringConnection(t *testing.T) {
 		t.Run(verb, func(t *testing.T) {
 			dir := prFixtureRepo(t)
 			st := prState(t, dir, "")
-			if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+			if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 				t.Fatal(err)
 			}
 			opened := 0
-			reg := newPRRegistryWithGate(t, st, closedRepositoryGate{}, countingOpener(&fakePRForge{pullRequest: prNumbered(t)}, &opened))
+			reg := newPRRegistryWithGate(t, st, closedRepositoryGate{}, countingOpener(&forgefake.Fake{Pull: forgefake.OpenPull(t)}, &opened))
 
 			if _, err := runPR(t, reg, verb, "--name", "alpha"); err == nil {
 				t.Fatalf("%s succeeded without a connection covering the repository, want a refusal for the operator too", verb)
@@ -148,11 +151,11 @@ func TestPRVerbsRefusedWithoutACoveringConnection(t *testing.T) {
 func TestPRVerbsRefuseAnotherRepository(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	opened := 0
-	reg := newPRRegistryWithGate(t, st, coveringGate(t, "acme/other"), countingOpener(&fakePRForge{pullRequest: prNumbered(t)}, &opened))
+	reg := newPRRegistryWithGate(t, st, coveringGate(t, "acme/other"), countingOpener(&forgefake.Fake{Pull: forgefake.OpenPull(t)}, &opened))
 
 	if _, err := runPR(t, reg, verbPRStatus, "--name", "alpha"); err == nil {
 		t.Fatal("status succeeded on a repository no connection covers")
@@ -166,11 +169,11 @@ func TestPRVerbsMatchTheRepositoryCaseInsensitively(t *testing.T) {
 	dir := prFixtureRepo(t)
 	gitIn(t.Context(), t, dir, "remote", "set-url", originRemote, "https://forge.example.test/ACME/Widget.git")
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	opened := 0
-	reg := newPRRegistryWithGate(t, st, coveringGate(t, prFixtureRepository), countingOpener(&fakePRForge{pullRequest: prNumbered(t)}, &opened))
+	reg := newPRRegistryWithGate(t, st, coveringGate(t, prFixtureRepository), countingOpener(&forgefake.Fake{Pull: forgefake.OpenPull(t)}, &opened))
 
 	if _, err := runPR(t, reg, verbPRStatus, "--name", "alpha"); err != nil {
 		t.Fatalf("status on ACME/Widget under a connection for acme/widget: %v", err)
@@ -183,11 +186,11 @@ func TestPRVerbsMatchTheRepositoryCaseInsensitively(t *testing.T) {
 func TestPRVerbsRefuseAFolderThatEscapesItsRepository(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	opened := 0
-	reg := newPRRegistryWithGate(t, st, coveringGate(t, "acme/widget/../other"), countingOpener(&fakePRForge{pullRequest: prNumbered(t)}, &opened))
+	reg := newPRRegistryWithGate(t, st, coveringGate(t, "acme/widget/../other"), countingOpener(&forgefake.Fake{Pull: forgefake.OpenPull(t)}, &opened))
 
 	if _, err := runPR(t, reg, verbPRStatus, "--name", "alpha"); err == nil || strings.Contains(err.Error(), "other") {
 		t.Fatalf("status with an escaping folder = %v, want a refusal that does not echo the folder", err)
@@ -195,22 +198,6 @@ func TestPRVerbsRefuseAFolderThatEscapesItsRepository(t *testing.T) {
 	if opened != 0 {
 		t.Fatalf("forge opened %d times through an escaping folder, want 0", opened)
 	}
-}
-
-func (f *fakePRForge) Issues(context.Context, contracts.ForgeRepoRef, contracts.IssueQuery, contracts.PageRequest) (contracts.Page[contracts.Issue], error) {
-	return contracts.Page[contracts.Issue]{}, nil
-}
-
-func (f *fakePRForge) Issue(context.Context, contracts.IssueRef) (contracts.Issue, error) {
-	return contracts.Issue{}, nil
-}
-
-func (f *fakePRForge) OpenIssue(context.Context, contracts.IssueDraft) (contracts.Issue, error) {
-	return contracts.Issue{}, nil
-}
-
-func (f *fakePRForge) CommentOnIssue(context.Context, contracts.IssueRef, string) error {
-	return nil
 }
 
 func newPRRegistryWithGate(t *testing.T, st *state.State, gate repositoryGate, opener sessionOpener) *cli.Registry {
@@ -228,6 +215,6 @@ func originedRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	gitIn(t.Context(), t, dir, "init", "-q", "-b", "master")
-	gitIn(t.Context(), t, dir, "remote", "add", originRemote, prForgeURL)
+	gitIn(t.Context(), t, dir, "remote", "add", originRemote, forgefake.URL)
 	return dir
 }

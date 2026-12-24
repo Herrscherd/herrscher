@@ -10,7 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 type refreshLocks struct {
@@ -90,7 +90,7 @@ func (p sessionPRs) readStatus(ctx context.Context, input contracts.Input) (cont
 	}), nil
 }
 
-func (p sessionPRs) statusText(messages *clitext.Messages, target prTarget, pullRequest contracts.PullRequest, review *state.AgentReview, unrecorded bool) (string, error) {
+func (p sessionPRs) statusText(messages *clitext.Messages, target prTarget, pullRequest contracts.PullRequest, review *forge.AgentReview, unrecorded bool) (string, error) {
 	stateText, err := p.stateWord(target.language, pullRequest.State)
 	if err != nil {
 		return "", err
@@ -147,7 +147,7 @@ func (p sessionPRs) refresh(ctx context.Context, target prTarget) (contracts.Pul
 	if err != nil {
 		return contracts.PullRequest{}, false, p.failure(target.language, err)
 	}
-	record := state.NewPullRequestRecord(target.ref.Number(), pullRequest)
+	record := forge.NewPullRequestRecord(target.ref.Number(), pullRequest)
 	if err := p.recordPullRequest(target.name, record); err != nil {
 		slog.Warn("session pull request state not saved", "session", target.name, "err", err)
 		return pullRequest, true, nil

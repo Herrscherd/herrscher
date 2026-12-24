@@ -1,0 +1,71 @@
+package agentcmd
+
+import (
+	"context"
+	"errors"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+)
+
+func (c commands) explained(run runner) runner {
+	return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		result, err := run(ctx, input)
+		if err != nil {
+			return contracts.Result{}, c.explain(err)
+		}
+		return result, nil
+	}
+}
+
+func (c commands) explain(err error) error {
+	if refused, found := errors.AsType[*agent.ProfileValueError](err); found {
+		return c.failure(err, clitext.HostErrAgentValue, clitext.Params{clitext.ParamField: refused.Field, clitext.ParamValue: refused.Value})
+	}
+	if held, found := errors.AsType[*agent.HasBotError](err); found {
+		return c.failure(err, clitext.HostErrAgentHasBot, clitext.Params{clitext.ParamName: held.Name})
+	}
+	if unknown, found := errors.AsType[*agent.UnknownHostError](err); found {
+		return c.failure(err, clitext.HostErrNoHostRegistered, clitext.Params{clitext.ParamHost: unknown.Host})
+	}
+	if unreadable, found := errors.AsType[*agent.UnreadableError](err); found {
+		return c.unreadable(unreadable)
+	}
+	return err
+}
+
+func (c commands) unreadable(err *agent.UnreadableError) error {
+	switch err.Part {
+	case agent.PartSoul:
+		return c.causedBy(err.Err, clitext.HostErrReadSoul)
+	case agent.PartVoice:
+		return c.causedBy(err.Err, clitext.HostErrReadVoice)
+	case agent.PartSkillsBudget:
+		return c.failure(err, clitext.HostErrAgentSkillsBudgetRead, clitext.Params{clitext.ParamName: err.Name})
+	}
+	return err
+}
+
+func (c commands) unknownRule() error {
+	return c.failure(contracts.ErrUnknownReplyRule, clitext.HostErrUnknownReplyRule, clitext.Params{clitext.ParamChoices: clitext.Choices(agent.ReplyRuleNames())})
+}
+
+func (c commands) badChannel(text string) error {
+	return c.failure(agent.ErrBadChannel, clitext.HostErrBadChannel, clitext.Params{clitext.ParamChannel: text})
+}
+
+func (c commands) replyNotWritten(err error) error {
+	if _, noticed := errors.AsType[contracts.NoticeError](err); noticed {
+		return err
+	}
+	return c.causedBy(err, clitext.HostErrSetVoice)
+}
+
+func (c commands) failure(cause error, key clitext.Key, params clitext.Params) error {
+	return c.Messages.Failure(c.Language(), cause, key, params)
+}
+
+func (c commands) causedBy(cause error, key clitext.Key) error {
+	return c.Messages.CausedFailure(c.Language(), cause, key, clitext.Params{})
+}

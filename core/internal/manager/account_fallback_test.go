@@ -265,7 +265,7 @@ func TestExplicitSpentAccountIsNeverMovedNorAnnounced(t *testing.T) {
 
 func TestAgentAccountIsNeverMovedNorAnnounced(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
-	created, err := h.agents.Create(agent.CreateSpec{Name: "bob", Backend: "banyan"})
+	created, err := storeOf(t, h).Create(agent.CreateSpec{Name: "bob", Backend: "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}

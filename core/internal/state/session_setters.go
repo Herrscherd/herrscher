@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
@@ -345,7 +346,7 @@ func (s *State) SetSessionTitle(name string, title SessionTitle) (bool, error) {
 
 // RecordPullRequest stores the pull request a session opened, all its fields at once. A session
 // that already records a pull request is refused with [ErrPullRequestRecorded].
-func (s *State) RecordPullRequest(name string, record PullRequestRecord) error {
+func (s *State) RecordPullRequest(name string, record forge.PullRequestRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(name)
@@ -361,7 +362,7 @@ func (s *State) RecordPullRequest(name string, record PullRequestRecord) error {
 // RefreshPullRequest replaces the state, draft flag and URL of the pull request a session
 // records, after the forge was read again. A record for another number is refused with
 // [ErrPullRequestMismatch].
-func (s *State) RefreshPullRequest(name string, record PullRequestRecord) error {
+func (s *State) RefreshPullRequest(name string, record forge.PullRequestRecord) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(name)
@@ -404,7 +405,7 @@ func (s *State) sessionIndexLocked(name string) (int, bool) {
 	return 0, false
 }
 
-func (s *State) writePullRequestLocked(idx int, record PullRequestRecord) error {
+func (s *State) writePullRequestLocked(idx int, record forge.PullRequestRecord) error {
 	previous := s.Sessions[idx].PullRequestRecord()
 	record.Review = previous.Review
 	if previous == record {

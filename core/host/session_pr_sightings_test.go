@@ -5,11 +5,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -17,8 +20,8 @@ const watchedTitle = "Vu par le veilleur"
 
 func watchedPullRequest(t *testing.T, number int) contracts.PullRequest {
 	t.Helper()
-	pull := prNumbered(t)
-	ref, err := contracts.NewPullRequestRef(prRepoRef(t), number)
+	pull := forgefake.OpenPull(t)
+	ref, err := contracts.NewPullRequestRef(forgefake.Repo(t), number)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,22 +49,22 @@ func TestStatusAnswersFromTheWatchersValueOnlyWithinThirtySeconds(t *testing.T) 
 		wantReads int32
 		wantTitle string
 	}{
-		{name: "29 s old, same pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber), wantReads: 0, wantTitle: watchedTitle},
-		{name: "30 s old, same pull request", age: 30 * time.Second, seen: watchedPullRequest(t, prTestNumber), wantReads: 0, wantTitle: watchedTitle},
-		{name: "31 s old, same pull request", age: 31 * time.Second, seen: watchedPullRequest(t, prTestNumber), wantReads: 1, wantTitle: "Titre"},
-		{name: "29 s old, another pull request", age: 29 * time.Second, seen: watchedPullRequest(t, prTestNumber+1), wantReads: 1, wantTitle: "Titre"},
+		{name: "29 s old, same pull request", age: 29 * time.Second, seen: watchedPullRequest(t, forgefake.Number), wantReads: 0, wantTitle: watchedTitle},
+		{name: "30 s old, same pull request", age: 30 * time.Second, seen: watchedPullRequest(t, forgefake.Number), wantReads: 0, wantTitle: watchedTitle},
+		{name: "31 s old, same pull request", age: 31 * time.Second, seen: watchedPullRequest(t, forgefake.Number), wantReads: 1, wantTitle: "Titre"},
+		{name: "29 s old, another pull request", age: 29 * time.Second, seen: watchedPullRequest(t, forgefake.Number+1), wantReads: 1, wantTitle: "Titre"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			dir := prFixtureRepo(t)
 			st := prState(t, dir, "")
-			if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+			if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 				t.Fatal(err)
 			}
 			clock := &prWatchTestClock{now: time.Unix(0, 0)}
 			sightings := newPRSightings(clock)
 			sightings.remember("alpha", c.seen, clock.Now().Add(-c.age))
-			client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
+			client := &countingPRForge{Fake: forgefake.Fake{Pull: forgefake.OpenPull(t)}}
 			reg := prRegistryWithSightings(t, st, prForgeOpener(client), sightings)
 
 			out, err := runPR(t, reg, verbPRStatus, "--name", "alpha")
@@ -93,13 +96,13 @@ func TestCatchUpKeepsTheAgeOfTheReadItReplays(t *testing.T) {
 			dir := prFixtureRepo(t)
 			st := prState(t, dir, "")
 			openPRSession(t, st, "beta", dir)
-			client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
+			client := &countingPRForge{Fake: forgefake.Fake{Pull: forgefake.OpenPull(t)}}
 			clock := &prWatchTestClock{now: time.Unix(0, 0)}
 			sightings := newPRSightings(clock)
 			lang := fixedLanguage(i18n.English)
 			w := newSessionPRWatcher(clitext.NewMessages(), lang, st, coveringGate(t, prFixtureRepository), prForgeOpener(client), &sessionNotices{}, newReviewLoop(clitext.NewMessages(), lang, st, nil), func(string, string) bool { return false }, nil, sightings)
-			pull := prNumbered(t)
-			group := &prGroup{key: prGroupKey{repo: prRepoRef(t).String(), number: prTestNumber}, forge: client, last: pull, lastSeen: clock.Now().Add(-c.age), hasLast: true, members: map[string]bool{"beta": true}}
+			pull := forgefake.OpenPull(t)
+			group := &prGroup{key: prGroupKey{repo: forgefake.Repo(t).String(), number: forgefake.Number}, forge: client, last: pull, lastSeen: clock.Now().Add(-c.age), hasLast: true, members: map[string]bool{"beta": true}}
 
 			w.catchUp(WithLocalOperator(t.Context()), group, "beta")
 
@@ -114,7 +117,7 @@ func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := prState(t, dir, "")
 	openPRSession(t, st, "beta", dir)
-	client := &countingPRForge{fakePRForge: fakePRForge{pullRequest: prNumbered(t)}}
+	client := &countingPRForge{Fake: forgefake.Fake{Pull: forgefake.OpenPull(t)}}
 	clock := &prWatchTestClock{now: time.Unix(0, 0)}
 	sightings := newPRSightings(clock)
 	lang := fixedLanguage(i18n.English)
@@ -126,7 +129,7 @@ func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 
 	w.scan(ctx)
 	waitForPRWatch(t, "the watcher's value to be remembered", func() bool {
-		_, ok := sightings.fresh("beta", prNumbered(t).Ref)
+		_, ok := sightings.fresh("beta", forgefake.OpenPull(t).Ref)
 		return ok
 	})
 
@@ -149,7 +152,7 @@ func TestWatcherSavesAValueThatStatusServesWithoutAForgeRead(t *testing.T) {
 func TestSightingsOfVanishedSessionsAreDropped(t *testing.T) {
 	clock := &prWatchTestClock{now: time.Unix(0, 0)}
 	sightings := newPRSightings(clock)
-	pull := prNumbered(t)
+	pull := forgefake.OpenPull(t)
 	sightings.remember("kept", pull, clock.Now())
 	clock.Advance(29 * time.Second)
 	sightings.remember("other", pull, clock.Now())
@@ -169,7 +172,7 @@ func TestSightingsOfVanishedSessionsAreDropped(t *testing.T) {
 func TestSightingExactlyAtTheWindowEdgeSurvivesAPurge(t *testing.T) {
 	clock := &prWatchTestClock{now: time.Unix(0, 0)}
 	sightings := newPRSightings(clock)
-	pull := prNumbered(t)
+	pull := forgefake.OpenPull(t)
 	sightings.remember("edge", pull, clock.Now())
 	clock.Advance(sessionPRObservationAge)
 	sightings.remember("other", pull, clock.Now())

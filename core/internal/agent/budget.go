@@ -32,7 +32,7 @@ func (k BudgetKind) String() string {
 	case BudgetMemory:
 		return "memory"
 	default:
-		return "unknown"
+		return unknownName
 	}
 }
 

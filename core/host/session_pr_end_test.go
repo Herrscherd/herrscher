@@ -8,12 +8,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -43,7 +46,7 @@ func endState(t *testing.T, path, dir string) *state.State {
 
 func endPRs(t *testing.T, st *state.State, notices *sessionNotices) sessionPRs {
 	t.Helper()
-	return newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), prForgeOpener(&fakePRForge{}), sessionPRForgeLimit, notices, nil)
+	return newSessionPRs(clitext.NewMessages(), fixedLanguage(i18n.English), st, coveringGate(t, prFixtureRepository), prForgeOpener(&forgefake.Fake{}), sessionPRForgeLimit, notices, nil)
 }
 
 func endText(t *testing.T, key clitext.Key, params clitext.Params) string {
@@ -81,10 +84,10 @@ func localHasBranch(t *testing.T, dir string) bool {
 func TestPRAnnouncesAMergedPullRequestOnceAcrossARestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := endState(t, path, t.TempDir())
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged}
 
 	var first noticeRecorder
 	firstNotices := &sessionNotices{}
@@ -101,7 +104,7 @@ func TestPRAnnouncesAMergedPullRequestOnceAcrossARestart(t *testing.T) {
 	if first.sessions[0] != "alpha" || first.events[0].T != eventwire.EventNotice {
 		t.Fatalf("announcement = %q %+v, want a notice for alpha", first.sessions[0], first.events[0])
 	}
-	want := endText(t, clitext.SessionPREndedMerged, clitext.Params{clitext.ParamName: "alpha", clitext.ParamNumber: prTestNumber})
+	want := endText(t, clitext.SessionPREndedMerged, clitext.Params{clitext.ParamName: "alpha", clitext.ParamNumber: forgefake.Number})
 	if eventText(first.events[0]) != want {
 		t.Fatalf("announcement text = %q, want %q", eventText(first.events[0]), want)
 	}
@@ -123,16 +126,16 @@ func TestPRAnnouncesAMergedPullRequestOnceAcrossARestart(t *testing.T) {
 
 func TestPRAnnouncesAClosedPullRequestWithItsOwnText(t *testing.T) {
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), t.TempDir())
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	var rec noticeRecorder
 	notices := &sessionNotices{}
 	notices.bind(rec.publish)
-	if err := endPRs(t, st, notices).recordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestClosed}); err != nil {
+	if err := endPRs(t, st, notices).recordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestClosed}); err != nil {
 		t.Fatal(err)
 	}
-	want := endText(t, clitext.SessionPREndedClosed, clitext.Params{clitext.ParamName: "alpha", clitext.ParamNumber: prTestNumber})
+	want := endText(t, clitext.SessionPREndedClosed, clitext.Params{clitext.ParamName: "alpha", clitext.ParamNumber: forgefake.Number})
 	if len(rec.events) != 1 || eventText(rec.events[0]) != want {
 		t.Fatalf("announcements = %+v, want the closed text once", rec.events)
 	}
@@ -140,13 +143,13 @@ func TestPRAnnouncesAClosedPullRequestWithItsOwnText(t *testing.T) {
 
 func TestPRDoesNotAnnounceAnOpenPullRequest(t *testing.T) {
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), t.TempDir())
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	var rec noticeRecorder
 	notices := &sessionNotices{}
 	notices.bind(rec.publish)
-	if err := endPRs(t, st, notices).recordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen, Draft: true}); err != nil {
+	if err := endPRs(t, st, notices).recordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen, Draft: true}); err != nil {
 		t.Fatal(err)
 	}
 	if len(rec.events) != 0 {
@@ -178,7 +181,7 @@ func TestSessionEndRefusesASessionWithoutPullRequest(t *testing.T) {
 func TestSessionEndRefusesAnOpenPullRequest(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
 	endRefusal(t, st, errSessionEndOpen)
@@ -187,7 +190,7 @@ func TestSessionEndRefusesAnOpenPullRequest(t *testing.T) {
 func TestSessionEndRefusesUncommittedChanges(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	writeFrame(t, dir, "dirty\n")
@@ -197,7 +200,7 @@ func TestSessionEndRefusesUncommittedChanges(t *testing.T) {
 func TestSessionEndRefusesCommitsNotPushed(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	commitFrame(t, dir, "v3\n")
@@ -207,7 +210,7 @@ func TestSessionEndRefusesCommitsNotPushed(t *testing.T) {
 func TestSessionEndClosesAndDeletesTheMergedBranches(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	gitIn(t.Context(), t, dir, "checkout", "-q", "master")
@@ -245,7 +248,7 @@ func TestSessionEndClosesAndDeletesTheMergedBranches(t *testing.T) {
 func TestSessionEndKeepsTheRemoteBranchOfAClosedPullRequest(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestClosed}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestClosed}); err != nil {
 		t.Fatal(err)
 	}
 	closer := func(ctx context.Context, _ string) error {
@@ -274,10 +277,10 @@ func TestSessionEndKeepsTheRemoteBranchOfAClosedPullRequest(t *testing.T) {
 func TestPRDoesNotClaimAnEndWithoutAPublisher(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := endState(t, path, t.TempDir())
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestOpen}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestOpen}); err != nil {
 		t.Fatal(err)
 	}
-	merged := state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}
+	merged := forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged}
 	if err := endPRs(t, st, &sessionNotices{}).recordPullRequest("alpha", merged); err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +308,7 @@ func mergedFeatureFixture(t *testing.T) (string, *state.State, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged, HeadSHA: head}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged, HeadSHA: head}); err != nil {
 		t.Fatal(err)
 	}
 	gitIn(t.Context(), t, dir, "checkout", "-q", "master")
@@ -327,7 +330,7 @@ func masterCloser(t *testing.T, dir string) func(context.Context, string) error 
 
 func pushPullRequestHead(t *testing.T, dir, head string) {
 	t.Helper()
-	gitIn(t.Context(), t, dir, "push", "-q", originRemote, head+":"+pullRequestHeadRef(prTestNumber))
+	gitIn(t.Context(), t, dir, "push", "-q", originRemote, head+":"+pullRequestHeadRef(forgefake.Number))
 }
 
 func endOutput(t *testing.T, res contracts.Result) string {
@@ -353,7 +356,7 @@ func interceptGit(p sessionPRs, intercept gitIntercept) sessionPRs {
 }
 
 func isPullRequestHeadRead(args []string) bool {
-	return slices.Contains(args, "ls-remote") && slices.Contains(args, pullRequestHeadRef(prTestNumber))
+	return slices.Contains(args, "ls-remote") && slices.Contains(args, pullRequestHeadRef(forgefake.Number))
 }
 
 func TestSessionEndAcceptsASquashMergedPullRequest(t *testing.T) {
@@ -381,7 +384,7 @@ func TestSessionEndKeepsTheLocalBranchWhenTheForgeRefDiffers(t *testing.T) {
 		if !isPullRequestHeadRead(args) {
 			return false, "", nil
 		}
-		return true, "0000000000000000000000000000000000000001\t" + pullRequestHeadRef(prTestNumber), nil
+		return true, "0000000000000000000000000000000000000001\t" + pullRequestHeadRef(forgefake.Number), nil
 	})
 	res, err := p.end(WithLocalOperator(t.Context()), "alpha", masterCloser(t, dir))
 	if err != nil {
@@ -470,7 +473,7 @@ func TestSessionEndKeepsTheBranchCheckedOutInAWorktree(t *testing.T) {
 	worktree := filepath.Join(t.TempDir(), "wt")
 	gitIn(t.Context(), t, dir, "worktree", "add", "-q", worktree, "feat")
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), worktree)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged, HeadSHA: head}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged, HeadSHA: head}); err != nil {
 		t.Fatal(err)
 	}
 	pushPullRequestHead(t, dir, head)

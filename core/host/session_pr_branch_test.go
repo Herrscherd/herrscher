@@ -7,18 +7,20 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
 func TestSessionEndReportsADetachedHeadAsDetached(t *testing.T) {
 	dir := prFixtureRepo(t)
 	gitIn(t.Context(), t, dir, "checkout", "-q", "--detach")
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	want := endText(t, clitext.SessionEndDetached, clitext.Params{clitext.ParamName: "alpha"})
@@ -30,14 +32,14 @@ func TestSessionEndReportsADetachedHeadAsDetached(t *testing.T) {
 func TestBranchResolutionReportsAnExpiredContextAsTheTimeout(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, end := expiredContext(t.Context())
 	t.Cleanup(end)
 	p := endPRs(t, st, nil)
 	want := endText(t, clitext.SessionPRTimedOut, nil)
-	if _, err := p.pushedBranch(ctx, i18n.English, dir, prRepoRef(t), nil); err == nil || err.Error() != want {
+	if _, err := p.pushedBranch(ctx, i18n.English, dir, forgefake.Repo(t), nil); err == nil || err.Error() != want {
 		t.Fatalf("pushedBranch under an expired context = %v, want %q", err, want)
 	}
 	if _, err := p.endTarget(ctx, "alpha"); err == nil || err.Error() != want {
@@ -48,13 +50,13 @@ func TestBranchResolutionReportsAnExpiredContextAsTheTimeout(t *testing.T) {
 func TestBranchResolutionReportsACanceledContextAsTheCancellation(t *testing.T) {
 	dir := prFixtureRepo(t)
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	p := endPRs(t, st, nil)
-	_, err := p.pushedBranch(ctx, i18n.English, dir, prRepoRef(t), nil)
+	_, err := p.pushedBranch(ctx, i18n.English, dir, forgefake.Repo(t), nil)
 	requireCancellationNotBranch(t, "pushedBranch", err)
 	_, err = p.endTarget(ctx, "alpha")
 	requireCancellationNotBranch(t, "endTarget", err)
@@ -64,7 +66,7 @@ func TestBranchResolutionReportsAnUnbornBranchAsUnpushed(t *testing.T) {
 	dir := prRemoteFixture(t)
 	p := endPRs(t, endState(t, filepath.Join(t.TempDir(), "state.json"), dir), nil)
 	want := endText(t, clitext.SessionPRUnpushed, clitext.Params{clitext.ParamBranch: "master"})
-	_, err := p.pushedBranch(t.Context(), i18n.English, dir, prRepoRef(t), nil)
+	_, err := p.pushedBranch(t.Context(), i18n.English, dir, forgefake.Repo(t), nil)
 	if !errors.Is(err, errPRBranchUnpushed) || err.Error() != want {
 		t.Fatalf("pushedBranch on an unborn branch = %v, want %q as the unpushed verdict", err, want)
 	}
@@ -77,11 +79,11 @@ func TestBranchResolutionReportsAHeadPointingAtAMissingCommitAsAGitFailure(t *te
 		t.Fatal(err)
 	}
 	st := endState(t, filepath.Join(t.TempDir(), "state.json"), dir)
-	if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: prTestNumber, State: contracts.PullRequestMerged}); err != nil {
+	if err := st.RecordPullRequest("alpha", forge.PullRequestRecord{Number: forgefake.Number, State: contracts.PullRequestMerged}); err != nil {
 		t.Fatal(err)
 	}
 	p := endPRs(t, st, nil)
-	_, err := p.pushedBranch(t.Context(), i18n.English, dir, prRepoRef(t), nil)
+	_, err := p.pushedBranch(t.Context(), i18n.English, dir, forgefake.Repo(t), nil)
 	if err == nil || errors.Is(err, errPRBranchUnpushed) || errors.Is(err, errSessionEndDetached) {
 		t.Fatalf("pushedBranch with HEAD on a missing commit = %v, want a git failure and no branch verdict", err)
 	}

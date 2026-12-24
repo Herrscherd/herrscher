@@ -12458,21 +12458,6 @@
     "other": "l'agent {{.Name}} a des jetons de bot sur une passerelle : retirez-les avant de le renommer ou de le supprimer."
   },
   {
-    "id": "cli.host.err.agent_invalid_name",
-    "description": "Reply of a host command, the agent name is not a usable slug, Name names the agent",
-    "other": "nom d'agent invalide : {{.Name}}"
-  },
-  {
-    "id": "cli.host.err.agent_exists",
-    "description": "Reply of a host command, an agent with that name already exists, Name names the agent",
-    "other": "l'agent {{.Name}} existe déjà"
-  },
-  {
-    "id": "cli.host.err.agent_not_found",
-    "description": "Reply of a host command, no agent with that name, Name names the agent",
-    "other": "aucun agent {{.Name}}"
-  },
-  {
     "id": "cli.host.err.agent_skills_budget_read",
     "description": "Reply of a host command, the skills budget of the agent cannot be read, Name names the agent",
     "other": "impossible de lire le budget des compétences de l'agent {{.Name}}"
@@ -15238,6 +15223,16 @@
     "other": "écrire une nouvelle version qui reprend une version plus ancienne d'une compétence de la bibliothèque"
   },
   {
+    "id": "cli.help.cmd.skill.import",
+    "description": "Help of the command skill import",
+    "other": "lister les compétences importables depuis les racines installées, ou en importer une dans la bibliothèque comme copie"
+  },
+  {
+    "id": "cli.help.cmd.skill.promote",
+    "description": "Help of the command skill promote",
+    "other": "copier une compétence apprise dans la mémoire vers la bibliothèque comme nouvelle compétence, la mémoire restant inchangée"
+  },
+  {
     "id": "cli.help.cmd.skill.share",
     "description": "Help of the command skill share",
     "other": "transférer une compétence de la bibliothèque à un autre propriétaire"
@@ -15266,6 +15261,111 @@
     "id": "cli.help.param.skill.expect",
     "description": "cli.help.param.skill.expect",
     "other": "la version remplacée : refusé si la skill a changé entre-temps"
+  },
+  {
+    "id": "cli.help.param.skill.as",
+    "description": "cli.help.param.skill.as",
+    "other": "le nom que la skill prend dans la bibliothèque (dernier segment de la clé par défaut)"
+  },
+  {
+    "id": "cli.host.skill_lib.imported",
+    "description": "cli.host.skill_lib.imported",
+    "other": "skill {{.Name}} importée en version {{.Version}} ; le dossier source n'a pas été modifié, déplacé ni supprimé"
+  },
+  {
+    "id": "cli.host.skill_lib.promoted",
+    "description": "cli.host.skill_lib.promoted",
+    "other": "skill {{.Name}} promue en version {{.Version}} depuis {{.Key}} ; la mémoire n'a pas été modifiée"
+  },
+  {
+    "id": "cli.host.skill_import.none",
+    "description": "cli.host.skill_import.none",
+    "other": "aucune skill trouvée dans les racines installées, les racines configurées ni le dossier de --from"
+  },
+  {
+    "id": "cli.host.skill_import.row",
+    "description": "cli.host.skill_import.row",
+    "other": "{{.Name}} · {{.Root}} · {{.State}}"
+  },
+  {
+    "id": "cli.host.skill_import.shipped",
+    "description": "cli.host.skill_import.shipped",
+    "other": "(livrée par un plugin)"
+  },
+  {
+    "id": "cli.host.skill_import.absent",
+    "description": "cli.host.skill_import.absent",
+    "other": "absente de la bibliothèque"
+  },
+  {
+    "id": "cli.host.skill_import.same",
+    "description": "cli.host.skill_import.same",
+    "other": "identique à la version courante"
+  },
+  {
+    "id": "cli.host.skill_import.older",
+    "description": "cli.host.skill_import.older",
+    "other": "identique à une ancienne version"
+  },
+  {
+    "id": "cli.host.skill_import.diverged",
+    "description": "cli.host.skill_import.diverged",
+    "other": "divergée"
+  },
+  {
+    "id": "cli.host.skill_import.taken",
+    "description": "cli.host.skill_import.taken",
+    "other": "nom déjà pris"
+  },
+  {
+    "id": "cli.host.skill_import.unreadable",
+    "description": "cli.host.skill_import.unreadable",
+    "other": "illisible : {{.Reason}}"
+  },
+  {
+    "id": "cli.host.fault.skill_import_not_found",
+    "description": "cli.host.fault.skill_import_not_found",
+    "other": "aucune skill nommée {{.Name}} dans les racines parcourues ; --from indique un autre dossier à parcourir"
+  },
+  {
+    "id": "cli.host.fault.skill_import_ambiguous",
+    "description": "cli.host.fault.skill_import_ambiguous",
+    "other": "plusieurs dossiers s'appellent {{.Name}} ; --from choisit le dossier où importer"
+  },
+  {
+    "id": "cli.host.fault.skill_key_missing",
+    "description": "cli.host.fault.skill_key_missing",
+    "other": "indique la clé mémoire de la skill à promouvoir"
+  },
+  {
+    "id": "cli.host.fault.skill_key_unknown",
+    "description": "cli.host.fault.skill_key_unknown",
+    "other": "aucune mémoire à la clé {{.Key}}"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_not_skill",
+    "description": "cli.host.fault.skill_promote_not_skill",
+    "other": "la mémoire à {{.Key}} n'est pas une skill"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_archived",
+    "description": "cli.host.fault.skill_promote_archived",
+    "other": "la skill à {{.Key}} est archivée ou n'est pas active"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_empty",
+    "description": "cli.host.fault.skill_promote_empty",
+    "other": "la skill à {{.Key}} n'a pas de corps"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_name",
+    "description": "cli.host.fault.skill_promote_name",
+    "other": "{{.Name}} ne peut pas nommer un dossier de skill ; donne un autre nom avec --as"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_inactive",
+    "description": "cli.host.fault.skill_promote_inactive",
+    "other": "la skill à {{.Key}} ne peut pas être rendue en SKILL.md"
   },
   {
     "id": "cli.help.param.skill.to",

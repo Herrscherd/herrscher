@@ -16,6 +16,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -67,9 +68,9 @@ type sessionPRs struct {
 	opener       sessionOpener
 	refreshes    *refreshLocks
 	forgeLimit   time.Duration
-	reviews      *reviewLoop
+	reviews      *reviewloop.Loop
 	notices      *sessionNotices
-	git          gitRunner
+	git          checkout.Runner
 	sightings    *prSightings
 	coord        *coordinatorSlot
 	reviewStarts *sync.Mutex
@@ -123,7 +124,7 @@ type prCommentView struct {
 }
 
 func newSessionPRs(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, forgeLimit time.Duration, notices *sessionNotices, sightings *prSightings) sessionPRs {
-	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: prGit, sightings: sightings, reviewStarts: &sync.Mutex{}}
+	return sessionPRs{messages: messages, lang: lang, store: store, gate: gate, opener: opener, refreshes: newRefreshLocks(), forgeLimit: forgeLimit, notices: notices, git: checkout.Git, sightings: sightings, reviewStarts: &sync.Mutex{}}
 }
 
 func (p sessionPRs) reply(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -167,7 +168,7 @@ func (p sessionPRs) expectReply(ctx context.Context, target prTarget, threadID, 
 		return reviewloop.Pending{}, refusedReply(errReplyLoginUnknown)
 	}
 	entry := reviewloop.Pending{Thread: threadID, Digest: reviewloop.Digest(body), Login: connection.Login}
-	recorded, err := p.reviews.expect(target.name, target.ref.Number(), entry)
+	recorded, err := p.reviews.Expect(target.name, target.ref.Number(), entry)
 	if err != nil {
 		return reviewloop.Pending{}, refusedReply(err)
 	}
@@ -195,7 +196,7 @@ func (p sessionPRs) forgetReply(target prTarget, entry reviewloop.Pending) {
 	if p.reviews == nil {
 		return
 	}
-	if err := p.reviews.forget(target.name, target.ref.Number(), entry); err != nil {
+	if err := p.reviews.Forget(target.name, target.ref.Number(), entry); err != nil {
 		slog.Warn("session reply not removed from pending after the failed publication", "session", target.name, "err", err)
 	}
 }
@@ -204,7 +205,7 @@ func (p sessionPRs) observeAfterReply(ctx context.Context, target prTarget) {
 	if p.reviews == nil {
 		return
 	}
-	p.reviews.observe(ctx, target.name, target.forge, target.ref)
+	p.reviews.Observe(ctx, target.name, target.forge, target.ref)
 }
 
 func (p sessionPRs) pushedBranch(ctx context.Context, language i18n.Language, dir string, repo contracts.ForgeRepoRef, credentials contracts.ForgeCredentials) (string, error) {
@@ -276,7 +277,7 @@ func (p sessionPRs) openPR(ctx context.Context, input contracts.Input) (string, 
 		return "", p.failure(language, err)
 	}
 	number := opened.Ref.Number()
-	record := state.NewPullRequestRecord(number, opened)
+	record := forge.NewPullRequestRecord(number, opened)
 	if err := p.store.RecordPullRequest(name, record); err != nil {
 		return "", p.messages.CausedFailure(language, lineError{err}, clitext.SessionPROpenedUnrecorded, clitext.Params{
 			clitext.ParamName:   escapeLine(name),

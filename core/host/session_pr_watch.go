@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	cryptorand "crypto/rand"
 	"log/slog"
 	"math/rand/v2"
 	"sync"
@@ -11,8 +10,11 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/ciloop"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
+	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -29,7 +31,7 @@ const (
 type prWatcher struct {
 	prs        sessionPRs
 	store      *state.State
-	reviews    *reviewLoop
+	reviews    *reviewloop.Loop
 	clock      prwatch.Clock
 	limit      *prwatch.Limit
 	policy     prwatch.Policy
@@ -40,7 +42,7 @@ type prWatcher struct {
 	groups     map[prGroupKey]*prGroup
 	refusals   map[string]*prRefusal
 	issueReads map[issueTaskKey]time.Time
-	ci         *ciLoop
+	ci         *ciloop.Loop
 }
 
 type prGroupKey struct {
@@ -76,12 +78,12 @@ type prRefusal struct {
 	retry  obs.Backoff
 }
 
-func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, notices *sessionNotices, reviews *reviewLoop, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool, sightings *prSightings) *prWatcher {
+func newSessionPRWatcher(messages *clitext.Messages, lang languageSource, store *state.State, gate repositoryGate, opener sessionOpener, notices *sessionNotices, reviews *reviewloop.Loop, seed func(session, task string) bool, notify func(session string, notice contracts.Notice) bool, sightings *prSightings) *prWatcher {
 	prs := newSessionPRs(messages, lang, store, gate, opener, sessionPRForgeLimit, notices, sightings)
 	prs.reviews = reviews
 	return &prWatcher{
 		prs:        prs,
-		ci:         &ciLoop{messages: messages, lang: lang, store: store, seed: seed, notify: notify, notices: notices, entropy: cryptorand.Reader, forgeLimit: sessionPRForgeLimit},
+		ci:         newCILoop(messages, lang, store, notices, seed, notify),
 		store:      store,
 		reviews:    reviews,
 		clock:      sightings.clock,
@@ -284,8 +286,8 @@ func (w *prWatcher) join(ctx context.Context, key prGroupKey, name string, targe
 	return group, nil
 }
 
-func feedOf(forge contracts.Forge) contracts.PullRequestFeed {
-	feed, ok := forge.(contracts.PullRequestFeed)
+func feedOf(remote contracts.Forge) contracts.PullRequestFeed {
+	feed, ok := remote.(contracts.PullRequestFeed)
 	if !ok {
 		return nil
 	}
@@ -406,7 +408,7 @@ func (w *prWatcher) observeLatest(ctx context.Context, group *prGroup) {
 		group.ciDirty = false
 		group.ciMu.Unlock()
 		for _, name := range w.members(group) {
-			w.ci.observe(ctx, name, group.forge, pull)
+			w.ci.Observe(ctx, name, group.forge, pull)
 		}
 		group.ciMu.Lock()
 		if !group.ciDirty {
@@ -423,7 +425,7 @@ func (w *prWatcher) observeReviews(ctx context.Context, group *prGroup, names []
 		w.watches.Add(1)
 		go func() {
 			defer w.watches.Done()
-			w.reviews.observe(ctx, name, group.forge, ref)
+			w.reviews.Observe(ctx, name, group.forge, ref)
 		}()
 	}
 }
@@ -444,7 +446,7 @@ func (w *prWatcher) saveMember(ctx context.Context, name string, number int, pul
 		return err
 	}
 	defer release()
-	record := state.NewPullRequestRecord(number, pull)
+	record := forge.NewPullRequestRecord(number, pull)
 	if err := w.prs.recordPullRequest(name, record); err != nil {
 		slog.Warn("session pull request state not saved", "session", name, "err", err)
 		return err

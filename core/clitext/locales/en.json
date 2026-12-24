@@ -12458,21 +12458,6 @@
     "other": "agent {{.Name}} has bot tokens on a gateway: remove them before renaming or deleting it."
   },
   {
-    "id": "cli.host.err.agent_invalid_name",
-    "description": "Reply of a host command, the agent name is not a usable slug, Name names the agent",
-    "other": "invalid agent name {{.Name}}"
-  },
-  {
-    "id": "cli.host.err.agent_exists",
-    "description": "Reply of a host command, an agent with that name already exists, Name names the agent",
-    "other": "agent {{.Name}} already exists"
-  },
-  {
-    "id": "cli.host.err.agent_not_found",
-    "description": "Reply of a host command, no agent with that name, Name names the agent",
-    "other": "no agent {{.Name}}"
-  },
-  {
     "id": "cli.host.err.agent_skills_budget_read",
     "description": "Reply of a host command, the skills budget of the agent cannot be read, Name names the agent",
     "other": "cannot read the skills budget of agent {{.Name}}"
@@ -15238,6 +15223,16 @@
     "other": "write a new version that copies an older version of a skill of the library"
   },
   {
+    "id": "cli.help.cmd.skill.import",
+    "description": "Help of the command skill import",
+    "other": "list the skills that can be imported from the installed roots, or import one of them into the library as a copy"
+  },
+  {
+    "id": "cli.help.cmd.skill.promote",
+    "description": "Help of the command skill promote",
+    "other": "copy a skill learned in the memory into the library as a new skill, the memory staying unchanged"
+  },
+  {
     "id": "cli.help.cmd.skill.share",
     "description": "Help of the command skill share",
     "other": "move a skill of the library to another owner"
@@ -15266,6 +15261,111 @@
     "id": "cli.help.param.skill.expect",
     "description": "cli.help.param.skill.expect",
     "other": "the version the edit replaces: refused when the skill has moved on"
+  },
+  {
+    "id": "cli.help.param.skill.as",
+    "description": "cli.help.param.skill.as",
+    "other": "the name the skill takes in the library (the last part of the key by default)"
+  },
+  {
+    "id": "cli.host.skill_lib.imported",
+    "description": "cli.host.skill_lib.imported",
+    "other": "skill {{.Name}} imported as version {{.Version}}; the source folder was not modified, moved or deleted"
+  },
+  {
+    "id": "cli.host.skill_lib.promoted",
+    "description": "cli.host.skill_lib.promoted",
+    "other": "skill {{.Name}} promoted as version {{.Version}} from {{.Key}}; the memory was not modified"
+  },
+  {
+    "id": "cli.host.skill_import.none",
+    "description": "cli.host.skill_import.none",
+    "other": "no skill found in the installed roots, the configured roots or the --from folder"
+  },
+  {
+    "id": "cli.host.skill_import.row",
+    "description": "cli.host.skill_import.row",
+    "other": "{{.Name}} · {{.Root}} · {{.State}}"
+  },
+  {
+    "id": "cli.host.skill_import.shipped",
+    "description": "cli.host.skill_import.shipped",
+    "other": "(delivered by a plugin)"
+  },
+  {
+    "id": "cli.host.skill_import.absent",
+    "description": "cli.host.skill_import.absent",
+    "other": "absent from the library"
+  },
+  {
+    "id": "cli.host.skill_import.same",
+    "description": "cli.host.skill_import.same",
+    "other": "identical to the current version"
+  },
+  {
+    "id": "cli.host.skill_import.older",
+    "description": "cli.host.skill_import.older",
+    "other": "identical to an older version"
+  },
+  {
+    "id": "cli.host.skill_import.diverged",
+    "description": "cli.host.skill_import.diverged",
+    "other": "diverged from the library"
+  },
+  {
+    "id": "cli.host.skill_import.taken",
+    "description": "cli.host.skill_import.taken",
+    "other": "name already taken"
+  },
+  {
+    "id": "cli.host.skill_import.unreadable",
+    "description": "cli.host.skill_import.unreadable",
+    "other": "unreadable: {{.Reason}}"
+  },
+  {
+    "id": "cli.host.fault.skill_import_not_found",
+    "description": "cli.host.fault.skill_import_not_found",
+    "other": "no skill called {{.Name}} in the roots searched; --from names another folder to search"
+  },
+  {
+    "id": "cli.host.fault.skill_import_ambiguous",
+    "description": "cli.host.fault.skill_import_ambiguous",
+    "other": "several folders are called {{.Name}}; --from chooses the folder to import from"
+  },
+  {
+    "id": "cli.host.fault.skill_key_missing",
+    "description": "cli.host.fault.skill_key_missing",
+    "other": "name the memory key of the skill to promote"
+  },
+  {
+    "id": "cli.host.fault.skill_key_unknown",
+    "description": "cli.host.fault.skill_key_unknown",
+    "other": "no memory at key {{.Key}}"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_not_skill",
+    "description": "cli.host.fault.skill_promote_not_skill",
+    "other": "the memory at {{.Key}} is not a skill"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_archived",
+    "description": "cli.host.fault.skill_promote_archived",
+    "other": "the skill at {{.Key}} is archived or not active"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_empty",
+    "description": "cli.host.fault.skill_promote_empty",
+    "other": "the skill at {{.Key}} has no body"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_name",
+    "description": "cli.host.fault.skill_promote_name",
+    "other": "{{.Name}} cannot name a skill folder; give another name with --as"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_inactive",
+    "description": "cli.host.fault.skill_promote_inactive",
+    "other": "the skill at {{.Key}} cannot be rendered as SKILL.md"
   },
   {
     "id": "cli.help.param.skill.to",

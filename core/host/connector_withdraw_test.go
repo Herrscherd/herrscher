@@ -13,7 +13,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 )
@@ -66,7 +65,7 @@ func (g *refuseWithdrawalsUntilAllowed) refusedAtLeastOnce() bool {
 	return g.refusals > 0
 }
 
-func startNotifyLoop(t *testing.T, notices *noticeSlot, ledger *operatorPostLedger, notify func() []contracts.OperatorNotice) *connectorVerbs {
+func startNotifyLoop(t *testing.T, notices *noticeSlot, ledger *operatorPostLedger, notify func() []contracts.OperatorNotice) *connectorFamily {
 	t.Helper()
 	fake := connectorstest.New(t, noticeRunFamily)
 	fake.SetNotify(5*time.Millisecond, func(context.Context, contracts.ConnectorConfig, contracts.ConnectorSecrets) ([]contracts.OperatorNotice, error) {
@@ -76,16 +75,9 @@ func startNotifyLoop(t *testing.T, notices *noticeSlot, ledger *operatorPostLedg
 	if err := catalog.Add(t.Context(), connectors.Instance{Name: "bravo", Kind: connectorstest.KindKeyed}, map[string]string{"secret": "topsecret"}, "secret"); err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	verbs := &connectorVerbs{
-		reminders: connectors.NewReminders(),
-		family:    noticeRunFamily,
-		service:   connectors.NewService(catalog, fake.Connector()),
-		hosts:     clitext.NewMessages(),
-		lang:      func() i18n.Language { return i18n.English },
-		notices:   notices,
-		ledger:    ledger,
-	}
-	host := &connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: verbs}}
+	verbs := remindingFamily(ledger, notices)
+	verbs.service = connectors.NewService(catalog, fake.Connector())
+	host := hostOfFamily(noticeRunFamily, verbs)
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan struct{})
 	go func() {
@@ -132,7 +124,7 @@ func TestAReminderWhoseGatewayIsAbsentAtRestartIsWithdrawnOnceItReturns(t *testi
 	}
 	var gateways []Deps
 	after := noticeVerbs(newOperatorPostLedger(dir))
-	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), func() []Deps { return gateways }, nil, nil)
+	hostOfFamily(noticeRunFamily, after).withdrawLeft(t.Context(), func() []Deps { return gateways }, nil, nil)
 	if !after.reminders.Pending(key) {
 		t.Fatal("restart without the gateway: the refused withdrawal is not kept as pending")
 	}
@@ -336,7 +328,7 @@ func TestAReminderLeftAtRestartWhoseMessageIsAlreadyGoneIsForgottenAndRepostedOn
 	}
 	gone := &absentAfterRefusals{}
 	after := noticeVerbs(newOperatorPostLedger(dir))
-	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: after}}).withdrawLeft(t.Context(), func() []Deps { return []Deps{{Gateway: gone}} }, nil, nil)
+	hostOfFamily(noticeRunFamily, after).withdrawLeft(t.Context(), func() []Deps { return []Deps{{Gateway: gone}} }, nil, nil)
 	if after.reminders.Pending(key) {
 		t.Fatal("restart: the message is already gone but its withdrawal is kept as pending")
 	}
@@ -352,9 +344,10 @@ func TestAReminderLeftAtRestartWhoseMessageIsAlreadyGoneIsForgottenAndRepostedOn
 	}
 }
 
-func retryPeriod(verbs *connectorVerbs, notices *noticeSlot) {
+func retryPeriod(verbs *connectorFamily, notices *noticeSlot) {
+	verbs.operator.notices = notices
 	for _, instance := range verbs.reminders.Retry(context.Background()) {
-		verbs.warnStuck(notices, []string{"alpha"}, instance)
+		verbs.operator.reminderStuck([]string{"alpha"}, instance)
 	}
 }
 

@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
@@ -338,7 +339,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	sessions.onRegister = deps.notices.deliverHeld
 	runningHub.connectors = deps.connectors
 	resolveGateways := options.gatewayResolver(gws)
-	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, operatorWithdrawWait)
+	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, connectors.WithdrawWait)
 	deps.connectors.withdrawLeft(withdrawCtx, resolveGateways, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())

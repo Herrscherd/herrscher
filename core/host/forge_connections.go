@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const issueTriggerSession = "issue-trigger"
@@ -18,19 +19,11 @@ func (h *connectorHost) forgeService() (connectors.Service, bool) {
 	if h == nil {
 		return connectors.Service{}, false
 	}
-	verbs, ok := h.families[forgeport.Family()]
-	if !ok || verbs == nil {
+	family, ok := h.families[forgeport.Family()]
+	if !ok || family == nil {
 		return connectors.Service{}, false
 	}
-	return verbs.service, true
-}
-
-func (h *connectorHost) forgeVerbs() (*connectorVerbs, bool) {
-	verbs, ok := h.families[forgeport.Family()]
-	if !ok || verbs == nil {
-		return nil, false
-	}
-	return verbs, true
+	return family.service, true
 }
 
 func (h *connectorHost) forgeConnections(ctx context.Context) ([]connectors.ForgeConnection, error) {
@@ -58,15 +51,16 @@ func issueTriggerOpener(forges *connectorHost) issuetrigger.Opener {
 
 type forgeCloner struct {
 	forges *connectorHost
+	store  *state.State
 	clone  func(context.Context, contracts.ForgeCredentials, string, string) (string, error)
 }
 
 func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string, error) {
-	verbs, ok := c.forges.forgeVerbs()
+	service, ok := c.forges.forgeService()
 	if !ok {
 		return "", contracts.ErrForgeNotConnected
 	}
-	forgeHost, err := verbs.service.DefaultHost()
+	forgeHost, err := service.DefaultHost()
 	if err != nil {
 		return "", err
 	}
@@ -74,11 +68,11 @@ func (c forgeCloner) Clone(ctx context.Context, spec, workspace string) (string,
 	if err != nil {
 		return "", err
 	}
-	caller, err := connectorCallerOf(verbs.store, authz.PrincipalFrom(ctx))
+	caller, err := connectorCallerOf(c.store, authz.PrincipalFrom(ctx))
 	if err != nil {
 		return "", err
 	}
-	creds, err := verbs.service.ForgeCredentials(ctx, caller, repo, contracts.EffectRead)
+	creds, err := service.ForgeCredentials(ctx, caller, repo, contracts.EffectRead)
 	if err != nil {
 		return "", err
 	}

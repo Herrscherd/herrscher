@@ -15,7 +15,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
 func abandonedWaitKey() string {
@@ -411,16 +410,16 @@ func TestTheFifthRefusalOfATurnMessageWarnsTheOperatorOnceAtTheRestart(t *testin
 	undrawn := undrawnLedgerNotice(notices, func() []string { return []string{"alpha"} })
 	gateways := func() []Deps { return []Deps{{Gateway: operator}} }
 	for range maxLeftAttempts - 1 {
-		(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: {family: noticeRunFamily, reminders: connectors.NewReminders(), ledger: newOperatorPostLedger(dir)}}}).withdrawLeft(context.Background(), gateways, nil, undrawn)
+		hostOfFamily(noticeRunFamily, remindingFamily(newOperatorPostLedger(dir), nil)).withdrawLeft(context.Background(), gateways, nil, undrawn)
 	}
 	if warnings != 0 {
 		t.Fatalf("warnings before the fifth refusal = %d, want none", warnings)
 	}
-	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: {family: noticeRunFamily, reminders: connectors.NewReminders(), ledger: newOperatorPostLedger(dir)}}}).withdrawLeft(context.Background(), gateways, nil, undrawn)
+	hostOfFamily(noticeRunFamily, remindingFamily(newOperatorPostLedger(dir), nil)).withdrawLeft(context.Background(), gateways, nil, undrawn)
 	if warnings != 1 {
 		t.Fatalf("warnings at the fifth refusal = %d, want exactly one", warnings)
 	}
-	(&connectorHost{families: map[string]*connectorVerbs{noticeRunFamily: {family: noticeRunFamily, reminders: connectors.NewReminders(), ledger: newOperatorPostLedger(dir)}}}).withdrawLeft(context.Background(), gateways, nil, undrawn)
+	hostOfFamily(noticeRunFamily, remindingFamily(newOperatorPostLedger(dir), nil)).withdrawLeft(context.Background(), gateways, nil, undrawn)
 	if warnings != 1 {
 		t.Fatalf("warnings after the record was dropped = %d, want still one", warnings)
 	}

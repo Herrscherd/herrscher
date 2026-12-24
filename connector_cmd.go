@@ -16,6 +16,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -115,7 +116,7 @@ func connectorUsage(messages *clitext.Messages, lang i18n.Language, connector *c
 		for _, setting := range kind.Settings {
 			switch {
 			case setting.Secret:
-				words = append(words, "["+"--"+host.ConnectorSecretEnvParam(setting.Key)+" VAR]")
+				words = append(words, "["+"--"+connectorcmd.SecretEnvParam(setting.Key)+" VAR]")
 			case setting.Required:
 				words = append(words, "--"+setting.Key, "<"+setting.Key+">")
 			default:
@@ -129,29 +130,29 @@ func connectorUsage(messages *clitext.Messages, lang i18n.Language, connector *c
 }
 
 func connectorAddFromArgs(messages *clitext.Messages, lang i18n.Language, connector *contracts.Connector, args []string) (connectorAdd, error) {
-	input, err := host.ParseConnectorAdd(messages, connector, args)
+	input, err := connectorcmd.ParseTerminalAdd(messages, connector, args)
 	if err != nil || len(input.Rest) != 1 {
 		return connectorAdd{}, connectorUsage(messages, lang, connector)
 	}
-	request := connectorAdd{settings: make(map[string]string), envs: make(map[string]string), makeDefault: input.Bool(host.ConnectorAddParamDefault)}
+	request := connectorAdd{settings: make(map[string]string), envs: make(map[string]string), makeDefault: input.Bool(connectorcmd.ParamDefault)}
 	if request.name, err = contracts.ParseConnectorName(input.Rest[0]); err != nil {
 		return connectorAdd{}, err
 	}
-	rawKind := input.Get(host.ConnectorAddParamKind)
+	rawKind := input.Get(connectorcmd.ParamKind)
 	kinds := connector.Kinds()
 	index := slices.IndexFunc(kinds, func(declared contracts.ConnectorKind) bool { return declared.Name == rawKind })
 	if index < 0 {
 		return connectorAdd{}, connectorUsage(messages, lang, connector)
 	}
 	request.kind = kinds[index]
-	agents, given := input.Lookup(host.ConnectorAddParamAgents)
+	agents, given := input.Lookup(connectorcmd.ParamAgents)
 	if !given {
 		agents = "none"
 	}
 	if request.access, err = connectors.ParseAccess(agents); err != nil {
 		return connectorAdd{}, err
 	}
-	if request.folders, err = connectors.ParseFolders(input.Get(host.ConnectorAddParamFolders)); err != nil {
+	if request.folders, err = connectors.ParseFolders(input.Get(connectorcmd.ParamFolders)); err != nil {
 		return connectorAdd{}, err
 	}
 	if err := request.takeSettings(messages, lang, connector.Family(), input); err != nil {
@@ -163,7 +164,7 @@ func connectorAddFromArgs(messages *clitext.Messages, lang i18n.Language, connec
 func (r *connectorAdd) takeSettings(messages *clitext.Messages, lang i18n.Language, family string, input contracts.Input) error {
 	for _, setting := range r.kind.Settings {
 		if setting.Secret {
-			if named := input.Get(host.ConnectorSecretEnvParam(setting.Key)); named != "" {
+			if named := input.Get(connectorcmd.SecretEnvParam(setting.Key)); named != "" {
 				r.envs[setting.Key] = named
 			}
 			continue
@@ -235,13 +236,10 @@ func connectInstance(ctx context.Context, messages *clitext.Messages, lang i18n.
 	if request.kind.SignIn != contracts.SignInInteractive {
 		return commit(func() error { return service.Add(ctx, instance, secrets) })
 	}
-	translator := messages.For(lang)
 	run := contracts.SignInRun{
 		Secrets:  secrets,
 		Terminal: contracts.SignInTerminal{In: os.Stdin, Out: os.Stdout, Err: os.Stderr},
-		Text: func(key string, params map[string]any) string {
-			return translator.Text(clitext.ExternalKey(key), params)
-		},
+		Text:     messages.External(lang),
 	}
 	return host.ConnectorTerminalSignIn(ctx, service, instance, run, commit)
 }
@@ -298,7 +296,7 @@ func askSecret(messages *clitext.Messages, lang i18n.Language, setting contracts
 		return "", err
 	}
 	if setting.Required && (!typed || secret == "") {
-		return "", renderError(messages, lang, errConnectorSecret, clitext.ConnectorSecretMissing, clitext.Params{clitext.ParamName: "--" + host.ConnectorSecretEnvParam(setting.Key)})
+		return "", renderError(messages, lang, errConnectorSecret, clitext.ConnectorSecretMissing, clitext.Params{clitext.ParamName: "--" + connectorcmd.SecretEnvParam(setting.Key)})
 	}
 	return secret, nil
 }

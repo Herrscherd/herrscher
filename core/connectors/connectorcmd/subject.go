@@ -24,7 +24,7 @@ func (c *Commands) Subject(path []string, input contracts.Input) (string, bool) 
 		return cli.CommandLine(words), true
 	}
 	verb, ok := c.ownVerb(path)
-	if !ok || (verb != verbGrant && verb != verbRemove) {
+	if !ok || (verb != VerbGrant && verb != verbRemove) {
 		return "", false
 	}
 	instance, err := c.instanceOf(input)
@@ -58,7 +58,7 @@ func (c *Commands) instanceOf(input contracts.Input) (string, error) {
 
 // Guard refuses a session the command at path before anyone is asked to approve it.
 func (c *Commands) Guard(ctx context.Context, session string, path []string, input contracts.Input, args []string) error {
-	if verb, own := c.ownVerb(path); own && verb == verbAdd {
+	if verb, own := c.ownVerb(path); own && verb == VerbAdd {
 		return c.guardAdd(ctx, session, input, args)
 	}
 	spec, operation := c.operationOf(path)

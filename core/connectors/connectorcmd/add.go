@@ -41,14 +41,14 @@ func declareAddParams(leaf contracts.LeafNode, connector *contracts.Connector) c
 }
 
 func (c *Commands) addLeaf(tree *treeBuilder) contracts.LeafNode {
-	leaf := tree.ownLeaf(verbAdd, contracts.EffectWrite, gateAsk(), c.add)
+	leaf := tree.ownLeaf(VerbAdd, contracts.EffectWrite, gateAsk(), c.add)
 	return declareAddParams(leaf, c.connector()).
 		Bound(connectors.SignInWait + connectors.WithdrawWait).
 		Reconciled(false)
 }
 
 func terminalAddLeaf(connector *contracts.Connector) (contracts.LeafNode, error) {
-	name, err := contracts.ParseName(verbAdd)
+	name, err := contracts.ParseName(VerbAdd)
 	if err != nil {
 		return contracts.LeafNode{}, err
 	}
@@ -65,13 +65,13 @@ func ParseTerminalAdd(messages *clitext.Messages, connector *contracts.Connector
 	if err != nil {
 		return contracts.Input{}, err
 	}
-	_, input, err := cli.ParseNode(messages, node, append([]string{verbAdd}, cli.BareSwitches(args, ParamDefault)...))
+	_, input, err := cli.ParseNode(messages, node, append([]string{VerbAdd}, cli.BareSwitches(args, ParamDefault)...))
 	return input, err
 }
 
 // TerminalAdd returns the command that adds what request asks for from a terminal of the operator.
 func TerminalAdd(family string, request connectors.AddRequest) string {
-	words := []string{"herrscher", family, verbAdd, request.Name.String(), "--" + ParamKind, request.Kind.Name}
+	words := []string{"herrscher", family, VerbAdd, request.Name.String(), "--" + ParamKind, request.Kind.Name}
 	if len(request.Folders) > 0 {
 		words = append(words, "--"+ParamFolders, shellquote.Word(strings.Join(request.Folders, ",")))
 	}

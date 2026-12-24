@@ -16,9 +16,9 @@ import (
 const (
 	verbList      = "list"
 	verbLog       = "log"
-	verbGrant     = "grant"
+	VerbGrant     = "grant"
 	verbRemove    = "remove"
-	verbAdd       = "add"
+	VerbAdd       = "add"
 	verbUsage     = "usage"
 	verbPrune     = "prune"
 	verbPropose   = "propose"
@@ -97,7 +97,7 @@ func (c *Commands) build() (contracts.FamilyNode, error) {
 			ValueParam(paramAgent, clitext.CmdParamConnectorAgent, false).
 			ValueParam(paramSession, clitext.CmdParamConnectorSession, false).
 			ValueParam(paramLimit, clitext.CmdParamConnectorLimit, false),
-		tree.ownLeaf(verbGrant, contracts.EffectAdmin, gateClosed(), c.grant).
+		tree.ownLeaf(VerbGrant, contracts.EffectAdmin, gateClosed(), c.grant).
 			ValueParam(c.family, clitext.CmdParamConnectorInstance, false).
 			Param(paramAgent, clitext.CmdParamConnectorAgent, true).
 			Param(paramAccess, clitext.CmdParamConnectorAccess, true),
@@ -182,11 +182,4 @@ func (c *Commands) text(ctx context.Context, key clitext.Key, params clitext.Par
 
 func (c *Commands) textIn(lang i18n.Language, key clitext.Key, params clitext.Params) string {
 	return c.needs.Messages.For(lang).Text(key, params)
-}
-
-func (c *Commands) pluginText(lang i18n.Language) func(key string, params map[string]any) string {
-	translator := c.needs.Messages.For(lang)
-	return func(key string, params map[string]any) string {
-		return translator.Text(clitext.ExternalKey(key), params)
-	}
 }

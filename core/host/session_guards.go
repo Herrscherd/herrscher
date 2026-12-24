@@ -51,8 +51,8 @@ func (r *selfRestarts) admit(session string) error {
 }
 
 func (h *hub) guardSessionCall(ctx context.Context, session string, path []string, input contracts.Input, args []string) error {
-	if verbs, ok := h.connectors.of(path); ok {
-		return verbs.guard(ctx, session, path, input, args)
+	if guarded, err := h.connectors.guard(ctx, session, path, input, args); guarded {
+		return err
 	}
 	switch strings.Join(path, " ") {
 	case verbEnvSet, verbEnvUnset:

@@ -256,7 +256,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	hdl.SetForges(forgeCloner{forges: hosted})
+	hdl.SetForges(forgeCloner{forges: hosted, store: hostState})
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
 	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
 }
@@ -577,7 +577,7 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 }
 
 func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
-	hosted := newConnectorHost(sessions.messages, options.live.Get, hostState, partDir, notices, options.hostedConnectors(pluginFamilies(reg), sessions.messages))
+	hosted := newConnectorHost(sessions.messages, options.live.Get, hostState, notices, connectorServices(partDir, hostState, options.hostedConnectors(pluginFamilies(reg), sessions.messages)))
 	hosted.register(reg)
 	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
 	sessions.liveness = catalog.liveness(sessions.messages)

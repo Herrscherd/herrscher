@@ -142,13 +142,11 @@ func newOAuthAddRigOwnedBy(t *testing.T, provider *oauthProvider, person string)
 	t.Helper()
 	fake := connectorstest.New(t, "alpha")
 	fake.UseOAuth(provider.endpoint())
-	rig := newConnectorRigOwnedBy(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked}, person)
-	rig.fake = fake
 	tokens := newMemoryOAuthTokens()
-	for _, verbs := range rig.hub.connectors.families {
-		verbs.service = verbs.service.WithTokenStore(tokens).WithOAuthClient(provider.server.Client())
-		verbs.remover = verbs.service
-	}
+	rig := newConnectorRigServed(t, fake.Connector(), connectors.Instance{Name: "existing", Kind: connectorstest.KindLinked}, person, pluginWritesAllow, func(service connectors.Service) connectors.Service {
+		return service.WithTokenStore(tokens).WithOAuthClient(provider.server.Client())
+	})
+	rig.fake = fake
 	return rig, tokens
 }
 

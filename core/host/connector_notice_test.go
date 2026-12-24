@@ -6,9 +6,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/connectors"
 )
 
 func operatorReaching(sessions ...string) *noticeSlot {
@@ -49,7 +46,7 @@ func TestNoticeReachesTheOperatorThroughTheFirstReachableSession(t *testing.T) {
 
 func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
 	var posts []string
-	verbs := &connectorVerbs{reminders: connectors.NewReminders(), hosts: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
+	verbs := remindingFamily(nil, nil)
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	posted, err := verbs.reminders.Deliver(context.Background(), verbs.mailbox(operatorPosting(&posts, true, "alpha"), []string{"alpha"}, nil), "family-b", notice)
 	if err != nil || !posted {
@@ -61,7 +58,7 @@ func TestADeliveredNoticeIsPostedAndCountsAsDelivered(t *testing.T) {
 }
 
 func TestANoticeNotPostedIsNotDelivered(t *testing.T) {
-	verbs := &connectorVerbs{reminders: connectors.NewReminders(), hosts: clitext.NewMessages(), lang: func() i18n.Language { return i18n.English }}
+	verbs := remindingFamily(nil, nil)
 	notice := contracts.OperatorNotice{ID: "notice-1", Key: "fake.notice.due"}
 	posted, err := verbs.reminders.Deliver(context.Background(), verbs.mailbox(operatorPosting(nil, false, "alpha"), []string{"alpha"}, nil), "family-b", notice)
 	if err != nil || posted {

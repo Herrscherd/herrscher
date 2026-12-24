@@ -1,4 +1,4 @@
-package host
+package connectors
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 func TestAStalledOperatorWithdrawReturnsWithinItsBound(t *testing.T) {
 	release := make(chan struct{})
 	defer close(release)
-	links := &operatorLinks{wait: 100 * time.Millisecond}
-	links.withdraws = []func(context.Context) bool{func(context.Context) bool {
+	links := &postedLinks{wait: 100 * time.Millisecond}
+	links.withdrawals = []Withdrawal{func(context.Context) bool {
 		<-release
 		return true
 	}}

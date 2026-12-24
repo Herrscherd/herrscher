@@ -219,7 +219,7 @@ func TestInviteIsNeverAskedAndNeverReachesTheRemoteFromASession(t *testing.T) {
 }
 
 func TestProposalVerbsAreGatedByTheirKindOfAccess(t *testing.T) {
-	hosted := newConnectorHost(clitext.NewMessages(), fixedLanguage(i18n.English), nil, t.TempDir(), &noticeSlot{}, []*contracts.Connector{deskOperations(&memoryRemote{})})
+	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), nil, &noticeSlot{}, connectorServices(t.TempDir(), nil, []*contracts.Connector{deskOperations(&memoryRemote{})}))
 	reg := cli.NewRegistry(clitext.NewMessages())
 	hosted.register(reg)
 	for _, path := range [][]string{{deskFamily, "invite"}, {deskFamily, "keep"}, {deskFamily, "ignore"}, {deskFamily, "proposals"}} {

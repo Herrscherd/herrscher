@@ -144,9 +144,7 @@ func connectSignIn(ctx context.Context, messages *clitext.Messages, lang i18n.La
 				showErr = emitf(output, "%s\n", note)
 			}
 		},
-		Text: func(key string, params map[string]any) string {
-			return translator.Text(clitext.ExternalKey(key), params)
-		},
+		Text: messages.External(lang),
 	}
 	if err := sign.Connect(ctx, opts.host, opts.folders, run); err != nil {
 		return connectFailure(messages, lang, opts.host, err)

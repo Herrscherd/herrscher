@@ -177,7 +177,7 @@ func (c *Commands) render(ctx context.Context, spec contracts.OperationSpec, req
 	case result.Data != nil:
 		lang := c.language(ctx)
 		return cli.Rendered(result.Data, func(*clitext.Messages, i18n.Language) (string, error) {
-			view := contracts.TextView{Target: result.Target, Paths: result.Paths, Data: result.Data, Meta: result.Meta, Text: c.pluginText(lang)}
+			view := contracts.TextView{Target: result.Target, Paths: result.Paths, Data: result.Data, Meta: result.Meta, Text: c.needs.Messages.External(lang)}
 			text, err := c.connector().Text(spec.Name, view)
 			if errors.Is(err, contracts.ErrNoText) {
 				return string(result.Data), nil

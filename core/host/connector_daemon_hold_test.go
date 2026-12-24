@@ -10,14 +10,20 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 	partDir := t.TempDir()
 	statePath := filepath.Join(partDir, "state.json")
-	if _, err := state.LoadState(statePath); err != nil {
+	store, err := state.LoadState(statePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "session"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")
@@ -29,12 +35,17 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 		},
 		tell: func(context.Context, string, contracts.Notice) {},
 	})
-	verbs := newConnectorVerbs(clitext.NewMessages(), testLanguage(), nil, partDir, notices, fake.Connector())
+	family := openConnectorFamily(t, testLanguage(), store, partDir, notices, fake.Connector())
 	held, release := fake.Hold()
 	t.Cleanup(release)
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
 	daemon := make(chan error, 1)
-	go func() { daemon <- verbs.runSignIn(t.Context(), "session", instance) }()
+	ctx := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("session"))
+	form := contracts.Input{Args: map[string]string{paramName: "box", connectorcmd.ParamKind: connectorstest.KindTyped, "username": "alice"}}
+	go func() {
+		_, addErr := family.run(ctx, verbAdd, form)
+		daemon <- addErr
+	}()
 	select {
 	case <-held:
 	case <-time.After(10 * time.Second):

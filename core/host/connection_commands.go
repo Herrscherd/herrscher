@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 type connectionFamily struct {
@@ -20,7 +21,7 @@ type connectionFamily struct {
 	directory *connection.Directory
 	relay     *relayHub
 	access    *connection.Access
-	secrets   secretSource
+	secrets   vaultcmd.Console
 	tokens    connection.Tokens
 }
 
@@ -56,7 +57,7 @@ func (f connectionFamily) node() (contracts.FamilyNode, error) {
 		Log:      connection.NewLog(rights, relayJournal{relay: f.relay}),
 		Messages: f.messages,
 		Language: f.lang,
-		Secret:   func() (string, error) { return f.secrets.read(f.messages, f.lang()) },
+		Secret:   func() (string, error) { return f.secrets.Read(f.messages, f.lang()) },
 		Move: func(ctx context.Context, connID, target string) (string, error) {
 			return moveConnection(ctx, f.messages, f.lang(), f.store, f.relay, connID, target)
 		},

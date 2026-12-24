@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/selftools"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 const commandGoldenFile = "testdata/command_golden.txt"
@@ -548,8 +549,8 @@ func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[
 		}
 	}
 	for _, argv := range goldenExportArgvs() {
-		input, err := ParseVaultExport(clitext.NewMessages(), argv)
-		lines = append(lines, fmt.Sprintf("export-file\t%s\tto=%q out=%q rest=%q\terr=%s", strings.Join(argv, " "), input.Get(VaultParamTo), input.Get(VaultParamOut), input.Rest, goldenErrorType(err)))
+		input, err := vaultcmd.ParseExport(clitext.NewMessages(), argv)
+		lines = append(lines, fmt.Sprintf("export-file\t%s\tto=%q out=%q rest=%q\terr=%s", strings.Join(argv, " "), input.Get(vaultcmd.ParamTo), input.Get(vaultcmd.ParamOut), input.Rest, goldenErrorType(err)))
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		claimed := &pluginKindClaimedError{messages: clitext.NewMessages(), Kind: "golden-kind"}

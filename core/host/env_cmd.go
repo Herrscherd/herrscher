@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -434,11 +435,12 @@ func envSetRun(messages *clitext.Messages, lang languageSource, path func() stri
 			if err := checkEnvKey(key); err != nil {
 				return contracts.Result{}, err
 			}
-			return cli.Data(editVault(ctx, messages, lang(), true, func(opened *vault.Editor) (string, error) {
+			keeper := vaultcmd.Keeper{Messages: messages, Language: lang}
+			return cli.Data(keeper.Edit(ctx, true, func(opened *vault.Editor) (string, error) {
 				if err := opened.Set(vault.EnvName(key), vault.EnvKind, value); err != nil {
 					return "", err
 				}
-				return vaultReply(messages, lang(), clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: key}, opened.Home())
+				return keeper.Reply(clitext.HostEnvVaultSet, clitext.Params{clitext.ParamKey: key}, opened.Home())
 			}))
 		}
 		return cli.Data(editEnv(messages, lang, path(), key, clitext.HostConfigSet, edits, func(doc *envDocument) error {
@@ -454,7 +456,7 @@ func envUnsetRun(messages *clitext.Messages, lang languageSource, path func() st
 			return contracts.Result{}, err
 		}
 		if vault.IsSecretEnv(key) {
-			return cli.Data(unsetVaultEnv(ctx, messages, lang(), key))
+			return cli.Data(unsetVaultEnv(ctx, vaultcmd.Keeper{Messages: messages, Language: lang}, key))
 		}
 		return cli.Data(editEnv(messages, lang, path(), key, clitext.HostConfigUnset, edits, func(doc *envDocument) error {
 			if !doc.unset(key) {
@@ -465,15 +467,15 @@ func envUnsetRun(messages *clitext.Messages, lang languageSource, path func() st
 	}
 }
 
-func unsetVaultEnv(ctx context.Context, messages *clitext.Messages, lang i18n.Language, key string) (string, error) {
-	return editVault(ctx, messages, lang, false, func(opened *vault.Editor) (string, error) {
+func unsetVaultEnv(ctx context.Context, keeper vaultcmd.Keeper, key string) (string, error) {
+	return keeper.Edit(ctx, false, func(opened *vault.Editor) (string, error) {
 		if err := opened.Remove(vault.EnvName(key)); err != nil {
 			if errors.Is(err, vault.ErrNotFound) {
 				return "", errEnvNoSuchSecret
 			}
 			return "", err
 		}
-		return vaultReply(messages, lang, clitext.HostEnvVaultUnset, clitext.Params{clitext.ParamKey: key}, opened.Home())
+		return keeper.Reply(clitext.HostEnvVaultUnset, clitext.Params{clitext.ParamKey: key}, opened.Home())
 	})
 }
 

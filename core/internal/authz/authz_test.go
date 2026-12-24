@@ -38,7 +38,7 @@ func TestViewerReadsAndNothingElse(t *testing.T) {
 	}
 }
 
-func TestACommandOutsideTheTreeRunsForNoHolderAndIsNotPutToTheOperator(t *testing.T) {
+func TestACommandOutsideTheTreeReachesNoRoleOrSessionAndIsNotPutToTheOperator(t *testing.T) {
 	human, session := Principal{ID: "chat:1"}, SessionPrincipal("revue")
 	callers := []struct {
 		holder    Holder

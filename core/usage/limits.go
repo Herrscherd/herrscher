@@ -18,6 +18,12 @@ const LimitsStaleTTL = 5 * time.Minute
 // LimitsFailureTTL is how long a failed reading is reused, shorter than LimitsTTL.
 const LimitsFailureTTL = 10 * time.Second
 
+// The shortest and the longest time a reading of limits may be given.
+const (
+	MinLimitsTimeout = time.Second
+	MaxLimitsTimeout = 5 * time.Minute
+)
+
 const limitsTimeout = 10 * time.Second
 
 // LimitsStatus tells whether the limits of an account could be read.

@@ -14,7 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func orgLeafRegistry(t *testing.T, store *state.State, relay *relayHub, source *usageSource) *cli.Registry {
+func orgLeafRegistry(t *testing.T, store *state.State, relay *relayHub, ledger usage.Ledger) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	family := orgFamily{
@@ -22,7 +22,7 @@ func orgLeafRegistry(t *testing.T, store *state.State, relay *relayHub, source *
 		lang:     func() i18n.Language { return i18n.English },
 		store:    store,
 		relay:    relay,
-		usage:    source,
+		ledger:   ledger,
 	}
 	if err := mountOrgFamily(reg, family); err != nil {
 		t.Fatal(err)
@@ -56,7 +56,7 @@ func orgLeafMemberJoins(t *testing.T, reg *cli.Registry) {
 
 func TestOrgCreateLeafCreatesTheOrganisationWithTheOperatorAsAdministrator(t *testing.T) {
 	store := shareTestStore(t)
-	reg := orgLeafRegistry(t, store, &relayHub{}, nil)
+	reg := orgLeafRegistry(t, store, &relayHub{}, usage.Ledger{})
 	orgLeafRun(t, reg, authz.LocalPrincipal, verbCreate, orgTestInput([]string{orgTestName}, nil))
 	if _, ok := store.FindOrg(orgTestName); !ok {
 		t.Fatal("org create did not create the organisation")
@@ -68,7 +68,7 @@ func TestOrgCreateLeafCreatesTheOrganisationWithTheOperatorAsAdministrator(t *te
 
 func TestOrgInviteLeafIssuesATokenThatJoinAccepts(t *testing.T) {
 	store := orgTestStore(t)
-	reg := orgLeafRegistry(t, store, &relayHub{}, nil)
+	reg := orgLeafRegistry(t, store, &relayHub{}, usage.Ledger{})
 	token := orgLeafInviteToken(t, reg)
 	if _, _, err := store.AcceptInvite(state.InviteDigest(token), reviewAna, time.Now()); err != nil {
 		t.Fatalf("the token org invite issued is refused: %v", err)
@@ -77,7 +77,7 @@ func TestOrgInviteLeafIssuesATokenThatJoinAccepts(t *testing.T) {
 
 func TestOrgJoinLeafAddsTheInvitedMember(t *testing.T) {
 	store := orgTestStore(t)
-	reg := orgLeafRegistry(t, store, &relayHub{}, nil)
+	reg := orgLeafRegistry(t, store, &relayHub{}, usage.Ledger{})
 	orgLeafMemberJoins(t, reg)
 	if role, ok := store.OrgRoleOf(orgTestName, reviewAna); !ok || role != state.OrgRoleMember {
 		t.Fatalf("joined role = %q (member %v), want member", role, ok)
@@ -86,7 +86,7 @@ func TestOrgJoinLeafAddsTheInvitedMember(t *testing.T) {
 
 func TestOrgMembersLeafListsTheMembers(t *testing.T) {
 	store := orgTestStore(t)
-	reg := orgLeafRegistry(t, store, &relayHub{}, nil)
+	reg := orgLeafRegistry(t, store, &relayHub{}, usage.Ledger{})
 	orgLeafMemberJoins(t, reg)
 	members := orgLeafRun(t, reg, reviewAna, verbOrgMembers, orgTestInput([]string{orgTestName}, nil))
 	if !strings.Contains(members, reviewAna) {
@@ -105,7 +105,7 @@ func TestOrgUsageLeafRendersALineForTheMembersOwnCalls(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	reg := orgLeafRegistry(t, store, &relayHub{}, &usageSource{ledger: ledger})
+	reg := orgLeafRegistry(t, store, &relayHub{}, ledger)
 	orgLeafMemberJoins(t, reg)
 	text := orgLeafRun(t, reg, reviewAna, verbOrgUsage, orgTestInput([]string{orgTestName}, nil))
 	if !strings.Contains(text, "member "+reviewAna+": 1 calls") {
@@ -120,7 +120,7 @@ func TestOrgLeaveLeafRemovesTheMemberAndEndsHerLeases(t *testing.T) {
 	}
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
-	reg := orgLeafRegistry(t, store, relay, nil)
+	reg := orgLeafRegistry(t, store, relay, usage.Ledger{})
 	orgLeafMemberJoins(t, reg)
 	grantAna(t, proxy)
 	orgLeafRun(t, reg, reviewAna, verbOrgLeave, orgTestInput([]string{orgTestName}, nil))
@@ -139,7 +139,7 @@ func TestOrgRemoveLeafRemovesTheMemberAndEndsHerLeases(t *testing.T) {
 	}
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
-	reg := orgLeafRegistry(t, store, relay, nil)
+	reg := orgLeafRegistry(t, store, relay, usage.Ledger{})
 	orgLeafMemberJoins(t, reg)
 	grantAna(t, proxy)
 	orgLeafRun(t, reg, authz.LocalPrincipal, verbOrgRemove, orgTestInput([]string{orgTestName, reviewAna}, nil))

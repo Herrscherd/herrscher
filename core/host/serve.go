@@ -84,7 +84,8 @@ type Options struct {
 	announcer       pairingAnnouncer
 	sshVersion      *runner.SSHVersion
 	health          *healthSource
-	usage           *usageSource
+	usage           *usage.Reporter
+	ledger          usage.Ledger
 	workspaces      agent.Workspaces
 	pluginWrites    config.PluginWrites
 	Models          *modelcatalog.Discovery

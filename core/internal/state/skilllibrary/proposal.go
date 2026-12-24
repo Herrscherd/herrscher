@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
+// Limits on the proposals open at once on one skill.
 const (
 	proposalsDir       = "proposals"
 	proposalRecordFile = "proposal.json"
@@ -66,8 +67,8 @@ type Proposal struct {
 	Version   int            `json:"version,omitempty"`
 }
 
-func (p Proposal) check(name string, id int) error {
-	if p.ID != id || p.Base < 1 || p.Digest == "" || !p.Origin.valid() || !p.Status.valid() || p.Author.check() != nil {
+func (p Proposal) check(proposalID int) error {
+	if p.ID != proposalID || p.Base < 1 || p.Digest == "" || !p.Origin.valid() || !p.Status.valid() || p.Author.check() != nil {
 		return errProposalShape
 	}
 	switch p.Status {
@@ -87,6 +88,7 @@ func (p Proposal) check(name string, id int) error {
 	return nil
 }
 
+// Errors reported by the proposals of a skill.
 var (
 	ErrUnknownProposal  = errors.New("no such proposal on this skill")
 	ErrProposalClosed   = errors.New("the proposal is no longer open")
@@ -100,28 +102,28 @@ func proposalsOf(name string) string {
 	return path.Join(name, proposalsDir)
 }
 
-func proposalPath(name string, id int) string {
-	return path.Join(proposalsOf(name), strconv.Itoa(id))
+func proposalPath(name string, proposalID int) string {
+	return path.Join(proposalsOf(name), strconv.Itoa(proposalID))
 }
 
-func proposalContentDir(name string, id int) string {
-	return path.Join(proposalPath(name, id), contentDir)
+func proposalContentDir(name string, proposalID int) string {
+	return path.Join(proposalPath(name, proposalID), contentDir)
 }
 
-func loadProposal(root *os.Root, name string, id int) (Proposal, error) {
-	payload, err := root.ReadFile(path.Join(proposalPath(name, id), proposalRecordFile))
+func loadProposal(root *os.Root, name string, proposalID int) (Proposal, error) {
+	payload, err := root.ReadFile(path.Join(proposalPath(name, proposalID), proposalRecordFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return Proposal{}, fmt.Errorf("%s proposal %d: %w", name, id, ErrUnknownProposal)
+		return Proposal{}, fmt.Errorf("%s proposal %d: %w", name, proposalID, ErrUnknownProposal)
 	}
 	if err != nil {
 		return Proposal{}, err
 	}
 	var prop Proposal
 	if err := json.Unmarshal(payload, &prop); err != nil {
-		return Proposal{}, &CorruptError{Skill: name, Err: fmt.Errorf("proposal %d: %w", id, err)}
+		return Proposal{}, &CorruptError{Skill: name, Err: fmt.Errorf("proposal %d: %w", proposalID, err)}
 	}
-	if err := prop.check(name, id); err != nil {
-		return Proposal{}, &CorruptError{Skill: name, Err: fmt.Errorf("proposal %d: %w", id, err)}
+	if err := prop.check(proposalID); err != nil {
+		return Proposal{}, &CorruptError{Skill: name, Err: fmt.Errorf("proposal %d: %w", proposalID, err)}
 	}
 	return prop, nil
 }
@@ -144,9 +146,9 @@ func proposalIDs(root *os.Root, name string) ([]int, error) {
 	}
 	var ids []int
 	for _, entry := range entries {
-		id, convErr := strconv.Atoi(entry.Name())
-		if convErr == nil && id > 0 && entry.IsDir() {
-			ids = append(ids, id)
+		proposalID, convErr := strconv.Atoi(entry.Name())
+		if convErr == nil && proposalID > 0 && entry.IsDir() {
+			ids = append(ids, proposalID)
 		}
 	}
 	slices.Sort(ids)
@@ -164,32 +166,32 @@ func nextProposalID(root *os.Root, name string) (int, error) {
 	return ids[len(ids)-1] + 1, nil
 }
 
-func readProposals(root *os.Root, name string) ([]Proposal, error) {
+func readProposals(root *os.Root, name string) ([]Proposal, []error) {
 	ids, err := proposalIDs(root, name)
 	if err != nil {
-		return nil, err
+		return nil, []error{err}
 	}
 	var found []Proposal
 	var unreadable []error
-	for _, id := range ids {
-		prop, loadErr := loadProposal(root, name, id)
+	for _, proposalID := range ids {
+		prop, loadErr := loadProposal(root, name, proposalID)
 		if loadErr != nil {
 			unreadable = append(unreadable, loadErr)
 			continue
 		}
 		found = append(found, prop)
 	}
-	return found, errors.Join(unreadable...)
+	return found, unreadable
 }
 
 func checkProposalLimits(found []Proposal, author Author) error {
 	var open, mine int
-	for _, prop := range found {
-		if prop.Status != StatusOpen {
+	for index := range found {
+		if found[index].Status != StatusOpen {
 			continue
 		}
 		open++
-		if prop.Author == author {
+		if found[index].Author == author {
 			mine++
 		}
 	}
@@ -239,15 +241,15 @@ func (l *Library) proposeChange(ctx context.Context, name string, author Author,
 			return fmt.Errorf("%s: %w", name, ErrReadOnly)
 		}
 		existing, _ := readProposals(root, name)
-		if err := checkProposalLimits(existing, author); err != nil {
+		if err = checkProposalLimits(existing, author); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
-		id, err := nextProposalID(root, name)
+		proposalID, err := nextProposalID(root, name)
 		if err != nil {
 			return err
 		}
 		current := rec.current()
-		ins, err := writeContent(ctx, root, proposalsOf(name), proposalContentDir(name, id), content, name, func(ins inspection) error {
+		ins, err := writeContent(ctx, root, proposalsOf(name), proposalContentDir(name, proposalID), content, name, func(ins inspection) error {
 			if ins.digest == current.Digest {
 				return ErrSameContent
 			}
@@ -256,7 +258,7 @@ func (l *Library) proposeChange(ctx context.Context, name string, author Author,
 		if err != nil {
 			return err
 		}
-		out.proposal = Proposal{ID: id, Base: current.Number, Author: author, At: l.now().UTC(), Digest: ins.digest, Note: note, Origin: origin, Status: StatusOpen}
+		out.proposal = Proposal{ID: proposalID, Base: current.Number, Author: author, At: l.now().UTC(), Digest: ins.digest, Note: note, Origin: origin, Status: StatusOpen}
 		out.notices = ins.notices
 		return writeProposal(root, name, out.proposal)
 	}
@@ -272,9 +274,9 @@ func (l *Library) Proposals(name string) ([]Proposal, error) {
 		if _, err := loadRecord(root, name); err != nil {
 			return err
 		}
-		var readErr error
-		found, readErr = readProposals(root, name)
-		return readErr
+		var unreadable []error
+		found, unreadable = readProposals(root, name)
+		return errors.Join(unreadable...)
 	})
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("%s: %w", name, ErrUnknownSkill)
@@ -283,7 +285,7 @@ func (l *Library) Proposals(name string) ([]Proposal, error) {
 }
 
 // Proposal returns the proposal id of the skill, or an error wrapping ErrUnknownProposal.
-func (l *Library) Proposal(name string, id int) (Proposal, error) {
+func (l *Library) Proposal(name string, proposalID int) (Proposal, error) {
 	if err := checkName(name); err != nil {
 		return Proposal{}, err
 	}
@@ -293,7 +295,7 @@ func (l *Library) Proposal(name string, id int) (Proposal, error) {
 			return err
 		}
 		var loadErr error
-		prop, loadErr = loadProposal(root, name, id)
+		prop, loadErr = loadProposal(root, name, proposalID)
 		return loadErr
 	})
 	if errors.Is(err, fs.ErrNotExist) {
@@ -303,17 +305,17 @@ func (l *Library) Proposal(name string, id int) (Proposal, error) {
 }
 
 // OpenProposal opens the content of proposal id read-only, until its Close.
-func (l *Library) OpenProposal(name string, id int) (*Content, error) {
+func (l *Library) OpenProposal(name string, proposalID int) (*Content, error) {
 	if err := checkName(name); err != nil {
 		return nil, err
 	}
 	var content *os.Root
 	err := withRoot(l.dir, func(root *os.Root) error {
-		if _, err := loadProposal(root, name, id); err != nil {
+		if _, err := loadProposal(root, name, proposalID); err != nil {
 			return err
 		}
 		var openErr error
-		content, openErr = openProposalContent(root, name, id)
+		content, openErr = openProposalContent(root, name, proposalID)
 		return openErr
 	})
 	if errors.Is(err, fs.ErrNotExist) {
@@ -325,16 +327,16 @@ func (l *Library) OpenProposal(name string, id int) (*Content, error) {
 	return &Content{root: content}, nil
 }
 
-func openProposalContent(root *os.Root, name string, id int) (*os.Root, error) {
-	dir, err := root.OpenRoot(proposalContentDir(name, id))
+func openProposalContent(root *os.Root, name string, proposalID int) (*os.Root, error) {
+	dir, err := root.OpenRoot(proposalContentDir(name, proposalID))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, &CorruptError{Skill: name, Err: fmt.Errorf("proposal %d: %w", id, ErrMissingContent)}
+		return nil, &CorruptError{Skill: name, Err: fmt.Errorf("proposal %d: %w", proposalID, ErrMissingContent)}
 	}
 	return dir, err
 }
 
 // Accept makes a version of the proposal id, provided the skill is still at version expected (0 meaning the base of the proposal), and returns the skill as written.
-func (l *Library) Accept(ctx context.Context, name string, id, expected int, accepter Author, permit Permit) (Skill, []skills.Finding, error) {
+func (l *Library) Accept(ctx context.Context, name string, proposalID, expected int, accepter Author, permit Permit) (Skill, []skills.Finding, error) {
 	if err := checkName(name); err != nil {
 		return Skill{}, nil, err
 	}
@@ -342,72 +344,98 @@ func (l *Library) Accept(ctx context.Context, name string, id, expected int, acc
 		return Skill{}, nil, err
 	}
 	var out proposalOutcome
-	if err := l.mutate(ctx, l.acceptChange(ctx, name, id, expected, accepter, permit, &out)); err != nil {
+	if err := l.mutate(ctx, l.acceptChange(ctx, name, proposalID, expected, accepter, permit, &out)); err != nil {
 		return Skill{}, nil, err
 	}
 	return out.skill, out.notices, nil
 }
 
-func (l *Library) acceptChange(ctx context.Context, name string, id, expected int, accepter Author, permit Permit, out *proposalOutcome) func(root *os.Root) error {
+func (l *Library) acceptChange(ctx context.Context, name string, proposalID, expected int, accepter Author, permit Permit, out *proposalOutcome) func(root *os.Root) error {
 	return func(root *os.Root) error {
 		rec, err := loadRecord(root, name)
 		if err != nil {
 			return err
 		}
-		if refusal := permit.allow(rec.skill()); refusal != nil {
+		if refusal := permitAcceptance(rec, name, permit); refusal != nil {
 			return refusal
 		}
-		if rec.Source == SourcePlugin {
-			return fmt.Errorf("%s: %w", name, ErrReadOnly)
-		}
-		prop, err := openProposal(root, name, id)
+		prop, err := openProposal(root, name, proposalID)
 		if err != nil {
 			return err
 		}
 		current := rec.current()
-		if expected == 0 {
-			expected = prop.Base
+		if mismatch := checkExpectedVersion(name, prop, expected, current.Number); mismatch != nil {
+			return mismatch
 		}
-		if expected != current.Number {
-			return &VersionMovedError{Skill: name, Expected: expected, Current: current.Number}
-		}
-		source, err := openProposalContent(root, name, id)
+		ins, err := writeAcceptedVersion(ctx, root, name, proposalID, prop, current)
 		if err != nil {
 			return err
 		}
-		number := current.Number + 1
-		ins, err := writeVersion(ctx, root, name, number, source.FS(), func(ins inspection) error {
-			if ins.digest != prop.Digest {
-				return &CorruptError{Skill: name, Err: fmt.Errorf("proposal %d: %w", id, ErrDigestMismatch)}
-			}
-			if ins.digest == current.Digest {
-				return ErrSameContent
-			}
-			return nil
-		})
-		if closeErr := source.Close(); err == nil {
-			err = closeErr
-		}
+		out.skill, err = l.recordAcceptance(root, rec, prop, accepter, ins)
 		if err != nil {
 			return err
 		}
-		at := l.now().UTC()
-		rec.Versions = append(rec.Versions, Version{Number: number, Author: prop.Author, At: at, Digest: ins.digest, Note: prop.Note, Proposal: id, AcceptedBy: &accepter})
-		if err := writeRecord(root, rec); err != nil {
-			return err
-		}
-		prop.Status, prop.Decider, prop.DecidedAt, prop.Version = StatusAccepted, &accepter, at, number
-		if err := writeProposal(root, name, prop); err != nil {
-			return err
-		}
-		out.skill = rec.skill()
 		out.notices = ins.notices
 		return nil
 	}
 }
 
+func permitAcceptance(rec record, name string, permit Permit) error {
+	if refusal := permit.allow(rec.skill()); refusal != nil {
+		return refusal
+	}
+	if rec.Source == SourcePlugin {
+		return fmt.Errorf("%s: %w", name, ErrReadOnly)
+	}
+	return nil
+}
+
+func checkExpectedVersion(name string, prop Proposal, expected, current int) error {
+	if expected == 0 {
+		expected = prop.Base
+	}
+	if expected != current {
+		return &VersionMovedError{Skill: name, Expected: expected, Current: current}
+	}
+	return nil
+}
+
+func writeAcceptedVersion(ctx context.Context, root *os.Root, name string, proposalID int, prop Proposal, current Version) (inspection, error) {
+	source, err := openProposalContent(root, name, proposalID)
+	if err != nil {
+		return inspection{}, err
+	}
+	ins, err := writeVersion(ctx, root, name, current.Number+1, source.FS(), func(ins inspection) error {
+		if ins.digest != prop.Digest {
+			return &CorruptError{Skill: name, Err: fmt.Errorf("proposal %d: %w", proposalID, ErrDigestMismatch)}
+		}
+		if ins.digest == current.Digest {
+			return ErrSameContent
+		}
+		return nil
+	})
+	if closeErr := source.Close(); err == nil {
+		err = closeErr
+	}
+	return ins, err
+}
+
+func (l *Library) recordAcceptance(root *os.Root, rec record, prop Proposal, accepter Author, ins inspection) (Skill, error) {
+	number := rec.current().Number + 1
+	decidedAt := l.now().UTC()
+	rec.Versions = append(rec.Versions, Version{Number: number, Author: prop.Author, At: decidedAt, Digest: ins.digest, Note: prop.Note, Proposal: prop.ID, AcceptedBy: &accepter})
+	if err := writeRecord(root, rec); err != nil {
+		return Skill{}, err
+	}
+	prop.Status, prop.Decider, prop.DecidedAt, prop.Version = StatusAccepted, &accepter, decidedAt, number
+	if err := writeProposal(root, rec.Name, prop); err != nil {
+		return Skill{}, err
+	}
+	return rec.skill(), nil
+}
+
 // Refuse closes the open proposal id without changing the skill, and returns the proposal as written.
-func (l *Library) Refuse(ctx context.Context, name string, id int, refuser Author, reason string, permit Permit) (Proposal, error) {
+func (l *Library) Refuse(ctx context.Context, name string, proposalID int, refuser Author, reason string, permit Permit) (Proposal, error) {
 	if err := checkName(name); err != nil {
 		return Proposal{}, err
 	}
@@ -415,13 +443,13 @@ func (l *Library) Refuse(ctx context.Context, name string, id int, refuser Autho
 		return Proposal{}, err
 	}
 	var out proposalOutcome
-	if err := l.mutate(ctx, l.refuseChange(name, id, refuser, reason, permit, &out)); err != nil {
+	if err := l.mutate(ctx, l.refuseChange(name, proposalID, refuser, reason, permit, &out)); err != nil {
 		return Proposal{}, err
 	}
 	return out.proposal, nil
 }
 
-func (l *Library) refuseChange(name string, id int, refuser Author, reason string, permit Permit, out *proposalOutcome) func(root *os.Root) error {
+func (l *Library) refuseChange(name string, proposalID int, refuser Author, reason string, permit Permit, out *proposalOutcome) func(root *os.Root) error {
 	return func(root *os.Root) error {
 		rec, err := loadRecord(root, name)
 		if err != nil {
@@ -430,7 +458,7 @@ func (l *Library) refuseChange(name string, id int, refuser Author, reason strin
 		if refusal := permit.allow(rec.skill()); refusal != nil {
 			return refusal
 		}
-		prop, err := openProposal(root, name, id)
+		prop, err := openProposal(root, name, proposalID)
 		if err != nil {
 			return err
 		}
@@ -443,13 +471,13 @@ func (l *Library) refuseChange(name string, id int, refuser Author, reason strin
 	}
 }
 
-func openProposal(root *os.Root, name string, id int) (Proposal, error) {
-	prop, err := loadProposal(root, name, id)
+func openProposal(root *os.Root, name string, proposalID int) (Proposal, error) {
+	prop, err := loadProposal(root, name, proposalID)
 	if err != nil {
 		return Proposal{}, err
 	}
 	if prop.Status != StatusOpen {
-		return Proposal{}, fmt.Errorf("%s proposal %d: %w", name, id, ErrProposalClosed)
+		return Proposal{}, fmt.Errorf("%s proposal %d: %w", name, proposalID, ErrProposalClosed)
 	}
 	return prop, nil
 }

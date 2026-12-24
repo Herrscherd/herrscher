@@ -59,9 +59,9 @@ func Standings(lib *Library, uses []state.SkillActivation, dir string) ([]Standi
 // Hidden returns the names of the skills that must not load in a session: every skill of the library whose standing is not active.
 func Hidden(standings []Standing) map[string]bool {
 	hidden := make(map[string]bool, len(standings))
-	for _, standing := range standings {
-		if standing.Reason != ReasonActive {
-			hidden[standing.Name] = true
+	for index := range standings {
+		if standings[index].Reason != ReasonActive {
+			hidden[standings[index].Name] = true
 		}
 	}
 	return hidden

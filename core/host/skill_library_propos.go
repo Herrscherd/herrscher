@@ -57,15 +57,17 @@ type proposalView struct {
 }
 
 type proposalListRow struct {
-	Skill string `json:"skill"`
 	proposalView
+
+	Skill string `json:"skill"`
 }
 
 type proposalDetailView struct {
+	proposalView
+
 	Skill   string         `json:"skill"`
 	Current int            `json:"current"`
 	Files   []fileDiffView `json:"files"`
-	proposalView
 }
 
 type fileDiffView struct {
@@ -129,20 +131,20 @@ func (v skillLibraryVerbs) proposalIDOf(input contracts.Input) (int, error) {
 		return 0, v.messages.Failure(i18n.English, nil, clitext.HostFaultSkillProposalMissingID, nil)
 	}
 	raw := strings.TrimSpace(input.Rest[1])
-	id, err := strconv.Atoi(raw)
-	if err != nil || id < 1 {
+	proposalID, err := strconv.Atoi(raw)
+	if err != nil || proposalID < 1 {
 		return 0, v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalNumber, clitext.Params{clitext.ParamName: raw})
 	}
-	return id, nil
+	return proposalID, nil
 }
 
-func (v skillLibraryVerbs) proposalFailure(ctx context.Context, name string, id int, err error) error {
+func (v skillLibraryVerbs) proposalFailure(ctx context.Context, name string, proposalID int, err error) error {
 	local := skillActorOf(ctx, v.store).IsLocal()
 	switch {
 	case errors.Is(err, skilllibrary.ErrUnknownProposal):
-		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalUnknown, clitext.Params{clitext.ParamName: name, clitext.ParamID: id})
+		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalUnknown, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID})
 	case errors.Is(err, skilllibrary.ErrProposalClosed):
-		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalClosed, clitext.Params{clitext.ParamName: name, clitext.ParamID: id})
+		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalClosed, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID})
 	case errors.Is(err, skilllibrary.ErrTooManyProposals):
 		return v.messages.Failure(i18n.English, err, clitext.HostFaultSkillProposalLimit, nil)
 	}
@@ -179,36 +181,48 @@ func (v skillLibraryVerbs) proposals(ctx context.Context, input contracts.Input)
 	lib := skillLibraryOf(v.store)
 	var rows []proposalListRow
 	var unreadable []string
+	var err error
 	if raw := strings.TrimSpace(cli.FirstOperand("", input.Rest)); raw != "" {
-		skill, err := v.visibleSkill(ctx, raw)
-		if err != nil {
-			return contracts.Result{}, err
-		}
-		found, bad, err := v.openProposalsOf(ctx, lib, skill.Name())
-		if err != nil {
-			return contracts.Result{}, err
-		}
-		rows, unreadable = append(rows, found...), append(unreadable, bad...)
+		rows, unreadable, err = v.proposalsOfSkill(ctx, lib, raw)
 	} else {
-		listing, err := lib.List()
-		if err != nil && len(corruptSkillNames(err)) == 0 {
-			return contracts.Result{}, v.failure(ctx, "", 0, err)
-		}
-		for _, skill := range listing {
-			if skillVisibleTo(v.store, skillActorOf(ctx, v.store), skill.Owner()) != nil {
-				continue
-			}
-			found, bad, err := v.openProposalsOf(ctx, lib, skill.Name())
-			if err != nil {
-				return contracts.Result{}, err
-			}
-			rows, unreadable = append(rows, found...), append(unreadable, bad...)
-		}
+		rows, unreadable, err = v.proposalsOfVisibleSkills(ctx, lib)
+	}
+	if err != nil {
+		return contracts.Result{}, err
 	}
 	lang := v.lang()
 	return cli.Rendered(cli.Rows(rows), func(*clitext.Messages, i18n.Language) (string, error) {
 		return v.proposalsText(lang, rows, unreadable), nil
 	}), nil
+}
+
+func (v skillLibraryVerbs) proposalsOfSkill(ctx context.Context, lib *skilllibrary.Library, raw string) ([]proposalListRow, []string, error) {
+	skill, err := v.visibleSkill(ctx, raw)
+	if err != nil {
+		return nil, nil, err
+	}
+	return v.openProposalsOf(ctx, lib, skill.Name())
+}
+
+func (v skillLibraryVerbs) proposalsOfVisibleSkills(ctx context.Context, lib *skilllibrary.Library) ([]proposalListRow, []string, error) {
+	listing, err := lib.List()
+	if err != nil && len(corruptSkillNames(err)) == 0 {
+		return nil, nil, v.failure(ctx, "", 0, err)
+	}
+	actor := skillActorOf(ctx, v.store)
+	var rows []proposalListRow
+	var unreadable []string
+	for _, skill := range listing {
+		if skillVisibleTo(v.store, actor, skill.Owner()) != nil {
+			continue
+		}
+		found, bad, err := v.openProposalsOf(ctx, lib, skill.Name())
+		if err != nil {
+			return nil, nil, err
+		}
+		rows, unreadable = append(rows, found...), append(unreadable, bad...)
+	}
+	return rows, unreadable, nil
 }
 
 func (v skillLibraryVerbs) openProposalsOf(ctx context.Context, lib *skilllibrary.Library, name string) ([]proposalListRow, []string, error) {
@@ -218,9 +232,9 @@ func (v skillLibraryVerbs) openProposalsOf(ctx context.Context, lib *skilllibrar
 		return nil, nil, v.failure(ctx, name, 0, err)
 	}
 	var rows []proposalListRow
-	for _, prop := range found {
-		if prop.Status == skilllibrary.StatusOpen {
-			rows = append(rows, proposalListRow{Skill: name, proposalView: proposalViewOf(prop)})
+	for index := range found {
+		if found[index].Status == skilllibrary.StatusOpen {
+			rows = append(rows, proposalListRow{Skill: name, proposalView: proposalViewOf(found[index])})
 		}
 	}
 	if !skillActorOf(ctx, v.store).IsLocal() {
@@ -234,7 +248,8 @@ func (v skillLibraryVerbs) proposalsText(lang i18n.Language, rows []proposalList
 		return v.textIn(lang, clitext.HostSkillLibNoProposals, nil)
 	}
 	lines := make([]string, 0, len(rows)+len(unreadable))
-	for _, row := range rows {
+	for index := range rows {
+		row := &rows[index]
 		lines = append(lines, v.textIn(lang, clitext.HostSkillLibProposalRow, clitext.Params{
 			clitext.ParamName:    row.Skill,
 			clitext.ParamID:      row.ID,
@@ -255,7 +270,7 @@ func (v skillLibraryVerbs) proposal(ctx context.Context, input contracts.Input) 
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	id, err := v.proposalIDOf(input)
+	proposalID, err := v.proposalIDOf(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -264,13 +279,13 @@ func (v skillLibraryVerbs) proposal(ctx context.Context, input contracts.Input) 
 		return contracts.Result{}, err
 	}
 	lib := skillLibraryOf(v.store)
-	prop, err := lib.Proposal(name, id)
+	prop, err := lib.Proposal(name, proposalID)
 	if err != nil {
-		return contracts.Result{}, v.proposalFailure(ctx, name, id, err)
+		return contracts.Result{}, v.proposalFailure(ctx, name, proposalID, err)
 	}
-	files, err := proposalDiffsOf(lib, skill, id)
+	files, err := proposalDiffsOf(lib, skill, proposalID)
 	if err != nil {
-		return contracts.Result{}, v.proposalFailure(ctx, name, id, err)
+		return contracts.Result{}, v.proposalFailure(ctx, name, proposalID, err)
 	}
 	view := proposalDetailView{Skill: name, Current: skill.Current().Number, Files: files, proposalView: proposalViewOf(prop)}
 	lang := v.lang()
@@ -309,7 +324,7 @@ func (v skillLibraryVerbs) accept(ctx context.Context, input contracts.Input) (c
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	id, err := v.proposalIDOf(input)
+	proposalID, err := v.proposalIDOf(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -319,7 +334,7 @@ func (v skillLibraryVerbs) accept(ctx context.Context, input contracts.Input) (c
 	}
 	accepter, err := skilllibrary.NewAuthor(actor.Person)
 	if err != nil {
-		return contracts.Result{}, v.proposalFailure(ctx, name, id, err)
+		return contracts.Result{}, v.proposalFailure(ctx, name, proposalID, err)
 	}
 	expected := 0
 	if raw := input.Get(skillParamExpect); raw != "" {
@@ -327,12 +342,12 @@ func (v skillLibraryVerbs) accept(ctx context.Context, input contracts.Input) (c
 			return contracts.Result{}, err
 		}
 	}
-	skill, notices, err := skillLibraryOf(v.store).Accept(ctx, name, id, expected, accepter, skillPermit(v.store, actor, nil))
+	skill, notices, err := skillLibraryOf(v.store).Accept(ctx, name, proposalID, expected, accepter, skillPermit(v.store, actor, nil))
 	if err != nil {
-		return contracts.Result{}, v.proposalFailure(ctx, name, id, err)
+		return contracts.Result{}, v.proposalFailure(ctx, name, proposalID, err)
 	}
-	view := proposalWriteView{Name: name, ID: id, Version: skill.Current().Number, Findings: findingViews(notices)}
-	return v.proposalWritten(v.lang(), clitext.HostSkillLibAccepted, clitext.Params{clitext.ParamName: name, clitext.ParamID: id, clitext.ParamVersion: view.Version}, view), nil
+	view := proposalWriteView{Name: name, ID: proposalID, Version: skill.Current().Number, Findings: findingViews(notices)}
+	return v.proposalWritten(v.lang(), clitext.HostSkillLibAccepted, clitext.Params{clitext.ParamName: name, clitext.ParamID: proposalID, clitext.ParamVersion: view.Version}, view), nil
 }
 
 func (v skillLibraryVerbs) refuse(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -340,7 +355,7 @@ func (v skillLibraryVerbs) refuse(ctx context.Context, input contracts.Input) (c
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	id, err := v.proposalIDOf(input)
+	proposalID, err := v.proposalIDOf(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -350,11 +365,11 @@ func (v skillLibraryVerbs) refuse(ctx context.Context, input contracts.Input) (c
 	}
 	refuser, err := skilllibrary.NewAuthor(actor.Person)
 	if err != nil {
-		return contracts.Result{}, v.proposalFailure(ctx, name, id, err)
+		return contracts.Result{}, v.proposalFailure(ctx, name, proposalID, err)
 	}
-	prop, err := skillLibraryOf(v.store).Refuse(ctx, name, id, refuser, input.Get(skillParamReason), skillPermit(v.store, actor, nil))
+	prop, err := skillLibraryOf(v.store).Refuse(ctx, name, proposalID, refuser, input.Get(skillParamReason), skillPermit(v.store, actor, nil))
 	if err != nil {
-		return contracts.Result{}, v.proposalFailure(ctx, name, id, err)
+		return contracts.Result{}, v.proposalFailure(ctx, name, proposalID, err)
 	}
 	view := proposalWriteView{Name: name, ID: prop.ID, Base: prop.Base, Findings: []findingView{}}
 	return v.proposalWritten(v.lang(), clitext.HostSkillLibRefused, clitext.Params{clitext.ParamName: name, clitext.ParamID: prop.ID}, view), nil
@@ -370,13 +385,13 @@ func (v skillLibraryVerbs) proposalWritten(lang i18n.Language, key clitext.Key, 
 	})
 }
 
-func proposalDiffsOf(lib *skilllibrary.Library, skill skilllibrary.Skill, id int) ([]fileDiffView, error) {
+func proposalDiffsOf(lib *skilllibrary.Library, skill skilllibrary.Skill, proposalID int) ([]fileDiffView, error) {
 	current, err := lib.OpenVersion(skill.Name(), skill.Current().Number)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { obs.LogCleanup(current.Close()) }()
-	proposed, err := lib.OpenProposal(skill.Name(), id)
+	proposed, err := lib.OpenProposal(skill.Name(), proposalID)
 	if err != nil {
 		return nil, err
 	}
@@ -401,7 +416,7 @@ func proposalDiffsOf(lib *skilllibrary.Library, skill skilllibrary.Skill, id int
 }
 
 func fileTextsOf(fsys fs.FS) (map[string]string, error) {
-	texts := map[string]string{}
+	texts := make(map[string]string)
 	err := fs.WalkDir(fsys, ".", func(file string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil || entry.IsDir() {
 			return walkErr

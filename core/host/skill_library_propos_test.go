@@ -22,7 +22,7 @@ func skillTestSessionCtx(t *testing.T, session string) context.Context {
 	return authz.WithPrincipal(t.Context(), authz.SessionPrincipal(session))
 }
 
-func skillTestJSONRun(t *testing.T, h *hub, ctx context.Context, args ...string) (string, error) {
+func skillTestJSONRun(ctx context.Context, t *testing.T, h *hub, args ...string) (string, error) {
 	t.Helper()
 	if _, err := h.authorize(ctx, args); err != nil {
 		return "", err
@@ -51,7 +51,7 @@ func TestASessionProposalLeavesTheSkillAsItWasAndIsRecordedAsAnAgentOne(t *testi
 	h := skillTestHub(t, st)
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
 	session := skillTestSessionCtx(t, "lead")
-	if _, err := skillTestRunCtx(t, h, session, "skill", "propose", "notes", "--body="+skillTestBody("notes", "two"), "--note=agent idea"); err != nil {
+	if _, err := skillTestRunCtx(session, t, h, "skill", "propose", "notes", "--body="+skillTestBody("notes", "two"), "--note=agent idea"); err != nil {
 		t.Fatalf("session propose: %v", err)
 	}
 	versions := skillTestMustRun(t, h, skillTestAlice, "skill", "versions", "notes")
@@ -62,7 +62,7 @@ func TestASessionProposalLeavesTheSkillAsItWasAndIsRecordedAsAnAgentOne(t *testi
 	if !strings.Contains(detail, "agent idea") {
 		t.Fatalf("proposal = %q, want its note", detail)
 	}
-	encoded, err := skillTestJSONRun(t, h, principalCtx(t, skillTestAlice), "skill", "proposal", "notes", "1", "--json")
+	encoded, err := skillTestJSONRun(principalCtx(t, skillTestAlice), t, h, "skill", "proposal", "notes", "1", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,10 +77,10 @@ func TestASessionCannotAcceptOrRefuseAProposal(t *testing.T) {
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
 	skillTestMustRun(t, h, skillTestAlice, "skill", "propose", "notes", "--body="+skillTestBody("notes", "two"))
 	session := skillTestSessionCtx(t, "lead")
-	if _, err := skillTestRunCtx(t, h, session, "skill", "accept", "notes", "1"); err == nil {
+	if _, err := skillTestRunCtx(session, t, h, "skill", "accept", "notes", "1"); err == nil {
 		t.Fatal("a session accepted a proposal")
 	}
-	if _, err := skillTestRunCtx(t, h, session, "skill", "refuse", "notes", "1"); err == nil {
+	if _, err := skillTestRunCtx(session, t, h, "skill", "refuse", "notes", "1"); err == nil {
 		t.Fatal("a session refused a proposal")
 	}
 	if got := skillTestMustRun(t, h, skillTestAlice, "skill", "proposal", "notes", "1"); !strings.Contains(got, "open") {
@@ -131,7 +131,7 @@ func TestARefusedProposalKeepsItsReasonAndCannotBeAccepted(t *testing.T) {
 	skillTestMustRun(t, h, skillTestAlice, "skill", "create", "notes", "--body="+skillTestBody("notes", "one"))
 	skillTestMustRun(t, h, skillTestAlice, "skill", "propose", "notes", "--body="+skillTestBody("notes", "two"))
 	skillTestMustRun(t, h, skillTestAlice, "skill", "refuse", "notes", "1", "--reason=off topic")
-	encoded, err := skillTestJSONRun(t, h, principalCtx(t, skillTestAlice), "skill", "proposal", "notes", "1", "--json")
+	encoded, err := skillTestJSONRun(principalCtx(t, skillTestAlice), t, h, "skill", "proposal", "notes", "1", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestAStrangerSeesEveryProposalVerbAsAnUnknownSkill(t *testing.T) {
 	for _, verb := range verbs {
 		_, err := skillTestRun(t, h, skillTestBob, verb...)
 		assertStrangerUnknown(t, verb, err, want)
-		_, err = skillTestJSONRun(t, h, principalCtx(t, skillTestBob), append(append([]string{}, verb...), "--json")...)
+		_, err = skillTestJSONRun(principalCtx(t, skillTestBob), t, h, append(append([]string{}, verb...), "--json")...)
 		assertStrangerUnknown(t, append(verb, "--json"), err, want)
 	}
 }

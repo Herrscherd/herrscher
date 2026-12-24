@@ -1,5 +1,6 @@
 package clitext
 
+// Help and text keys of the skill proposals.
 const (
 	CmdParamSkillReason             = "cli.help.param.skill.reason"
 	HostSkillLibProposed            = "cli.host.skill_lib.proposed"

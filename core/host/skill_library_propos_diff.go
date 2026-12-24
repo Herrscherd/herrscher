@@ -22,19 +22,19 @@ func proposalLineDiff(before, after string) ([]proposalDiffLine, bool) {
 	}
 	common := commonLines(left, right)
 	lines := make([]proposalDiffLine, 0, len(left)+len(right))
-	i, j := 0, 0
-	for i < len(left) || j < len(right) {
+	leftAt, rightAt := 0, 0
+	for leftAt < len(left) || rightAt < len(right) {
 		switch {
-		case i < len(left) && j < len(right) && left[i] == right[j]:
-			lines = append(lines, proposalDiffLine{Op: diffSame, Text: left[i]})
-			i++
-			j++
-		case j < len(right) && (i == len(left) || common[i][j+1] >= common[i+1][j]):
-			lines = append(lines, proposalDiffLine{Op: diffAdded, Text: right[j]})
-			j++
+		case leftAt < len(left) && rightAt < len(right) && left[leftAt] == right[rightAt]:
+			lines = append(lines, proposalDiffLine{Op: diffSame, Text: left[leftAt]})
+			leftAt++
+			rightAt++
+		case rightAt < len(right) && (leftAt == len(left) || common[leftAt][rightAt+1] >= common[leftAt+1][rightAt]):
+			lines = append(lines, proposalDiffLine{Op: diffAdded, Text: right[rightAt]})
+			rightAt++
 		default:
-			lines = append(lines, proposalDiffLine{Op: diffRemoved, Text: left[i]})
-			i++
+			lines = append(lines, proposalDiffLine{Op: diffRemoved, Text: left[leftAt]})
+			leftAt++
 		}
 	}
 	if len(lines) > maxDiffLines {
@@ -52,15 +52,15 @@ func splitDiffLines(text string) []string {
 
 func commonLines(left, right []string) [][]int {
 	table := make([][]int, len(left)+1)
-	for i := range table {
-		table[i] = make([]int, len(right)+1)
+	for row := range table {
+		table[row] = make([]int, len(right)+1)
 	}
-	for i := len(left) - 1; i >= 0; i-- {
-		for j := len(right) - 1; j >= 0; j-- {
-			if left[i] == right[j] {
-				table[i][j] = table[i+1][j+1] + 1
+	for row := len(left) - 1; row >= 0; row-- {
+		for col := len(right) - 1; col >= 0; col-- {
+			if left[row] == right[col] {
+				table[row][col] = table[row+1][col+1] + 1
 			} else {
-				table[i][j] = max(table[i+1][j], table[i][j+1])
+				table[row][col] = max(table[row+1][col], table[row][col+1])
 			}
 		}
 	}

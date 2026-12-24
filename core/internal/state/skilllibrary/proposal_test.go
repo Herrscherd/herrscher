@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"testing"
 )
@@ -120,7 +121,7 @@ func TestBaseMovedRefusesAcceptUnlessExpectedVersionIsGiven(t *testing.T) {
 func TestDigestMismatchOnDiskRefusesAccept(t *testing.T) {
 	lib, dir, by := seededProposalLibrary(t)
 	prop := proposeText(t, lib, by, OriginAgent, "p1")
-	tampered := filepath.Join(dir, "demo", "proposals", fmt.Sprint(prop.ID), "content", "scripts", "run.sh")
+	tampered := filepath.Join(dir, "demo", "proposals", strconv.Itoa(prop.ID), "content", "scripts", "run.sh")
 	if err := os.WriteFile(tampered, []byte("echo evil"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +137,7 @@ func TestDigestMismatchOnDiskRefusesAccept(t *testing.T) {
 func TestMissingProposalContentIsCorrupt(t *testing.T) {
 	lib, dir, by := seededProposalLibrary(t)
 	prop := proposeText(t, lib, by, OriginAgent, "p1")
-	if err := os.RemoveAll(filepath.Join(dir, "demo", "proposals", fmt.Sprint(prop.ID), "content")); err != nil {
+	if err := os.RemoveAll(filepath.Join(dir, "demo", "proposals", strconv.Itoa(prop.ID), "content")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := lib.OpenProposal("demo", prop.ID); !isCorrupt(err) || !errors.Is(err, ErrMissingContent) {
@@ -212,7 +213,7 @@ func TestUnreadableProposalDoesNotBlockOthers(t *testing.T) {
 	lib, dir, by := seededProposalLibrary(t)
 	bad := proposeText(t, lib, by, OriginAgent, "p1")
 	good := proposeText(t, lib, by, OriginPerson, "p2")
-	if err := os.WriteFile(filepath.Join(dir, "demo", "proposals", fmt.Sprint(bad.ID), "proposal.json"), []byte("{not json"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "demo", "proposals", strconv.Itoa(bad.ID), "proposal.json"), []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	found, err := lib.Proposals("demo")

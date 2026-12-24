@@ -75,9 +75,9 @@ func TestRecordedWorkspacesListsTheProjectsWithTheirRepositories(t *testing.T) {
 	if err := workspaces.store.AddProject(projects.Project{Name: "work", Repos: []string{"site", "api"}}); err != nil {
 		t.Fatal(err)
 	}
-	projects := workspaces.Projects()
-	if len(projects) != 1 || projects[0].Name != "work" || !slices.Equal(projects[0].Repositories, []string{"site", "api"}) {
-		t.Fatalf("projects = %+v", projects)
+	listed := workspaces.Projects()
+	if len(listed) != 1 || listed[0].Name != "work" || !slices.Equal(listed[0].Repositories, []string{"site", "api"}) {
+		t.Fatalf("projects = %+v", listed)
 	}
 }
 

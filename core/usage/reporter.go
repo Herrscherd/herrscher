@@ -67,7 +67,7 @@ func (n Needs) orNothing() Needs {
 		n.LinkedPerson = func() string { return "" }
 	}
 	if n.Log == nil {
-		n.Log = slog.Default()
+		n.Log = slog.New(slog.DiscardHandler)
 	}
 	return n
 }

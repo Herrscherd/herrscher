@@ -263,7 +263,7 @@ func (x *TranscriptIndex) logger() *slog.Logger {
 	if x.Log != nil {
 		return x.Log
 	}
-	return slog.Default()
+	return slog.New(slog.DiscardHandler)
 }
 
 func continues(known *transcriptFile, size int64) bool {

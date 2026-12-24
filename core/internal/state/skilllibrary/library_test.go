@@ -363,6 +363,36 @@ func TestUnreadableRecordIsReportedAndKept(t *testing.T) {
 	}
 }
 
+func TestRecordTheSystemCannotReadIsReportedAsUnreadable(t *testing.T) {
+	lib, dir := openTemp(t)
+	ctx := context.Background()
+	by := mustAuthor(t)
+	for _, name := range []string{"demo", "other"} {
+		if _, _, err := lib.Create(ctx, personSpec(t, name), by, bodyNamed(name, "v1"), "", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record := filepath.Join(dir, "demo", recordFile)
+	if err := os.Remove(record); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(record, dirMode); err != nil {
+		t.Fatal(err)
+	}
+	_, err := lib.Get("demo")
+	corrupt, ok := errors.AsType[*CorruptError](err)
+	if !ok || corrupt.Skill != "demo" {
+		t.Fatalf("Get on a record the system cannot read = %v; want a CorruptError for demo", err)
+	}
+	found, err := lib.List()
+	if len(found) != 1 || found[0].Name() != "other" || !isCorrupt(err) {
+		t.Fatalf("List = %v, %v; want other and a CorruptError", found, err)
+	}
+	if _, _, err := lib.Create(ctx, personSpec(t, "demo"), by, body("v9"), "", nil); !errors.Is(err, ErrSkillExists) {
+		t.Fatalf("Create over a record the system cannot read = %v; want ErrSkillExists", err)
+	}
+}
+
 func isMoved(err error) bool {
 	_, ok := errors.AsType[*VersionMovedError](err)
 	return ok

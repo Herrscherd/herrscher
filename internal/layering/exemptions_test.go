@@ -17,7 +17,7 @@ func exemptions() map[dependency]string {
 		{"core/internal/manager", "core/internal/approval"}:     untilManagerIsSplit,
 		{"core/internal/manager", "core/internal/forge"}:        untilManagerIsSplit,
 		{"core/internal/manager", "core/internal/organisation"}: untilManagerIsSplit,
-		{"core/internal/manager", "core/internal/projects"}: untilManagerIsSplit,
+		{"core/internal/manager", "core/internal/projects"}:     untilManagerIsSplit,
 		{"core/internal/manager", "core/internal/state"}:        untilManagerIsSplit,
 		{"core/internal/manager", "core/internal/worktree"}:     untilManagerIsSplit,
 		{"core/internal/manager", "core/usage"}:                 untilManagerIsSplit,

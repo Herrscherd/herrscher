@@ -67,3 +67,12 @@ func TestReadStampsTheAuthModeOfTheTargetEvenFromCache(t *testing.T) {
 		t.Fatalf("reader calls = %d, want the second read served from cache", reader.calls)
 	}
 }
+
+func TestAnAPIKeyWinsOverTheLogin(t *testing.T) {
+	if got := AuthModeWith(true); got != AuthKey {
+		t.Errorf("with a key = %v, want key", got)
+	}
+	if got := AuthModeWith(false); got != AuthSubscription {
+		t.Errorf("without a key = %v, want subscription", got)
+	}
+}

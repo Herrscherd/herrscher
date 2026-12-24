@@ -90,18 +90,16 @@ func TestNoTurnIsSaid(t *testing.T) {
 
 func TestTheUsageKeepsItsWireNames(t *testing.T) {
 	raw := usageDesk(t).must(t, member, "org", "usage", acme, "--json")
-	var got struct {
-		Data map[string]any `json:"data"`
-	}
+	var got map[string]any
 	if err := json.Unmarshal([]byte(raw), &got); err != nil {
 		t.Fatalf("%v in %q", err, raw)
 	}
-	if _, told := got.Data["connections"]; told || got.Data["org"] != acme {
-		t.Fatalf("report = %v, want acme and no connection", got.Data)
+	if _, told := got["connections"]; told || got["org"] != acme {
+		t.Fatalf("report = %v, want acme and no connection", got)
 	}
-	rows, listed := got.Data["members"].([]any)
+	rows, listed := got["members"].([]any)
 	if !listed || len(rows) != 1 {
-		t.Fatalf("members = %v, want one line", got.Data["members"])
+		t.Fatalf("members = %v, want one line", got["members"])
 	}
 	line, keyed := rows[0].(map[string]any)
 	if !keyed {

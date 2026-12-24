@@ -445,6 +445,7 @@ decided once, by accepting it or refusing it.
 - `--from` on `propose` reads the daemon's disk, so a session cannot use it: give the content
   with `--body`.
 - Nothing is sent to anyone when a proposal is made, accepted or refused.
+
 ## Importing and promoting: `skill import` and `skill promote`
 
 `skill import` brings a skill that already sits on this machine into the library, with the source

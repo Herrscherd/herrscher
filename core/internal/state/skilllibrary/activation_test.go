@@ -23,9 +23,9 @@ func libraryWithSkills(t *testing.T, names ...string) (*Library, string) {
 
 func standingNamed(t *testing.T, standings []Standing, name string) Standing {
 	t.Helper()
-	for _, standing := range standings {
-		if standing.Name == name {
-			return standing
+	for index := range standings {
+		if standings[index].Name == name {
+			return standings[index]
 		}
 	}
 	t.Fatalf("no standing for %s in %v", name, standings)

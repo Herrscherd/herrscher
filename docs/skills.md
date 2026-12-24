@@ -252,8 +252,8 @@ its creation time, the digest of its content, an optional note, and, for a rever
 it restores (`origin`). Versions are never changed: a revert adds a new version, and a revert
 whose stored content no longer matches the digest of its record is refused.
 
-The digest covers the names and bytes of the files, not their modes: a change of the execute
-bit alone makes no version. Read-only is a rule of the code: the library refuses to write a
+The digest covers the names and bytes of the files, not their modes: the execute bit is not part
+of it, so a change of the execute bit alone makes no version. Read-only is a rule of the code: the library refuses to write a
 plugin skill, but the directories themselves are not protected from another process. Empty
 directories are not kept.
 
@@ -396,6 +396,55 @@ reads the daemon's disk, so only the local principal may use it: a linked person
 `--from` is refused. The folder is opened as a root, and a symbolic link that leaves it is
 refused rather than copied. `--expect <n>` on `edit` refuses the write when the current
 version is not `n`. Without `--expect`, `edit` and `revert` both read the current version just before their write and are refused if another write lands in between, so a concurrent write is never overwritten silently. `revert` takes no `--expect`. `share` reads no version: it only checks the rights and the owner, at the moment of the write.
+
+## Proposals: propose, read, accept, refuse
+
+A proposal is a complete content offered beside a skill. It changes nothing while it is open:
+the skill keeps its current version, and `skill show` and `skill versions` do not move. It is
+decided once, by accepting it or refusing it.
+
+- `skill propose <name>` takes the same content as `edit` (`--body` or `--from`) and an optional
+  `--note`. It needs the write level on the skill, so a viewer who sees a skill cannot propose on
+  it. A session can propose for the person it belongs to; its proposal is recorded with the
+  origin `agent`. A person's proposal is recorded with the origin `person`.
+- `skill proposals <name>` lists the open and decided proposals of a skill. `skill proposal <name> <id>`
+  shows one: its base version, its author, its note, its status, the person who decided it with
+  the decision time, the reason of a refusal, and the diff of each file against the current version
+  (added, removed or modified, with the executable bit when it changed). Binary files show their
+  sizes only. Long files are cut to the changed lines with three lines of context, and a cut is
+  marked with `~`.
+- `skill proposal <name> <id> --file <path>` prints one file of the proposed content, whole. The
+  path is relative to the proposal and must stay inside it.
+- `skill accept <name> <id>` makes a version from the proposed content. The version keeps the
+  author of the proposal, and the accepter is recorded beside it. The digest of the stored
+  content is checked before the version is written. If the skill has moved since the proposal
+  was made, the accept is refused and names both versions; `--expect <n>` names the version the
+  accepter has read and accepts only if it is still current.
+- If the version is written but the proposal cannot be closed, `skill accept` says so: the new
+  version is active, the proposal stays open, and `skill refuse <name> <id>` closes it. The cause
+  goes to the daemon's log, not to the person.
+- `skill refuse <name> <id> [--reason <text>]` closes the proposal without touching the skill.
+- Only a member can accept or refuse. A session and a steward never can: the decision is a
+  human one. A decided proposal cannot be decided again.
+- A proposal is refused on a plugin skill, since plugin skills are read-only. A proposal that would
+  repeat the current content is refused too.
+- A skill holds at most 20 open proposals, and an author at most 5 open proposals on it.
+- A skill keeps the 20 proposals decided last. Deciding a proposal removes the ones decided earlier
+  beyond that count, in the order the decisions were made. The proposal with the highest number is
+  kept as well, even when it was decided long ago. A proposal number is never reused, so a removed
+  number reads as unknown (`no proposal <id> on <name>`), exactly like a number never given.
+- A note or a reason holds at most 2 KiB. A longer one is refused by every write that takes a note:
+  `create`, `edit`, `revert`, `propose` and `refuse`.
+- The text the CLI prints, such as a note, a reason, a description, a body or a proposed file, is
+  shown with its control characters escaped. Line feeds and tabs of multi-line text are kept; the
+  JSON output carries the text unchanged.
+- A skill the caller may not see answers as unknown on every proposal verb, as it does for the
+  other verbs. An unreadable proposal is reported in the `unreadable` field of the JSON listing,
+  and it does not hide the readable ones. The local operator sees the unreadable entries of the
+  skills it cannot read itself; other callers see only the readable proposals.
+- `--from` on `propose` reads the daemon's disk, so a session cannot use it: give the content
+  with `--body`.
+- Nothing is sent to anyone when a proposal is made, accepted or refused.
 
 ## Importing and promoting: `skill import` and `skill promote`
 

@@ -131,7 +131,7 @@ func (a skillActivator) checkVisible(ctx context.Context, name string) error {
 }
 
 func (r skillActivationReport) text(messages *clitext.Messages, lang i18n.Language) (string, error) {
-	return messages.For(lang).Render(r.key(), r.params())
+	return messages.For(lang).Render(r.key(), clitext.Printable(r.params()))
 }
 
 func (r skillActivationReport) params() clitext.Params {
@@ -166,5 +166,5 @@ func (r skillActivationReport) key() clitext.Key {
 }
 
 func (a skillActivator) fail(cause error, key clitext.Key, params clitext.Params) error {
-	return a.cliMessages.Failure(i18n.Resolve(a.lang()), cause, key, params)
+	return a.cliMessages.Failure(i18n.Resolve(a.lang()), cause, key, clitext.Printable(params))
 }

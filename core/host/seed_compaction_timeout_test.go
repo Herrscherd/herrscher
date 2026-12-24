@@ -42,13 +42,14 @@ func (b countingCompactBackend) Compact(context.Context, contracts.CompactReques
 	return contracts.CompactResult{TokensAfter: 50_000, TokensMeasured: true}, nil
 }
 
-func seedWithAutomaticCompactionAndPublish(backend contracts.Backend, timeout time.Duration, publish func(string, contracts.Event)) (string, error) {
+func seedWithAutomaticCompactionAndPublish(t *testing.T, backend contracts.Backend, timeout time.Duration, publish func(string, contracts.Event)) (string, error) {
+	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	policy := compactPolicy(50, contracts.CompactStageBackend)
 	policy.limits = contextwindow.NewLimits("1000", nil)
 	table.compaction = policy
 	runtime := oneShotSeedRuntime{
-		desk:     stubSeedDesk(),
+		desk:     stubSeedDesk(t),
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
 		timeout:  timeout,
@@ -64,7 +65,7 @@ func seedWithAutomaticCompactionAndPublish(backend contracts.Backend, timeout ti
 
 func TestSeedReturnsItsReplyWhenTheAutomaticCompactionOutlivesTheSeed(t *testing.T) {
 	for range 5 {
-		reply, err := seedWithAutomaticCompactionAndPublish(blockingCompactBackend{}, outlivedSeedBudget, nil)
+		reply, err := seedWithAutomaticCompactionAndPublish(t, blockingCompactBackend{}, outlivedSeedBudget, nil)
 		if err != nil {
 			t.Fatalf("seed error = %v, want the reply that the turn already produced", err)
 		}
@@ -77,7 +78,7 @@ func TestSeedReturnsItsReplyWhenTheAutomaticCompactionOutlivesTheSeed(t *testing
 func TestSeedReleasesTheBridgeOnlyAfterTheAutomaticCompactionIsServed(t *testing.T) {
 	for range 200 {
 		var calls atomic.Int32
-		reply, err := seedWithAutomaticCompactionAndPublish(countingCompactBackend{calls: &calls}, time.Minute, nil)
+		reply, err := seedWithAutomaticCompactionAndPublish(t, countingCompactBackend{calls: &calls}, time.Minute, nil)
 		if err != nil || reply != "reply" {
 			t.Fatalf("seed = (%q, %v), want the reply", reply, err)
 		}
@@ -107,7 +108,7 @@ func TestSeedReturnsWhenACompactionIgnoresItsContext(t *testing.T) {
 	}
 	returned := make(chan seeded, 1)
 	go func() {
-		reply, err := seedWithAutomaticCompactionAndPublish(contextDeafCompactBackend{release: release}, cutSeedBudget, nil)
+		reply, err := seedWithAutomaticCompactionAndPublish(t, contextDeafCompactBackend{release: release}, cutSeedBudget, nil)
 		returned <- seeded{reply: reply, err: err}
 	}()
 	select {

@@ -59,7 +59,7 @@ func (s floodStage) Compact(ctx context.Context, req contracts.CompactRequest, _
 func TestSeedRefusesMoreEditsThanOneFrameAndSaysSo(t *testing.T) {
 	backend := &frameCommitBackend{}
 	var emissions seedEmissions
-	reply, err := seedWithStage(floodStage{count: historywire.MaxPruneEdits + 1}, backend, time.Minute, &emissions)
+	reply, err := seedWithStage(t, floodStage{count: historywire.MaxPruneEdits + 1}, backend, time.Minute, &emissions)
 	if err != nil || reply != "reply" {
 		t.Fatalf("seed = (%q, %v), want the reply the turn produced", reply, err)
 	}
@@ -78,7 +78,7 @@ func TestSeedRefusesMoreEditsThanOneFrameAndSaysSo(t *testing.T) {
 func TestSeedPrunesTheMaximumOfEditsInOneFrame(t *testing.T) {
 	backend := &frameCommitBackend{}
 	var emissions seedEmissions
-	reply, err := seedWithStage(floodStage{count: historywire.MaxPruneEdits}, backend, time.Minute, &emissions)
+	reply, err := seedWithStage(t, floodStage{count: historywire.MaxPruneEdits}, backend, time.Minute, &emissions)
 	if err != nil || reply != "reply" {
 		t.Fatalf("seed = (%q, %v), want the reply the turn produced", reply, err)
 	}

@@ -50,12 +50,11 @@ func TestMCPNeverRuleHoldsInBypassWithoutAPrompt(t *testing.T) {
 }
 
 func TestSmartAskRuledToolIsNotJudged(t *testing.T) {
-	desk, approvalTab, _ := newTestDesk(t)
 	var judged atomic.Int32
-	approvalTab.judge = func(context.Context, approval.Request) (approval.Risk, error) {
+	desk, approvalTab, _ := newTestDesk(t, ratedBy(func(context.Context, approval.Request) (approval.Risk, error) {
 		judged.Add(1)
 		return approval.RiskLow, nil
-	}
+	}))
 	addSessionInMode(t, desk.store, "smart", approval.ModeSmart)
 	declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"search": mcp.ToolAsk})
 	decided := decideInBackground(desk, "smart", "mcp__docs__search")

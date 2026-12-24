@@ -24,7 +24,7 @@ func TestAlwaysOnASecretAllowsOnceWithoutWritingARule(t *testing.T) {
 	rules := &recordingRules{}
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
-	out := askInBackground(approvals, sessions, "s1", envSecretRequest(t), askPolicy(), approval.ModeAsk, time.Minute)
+	out := askInBackground(approvals, "s1", envSecretRequest(t), askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 	if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "s1", approvalPickPrefix+pending.ID+":allow-always"); err != nil || !handled {
 		t.Fatal("the operator's pick was not taken")

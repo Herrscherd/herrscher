@@ -45,7 +45,7 @@ func reminderRig(t *testing.T, remind time.Duration, window state.QuietHours) (*
 	t.Helper()
 	store := storeWithWindow(t, window)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), io.Discard).withNotifications(fixedSettings{remind: remind}))
+	approvals := testApprovals(t, servedTo(sessions), remindedAfter(remind))
 	sessions.store = store
 	sessions.quiet = noticeGate{store: store, now: quietNoon}
 	gateway := newNoticeGateway()

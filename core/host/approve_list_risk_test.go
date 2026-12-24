@@ -78,9 +78,9 @@ func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testin
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
-	sessions.setVerdict("s1", req, approval.RiskHigh)
-	approvals := testApprovals(t)
-	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
+	approvalSessions{sessions: sessions}.RecordRisk("s1", req, approval.RiskHigh)
+	approvals := testApprovals(t, servedTo(sessions))
+	out := askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
 	rows := listedApprovalRows(t, listPendingApprovalsJSON(t, approvals, sessions))
@@ -102,8 +102,8 @@ func TestApproveListJSONCarriesAnUnknownRiskAsNull(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(func(string, contracts.Event) {}))
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
-	approvals := testApprovals(t)
-	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
+	approvals := testApprovals(t, servedTo(sessions))
+	out := askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
 	listed := listPendingApprovalsJSON(t, approvals, sessions)
@@ -128,9 +128,9 @@ func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", driver)
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
-	sessions.setVerdict("s1", req, approval.RiskMedium)
-	approvals := testApprovals(t)
-	out := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
+	approvalSessions{sessions: sessions}.RecordRisk("s1", req, approval.RiskMedium)
+	approvals := testApprovals(t, servedTo(sessions))
+	out := askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
 
 	var gatewayDeadline, gatewayRisk string
@@ -196,12 +196,11 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 
 func TestApproveListStatesTheDeadlineInUTCWhateverTheZone(t *testing.T) {
 	zone := time.FixedZone("UTC+2", 2*60*60)
-	approvals := testApprovals(t)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	pending := newTestPendingApproval("s1")
-	pending.deadline = time.Date(2026, 12, 21, 12, 0, 0, 0, zone)
-	release := registerTestApproval(t, approvals, pending)
-	defer release()
+	approvals := testApprovals(t, servedTo(sessions), func(needs *approvaldesk.Needs) {
+		needs.Now = func() time.Time { return time.Date(2026, 12, 21, 11, 0, 0, 0, zone) }
+	})
+	askAndWait(t, approvals, "s1", approval.Request{Tool: "Bash"})
 
 	if listed := listPendingApprovalsJSON(t, approvals, sessions); !strings.Contains(listed, `"deadline":"2026-12-21T10:00:00Z"`) {
 		t.Fatalf("approve list --json = %s, want the deadline in UTC with the Z suffix", listed)
@@ -218,7 +217,7 @@ func TestApproveListStatesTheDeadlineInUTCWhateverTheZone(t *testing.T) {
 func TestApproveListTextNamesTheDeadlineAndRiskInFrench(t *testing.T) {
 	high := approval.RiskHigh
 	deadline := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
-	pending := []approvaldesk.Waiting{
+	pending := []PendingApproval{
 		{ID: "a1", Session: "s1", Tool: "Bash", Subject: "make test", Age: time.Minute, Deadline: deadline, Risk: &high},
 		{ID: "b2", Session: "s2", Tool: "Bash", Subject: "make lint", Age: time.Minute, Deadline: deadline},
 	}
@@ -249,6 +248,6 @@ func TestApproveListNamesEveryRiskLevelApartFromUnknown(t *testing.T) {
 	}
 }
 
-func renderApprovalListing(lang i18n.Language, pending []approvaldesk.Waiting, asJSON bool) (string, error) {
+func renderApprovalListing(lang i18n.Language, pending []PendingApproval, asJSON bool) (string, error) {
 	return cli.Render(clitext.NewMessages(), contracts.DataResult(approvalListing(pending)), nil, asJSON, lang)
 }

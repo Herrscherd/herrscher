@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -18,6 +19,7 @@ const (
 )
 
 type runningSession struct {
+	mu       sync.Mutex
 	agreed   []approval.Request
 	risks    map[approval.Request]approval.Risk
 	shown    []approvaldesk.Waiting
@@ -26,12 +28,20 @@ type runningSession struct {
 }
 
 func (s *runningSession) Show(_ context.Context, waiting approvaldesk.Waiting) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.shown = append(s.shown, waiting)
 }
 
-func (s *runningSession) Remind(_ context.Context, id string) { s.reminded = append(s.reminded, id) }
+func (s *runningSession) Remind(_ context.Context, id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.reminded = append(s.reminded, id)
+}
 
 func (s *runningSession) Close(_ string, outcome approvaldesk.Outcome) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	s.outcomes = append(s.outcomes, outcome)
 }
 

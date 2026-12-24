@@ -55,7 +55,7 @@ func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	reg := newRegistry(clitext.NewMessages())
 	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil, nil)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	approvalTab := testApprovals(t)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	lifecycle, err := sessionLifecycleCommands(handler, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, agent.NewStore(t.TempDir()), approvalTab, sessionTab, hostPlacer{}, nil, "", nil)
 	if err != nil {
 		t.Fatalf("sessionLifecycleCommands: %v", err)

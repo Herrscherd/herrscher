@@ -92,7 +92,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	approvalTab := testApprovals(t, servedTo(sessionTab), reportedTo(testLanguage(), io.Discard).withRules(ruleBookOf(st)))
+	approvalTab := testApprovals(t, servedTo(sessionTab), ruledIn(ruleBookOf(st)))
 	if err = mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}

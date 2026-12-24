@@ -149,8 +149,7 @@ func awaitPending(t *testing.T, tab *approvaldesk.Desk, want int) []approvaldesk
 
 func TestADeviceVerbFromAShellWaitsForAPersonEvenWhenARuleAllowsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		approvalTab := newApprovalTable(clitext.NewMessages(), testLanguage(), io.Discard, productionRegistry(t))
-		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+		approvalTab := testApprovals(t, underTree(productionRegistry(t)))
 		pol := approval.Policy{{Decision: approval.Allow, Tool: "Bash", Pattern: "herrscher device*"}}
 		req := approval.Request{Tool: "Bash", Subject: "herrscher device approve ABCDE-FGHJK"}
 		done := make(chan approval.Decision, 1)

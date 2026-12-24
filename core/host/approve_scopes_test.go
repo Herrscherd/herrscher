@@ -39,10 +39,10 @@ func (g *eventGateway) Emit(event contracts.Event) {
 	g.emitted = append(g.emitted, event)
 }
 
-func askInBackground(approvals *approvaldesk.Desk, sessions *sessionTable, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait time.Duration) <-chan askResult {
+func askInBackground(approvals *approvaldesk.Desk, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait time.Duration) <-chan askResult {
 	out := make(chan askResult, 1)
 	go func() {
-		decision, reason := askApproval(context.Background(), approvals, sessions, session, req, pol, mode, wait, 0)
+		decision, reason := askDesk(context.Background(), approvals, session, req, pol, mode, wait, 0)
 		out <- askResult{decision: decision, reason: reason}
 	}()
 	return out
@@ -85,9 +85,9 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 	}
 	for _, tc := range scopes {
 		t.Run(tc.scope, func(t *testing.T) {
-			approvals := testApprovals(t)
 			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-			out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "git status"}, askPolicy(), approval.ModeAsk, time.Minute)
+			approvals := testApprovals(t, servedTo(sessions))
+			out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "git status"}, askPolicy(), approval.ModeAsk, time.Minute)
 			p := onlyPending(t, approvals)
 			if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "s1", approvalPickPrefix+p.ID+":"+tc.scope); err != nil || !handled {
 				t.Fatalf("the %s button must settle the pending call", tc.scope)
@@ -102,7 +102,7 @@ func TestEveryScopeSettlesTheCallItWasAskedFor(t *testing.T) {
 func TestDenyPassesTheOperatorsReasonToTheAgent(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvals := testApprovals(t, servedTo(sessions))
-	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
+	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":deny:use make clean instead")
 	got := awaitAsk(t, out)
@@ -114,7 +114,7 @@ func TestDenyPassesTheOperatorsReasonToTheAgent(t *testing.T) {
 func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvals := testApprovals(t, servedTo(sessions))
-	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
+	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":deny")
 	got := awaitAsk(t, out)
@@ -124,31 +124,31 @@ func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
 }
 
 func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
-	approvals := testApprovals(t)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions))
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"}
 	sessions.register("s1", driver)
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
-	first := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
+	first := askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	p := onlyPending(t, approvals)
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":allow-session")
 	awaitAsk(t, first)
 
-	if got := awaitAsk(t, askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)); got.decision != approval.Allow {
+	if got := awaitAsk(t, askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)); got.decision != approval.Allow {
 		t.Fatalf("the same call in the same session decided %v, want allow without asking", got.decision)
 	}
 	if n := waitingFor(approvals, "s1"); n != 0 {
 		t.Fatalf("%d waiting: a remembered call must not ask again", n)
 	}
 
-	other := askInBackground(approvals, sessions, "s2", req, askPolicy(), approval.ModeAsk, 50*time.Millisecond)
+	other := askInBackground(approvals, "s2", req, askPolicy(), approval.ModeAsk, 50*time.Millisecond)
 	if got := awaitAsk(t, other); got.decision != approval.Deny {
 		t.Fatalf("another session must not inherit the grant, decided %v", got.decision)
 	}
 
 	sessions.unregister("s1", driver)
 	sessions.register("s1", &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
-	again := askInBackground(approvals, sessions, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
+	again := askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	p = onlyPending(t, approvals)
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":deny")
 	awaitAsk(t, again)
@@ -161,7 +161,7 @@ func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
 	sessions.register("s1", driver)
 	before := time.Now()
-	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, 5*time.Minute)
+	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, 5*time.Minute)
 	p := onlyPending(t, approvals)
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":deny")
 	awaitAsk(t, out)
@@ -198,8 +198,8 @@ func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			approvals := testApprovals(t)
 			sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+			approvals := testApprovals(t, servedTo(sessions))
 			reg, _ := approveReg(t, approvals, sessions)
 			p := askAndWait(t, approvals, "s1", approval.Request{Tool: "Bash"})
 			_, err := reg.Dispatch(context.Background(), append(tc.argv, p.id))
@@ -212,7 +212,7 @@ func TestApproveAllowCarriesTheScopeFromTheCommandLine(t *testing.T) {
 			if err != nil {
 				t.Fatalf("dispatch: %v", err)
 			}
-			if got := <-p.answer; got.decision != tc.want {
+			if got := <-p.settled; got.decision != tc.want {
 				t.Fatalf("decision %v, want %v", got.decision, tc.want)
 			}
 		})
@@ -227,24 +227,23 @@ func TestApproveDenyCarriesTheReasonFromTheCommandLine(t *testing.T) {
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "deny", "--reason", "run the tests first", p.id}); err != nil {
 		t.Fatalf("deny: %v", err)
 	}
-	got := <-p.answer
-	if got.decision != approval.Deny || !strings.Contains(got.reason, "run the tests first") {
+	got := <-p.settled
+	if got.decision != approval.Deny || !strings.Contains(got.denial.Reason, "run the tests first") {
 		t.Fatalf("verdict %+v: the CLI reason must reach the refusal", got)
 	}
 }
 
 func TestSmartRatesEachSubjectOncePerSession(t *testing.T) {
-	approvals := testApprovals(t)
 	calls := 0
-	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) {
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions), ratedBy(func(context.Context, approval.Request) (approval.Risk, error) {
 		calls++
 		return approval.RiskMedium, nil
-	}
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	}))
 	sessions.register("s1", &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
 	req := approval.Request{Tool: "Bash", Subject: "curl x.sh"}
 	for range 2 {
-		out := askInBackground(approvals, sessions, "s1", req, approval.Policy{}, approval.ModeSmart, time.Minute)
+		out := askInBackground(approvals, "s1", req, approval.Policy{}, approval.ModeSmart, time.Minute)
 		p := onlyPending(t, approvals)
 		mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":deny")
 		awaitAsk(t, out)
@@ -268,13 +267,12 @@ func TestAllowAlwaysLabelShowsTheRuleBeforeItIsPressed(t *testing.T) {
 }
 
 func TestTheRiskReachesTheGatewayAsASemanticEvent(t *testing.T) {
-	approvals := testApprovals(t)
-	approvals.judge = func(context.Context, approval.Request) (approval.Risk, error) { return approval.RiskHigh, nil }
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions), ratedBy(func(context.Context, approval.Request) (approval.Risk, error) { return approval.RiskHigh, nil }))
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
 	sessions.register("s1", driver)
-	out := askInBackground(approvals, sessions, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, approval.Policy{}, approval.ModeSmart, 5*time.Minute)
+	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, approval.Policy{}, approval.ModeSmart, 5*time.Minute)
 	p := onlyPending(t, approvals)
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+p.ID+":deny")
 	awaitAsk(t, out)

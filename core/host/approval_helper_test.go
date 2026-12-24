@@ -50,6 +50,10 @@ func ruledIn(rules approvaldesk.Rules) func(*approvaldesk.Needs) {
 	return func(needs *approvaldesk.Needs) { needs.Rules = rules }
 }
 
+func underTree(mounted *cli.Registry) func(*approvaldesk.Needs) {
+	return func(needs *approvaldesk.Needs) { needs.Tree = mounted.Index() }
+}
+
 func named(ids ...string) func(*approvaldesk.Needs) {
 	return func(needs *approvaldesk.Needs) {
 		needs.NewID = func() string {

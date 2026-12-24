@@ -6,10 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func TestPutShareReplacesTheShareOfTheSameTarget(t *testing.T) {

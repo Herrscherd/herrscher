@@ -6,9 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 // LocalPersonID is the person who runs this machine, created on the first start.

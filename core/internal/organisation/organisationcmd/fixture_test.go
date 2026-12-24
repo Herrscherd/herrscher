@@ -43,14 +43,18 @@ type desk struct {
 
 func newDesk(t *testing.T) *desk {
 	t.Helper()
+	store, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	opened := &desk{
 		reg:    cli.NewRegistry(clitext.NewMessages()),
-		store:  state.NewState(filepath.Join(t.TempDir(), "state.json")),
+		store:  store,
 		leases: &endedLeases{},
 		acting: admin,
 		now:    time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC),
 	}
-	err := organisationcmd.Mount(opened.reg, organisationcmd.Needs{
+	err = organisationcmd.Mount(opened.reg, organisationcmd.Needs{
 		Messages: clitext.NewMessages(),
 		Language: func() i18n.Language { return i18n.English },
 		People:   opened.store,

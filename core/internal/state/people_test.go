@@ -9,9 +9,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func writeRawState(t *testing.T, body map[string]any) string {

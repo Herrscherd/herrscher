@@ -6,14 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -43,13 +42,13 @@ func orgTestInput(rest []string, args map[string]string) contracts.Input {
 	return contracts.Input{Rest: rest, Args: args}
 }
 
-func reviewJoin(t *testing.T, store *state.State, person string, role organisation.Role) {
+func reviewJoin(t *testing.T, store *state.State, role organisation.Role) {
 	t.Helper()
-	digest := organisation.InviteDigest("invite-" + person)
+	digest := organisation.InviteDigest("invite-" + reviewAna)
 	if err := store.IssueInvite(orgTestName, role, state.LocalPersonID, digest, time.Now().Add(time.Hour), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.AcceptInvite(digest, person, time.Now()); err != nil {
+	if _, _, err := store.AcceptInvite(digest, reviewAna, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -153,7 +152,7 @@ func TestOrgLeaveRemovesTheMemberAndEndsHerLeases(t *testing.T) {
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
 	reg := orgRegistry(t, store, relay, usage.Ledger{})
-	reviewJoin(t, store, reviewAna, organisation.RoleMember)
+	reviewJoin(t, store, organisation.RoleMember)
 	grantAna(t, proxy)
 	runOrg(t, reg, reviewAna, "leave", orgTestInput([]string{orgTestName}, nil))
 	if _, ok := store.OrgRoleOf(orgTestName, reviewAna); ok {
@@ -172,7 +171,7 @@ func TestOrgRemoveRemovesTheMemberAndEndsHerLeases(t *testing.T) {
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
 	reg := orgRegistry(t, store, relay, usage.Ledger{})
-	reviewJoin(t, store, reviewAna, organisation.RoleMember)
+	reviewJoin(t, store, organisation.RoleMember)
 	grantAna(t, proxy)
 	runOrg(t, reg, authz.LocalPrincipal, "remove", orgTestInput([]string{orgTestName, reviewAna}, nil))
 	if _, ok := store.OrgRoleOf(orgTestName, reviewAna); ok {
@@ -195,11 +194,4 @@ func TestStampUsageAttributesThePersonAndTheConnection(t *testing.T) {
 	if stamped[0].Person != "ana" || stamped[0].Connection != shareTestConnection {
 		t.Fatalf("stamped = %+v, want the session's person and connection", stamped[0])
 	}
-}
-
-func renderedText(res contracts.Result, err error) (string, error) {
-	if err != nil {
-		return "", err
-	}
-	return cli.Render(clitext.NewMessages(), res, nil, false, i18n.English)
 }

@@ -103,7 +103,10 @@ func TestTheUsageKeepsItsWireNames(t *testing.T) {
 	if !listed || len(rows) != 1 {
 		t.Fatalf("members = %v, want one line", got.Data["members"])
 	}
-	line, _ := rows[0].(map[string]any)
+	line, keyed := rows[0].(map[string]any)
+	if !keyed {
+		t.Fatalf("member = %v, want an object", rows[0])
+	}
 	for name, want := range map[string]any{"key": member, "calls": 1.0, "in": 40.0, "out": 4.0, "cost": 1.0} {
 		if line[name] != want {
 			t.Errorf("%s = %v, want %v", name, line[name], want)

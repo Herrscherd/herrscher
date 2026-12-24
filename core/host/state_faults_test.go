@@ -17,7 +17,12 @@ import (
 )
 
 func faultSources() map[string]string {
-	return map[string]string{"state": "../internal/state/*.go", "mcp": "../internal/mcp/record.go", "connection": "../internal/connection/*.go"}
+	return map[string]string{
+		"state":        "../internal/state/*.go",
+		"mcp":          "../internal/mcp/record.go",
+		"connection":   "../internal/connection/*.go",
+		"organisation": "../internal/organisation/errors.go",
+	}
 }
 
 func TestEveryExportedStoreSentinelHasItsTranslation(t *testing.T) {

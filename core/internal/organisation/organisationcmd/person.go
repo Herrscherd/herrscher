@@ -21,18 +21,18 @@ var (
 const listSeparator = ", "
 
 func (c commands) addPerson(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	id, err := personOperand(input)
+	person, err := personOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if err := c.People.AddPerson(organisation.Person{ID: id, Name: id}); err != nil {
+	if err := c.People.AddPerson(organisation.Person{ID: person, Name: person}); err != nil {
 		return contracts.Result{}, err
 	}
-	return c.said(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: id}), nil
+	return c.said(clitext.HostPersonAdded, clitext.Params{clitext.ParamID: person}), nil
 }
 
 func (c commands) linkPerson(_ context.Context, input contracts.Input) (contracts.Result, error) {
-	id, err := personOperand(input)
+	person, err := personOperand(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -40,11 +40,11 @@ func (c commands) linkPerson(_ context.Context, input contracts.Input) (contract
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	person, err := c.People.LinkIdentities(id, identities)
+	linked, err := c.People.LinkIdentities(person, identities)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return c.said(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: person.ID, clitext.ParamIdentities: strings.Join(identities, listSeparator)}), nil
+	return c.said(clitext.HostPersonLinked, clitext.Params{clitext.ParamID: linked.ID, clitext.ParamIdentities: strings.Join(identities, listSeparator)}), nil
 }
 
 func (c commands) listPeople(context.Context, contracts.Input) (contracts.Result, error) {
@@ -63,14 +63,14 @@ func (c commands) listPeople(context.Context, contracts.Input) (contracts.Result
 }
 
 func personOperand(input contracts.Input) (string, error) {
-	id := cli.FirstOperand(input.Get(paramID), input.Rest)
-	if id == "" {
+	person := cli.FirstOperand(input.Get(paramID), input.Rest)
+	if person == "" {
 		return "", errPersonIDMissing
 	}
-	if !organisation.ValidName(id) {
+	if !organisation.ValidName(person) {
 		return "", errPersonIDInvalid
 	}
-	return id, nil
+	return person, nil
 }
 
 func identityOperands(input contracts.Input) ([]string, error) {

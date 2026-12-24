@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/zalando/go-keyring"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"

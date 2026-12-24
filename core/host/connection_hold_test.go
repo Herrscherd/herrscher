@@ -6,9 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -80,7 +79,7 @@ func TestALeaseWhoseShareLevelDroppedBeforeItsGrantIsRefused(t *testing.T) {
 
 func TestALeaseLostBeforeItsGrantIsReleasedAndRefused(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, organisation.RoleMember)
+	reviewJoin(t, store, organisation.RoleMember)
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}

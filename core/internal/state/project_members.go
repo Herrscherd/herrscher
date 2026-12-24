@@ -6,9 +6,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 // ProjectRole is what a member may do in a project. It is a third axis, apart from the daemon's roles and an organisation's.

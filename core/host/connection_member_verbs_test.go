@@ -4,13 +4,12 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/organisation"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -23,7 +22,7 @@ func setMemberRoleTest(t *testing.T, store *state.State, person string) {
 
 func TestAnOrgAdminWithTheMemberRoleMovesAndSharesItsConnections(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, organisation.RoleAdmin)
+	reviewJoin(t, store, organisation.RoleAdmin)
 	setMemberRoleTest(t, store, reviewAna)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	ctx := principalCtx(t, reviewAna)
@@ -48,7 +47,7 @@ func TestAnOrgAdminWithTheMemberRoleMovesAndSharesItsConnections(t *testing.T) {
 
 func TestAPlainMemberOfTheOrganisationCannotMoveOrShareItsConnection(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, organisation.RoleMember)
+	reviewJoin(t, store, organisation.RoleMember)
 	setMemberRoleTest(t, store, reviewAna)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestOwnedByAna, organisation.Owner(orgTestName)); err != nil {

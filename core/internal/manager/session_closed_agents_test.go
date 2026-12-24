@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -132,9 +133,9 @@ func listJSON(t *testing.T, h *Handler) string {
 	return out
 }
 
-func parentListRow(t *testing.T, h *Handler, name string) sessionJSON {
+func parentListRow(t *testing.T, h *Handler, name string) protocol.SessionRow {
 	t.Helper()
-	var rows []sessionJSON
+	var rows []protocol.SessionRow
 	if err := json.Unmarshal([]byte(listJSON(t, h)), &rows); err != nil {
 		t.Fatalf("not JSON: %v", err)
 	}
@@ -144,5 +145,5 @@ func parentListRow(t *testing.T, h *Handler, name string) sessionJSON {
 		}
 	}
 	t.Fatalf("no row for %q in %+v", name, rows)
-	return sessionJSON{}
+	return protocol.SessionRow{}
 }

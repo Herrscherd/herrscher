@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/budgettest"
 )
@@ -36,7 +37,7 @@ func TestSessionUsageIsFlaggedIncompleteWhenItsBudgetEndsMidRead(t *testing.T) {
 	path := state.TranscriptPath(h.PartDir(), "lead")
 	writeUsageReplies(t, path, lines)
 
-	live := sessionJSON{Name: "lead"}
+	live := protocol.SessionRow{Name: "lead"}
 	h.attachUsage(t.Context(), &live)
 	if live.Usage == nil || live.UsageIncomplete {
 		t.Fatalf("attachUsage with a live context = usage %v, incomplete %t, want usage and complete", live.Usage, live.UsageIncomplete)
@@ -46,7 +47,7 @@ func TestSessionUsageIsFlaggedIncompleteWhenItsBudgetEndsMidRead(t *testing.T) {
 	}
 
 	h.folds.Forget(path)
-	cold := sessionJSON{Name: "lead"}
+	cold := protocol.SessionRow{Name: "lead"}
 	h.attachUsage(budgettest.After(2), &cold)
 	if cold.Usage != nil || !cold.UsageIncomplete {
 		t.Fatalf("attachUsage with the budget ending mid-read = usage %+v, incomplete %t, want no usage and incomplete", cold.Usage, cold.UsageIncomplete)

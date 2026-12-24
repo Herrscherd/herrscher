@@ -12,16 +12,16 @@ import (
 )
 
 func TestSessionJSONRowStatus(t *testing.T) {
-	if r := sessionJSONRow(&state.State{}, state.Session{Person: state.LocalPersonID, Name: "a"}); r.Status != "running" {
+	if r := sessionRowOf(&state.State{}, state.Session{Person: state.LocalPersonID, Name: "a"}); r.Status != "running" {
 		t.Fatalf("live row status = %q, want running", r.Status)
 	}
-	if r := sessionJSONRow(&state.State{}, state.Session{Person: state.LocalPersonID, Name: "a", Archived: true}); r.Status != "archived" {
+	if r := sessionRowOf(&state.State{}, state.Session{Person: state.LocalPersonID, Name: "a", Archived: true}); r.Status != "archived" {
 		t.Fatalf("archived row status = %q, want archived", r.Status)
 	}
-	if got := sessionJSONRow(&state.State{}, state.Session{Person: state.LocalPersonID, Name: "a", ResumeToken: "tok"}); !got.Resumable {
+	if got := sessionRowOf(&state.State{}, state.Session{Person: state.LocalPersonID, Name: "a", ResumeToken: "tok"}); !got.Resumable {
 		t.Fatalf("ResumeToken set → Resumable must be true")
 	}
-	if got := sessionJSONRow(&state.State{}, state.Session{Person: state.LocalPersonID, Name: "b"}); got.Resumable {
+	if got := sessionRowOf(&state.State{}, state.Session{Person: state.LocalPersonID, Name: "b"}); got.Resumable {
 		t.Fatalf("no ResumeToken → Resumable must be false")
 	}
 }

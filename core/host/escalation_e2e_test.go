@@ -188,7 +188,7 @@ func TestASessionPickIsRefusedBeforeEscalation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			rig := newEscalationRig(t)
 			go askDesk(t.Context(), rig.approvals, "s2", tc.request,
-				approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "*"}}, approval.ModeAsk, time.Minute, 0)
+				approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "*"}}, approval.ModeAsk, time.Minute)
 			asked := onlyPending(t, rig.approvals)
 
 			done := rig.dispatchAsync(t, []string{nsSession, "pick", "--name", "s1", "--value", approvalPickPrefix + asked.ID + ":allow"})
@@ -249,7 +249,7 @@ func TestApproveListShowsASessionOnlyItsOwnQuestions(t *testing.T) {
 	other := make(chan approval.Decision, 1)
 	go func() {
 		decision, _ := askDesk(t.Context(), rig.approvals, "s2", approval.Request{Tool: "Bash", Subject: "git push"},
-			approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "git push*"}}, approval.ModeAsk, time.Minute, 0)
+			approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "git push*"}}, approval.ModeAsk, time.Minute)
 		other <- decision
 	}()
 	onlyPending(t, rig.approvals)

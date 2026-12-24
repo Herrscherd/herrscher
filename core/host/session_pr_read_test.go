@@ -14,7 +14,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -156,7 +155,9 @@ func listedApprovalSessions(ctx context.Context, t *testing.T, list func(context
 	if err != nil {
 		t.Fatalf("approve list render: %v", err)
 	}
-	var pending []approvaldesk.Waiting
+	var pending []struct {
+		Session string `json:"session"`
+	}
 	if err := json.Unmarshal([]byte(raw), &pending); err != nil {
 		t.Fatalf("approve list %q does not decode: %v", raw, err)
 	}

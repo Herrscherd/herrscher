@@ -64,7 +64,7 @@ func TestTheSmartWarningsNeverLogASecretValue(t *testing.T) {
 			approvals := testApprovals(t, reportedTo(testLanguage(), &warn), ratedBy(tt.judge))
 			unanswered, cancel := context.WithCancel(t.Context())
 			cancel()
-			askDesk(unanswered, approvals, "s1", req, approval.Policy{}, approval.ModeSmart, time.Minute, 0)
+			askDesk(unanswered, approvals, "s1", req, approval.Policy{}, approval.ModeSmart, time.Minute)
 			if warn.Len() == 0 {
 				t.Fatal("no warning was written, the test checks nothing")
 			}

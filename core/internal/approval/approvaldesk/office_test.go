@@ -163,8 +163,8 @@ func (o *office) number() string {
 
 func (o *office) problems() []approvaldesk.Problem {
 	problems := make([]approvaldesk.Problem, len(o.troubles))
-	for index, trouble := range o.troubles {
-		problems[index] = trouble.Problem
+	for index := range o.troubles {
+		problems[index] = o.troubles[index].Problem
 	}
 	return problems
 }

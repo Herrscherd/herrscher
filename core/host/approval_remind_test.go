@@ -58,7 +58,7 @@ func reminderRig(t *testing.T, remind time.Duration, window state.QuietHours) (*
 }
 
 func unansweredAsk(approvals *approvaldesk.Desk, wait time.Duration) approval.Decision {
-	decision, _ := askDesk(context.Background(), approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, wait, 0)
+	decision, _ := askDesk(context.Background(), approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, wait)
 	return decision
 }
 

@@ -76,8 +76,8 @@ func buildTestRegistry(ctx context.Context, options Options, hostState *state.St
 	return reg, built, err
 }
 
-func askDesk(ctx context.Context, approvals *approvaldesk.Desk, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait, bound time.Duration) (approval.Decision, string) {
-	decision, denial := approvals.Decide(ctx, approvaldesk.Question{Session: session, Request: req, Policy: pol, Mode: mode, Wait: wait, Bound: bound})
+func askDesk(ctx context.Context, approvals *approvaldesk.Desk, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait time.Duration) (approval.Decision, string) {
+	decision, denial := approvals.Decide(ctx, approvaldesk.Question{Session: session, Request: req, Policy: pol, Mode: mode, Wait: wait})
 	return decision, approvalDenialText(clitext.NewMessages(), testLanguage(), denial, describeRequest(req))
 }
 
@@ -148,4 +148,13 @@ func assertSettlement(t *testing.T, asked waitingRequest, answered bool) {
 	if _, waits := asked.approvals.Find(asked.id); waits == answered {
 		t.Fatalf("the request still waits: %v, want settled: %v", waits, answered)
 	}
+}
+
+func pendingRows(approvals *approvaldesk.Desk, sessions *sessionTable) []PendingApproval {
+	waiting := approvals.Waiting()
+	rows := make([]PendingApproval, 0, len(waiting))
+	for idx := range waiting {
+		rows = append(rows, pendingApprovalOf(sessions, waiting[idx], time.Now()))
+	}
+	return rows
 }

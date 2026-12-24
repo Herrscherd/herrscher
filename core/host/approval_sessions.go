@@ -62,9 +62,9 @@ func (a approvalAudience) Remind(ctx context.Context, id string) {
 	a.sessions.remindApproval(ctx, a.session, id)
 }
 
-func (a approvalAudience) Close(id string, outcome approvaldesk.Outcome) {
+func (a approvalAudience) Close(requestID string, outcome approvaldesk.Outcome) {
 	if a.driver != nil {
-		a.driver.publishApproval([]contracts.Event{{T: eventwire.EventApprovalAnswered, Value: id, Text: approvalOutcomeWord(outcome)}})
+		a.driver.publishApproval([]contracts.Event{{T: eventwire.EventApprovalAnswered, Value: requestID, Text: approvalOutcomeWord(outcome)}})
 	}
 }
 

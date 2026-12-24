@@ -35,6 +35,7 @@ type Question struct {
 
 type place struct {
 	Waiting
+
 	answer chan Answer
 }
 
@@ -238,23 +239,23 @@ func (d *Desk) Settle(id string, answer Answer) bool {
 	return true
 }
 
-func (d *Desk) deliver(id string, answer Answer) bool {
+func (d *Desk) deliver(requestID string, answer Answer) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	asked := d.waiting[id]
+	asked := d.waiting[requestID]
 	if asked == nil || !d.needs.Now().Before(asked.Deadline) {
 		return false
 	}
-	delete(d.waiting, id)
+	delete(d.waiting, requestID)
 	asked.answer <- answer
 	return true
 }
 
-// Find returns the waiting request that id names.
-func (d *Desk) Find(id string) (Waiting, bool) {
+// Find returns the waiting request that requestID names.
+func (d *Desk) Find(requestID string) (Waiting, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	asked := d.waiting[id]
+	asked := d.waiting[requestID]
 	if asked == nil {
 		return Waiting{}, false
 	}

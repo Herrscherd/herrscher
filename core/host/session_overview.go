@@ -81,8 +81,9 @@ func knownCost(cost float64, complete bool) *float64 {
 
 func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
 	waiting := make(map[string]bool)
-	for _, pending := range src.approvals.Waiting() {
-		waiting[pending.Session] = true
+	pending := src.approvals.Waiting()
+	for index := range pending {
+		waiting[pending[index].Session] = true
 	}
 	sessions := src.st.SnapshotSessions()
 	out := make([]SessionOverview, 0, len(sessions))

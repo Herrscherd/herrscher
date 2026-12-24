@@ -44,8 +44,9 @@ func answerApproval(approvalTab *approvaldesk.Desk, id string, decision approval
 
 func waitingFor(approvalTab *approvaldesk.Desk, session string) int {
 	n := 0
-	for _, p := range approvalTab.Waiting() {
-		if p.Session == session {
+	waiting := approvalTab.Waiting()
+	for index := range waiting {
+		if waiting[index].Session == session {
 			n++
 		}
 	}
@@ -124,7 +125,7 @@ func TestPickRoutesApprovalValuesAwayFromTheBackend(t *testing.T) {
 		pol := approval.Policy{{Decision: approval.Ask, Tool: "*", Pattern: ""}}
 		done := make(chan approval.Decision, 1)
 		go func() {
-			d, _ := askDesk(context.Background(), approvalTab, "s-no-driver", approval.Request{Tool: "Bash", Subject: "x"}, pol, approval.ModeAsk, 5*time.Second, 0)
+			d, _ := askDesk(context.Background(), approvalTab, "s-no-driver", approval.Request{Tool: "Bash", Subject: "x"}, pol, approval.ModeAsk, 5*time.Second)
 			done <- d
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
@@ -154,7 +155,7 @@ func TestADeviceVerbFromAShellWaitsForAPersonEvenWhenARuleAllowsIt(t *testing.T)
 		req := approval.Request{Tool: "Bash", Subject: "herrscher device approve ABCDE-FGHJK"}
 		done := make(chan approval.Decision, 1)
 		go func() {
-			d, _ := askDesk(context.Background(), approvalTab, "s1", req, pol, approval.ModeBypass, 5*time.Second, 0)
+			d, _ := askDesk(context.Background(), approvalTab, "s1", req, pol, approval.ModeBypass, 5*time.Second)
 			done <- d
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID

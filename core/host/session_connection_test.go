@@ -6,15 +6,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
-	catalog := connectionTestCatalog(t, "")
+	catalog := connectionTestCatalog(t)
 	createTestProfile(t, catalog, "max-1")
 	createTestProfile(t, catalog, "max-2")
 	st := connectionTestState(t)
@@ -49,11 +47,9 @@ func TestASessionBoundToTheDefaultConnectionKeepsItUntilItCloses(t *testing.T) {
 }
 
 func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
-	catalog := connectionTestCatalog(t, "")
+	catalog := connectionTestCatalog(t)
 	st := connectionTestState(t)
-	if _, err := addConnection(WithLocalOperator(t.Context()), clitext.NewMessages(), i18n.English, st, catalog.over(st), connectionInput(map[string]string{connRefParam: "testbackend:work"})); err != nil {
-		t.Fatal(err)
-	}
+	addShareTestConnectionOwnedBy(t, st, "testbackend:work", state.LocalPersonID)
 	if err := st.SetDefaultConnection("testbackend:work", backendfixture.Kind, catalog.over(st).FoundIDs); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +60,7 @@ func TestASessionBoundToADeclaredConnectionBlocksItsRemoval(t *testing.T) {
 	if _, err := bindSessionConnection(st, catalog.over(st), sess, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	err := removeConnection(clitext.NewMessages(), st, catalog.over(st), connectionInput(map[string]string{connRefParam: "testbackend:work"}))
+	err := runConnection(WithLocalOperator(t.Context()), connectionTestRegistry(t, st, catalog, &relayHub{}, nil), "remove", nil, "testbackend:work")
 	if !errors.Is(err, connection.ErrInUse) || !strings.Contains(err.Error(), "revue") {
 		t.Fatalf("remove of a bound declared connection gave %v, want ErrConnectionInUse naming the session revue", err)
 	}

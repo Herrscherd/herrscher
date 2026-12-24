@@ -42,7 +42,7 @@ func accessQuestionListed(ctx context.Context, store *state.State, question *acc
 	if listedForCaller(ctx, store, question.session) {
 		return true
 	}
-	return store != nil && mayAnswer(ctx) && requireManage(ctx, store, question.connection) == nil
+	return store != nil && mayAnswer(ctx) && connectionRights(store).Require(ctx, question.connection) == nil
 }
 
 func mayAnswer(ctx context.Context) bool {

@@ -156,9 +156,7 @@ func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 
 func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 	fx := isolateTokenTest(t)
-	if _, err := addWithToken(t, fx, "testbackend:work", tokenSentinel+"\n"); err != nil {
-		t.Fatal(err)
-	}
+	fx.declareWithToken(t, "testbackend:work")
 	zone := time.FixedZone("UTC+2", 2*60*60)
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)

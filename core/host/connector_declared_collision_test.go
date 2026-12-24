@@ -11,7 +11,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
@@ -164,7 +163,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	catalog := connectionTestCatalog(t, "")
+	catalog := connectionTestCatalog(t)
 	catalog.families = []string{"alpha"}
 	catalog.partDir = filepath.Dir(statePath)
 	fake := connectorstest.New(t, "alpha")
@@ -185,9 +184,10 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	}()
 	receive(t, prompting, "the terminal prompt to open")
 
+	registry := connectionTestRegistry(t, store, catalog, &relayHub{}, nil)
 	declaration := make(chan error, 1)
 	go func() {
-		_, addErr := addConnection(t.Context(), clitext.NewMessages(), i18n.English, store, catalog.over(store), connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
+		addErr := runConnection(t.Context(), registry, "add", map[string]string{"owner": "sam"}, "alpha:box")
 		declaration <- addErr
 	}()
 	declarationErr := receive(t, declaration, "the declaration while the terminal prompt is open")
@@ -210,7 +210,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	catalog := connectionTestCatalog(t, "")
+	catalog := connectionTestCatalog(t)
 	catalog.families = []string{"alpha"}
 	catalog.partDir = filepath.Dir(statePath)
 	fake := connectorstest.New(t, "alpha")
@@ -237,9 +237,10 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 	}()
 	receive(t, entered, "the terminal write reaching its write")
 
+	registry := connectionTestRegistry(t, store, catalog, &relayHub{}, nil)
 	declaration := make(chan error, 1)
 	go func() {
-		_, addErr := addConnection(t.Context(), clitext.NewMessages(), i18n.English, store, catalog.over(store), connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
+		addErr := runConnection(t.Context(), registry, "add", map[string]string{"owner": "sam"}, "alpha:box")
 		close(declared)
 		declaration <- addErr
 	}()

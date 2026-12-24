@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
@@ -18,7 +19,7 @@ func addListHelp(reg *cli.Registry) {
 	setChoices(reg, clitext.ParamChoices, agent.ReplyRuleNames(), clitext.CommandHelpKey([]string{nsAgent, "set-reply"}), clitext.CmdParamAgentSetReplyRule)
 	setChoices(reg, clitext.ParamChoices, connectors.AccessNames(), clitext.ConnectorHelpKey(connectorcmd.VerbGrant), clitext.CmdParamConnectorAccess, clitext.CmdParamConnectorAgents)
 	setChoices(reg, clitext.ParamChoices, whatValues(), clitext.CmdParamSessionRewindWhat)
-	setChoices(reg, clitext.ParamChoices, connectionLevelNames(), clitext.CmdParamConnectionAccess)
+	setChoices(reg, clitext.ParamChoices, connection.LevelNames(), clitext.CmdParamConnectionAccess)
 	setChoices(reg, clitext.ParamChoices, orgRoleNames(), clitext.CmdParamOrgRole)
 	setChoices(reg, clitext.ParamChoices, issueStateNames(), clitext.CmdParamSessionIssueState)
 	setChoices(reg, clitext.ParamChoices, mcpcmd.ToolRuleNames(), clitext.CmdParamMCPRule)

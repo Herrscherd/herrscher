@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -709,7 +710,7 @@ func assertRefusedBeforeRunning(t *testing.T, h *hub, args []string, want error)
 
 func TestRoleLessInstallRefusesALinkedHumanOnConnectionVerbs(t *testing.T) {
 	h := authzHubOver(t, roleLessInstallWithLinkedHuman(t), productionRegistry(t))
-	assertRefusedBeforeRunning(t, h, []string{nsConnection, "list"}, errConnectionNeedsOperator)
+	assertRefusedBeforeRunning(t, h, []string{nsConnection, "list"}, connectioncmd.ErrNeedsOperator)
 }
 
 func TestRoleLessInstallAdmitsALinkedHumanOnAMutatingVerb(t *testing.T) {
@@ -722,8 +723,8 @@ func TestRoleLessInstallAdmitsALinkedHumanOnAMutatingVerb(t *testing.T) {
 func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
 	h := authzHubOver(t, authzState(t, nil, nil), productionRegistry(t))
 	_, err := h.authorize(context.Background(), []string{nsConnection, "list"})
-	if !errors.Is(err, errConnectionNeedsOperator) {
-		t.Fatalf("connection list with no identity: err = %v, want %v", err, errConnectionNeedsOperator)
+	if !errors.Is(err, connectioncmd.ErrNeedsOperator) {
+		t.Fatalf("connection list with no identity: err = %v, want %v", err, connectioncmd.ErrNeedsOperator)
 	}
 }
 

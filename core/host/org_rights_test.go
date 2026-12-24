@@ -25,10 +25,10 @@ func TestAnExMembersAdminShareGivesNoRightAnywhere(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := principalCtx(t, reviewAna)
-	if err := requireManage(ctx, store, shareTestConnection); !errors.Is(err, errConnectionRight) {
-		t.Fatalf("manage: err = %v, want errConnectionRight", err)
+	if err := connectionRights(store).Require(ctx, shareTestConnection); !errors.Is(err, connection.ErrRight) {
+		t.Fatalf("manage: err = %v, want connection.ErrRight", err)
 	}
-	visible, err := visibleShares(ctx, store)
+	visible, err := connectionRights(store).Managed(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,8 +70,7 @@ func TestMovingAConnectionEndsItsLeases(t *testing.T) {
 	relay := shareTestRelay(t, shareTestConnection)
 	proxy := relay.running()
 	grantAs(t, proxy, "s-ana", reviewAna)
-	input := orgTestInput([]string{shareTestConnection}, map[string]string{orgToParam: state.OrgOwner(orgTestName)})
-	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, relay, input); err != nil {
+	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, relay, shareTestConnection, state.OrgOwner(orgTestName)); err != nil {
 		t.Fatalf("move: %v", err)
 	}
 	if left := proxy.RevokeConnection(shareTestConnection); left != 0 {
@@ -90,9 +89,8 @@ func TestAnExMemberCannotRequestAnOrganisationConnection(t *testing.T) {
 	}
 	clock := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
 	sessions := accessTestSessions(&clock)
-	catalog := connectionTestCatalog(t, "")
-	input := contracts.Input{Rest: []string{shareTestConnection}}
-	_, err := requestConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, catalog.over(store), sessions, input)
+	catalog := connectionTestCatalog(t)
+	_, err := requestConnection(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, catalog.over(store), sessions, shareTestConnection, "")
 	if !errors.Is(err, connection.ErrNotMember) {
 		t.Fatalf("request err = %v, want connection.ErrNotMember", err)
 	}

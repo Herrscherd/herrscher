@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -257,13 +258,13 @@ func TestRefusedTakenNameReturnsAnAlreadyConvertedRefusalUnchanged(t *testing.T)
 	h := takenNameHub(t, state.Session{Name: "revue", Person: "sam"})
 	ctx := contracts.WithPrincipal(context.Background(), linkedChatIdentity)
 	taken := &manager.SessionExistsError{Name: "revue"}
-	once := refusedAccessError{notice: contracts.AccessRefused(accessNameTakenEN), cause: taken}
+	once := &cli.AccessRefusedError{Reason: accessNameTakenEN, Cause: taken}
 	got := h.refusedTakenName(ctx, once)
-	converted, ok := errors.AsType[refusedAccessError](got)
+	converted, ok := errors.AsType[*cli.AccessRefusedError](got)
 	if !ok {
 		t.Fatalf("the refusal came back as %v, want the converted refusal", got)
 	}
-	if nested, twice := errors.AsType[refusedAccessError](converted.cause); twice {
+	if nested, twice := errors.AsType[*cli.AccessRefusedError](converted.Cause); twice {
 		t.Fatalf("the refusal was converted again and wraps %v", nested)
 	}
 	if !errors.Is(converted, taken) {

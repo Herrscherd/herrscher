@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -172,8 +173,8 @@ func projectFaultRows() []projectFaultRow {
 		{state.ErrProjectHostListed, clitext.ProjectHostListed, false},
 		{state.ErrCallerUnlinked, clitext.ProjectCallerUnlinked, false},
 		{state.ErrProjectNotGoverned, clitext.ProjectNotGoverned, false},
-		{state.ErrInviteExpired, clitext.ProjectInviteExpired, false},
-		{state.ErrInviteUnknown, clitext.ProjectInviteUnknown, false},
+		{organisation.ErrInviteExpired, clitext.ProjectInviteExpired, false},
+		{organisation.ErrInviteUnknown, clitext.ProjectInviteUnknown, false},
 	}
 }
 

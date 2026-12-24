@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func jsonArgs(kv ...string) contracts.Input {
@@ -108,7 +108,7 @@ func TestProjectInviteJSONCarriesTheToken(t *testing.T) {
 	if view.Name != "shop" || view.Role != "read" || view.Token == "" {
 		t.Fatalf("the invitation JSON is %+v, want the project, the role and the token", view)
 	}
-	if len(st.ProjectInvites) == 0 || st.ProjectInvites[len(st.ProjectInvites)-1].Digest != state.InviteDigest(view.Token) {
+	if len(st.ProjectInvites) == 0 || st.ProjectInvites[len(st.ProjectInvites)-1].Digest != organisation.InviteDigest(view.Token) {
 		t.Fatal("the token in the JSON is not the one the invitation was issued with")
 	}
 }

@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -25,7 +26,7 @@ func shareTestStore(t *testing.T, connections ...string) *state.State {
 	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, person := range []string{state.LocalPersonID, "ana"} {
-		if err := store.AddPerson(state.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
+		if err := store.AddPerson(organisation.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -184,7 +185,7 @@ func TestADenyEndsTheLeasesThePersonAlreadyHolds(t *testing.T) {
 func TestNoConnectionTokenReachesAnAccessQuestion(t *testing.T) {
 	fx := isolateTokenTest(t)
 	fx.declareWithToken(t, shareTestConnection)
-	if err := fx.store.AddPerson(state.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
+	if err := fx.store.AddPerson(organisation.Person{ID: "ana", Name: "ana", Identities: []string{"ana"}}); err != nil {
 		t.Fatal(err)
 	}
 	rig := newAccessRigOver(fx.store, fx.catalog)

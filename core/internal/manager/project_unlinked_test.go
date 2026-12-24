@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -71,7 +72,7 @@ func TestAnEmptyPrincipalIsRefusedEvenOnAnOpenProject(t *testing.T) {
 func TestAnUnlinkedDeviceCannotCreateASessionOnAGovernedProject(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
-	if err := st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddProjectMember("app", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {
@@ -89,7 +90,7 @@ func TestAnUnlinkedDeviceCannotCreateASessionOnAGovernedProject(t *testing.T) {
 func TestAGuestSessionCannotCreateASessionOnAGovernedProject(t *testing.T) {
 	h, _, _, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
-	if err := st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddProjectMember("app", "sam", state.ProjectRoleAdmin, state.PersonActor("sam"), time.Now()); err != nil {

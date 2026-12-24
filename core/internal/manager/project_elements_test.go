@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -14,7 +15,7 @@ func governedShopWithRepos(t *testing.T) (*Handler, *state.State) {
 	t.Helper()
 	h, _, st := projectFixture(t, t.TempDir())
 	addProjectFixture(t, st, "shop", "api", "web")
-	for _, person := range []state.Person{{ID: "sam", Identities: []string{"chat:1"}}, {ID: "lea", Identities: []string{"chat:2"}}} {
+	for _, person := range []organisation.Person{{ID: "sam", Identities: []string{"chat:1"}}, {ID: "lea", Identities: []string{"chat:2"}}} {
 		if err := st.AddPerson(person); err != nil {
 			t.Fatal(err)
 		}

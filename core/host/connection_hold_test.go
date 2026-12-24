@@ -7,7 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
@@ -79,7 +79,7 @@ func TestALeaseWhoseShareLevelDroppedBeforeItsGrantIsRefused(t *testing.T) {
 
 func TestALeaseLostBeforeItsGrantIsReleasedAndRefused(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
+	reviewJoin(t, store, organisation.RoleMember)
 	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
 		t.Fatal(err)
 	}
@@ -91,8 +91,6 @@ func TestALeaseLostBeforeItsGrantIsReleasedAndRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hold: %v", err)
 	}
-	if _, err := leaveOrg(principalCtx(t, reviewAna), clitext.NewMessages(), i18n.English, store, relay, orgTestInput([]string{orgTestName}, nil)); err != nil {
-		t.Fatalf("leave: %v", err)
-	}
+	leaveOrgAs(t, store, relay, reviewAna)
 	requireRefusedLease(t, proxy, relayedTokenOf(req, hold))
 }

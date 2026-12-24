@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -90,7 +91,7 @@ func TestAnotherIdentityOfTheSameGatewayStaysUnlinked(t *testing.T) {
 
 func TestADeclaredOwnerAlreadyLinkedToSomeoneElseKeepsThatLink(t *testing.T) {
 	h, st := ownedHub(t)
-	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LinkIdentities("sam", []string{"chat:7"}); err != nil {
@@ -152,7 +153,7 @@ func TestALinkedViewerCannotAnswerTheAgentsQuestionButAMemberCan(t *testing.T) {
 
 func TestALinkedMemberCannotAnswerAQuestionOnSomeoneElsesSession(t *testing.T) {
 	h, st := ownedHub(t)
-	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LinkIdentities("sam", []string{"chat:9"}); err != nil {

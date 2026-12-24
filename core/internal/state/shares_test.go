@@ -8,11 +8,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func TestPutShareReplacesTheShareOfTheSameTarget(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
@@ -56,7 +57,7 @@ func TestPutShareRefusesUnknownTargetsAndConnections(t *testing.T) {
 
 func TestRemoveDeclaredConnectionDropsItsShares(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
@@ -75,7 +76,7 @@ func TestRemoveDeclaredConnectionDropsItsShares(t *testing.T) {
 
 func TestShareOfReturnsTheShareOfThePerson(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
@@ -95,7 +96,7 @@ func TestShareOfReturnsTheShareOfThePerson(t *testing.T) {
 
 func TestTouchShareWritesAtMostOncePerMinute(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
@@ -130,10 +131,10 @@ func TestTouchShareWritesAtMostOncePerMinute(t *testing.T) {
 func TestSharesKeepTheirOriginAcrossALoad(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	if err := s.AddPerson(Person{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: LocalPersonID, Name: LocalPersonID, Identities: []string{LocalPersonID}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AddDeclaredConnection("banyan:max-1", "banyan", LocalPersonID, false, computed()); err != nil {
@@ -164,7 +165,7 @@ func TestConnectionOwnerDefaultsToTheLocalPerson(t *testing.T) {
 
 func TestPrunedConnectionLosesItsShares(t *testing.T) {
 	s := newConnectionState(t)
-	if err := s.AddPerson(Person{ID: "sam"}); err != nil {
+	if err := s.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AttachConnection("banyan:gone", "banyan", LocalPersonID, false); err != nil {
@@ -184,7 +185,7 @@ func TestPrunedConnectionLosesItsShares(t *testing.T) {
 func TestReattachedConnectionUnderAnotherOwnerLosesItsShares(t *testing.T) {
 	s := newConnectionState(t)
 	for _, id := range []string{"sam", "lea"} {
-		if err := s.AddPerson(Person{ID: id}); err != nil {
+		if err := s.AddPerson(organisation.Person{ID: id}); err != nil {
 			t.Fatal(err)
 		}
 	}

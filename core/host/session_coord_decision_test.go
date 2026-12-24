@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,7 +25,7 @@ func coordHubLinked(t *testing.T, person, role string, verbs ...[]string) *hub {
 		}
 	}
 	for _, id := range []string{"sam", "alex"} {
-		if err := st.AddPerson(state.Person{ID: id}); err != nil {
+		if err := st.AddPerson(organisation.Person{ID: id}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -67,7 +68,7 @@ func refusedOrAsked(ctx context.Context, t *testing.T, h *hub, args []string) {
 
 func TestAViewerIdentityIsRefusedASessionWriteWithoutAQuestion(t *testing.T) {
 	h, st := linkedHub(t, []state.Session{{Name: "revue", Person: "sam"}})
-	if err := st.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LinkIdentities("sam", []string{"chat:2"}); err != nil {

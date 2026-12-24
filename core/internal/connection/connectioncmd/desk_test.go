@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -155,7 +156,7 @@ func newDesk(t *testing.T, declared ...string) *desk {
 	}
 	d.journal = journal
 	for _, person := range []string{state.LocalPersonID, ana, bob} {
-		if err := d.store.AddPerson(state.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
+		if err := d.store.AddPerson(organisation.Person{ID: person, Name: person, Identities: []string{person}}); err != nil {
 			t.Fatal(err)
 		}
 	}

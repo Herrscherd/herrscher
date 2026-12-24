@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
@@ -248,9 +249,9 @@ type State struct {
 	MCPPending      []string                     `json:"mcpPending,omitempty"`
 	SkillAgentUse   map[string][]SkillActivation `json:"skillAgentUse,omitempty"`
 	SkillDefaultUse []SkillActivation            `json:"skillDefaultUse,omitempty"`
-	People          []Person                     `json:"people,omitempty"`
-	Orgs            []Org                        `json:"orgs,omitempty"`
-	OrgInvites      []OrgInvite                  `json:"orgInvites,omitempty"`
+	People          []organisation.Person        `json:"people,omitempty"`
+	Orgs            []organisation.Org           `json:"orgs,omitempty"`
+	OrgInvites      []organisation.Invite        `json:"orgInvites,omitempty"`
 	ProjectInvites  []ProjectInvite              `json:"projectInvites,omitempty"`
 	ConnectionMarks []connection.Mark            `json:"connectionMarks,omitempty"`
 	Shares          []connection.Share           `json:"shares,omitempty"`

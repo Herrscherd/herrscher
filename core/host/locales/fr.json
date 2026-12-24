@@ -1768,5 +1768,100 @@
     "id": "org.member_missing",
     "description": "org remove sans nom de membre",
     "other": "herrscher : nommez le membre à retirer"
+  },
+  {
+    "id": "skill_lib.unknown",
+    "description": "skill_lib.unknown",
+    "other": "aucune skill nommée {{.Name}} dans la bibliothèque"
+  },
+  {
+    "id": "skill_lib.exists",
+    "description": "skill_lib.exists",
+    "other": "la bibliothèque contient déjà une skill nommée {{.Name}}"
+  },
+  {
+    "id": "skill_lib.denied",
+    "description": "skill_lib.denied",
+    "other": "impossible de modifier la skill {{.Name}} avec ce droit"
+  },
+  {
+    "id": "skill_lib.read_only",
+    "description": "skill_lib.read_only",
+    "other": "la skill {{.Name}} vient d'un plugin et est en lecture seule"
+  },
+  {
+    "id": "skill_lib.unchanged",
+    "description": "skill_lib.unchanged",
+    "other": "la skill {{.Name}} a déjà ce contenu, aucune version créée"
+  },
+  {
+    "id": "skill_lib.moved",
+    "description": "skill_lib.moved",
+    "other": "la skill {{.Name}} est à la version {{.Current}}, pas {{.Expected}}"
+  },
+  {
+    "id": "skill_lib.version_unknown",
+    "description": "skill_lib.version_unknown",
+    "other": "la skill {{.Name}} n'a pas de version {{.Version}}"
+  },
+  {
+    "id": "skill_lib.refused",
+    "description": "skill_lib.refused",
+    "other": "la skill {{.Name}} a été refusée par ses contrôles : {{.Detail}}"
+  },
+  {
+    "id": "skill_lib.content_choice",
+    "description": "skill_lib.content_choice",
+    "other": "donner le contenu avec --body ou --from, un seul des deux"
+  },
+  {
+    "id": "skill_lib.from_local",
+    "description": "skill_lib.from_local",
+    "other": "--from lit le disque du démon : seul l'opérateur local peut l'utiliser"
+  },
+  {
+    "id": "skill_lib.from_read",
+    "description": "skill_lib.from_read",
+    "other": "dossier {{.Name}} illisible"
+  },
+  {
+    "id": "skill_lib.name_missing",
+    "description": "skill_lib.name_missing",
+    "other": "nommer la skill"
+  },
+  {
+    "id": "skill_lib.name_invalid",
+    "description": "skill_lib.name_invalid",
+    "other": "le nom de la skill doit être un seul nom de dossier visible"
+  },
+  {
+    "id": "skill_lib.owner_invalid",
+    "description": "skill_lib.owner_invalid",
+    "other": "le propriétaire doit être me, project:<nom> ou org:<nom>"
+  },
+  {
+    "id": "skill_lib.owner_unknown",
+    "description": "skill_lib.owner_unknown",
+    "other": "aucun projet ni organisation nommé {{.Name}}"
+  },
+  {
+    "id": "skill_lib.number",
+    "description": "skill_lib.number",
+    "other": "{{.Name}} n'est pas un numéro de version"
+  },
+  {
+    "id": "skill_lib.to_missing",
+    "description": "skill_lib.to_missing",
+    "other": "--to indique la version à rétablir"
+  },
+  {
+    "id": "skill_lib.no_person",
+    "description": "skill_lib.no_person",
+    "other": "aucune personne n'est liée à cet appelant"
+  },
+  {
+    "id": "skill_lib.limit",
+    "description": "skill_lib.limit",
+    "other": "le contenu de la skill est trop grand : {{.Detail}}"
   }
 ]

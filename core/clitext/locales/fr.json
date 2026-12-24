@@ -1989,6 +1989,36 @@
     "other": "lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage"
   },
   {
+    "id": "cli.help.cmd.skill.show",
+    "description": "Help of the command skill show",
+    "other": "afficher une compétence de la bibliothèque : en-tête, description, autres fichiers et corps"
+  },
+  {
+    "id": "cli.help.cmd.skill.versions",
+    "description": "Help of the command skill versions",
+    "other": "lister les versions d'une compétence de la bibliothèque, la plus récente d'abord"
+  },
+  {
+    "id": "cli.help.cmd.skill.create",
+    "description": "Help of the command skill create",
+    "other": "créer une compétence dans la bibliothèque à partir d'un corps ou d'un dossier local"
+  },
+  {
+    "id": "cli.help.cmd.skill.edit",
+    "description": "Help of the command skill edit",
+    "other": "écrire une nouvelle version d'une compétence de la bibliothèque"
+  },
+  {
+    "id": "cli.help.cmd.skill.revert",
+    "description": "Help of the command skill revert",
+    "other": "écrire une nouvelle version qui reprend une version plus ancienne d'une compétence de la bibliothèque"
+  },
+  {
+    "id": "cli.help.cmd.skill.share",
+    "description": "Help of the command skill share",
+    "other": "transférer une compétence de la bibliothèque à un autre propriétaire"
+  },
+  {
     "id": "cli.help.cmd.memory.search",
     "description": "Help of the command memory search",
     "other": "recherche plein texte dans le coffre de mémoire ; --raw cherche aussi dans le niveau brut des transcriptions par tour (G7)"
@@ -13292,5 +13322,100 @@
     "id": "cli.help.param.session.pr.head",
     "description": "Aide du paramètre --head de la commande session pr verdict",
     "other": "commit visé par le verdict, la tête relue"
+  },
+  {
+    "id": "cli.help.param.skill.owner",
+    "description": "cli.help.param.skill.owner",
+    "other": "le propriétaire de la skill : me (par défaut), project:<nom> ou org:<nom>"
+  },
+  {
+    "id": "cli.help.param.skill.note",
+    "description": "cli.help.param.skill.note",
+    "other": "une note pour la nouvelle version"
+  },
+  {
+    "id": "cli.help.param.skill.body",
+    "description": "cli.help.param.skill.body",
+    "other": "le texte de SKILL.md, à la place de --from"
+  },
+  {
+    "id": "cli.help.param.skill.from",
+    "description": "cli.help.param.skill.from",
+    "other": "un dossier du disque du démon contenant la skill : opérateur local seulement"
+  },
+  {
+    "id": "cli.help.param.skill.expect",
+    "description": "cli.help.param.skill.expect",
+    "other": "la version remplacée : refusé si la skill a changé entre-temps"
+  },
+  {
+    "id": "cli.help.param.skill.to",
+    "description": "cli.help.param.skill.to",
+    "other": "la version à rétablir"
+  },
+  {
+    "id": "cli.host.skill_lib.created",
+    "description": "cli.host.skill_lib.created",
+    "other": "skill {{.Name}} créée, version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.edited",
+    "description": "cli.host.skill_lib.edited",
+    "other": "skill {{.Name}} passée à la version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.reverted",
+    "description": "cli.host.skill_lib.reverted",
+    "other": "skill {{.Name}} passée à la version {{.Version}}, contenu de la version {{.From}}"
+  },
+  {
+    "id": "cli.host.skill_lib.shared",
+    "description": "cli.host.skill_lib.shared",
+    "other": "la skill {{.Name}} appartient maintenant à {{.Owner}}"
+  },
+  {
+    "id": "cli.host.skill_lib.header",
+    "description": "cli.host.skill_lib.header",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}} · {{.Author}} · {{.When}}"
+  },
+  {
+    "id": "cli.host.skill_lib.description",
+    "description": "cli.host.skill_lib.description",
+    "other": "description : {{.Description}}"
+  },
+  {
+    "id": "cli.host.skill_lib.files",
+    "description": "cli.host.skill_lib.files",
+    "other": "autres fichiers : {{.Files}}"
+  },
+  {
+    "id": "cli.host.skill_lib.version_row",
+    "description": "cli.host.skill_lib.version_row",
+    "other": "version {{.Version}} · {{.When}} · {{.Author}} · {{.Note}}"
+  },
+  {
+    "id": "cli.host.skill_lib.copy_of",
+    "description": "cli.host.skill_lib.copy_of",
+    "other": "copie de la version {{.From}}"
+  },
+  {
+    "id": "cli.host.skill_lib.finding",
+    "description": "cli.host.skill_lib.finding",
+    "other": "{{.Kind}} dans {{.File}}, ligne {{.Line}}"
+  },
+  {
+    "id": "cli.host.skill_lib.list_row",
+    "description": "cli.host.skill_lib.list_row",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.unreadable",
+    "description": "cli.host.skill_lib.unreadable",
+    "other": "skill {{.Name}} : son enregistrement est illisible, elle n'est pas listée"
+  },
+  {
+    "id": "cli.host.skill_lib.no_versions",
+    "description": "cli.host.skill_lib.no_versions",
+    "other": "aucune version pour l'instant"
   }
 ]

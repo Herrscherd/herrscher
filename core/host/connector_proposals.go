@@ -73,7 +73,10 @@ func (v *connectorVerbs) keep(ctx context.Context, input contracts.Input) (contr
 		result, runErr = v.execute(ctx, spec, request, caller)
 		return runErr
 	})
-	return result, err
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return result, nil
 }
 
 func (v *connectorVerbs) ignore(ctx context.Context, input contracts.Input) (contracts.Result, error) {

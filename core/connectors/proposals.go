@@ -113,7 +113,7 @@ func (s Service) Decide(identifier string, run func(spec contracts.OperationSpec
 	if !declared || !spec.Proposable {
 		return ErrProposalOperation
 	}
-	if err := run(spec, item.request()); err != nil {
+	if err = run(spec, item.request()); err != nil {
 		return err
 	}
 	_, err = s.proposals.remove(identifier)

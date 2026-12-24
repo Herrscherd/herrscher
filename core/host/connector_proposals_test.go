@@ -186,10 +186,10 @@ func TestAProposalWhoseOperationIsNoLongerProposableIsNotKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(rig.catalog.Dir(), "proposals.json"), raw, 0o600); err != nil {
+	if err = os.WriteFile(filepath.Join(rig.catalog.Dir(), "proposals.json"), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := operatorDispatch(t, rig, deskFamily, "keep", "stale"); !errors.Is(err, connectors.ErrProposalOperation) {
+	if _, err = operatorDispatch(t, rig, deskFamily, "keep", "stale"); !errors.Is(err, connectors.ErrProposalOperation) {
 		t.Fatalf("keep of a proposal on a non proposable operation: %v, want the operation refusal", err)
 	}
 	if put, _ := remote.snapshot(); len(put) != 0 {

@@ -37,7 +37,7 @@ func postedNoticeVerbs(t *testing.T, notice connectors.ReminderKey) (*connectorV
 	if err := ledger.change(func(records []operatorPostRecord) []operatorPostRecord { return append(records, record) }); err != nil {
 		t.Fatalf("change: %v", err)
 	}
-	return &connectorVerbs{ledger: ledger}, ledger
+	return &connectorVerbs{reminders: connectors.NewReminders(), ledger: ledger}, ledger
 }
 
 func deliverWithdrawal(t *testing.T, verbs *connectorVerbs, gateway *withdrawingGateway, id string) bool {
@@ -83,7 +83,7 @@ func TestAWithdrawalNoticeAlreadyAbsentIsAcknowledged(t *testing.T) {
 }
 
 func TestAWithdrawalNoticeWithNothingPostedIsAcknowledgedWithoutAGatewayCall(t *testing.T) {
-	verbs := &connectorVerbs{ledger: newOperatorPostLedger(t.TempDir())}
+	verbs := &connectorVerbs{reminders: connectors.NewReminders(), ledger: newOperatorPostLedger(t.TempDir())}
 	gateway := &withdrawingGateway{}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-9") {
 		t.Fatal("a withdrawal of an unknown notice was not acknowledged")

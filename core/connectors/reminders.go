@@ -25,11 +25,9 @@ type ReminderKey struct {
 // Withdrawal takes the messages of a reminder back and reports whether none stays visible.
 type Withdrawal func(ctx context.Context) bool
 
-// Mailbox is where the operator reads the reminders of a family.
+// Mailbox is where the operator reads the reminders of a family. Post reports whether the operator can read the notice, and returns how to take back whatever part of it was posted. Withdrawal takes back every message posted under a key.
 type Mailbox interface {
-	// Post posts notice and reports whether the operator can read it. The withdrawal takes back whatever part of it was posted.
 	Post(ctx context.Context, key ReminderKey, notice contracts.OperatorNotice) (Withdrawal, bool, error)
-	// Withdrawal takes back every message posted under key.
 	Withdrawal(key ReminderKey) Withdrawal
 }
 

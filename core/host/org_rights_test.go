@@ -98,15 +98,15 @@ func TestAnExMemberCannotRequestAnOrganisationConnection(t *testing.T) {
 
 func TestAnAnswerToAnExMembersQuestionIsRefused(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
-	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
-		t.Fatal(err)
-	}
 	rig := newAccessRig(t, store)
 	if _, err := rig.access.Hold(t.Context(), shareTestConnection, reviewAna, contracts.LevelRead); !errors.Is(err, connection.ErrAsked) {
 		t.Fatalf("hold err = %v, want connection.ErrAsked", err)
 	}
 	id := rig.question(t).ID
+	if err := store.MoveConnectionToOrg(shareTestConnection, orgTestName); err != nil {
+		t.Fatal(err)
+	}
+	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
 	if err := store.LeaveOrg(orgTestName, reviewAna); err != nil {
 		t.Fatal(err)
 	}

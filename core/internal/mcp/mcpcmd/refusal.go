@@ -55,8 +55,8 @@ type speaker struct {
 	lang     i18n.Language
 }
 
-func (s speaker) failure(refused *mcpregistry.RefusedError, key clitext.Key, params clitext.Params) error {
-	return s.messages.Failure(s.lang, refused, key, clitext.Printable(params))
+func (voice speaker) failure(refused *mcpregistry.RefusedError, key clitext.Key, params clitext.Params) error {
+	return voice.messages.Failure(voice.lang, refused, key, clitext.Printable(params))
 }
 
 type answer func(speaker, *mcpregistry.RefusedError) error
@@ -99,32 +99,32 @@ func answers() map[mcpregistry.Refusal]answer {
 }
 
 func saying(key clitext.Key) answer {
-	return func(s speaker, refused *mcpregistry.RefusedError) error {
-		return s.failure(refused, key, nil)
+	return func(voice speaker, refused *mcpregistry.RefusedError) error {
+		return voice.failure(refused, key, nil)
 	}
 }
 
 func naming(key clitext.Key, param string) answer {
-	return func(s speaker, refused *mcpregistry.RefusedError) error {
-		return s.failure(refused, key, clitext.Params{param: refused.Subject})
+	return func(voice speaker, refused *mcpregistry.RefusedError) error {
+		return voice.failure(refused, key, clitext.Params{param: refused.Subject})
 	}
 }
 
 func namingVariable(key clitext.Key) answer {
-	return func(s speaker, refused *mcpregistry.RefusedError) error {
-		return s.failure(refused, key, clitext.Params{clitext.ParamServer: refused.Server, clitext.ParamKey: refused.Subject})
+	return func(voice speaker, refused *mcpregistry.RefusedError) error {
+		return voice.failure(refused, key, clitext.Params{clitext.ParamServer: refused.Server, clitext.ParamKey: refused.Subject})
 	}
 }
 
 func choosing(key clitext.Key, param string, choices clitext.Choices) answer {
-	return func(s speaker, refused *mcpregistry.RefusedError) error {
-		return s.failure(refused, key, clitext.Params{param: refused.Subject, clitext.ParamChoices: choices})
+	return func(voice speaker, refused *mcpregistry.RefusedError) error {
+		return voice.failure(refused, key, clitext.Params{param: refused.Subject, clitext.ParamChoices: choices})
 	}
 }
 
 func notifying(key clitext.Key, code contracts.Code) answer {
-	return func(s speaker, refused *mcpregistry.RefusedError) error {
-		return clitext.RefuseNamed(s.messages, refused, key, code, refused.Subject)
+	return func(voice speaker, refused *mcpregistry.RefusedError) error {
+		return clitext.RefuseNamed(voice.messages, refused, key, code, refused.Subject)
 	}
 }
 
@@ -132,26 +132,26 @@ func askingForTrust(_ speaker, refused *mcpregistry.RefusedError) error {
 	return &trackedImportError{from: refused.Subject, cause: refused}
 }
 
-func blamingSignIn(s speaker, refused *mcpregistry.RefusedError) error {
-	return s.failure(refused, connectKey(refused.Cause), clitext.Params{})
+func blamingSignIn(voice speaker, refused *mcpregistry.RefusedError) error {
+	return voice.failure(refused, connectKey(refused.Cause), clitext.Params{})
 }
 
-func blamingDeclaration(s speaker, refused *mcpregistry.RefusedError) error {
+func blamingDeclaration(voice speaker, refused *mcpregistry.RefusedError) error {
 	key, params, ok := declarationPhrase(refused.Cause)
 	if !ok {
-		return s.failure(refused, clitext.MCPErrVault, nil)
+		return voice.failure(refused, clitext.MCPErrVault, nil)
 	}
-	return s.failure(refused, key, params)
+	return voice.failure(refused, key, params)
 }
 
-func blamingDocument(s speaker, refused *mcpregistry.RefusedError) error {
+func blamingDocument(voice speaker, refused *mcpregistry.RefusedError) error {
 	if key, params, ok := declarationPhrase(refused.Cause); ok {
-		return s.failure(refused, key, params)
+		return voice.failure(refused, key, params)
 	}
 	if key, params, ok := clitext.PayloadProblem(refused.Cause); ok {
-		return s.failure(refused, key, params)
+		return voice.failure(refused, key, params)
 	}
-	return s.failure(refused, clitext.MCPErrImportParse, clitext.Params{clitext.ParamFrom: refused.Subject})
+	return voice.failure(refused, clitext.MCPErrImportParse, clitext.Params{clitext.ParamFrom: refused.Subject})
 }
 
 func declarationPhrase(cause error) (clitext.Key, clitext.Params, bool) {

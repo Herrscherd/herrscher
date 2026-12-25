@@ -10,8 +10,8 @@ github.com/Herrscherd/dctl v1.13.0 h1:JSzifoMUk/r3GrQwoIVeK9yztcDwfNcrQYj7Jn1dKv
 github.com/Herrscherd/dctl v1.13.0/go.mod h1:taQUzaDzKo3zzEkOT5TUlgGYbNesMwW3/fqQ6Q4+UzA=
 github.com/Herrscherd/herrscher-antigravity-backend v0.5.0 h1:Kqqe3EkjFPNT6TSV967eLp4xKYDa5d20OU11/YSEFpE=
 github.com/Herrscherd/herrscher-antigravity-backend v0.5.0/go.mod h1:Zme6g5Y9ZDyjEu7egR3mNOj/iW6eih4CFNMFxAlj+0o=
-github.com/Herrscherd/herrscher-calendar v0.10.0 h1:CXGzT0JC4W8Tcz56NvnAbdiUhvZA0fydMnW6b4P+Y4U=
-github.com/Herrscherd/herrscher-calendar v0.10.0/go.mod h1:bsUPuLo1/z/AVqnB2F0dtu2YUBOfFr3nztb8GNxnz1M=
+github.com/Herrscherd/herrscher-calendar v0.11.0 h1:xXYAV6pWE/szIQLOrwTO9AaDFIZtev6r2amFb273cLs=
+github.com/Herrscherd/herrscher-calendar v0.11.0/go.mod h1:2Sk8onrmj3rplMeugTOpScqDnYEbJuHkn78AooKTiWk=
 github.com/Herrscherd/herrscher-claude-backend v0.29.0 h1:QiWxeZYrSYwMfFDXYM9yZiUN9I/W7FJheEq0uZy+PRI=
 github.com/Herrscherd/herrscher-claude-backend v0.29.0/go.mod h1:ZG9wd5iGDEED9otscIKJPsJVkOQAurj6Dmsk8Qj4X0k=
 github.com/Herrscherd/herrscher-codex-backend v0.16.0 h1:PbyO3vIzPNPmz9WnPbutWSjfgPbp+2iVUxJWuYyIucg=
@@ -32,8 +32,10 @@ github.com/Herrscherd/herrscher-jev-compactor v0.6.0 h1:dkBApcGTvH6snMH40d290ZfU
 github.com/Herrscherd/herrscher-jev-compactor v0.6.0/go.mod h1:NLHWKSv7A4DVJ2aTpoiC4x9zZlDwmnTYcD73TcxauXw=
 github.com/Herrscherd/herrscher-llm-extractor v0.5.0 h1:Q80QaoFL3ZUOJw5eQMvpzSlAJiuFmikKTeik2P9ujcc=
 github.com/Herrscherd/herrscher-llm-extractor v0.5.0/go.mod h1:AglMhGlKaxQnK1jjndtYftsmIAwGvRauUk7WN6iC1Dk=
-github.com/Herrscherd/herrscher-mail v0.6.0 h1:xbvFxxjf7Gk50oyMmwe3GiKRzLDkLeSjBSN80Qlktl4=
-github.com/Herrscherd/herrscher-mail v0.6.0/go.mod h1:VeqwQR++2j0dI0JgnIvCkoFME7wzzXYs1fBkD7CoAjM=
+github.com/Herrscherd/herrscher-mail v0.14.0 h1:ts7pnFwwrsqjbP9briShbJk7hZFxuHB283rktCAocsI=
+github.com/Herrscherd/herrscher-mail v0.14.0/go.mod h1:P031UZ7qBIeDjKmEeF9BA+hmv8iI9wcTMn269kaWu/M=
+github.com/Herrscherd/herrscher-mail/mailapi v0.1.0 h1:LjsWB+5+aWPgTHWzohrBfLjpFgj2uPJ82hXmPhpCJHw=
+github.com/Herrscherd/herrscher-mail/mailapi v0.1.0/go.mod h1:mTMXUhmPCxZOgW8CCIPIVraf9nl55IT+XrLFN2fxadM=
 github.com/Herrscherd/herrscher-obsidian-memory v0.9.0 h1:xztnQOgJWVu1vStP8GVqRA2Vw3T6EcUpnxqhscw7nkI=
 github.com/Herrscherd/herrscher-obsidian-memory v0.9.0/go.mod h1:9c2BpZqHvHcid/Xt0AVlf0oH7TYLvgvm9NlFl8/xzQQ=
 github.com/Herrscherd/herrscher-orchestrator v0.12.0 h1:czvADkWnF+8RnX+6rjeX1HNIXgB4ifL1q4ddi0sLCzA=

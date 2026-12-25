@@ -126,7 +126,8 @@ func startMTLSRemote(t *testing.T) mtlsRemote {
 	t.Cleanup(nc.Close)
 	key := testAnnounceKey(t)
 	ann := transport.Announcement{
-		Manifest:   contracts.Manifest{Kind: "fakeremote", Category: contracts.CategoryBackend},
+		Kind:       "fakeremote",
+		Category:   contracts.CategoryBackend,
 		GrpcAddr:   lis.Addr().String(),
 		InstanceID: "backend-0",
 	}

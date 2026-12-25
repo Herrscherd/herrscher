@@ -16,7 +16,7 @@ func TestAwaitEntriesWakesWhenAnAnnouncementArrives(t *testing.T) {
 	defer cancel()
 
 	type outcome struct {
-		entries []transport.RemoteEntry
+		entries []transport.Announcement
 		err     error
 	}
 	done := make(chan outcome, 1)
@@ -28,7 +28,8 @@ func TestAwaitEntriesWakesWhenAnAnnouncementArrives(t *testing.T) {
 	watch.record(transport.Announcement{
 		InstanceID: "memory-1",
 		GrpcAddr:   "10.0.0.7:7000",
-		Manifest:   contracts.Manifest{Kind: "memory", Category: contracts.CategoryMemory},
+		Kind:       "memory",
+		Category:   contracts.CategoryMemory,
 	})
 
 	got := <-done
@@ -45,7 +46,8 @@ func TestRecordSignalsTheWaitingResolver(t *testing.T) {
 	watch.record(transport.Announcement{
 		InstanceID: "memory-1",
 		GrpcAddr:   "10.0.0.7:7000",
-		Manifest:   contracts.Manifest{Kind: "memory", Category: contracts.CategoryMemory},
+		Kind:       "memory",
+		Category:   contracts.CategoryMemory,
 	})
 	select {
 	case <-watch.arrived:

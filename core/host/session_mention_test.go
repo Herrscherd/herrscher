@@ -364,9 +364,8 @@ func wireRoutedTable(t *testing.T, h *hub) (*sessionDriver, *sessionDriver) {
 	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	table.routes = h.routeMention
-	lead := testDriver(driverNeeds{name: "lead"})
-	worker := testDriver(driverNeeds{name: "worker"})
-	lead.sessions, worker.sessions = table, table
+	lead := testDriver(driverNeeds{name: "lead", sessions: table})
+	worker := testDriver(driverNeeds{name: "worker", sessions: table})
 	table.register("lead", lead)
 	table.register("worker", worker)
 	h.sessions = table

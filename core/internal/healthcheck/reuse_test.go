@@ -1,4 +1,4 @@
-package host
+package healthcheck
 
 import (
 	"context"
@@ -13,10 +13,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
-func countingRun(state contracts.HealthState, calls *int) runFunc {
-	return func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
+func countingRun(state contracts.HealthState, calls *int) probeRun {
+	return func(context.Context, bool) (contracts.ProbeReport, health.Measured) {
 		*calls++
-		return contracts.ProbeReport{State: state}, health.Facts{}
+		return contracts.ProbeReport{State: state}, health.Measured{}
 	}
 }
 
@@ -72,10 +72,10 @@ func TestProbeCacheNonDeepCallGivesUpWhenItsContextEndsBehindADeepRun(t *testing
 	now := time.Unix(0, 0)
 	cache := newProbeCache(func() time.Time { return now })
 	started, release := make(chan struct{}), make(chan struct{})
-	run := cache.memo("backends/banyan", func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
+	run := cache.memo("backends/banyan", func(context.Context, bool) (contracts.ProbeReport, health.Measured) {
 		close(started)
 		<-release
-		return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{}
+		return contracts.ProbeReport{State: contracts.HealthOK}, health.Measured{}
 	})
 	deepDone := make(chan struct{})
 	go func() {
@@ -108,10 +108,10 @@ func TestProbeCacheRunsOneProbeAtATimeForAKey(t *testing.T) {
 		cache := newProbeCache(func() time.Time { return now })
 		release := make(chan struct{})
 		var calls atomic.Int32
-		run := cache.memo("backends/banyan", func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
+		run := cache.memo("backends/banyan", func(context.Context, bool) (contracts.ProbeReport, health.Measured) {
 			calls.Add(1)
 			<-release
-			return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{}
+			return contracts.ProbeReport{State: contracts.HealthOK}, health.Measured{}
 		})
 		var callers sync.WaitGroup
 		for range 2 {

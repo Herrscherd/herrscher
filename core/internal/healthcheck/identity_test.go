@@ -1,24 +1,15 @@
-package host
+package healthcheck
 
 import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
 type displayIdentity struct {
 	name, logo string
-}
-
-func registerForIdentity(t *testing.T, plugin contracts.Plugin) {
-	t.Helper()
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	contracts.Default.Register(plugin)
 }
 
 func homeDeclaration() *contracts.BackendDeclaration {
@@ -44,8 +35,8 @@ func TestGatewayCheckCarriesTheDeclaredIdentity(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			registerForIdentity(t, tt.plugin)
-			probes := gatewayProbes(healthInputs{})
+			registerOnly(t, tt.plugin)
+			probes := gatewayProbes(nil)
 			if len(probes) != 1 {
 				t.Fatalf("probes = %d, want 1", len(probes))
 			}
@@ -89,12 +80,11 @@ func TestBackendChecksCarryTheDeclaredIdentity(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			registerForIdentity(t, tt.plugin)
-			store := accounts.Store{Root: t.TempDir()}
-			if _, err := store.Create("backend-one", "work"); err != nil {
-				t.Fatalf("create profile: %v", err)
-			}
-			for label, check := range vendorAndProfileChecks(t, backendProbes(healthInputs{accounts: store})) {
+			registerOnly(t, tt.plugin)
+			suite := suiteWith(t, func(needs *Needs) {
+				needs.Accounts = stubAccounts{listed: []Account{{Vendor: "backend-one", Name: "work", Dir: t.TempDir()}, {Vendor: "backend-two", Name: "home"}}}
+			})
+			for label, check := range vendorAndProfileChecks(t, suite.backendProbes()) {
 				if got := (displayIdentity{name: check.DisplayName, logo: check.Logo}); got != tt.want {
 					t.Fatalf("%s identity = %+v, want %+v", label, got, tt.want)
 				}

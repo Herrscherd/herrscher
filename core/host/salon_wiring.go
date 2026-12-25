@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/salon"
 )
@@ -17,7 +18,7 @@ func (d *sessionDriver) salonListener() *salon.Listener {
 	return salon.New(salon.Needs{
 		Sources: func() []audience.Source { return d.audience.Sources() },
 		Cursors: salonCursors{driver: d},
-		Held:    func(kind, channel string) []string { return d.parked.Messages(kind, channel) },
+		Held:    func(kind, channel string) []string { return d.backlog.KeptMessages(kind, channel) },
 		Take:    d.takeRead,
 		Behind:  d.warnEmptyReadCursor,
 		After:   time.After,
@@ -30,7 +31,7 @@ func (d *sessionDriver) takeRead(ctx context.Context, inbound contracts.Inbound,
 		read.Settle()
 		return nil
 	}
-	return d.submitRead(ctx, inbound, exchange{}, read)
+	return d.submitRead(ctx, inbound, exchange.Exchange{}, read)
 }
 
 func (d *sessionDriver) warnEmptyReadCursor(channel string) {

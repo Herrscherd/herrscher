@@ -17,7 +17,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -201,7 +203,7 @@ func (t *sessionTable) claimIdle(session string) (func(), bool) {
 	if driver == nil {
 		return func() {}, true
 	}
-	if driver.queue.Len() > 0 || !driver.claimTurn() {
+	if driver.backlog.Len() > 0 || !driver.claimTurn() {
 		return nil, false
 	}
 	return driver.releaseClaim, true
@@ -278,28 +280,28 @@ func (t *sessionTable) Interrupt(session string) bool {
 }
 
 func (t *sessionTable) Seed(session, task string) bool {
-	return t.SeedFrom(session, task, handoffSender{})
+	return t.SeedFrom(session, task, backlog.Handoff{})
 }
 
-func (t *sessionTable) SeedFrom(session, task string, sender handoffSender) bool {
+func (t *sessionTable) SeedFrom(session, task string, handoff backlog.Handoff) bool {
 	driver := t.lookup(session)
 	if driver == nil {
 		return false
 	}
-	return driver.SeedFrom(task, sender)
+	return driver.SeedFrom(task, handoff)
 }
 
-func (t *sessionTable) SeedAttempt(session, task string, sender handoffSender) bool {
+func (t *sessionTable) SeedAttempt(session, task string, handoff backlog.Handoff) bool {
 	driver := t.lookup(session)
 	if driver == nil {
 		return false
 	}
-	return driver.SeedAttempt(task, sender)
+	return driver.SeedAttempt(task, handoff)
 }
 
-func (t *sessionTable) RefuseSeed(session, task string, sender handoffSender) {
+func (t *sessionTable) RefuseSeed(session, task string, handoff backlog.Handoff) {
 	if driver := t.lookup(session); driver != nil {
-		driver.RefuseSeed(task, sender)
+		driver.RefuseSeed(task, handoff)
 	}
 }
 
@@ -312,11 +314,11 @@ func (t *sessionTable) postponeResume(session string) {
 }
 
 func (t *sessionTable) attemptSeeder() func(name, task string) bool {
-	return func(name, task string) bool { return t.SeedAttempt(name, task, handoffSender{}) }
+	return func(name, task string) bool { return t.SeedAttempt(name, task, backlog.Handoff{}) }
 }
 
 func (t *sessionTable) refuser() func(name, task string) {
-	return func(name, task string) { t.RefuseSeed(name, task, handoffSender{}) }
+	return func(name, task string) { t.RefuseSeed(name, task, backlog.Handoff{}) }
 }
 
 func (t *sessionTable) Notify(ctx context.Context, session string, notice contracts.Notice) bool {
@@ -353,10 +355,10 @@ func (t *sessionTable) relayToGateways(ctx context.Context, session string, even
 }
 
 func (t *sessionTable) Submit(ctx context.Context, session string, inbound contracts.Inbound) error {
-	return t.SubmitFrom(ctx, session, inbound, exchange{})
+	return t.SubmitFrom(ctx, session, inbound, exchange.Exchange{})
 }
 
-func (t *sessionTable) SubmitFrom(ctx context.Context, session string, inbound contracts.Inbound, sent exchange) error {
+func (t *sessionTable) SubmitFrom(ctx context.Context, session string, inbound contracts.Inbound, sent exchange.Exchange) error {
 	driver := t.lookup(session)
 	if driver == nil {
 		return &NotFoundError{Kind: liveSessionKind, Name: session}

@@ -13,6 +13,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -51,8 +53,8 @@ type coordinator struct {
 	wt         cleanBrancher
 	sessions   sessionLister
 	closer     sessionCloser
-	seed       func(session, task string, sender handoffSender) bool
-	refuse     func(session, task string, sender handoffSender)
+	seed       func(session, task string, handoff backlog.Handoff) bool
+	refuse     func(session, task string, handoff backlog.Handoff)
 	posture    func(ctx context.Context, session, mode string) error
 	workerMode func(name, vendor, mode string) error
 	daemonMode func() string
@@ -64,7 +66,7 @@ type coordinator struct {
 	orphans  map[string]string
 }
 
-func newCoordinator(messages *clitext.Messages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string, handoffSender) bool) *coordinator {
+func newCoordinator(messages *clitext.Messages, creator sessionCreator, agents agentLookup, worktrees cleanBrancher, sessions sessionLister, closer sessionCloser, seed func(string, string, backlog.Handoff) bool) *coordinator {
 	return &coordinator{
 		messages: messages, creator: creator, agents: agents, wt: worktrees, sessions: sessions, closer: closer, seed: seed,
 		workerMode: noWorkerModeCheck,
@@ -312,11 +314,11 @@ func (c *coordinator) seedSpawn(ctx context.Context, from state.Session, name, t
 	return nil
 }
 
-func spawnSender(plan spawnPlan) handoffSender {
+func spawnSender(plan spawnPlan) backlog.Handoff {
 	if plan.parent == "" {
-		return handoffSender{}
+		return backlog.Handoff{}
 	}
-	return handoffSender{delegated: true, exchange: exchange{from: plan.parent, genre: state.GenreConsigne}}
+	return backlog.Handoff{Delegated: true, Exchange: exchange.Exchange{From: plan.parent, Genre: exchange.Brief}}
 }
 
 func (c *coordinator) abandonSpawn(ctx context.Context, name string, cause error) error {
@@ -510,7 +512,7 @@ func (c *coordinator) Report(ctx context.Context, req contracts.ReportRequest) (
 	}
 
 	msg := reportMessage(req.FromSession, branch, req.Summary, done, total, isSealed)
-	if !c.seedWithRetry(ctx, from.Parent, msg, handoffSender{exchange: exchange{from: req.FromSession, genre: state.GenreCompteRendu}}) {
+	if !c.seedWithRetry(ctx, from.Parent, msg, backlog.Handoff{Exchange: exchange.Exchange{From: req.FromSession, Genre: exchange.Report}}) {
 		if !wasReported {
 			c.unmarkReported(from.Parent, req.FromSession)
 		}
@@ -603,7 +605,7 @@ func (c *coordinator) Merge(ctx context.Context, req contracts.MergeRequest) (st
 	case worktree.MergeConflict:
 		msg = c.messages.For(lang).Text(clitext.CoordinationMergeConflict, map[string]any{clitext.ParamWorker: req.Worker, clitext.ParamConflicts: strings.Join(conflicts, ", ")})
 	}
-	if !c.seedWithRetry(ctx, req.FromSession, msg, handoffSender{exchange: exchange{from: req.Worker, genre: state.GenreFusion}}) {
+	if !c.seedWithRetry(ctx, req.FromSession, msg, backlog.Handoff{Exchange: exchange.Exchange{From: req.Worker, Genre: exchange.Merge}}) {
 		return "", c.messages.CausedFailure(i18n.English, &deliveryTimeoutError{Role: roleLead, Name: req.FromSession}, clitext.MergeWrap, nil)
 	}
 	return req.FromSession, nil
@@ -753,24 +755,24 @@ func (c *coordinator) forget(name string) {
 	}
 }
 
-func (c *coordinator) seedWithRetry(ctx context.Context, session, task string, sender handoffSender) bool {
+func (c *coordinator) seedWithRetry(ctx context.Context, session, task string, handoff backlog.Handoff) bool {
 	for range seedAttempts {
-		if c.seed(session, task, sender) {
+		if c.seed(session, task, handoff) {
 			return true
 		}
 		select {
 		case <-ctx.Done():
-			c.refuseSeed(session, task, sender)
+			c.refuseSeed(session, task, handoff)
 			return false
 		case <-time.After(seedBackoff):
 		}
 	}
-	c.refuseSeed(session, task, sender)
+	c.refuseSeed(session, task, handoff)
 	return false
 }
 
-func (c *coordinator) refuseSeed(session, task string, sender handoffSender) {
+func (c *coordinator) refuseSeed(session, task string, handoff backlog.Handoff) {
 	if c.refuse != nil {
-		c.refuse(session, task, sender)
+		c.refuse(session, task, handoff)
 	}
 }

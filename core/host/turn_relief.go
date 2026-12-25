@@ -36,7 +36,7 @@ func (t *sessionTable) hasRelaunchableDayParked() bool {
 	}
 	t.mu.Unlock()
 	for _, driver := range drivers {
-		if driver.parked.ClaimableAfter(pause.DayCost) {
+		if driver.backlog.ResumableAfter(pause.DayCost) {
 			return true
 		}
 	}

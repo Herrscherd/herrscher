@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -83,7 +83,7 @@ func (f queueFamily) listRun(_ context.Context, input contracts.Input) (contract
 	}
 	var views []queueView
 	if driver := f.sessions.lookup(name); driver != nil {
-		views = driver.queueViews()
+		views = queueViews(driver.backlog.Waiting())
 	}
 	return contracts.DataResult(queueListing{name: name, views: views}), nil
 }
@@ -93,40 +93,27 @@ type queueListing struct {
 	views []queueView
 }
 
-func (d *sessionDriver) queueViews() []queueView {
-	kept := d.parked.Waiting()
-	entries := d.queue.Messages()
-	views := make([]queueView, 0, len(kept)+len(entries))
-	for index := range kept {
-		views = append(views, keptView(&kept[index]))
-	}
-	for index := range entries {
-		views = append(views, queuedView(entries[index]))
+func queueViews(waiting []backlog.Message) []queueView {
+	views := make([]queueView, 0, len(waiting))
+	for index := range waiting {
+		views = append(views, queueViewOf(&waiting[index]))
 	}
 	return views
 }
 
-func keptView(turn *parkedturns.Turn) queueView {
-	return queueView{
-		ID:          turn.ID,
-		Author:      turn.Event.Who,
-		Origin:      turn.Event.Origin,
-		Preview:     clitext.Excerpt(turn.Event.Text),
-		Attachments: len(turn.Event.Attachments),
-		Kept:        true,
+func queueViewOf(message *backlog.Message) queueView {
+	view := queueView{
+		ID:          message.ID,
+		Author:      message.Author,
+		Origin:      message.Origin,
+		Preview:     clitext.Excerpt(message.Text),
+		Attachments: message.Attachments,
+		Kept:        message.Kept,
 	}
-}
-
-func queuedView(entry turnqueue.Entry[queued]) queueView {
-	return queueView{
-		ID:          entry.ID,
-		Author:      entry.Item.ev.Who,
-		Origin:      entry.Item.ev.Origin,
-		Since:       entry.Since.UTC().Format(time.RFC3339),
-		Preview:     clitext.Excerpt(entry.Item.ev.Text),
-		Attachments: len(entry.Item.ev.Attachments),
-		Kept:        entry.Item.parkID != "",
+	if !message.Since.IsZero() {
+		view.Since = message.Since.UTC().Format(time.RFC3339)
 	}
+	return view
 }
 
 func (l queueListing) MarshalJSON() ([]byte, error) {
@@ -163,7 +150,7 @@ func (f queueFamily) dropRun(ctx context.Context, input contracts.Input) (contra
 	if driver == nil {
 		return contracts.Result{}, f.refusal(turnqueue.ErrNotWaiting, messageID)
 	}
-	if err := driver.dropMessage(ctx, messageID); err != nil {
+	if err := driver.backlog.Drop(ctx, messageID); err != nil {
 		return contracts.Result{}, f.refusal(err, messageID)
 	}
 	return cli.Data(f.messages.For(f.lang()).Text(clitext.QueueDropped, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
@@ -180,7 +167,7 @@ func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contra
 		return contracts.Result{}, f.refusal(turnqueue.ErrNotWaiting, messageID)
 	}
 	text := input.Get(paramQueueText)
-	child, rest, routed, err := f.sessions.mentionOf(ctx, name, text, driver.carriesAttachments(messageID))
+	child, rest, routed, err := f.sessions.mentionOf(ctx, name, text, driver.backlog.CarriesAttachments(messageID))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -188,7 +175,7 @@ func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contra
 		if err := f.moveToChild(ctx, driver, messageID, child, rest); err != nil {
 			return contracts.Result{}, f.refusal(err, messageID)
 		}
-	} else if err := driver.editQueued(messageID, text); err != nil {
+	} else if err := driver.backlog.Edit(messageID, text); err != nil {
 		return contracts.Result{}, f.refusal(err, messageID)
 	}
 	return cli.Data(f.messages.For(f.lang()).Text(clitext.QueueEdited, clitext.Params{clitext.ParamID: messageID, clitext.ParamName: name}), nil)
@@ -199,24 +186,9 @@ func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, mes
 	if target == nil {
 		return turnqueue.ErrNotWaiting
 	}
-	withdrawn, err := driver.queue.Withdraw(messageID)
-	if err != nil {
+	if err := driver.backlog.HandOver(messageID, target.backlog, rest); err != nil {
 		return err
 	}
-	item := withdrawn.Item()
-	if err := driver.parked.Forget(item.parkID); err != nil {
-		withdrawn.Restore(item)
-		return err
-	}
-	item = item.unparked()
-	moved := item
-	moved.ev.Text = rest
-	if err := target.enqueueAttempt(moved); err != nil {
-		withdrawn.Restore(item)
-		return err
-	}
-	withdrawn.Confirm()
-	moved.read.Settle()
 	driver.ackMention(ctx, child)
 	return nil
 }
@@ -226,15 +198,10 @@ func (f queueFamily) refusal(err error, messageID string) error {
 	switch {
 	case errors.Is(err, turnqueue.ErrGuaranteed):
 		return cli.Phrase(f.messages.Line(lang, clitext.HostFaultQueueGuaranteedDrop, nil), err)
-	case errors.Is(err, errQueueKeptNotSaved):
+	case errors.Is(err, backlog.ErrNotSaved):
 		return cli.Phrase(f.messages.Line(lang, clitext.HostFaultQueueKeptNotSaved, nil), err)
 	case errors.Is(err, turnqueue.ErrNotWaiting):
 		return cli.Phrase(f.messages.Line(lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: messageID}), err)
 	}
 	return err
-}
-
-func (d *sessionDriver) carriesAttachments(messageID string) bool {
-	item, err := d.queue.Message(messageID)
-	return err == nil && len(item.ev.Attachments) > 0
 }

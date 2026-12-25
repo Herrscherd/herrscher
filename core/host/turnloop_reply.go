@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -33,7 +34,7 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 	if d.recordTurnTrace(event, shown, turnStart, live) {
 		d.settleTurn()
 	}
-	d.deliverPendingReply(d.currentTurnID(), event.Text)
+	d.backlog.Answer(d.currentTurnID(), event.Text)
 	d.metrics.TurnCompleted()
 	if verdict := d.gate.Check(d.name); verdict.Reason != 0 {
 		d.emitPaused(ctx, verdict.Reason)
@@ -41,7 +42,7 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 }
 
 func (d *sessionDriver) recordTurnTrace(event, shown contracts.Event, turnStart time.Time, live int) bool {
-	err := d.recordEntry("assistant", "", exchange{}, event.Text, shown.Text, event.Cost, turnUsage{
+	err := d.recordEntry("assistant", "", exchange.Exchange{}, event.Text, shown.Text, event.Cost, turnUsage{
 		InTokens:    event.TokensIn,
 		OutTokens:   event.Tokens,
 		CacheRead:   event.CacheRead,
@@ -68,15 +69,6 @@ func exportOutcome(outcome contracts.TurnOutcome) otelexport.Outcome {
 		return otelexport.OutcomeInterrupted
 	}
 	return otelexport.OutcomeCompleted
-}
-
-func (d *sessionDriver) deliverPendingReply(turnID, text string) {
-	d.seenMu.Lock()
-	defer d.seenMu.Unlock()
-	if d.pendingReply != nil && d.pendingReply.turnID == turnID {
-		d.pendingReply.reply <- text
-		d.pendingReply = nil
-	}
 }
 
 func (d *sessionDriver) observeCalls(event contracts.Event) {

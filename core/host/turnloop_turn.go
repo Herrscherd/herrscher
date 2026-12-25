@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
@@ -20,37 +21,26 @@ import (
 )
 
 func (d *sessionDriver) pump(ctx context.Context) {
-	defer func() {
-		d.retryRemovals()
-		d.abandonDrained(ctx, d.queue.Close())
-	}()
+	defer d.backlog.Close(ctx)
 	if !d.startReader(ctx) {
 		return
 	}
-	d.flushDrops(ctx)
+	d.backlog.FlushDropped(ctx)
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-d.drops.wakeup():
-			d.flushDrops(ctx)
+		case <-d.backlog.Dropped():
+			d.backlog.FlushDropped(ctx)
 		case relay := <-d.delivery.Relays():
 			d.delivery.Show(ctx, relay, d.voice.Elsewhere())
-		case <-d.queue.Wakeup():
-			item, ok := d.nextQueued()
+		case <-d.backlog.Wakeup():
+			item, ok := d.backlog.Next()
 			if ok && !d.handleQueued(ctx, item) {
-				d.retireUnstarted(ctx, item)
+				d.backlog.Unstarted(ctx, item)
 				return
 			}
 		}
-	}
-}
-
-func (d *sessionDriver) flushDrops(ctx context.Context) {
-	drops := d.drops.take()
-	for index := range drops {
-		d.voice.Show(ctx, d.discardNotice(drops[index]))
-		d.abandonItem(ctx, drops[index].item)
 	}
 }
 
@@ -62,22 +52,16 @@ func (d *sessionDriver) startReader(ctx context.Context) bool {
 	return true
 }
 
-func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
+func (d *sessionDriver) handleQueued(ctx context.Context, item backlog.Item) bool {
 	if !d.enterTurn(ctx) {
 		return false
 	}
-	if item.ev.T == eventwire.EventCompactNow {
+	if item.Event.T == eventwire.EventCompactNow {
 		d.compaction.Manual(ctx)
 		d.releaseTurn()
 		return true
 	}
-	if d.supersededResume(item) {
-		d.discard(item, clitext.TurnParkInterrupted, discardInterrupted)
-		d.releaseTurn()
-		return true
-	}
-	if d.abandonedByInterrupt(item) {
-		d.abandonUnstarted(ctx, item)
+	if d.backlog.DropInterrupted(ctx, item) {
 		d.releaseTurn()
 		return true
 	}
@@ -86,7 +70,7 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		d.releaseTurn()
 		return true
 	}
-	item.read.Settle()
+	item.Read.Settle()
 	d.compaction.Measured(0)
 	d.calls = timeline.Recorder{}
 	d.runTurn(ctx, event, guard)
@@ -95,10 +79,6 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 	d.compaction.Automatic(ctx)
 	d.releaseTurn()
 	return true
-}
-
-func (d *sessionDriver) abandonedByInterrupt(item queued) bool {
-	return item.ev.T == eventwire.EventInput && !isOrchestratedTurn(item.ev) && item.interrupts != d.interrupts.Load()
 }
 
 func (d *sessionDriver) enterTurn(ctx context.Context) bool {
@@ -136,8 +116,8 @@ func (d *sessionDriver) inTurn() bool {
 	return d.running.Load()
 }
 
-func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts.Event, tokenGuard, bool) {
-	event := item.ev
+func (d *sessionDriver) prepareTurn(ctx context.Context, item backlog.Item) (contracts.Event, tokenGuard, bool) {
+	event := item.Event
 	if event.T != eventwire.EventInput {
 		d.voice.Answer(contracts.Conversation{})
 		event.SessionIncarnation = ""
@@ -149,23 +129,23 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 		d.signature.Pick(event.TurnID)
 		return event, tokenGuard{}, true
 	}
-	d.voice.Answer(item.origin)
+	d.voice.Answer(item.Origin)
 	if !d.accessKept() {
 		d.voice.Show(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.tongue.Text(clitext.TurnMemberLeft, map[string]any{clitext.ParamName: d.name})})
-		d.abandonUnstarted(ctx, item)
+		d.backlog.Abandon(ctx, item)
 		return event, tokenGuard{}, false
 	}
 	verdict := d.gate.Check(d.name)
 	if verdict.Reason != 0 {
-		d.refuseTurn(ctx, item, verdict.Reason)
+		d.emitPaused(ctx, verdict.Reason)
+		d.backlog.RefuseTurn(ctx, item, verdict.Reason)
 		return event, tokenGuard{}, false
 	}
 	if outcome := d.signIns.Await(ctx); outcome != signinwait.Ready {
-		d.abandonUnstarted(ctx, item)
+		d.backlog.Abandon(ctx, item)
 		return event, tokenGuard{}, false
 	}
-	if !d.settleParked(item) {
-		d.voice.Show(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.tongue.Text(clitext.TurnParkStoreFailed, nil)})
+	if !d.backlog.Accept(ctx, item) {
 		return event, tokenGuard{}, false
 	}
 	if event.TurnID == "" {
@@ -180,9 +160,9 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 	if d.sink.Checkpoint != nil {
 		d.sink.Checkpoint(event.TurnID, event.Text)
 	}
-	obs.LogCleanup(d.recordEntry("user", event.Origin, item.exchange, event.Text, event.Text, 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("user", event.Origin, item.Exchange, event.Text, event.Text, 0, turnUsage{}))
 	human := contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated}
-	if item.exchange.sentBySession() {
+	if item.Exchange.FromSession() {
 		d.voice.Publish(human)
 	} else {
 		d.voice.Show(ctx, human)
@@ -205,8 +185,8 @@ func (d *sessionDriver) runTurn(ctx context.Context, event contracts.Event, guar
 }
 
 func (d *sessionDriver) tellAgentLanguage(ctx context.Context) bool {
-	announcement, chooses := d.tongue.Announcement()
-	return !chooses || d.link.Send(ctx, announcement)
+	announcement, chosen := d.tongue.Announcement()
+	return !chosen || d.link.Send(ctx, announcement)
 }
 
 func (d *sessionDriver) abandon(ctx context.Context, event contracts.Event) {

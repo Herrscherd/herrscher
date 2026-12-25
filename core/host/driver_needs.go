@@ -15,13 +15,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
-	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/voice"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -81,17 +82,17 @@ func newDriver(needs driverNeeds) *sessionDriver {
 	if needs.publish == nil {
 		needs.publish = func(contracts.Event) {}
 	}
+	if needs.onDayCapParked == nil {
+		needs.onDayCapParked = func() {}
+	}
 	driver := &sessionDriver{
 		driverNeeds: needs,
 		audience:    audience.New(needs.channel, needs.following),
 		tongue:      voice.NewTongue(needs.messages, needs.language, needs.operator),
 		signature:   voice.NewSignature(needs.incarnation, needs.agent),
-		parked:      parkedturns.New(needs.name, needs.kept),
 		turn:        make(chan struct{}, 1),
 		seen:        make(map[string]bool),
-		drops:       newDropQueue(),
 	}
-	driver.queue = turnqueue.New[queued](needs.queueCapacity, time.Now, driver.announceQueue)
 	driver.bridge = bridgecall.New(bridgecall.Needs{Link: needs.link, GiveUp: driver.Interrupt})
 	driver.salons = driver.salonListener()
 	driver.delivery = delivery.New(delivery.Needs{
@@ -115,6 +116,20 @@ func newDriver(needs driverNeeds) *sessionDriver {
 		Senders:   needs.fileSenders,
 		Publish:   needs.publish,
 		Log:       needs.log,
+	})
+	driver.backlog = backlog.New(backlog.Needs{
+		Session:  needs.name,
+		Capacity: needs.queueCapacity,
+		Patience: needs.enqueueTimeout,
+		Store:    needs.kept,
+		Refusal:  func() pause.Reason { return needs.gate.Check(needs.name).Reason },
+		DayCap:   needs.onDayCapParked,
+		Voice:    driver.voice,
+		Announce: func(event contracts.Event) { needs.publish(driver.signature.Own(event)) },
+		Text:     driver.tongue.Text,
+		Now:      time.Now,
+		After:    time.After,
+		Log:      needs.log,
 	})
 	driver.compaction = driver.compactionRunner()
 	driver.signIns = needs.signInDesk.gateOf(driver)

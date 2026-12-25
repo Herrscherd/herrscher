@@ -7,18 +7,15 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
-	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
-	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/salon"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
-	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/session/voice"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -68,10 +65,8 @@ type sessionDriver struct {
 
 	turnStartMu sync.Mutex
 	turnStart   time.Time
-	parked      *parkedturns.Book
 	turn        chan struct{}
 	running     atomic.Bool
-	interrupts  atomic.Uint64
 
 	delivery   *delivery.Delivery
 	audience   *audience.Audience
@@ -81,43 +76,15 @@ type sessionDriver struct {
 	salons     *salon.Listener
 	bridge     *bridgecall.Calls
 	compaction *compaction.Runner
-	queue      *turnqueue.Queue[queued]
+	backlog    *backlog.Backlog
 	agreements approvaldesk.Memory
 	signIns    *signinwait.Gate
 
-	closingForGood atomic.Bool
-
-	seenMu       sync.Mutex
-	seen         map[string]bool
-	pendingReply *awaitedReply
-	drops        *dropQueue
+	seenMu sync.Mutex
+	seen   map[string]bool
 
 	calls    timeline.Recorder
 	turnSpan turnSpan
-}
-
-type queued struct {
-	ev         contracts.Event
-	origin     contracts.Conversation
-	exchange   exchange
-	interrupts uint64
-	guaranteed bool
-	read       *readledger.Entry
-	resumed    bool
-	parkID     string
-	parkRound  uint64
-}
-
-func (q queued) Listed() bool {
-	return q.ev.T == eventwire.EventInput
-}
-
-func (q queued) Guaranteed() bool {
-	return q.guaranteed
-}
-
-func (q queued) Resumed() bool {
-	return q.resumed
 }
 
 func (d *sessionDriver) bind(following audience.Following) {

@@ -42,7 +42,6 @@ const (
 	roleWorker      = agent.RoleWorker
 	keySession      = "session"
 	keyStatus       = "status"
-	authorSeed      = "seed"
 	valueTrue       = "true"
 	valueFalse      = "false"
 )

@@ -1,11 +1,11 @@
-package host
+package backlog
 
 import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
-func pauseReasonLabel(reason pause.Reason) clitext.Key {
+func reasonLabel(reason pause.Reason) clitext.Key {
 	switch reason {
 	case pause.Cost:
 		return clitext.PauseReasonCost

@@ -23,7 +23,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -226,11 +228,11 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	}
 	from := authz.PrincipalFrom(ctx).Session
 	author := input.Get("author")
-	sent := exchange{}
+	sent := exchange.Exchange{}
 	switch {
 	case from != "":
 		author = from
-		sent = exchange{from: from, genre: state.GenreMessage}
+		sent = exchange.Exchange{From: from, Genre: exchange.Message}
 	case author == "":
 		author = "you"
 	}
@@ -315,7 +317,7 @@ func compactSession(ctx context.Context, messages *clitext.Messages, lang i18n.L
 		return "", err
 	}
 	merged, err := driver.compaction.Request(input.Get("instruction"), func() bool {
-		return driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventCompactNow}, origin: origin}) == nil
+		return driver.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventCompactNow}, Origin: origin}) == nil
 	})
 	if err != nil {
 		return "", err

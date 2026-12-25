@@ -235,15 +235,16 @@ func (h *hub) BeginClose(name string) func(error) {
 	defer h.lifecycle.Unlock()
 	h.closes.begin(name, h.incarnationOf(name))
 	driver := h.closingDriver(name)
+	reopen := func() {}
 	if driver != nil {
-		driver.closingForGood.Store(true)
+		reopen = driver.backlog.CloseForGood()
 	}
 	return func(err error) {
 		h.lifecycle.Lock()
 		defer h.lifecycle.Unlock()
 		h.closes.finish(name, err)
-		if err != nil && driver != nil {
-			driver.closingForGood.Store(false)
+		if err != nil {
+			reopen()
 		}
 	}
 }

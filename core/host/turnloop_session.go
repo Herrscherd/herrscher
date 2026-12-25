@@ -54,7 +54,7 @@ func runSession(ctx context.Context, sessions *sessionTable, acc *control.Accept
 	needs.link = bridgelink.New(toBridge, fromBridge)
 	driver := newDriver(sessions.equip(needs))
 	sessions.register(name, driver)
-	driver.resumeParked()
+	driver.backlog.Resume()
 	driverCtx, stopDriver := context.WithCancel(ctx)
 	driverDone := make(chan struct{})
 	go func() {

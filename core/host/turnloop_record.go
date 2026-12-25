@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/timeline"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -105,7 +106,7 @@ func hasTurnUsage(event contracts.Event) bool {
 	return event.TokensIn != 0 || event.Tokens != 0 || event.CacheRead != 0 || event.CacheCreate != 0 || event.Cost != 0
 }
 
-func (d *sessionDriver) recordEntry(role, origin string, sender exchange, text, shown string, cost float64, turn turnUsage) error {
+func (d *sessionDriver) recordEntry(role, origin string, sender exchange.Exchange, text, shown string, cost float64, turn turnUsage) error {
 	if d.sink.Transcript == nil || (text == "" && shown == "" && len(turn.Tools) == 0) {
 		return nil
 	}
@@ -113,8 +114,8 @@ func (d *sessionDriver) recordEntry(role, origin string, sender exchange, text, 
 		Ts:          time.Now().UTC().Format(time.RFC3339Nano),
 		Role:        role,
 		Origin:      origin,
-		From:        sender.from,
-		Genre:       sender.genre,
+		From:        sender.From,
+		Genre:       sender.Genre,
 		Text:        text,
 		TurnID:      d.currentTurnID(),
 		Cost:        cost,

@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -200,7 +201,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		}
 		stopForward()
 	}
-	reply, replyErr := driver.SeedAndWaitWithTurnID(seedCtx, task, turnID)
+	reply, replyErr := driver.backlog.Ask(seedCtx, task, turnID)
 	if replyErr == nil {
 		driver.awaitTurnRelease(seedCtx)
 	}
@@ -237,7 +238,7 @@ func closeAll(closers []io.Closer) {
 
 func seedReplyError(replyErr, bridgeRunErr error) error {
 	if replyErr != nil {
-		if errors.Is(replyErr, errSeedTimeout) && bridgeRunErr != nil {
+		if errors.Is(replyErr, backlog.ErrTimeout) && bridgeRunErr != nil {
 			return bridgeRunErr
 		}
 		return replyErr

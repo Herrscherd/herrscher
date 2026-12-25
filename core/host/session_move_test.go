@@ -254,8 +254,8 @@ func TestMoveRefusesAProjectTheDestinationDoesNotAllow(t *testing.T) {
 	spare := provisioned("spare")
 	spare.AllProjects, spare.Projects = false, []string{"other"}
 	f := newMoveFixture(t, banyanOnBox(), spare)
-	if _, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", "spare")); !errors.Is(err, errProjectNotAllowed) {
-		t.Fatalf("err = %v, want errProjectNotAllowed", err)
+	if _, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", "spare")); !errors.Is(err, fleet.ErrProjectNotAllowed) {
+		t.Fatalf("err = %v, want fleet.ErrProjectNotAllowed", err)
 	}
 }
 

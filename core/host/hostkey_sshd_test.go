@@ -343,7 +343,7 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	if !strings.Contains(said, seen.Fingerprint) {
 		t.Fatalf("host check must say which key replaced the pinned one, got %q", said)
 	}
-	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostKeyChanged) {
+	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, fleet.ErrKeyChanged) {
 		t.Fatalf("a blocked host must take no new session, got %v", err)
 	}
 }
@@ -375,7 +375,7 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 	if !errors.Is(err, runner.ErrBinaryChanged) {
 		t.Fatalf("a binary that no longer matches its digest must refuse the launch, got %v", err)
 	}
-	if errors.Is(err, errHostUnreachable) {
+	if errors.Is(err, fleet.ErrUnreachable) {
 		t.Fatalf("a changed binary is not an unreachable host, it must not be waited for: %v", err)
 	}
 }

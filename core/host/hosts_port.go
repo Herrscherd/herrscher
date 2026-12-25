@@ -4,18 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
 	"path/filepath"
-	"slices"
-	"strings"
-	"sync"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -26,197 +19,87 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
-const (
-	defaultHostWaitLimit    = manager.HostRoomWait
-	defaultHostPollInterval = 5 * time.Second
-)
+const hostPollInterval = 5 * time.Second
 
 type hostPlacer struct {
-	messages       *clitext.Messages
-	lang           languageSource
-	st             *state.State
-	dialer         fleet.Dialer
-	local          *worktree.Worktreer
-	sourceVersion  func() string
-	newRemote      func(runner.SSH, string) *worktree.Remote
-	binaryVerifier binaryVerifier
-
-	waitLimit    time.Duration
-	pollInterval time.Duration
-	queue        *admissionQueue
-	workspaces   agent.Workspaces
+	messages   *clitext.Messages
+	st         *state.State
+	placement  *fleet.Placement
+	local      *worktree.Worktreer
+	newRemote  func(runner.SSH, string) *worktree.Remote
+	workspaces agent.Workspaces
 }
 
-type admissionQueue struct {
-	mu      sync.Mutex
-	issued  uint64
-	waiting map[string][]uint64
+func newPlacement(store *state.State, dialer fleet.Dialer, sourceVersion func() string) *fleet.Placement {
+	return fleet.NewPlacement(fleet.PlacementNeeds{
+		Hosts:     store,
+		Connect:   dialer.SSH,
+		Verify:    runner.VerifyBinaryOver,
+		Version:   sourceVersion,
+		LocalCopy: localCopyIn(store),
+		WaitLimit: manager.HostRoomWait,
+		Poll:      hostPollInterval,
+	})
 }
 
-func newAdmissionQueue() *admissionQueue {
-	return &admissionQueue{waiting: make(map[string][]uint64)}
+func localCopyIn(store *state.State) func(repo string) string {
+	return func(repo string) string { return filepath.Join(store.WorkspaceRoot(), filepath.Base(repo)) }
 }
 
-func (q *admissionQueue) join(name string) uint64 {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.issued++
-	q.waiting[name] = append(q.waiting[name], q.issued)
-	return q.issued
-}
-
-func (q *admissionQueue) isNext(name string, ticket uint64) bool {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	line := q.waiting[name]
-	return len(line) > 0 && line[0] == ticket
-}
-
-func (q *admissionQueue) leave(name string, ticket uint64) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	line := slices.DeleteFunc(q.waiting[name], func(queued uint64) bool { return queued == ticket })
-	if len(line) == 0 {
-		delete(q.waiting, name)
-		return
-	}
-	q.waiting[name] = line
-}
-
-type binaryVerifier func(ctx context.Context, transport runner.SSH, bin, digest string) error
-
-func newHostPlacer(messages *clitext.Messages, lang languageSource, hostState *state.State, dialer fleet.Dialer, instanceID string, local *worktree.Worktreer, sourceVersion func() string, workspaces agent.Workspaces) hostPlacer {
+func newHostPlacer(messages *clitext.Messages, store *state.State, placement *fleet.Placement, instanceID string, local *worktree.Worktreer, workspaces agent.Workspaces) hostPlacer {
 	return hostPlacer{
-		messages:      messages,
-		lang:          lang,
-		st:            hostState,
-		dialer:        dialer,
-		local:         local,
-		sourceVersion: sourceVersion,
-		newRemote: func(r runner.SSH, bin string) *worktree.Remote {
-			return worktree.NewRemote(messages, r, bin, instanceID)
+		messages:  messages,
+		st:        store,
+		placement: placement,
+		local:     local,
+		newRemote: func(transport runner.SSH, bin string) *worktree.Remote {
+			return worktree.NewRemote(messages, transport, bin, instanceID)
 		},
-		binaryVerifier: runner.VerifyBinaryOver,
-		waitLimit:      defaultHostWaitLimit,
-		pollInterval:   defaultHostPollInterval,
-		queue:          newAdmissionQueue(),
-		workspaces:     workspaces,
+		workspaces: workspaces,
 	}
 }
 
-func (p hostPlacer) resolve(name string) (fleet.Host, *worktree.Remote, error) {
-	host, ok := p.st.FindHost(name)
-	if !ok {
-		return fleet.Host{}, nil, fleet.NotRegistered(p.st.SnapshotHosts(), name)
-	}
-	if host.Bin == "" {
-		return fleet.Host{}, nil, &hostNotProvisionedError{Name: name}
-	}
-	transport, err := p.dialer.SSH(host)
+func (p hostPlacer) remoteOn(name string) (fleet.Host, *worktree.Remote, error) {
+	host, transport, err := p.placement.Reach(name)
 	if err != nil {
 		return fleet.Host{}, nil, err
 	}
 	return host, p.newRemote(transport, host.Bin), nil
 }
 
+func (p hostPlacer) takeSlot(admit func(reserve fleet.Reserve) error) (*state.HostSlot, error) {
+	var slot *state.HostSlot
+	err := admit(func(host fleet.Host) error {
+		taken, reserveErr := p.st.ReserveHostSlot(host.Name, host.MaxSessions)
+		slot = taken
+		return reserveErr
+	})
+	if err != nil {
+		return nil, err
+	}
+	return slot, nil
+}
+
 func (p hostPlacer) Ready(ctx context.Context, name string) (*state.HostSlot, error) {
 	if name == "" {
 		return state.NoHostSlot(), nil
 	}
-	host, _ := p.st.FindHost(name)
-	if host.WhenFull != fleet.FullWait {
-		return p.admit(ctx, name)
-	}
-	return p.awaitRoom(ctx, name)
+	return p.takeSlot(func(reserve fleet.Reserve) error { return p.placement.AdmitOrWait(ctx, name, reserve) })
 }
 
-func (p hostPlacer) awaitRoom(ctx context.Context, name string) (*state.HostSlot, error) {
-	ticket := p.queue.join(name)
-	defer p.queue.leave(name, ticket)
-	limit := time.NewTimer(p.waitLimit)
-	defer limit.Stop()
-	poll := time.NewTicker(p.pollInterval)
-	defer poll.Stop()
-	var last error
-	for {
-		if p.queue.isNext(name, ticket) {
-			slot, err := p.admitWithin(ctx, name)
-			if err == nil || !retryableAdmission(err) {
-				return slot, err
-			}
-			last = err
-		}
-		select {
-		case <-ctx.Done():
-			return nil, withLastAttempt(ctx.Err(), last)
-		case <-limit.C:
-			return nil, withLastAttempt(errHostWaitLimit, last)
-		case <-poll.C:
-		}
+func (p hostPlacer) ReadyForSession(ctx context.Context, name, session, project string) (*state.HostSlot, error) {
+	if name == "" {
+		return state.NoHostSlot(), nil
 	}
-}
-
-func withLastAttempt(cause, last error) error {
-	if last == nil {
-		return cause
-	}
-	return fmt.Errorf("%w: %w", cause, last)
-}
-
-func retryableAdmission(err error) bool {
-	return errors.Is(err, fleet.ErrFull) || errors.Is(err, errHostUnreachable)
-}
-
-func (p hostPlacer) admitWithin(ctx context.Context, name string) (*state.HostSlot, error) {
-	admitCtx, cancel := context.WithTimeout(ctx, p.waitLimit)
-	defer cancel()
-	slot, err := p.admit(admitCtx, name)
-	if err != nil && ctx.Err() == nil && admitCtx.Err() != nil {
-		return nil, errHostWaitLimit
-	}
-	return slot, err
-}
-
-func (p hostPlacer) admit(ctx context.Context, name string) (*state.HostSlot, error) {
-	host, _, err := p.resolve(name)
-	if err != nil {
-		return nil, err
-	}
-	transport, err := p.dialer.SSH(host)
-	if err != nil {
-		return nil, err
-	}
-	if host.KeyChanged != "" {
-		return nil, withDetail(errHostKeyChanged, fmt.Sprintf("host %q, pinned %s, now %s", name, host.HostKey, host.KeyChanged))
-	}
-	if verifyErr := p.verifyBinary(ctx, host, transport); verifyErr != nil {
-		return nil, verifyErr
-	}
-	if p.sourceVersion != nil {
-		if want := p.sourceVersion(); want != "" && host.Version != want {
-			return nil, &hostVersionMismatchError{Name: name, Have: host.Version, Want: want}
-		}
-	}
-	slot, err := p.st.ReserveHostSlot(name, host.MaxSessions)
-	if errors.Is(err, fleet.ErrFull) {
-		return nil, withDetail(fleet.ErrFull, fmt.Sprintf("host %q holds its %d sessions", name, host.MaxSessions))
-	}
-	return slot, err
-}
-
-func (p hostPlacer) verifyBinary(ctx context.Context, host fleet.Host, transport runner.SSH) error {
-	err := p.binaryVerifier(ctx, transport, host.Bin, host.BinSHA256)
-	if err == nil || !runner.IsTransportFailure(err) {
-		return err
-	}
-	return fmt.Errorf("%w: %w", errHostUnreachable, err)
+	request := fleet.Request{Host: name, Session: session, Project: project}
+	return p.takeSlot(func(reserve fleet.Reserve) error { return p.placement.AdmitOrOffer(ctx, request, reserve) })
 }
 
 func (p hostPlacer) Worktrees(name string) (manager.Worktrees, error) {
 	if name == "" {
 		return p.local, nil
 	}
-	_, rem, err := p.resolve(name)
+	_, rem, err := p.remoteOn(name)
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +110,7 @@ func (p hostPlacer) Workspace(name string) (string, error) {
 	if name == "" {
 		return p.st.WorkspaceRoot(), nil
 	}
-	host, _, err := p.resolve(name)
+	host, _, err := p.placement.Reach(name)
 	if err != nil {
 		return "", err
 	}
@@ -238,7 +121,7 @@ func (p hostPlacer) Materialize(ctx context.Context, name string, assigned agent
 	if name == "" {
 		return p.workspaces.Materialize(ctx, assigned, worktreePath, agent.SelfBin())
 	}
-	host, rem, err := p.resolve(name)
+	host, rem, err := p.remoteOn(name)
 	if err != nil {
 		return err
 	}
@@ -253,7 +136,7 @@ func (p hostPlacer) MaterializeMCP(ctx context.Context, name, kind string, selec
 	if name == "" {
 		return p.workspaces.ProvisionMCP(ctx, agent.SessionWorkspace{Worktree: worktreePath, Kind: kind, Selection: selection})
 	}
-	_, rem, err := p.resolve(name)
+	_, rem, err := p.remoteOn(name)
 	if err != nil {
 		return err
 	}
@@ -282,11 +165,7 @@ func (p hostPlacer) CheckProject(name, project string) error {
 	if name == "" {
 		return nil
 	}
-	host, ok := p.st.FindHost(name)
-	if !ok {
-		return fleet.NotRegistered(p.st.SnapshotHosts(), name)
-	}
-	return checkProject(host, project)
+	return p.placement.CheckProject(name, project)
 }
 
 func (p hostPlacer) CheckAccount(ctx context.Context, name, vendor, profile string) error {
@@ -309,11 +188,7 @@ func (p hostPlacer) accountEndFor(sess state.Session) (accountEnd, error) {
 }
 
 func (p hostPlacer) remoteWorktreeOn(hostName, project, dir, backend string) (sessionmove.RemoteWorktree, error) {
-	host, _, err := p.resolve(hostName)
-	if err != nil {
-		return sessionmove.RemoteWorktree{}, err
-	}
-	transport, err := p.dialer.SSH(host)
+	host, transport, err := p.placement.Reach(hostName)
 	if err != nil {
 		return sessionmove.RemoteWorktree{}, err
 	}
@@ -324,63 +199,5 @@ func (p hostPlacer) EnsureProject(ctx context.Context, name, project, repo strin
 	if name == "" {
 		return nil
 	}
-	host, _, err := p.resolve(name)
-	if err != nil {
-		return err
-	}
-	if projectErr := checkProject(host, project); projectErr != nil {
-		return projectErr
-	}
-	if project == "" {
-		return nil
-	}
-	run, err := p.dialer.Open(host)
-	if err != nil {
-		return err
-	}
-	if _, captureErr := fleet.Capture(ctx, run, "test", "-d", repo+"/.git"); captureErr == nil {
-		return nil
-	}
-	origin, err := originOf(ctx, filepath.Join(p.st.WorkspaceRoot(), filepath.Base(repo)))
-	if err != nil {
-		return p.messages.CausedFailure(i18n.English, err, clitext.HostsClone, map[string]any{"Project": project, "Host": name})
-	}
-	if refuseErr := gitenv.RefuseCloneOrigin(origin); refuseErr != nil {
-		return p.messages.CausedFailure(i18n.English, refuseErr, clitext.HostsClone, map[string]any{"Project": project, clitext.ParamHost: name})
-	}
-	if _, cloneErr := fleet.Capture(ctx, run, "git", "clone", "--", origin, repo); cloneErr != nil {
-		return cloneErr
-	}
-	return nil
-}
-
-func originOf(ctx context.Context, dir string) (string, error) {
-	cmd := gitenv.CommandIn(ctx, dir, "remote", "get-url", "origin")
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		msg := strings.TrimSpace(stderr.String())
-		if msg == "" {
-			msg = err.Error()
-		}
-		return "", &originReadError{Dir: dir, Msg: msg}
-	}
-	url := strings.TrimSpace(stdout.String())
-	if url == "" {
-		return "", &noOriginError{Dir: dir}
-	}
-	return url, nil
-}
-
-func checkProject(host fleet.Host, project string) error {
-	if host.AllProjects {
-		return nil
-	}
-	if project == "" {
-		return withDetail(errProjectMissing, fmt.Sprintf("host %q", host.Name))
-	}
-	if !slices.Contains(host.Projects, project) {
-		return withDetail(errProjectNotAllowed, fmt.Sprintf("%q on host %q", project, host.Name))
-	}
-	return nil
+	return p.placement.EnsureRepository(ctx, name, project, repo)
 }

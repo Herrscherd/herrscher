@@ -42,8 +42,7 @@ func (e *copyError) Error() string {
 
 func (e *copyError) Unwrap() error { return e.cause }
 
-// Capture runs argv on a host and returns what it printed.
-func Capture(ctx context.Context, run Runner, argv ...string) (string, error) {
+func capture(ctx context.Context, run Runner, argv ...string) (string, error) {
 	command := run.Command(ctx, "", argv...)
 	var stdout, stderr bytes.Buffer
 	command.Stdout, command.Stderr = &stdout, &stderr
@@ -87,7 +86,7 @@ func Answers(ctx context.Context, connect Connector, host Host) bool {
 }
 
 func answer(ctx context.Context, run Runner) error {
-	_, err := Capture(ctx, run, noOperation)
+	_, err := capture(ctx, run, noOperation)
 	return err
 }
 

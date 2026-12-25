@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/forgeport"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/health"
 )
 
@@ -25,7 +26,7 @@ type repoProbe func(ctx context.Context, forge contracts.Forge, host contracts.F
 // CheckoutOrigin returns the origin URL of the git checkout at dir, or an empty
 // string when dir is not a checkout with an origin.
 func CheckoutOrigin(ctx context.Context, dir string) string {
-	origin, err := originOf(ctx, dir)
+	origin, err := gitenv.Origin(ctx, dir)
 	if err != nil {
 		return ""
 	}

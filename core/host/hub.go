@@ -34,6 +34,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -61,7 +62,7 @@ type hub struct {
 	messages    *clitext.Messages
 	log         *slog.Logger
 
-	sink    *warningSink
+	sink    *warnsink.Sink
 	hosts   manager.Hosts
 	stopped <-chan struct{}
 
@@ -84,7 +85,7 @@ type hub struct {
 
 	listenedSessions map[string]struct{}
 	closed           bool
-	deferred         []warningAwait
+	deferred         []warnsink.Await
 
 	teardownGrace    time.Duration
 	warnBudget       time.Duration
@@ -150,7 +151,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
+	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
@@ -163,7 +164,7 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 			return folds.Summary(state.TranscriptPath(partDir, name)).LastTs
 		}
 	}
-	created.sink = newWarningSink(created.messages, created.warnings, created.lostWarningLine, slog.Default(), withWriteBudget(created.warnBudget), withStillRunningLine(created.writeStillRunningLine))
+	created.sink = warnsink.New(created.warnings, warnsink.Lines{Lost: created.lostWarningLine, StillRunning: created.writeStillRunningLine}, slog.Default(), created.warnBudget)
 	created.warnings = created.sink
 	if sup != nil {
 		sup.SetFailureSink(created.reportSessionFailure)

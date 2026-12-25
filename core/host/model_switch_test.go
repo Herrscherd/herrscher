@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -92,7 +93,7 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 
 func TestUnofferedModelWarnsOnceForTheSession(t *testing.T) {
 	registerPlugins(t, switchingPlugins())
-	logs := captureDefaultLog(t)
+	logs := warntest.CaptureDefaultLog(t)
 	st, err := state.LoadState(filepath.Join(t.TempDir(), "state.json"))
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)

@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestGoDeadWaitsForAnAcceptFailureStillRetiring(t *testing.T) {
@@ -25,7 +26,7 @@ func TestGoDeadWaitsForAnAcceptFailureStillRetiring(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
-	warnings := &lockedBuffer{}
+	warnings := &warntest.Buffer{}
 	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(warnings))
 	h.runtime = layout
 	h.teardownGrace = time.Minute

@@ -1,11 +1,12 @@
-package host
+package warntest
 
 import (
 	"runtime"
 	"strings"
 )
 
-func goroutinesCreatedIn(files ...string) int {
+// GoroutinesCreatedIn counts the goroutines that code in one of files started.
+func GoroutinesCreatedIn(files ...string) int {
 	buf := make([]byte, 1<<20)
 	for {
 		n := runtime.Stack(buf, true)

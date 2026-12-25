@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/service"
 )
 
@@ -100,9 +101,9 @@ func newHostWatch(store *state.State, dialer fleet.Dialer, notices *sessionNotic
 func (w hostWatch) run(ctx context.Context) { w.hosts.Run(ctx) }
 
 func warnCatalog(out io.Writer, messages *clitext.Messages, lang languageSource, key clitext.Key, params clitext.Params) {
-	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), messages.For(lang()).Text(key, params)))
+	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), messages.For(lang()).Text(key, params)))
 }
 
 func warnHostError(out io.Writer, messages *clitext.Messages, lang languageSource, err error) {
-	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), LocalizeError(messages, lang(), err).Error()))
+	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), LocalizeError(messages, lang(), err).Error()))
 }

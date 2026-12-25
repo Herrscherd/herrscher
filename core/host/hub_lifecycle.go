@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -163,7 +164,7 @@ func (h *hub) releaseLifecycle() {
 	pending := h.deferred
 	h.deferred = nil
 	h.lifecycle.Unlock()
-	budget, stop := writeBudget(h.warnBudget)
+	budget, stop := warnsink.Budget(h.warnBudget)
 	defer stop()
 	for _, await := range pending {
 		obs.LogCleanup(await(budget))
@@ -522,7 +523,7 @@ func (h *hub) withinGrace(name string, window teardownWindow, step func()) bool 
 
 func (h *hub) warnSessionOverrun(name string) {
 	text := h.messages.For(h.sessionLanguageSource(name)()).Text(clitext.WarnSessionTeardownOverrun, h.overrunParams(name))
-	obs.LogCleanup(h.sink.announce(text))
+	obs.LogCleanup(h.sink.Announce(text))
 }
 
 func (h *hub) overrunParams(name string) map[string]any {

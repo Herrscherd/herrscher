@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/forge/forgefake"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 const (
@@ -52,7 +53,7 @@ func requireReviewState(t *testing.T, st *state.State, want forge.AgentReviewSta
 
 func TestTheTurnEndOfAReviewerWithoutVerdictFailsItsReview(t *testing.T) {
 	st := runningReviewState(t)
-	h := hubWarningInto(t, st, t.TempDir(), &lockedBuffer{})
+	h := hubWarningInto(t, st, t.TempDir(), &warntest.Buffer{})
 	reviewer, _ := st.FindSession(reviewerSession)
 	h.markTurnFinishedOf(reviewer, "turn-1", "")
 	requireReviewState(t, st, forge.AgentReviewFailed)
@@ -60,7 +61,7 @@ func TestTheTurnEndOfAReviewerWithoutVerdictFailsItsReview(t *testing.T) {
 
 func TestAnInterruptedReviewerTurnFailsItsReview(t *testing.T) {
 	st := runningReviewState(t)
-	h := hubWarningInto(t, st, t.TempDir(), &lockedBuffer{})
+	h := hubWarningInto(t, st, t.TempDir(), &warntest.Buffer{})
 	reviewer, _ := st.FindSession(reviewerSession)
 	d := interruptionDriver(t, t.TempDir())
 	d.sink = h.liveSink(t.Context(), reviewer)

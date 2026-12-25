@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -112,7 +113,7 @@ func (options Options) withDefaultGateways(gws []Deps) Options {
 }
 
 func operatorLogger(warnings io.Writer) *slog.Logger {
-	return obs.NewLogger(warningWriter(warnings), obs.ParseLevel(false, os.Getenv(obs.EnvLevel)))
+	return obs.NewLogger(warnsink.Writer(warnings), obs.ParseLevel(false, os.Getenv(obs.EnvLevel)))
 }
 
 func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []contracts.Spec {

@@ -28,7 +28,10 @@ const (
 	fallbackVendorFile  = "fallback-vendor"
 	costBudgetFile      = "cost-budget"
 	defaultAgentFile    = "default-agent"
+	defaultReviewerFile = "default-reviewer"
 )
+
+var defaultFiles = []string{defaultAgentFile, defaultReviewerFile}
 
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
@@ -64,14 +67,7 @@ func (s *Store) Rename(name, newName string) error {
 	if err = os.Rename(oldHome, newHome); err != nil {
 		return fmt.Errorf("rename agent %s: %w", name, err)
 	}
-	defaultName, err := s.defaultLocked()
-	if err != nil {
-		return err
-	}
-	if defaultName == name {
-		return s.writeDefaultLocked(newName)
-	}
-	return nil
+	return s.retargetDefaultsLocked(name, newName)
 }
 
 // Delete removes the home of an existing agent with everything in it.
@@ -85,14 +81,7 @@ func (s *Store) Delete(name string) error {
 	if err = os.RemoveAll(home); err != nil {
 		return fmt.Errorf("delete agent %s: %w", name, err)
 	}
-	defaultName, err := s.defaultLocked()
-	if err != nil {
-		return err
-	}
-	if defaultName == name {
-		return s.writeDefaultLocked("")
-	}
-	return nil
+	return s.retargetDefaultsLocked(name, "")
 }
 
 // SetDescription writes the one-line description of an existing agent.
@@ -242,38 +231,70 @@ func (s *Store) SetSkillsBudget(name string, budget SkillsBudget) error {
 func (s *Store) Default() (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.defaultLocked()
+	return s.readDefaultLocked(defaultAgentFile)
 }
 
 // SetDefault makes an existing agent the default.
 func (s *Store) SetDefault(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if name == "" {
-		return s.writeDefaultLocked("")
-	}
-	if _, err := s.home(name); err != nil {
-		return err
-	}
-	return s.writeDefaultLocked(name)
+	return s.setDefaultLocked(defaultAgentFile, name)
 }
 
-func (s *Store) defaultLocked() (string, error) {
-	buf, err := os.ReadFile(filepath.Join(s.root, defaultAgentFile))
+// DefaultReviewer returns the name of the agent that reviews pull requests by default, or the empty string when none is set.
+func (s *Store) DefaultReviewer() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.readDefaultLocked(defaultReviewerFile)
+}
+
+// SetDefaultReviewer makes an existing agent the default reviewer, replacing the previous one. An empty name leaves no default reviewer.
+func (s *Store) SetDefaultReviewer(name string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.setDefaultLocked(defaultReviewerFile, name)
+}
+
+func (s *Store) setDefaultLocked(file, name string) error {
+	if name != "" {
+		if _, err := s.home(name); err != nil {
+			return err
+		}
+	}
+	return s.writeDefaultLocked(file, name)
+}
+
+func (s *Store) retargetDefaultsLocked(name, newName string) error {
+	for _, file := range defaultFiles {
+		current, err := s.readDefaultLocked(file)
+		if err != nil {
+			return err
+		}
+		if current == name {
+			if err := s.writeDefaultLocked(file, newName); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Store) readDefaultLocked(file string) (string, error) {
+	buf, err := os.ReadFile(filepath.Join(s.root, file))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("read default agent: %w", err)
+		return "", fmt.Errorf("read %s: %w", file, err)
 	}
 	return strings.TrimSpace(string(buf)), nil
 }
 
-func (s *Store) writeDefaultLocked(name string) error {
-	path := filepath.Join(s.root, defaultAgentFile)
+func (s *Store) writeDefaultLocked(file, name string) error {
+	path := filepath.Join(s.root, file)
 	if name == "" {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("clear default agent: %w", err)
+			return fmt.Errorf("clear %s: %w", file, err)
 		}
 		return nil
 	}

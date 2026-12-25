@@ -130,3 +130,15 @@ func (c commands) setDefault(_ context.Context, input contracts.Input) (contract
 	}
 	return c.said(clitext.HostAgentDefaultSet, clitext.Params{clitext.ParamName: name}), nil
 }
+
+func (c commands) setDefaultReviewer(_ context.Context, input contracts.Input) (contracts.Result, error) {
+	text, _ := input.Lookup(paramName)
+	name := slug.Of(text)
+	if err := c.Agents.SetDefaultReviewer(name); err != nil {
+		return contracts.Result{}, err
+	}
+	if name == "" {
+		return c.said(clitext.HostAgentDefaultReviewerCleared, nil), nil
+	}
+	return c.said(clitext.HostAgentDefaultReviewerSet, clitext.Params{clitext.ParamName: name}), nil
+}

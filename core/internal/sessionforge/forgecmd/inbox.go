@@ -16,17 +16,20 @@ const (
 )
 
 type inboxView struct {
-	Host         string      `json:"host"`
-	Session      string      `json:"session"`
-	Number       int         `json:"number"`
-	URL          string      `json:"url"`
-	Draft        bool        `json:"draft"`
-	Merge        string      `json:"merge"`
-	Checks       string      `json:"checks"`
-	Author       string      `json:"author"`
-	LatestReview string      `json:"latestReview"`
-	AwaitsUser   bool        `json:"awaitsUser"`
-	Review       *reviewView `json:"review,omitempty"`
+	Host            string      `json:"host"`
+	Session         string      `json:"session"`
+	Number          int         `json:"number"`
+	URL             string      `json:"url"`
+	Draft           bool        `json:"draft"`
+	Merge           string      `json:"merge"`
+	Checks          string      `json:"checks"`
+	Author          string      `json:"author"`
+	LatestReview    string      `json:"latestReview"`
+	AwaitsUser      bool        `json:"awaitsUser"`
+	Title           string      `json:"title"`
+	Mine            *bool       `json:"mine,omitempty"`
+	ReviewRequested *bool       `json:"reviewRequested,omitempty"`
+	Review          *reviewView `json:"review,omitempty"`
 }
 
 type fileView struct {
@@ -38,7 +41,10 @@ type fileView struct {
 
 func (c commands) inbox(name naming) contracts.LeafNode {
 	return contracts.Leaf(name(verbInbox), contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		waiting := c.Desk.Inbox(func(session string) bool { return c.Listed(ctx, session) })
+		waiting, err := c.Desk.Inbox(ctx, func(session string) bool { return c.Listed(ctx, session) })
+		if err != nil {
+			return contracts.Result{}, err
+		}
 		views := make([]inboxView, 0, len(waiting))
 		for index := range waiting {
 			views = append(views, viewOfWaiting(waiting[index]))
@@ -50,17 +56,20 @@ func (c commands) inbox(name naming) contracts.LeafNode {
 func viewOfWaiting(waiting sessionforge.Waiting) inboxView {
 	record := waiting.Session.PullRequest
 	return inboxView{
-		Host:         waiting.Session.Host,
-		Session:      waiting.Session.Name,
-		Number:       record.Number,
-		URL:          record.URL,
-		Draft:        record.Draft,
-		Merge:        record.Merge.String(),
-		Checks:       record.Checks.String(),
-		Author:       record.Author,
-		LatestReview: string(record.LatestReview),
-		AwaitsUser:   waiting.AwaitsUser,
-		Review:       viewOfReview(record.Review, record.HeadSHA),
+		Host:            waiting.Session.Host,
+		Session:         waiting.Session.Name,
+		Number:          record.Number,
+		URL:             record.URL,
+		Draft:           record.Draft,
+		Merge:           record.Merge.String(),
+		Checks:          record.Checks.String(),
+		Author:          record.Author,
+		LatestReview:    string(record.LatestReview),
+		AwaitsUser:      waiting.AwaitsUser,
+		Title:           record.Title,
+		Mine:            waiting.Mine,
+		ReviewRequested: waiting.ReviewRequested,
+		Review:          viewOfReview(record.Review, record.HeadSHA),
 	}
 }
 

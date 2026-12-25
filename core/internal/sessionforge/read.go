@@ -31,6 +31,7 @@ type Checks struct {
 // Threads are the review threads of a pull request, the unresolved ones first.
 type Threads struct {
 	Number int
+	Viewer string
 	Items  []contracts.ReviewThread
 }
 
@@ -144,6 +145,10 @@ func (d *Desk) Threads(ctx context.Context, name string) (Threads, error) {
 	if err != nil {
 		return Threads{}, err
 	}
+	connection, err := subject.forge.Connection(ctx)
+	if err != nil {
+		return Threads{}, err
+	}
 	threads, err := forge.CollectPages(ctx, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
 		return subject.forge.ReviewThreads(ctx, subject.ref, page)
 	})
@@ -151,7 +156,7 @@ func (d *Desk) Threads(ctx context.Context, name string) (Threads, error) {
 		return Threads{}, err
 	}
 	slices.SortStableFunc(threads, unresolvedFirst)
-	return Threads{Number: subject.ref.Number(), Items: threads}, nil
+	return Threads{Number: subject.ref.Number(), Viewer: connection.Login, Items: threads}, nil
 }
 
 func unresolvedFirst(left, right contracts.ReviewThread) int {

@@ -32,13 +32,46 @@ func (closedRepositoryGate) ForgeCredentials(context.Context, connectors.Caller,
 }
 
 func forgeRepositoryGate(stateFile string, store *state.State) repositoryGate {
+	service, ok := forgeService(stateFile, store)
+	if !ok {
+		return closedRepositoryGate{}
+	}
+	return service
+}
+
+func forgeService(stateFile string, store *state.State) (connectors.Service, bool) {
 	plugins := contracts.Default.Connectors()
 	for index := range plugins {
 		if plugins[index].Connector.Family() == forgeport.Family() {
-			return connectorService(filepath.Dir(stateFile), store, plugins[index].Connector)
+			return connectorService(filepath.Dir(stateFile), store, plugins[index].Connector), true
 		}
 	}
-	return closedRepositoryGate{}
+	return connectors.Service{}, false
+}
+
+func forgeViewer(stateFile string, store *state.State) func(ctx context.Context, host contracts.ForgeHost) (string, error) {
+	service, ok := forgeService(stateFile, store)
+	if !ok {
+		return nil
+	}
+	return func(ctx context.Context, host contracts.ForgeHost) (string, error) {
+		connections, err := service.ForgeConnections(ctx)
+		if err != nil {
+			return "", err
+		}
+		for index := range connections {
+			if connections[index].Host != host {
+				continue
+			}
+			client, err := openForge(ctx, host, connections[index].Credentials)
+			if err != nil {
+				return "", err
+			}
+			identity, err := client.Connection(ctx)
+			return identity.Login, err
+		}
+		return "", nil
+	}
 }
 
 type callerCredentials struct {
@@ -69,6 +102,7 @@ func newForgeDesk(sessions *sessionTable, options Options, store *state.State, c
 		Store:       store,
 		Credentials: callerCredentials{store: store, gate: forgeRepositoryGate(options.StatePath, store)}.forRepository,
 		Open:        openForge,
+		Viewer:      forgeViewer(options.StatePath, store),
 		Git:         checkout.Git,
 		Clock:       prwatch.SystemClock(),
 		Limit:       forgeLimit,

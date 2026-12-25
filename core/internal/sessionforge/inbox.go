@@ -11,13 +11,12 @@ import (
 )
 
 // Waiting is an open pull request of a session. AwaitsUser tells that only a person can move it on.
-// Mine tells whether the connected account opened it, and ReviewRequested whether that account still
-// owes it a decision. Both are nil while the connected account is not known.
+// Waiting is an open pull request of a session. AwaitsUser tells that only a person can move it on.
+// Mine tells whether the connected account opened it; it is nil while that account is not known.
 type Waiting struct {
-	Session         Session
-	AwaitsUser      bool
-	Mine            *bool
-	ReviewRequested *bool
+	Session    Session
+	AwaitsUser bool
+	Mine       *bool
 }
 
 // Inbox lists the open pull requests of the sessions that visible accepts, those that await the
@@ -36,10 +35,9 @@ func (d *Desk) Inbox(ctx context.Context, visible func(session string) bool) ([]
 			return nil, err
 		}
 		waiting = append(waiting, Waiting{
-			Session:         sess,
-			AwaitsUser:      awaitsUser(sess.PullRequest, sess.Reviewers),
-			Mine:            mineOf(sess.PullRequest, viewer),
-			ReviewRequested: reviewRequestedOf(sess.PullRequest, sess.Reviewers, viewer),
+			Session:    sess,
+			AwaitsUser: awaitsUser(sess.PullRequest, sess.Reviewers),
+			Mine:       mineOf(sess.PullRequest, viewer),
 		})
 	}
 	slices.SortStableFunc(waiting, compareWaiting)
@@ -52,20 +50,6 @@ func mineOf(record forge.PullRequestRecord, viewer string) *bool {
 	}
 	mine := SameAccount(record.Author, viewer)
 	return &mine
-}
-
-func reviewRequestedOf(record forge.PullRequestRecord, reviewers forge.PullRequestReviewers, viewer string) *bool {
-	if viewer == "" || !reviewers.CurrentFor(record.Revision) {
-		return nil
-	}
-	requested := !slices.ContainsFunc(reviewers.Reviewers, func(reviewer forge.PullRequestReviewer) bool {
-		return SameAccount(reviewer.Account, viewer) && decides(reviewer.State)
-	})
-	return &requested
-}
-
-func decides(state contracts.ReviewerState) bool {
-	return state == contracts.ReviewerApproved || state == contracts.ReviewerChangesRequested
 }
 
 func compareWaiting(left, right Waiting) int {

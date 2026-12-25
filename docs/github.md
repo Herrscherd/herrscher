@@ -203,19 +203,17 @@ the same token and only for github.com:
   regard to case, never by display name. `mine` is absent when that login is unknown.
 - `herrscher session pr inbox` lists the open pull requests the sessions you can see
   record, those awaiting you first. Each row gives the session, its `host`, the
-  number, title, URL, draft, merge, checks, author and latest review, `awaitsUser`,
-  `mine` and `reviewRequested`.
+  number, title, URL, draft, merge, checks, author and latest review, `awaitsUser`
+  and `mine`.
   `awaitsUser` is true only when all of these hold: the pull request is not a draft;
   its merge state is `clean`; the reviewers were read for the revision the record holds;
   no reviewer has requested changes; and no approval is left only on an older commit.
   The state of the checks does not enter it: checks that run or fail leave `awaitsUser`
   as it is, and the merge guard of `session pr merge` is unchanged.
   `mine` is true when the author login of the pull request is the login of the forge
-  connection of its host, compared without regard to case. `reviewRequested` is true when
-  that connected account has no approval and no change request left on the pull request,
-  so the forge still expects its review; it is absent when the reviewers of the current
-  revision are not read. The connected login is read once per forge host for the whole
-  command, never once per row: `mine` and `reviewRequested` are absent when it is unknown. An approval on an older commit is stale:
+  connection of its host, compared without regard to case. The connected login is read
+  once per forge host for the whole command, never once per row: `mine` is absent when it
+  is unknown. An approval on an older commit is stale:
   after a push, `awaitsUser` stays false until a reviewer approves the new head, while
   a pull request that nobody has approved keeps `awaitsUser` true, as before. A reviewer
   whose latest state is `changes_requested` hands the pull request back to the agent, whatever the other reviewers say, and keeps

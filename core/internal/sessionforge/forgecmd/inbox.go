@@ -17,19 +17,18 @@ const (
 
 type inboxView struct {
 	Host            string      `json:"host"`
-	Session         string      `json:"session"`
-	Number          int         `json:"number"`
-	URL             string      `json:"url"`
-	Draft           bool        `json:"draft"`
-	Merge           string      `json:"merge"`
-	Checks          string      `json:"checks"`
-	Author          string      `json:"author"`
-	LatestReview    string      `json:"latestReview"`
-	AwaitsUser      bool        `json:"awaitsUser"`
-	Title           string      `json:"title"`
-	Mine            *bool       `json:"mine,omitempty"`
-	ReviewRequested *bool       `json:"reviewRequested,omitempty"`
-	Review          *reviewView `json:"review,omitempty"`
+	Session      string      `json:"session"`
+	Number       int         `json:"number"`
+	URL          string      `json:"url"`
+	Draft        bool        `json:"draft"`
+	Merge        string      `json:"merge"`
+	Checks       string      `json:"checks"`
+	Author       string      `json:"author"`
+	LatestReview string      `json:"latestReview"`
+	AwaitsUser   bool        `json:"awaitsUser"`
+	Title        string      `json:"title"`
+	Mine         *bool       `json:"mine,omitempty"`
+	Review       *reviewView `json:"review,omitempty"`
 }
 
 type fileView struct {
@@ -56,20 +55,19 @@ func (c commands) inbox(name naming) contracts.LeafNode {
 func viewOfWaiting(waiting sessionforge.Waiting) inboxView {
 	record := waiting.Session.PullRequest
 	return inboxView{
-		Host:            waiting.Session.Host,
-		Session:         waiting.Session.Name,
-		Number:          record.Number,
-		URL:             record.URL,
-		Draft:           record.Draft,
-		Merge:           record.Merge.String(),
-		Checks:          record.Checks.String(),
-		Author:          record.Author,
-		LatestReview:    string(record.LatestReview),
-		AwaitsUser:      waiting.AwaitsUser,
-		Title:           record.Title,
-		Mine:            waiting.Mine,
-		ReviewRequested: waiting.ReviewRequested,
-		Review:          viewOfReview(record.Review, record.HeadSHA),
+		Host:         waiting.Session.Host,
+		Session:      waiting.Session.Name,
+		Number:       record.Number,
+		URL:          record.URL,
+		Draft:        record.Draft,
+		Merge:        record.Merge.String(),
+		Checks:       record.Checks.String(),
+		Author:       record.Author,
+		LatestReview: string(record.LatestReview),
+		AwaitsUser:   waiting.AwaitsUser,
+		Title:        record.Title,
+		Mine:         waiting.Mine,
+		Review:       viewOfReview(record.Review, record.HeadSHA),
 	}
 }
 

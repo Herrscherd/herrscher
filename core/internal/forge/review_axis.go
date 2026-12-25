@@ -104,9 +104,7 @@ func (e *AxisError) Unwrap() error {
 	return e.Cause
 }
 
-// ParseAxes reads a list such as "bugs=1,quality=2" into the remarks of each axis named in it, in
-// the order the axes are read. An empty list names no axis and yields none: an axis left out is
-// not counted as zero remarks.
+// ParseAxes reads a list such as "bugs=1,quality=2" into the remarks of the axes it names.
 func ParseAxes(text string) ([]AxisRemarks, error) {
 	if strings.TrimSpace(text) == "" {
 		return nil, nil

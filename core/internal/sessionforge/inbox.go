@@ -10,17 +10,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
-// Waiting is an open pull request of a session. AwaitsUser tells that only a person can move it on.
-// Waiting is an open pull request of a session. AwaitsUser tells that only a person can move it on.
-// Mine tells whether the connected account opened it; it is nil while that account is not known.
+// Waiting is an open pull request of a session, with whether only a person can move it on and whether the connected account opened it.
 type Waiting struct {
 	Session    Session
 	AwaitsUser bool
 	Mine       *bool
 }
 
-// Inbox lists the open pull requests of the sessions that visible accepts, those that await the
-// user first. It asks the forge for the connected account once per forge host.
+// Inbox lists the open pull requests of the visible sessions, those awaiting the user first.
 func (d *Desk) Inbox(ctx context.Context, visible func(session string) bool) ([]Waiting, error) {
 	waiting := []Waiting{}
 	sessions := d.needs.Store.ForgeSessions()

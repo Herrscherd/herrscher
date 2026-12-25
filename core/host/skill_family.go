@@ -13,7 +13,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -169,7 +168,7 @@ func learnedRow(hit contracts.Node) skillRow {
 		LastSeen:    hit.Meta[contracts.MetaLastSeen],
 		Description: description,
 		MenuTokens:  skills.MenuTokens(label, description),
-		projectable: bridge.IsProjectedSkill(hit),
+		projectable: skills.IsProjected(hit),
 	}
 }
 

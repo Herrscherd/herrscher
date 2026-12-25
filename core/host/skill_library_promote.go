@@ -7,11 +7,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 const skillParamAs = "as"
@@ -47,7 +47,7 @@ func (v skillLibraryVerbs) promoteFrom(ctx context.Context, mem contracts.Memory
 	if refusal := v.promotable(node, key, name); refusal != nil {
 		return contracts.Result{}, refusal
 	}
-	body, ok := bridge.RenderSkill(name, node)
+	body, ok := skills.RenderLearned(name, node)
 	if !ok {
 		return contracts.Result{}, skillFailure(v.messages, nil, clitext.HostFaultSkillPromoteInactive, clitext.Params{clitext.ParamKey: key})
 	}
@@ -81,7 +81,7 @@ func (v skillLibraryVerbs) promotable(node contracts.Node, key, name string) err
 		return skillFailure(v.messages, nil, clitext.HostFaultSkillPromoteArchived, clitext.Params{clitext.ParamKey: key})
 	case strings.TrimSpace(node.Body) == "":
 		return skillFailure(v.messages, nil, clitext.HostFaultSkillPromoteEmpty, clitext.Params{clitext.ParamKey: key})
-	case !bridge.UsableSkillName(name):
+	case !skills.UsableName(name):
 		return skillFailure(v.messages, nil, clitext.HostFaultSkillPromoteName, clitext.Params{clitext.ParamName: name})
 	}
 	return nil

@@ -113,6 +113,39 @@ func (w *Worktreer) Checkout(ctx context.Context, repo, name, base string) (Chec
 	return Checkout{Path: wtPath, Base: applied}, nil
 }
 
+// CheckoutBranch creates the session's worktree on a new local branch named branch, starting at base or at HEAD.
+func (w *Worktreer) CheckoutBranch(ctx context.Context, repo, name, branch, base string) (Checkout, error) {
+	if err := ctx.Err(); err != nil {
+		return Checkout{}, err
+	}
+	if !w.isGitRepo(ctx, repo) {
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeBranchNotRepo, clitext.Params{clitext.ParamPath: strconv.Quote(repo)}, nil)
+	}
+	if err := gitref.CheckBranch(branch); err != nil {
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeBranchInvalid, clitext.Params{clitext.ParamBranch: strconv.Quote(branch)}, err)
+	}
+	if err := gitref.CheckBase(base); err != nil {
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeFlagBase, clitext.Params{clitext.ParamRef: strconv.Quote(base)}, err)
+	}
+	exists, err := w.BranchExistsAt(ctx, repo, branch)
+	if err != nil {
+		return Checkout{}, err
+	}
+	if exists {
+		return Checkout{}, refuse(RefusedBranchExists, branch)
+	}
+	wtPath := w.Path(repo, name)
+	applied := base
+	if base == "" {
+		applied = w.headBase(ctx, repo)
+	}
+	out, err := gitenv.Command(ctx, subWorktreeArgs(repo, createWorktreeArgs(wtPath, branch, base))...).CombinedOutput()
+	if err != nil {
+		return Checkout{}, NewFailure(w.messages, clitext.WorktreeAddFailed, clitext.Params{clitext.ParamOutput: redact.Output(out)}, err)
+	}
+	return Checkout{Path: wtPath, Base: applied}, nil
+}
+
 func (w *Worktreer) headBase(ctx context.Context, repo string) string {
 	if out, err := gitenv.Command(ctx, "-C", repo, "symbolic-ref", "--quiet", "--short", "HEAD").Output(); err == nil {
 		return strings.TrimSpace(string(out))

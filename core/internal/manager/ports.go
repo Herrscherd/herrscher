@@ -37,6 +37,7 @@ type supervisor interface {
 // Worktrees owns per-session git worktree lifecycle and reports the base applied.
 type Worktrees interface {
 	Checkout(ctx context.Context, repo, name, base string) (worktree.Checkout, error)
+	CheckoutBranch(ctx context.Context, repo, name, branch, base string) (worktree.Checkout, error)
 	PreExisting(ctx context.Context, repo, name string) bool
 	Claim(path string) (worktree.Claim, error)
 	Path(repo, name string) string

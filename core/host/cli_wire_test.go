@@ -29,6 +29,10 @@ func (stoppingWorktrees) Checkout(context.Context, string, string, string) (work
 	return worktree.Checkout{}, errStopAfterGuard
 }
 
+func (stoppingWorktrees) CheckoutBranch(context.Context, string, string, string, string) (worktree.Checkout, error) {
+	return worktree.Checkout{}, errStopAfterGuard
+}
+
 func (stoppingWorktrees) PreExisting(context.Context, string, string) bool { return false }
 
 func (stoppingWorktrees) Claim(string) (worktree.Claim, error) { return worktree.Claim{}, nil }

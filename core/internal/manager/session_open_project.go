@@ -107,7 +107,7 @@ func (h *Handler) placeOpenedProject(ctx context.Context, req openProjectRequest
 	if claimErr := h.claimFolder(req.name, req.sess.Host, worktrees.Path(repoPath, req.name)); claimErr != nil {
 		return claimErr
 	}
-	space, err := h.checkoutWorkspace(ctx, worktrees, repoPath, req.name, req.base)
+	space, err := h.checkoutWorkspace(ctx, worktrees, repoPath, req.name, "", req.base)
 	if err != nil {
 		return err
 	}

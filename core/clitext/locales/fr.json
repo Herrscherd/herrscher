@@ -2840,6 +2840,11 @@
     "other": "référence existante dont part la branche du nouveau worktree (ex. session/<A>) ; vide = branche neuve"
   },
   {
+    "id": "cli.help.param.session.create.branch",
+    "description": "Aide du paramètre --branch de la commande session create",
+    "other": "nom de la nouvelle branche locale sur laquelle le worktree de la session est créé ; vide = la branche session/<nom>"
+  },
+  {
     "id": "cli.help.param.session.create.parent",
     "description": "Help of the --parent param of the command session create",
     "other": "session pilote qui a délégué celle-ci (retour de résultat P3) ; vide = aucune"
@@ -4455,6 +4460,21 @@
     "id": "cli.worktree.flag_branch",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.flag_branch)",
     "other": "nom de branche refusé, il ressemble à une option : {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_invalid",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_invalid)",
+    "other": "nom de branche invalide : {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_exists",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_exists)",
+    "other": "la branche existe déjà : {{.Branch}}"
+  },
+  {
+    "id": "cli.worktree.branch_not_repo",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.branch_not_repo)",
+    "other": "le dossier n'est pas un dépôt git, aucune branche ne peut y être créée : {{.Path}}"
   },
   {
     "id": "cli.worktree.not_a_worktree",
@@ -6588,6 +6608,11 @@
     "id": "cli.session.create.base_ignored_shared",
     "description": "Avis : la base demandée pour une session partagée est ignorée",
     "other": "la base demandée {{.Ref}} est ignorée : la session est partagée et n'a pas de worktree propre, donc aucune base n'est enregistrée pour elle"
+  },
+  {
+    "id": "cli.session.create.branch_shared",
+    "description": "Erreur : une branche a été demandée pour une session partagée, qui n'a pas de worktree propre",
+    "other": "la branche {{.Branch}} ne peut pas être créée : la session est partagée et n'a pas de worktree propre"
   },
   {
     "id": "cli.session.create.base_ignored",

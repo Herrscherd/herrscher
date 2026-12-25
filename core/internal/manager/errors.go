@@ -21,6 +21,8 @@ var (
 	ErrWorkspaceTaken = localized.CauseError("the session folder is still the folder of another session")
 	// ErrWorkspaceShared is returned when the folder of a session to close is also the recorded folder of another session.
 	ErrWorkspaceShared = localized.CauseError("the session folder is also the folder of another session")
+	// ErrBranchShared is returned when a branch is requested for a shared session, which has no worktree of its own.
+	ErrBranchShared = localized.CauseError("a branch cannot be created for a shared session")
 	// ErrConflictingChannel is returned when channel-id and under are both given.
 	ErrConflictingChannel = localized.NewSentinel(clitext.HostErrConflictingChannel, "pass either channel-id or under, not both: one adopts a conversation that exists, the other creates one")
 	// ErrConflictingPlacement is returned when terminal-only and under are both given.

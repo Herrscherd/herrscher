@@ -3,9 +3,11 @@ package worktreecmd_test
 import (
 	"encoding/json"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -140,7 +142,7 @@ func TestBranchesAnswersEveryFieldAndEmptyArrays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"project":"work","repo":"work","current":"","default":"main","checkedOut":[],"local":[{"name":"main","lastCommit":` + commit + `,"checkedOut":false,"session":null,"ahead":0,"behind":0,"merged":true}],"localTruncated":false,"remote":[],"remoteTruncated":false}`
+	want := `{"project":"work","repo":"work","current":"","default":"main","checkedOut":[],"local":[{"name":"main","lastCommit":` + commit + `,"checkedOut":false,"session":null,"ahead":0,"behind":0,"merged":true}],"localTruncated":false,"remote":[],"remoteTruncated":false,"acceptsBranchName":true}`
 	if strings.TrimSpace(out) != want {
 		t.Fatalf("answered\n%s\nwant\n%s", out, want)
 	}
@@ -153,6 +155,27 @@ func TestBranchesAnswersNoDistanceWithoutADefaultBranch(t *testing.T) {
 
 	view := answer(t, registryOver(t, workspace), "branches --project=work")
 	requireAnswer(t, view["local"], `[{"ahead":null,"behind":null,"checkedOut":true,"lastCommit":`+commit+`,"merged":null,"name":"trunk","session":null}]`)
+}
+
+func TestBranchesAnswersTheDateOfTheLastFetch(t *testing.T) {
+	workspace := newSingleRepository(t)
+	fetched := time.Date(2026, time.December, 24, 10, 0, 0, 0, time.UTC)
+	fetchHead := filepath.Join(workspace.repo(), ".git", "FETCH_HEAD")
+	if err := os.WriteFile(fetchHead, []byte{}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(fetchHead, fetched, fetched); err != nil {
+		t.Fatal(err)
+	}
+	registry := registryOver(t, workspace)
+
+	out, err := run(t, registry, "branches --project=work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `"fetchedAt":"2026-12-24T10:00:00Z"`) {
+		t.Fatalf("branches do not answer the fetch date: %s", out)
+	}
 }
 
 func TestBranchesReadsTheRepositoryItIsGiven(t *testing.T) {

@@ -3,10 +3,13 @@ package worktree
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 )
@@ -28,6 +31,7 @@ type Branches struct {
 	LocalTruncated  bool
 	Remote          []sessiondiff.LocalBranch
 	RemoteTruncated bool
+	FetchedAt       time.Time
 }
 
 // Branches returns the branches of the repository target names.
@@ -68,7 +72,24 @@ func (i *Inventory) Branches(ctx context.Context, target Target) (Branches, erro
 		LocalTruncated:  localTruncated,
 		Remote:          remote,
 		RemoteTruncated: remoteTruncated,
+		FetchedAt:       lastFetch(ctx, dir),
 	}, nil
+}
+
+func lastFetch(ctx context.Context, dir string) time.Time {
+	out, err := gitenv.Command(ctx, "-C", dir, "rev-parse", "--git-common-dir").Output()
+	if err != nil {
+		return time.Time{}
+	}
+	gitDir := strings.TrimSpace(string(out))
+	if !filepath.IsAbs(gitDir) {
+		gitDir = filepath.Join(dir, gitDir)
+	}
+	info, err := os.Stat(filepath.Join(gitDir, "FETCH_HEAD"))
+	if err != nil {
+		return time.Time{}
+	}
+	return info.ModTime()
 }
 
 func (i *Inventory) heldBranches(local []sessiondiff.LocalBranch, checkedOut []string, worktrees []sessiondiff.Worktree) []Branch {

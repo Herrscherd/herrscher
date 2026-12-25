@@ -158,7 +158,7 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 	if err := h.claimWorkspace(req, worktrees.Path(repo, req.name)); err != nil {
 		return workspace{}, err
 	}
-	return h.checkoutWorkspace(ctx, worktrees, repo, req.name, req.base)
+	return h.checkoutWorkspace(ctx, worktrees, repo, req.name, req.branch, req.base)
 }
 
 func (h *Handler) reserveWorktree(worktrees Worktrees, name, path string) (worktree.Claim, error) {
@@ -172,18 +172,41 @@ func (h *Handler) reserveWorktree(worktrees Worktrees, name, path string) (workt
 	return claim, nil
 }
 
-func (h *Handler) checkoutWorkspace(ctx context.Context, worktrees Worktrees, repo, name, base string) (workspace, error) {
+func (h *Handler) checkoutWorkspace(ctx context.Context, worktrees Worktrees, repo, name, branch, base string) (workspace, error) {
 	claim, err := h.reserveWorktree(worktrees, name, worktrees.Path(repo, name))
 	if err != nil {
 		return workspace{}, err
 	}
 	reused := worktrees.PreExisting(ctx, repo, name)
-	checkout, err := worktrees.Checkout(ctx, repo, name, base)
+	checkout, err := h.checkoutRequested(ctx, worktrees, repo, name, branch, base)
 	if err != nil {
 		claim.Release()
-		return workspace{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
+		return workspace{}, err
 	}
 	return workspace{path: checkout.Path, base: checkout.Base, reused: reused, claim: claim}, nil
+}
+
+func (h *Handler) checkoutRequested(ctx context.Context, worktrees Worktrees, repo, name, branch, base string) (worktree.Checkout, error) {
+	if branch == "" {
+		checkout, err := worktrees.Checkout(ctx, repo, name, base)
+		if err != nil {
+			return worktree.Checkout{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
+		}
+		return checkout, nil
+	}
+	checkout, err := worktrees.CheckoutBranch(ctx, repo, name, branch, base)
+	if err != nil {
+		return worktree.Checkout{}, h.branchCheckoutError(branch, err)
+	}
+	return checkout, nil
+}
+
+func (h *Handler) branchCheckoutError(branch string, err error) error {
+	var refused *worktree.RefusedError
+	if errors.As(err, &refused) && refused.Refusal == worktree.RefusedBranchExists {
+		return h.failure(clitext.WorktreeBranchExists, clitext.Params{clitext.ParamBranch: strconv.Quote(branch)}, err)
+	}
+	return h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
 }
 
 func (h *Handler) claimWorkspace(req createRequest, path string) error {

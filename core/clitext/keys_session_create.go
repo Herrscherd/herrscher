@@ -4,11 +4,13 @@ package clitext
 const (
 	SessionCreateBaseIgnored       = "cli.session.create.base_ignored"
 	SessionCreateBaseIgnoredShared = "cli.session.create.base_ignored_shared"
+	SessionCreateBranchShared      = "cli.session.create.branch_shared"
 )
 
 func sessionCreateBaseKeys() map[Key][]string {
 	return map[Key][]string{
 		SessionCreateBaseIgnored:       {ParamRef},
 		SessionCreateBaseIgnoredShared: {ParamRef},
+		SessionCreateBranchShared:      {ParamBranch},
 	}
 }

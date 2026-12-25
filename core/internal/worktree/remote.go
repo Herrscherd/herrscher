@@ -18,6 +18,7 @@ const (
 	flagInstance = "--instance"
 	flagName     = "--name"
 	flagRepo     = "--repo"
+	flagBranch   = "--branch"
 )
 
 // Commander is the part of a runner this package needs: build the command that
@@ -57,7 +58,19 @@ func (r *Remote) Create(ctx context.Context, repo, name, base string) (string, e
 
 // Checkout creates a worktree for repo on the remote host and reports the base its branch starts from.
 func (r *Remote) Checkout(ctx context.Context, repo, name, base string) (Checkout, error) {
+	return r.create(ctx, repo, name, "", base)
+}
+
+// CheckoutBranch creates the worktree of repo on the remote host on a new branch named branch.
+func (r *Remote) CheckoutBranch(ctx context.Context, repo, name, branch, base string) (Checkout, error) {
+	return r.create(ctx, repo, name, branch, base)
+}
+
+func (r *Remote) create(ctx context.Context, repo, name, branch, base string) (Checkout, error) {
 	argv := []string{subWorktree, "create", flagRepo, repo, flagName, name, flagInstance, r.instanceID}
+	if branch != "" {
+		argv = append(argv, flagBranch+"="+branch)
+	}
 	if base != "" {
 		argv = append(argv, "--base", base)
 	}

@@ -65,6 +65,7 @@ const (
 	worktreeParamRepo     = "repo"
 	worktreeParamInstance = "instance"
 	worktreeParamBase     = "base"
+	worktreeParamBranch   = "branch"
 	worktreeParamForce    = "force"
 	worktreeParamWorktree = "worktree"
 	worktreeParamOp       = "op"
@@ -85,7 +86,7 @@ type worktreeDeclaration struct {
 func worktreeDeclarationOf(sub string) (worktreeDeclaration, bool) {
 	switch sub {
 	case worktreeSubCreate:
-		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance, worktreeParamBase}}, true
+		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance, worktreeParamBase, worktreeParamBranch}}, true
 	case worktreeSubPreExisting:
 		return worktreeDeclaration{values: []string{worktreeParamRepo, paramName, worktreeParamInstance}}, true
 	case worktreeSubRemove:
@@ -158,11 +159,19 @@ func runWorktreeSub(ctx context.Context, messages *clitext.Messages, sub string,
 }
 
 func createWorktree(ctx context.Context, wt *worktree.Worktreer, input contracts.Input) error {
-	checkout, err := wt.Checkout(ctx, input.Get(worktreeParamRepo), input.Get(paramName), input.Get(worktreeParamBase))
+	checkout, err := checkoutOf(ctx, wt, input)
 	if err != nil {
 		return err
 	}
 	return emitJSON(map[string]string{"path": checkout.Path, "base": checkout.Base})
+}
+
+func checkoutOf(ctx context.Context, wt *worktree.Worktreer, input contracts.Input) (worktree.Checkout, error) {
+	repo, name, base := input.Get(worktreeParamRepo), input.Get(paramName), input.Get(worktreeParamBase)
+	if branch := input.Get(worktreeParamBranch); branch != "" {
+		return wt.CheckoutBranch(ctx, repo, name, branch, base)
+	}
+	return wt.Checkout(ctx, repo, name, base)
 }
 
 func removeWorktree(ctx context.Context, wt *worktree.Worktreer, input contracts.Input) error {

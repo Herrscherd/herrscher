@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-func retireOf(t *testing.T, base, session string) ProjectionReport {
+func retireOf(t *testing.T, base string) ProjectionReport {
 	t.Helper()
-	report, err := RetireProjection(context.Background(), Projection{Base: base, Session: session, Dirs: projectionDirs()})
+	report, err := RetireProjection(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestRetireRemovesACleanProjectionWithItsManifestAndLock(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
-	report := retireOf(t, base, "alpha")
+	report := retireOf(t, base)
 	for _, name := range []string{"alpha", ".manifest-alpha.json", ".lock-alpha"} {
 		assertGone(t, filepath.Join(base, name))
 	}
@@ -44,7 +44,7 @@ func TestRetireSetsAsideAChangedCopyAndReportsIt(t *testing.T) {
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
 	writeText(t, copyPath(base, "alpha", testSkillsDir(), "web"), "hand edited")
-	report := retireOf(t, base, "alpha")
+	report := retireOf(t, base)
 	if got := keptText(t, base, "web-1"); got != "hand edited" {
 		t.Fatalf("changed copy set aside as %q, want the hand edit byte for byte", got)
 	}
@@ -60,7 +60,7 @@ func TestRetireKeepsTheChangedCopiesOfTwoSessionsOfTheSameName(t *testing.T) {
 	for _, edit := range []string{"first edit", "second edit"} {
 		projectSession(t, lib, base, "alpha", "web")
 		writeText(t, copyPath(base, "alpha", testSkillsDir(), "web"), edit)
-		retireOf(t, base, "alpha")
+		retireOf(t, base)
 	}
 	if got := keptText(t, base, "web-1"); got != "first edit" {
 		t.Fatalf("first kept copy = %q", got)
@@ -75,7 +75,7 @@ func TestANewSessionOfTheSameNameStartsWithoutTheKeptCopy(t *testing.T) {
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
 	writeText(t, copyPath(base, "alpha", testSkillsDir(), "web"), "hand edited")
-	retireOf(t, base, "alpha")
+	retireOf(t, base)
 	projectSession(t, lib, base, "alpha", "web")
 	want := string(bodyNamed("web", "v1")["SKILL.md"].Data)
 	if got := readText(t, copyPath(base, "alpha", testSkillsDir(), "web")); got != want {
@@ -87,7 +87,7 @@ func TestASyncOfARemovedSessionDoesNotRecreateItsProjection(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
 	standings := activeWeb(t, lib)
-	retireOf(t, base, "alpha")
+	retireOf(t, base)
 	gone := Projection{Base: base, Session: "alpha", Dirs: projectionDirs(), Live: func() (bool, error) { return false, nil }}
 	report, err := lib.Project(context.Background(), gone, standings)
 	if err != nil {

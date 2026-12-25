@@ -32,7 +32,6 @@ func RetireAbandoned(ctx context.Context, base string, dirs []string, isSession 
 	if err != nil {
 		return nil, err
 	}
-	defer root.Close()
 	var retired []string
 	var errs []error
 	for _, session := range abandonedSessions(root) {
@@ -43,7 +42,7 @@ func RetireAbandoned(ctx context.Context, base string, dirs []string, isSession 
 		errs = append(errs, err)
 		retired = append(retired, session)
 	}
-	return retired, errors.Join(errs...)
+	return retired, errors.Join(append(errs, root.Close())...)
 }
 
 func checkProjectionSession(session string) error {

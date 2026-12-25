@@ -10,7 +10,7 @@ import (
 func TestAReplyTypedInTheSalonReachesTheSession(t *testing.T) {
 	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
 	reply := contracts.Message{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "oui"}
-	readSalon(t, driver, followProbeKind, "S1", newCursorReader(3, nil, []contracts.Message{reply}))
+	readSalon(t, driver, followProbeKind, newCursorReader(3, nil, []contracts.Message{reply}))
 	item, ok := driver.queue.Take()
 	if !ok {
 		t.Fatal("the reply typed in the salon did not reach the session queue")

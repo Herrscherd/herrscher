@@ -56,13 +56,13 @@ func (c salonCursors) Settled(kind, channel string) []string {
 }
 
 func (c salonCursors) Keep(kind, channel, cursor string, settled []string) {
-	d := c.driver
-	if d.cursorStore == nil {
+	driver := c.driver
+	if driver.cursorStore == nil {
 		return
 	}
-	end := d.persists.Begin()
+	end := driver.persists.Begin()
 	defer end()
-	if _, err := d.cursorStore.SetReadCursor(d.name, kind, channel, cursor, settled...); err != nil {
-		warnToCaused(d.messages, d.warnings, d.textLanguage()(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: d.name})
+	if _, err := driver.cursorStore.SetReadCursor(driver.name, kind, channel, cursor, settled...); err != nil {
+		warnToCaused(driver.messages, driver.warnings, driver.textLanguage()(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: driver.name})
 	}
 }

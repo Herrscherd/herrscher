@@ -23,6 +23,7 @@ func TestEachSalonResumesFromItsOwnCursor(t *testing.T) {
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	s.cursors.saved[place{cypress, "S2"}] = "m9"
 	listen(t, s, oneRead, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		if got := first.read(); !slices.Equal(got, []readCall{{channel: "S1", after: "m5"}}) {
 			t.Fatalf("S1 read %v, want one read after m5", got)
 		}
@@ -36,6 +37,7 @@ func TestAFirstFollowStartsAfterTheLatestMessage(t *testing.T) {
 	reader := newReader([]contracts.Message{human("m7")})
 	s := newSession(pinned(banyan, "S1", reader))
 	listen(t, s, oneRead, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		if got := reader.read(); len(got) != 2 || got[0].after != "" || got[1].after != "m7" {
 			t.Fatalf("reads = %v, want the latest message, then what follows m7", got)
 		}
@@ -53,6 +55,7 @@ func TestAFirstFollowWaitsForTheSalonRatherThanReplayingIt(t *testing.T) {
 	reader.failures = 3
 	s := newSession(pinned(banyan, "S1", reader))
 	listen(t, s, 7*time.Second+oneRead, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		want := []time.Duration{0, time.Second, 3 * time.Second, 7 * time.Second, 7 * time.Second}
 		if got := reader.times(); !slices.Equal(got, want) {
 			t.Fatalf("read at %v, want %v", got, want)
@@ -67,6 +70,7 @@ func TestASharedSalonIsReadFromItsStartWithoutACursor(t *testing.T) {
 	reader := newReader([]contracts.Message{human("m1")})
 	s := newSession(audience.Source{Kind: banyan, Feed: audience.Feed{Reader: reader, Channel: "HOME"}})
 	listen(t, s, oneRead, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		s.reads[0].Settle()
 		if got := s.texts(); !slices.Equal(got, []string{"m1"}) {
 			t.Fatalf("taken = %v, want m1", got)
@@ -83,6 +87,7 @@ func TestAMessageIsTakenWithItsAuthorAndItsSalon(t *testing.T) {
 	s := newSession(pinned(banyan, "S1", newReader([]contracts.Message{message})))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, oneRead, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		if len(s.taken) != 1 {
 			t.Fatalf("taken = %v, want one message", s.taken)
 		}
@@ -97,6 +102,7 @@ func TestTheCursorWaitsForTheMessageToSettle(t *testing.T) {
 	s := newSession(pinned(banyan, "S1", newReader([]contracts.Message{human("m6")})))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, oneRead, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		if got, _ := s.cursors.Saved(banyan, "S1"); got != "m5" {
 			t.Fatalf("cursor = %q while m6 waits, want m5", got)
 		}
@@ -113,6 +119,7 @@ func TestAMessageAlreadySettledOrHeldIsNotTakenAgain(t *testing.T) {
 	s.cursors.settled[place{banyan, "S1"}] = []string{"m7"}
 	s.held = []string{"m6"}
 	listen(t, s, oneRead, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		if got := s.texts(); !slices.Equal(got, []string{"m8"}) {
 			t.Fatalf("taken = %v, want only m8", got)
 		}
@@ -125,6 +132,7 @@ func TestARefusedMessageStopsTheReadingAndStaysUnread(t *testing.T) {
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	s.refuse = errStopping
 	listen(t, s, time.Minute, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		if got := reader.read(); len(got) != 1 {
 			t.Fatalf("reads = %v, want the reading stopped by the refusal", got)
 		}
@@ -156,6 +164,7 @@ func TestABatchOfBotsMovesTheCursorWithoutATurn(t *testing.T) {
 	s := newSession(pinned(banyan, "S1", reader))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, pollInterval+oneRead, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		if got := reader.read(); len(got) != 2 || got[1].after != "last" {
 			t.Fatalf("reads = %v, want the second one after the last bot", got)
 		}
@@ -184,6 +193,7 @@ func TestABacklogIsReportedOnlyWhenTheSalonIsReadFromItsStart(t *testing.T) {
 			s := newSession(pinned(banyan, "S1", newReader(bots(tc.count), bots(batchSize))))
 			s.cursors.saved[place{banyan, "S1"}] = tc.cursor
 			listen(t, s, pollInterval+oneRead, func(t *testing.T, _ *Listener) {
+				t.Helper()
 				if !slices.Equal(s.behind, tc.want) {
 					t.Fatalf("reported %v, want %v", s.behind, tc.want)
 				}
@@ -198,6 +208,7 @@ func TestAFailingSalonIsReadLessAndLessOften(t *testing.T) {
 	s := newSession(pinned(banyan, "S1", reader))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, 760*time.Millisecond, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		want := []time.Duration{0, 100 * time.Millisecond, 300 * time.Millisecond, 700 * time.Millisecond, 750 * time.Millisecond}
 		if got := reader.times(); !slices.Equal(got, want) {
 			t.Fatalf("read at %v, want %v", got, want)
@@ -211,6 +222,7 @@ func TestAFailingSalonIsStillReadEveryThirtySeconds(t *testing.T) {
 	s := newSession(pinned(banyan, "S1", reader))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, 10*time.Minute, func(t *testing.T, _ *Listener) {
+		t.Helper()
 		times := reader.times()
 		if got := times[len(times)-1] - times[len(times)-2]; got != longestRetry {
 			t.Fatalf("the last wait = %v, want %v", got, longestRetry)

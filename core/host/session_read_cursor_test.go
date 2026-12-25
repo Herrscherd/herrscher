@@ -77,12 +77,12 @@ func newCursorReader(stopAt int, batches ...[]contracts.Message) *cursorReader {
 	return &cursorReader{batches: batches, stopAt: stopAt, stopped: make(chan struct{})}
 }
 
-func readSalon(t *testing.T, driver *sessionDriver, kind, channel string, reader *cursorReader) {
+func readSalon(t *testing.T, driver *sessionDriver, kind string, reader *cursorReader) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: kind}, Reader: reader}
-	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}, Salons: map[string]string{kind: channel}})
+	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}, Salons: map[string]string{kind: readChannel}})
 	driver.salons.Start(ctx)
 	awaitStopped(t, reader)
 }
@@ -126,7 +126,7 @@ func TestAFirstFollowStartsAtTheLatestMessageAndKeepsIt(t *testing.T) {
 	st := cursorState(t, nil)
 	reader := newCursorReader(2, []contracts.Message{{ID: "m7", AuthorName: "Shan", AuthorID: "u1", Content: "old"}})
 	driver := cursorDriver(st, &bytes.Buffer{})
-	readSalon(t, driver, cursorKindA, "S1", reader)
+	readSalon(t, driver, cursorKindA, reader)
 	got := reader.readCalls()
 	if len(got) != 2 || got[0] != (readCall{channel: "S1", after: ""}) || got[1] != (readCall{channel: "S1", after: "m7"}) {
 		t.Fatalf("a first follow read %v, want the latest message found then reads after m7", got)
@@ -148,7 +148,7 @@ func TestARefusedCursorWriteWarnsAndKeepsReading(t *testing.T) {
 	var warnings bytes.Buffer
 	reader := newCursorReader(2, []contracts.Message{{ID: "m7", AuthorName: "Shan", AuthorID: "u1", Content: "old"}})
 	driver := cursorDriver(st, &warnings)
-	readSalon(t, driver, cursorKindA, "S1", reader)
+	readSalon(t, driver, cursorKindA, reader)
 	if got := reader.readCalls(); len(got) != 2 || got[1].after != "m7" {
 		t.Fatalf("a refused write stopped the poller: reads %v, want the reading to go on after m7", got)
 	}

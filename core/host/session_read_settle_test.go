@@ -30,7 +30,7 @@ func botMessage(id string) contracts.Message {
 func pollBatches(t *testing.T, driver *sessionDriver, batches ...[]contracts.Message) *cursorReader {
 	t.Helper()
 	reader := newCursorReader(len(batches)+1, batches...)
-	readSalon(t, driver, cursorKindA, readChannel, reader)
+	readSalon(t, driver, cursorKindA, reader)
 	return reader
 }
 

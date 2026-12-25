@@ -94,9 +94,9 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 
 func unseenSkills(standings []skilllibrary.Standing) []string {
 	var names []string
-	for _, standing := range standings {
-		if standing.Reason == skilllibrary.ReasonNotVisible {
-			names = append(names, standing.Name)
+	for index := range standings {
+		if standings[index].Reason == skilllibrary.ReasonNotVisible {
+			names = append(names, standings[index].Name)
 		}
 	}
 	return names

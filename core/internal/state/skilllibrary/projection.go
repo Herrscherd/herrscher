@@ -386,12 +386,12 @@ func ensureDir(root *os.Root, dir string) error {
 
 func wantedCopies(standings []Standing, dirs []string) map[string]Standing {
 	wanted := make(map[string]Standing)
-	for _, standing := range standings {
-		if standing.Reason != ReasonActive {
+	for index := range standings {
+		if standings[index].Reason != ReasonActive {
 			continue
 		}
 		for _, dir := range dirs {
-			wanted[path.Join(dir, standing.Name)] = standing
+			wanted[path.Join(dir, standings[index].Name)] = standings[index]
 		}
 	}
 	return wanted

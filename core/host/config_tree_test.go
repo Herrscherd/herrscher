@@ -5,24 +5,10 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-func mountConfigFamily(t *testing.T, reg *cli.Registry, configFile string) {
-	t.Helper()
-	node, err := configFamilyNode(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return configFile }, newEditLock())
-	if err != nil {
-		t.Fatalf("the config family refused to build: %v", err)
-	}
-	if err := reg.MountNative(node); err != nil {
-		t.Fatalf("the config family refused to mount: %v", err)
-	}
-}
 
 func configGet() []string { return []string{nsConfig, "get"} }
 

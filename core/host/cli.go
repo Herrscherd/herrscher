@@ -84,21 +84,11 @@ func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, 
 }
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
-	edits := newEditLock()
 	vaultNode, err := vaultcmd.Family(vaultcmd.Needs{Messages: sessions.messages, Language: options.live.Get, Console: vaultcmd.StandardConsole()})
 	if err != nil {
 		return err
 	}
-	configNode, err := configFamilyNode(sessions.messages, options.live.Get, func() string { return configPathOr(options.ConfigPath) }, edits)
-	if err != nil {
-		return err
-	}
-	envNode, err := envFamilyNode(sessions.messages, options.live.Get, daemonEnvFile, edits, notices)
-	if err != nil {
-		return err
-	}
-	settingsNode, err := settingsFamilyNode(sessions.messages, options.live.Get, daemonEnvFile, edits, contracts.Default.Plugins)
-	if err != nil {
+	if err := mountSettings(reg, sessions.messages, options.live.Get, daemonSettings(options.ConfigPath), notices); err != nil {
 		return err
 	}
 	whoamiLeaf, err := whoamiNode(sessions.messages, options.operatorLanguage, hostState)
@@ -136,7 +126,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return reg.MountNative(vaultNode, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
+	return reg.MountNative(vaultNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
 func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, desk *sessionforge.Desk, daemon service.Daemon) error {

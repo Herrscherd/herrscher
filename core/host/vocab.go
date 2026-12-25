@@ -37,7 +37,7 @@ const (
 	kindSchedule    = "schedule"
 	kindProject     = "project"
 	liveSessionKind = "live session"
-	kindVariable    = "variable"
+	paramKey        = "key"
 	roleSession     = "session"
 	roleLead        = "lead"
 	roleParent      = "parent"

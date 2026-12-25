@@ -65,11 +65,11 @@ from that default is the first protection to add.
 | `Reply(conv, replyTo, text)` | same as `Post`, quoting the replied-to body | Feasible but lossy: issue comments have no threads. Review threads have their own port (`ReplyToThread`). |
 | `React(conv, msg, emoji)` | `POST .../issues/comments/{id}/reactions` | GitHub accepts a fixed set of names. The adapter must refuse any other value. The set is not sourced in this study. |
 | `Unreact` (`contracts.ChannelReader`) | `DELETE` of the reaction | Same fixed set. Part of the reader, not of `Gateway`. |
-| `Menu(conv, replyTo, prompt, opts)` | a comment listing the choices | Feasible as text. Declare `SelectMenus: false`. The answer must come back as a comment, which nothing reads today. |
+| `Menu(conv, replyTo, prompt, opts)` | a comment listing the choices | Feasible as text. Declare `SelectMenus: false`. The answer comes back as a comment, through the reader. |
 | `MenuRouter.RouteMenu` | none | Optional, implemented by the reader. Not implemented for GitHub. |
 | `ChannelAdmin.Kind` (`contracts.ChannelAdmin`) | `GET` of the issue | Lets `session adopt-salon` check the issue before it binds a session to it. |
 | file sending | none | Issue comments cannot attach files through the REST API. Declare no file sender. |
-| input (`contracts.ChannelReader`) | `Read` on issue comments | Part of the reader port, not of `Gateway`. |
+| input (`contracts.ChannelReader`) | `Read` on issue comments | Part of the reader port, not of `Gateway`. The host polls it for each room it shows (see below). |
 
 The conversation id must name the repository and the issue number, for example
 `owner/repo#123`. The port treats `Conversation.ID` as opaque, so the adapter
@@ -90,9 +90,14 @@ channel.
   by the host: the only `React` the host calls is `contracts.TurnReactor`, which
   strips memory markers from a reply (`core/bridge/hub.go`). So the free-form
   emoji risk is theoretical today.
+- **Input.** `pollLoop` (`core/host/turnloop_ingress.go`) calls
+  `ChannelReader.Read` on the room of the session every `pollInterval`, 50 ms,
+  from the last message read. Each new message becomes an input of the session,
+  except those whose `AuthorBot` is true. A gateway without a reader gives no
+  input.
 - **Approvals.** `core/host/turnloop_approval.go` first tries
-  `contracts.MenuRouter.RouteMenu` on the reader. Only when that fails, or when
-  the reader is not a router, does it fall back to
+  `contracts.MenuRouter.RouteMenu` on the reader. When that fails, when the
+  reader is not a router, or when the conversation has no id, it falls back to
   `contracts.Degrade(gateway).Menu`. The approval announcements (deadline,
   risk, subject) go only to the gateway when it implements
   `RoutedEventSink` or `EventSink`, never through `Menu`.
@@ -112,12 +117,16 @@ channel.
   may need a different split for GitHub.
 - **Quota.** The gateway port has no notion of a request budget. Writes count
   against the same REST budget as the reads of the forge port, so they must
-  share the `prwatch.Limit` of that forge. The port does not say so.
+  share the `prwatch.Limit` that the forge watches of the host share. The port
+  does not say so.
 - **Reading the comments.** The host opens one session per issue, from a label
   or a mention, by polling (`core/internal/issuetrigger`) or by webhook
-  (`core/internal/issuewebhook`), and for trusted authors only. No port of
-  `herrscher-contracts` reads the comments of an issue, so a session does not
-  receive the comments that follow. Adding one is a change to that module.
+  (`core/internal/issuewebhook`), and for trusted authors only. The session does
+  not receive the comments that follow: the forge ports write a comment on an
+  issue but read none. A GitHub gateway can bring them with
+  `ChannelReader.Read`, without a change to `herrscher-contracts`. Its reader has
+  to answer from what it already holds between two requests, because the host
+  asks every 50 ms.
 
 ## Risks
 
@@ -126,9 +135,13 @@ channel.
   any secret the agent prints. Automatic output must never reach a GitHub
   conversation.
 - **Self-trigger.** A trigger opens at most one session per issue, so a comment
-  written by the gateway starts nothing today. An input that reads the comments
-  would get its own back: it must ignore the App's own login and every
-  `ForgeActor` marked `Bot`.
+  written on an issue starts nothing today. A reader of the comments gets its own
+  back: it must set `AuthorBot` on those of the App and of every other bot, which
+  the host then skips.
+- **Untrusted authors.** On a public repository anyone can comment, and the host
+  does not filter the authors of what a reader returns: that is up to the
+  gateway. The reader must return only the comments of trusted authors, with the
+  same rule as the triggers.
 - **Prompt injection through output.** A reply or an approval prompt quotes
   untrusted text from the issue. Posting it back is harmless to the host, but it
   lets other readers treat the agent's words as an instruction.
@@ -159,6 +172,8 @@ channel.
 ## Not verified
 
 No code was run for this study. Every fact about the host and the contract
-comes from reading the code. Two values are not sourced here and must be checked
-against the GitHub documentation before any adapter relies on them: the list of
-accepted reaction names, and the maximum length of an issue comment.
+comes from reading the code. The facts about GitHub are not sourced here and must
+be checked against its documentation before any adapter relies on them: the list
+of accepted reaction names, the maximum length of an issue comment, the absence
+of file upload through the REST API, the secondary rate limits, and the
+permission a comment needs.

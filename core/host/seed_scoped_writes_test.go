@@ -7,15 +7,16 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 )
 
 func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		shared := newPersistWrites()
-		end := shared.begin()
+		shared := newPersistWrites(ignoreOverrun)
+		end := shared.Begin()
 		t.Cleanup(end)
 
-		oneShot := shared.child()
+		oneShot := shared.Child()
 		messages := clitext.NewMessages()
 		started := time.Now()
 		awaitOneShotWrites(messages, oneShot, io.Discard, testLanguage())
@@ -28,7 +29,7 @@ func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-		end := sessions.persists.begin()
+		end := sessions.persists.Begin()
 		t.Cleanup(end)
 
 		oneShot := sessions.oneShotPersists()
@@ -43,18 +44,19 @@ func TestProductionOneShotRouteDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T
 func TestOneShotPersistsIsAChildOfTheDaemonTracker(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	oneShot := sessions.oneShotPersists()
-	if oneShot == sessions.persists || oneShot.parent != sessions.persists {
+	t.Cleanup(oneShot.Begin())
+	if sessions.persists.Pending() != 1 || oneShot == sessions.persists {
 		t.Fatal("the one-shot of the handoff brief must run on a child of the daemon tracker, not on the tracker itself")
 	}
 }
 
 func TestContextRuntimeNeverCreatesAOneShotChild(t *testing.T) {
-	daemon := newPersistWrites()
-	fromContext := daemon.child()
+	daemon := newPersistWrites(ignoreOverrun)
+	fromContext := daemon.Child()
 	created := 0
-	newOneShot := func() *persistWrites {
+	newOneShot := func() *inflight.Writes {
 		created++
-		return daemon.child()
+		return daemon.Child()
 	}
 	ctx := withOneShotSeedRuntime(t.Context(), func() oneShotSeedRuntime {
 		return oneShotSeedRuntime{asked: seedDesk(t), persists: fromContext, messages: clitext.NewMessages()}
@@ -65,18 +67,5 @@ func TestContextRuntimeNeverCreatesAOneShotChild(t *testing.T) {
 	}
 	if runtime.persists != fromContext {
 		t.Fatal("a call carrying a runtime in its context must keep the runtime's own tracker")
-	}
-}
-
-func TestOneShotWriteIsSeenByTheDaemonStop(t *testing.T) {
-	shared := newPersistWrites()
-	oneShot := shared.child()
-	end := oneShot.begin()
-	if shared.group.pending() != 1 {
-		t.Fatal("a write started by the one-shot is not in the daemon's group: a stop would not wait for it")
-	}
-	end()
-	if shared.group.pending() != 0 {
-		t.Fatal("the one-shot write did not leave the daemon's group when it ended")
 	}
 }

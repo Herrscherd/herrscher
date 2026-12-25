@@ -65,7 +65,7 @@ func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 	}()
 
 	awaitSignal(t, gate.entered, "the manager write entered the state writer", func() bool {
-		return h.persists.group.pending() > 0
+		return h.persists.Pending() > 0
 	})
 	release := time.AfterFunc(300*time.Millisecond, gate.open)
 	t.Cleanup(func() { release.Stop() })

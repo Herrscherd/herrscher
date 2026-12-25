@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -50,7 +51,7 @@ type oneShotSeedRuntime struct {
 	sessions        *sessionTable
 	asked           *consent.Broker
 	localRun        bool
-	persists        *persistWrites
+	persists        *inflight.Writes
 	joinGrace       time.Duration
 	holder          connectionHolder
 }
@@ -77,7 +78,7 @@ func withOneShotSeedRuntime(ctx context.Context, provide func() oneShotSeedRunti
 	return context.WithValue(ctx, oneShotSeedRuntimeKey{}, provide)
 }
 
-func oneShotSeedRuntimeFrom(ctx context.Context, messages *clitext.Messages, newOneShot func() *persistWrites) oneShotSeedRuntime {
+func oneShotSeedRuntimeFrom(ctx context.Context, messages *clitext.Messages, newOneShot func() *inflight.Writes) oneShotSeedRuntime {
 	provide, ok := ctx.Value(oneShotSeedRuntimeKey{}).(func() oneShotSeedRuntime)
 	if !ok {
 		return oneShotSeedRuntime{messages: messages, persists: newOneShot(), localRun: true}
@@ -234,11 +235,9 @@ func seedReplyError(replyErr, bridgeRunErr error) error {
 	return nil
 }
 
-func awaitOneShotWrites(messages *clitext.Messages, persists *persistWrites, warnings io.Writer, lang languageSource) {
-	select {
-	case <-persists.group.settled():
-	case <-time.After(persists.grace):
-		warnLive(messages, warnings, lang, clitext.WarnPersistOverrun, map[string]any{clitext.ParamGrace: persists.grace.String()})
+func awaitOneShotWrites(messages *clitext.Messages, persists *inflight.Writes, warnings io.Writer, lang languageSource) {
+	if !persists.Await() {
+		warnLive(messages, warnings, lang, clitext.WarnPersistOverrun, map[string]any{clitext.ParamGrace: persists.Grace().String()})
 	}
 }
 

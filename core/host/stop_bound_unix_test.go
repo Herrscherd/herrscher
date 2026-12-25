@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
@@ -56,7 +57,8 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 	t.Helper()
 	name := "stop-" + newTurnID()
 	h := newInflightHub(t, name, window, io.Discard)
-	h.persists.grace = window
+	h.persists = inflight.NewWrites(window, h.warnPersistOverrun)
+	h.sessions.persists = h.persists
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	if write {

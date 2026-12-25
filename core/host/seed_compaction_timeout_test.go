@@ -51,7 +51,7 @@ func seedWithAutomaticCompactionAndPublish(t *testing.T, backend contracts.Backe
 	table.compaction = policy
 	runtime := oneShotSeedRuntime{
 		asked:    stubSeedDesk(t),
-		persists: newPersistWrites(),
+		persists: newPersistWrites(ignoreOverrun),
 		messages: clitext.NewMessages(),
 		timeout:  timeout,
 		sessions: table,

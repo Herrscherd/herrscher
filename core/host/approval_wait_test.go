@@ -21,7 +21,7 @@ func newStoredWaitDesk(t *testing.T, wait time.Duration) testDesk {
 	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{ApprovalWait: wait, Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatalf("SetExecutionDefaults: %v", err)
 	}
-	sessionTab.register("s1", &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
+	sessionTab.register("s1", &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(ignoreOverrun), name: "s1"})
 	return testDesk{Broker: consentOver(st, approvalTab), store: st, sessions: sessionTab}
 }
 

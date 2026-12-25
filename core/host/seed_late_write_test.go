@@ -18,13 +18,13 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 	var recorded []string
 	runtime := oneShotSeedRuntime{
 		asked:       seedDesk(t),
-		persists:    newPersistWrites(),
+		persists:    newPersistWrites(ignoreOverrun),
 		messages:    clitext.NewMessages(),
 		publish:     func(string, contracts.Event) { recorded = append(recorded, "publish") },
 		record:      func(string, state.TranscriptEntry) error { recorded = append(recorded, "transcript"); return nil },
 		recordUsage: func(context.Context, state.Session, []usage.Record) { recorded = append(recorded, "usage") },
 	}
-	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
+	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(ignoreOverrun)}
 	gate := attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
 
 	driver.emitTap(contracts.Event{T: eventwire.EventReply})

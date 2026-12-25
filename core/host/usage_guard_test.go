@@ -16,11 +16,11 @@ import (
 func TestAttachOneShotTapsRecordsTheUsageOfTheSeed(t *testing.T) {
 	var recorded []usage.Record
 	var owner string
-	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), recordUsage: func(_ context.Context, sess state.Session, records []usage.Record) {
+	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(ignoreOverrun), messages: clitext.NewMessages(), recordUsage: func(_ context.Context, sess state.Session, records []usage.Record) {
 		owner = sess.Name
 		recorded = append(recorded, records...)
 	}}
-	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
+	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(ignoreOverrun)}
 
 	attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 7, Out: 3, Cost: 0.02}})

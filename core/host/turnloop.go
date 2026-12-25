@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
@@ -137,7 +138,7 @@ type sessionDriver struct {
 	sessions    *sessionTable
 
 	participants string
-	persists     *persistWrites
+	persists     *inflight.Writes
 	seenMu       sync.Mutex
 	seen         map[string]bool
 	pendingReply *awaitedReply
@@ -239,7 +240,7 @@ func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.G
 		drops:        newDropQueue(),
 		noticeLog:    obs.Stderr(false),
 		gate:         noBudgetGate{},
-		persists:     newPersistWrites(),
+		persists:     newPersistWrites(ignoreOverrun),
 
 		enqueueTimeout: defaultEnqueueTimeout,
 		probeWait:      defaultProbeWait,

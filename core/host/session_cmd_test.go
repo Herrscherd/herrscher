@@ -27,7 +27,7 @@ func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("api", &sessionDriver{
 		messages:       clitext.NewMessages(),
-		persists:       newPersistWrites(),
+		persists:       newPersistWrites(ignoreOverrun),
 		name:           "api",
 		terms:          func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: vendor} },
 		queue:          queue,

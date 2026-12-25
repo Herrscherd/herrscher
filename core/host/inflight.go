@@ -1,80 +1,48 @@
 package host
 
 import (
-	"sync"
+	"context"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/service"
 
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-type inflight struct {
-	mu    sync.Mutex
-	count int
-	zero  chan struct{}
+const (
+	persistWriteGrace = service.StopPersistGrace
+	teardownLateShare = 3
+)
+
+func newPersistWrites(onOverrun func(grace time.Duration)) *inflight.Writes {
+	return inflight.NewWrites(persistWriteGrace, onOverrun)
 }
 
-func (f *inflight) Begin() func() {
-	f.mu.Lock()
-	if f.count == 0 {
-		f.zero = make(chan struct{})
-	}
-	f.count++
-	f.mu.Unlock()
-	var once sync.Once
-	return func() {
-		once.Do(f.finish)
-	}
+func ignoreOverrun(time.Duration) {}
+
+func (h *hub) teardownBudget() time.Duration {
+	return h.teardownGrace - h.teardownGrace/teardownLateShare
 }
 
-func (f *inflight) finish() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.count--
-	if f.count == 0 {
-		close(f.zero)
-	}
-}
-
-func (f *inflight) settled() <-chan struct{} {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.count == 0 {
-		done := make(chan struct{})
-		close(done)
-		return done
-	}
-	return f.zero
-}
-
-func (f *inflight) pending() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.count
+func (h *hub) newGrace() (inflight.Window, context.CancelFunc) {
+	return inflight.NewWindow(h.teardownBudget(), h.teardownGrace)
 }
 
 func (h *hub) awaitInFlight() {
 	window, cancel := h.newGrace()
 	defer cancel()
-	if !h.awaitInFlightWithin(window, &h.relaunches, &h.acceptFails) {
+	if !window.Settled(&h.relaunches, &h.acceptFails) {
 		h.warnHubOverrun()
 		return
 	}
 	h.flushWarningsWithin(window)
 }
 
-func (h *hub) awaitInFlightWithin(window teardownWindow, groups ...*inflight) bool {
-	for _, group := range groups {
-		if !window.finished(group.settled()) {
-			return false
-		}
-	}
-	return true
-}
-
-func (h *hub) flushWarningsWithin(window teardownWindow) {
-	if !h.sink.Flush(window.finished) {
+func (h *hub) flushWarningsWithin(window inflight.Window) {
+	if !h.sink.Flush(window.Finished) {
 		h.warnHubOverrun()
 	}
 }
@@ -93,4 +61,18 @@ func (h *hub) warnOverrun(key clitext.Key, grace time.Duration) {
 	lang := h.textLanguage()()
 	params := map[string]any{clitext.ParamGrace: grace.String()}
 	obs.LogCleanup(h.sink.Announce(h.messages.For(lang).Text(key, params)))
+}
+
+func (h *hub) warnPersistOverrun(grace time.Duration) {
+	h.warnOverrun(clitext.WarnPersistOverrun, grace)
+}
+
+func (h *hub) appendTranscript(session string, entry state.TranscriptEntry) error {
+	return h.appendTranscriptWith(h.persists, session, entry)
+}
+
+func (h *hub) appendTranscriptWith(persists *inflight.Writes, session string, entry state.TranscriptEntry) error {
+	end := persists.Begin()
+	defer end()
+	return state.AppendTranscript(h.st.Log(), state.TranscriptPath(h.partDir, session), entry)
 }

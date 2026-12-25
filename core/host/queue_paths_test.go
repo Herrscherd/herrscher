@@ -112,13 +112,13 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 		published := make(chan contracts.Event, 1)
 		runtime := oneShotSeedRuntime{
 			asked:       seedDesk(t),
-			persists:    newPersistWrites(),
+			persists:    newPersistWrites(ignoreOverrun),
 			messages:    clitext.NewMessages(),
 			publish:     func(_ string, event contracts.Event) { published <- event },
 			record:      func(string, state.TranscriptEntry) error { return nil },
 			recordUsage: func(context.Context, state.Session, []usage.Record) {},
 		}
-		driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
+		driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(ignoreOverrun)}
 		gate := attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-q"}, runtime)
 		gate.deliverMu.Lock()
 		defer gate.deliverMu.Unlock()

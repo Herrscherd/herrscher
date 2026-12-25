@@ -33,6 +33,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -105,9 +106,9 @@ type hub struct {
 	closes           closeMarks
 	relaunching      map[string]struct{}
 	relaunchStop     chan struct{}
-	relaunches       inflight
-	acceptFails      inflight
-	persists         *persistWrites
+	relaunches       inflight.Group
+	acceptFails      inflight.Group
+	persists         *inflight.Writes
 	checkpoints      checkpointTaker
 	seedBackend      func(context.Context, state.Session) (contracts.Backend, error)
 	models           *modelcatalog.Discovery
@@ -157,7 +158,8 @@ func noResumeClaim(state.Session) (worktree.Claim, error) {
 }
 
 func (h *hub) bindSessionState() {
-	h.persists = h.sessions.persists
+	h.persists = newPersistWrites(h.warnPersistOverrun)
+	h.sessions.persists = h.persists
 	h.checkpoints = &h.sessions.checkpoints
 	if h.st != nil {
 		h.st.OnSessionRenamed(func(oldName, newName string) { h.closes.rename(oldName, newName) })
@@ -169,7 +171,6 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
-	created.persists.onLate = created.warnPersistOverrunOnce
 	for _, opt := range opts {
 		opt(created)
 	}
@@ -339,7 +340,7 @@ func (h *hub) reconciles(args []string) bool {
 }
 
 func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
-	oneShot := h.persists.child()
+	oneShot := h.persists.Child()
 	return oneShotSeedRuntime{
 		warnings:        h.warnings,
 		messages:        h.messages,
@@ -602,8 +603,8 @@ func (h *hub) keepResumeTokenOf(origin state.Session, token string) {
 	h.keepResumeToken(origin.Name, token)
 }
 
-func (h *hub) keepResumeTokenWith(persists *persistWrites, session, token string) {
-	end := persists.begin()
+func (h *hub) keepResumeTokenWith(persists *inflight.Writes, session, token string) {
+	end := persists.Begin()
 	defer end()
 	if err := h.st.SetResumeToken(session, token); err != nil {
 		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionResumeToken, map[string]any{clitext.ParamName: session})
@@ -640,7 +641,7 @@ func (h *hub) Resume(name string) error {
 		if !sess.Archived {
 			return nil
 		}
-		end := h.persists.begin()
+		end := h.persists.Begin()
 		defer end()
 		return h.st.ResumeSessionInSlot(name, place)
 	})

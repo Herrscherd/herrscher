@@ -14,11 +14,11 @@ func TestRepeatedStopsDoNotAccumulateWaiters(t *testing.T) {
 	defer end()
 
 	h.awaitInFlight()
-	before := warntest.GoroutinesCreatedIn("inflight.go", "teardown_window.go")
+	before := warntest.GoroutinesCreatedIn("inflight.go", "inflight/group.go", "inflight/window.go")
 	for range 50 {
 		h.awaitInFlight()
 	}
-	if grown := warntest.GoroutinesCreatedIn("inflight.go", "teardown_window.go") - before; grown > 5 {
+	if grown := warntest.GoroutinesCreatedIn("inflight.go", "inflight/group.go", "inflight/window.go") - before; grown > 5 {
 		t.Fatalf("50 stops left %d goroutines behind", grown)
 	}
 }

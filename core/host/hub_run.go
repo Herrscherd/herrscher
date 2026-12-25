@@ -26,6 +26,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -485,16 +486,12 @@ type namedStop struct {
 }
 
 func awaitStopsWithin(budget time.Duration, stops ...namedStop) []string {
-	ctx, cancel := context.WithTimeout(context.Background(), budget)
+	window, cancel := inflight.NewWindow(budget, budget)
 	defer cancel()
 	var unfinished []string
 	for _, stop := range stops {
-		select {
-		case <-stop.done:
-		case <-ctx.Done():
-			if !isClosed(stop.done) {
-				unfinished = append(unfinished, stop.name)
-			}
+		if !window.Finished(stop.done) {
+			unfinished = append(unfinished, stop.name)
 		}
 	}
 	return unfinished

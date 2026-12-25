@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/deadline"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
@@ -38,7 +39,7 @@ type sessionTable struct {
 	messages     *clitext.Messages
 
 	checkpoints   checkpoint.Store
-	persists      *persistWrites
+	persists      *inflight.Writes
 	compaction    compactionPolicy
 	store         *state.State
 	quiet         noticeGate
@@ -81,7 +82,7 @@ func (t *sessionTable) percentOfSession(name string) int {
 }
 
 func newSessionTable(messages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, signIns: newSignInWaits()}
+	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(ignoreOverrun), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, signIns: newSignInWaits()}
 	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
 	table.relief = newDayRelief()
 	return table
@@ -96,8 +97,8 @@ func sessionTableAfterRestart(messages *clitext.Messages, lang languageSource, s
 	return sessions, nil
 }
 
-func (t *sessionTable) oneShotPersists() *persistWrites {
-	return t.persists.child()
+func (t *sessionTable) oneShotPersists() *inflight.Writes {
+	return t.persists.Child()
 }
 
 func (t *sessionTable) register(name string, driver *sessionDriver) {

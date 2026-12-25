@@ -47,7 +47,7 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	t.Cleanup(func() {
 		settled.Store(true)
 		close(settling)
-		warntest.Await(t, h.relaunches.settled(), "the relaunch of the refused session outlived the test")
+		warntest.Await(t, h.relaunches.Settled(), "the relaunch of the refused session outlived the test")
 	})
 
 	var resumeErr error

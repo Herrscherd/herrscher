@@ -14,9 +14,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
@@ -108,6 +108,7 @@ func (a agents) Has(name string) bool {
 
 type memory struct {
 	contracts.Memory
+
 	nodes     map[string]contracts.Node
 	recallErr error
 }
@@ -294,7 +295,7 @@ func (b *bench) ship(t *testing.T, name string) {
 
 func (b *bench) install(t *testing.T, name, text string) string {
 	t.Helper()
-	folder := filepath.Join(b.home, filepath.FromSlash(declaration.SkillsDirs()[0]), name)
+	folder := filepath.Join(b.home, filepath.FromSlash(backendfixture.SkillsDir), name)
 	writeFile(t, filepath.Join(folder, skilllibrary.MarkdownFile), text, 0o600)
 	return folder
 }

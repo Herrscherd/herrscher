@@ -31,6 +31,7 @@ func faultSources() []faultSource {
 		{pkg: "organisation", pattern: "../internal/organisation/errors.go"},
 		{pkg: "projects", pattern: "../internal/projects/errors.go"},
 		{pkg: "authz", pattern: "../internal/authz/actor.go"},
+		{pkg: "skilllibrary", pattern: "../internal/skilllibrary/activation.go"},
 	}
 }
 

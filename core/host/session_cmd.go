@@ -236,7 +236,7 @@ func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.
 	}
 	return sessions.SubmitFrom(ctx, input.Get(paramName), contracts.Inbound{
 		Author:       author,
-		AuthorID:     "local",
+		AuthorID:     authz.LocalPersonID,
 		Text:         input.Get("text"),
 		Attachments:  atts,
 		Conversation: origin,

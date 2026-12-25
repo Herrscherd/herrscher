@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -89,7 +90,7 @@ func (d *sessionDriver) SeedAttempt(task string, sender handoffSender) bool {
 }
 
 func handoffEvent(task string, sender handoffSender) contracts.Event {
-	return contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: newTurnID(), Delegated: sender.delegated}
+	return contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: newTurnID(), Delegated: sender.delegated, From: sender.exchange.from}
 }
 
 func (d *sessionDriver) SeedAndWait(ctx context.Context, task string) (string, error) {
@@ -171,7 +172,7 @@ func (d *sessionDriver) submitRead(ctx context.Context, inbound contracts.Inboun
 		Attachments: inbound.Attachments,
 	})
 	item := queued{
-		ev:         contracts.Event{T: eventwire.EventInput, Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: atts, Turn: inbound.Context},
+		ev:         contracts.Event{T: eventwire.EventInput, Who: inbound.Author, Origin: inbound.Conversation.Gateway, Text: inbound.Text, Attachments: atts, Turn: inbound.Context, AuthorID: eventAuthorID(inbound, sent), From: sent.from},
 		origin:     inbound.Conversation,
 		exchange:   sent,
 		interrupts: d.interrupts.Load(),
@@ -182,4 +183,15 @@ func (d *sessionDriver) submitRead(ctx context.Context, inbound contracts.Inboun
 		d.retireItem(ctx, item)
 	}
 	return err
+}
+
+func eventAuthorID(inbound contracts.Inbound, sent exchange) string {
+	if sent.sentBySession() || inbound.AuthorID == authz.LocalPersonID {
+		return ""
+	}
+	return inbound.AuthorID
+}
+
+func humanFrame(event contracts.Event) contracts.Event {
+	return contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated, AuthorID: event.AuthorID, From: event.From}
 }

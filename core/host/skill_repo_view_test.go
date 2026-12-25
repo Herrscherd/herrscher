@@ -47,3 +47,14 @@ func TestRepoCheckShowsAFollowThatCannotBeReadWithItsReason(t *testing.T) {
 		t.Fatalf("check does not say the follow failed and why: %q", text)
 	}
 }
+
+func TestRepoUnfollowWithoutAnIdentifierSaysWhatIsMissing(t *testing.T) {
+	skillImportHome(t)
+	st := skillTestStore(t)
+	h := skillTestHub(t, st)
+
+	_, err := skillTestRun(t, h, authz.LocalPrincipal, "skill", "repo", "unfollow", "")
+	if err == nil || !strings.Contains(err.Error(), "give the number of the followed repository") {
+		t.Fatalf("unfollow without an identifier = %v, want the missing identifier said", err)
+	}
+}

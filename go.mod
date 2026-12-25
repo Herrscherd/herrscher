@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	filippo.io/age v1.4.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.5.0
-	github.com/Herrscherd/herrscher-calendar v0.10.0
+	github.com/Herrscherd/herrscher-calendar v0.11.0
 	github.com/Herrscherd/herrscher-claude-backend v0.29.0
 	github.com/Herrscherd/herrscher-codex-backend v0.16.0
 	github.com/Herrscherd/herrscher-contracts v0.129.0
@@ -18,7 +18,7 @@ require (
 	github.com/Herrscherd/herrscher-imagebank v0.1.0
 	github.com/Herrscherd/herrscher-jev-compactor v0.6.0
 	github.com/Herrscherd/herrscher-llm-extractor v0.5.0
-	github.com/Herrscherd/herrscher-mail v0.6.0
+	github.com/Herrscherd/herrscher-mail v0.14.0
 	github.com/Herrscherd/herrscher-obsidian-memory v0.9.0
 	github.com/Herrscherd/herrscher-orchestrator v0.12.0
 	github.com/Herrscherd/herrscher-pixellab-backend v0.3.1
@@ -56,6 +56,7 @@ require (
 	filippo.io/hpke v0.4.0 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/Herrscherd/dctl v1.13.0 // indirect
+	github.com/Herrscherd/herrscher-mail/mailapi v0.1.0 // indirect
 	github.com/Herrscherd/tgctl v0.3.0 // indirect
 	github.com/antithesishq/antithesis-sdk-go v0.9.0 // indirect
 	github.com/atotto/clipboard v0.1.4 // indirect

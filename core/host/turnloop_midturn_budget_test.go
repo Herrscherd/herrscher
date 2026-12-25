@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 type budgetedTurn struct {
@@ -54,15 +54,19 @@ func startBudgetedTurn(t *testing.T, headroom uint64) *budgetedTurn {
 
 	toBridge := make(chan contracts.Event, 8)
 	fromBridge := make(chan contracts.Event, 8)
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-	d.operator = fixedLanguageSource(i18n.French)
-	d.gate = fixedGate{headroom: headroom, capped: true}
 	b := &budgetedTurn{toBridge: toBridge, fromBridge: fromBridge}
-	d.emitTap = func(e contracts.Event) {
-		b.mu.Lock()
-		b.tapped = append(b.tapped, e)
-		b.mu.Unlock()
-	}
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		operator:  fixedLanguageSource(i18n.French),
+		publish: func(e contracts.Event) {
+			b.mu.Lock()
+			b.tapped = append(b.tapped, e)
+			b.mu.Unlock()
+		},
+		gate: fixedGate{headroom: headroom, capped: true},
+	})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	b.stop = cancel

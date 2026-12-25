@@ -112,7 +112,7 @@ func (d *sessionDriver) relayMention(ctx context.Context, kind string, inbound c
 	ctx = authz.WithPrincipal(ctx, authz.Principal{ID: kind + ":" + inbound.AuthorID})
 	child, rest, routed, err := d.sessions.routes(ctx, d.name, inbound.Text, len(inbound.Attachments) > 0)
 	if err != nil {
-		d.fanOutHost(ctx, d.mentionStatus(err))
+		d.voice.Say(ctx, d.mentionStatus(err))
 		return true
 	}
 	if !routed {
@@ -120,7 +120,7 @@ func (d *sessionDriver) relayMention(ctx context.Context, kind string, inbound c
 	}
 	inbound.Text = rest
 	if err := d.sessions.sendRouted(ctx, d.name, child, inbound); err != nil {
-		d.fanOutHost(ctx, d.mentionStatus(err))
+		d.voice.Say(ctx, d.mentionStatus(err))
 	}
 	return true
 }
@@ -133,11 +133,11 @@ func (t *sessionTable) mentionOf(ctx context.Context, parent, text string, attac
 }
 
 func (d *sessionDriver) ackMention(ctx context.Context, child string) {
-	d.fanOutHost(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.hostText(clitext.MentionRouted, localized.Params{clitext.ParamName: child})})
+	d.voice.Say(ctx, contracts.Event{T: eventwire.EventStatus, Text: d.tongue.Text(clitext.MentionRouted, localized.Params{clitext.ParamName: child})})
 }
 
 func (d *sessionDriver) mentionStatus(err error) contracts.Event {
-	text := LocalizeError(d.messages, d.textLanguage()(), err).Error()
+	text := LocalizeError(d.messages, d.tongue.Language(), err).Error()
 	return contracts.Event{T: eventwire.EventStatus, Text: text}
 }
 

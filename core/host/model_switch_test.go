@@ -2,14 +2,12 @@ package host
 
 import (
 	"context"
-	"io"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -59,8 +57,12 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 		t.Fatalf("AddSession: %v", err)
 	}
 	policy := compactPolicy(t, 50)
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
-	d.terms = liveModelTerms(st, switchingModels(t), "s1")
+	var entries []state.TranscriptEntry
+	d := testDriver(driverNeeds{
+		name:  "s1",
+		terms: liveModelTerms(st, switchingModels(t), "s1"),
+		sink:  sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
+	})
 	contextLimit := func() int {
 		now := d.modelNow()
 		return policy.LimitFor(now.Vendor, now.Window)
@@ -83,8 +85,6 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 		t.Fatalf("input price after switch to small = %v, want 1", got)
 	}
 
-	var entries []state.TranscriptEntry
-	d.sink = sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }}
 	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "hi", Done: true, TokensIn: 1000}, time.Now(), 0, outbox.Frame{})
 	want := 1000 * 1.0 / 1_000_000
 	if len(entries) != 1 || entries[0].Cost != want {
@@ -105,8 +105,7 @@ func TestUnofferedModelWarnsOnceForTheSession(t *testing.T) {
 	if _, err := st.SetBackendTarget("s1", "alpha", "", "gone"); err != nil {
 		t.Fatalf("SetBackendTarget: %v", err)
 	}
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
-	d.terms = liveModelTerms(st, switchingModels(t), "s1")
+	d := testDriver(driverNeeds{name: "s1", terms: liveModelTerms(st, switchingModels(t), "s1")})
 	for range 10 {
 		d.modelNow()
 	}

@@ -2,21 +2,19 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func TestAwaitTurnPersistsResumeToken(t *testing.T) {
 	from := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartLink(t.Context(), t, d)
 	var got string
-	d.sink.Resume = func(tok string) { got = tok }
+	d := testDriver(driverNeeds{name: "s", link: bridgelink.New(make(chan contracts.Event, 1), from), sink: sessionSink{Resume: func(tok string) { got = tok }}})
+	mustStartLink(t.Context(), t, d)
 
 	from <- contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true, Resume: "sid-1"}
 	if !d.awaitTurn(context.Background(), tokenGuard{}) {
@@ -29,10 +27,9 @@ func TestAwaitTurnPersistsResumeToken(t *testing.T) {
 
 func TestAwaitTurnSkipsEmptyResumeToken(t *testing.T) {
 	from := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartLink(t.Context(), t, d)
 	called := false
-	d.sink.Resume = func(string) { called = true }
+	d := testDriver(driverNeeds{name: "s", link: bridgelink.New(make(chan contracts.Event, 1), from), sink: sessionSink{Resume: func(string) { called = true }}})
+	mustStartLink(t.Context(), t, d)
 
 	from <- contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true}
 	_ = d.awaitTurn(context.Background(), tokenGuard{})

@@ -3,18 +3,17 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 )
 
 func guaranteedDriver() *sessionDriver {
-	return newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	return testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1))})
 }
 
 func TestQueueRefusesToDropAHandoffSentWithSeedFrom(t *testing.T) {

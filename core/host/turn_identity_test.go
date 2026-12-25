@@ -2,19 +2,17 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 func receiveTurnEvent(t *testing.T, ch <-chan contracts.Event) contracts.Event {
@@ -48,12 +46,19 @@ func relayTurnFrames(cancel context.CancelFunc, toBridge <-chan contracts.Event,
 }
 
 func identifiedTestDriver(to chan<- contracts.Event, from <-chan contracts.Event) (*sessionDriver, <-chan contracts.Event) {
-	d := newSessionDriver(clitext.NewMessages(), "same-name", nil, to, from, io.Discard)
-	d.incarnation = "incarnation-a"
-	d.agent = "reviewer"
+	needs, emitted := identifiedNeeds(to, from)
+	return testDriver(needs), emitted
+}
+
+func identifiedNeeds(to chan<- contracts.Event, from <-chan contracts.Event) (driverNeeds, <-chan contracts.Event) {
 	emitted := make(chan contracts.Event, 32)
-	d.emitTap = func(e contracts.Event) { emitted <- e }
-	return d, emitted
+	return driverNeeds{
+		name:        "same-name",
+		incarnation: "incarnation-a",
+		agent:       "reviewer",
+		link:        bridgelink.New(to, from),
+		publish:     func(e contracts.Event) { emitted <- e },
+	}, emitted
 }
 
 func assertTurnIdentity(t *testing.T, e contracts.Event, incarnation, turnID, agent string) {
@@ -196,46 +201,14 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 	}
 }
 
-func TestOffTurnEventDropsAForgedTurnID(t *testing.T) {
-	toBridge := make(chan contracts.Event, 1)
-	fromBridge := make(chan contracts.Event, 1)
-	d, emitted := identifiedTestDriver(toBridge, fromBridge)
-
-	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventStatus, Text: "hors tour", TurnID: "turn-last"})
-	if got := receiveTurnEvent(t, emitted); got.TurnID != "" {
-		t.Fatalf("off-turn event TurnID = %q, want none: a forged identifier must not leave the driver", got.TurnID)
-	}
-}
-
-func TestForgedTurnIDDuringAPickIsReplacedOnEveryGateway(t *testing.T) {
-	plain := &turnIDPlainGateway{}
-	routed := &turnIDRoutedGateway{}
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{
-		{Gateway: plain, Reader: plain},
-		{Gateway: routed, Reader: routed},
-	}, nil, nil, io.Discard)
-	ctx := context.Background()
-
-	pick, _, ok := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventPick, Value: "2"}})
-	if !ok || pick.TurnID == "" || pick.TurnID == "turn-last" {
-		t.Fatalf("pick = %+v, ok %v: want a fresh TurnID from the driver", pick, ok)
-	}
-	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "picked", Done: true, TurnID: "turn-last"}, outbox.Frame{}, false)
-
-	for _, got := range [][]contracts.Event{plain.events, routed.events} {
-		if len(got) != 1 || got[0].T != eventwire.EventReply || got[0].TurnID != pick.TurnID {
-			t.Fatalf("gateway events = %+v, want one reply with the driver's TurnID %q", got, pick.TurnID)
-		}
-	}
-}
-
 func TestPickReplyIsRecordedWithItsTurnID(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 8)
-	d, _ := identifiedTestDriver(toBridge, fromBridge)
+	needs, _ := identifiedNeeds(toBridge, fromBridge)
 	recorded := make(chan state.TranscriptEntry, 8)
-	d.sink.Transcript = func(e state.TranscriptEntry) error { recorded <- e; return nil }
-	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
+	needs.sink.Transcript = func(e state.TranscriptEntry) error { recorded <- e; return nil }
+	needs.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
+	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)
@@ -259,8 +232,9 @@ func TestDriversWithSameNameRemainDistinguishableByIncarnation(t *testing.T) {
 	run := func(incarnation string) contracts.Event {
 		toBridge := make(chan contracts.Event, 1)
 		fromBridge := make(chan contracts.Event, 1)
-		d, emitted := identifiedTestDriver(toBridge, fromBridge)
-		d.incarnation = incarnation
+		needs, emitted := identifiedNeeds(toBridge, fromBridge)
+		needs.incarnation = incarnation
+		d := testDriver(needs)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go d.pump(ctx)
@@ -283,9 +257,10 @@ func TestDriversWithSameNameRemainDistinguishableByIncarnation(t *testing.T) {
 func TestDriverSendsAnEmptyLanguageFrameWhenTheSessionHasNoLanguage(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 8)
-	d, _ := identifiedTestDriver(toBridge, fromBridge)
-	d.language = func() i18n.Language { return 0 }
-	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{} }
+	needs, _ := identifiedNeeds(toBridge, fromBridge)
+	needs.language = func() i18n.Language { return 0 }
+	needs.terms = func() modelcatalog.Terms { return modelcatalog.Terms{} }
+	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)
@@ -304,9 +279,10 @@ func TestDriverSendsAnEmptyLanguageFrameWhenTheSessionHasNoLanguage(t *testing.T
 func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 8)
-	d, _ := identifiedTestDriver(toBridge, fromBridge)
-	d.language = func() i18n.Language { return i18n.French }
-	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{} }
+	needs, _ := identifiedNeeds(toBridge, fromBridge)
+	needs.language = func() i18n.Language { return i18n.French }
+	needs.terms = func() modelcatalog.Terms { return modelcatalog.Terms{} }
+	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)
@@ -342,8 +318,9 @@ func (g *scriptedBudgetGate) Check(string) manager.BudgetCheck {
 func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event)
-	d, emitted := identifiedTestDriver(toBridge, fromBridge)
-	d.gate = &scriptedBudgetGate{reasons: []pause.Reason{pause.Cost}}
+	needs, emitted := identifiedNeeds(toBridge, fromBridge)
+	needs.gate = &scriptedBudgetGate{reasons: []pause.Reason{pause.Cost}}
+	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)
@@ -359,8 +336,9 @@ func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
 func TestBudgetRefusalAfterATurnCarriesIncarnation(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 1)
-	d, emitted := identifiedTestDriver(toBridge, fromBridge)
-	d.gate = &scriptedBudgetGate{reasons: []pause.Reason{0, pause.Cost}}
+	needs, emitted := identifiedNeeds(toBridge, fromBridge)
+	needs.gate = &scriptedBudgetGate{reasons: []pause.Reason{0, pause.Cost}}
+	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)

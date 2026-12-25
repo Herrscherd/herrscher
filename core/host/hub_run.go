@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
@@ -309,7 +310,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}))
 	wireGatewayHandler(deps.handler, gws, terminal)
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
-	sessions.fileSenders = fileSendersOf(closers)
+	sessions.fileSenders = outfiles.SendersOf(closers)
 	sessions.gateways = gws
 	sessions.salons = deps.handler
 	notices := newGatewayNotices(gws, sessions.notices).withQuiet(sessions.quiet)

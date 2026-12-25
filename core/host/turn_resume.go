@@ -33,13 +33,13 @@ type parkedDrop struct {
 
 func (d *sessionDriver) parkedRefusalText(reason pause.Reason) string {
 	if reason == pause.DayCost {
-		return d.hostText(clitext.TurnBudgetRefusedParkedDay, nil)
+		return d.tongue.Text(clitext.TurnBudgetRefusedParkedDay, nil)
 	}
-	return d.hostText(clitext.TurnBudgetRefusedParked, d.pauseParams(reason))
+	return d.tongue.Text(clitext.TurnBudgetRefusedParked, d.pauseParams(reason))
 }
 
 func (d *sessionDriver) pauseParams(reason pause.Reason) clitext.Params {
-	return clitext.Params{clitext.ParamReason: d.hostText(pauseReasonLabel(reason), nil)}
+	return clitext.Params{clitext.ParamReason: d.tongue.Text(pauseReasonLabel(reason), nil)}
 }
 
 func (d *sessionDriver) parkRefused(item queued, reason pause.Reason) bool {
@@ -198,9 +198,9 @@ func (d *sessionDriver) keepRefused(item queued, reason pause.Reason) (string, b
 		return d.parkedRefusalText(reason), true
 	}
 	if d.settleParked(item) {
-		return d.hostText(clitext.TurnBudgetRefused, d.pauseParams(reason)), false
+		return d.tongue.Text(clitext.TurnBudgetRefused, d.pauseParams(reason)), false
 	}
-	return d.hostText(clitext.TurnParkStoreFailed, nil), true
+	return d.tongue.Text(clitext.TurnParkStoreFailed, nil), true
 }
 
 func (d *sessionDriver) refuseTurn(ctx context.Context, item queued, reason pause.Reason) {
@@ -209,7 +209,7 @@ func (d *sessionDriver) refuseTurn(ctx context.Context, item queued, reason paus
 	if isOrchestratedTurn(item.ev) {
 		d.failAwaitedReply(item.ev.TurnID, errSeedRefusedBudget)
 	}
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Text: text})
+	d.voice.Show(ctx, contracts.Event{T: eventwire.EventStatus, Text: text})
 	if !kept {
 		d.abandonItem(ctx, item)
 	}
@@ -300,7 +300,7 @@ func (d *sessionDriver) discard(item queued, key clitext.Key, reason string) {
 }
 
 func (d *sessionDriver) discardNotice(drop parkedDrop) contracts.Event {
-	text := d.hostText(drop.key, map[string]any{
+	text := d.tongue.Text(drop.key, map[string]any{
 		clitext.ParamAuthor:  drop.item.ev.Who,
 		clitext.ParamExcerpt: excerpt(drop.item.ev.Text),
 	})

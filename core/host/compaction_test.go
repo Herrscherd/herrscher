@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -22,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -115,21 +115,26 @@ func (f *compactFixture) emittedOf(kind string) []contracts.Event {
 
 func newCompactFixture(t *testing.T, policy *compaction.Policy) *compactFixture {
 	t.Helper()
-	return newConfiguredCompactFixture(t, backendfixture.Kind, policy, func(*sessionDriver) {})
+	return newConfiguredCompactFixture(t, backendfixture.Kind, policy, func(*driverNeeds) {})
 }
 
-func newConfiguredCompactFixture(t *testing.T, vendor string, policy *compaction.Policy, configure func(*sessionDriver)) *compactFixture {
+func newConfiguredCompactFixture(t *testing.T, vendor string, policy *compaction.Policy, configure func(*driverNeeds)) *compactFixture {
 	t.Helper()
 	t.Setenv(contextwindow.EnvVar(), "")
 	f := &compactFixture{toBridge: make(chan contracts.Event, 16), from: make(chan contracts.Event, 16), seen: make(chan struct{}, 64)}
 	raw := make(chan contracts.Event, 16)
 	bridgeIn := make(chan contracts.Event, 16)
-	f.driver = newSessionDriver(clitext.NewMessages(), "s1", nil, raw, bridgeIn, io.Discard)
-	f.driver.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: vendor} }
-	f.driver.emitTap = f.tap
-	configure(f.driver)
 	f.percent.Store(int32(policy.PercentFor(nil)))
-	f.driver.compactWith(policy, func() int { return int(f.percent.Load()) })
+	needs := driverNeeds{
+		name:    "s1",
+		link:    bridgelink.New(raw, bridgeIn),
+		publish: f.tap,
+		terms:   func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: vendor} },
+		policy:  policy,
+		percent: func() int { return int(f.percent.Load()) },
+	}
+	configure(&needs)
+	f.driver = testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
 	t.Cleanup(func() {
@@ -192,28 +197,6 @@ func askCompaction(t *testing.T, d *sessionDriver) {
 	}
 }
 
-func unavailableCompaction(t *testing.T) compaction.Failure {
-	t.Helper()
-	return failedCompaction(t, eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Notice: &contracts.Notice{
-		Code: contracts.CodeCompactUnavailable,
-		Args: []contracts.Arg{contracts.Text("Reason", "the turn queue is full")},
-	}})
-}
-
-func hungUpCompaction(t *testing.T) compaction.Failure {
-	t.Helper()
-	return failedCompaction(t, eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Reason: eventwire.CompactReasonBridgeGone})
-}
-
-func failedCompaction(t *testing.T, payload eventwire.CompactionFailure) compaction.Failure {
-	t.Helper()
-	return compaction.Failure{
-		Event:  compactionFailedEvent(t, payload),
-		Bare:   compactionFailedEvent(t, eventwire.CompactionFailure{Trigger: payload.Trigger}),
-		Notice: payload.Notice,
-	}
-}
-
 func compactionDoneEvent(t *testing.T, note string, tokens int) contracts.Event {
 	t.Helper()
 	value, err := protocol.EncodeCompactionDone(eventwire.CompactionDone{Trigger: contracts.TriggerManual})
@@ -221,15 +204,6 @@ func compactionDoneEvent(t *testing.T, note string, tokens int) contracts.Event 
 		t.Fatalf("EncodeCompactionDone: %v", err)
 	}
 	return contracts.Event{T: eventwire.EventCompactionDone, Value: value, Text: note, Tokens: tokens}
-}
-
-func compactionFailedEvent(t *testing.T, payload eventwire.CompactionFailure) contracts.Event {
-	t.Helper()
-	value, err := protocol.EncodeCompactionFailure(payload)
-	if err != nil {
-		t.Fatalf("EncodeCompactionFailure: %v", err)
-	}
-	return contracts.Event{T: eventwire.EventCompactionFailed, Value: value}
 }
 
 func nextFrame(t *testing.T, f *compactFixture) contracts.Event {
@@ -342,9 +316,9 @@ func TestAutomaticCompactionRunsOnceTheThresholdIsCrossed(t *testing.T) {
 
 func TestBackendWithoutCompactorIsRefusedBeforeAnySend(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
@@ -352,28 +326,28 @@ func TestBackendWithoutCompactorIsRefusedBeforeAnySend(t *testing.T) {
 	if got.notice.Code != contracts.CodeCompactUnavailable {
 		t.Fatalf("notice code = %v, want %v", got.notice.Code, contracts.CodeCompactUnavailable)
 	}
-	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
+	requireUnavailable(t, failed)
 	expectNoFrame(t, f)
 }
 
 func TestCompactFailureCodeIsKeptWhenNoGatewayIsLinked(t *testing.T) {
-	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(d *sessionDriver) {
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
-	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
+	requireUnavailable(t, failed)
 	expectNoFrame(t, f)
 }
 
-func requireFailure(t *testing.T, failed contracts.Event, code contracts.Code, reason string) {
+func requireUnavailable(t *testing.T, failed contracts.Event) {
 	t.Helper()
 	payload, err := eventwire.DecodeCompactionFailure(failed.Value)
 	if err != nil {
 		t.Fatalf("compaction_failed value = %q, want a payload: %v", failed.Value, err)
 	}
-	if codeOf(payload.Notice) != uint16(code) || payload.Reason != reason {
-		t.Fatalf("compaction_failed payload = %+v, want code %d and reason %q", payload, code, reason)
+	if codeOf(payload.Notice) != uint16(contracts.CodeCompactUnavailable) || payload.Reason != "" {
+		t.Fatalf("compaction_failed payload = %+v, want code %d without a reason", payload, contracts.CodeCompactUnavailable)
 	}
 }
 
@@ -462,8 +436,8 @@ func TestSessionInfosUseTheResolvedModelWindow(t *testing.T) {
 }
 
 func TestAutomaticCompactionStillAboveThresholdSaysSoInFrench(t *testing.T) {
-	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 50), func(d *sessionDriver) {
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 50), func(needs *driverNeeds) {
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	openTurn(t, f, 150_000)
 	if !compactFrameOrQuiet(t, f, measuredAnswer(t, 150_000)) {

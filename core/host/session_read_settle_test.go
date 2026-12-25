@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 )
 
@@ -89,9 +89,8 @@ func TestOutOfOrderSettlementAdvancesOnlyThroughTheSettledPrefix(t *testing.T) {
 func TestAHardStopLeavesQueuedMessagesToBeReReadAtRestart(t *testing.T) {
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")
-	driver := cursorDriver(st, &bytes.Buffer{})
 	tap := &socketTap{}
-	driver.emitTap = tap.record
+	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
 	driver.abandonDrained(context.Background(), driver.queue.Close())
 	if got := abandonedTexts(tap.snapshot()); len(got) != 0 {
@@ -106,9 +105,8 @@ func TestAHardStopLeavesQueuedMessagesToBeReReadAtRestart(t *testing.T) {
 
 func TestAMessageRefusedByAStoppingQueueIsNeitherAbandonedNorSettled(t *testing.T) {
 	st := cursorState(t, nil)
-	driver := cursorDriver(st, &bytes.Buffer{})
 	tap := &socketTap{}
-	driver.emitTap = tap.record
+	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
 	driver.queue.Close()
 	read := new(readledger.Ledger).Read("m6")
 	if err := driver.takeRead(t.Context(), contracts.Inbound{Author: "Shan", AuthorID: "u1", Text: "m6", MessageID: "m6"}, read); err == nil {
@@ -125,9 +123,8 @@ func TestAMessageRefusedByAStoppingQueueIsNeitherAbandonedNorSettled(t *testing.
 func TestADefinitiveCloseAbandonsTheQueuedMessages(t *testing.T) {
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")
-	driver := cursorDriver(st, &bytes.Buffer{})
 	tap := &socketTap{}
-	driver.emitTap = tap.record
+	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
 	driver.closingForGood.Store(true)
 	driver.abandonDrained(context.Background(), driver.queue.Close())
@@ -138,8 +135,7 @@ func TestADefinitiveCloseAbandonsTheQueuedMessages(t *testing.T) {
 
 func TestAnAcceptedTurnSettlesItsCursorBeforeItRuns(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, toBridge, nil, nil)
-	driver.gate = &lockedGate{}
+	driver := testDriver(driverNeeds{name: "alpha", link: bridgelink.New(toBridge, nil), gate: &lockedGate{}})
 	var persisted []string
 	ledger := readledger.New(nil, nil, func(message string, _ []string) { persisted = append(persisted, message) })
 	item := queued{ev: contracts.Event{T: eventwire.EventInput, Text: "m6"}, read: ledger.Read("m6")}
@@ -193,9 +189,8 @@ func TestAMessageHandedToAChildSettlesItsCursor(t *testing.T) {
 func TestAMessageStoppedByTheLoopIsLeftUnsettledUnlessTheStoreIsClosing(t *testing.T) {
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")
-	driver := cursorDriver(st, &bytes.Buffer{})
 	tap := &socketTap{}
-	driver.emitTap = tap.record
+	driver := tappedCursorDriver(st, &bytes.Buffer{}, tap.record)
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
 	item, ok := driver.queue.Take()
 	if !ok {

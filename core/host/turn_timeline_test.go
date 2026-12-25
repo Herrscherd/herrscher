@@ -23,14 +23,15 @@ func timelineToolDone(id string, tokens int) contracts.Event {
 func TestEachTurnStartsItsToolTimelineFresh(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 16)
-	d, _ := identifiedTestDriver(toBridge, fromBridge)
+	needs, _ := identifiedNeeds(toBridge, fromBridge)
 	var replies []state.TranscriptEntry
-	d.sink.Transcript = func(entry state.TranscriptEntry) error {
+	needs.sink.Transcript = func(entry state.TranscriptEntry) error {
 		if entry.Role == "assistant" {
 			replies = append(replies, entry)
 		}
 		return nil
 	}
+	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)

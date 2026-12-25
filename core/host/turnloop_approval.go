@@ -14,12 +14,8 @@ func (d *sessionDriver) prompter() *approvalprompt.Prompter {
 	return approvalprompt.New(approvalprompt.Needs{
 		Session: d.name,
 		Rooms:   d.answeringRooms,
-		Publish: func(event contracts.Event) {
-			if d.emitTap != nil {
-				d.emitTap(event)
-			}
-		},
-		Text: d.hostText,
+		Publish: d.publish,
+		Text:    d.tongue.Text,
 	})
 }
 

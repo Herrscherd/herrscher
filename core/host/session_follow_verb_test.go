@@ -29,7 +29,7 @@ func followVerbFixture(t *testing.T, live bool, bound []string) (*state.State, *
 	table.gateways = []Deps{{Gateway: kindedGateway{kind: followProbeKind}}, kindedDep("chat")}
 	table.salons = &fakeSalons{}
 	if live {
-		table.register("alpha", newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil))
+		table.register("alpha", testDriver(driverNeeds{name: "alpha"}))
 	}
 	return st, table
 }

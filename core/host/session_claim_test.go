@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"time"
 
@@ -11,7 +10,7 @@ import (
 
 func TestClaimIdleRefusesASessionWithATurnOrAQueuedMessage(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register("s1", driver)
 
 	release, ok := sessions.claimIdle("s1")
@@ -44,7 +43,7 @@ func TestClaimIdleRefusesASessionWithATurnOrAQueuedMessage(t *testing.T) {
 
 func TestPumpExitsOnTeardownWhileAClaimIsHeld(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register("s1", driver)
 	release, ok := sessions.claimIdle("s1")
 	if !ok {
@@ -67,7 +66,7 @@ func TestPumpExitsOnTeardownWhileAClaimIsHeld(t *testing.T) {
 }
 
 func TestInTurnFollowsTheTurnToken(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	driver := testDriver(driverNeeds{name: "s1"})
 	if driver.inTurn() {
 		t.Fatal("an idle driver must not report a turn")
 	}
@@ -85,7 +84,7 @@ func TestInTurnFollowsTheTurnToken(t *testing.T) {
 
 func TestAClaimedSessionIsRefusedButNotWorking(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register("s1", driver)
 	release, ok := sessions.claimIdle("s1")
 	if !ok {
@@ -108,7 +107,7 @@ func TestAClaimedSessionIsRefusedButNotWorking(t *testing.T) {
 
 func TestClaimTurnSlotHoldsTheSlotAndKeepsTheQueue(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register("s1", driver)
 	mustPush(t, driver.queue, queued{})
 
@@ -128,7 +127,7 @@ func TestClaimTurnSlotHoldsTheSlotAndKeepsTheQueue(t *testing.T) {
 
 func TestMessagesReceivedDuringAClaimAreTakenOnceAndInOrderAfterIt(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	driver := testDriver(driverNeeds{name: "s1"})
 	sessions.register("s1", driver)
 
 	release, ok := sessions.claimTurnSlot("s1")
@@ -152,7 +151,7 @@ func TestMessagesReceivedDuringAClaimAreTakenOnceAndInOrderAfterIt(t *testing.T)
 
 func TestRetireKeepsTheStoppingDriverClaimedUntilItsLateTurnEnds(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	oldRun := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	oldRun := testDriver(driverNeeds{name: "s1"})
 	sessions.register("s1", oldRun)
 	if !oldRun.enterTurn(t.Context()) {
 		t.Fatal("entering the late turn of the old run must succeed")
@@ -189,7 +188,7 @@ func TestRetireKeepsTheStoppingDriverClaimedUntilItsLateTurnEnds(t *testing.T) {
 		t.Fatal("a retired driver must leave the table")
 	}
 
-	newRun := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	newRun := testDriver(driverNeeds{name: "s1"})
 	sessions.register("s1", newRun)
 	sessions.retire("s1", oldRun, stop, done)
 	if sessions.lookup("s1") != newRun {

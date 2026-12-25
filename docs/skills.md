@@ -491,37 +491,47 @@ is active in a session only once `skill activate` adds it to that session's set 
 "Activating library skills"), so right after a promotion the learned skill is still the only one
 that loads.
 
-## Suivre un dépôt git: `skill repo`
+## Following a git repository: `skill repo`
 
-`skill repo follow <origine>` suit un dépôt git comme source de skills. L'origine est un chemin
-local ou une adresse `https`, `ssh` ou `git`. Une origine qui contient un mot de passe, une
-requête, un fragment ou qui commence par `-` est refusée, comme une adresse qui pourrait lancer
-une commande. `--ref` choisit la branche ou l'étiquette, `--path` le dossier du dépôt à lire, et
-`--owner` le propriétaire des skills créés. Les verbes sont réservés à l'utilisateur local : une
-session ou un membre lié ne peut ni suivre ni désuivre un dépôt.
+`skill repo follow <origin>` follows a git repository as a source of skills. The origin is a
+local absolute path, or an `https`, `ssh`, `git` or scp-style address. An origin that contains a
+password, a query, a fragment, that starts with `-`, or that is a relative local path is refused.
+`--ref` picks the branch or tag, `--path` the folder of the repository to read, and `--owner` the
+owner of the skills created.
 
-Sans `--yes`, `follow` n'écrit rien : il annonce les skills trouvés. Avec `--yes`, il enregistre
-le suivi, crée les skills nouveaux et retient leur empreinte. Le dépôt est cloné superficiellement
-dans un dossier temporaire sous le répertoire d'état, lu en lecture seule, puis supprimé. Il est
-refusé s'il dépasse la taille ou le nombre de fichiers maximum, ou s'il met trop de temps à
-arriver.
+`follow`, `unfollow` and `check` need the owner role (the operator) and never run for a session.
+`list` is open to every role, and shows only the follows the caller may see.
 
-Les liens symboliques et les skills invalides du dépôt sont signalés par leur nom et ne bloquent
-pas les autres. Un skill du dépôt déjà suivi qui a changé ne touche jamais sa version courante :
-la modification devient une seule proposition remplaçable par suivi et par skill, dans les
-propositions (voir "Proposals"). Une proposition antérieure du même skill est remplacée, jamais
-empilée. Si un skill local, non suivi, porte le même nom qu'un skill du dépôt, la collision est
-signalée et rien n'est écrit.
+Without `--yes`, `follow` writes nothing: it announces the skills it found. With `--yes`, it
+records the follow, creates the new skills and remembers the digest of each one. The repository is
+cloned shallowly into a temporary folder under the state directory, read, then removed. It is
+refused when it is larger than the file or byte limit, or when the clone takes longer than its
+timeout.
 
-- `skill repo list` montre les suivis, avec leur identifiant, leur origine, leur référence et le
-  commit vu lors du dernier passage.
-- `skill repo check [identifiant] [--yes]` relit un suivi, ou tous, et applique les mêmes règles.
-  Sans `--yes`, il annonce seulement.
-- `skill repo unfollow <identifiant>` retire le suivi. Les skills déjà créés restent dans la
-  bibliothèque, sans lien avec le dépôt.
+A skill that holds a credential is refused by name, with the reason and the file and line, and its
+value is never shown. A skill with a possible secret is created and reported as a warning with its
+file and line. A symbolic link inside a skill refuses that skill; the other skills keep going.
 
-Un skill du dépôt qui n'existe plus en amont est signalé comme manquant. Il n'est ni supprimé ni
-modifié.
+A followed skill that changed upstream never touches its current version. The change becomes one
+proposal per follow and skill (see "Proposals"), and a newer change replaces the previous proposal
+of the same skill instead of stacking on it. A proposal the owner refused is not proposed again
+while the upstream content stays the same. A local skill that is not followed and carries the same
+name is reported as a collision, and nothing is written for it.
+
+- `skill repo list` shows the follows, with their identifier, origin, ref, folder, owner, the
+  instant of the last check, and the commit seen then.
+- `skill repo check [identifier] [--yes]` re-reads one follow, or all of them. Changed skills
+  become proposals with or without `--yes`. New skills are only announced, and are created only
+  with `--yes`.
+- `skill repo unfollow <identifier>` stops the follow. The skills already created stay in the
+  library, unlinked from the repository.
+
+A followed skill that no longer exists upstream is reported as missing. It is neither deleted nor
+modified.
+
+A `check` or an `unfollow` waits for the lock held by another review of the followed repositories,
+for at most 30 seconds. If the lock is still held, the command reports that a review is in progress
+and changes nothing, so it can be run again shortly.
 
 ## Related
 

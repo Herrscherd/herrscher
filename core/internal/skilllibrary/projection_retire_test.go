@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 func retireOf(t *testing.T, base string) ProjectionReport {
@@ -116,12 +119,12 @@ func TestRetireAbandonedRetiresOnlyTheSessionsNoLongerNamed(t *testing.T) {
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
 	projectSession(t, lib, base, "ghost", "web")
-	retired, err := RetireAbandoned(context.Background(), base, projectionDirs(), func(name string) bool { return name == "alpha" })
+	outcomes, err := RetireAbandoned(context.Background(), base, projectionDirs(), func(name string) bool { return name == "alpha" })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(retired, []string{"ghost"}) {
-		t.Fatalf("retired = %v, want [ghost]", retired)
+	if got := retiredNames(outcomes); !slices.Equal(got, []string{"ghost"}) {
+		t.Fatalf("retired = %v, want [ghost]", got)
 	}
 	assertGone(t, filepath.Join(base, "ghost"))
 	assertGone(t, filepath.Join(base, ".manifest-ghost.json"))
@@ -153,5 +156,156 @@ func TestRetireRefusesASessionNameStartingWithADot(t *testing.T) {
 	_, err := RetireProjection(context.Background(), Projection{Base: projectionBase(t), Session: ".kept", Dirs: projectionDirs()})
 	if !errors.Is(err, ErrHiddenSession) {
 		t.Fatalf("err = %v, want ErrHiddenSession", err)
+	}
+}
+
+func retiredNames(outcomes []Retirement) []string {
+	var names []string
+	for _, outcome := range outcomes {
+		if outcome.Err == nil {
+			names = append(names, outcome.Session)
+		}
+	}
+	return names
+}
+
+func TestRetireKeepsStrayFilesAndUndeclaredDirectoriesAndDropsEmptyOnes(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	writeText(t, filepath.Join(base, "alpha", "stray.txt"), "left at the root")
+	if err := os.MkdirAll(filepath.Join(base, "alpha", "other"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeText(t, filepath.Join(base, "alpha", "other", "inner.txt"), "under an undeclared dir")
+	if err := os.MkdirAll(filepath.Join(base, "alpha", "empty", "deeper"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	report := retireOf(t, base)
+	if got := readText(t, filepath.Join(base, ".kept", "alpha", "stray.txt-1")); got != "left at the root" {
+		t.Fatalf("stray file kept as %q, want it byte for byte", got)
+	}
+	if got := readText(t, filepath.Join(base, ".kept", "alpha", "other-1", "inner.txt")); got != "under an undeclared dir" {
+		t.Fatalf("undeclared directory kept as %q, want its file byte for byte", got)
+	}
+	assertGone(t, filepath.Join(base, ".kept", "alpha", "empty-1"))
+	assertGone(t, filepath.Join(base, "alpha"))
+	for _, want := range []string{".kept/alpha/stray.txt-1", ".kept/alpha/other-1"} {
+		if !slices.Contains(report.SetAside, want) {
+			t.Fatalf("set aside = %v, want %s reported", report.SetAside, want)
+		}
+	}
+}
+
+func TestRetireTouchesNothingWhileTheSessionIsLiveAgain(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	edited := copyPath(base, "alpha", testSkillsDir(), "web")
+	writeText(t, edited, "hand edited")
+	live := Projection{Base: base, Session: "alpha", Dirs: projectionDirs(), Live: func() (bool, error) { return true, nil }}
+	report, err := RetireProjection(context.Background(), live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.SetAside) != 0 {
+		t.Fatalf("live session reported set aside %v", report.SetAside)
+	}
+	if got := readText(t, edited); got != "hand edited" {
+		t.Fatalf("live session's copy = %q, want it untouched", got)
+	}
+	if _, err := os.Lstat(filepath.Join(base, ".manifest-alpha.json")); err != nil {
+		t.Fatalf("manifest of a live session removed: %v", err)
+	}
+}
+
+func TestRetireWaitsForTheProjectionLockOnlyUntilItsContextEnds(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	unlock, err := filelock.AcquireIn(context.Background(), root, ".lock-alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, err = RetireProjection(ctx, Projection{Base: base, Session: "alpha", Dirs: projectionDirs()})
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want the context's deadline while the lock is held", err)
+	}
+	if _, statErr := os.Lstat(filepath.Join(base, "alpha")); statErr != nil {
+		t.Fatalf("session directory removed while the lock was held: %v", statErr)
+	}
+}
+
+func TestRetireWithAnUnreadableManifestSetsEverythingAsideAndDeletesNothing(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	writeText(t, copyPath(base, "alpha", testSkillsDir(), "web"), "hand edited")
+	writeText(t, filepath.Join(base, ".manifest-alpha.json"), "{not json")
+	writeText(t, filepath.Join(base, "alpha", "stray.txt"), "left at the root")
+	report := retireOf(t, base)
+	if got := keptText(t, base, "web-1"); got != "hand edited" {
+		t.Fatalf("copy kept as %q, want the hand edit byte for byte", got)
+	}
+	if got := readText(t, filepath.Join(base, ".kept", "alpha", ".manifest-alpha.json-1")); got != "{not json" {
+		t.Fatalf("unreadable manifest kept as %q, want it byte for byte", got)
+	}
+	if got := readText(t, filepath.Join(base, ".kept", "alpha", "stray.txt-1")); got != "left at the root" {
+		t.Fatalf("stray file kept as %q", got)
+	}
+	assertGone(t, filepath.Join(base, ".manifest-alpha.json"))
+	assertGone(t, filepath.Join(base, "alpha"))
+	if len(report.SetAside) != 4 {
+		t.Fatalf("set aside = %v, want the manifest, the copy under each declared directory and the stray file reported", report.SetAside)
+	}
+}
+
+func TestRetireAbandonedGoesOnPastASessionThatFails(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	writeText(t, copyPath(base, "alpha", testSkillsDir(), "web"), "hand edited")
+	projectSession(t, lib, base, "beta", "web")
+	writeText(t, filepath.Join(base, ".kept"), "blocks the kept directory")
+	outcomes, err := RetireAbandoned(context.Background(), base, projectionDirs(), func(string) bool { return false })
+	if err != nil {
+		t.Fatalf("listing error = %v, want none", err)
+	}
+	if got := retiredNames(outcomes); !slices.Equal(got, []string{"beta"}) {
+		t.Fatalf("retired = %v, want only beta: the failed alpha is not retired", got)
+	}
+	var alphaErr error
+	for _, outcome := range outcomes {
+		if outcome.Session == "alpha" {
+			alphaErr = outcome.Err
+		}
+	}
+	if !errors.Is(alphaErr, ErrPathNotDirectory) {
+		t.Fatalf("alpha err = %v, want ErrPathNotDirectory", alphaErr)
+	}
+	assertGone(t, filepath.Join(base, "beta"))
+	if got := readText(t, copyPath(base, "alpha", testSkillsDir(), "web")); got != "hand edited" {
+		t.Fatalf("failed session's copy = %q, want it untouched", got)
+	}
+}
+
+func TestAbandonedSessionsReportsAFailedListing(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := root.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := abandonedSessions(root); err == nil {
+		t.Fatal("a failed listing returned no error")
 	}
 }

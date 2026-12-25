@@ -55,24 +55,48 @@ func AcquireSharedIn(ctx context.Context, root *os.Root, name string) (func(), e
 	return acquire(ctx, func() (*os.File, error) { return openIn(root, name) }, TryLockShared)
 }
 
+// AcquireAndRemoveIn waits until the exclusive lock of the file name inside root is free and takes it. It returns the
+// function that removes the file and then releases the lock, and it stops with the error of ctx when ctx ends first. A
+// holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so
+// two holders never share a removed file. On Windows an open file cannot be removed: the removal then fails and the
+// file stays.
+func AcquireAndRemoveIn(ctx context.Context, root *os.Root, name string) (func(), error) {
+	if err := localname.Check(name); err != nil {
+		return nil, err
+	}
+	for {
+		release, state, err := attemptRemovableIn(root, name)
+		if err != nil {
+			return nil, err
+		}
+		if state == lockHeld {
+			return release, nil
+		}
+		if state == lockStale {
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(pollInterval):
+		}
+	}
+}
+
 // TryAcquireAndRemoveIn takes the exclusive lock of the file name inside root without waiting. It returns the function that removes the file and then releases the lock, and true, or false when another holder has the lock. A holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so two holders never share a removed file. On Windows an open file cannot be removed: the removal then fails and the file stays.
 func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 	if err := localname.Check(name); err != nil {
 		return nil, false, err
 	}
 	for {
-		file, err := openIn(root, name)
+		release, state, err := attemptRemovableIn(root, name)
 		if err != nil {
 			return nil, false, err
 		}
-		release, state, err := attemptLockIn(file, root, name)
-		if err != nil {
-			return nil, false, err
-		}
-		if state == lockHeld {
+		switch state {
+		case lockHeld:
 			return release, true, nil
-		}
-		if state == lockBusy {
+		case lockBusy:
 			return nil, false, nil
 		}
 	}
@@ -85,6 +109,14 @@ const (
 	lockBusy
 	lockStale
 )
+
+func attemptRemovableIn(root *os.Root, name string) (func(), lockState, error) {
+	file, err := openIn(root, name)
+	if err != nil {
+		return nil, lockBusy, err
+	}
+	return attemptLockIn(file, root, name)
+}
 
 func attemptLockIn(file *os.File, root *os.Root, name string) (func(), lockState, error) {
 	locked, err := TryLock(file)

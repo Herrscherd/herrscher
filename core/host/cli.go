@@ -348,6 +348,7 @@ func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Dep
 	hdl.SetLanguage(options.live.Get())
 	hdl.SetDefaultLanguage(options.DefaultLanguage)
 	hdl.OnLanguageChange(options.live.set)
+	hdl.SetProjectionRetire(skillProjectionRetirer(options.StatePath))
 	return hdl
 }
 

@@ -85,11 +85,8 @@ const (
 
 // Project brings the copies of the session's projection level with the active standings: it writes the missing or outdated copies, removes the clean copies of the skills that are not active, and never erases a copy that was changed by hand: it keeps it and reports it while its skill is active, and sets it aside otherwise. The copies of a skill whose condition is unknown stay as they are.
 func (l *Library) Project(ctx context.Context, projection Projection, standings []Standing) (ProjectionReport, error) {
-	if err := localname.Check(projection.Session); err != nil {
+	if err := CheckProjectionSession(projection.Session); err != nil {
 		return ProjectionReport{}, err
-	}
-	if strings.HasPrefix(projection.Session, ".") {
-		return ProjectionReport{}, fmt.Errorf("%q: %w", projection.Session, ErrHiddenSession)
 	}
 	base, err := openProjectionBase(projection.Base)
 	if err != nil {
@@ -100,7 +97,7 @@ func (l *Library) Project(ctx context.Context, projection Projection, standings 
 }
 
 func (l *Library) projectIn(ctx context.Context, base *os.Root, projection Projection, standings []Standing) (ProjectionReport, error) {
-	unlock, err := filelock.AcquireIn(ctx, base, projectionLockFile+projection.Session)
+	unlock, err := filelock.AcquireAndRemoveIn(ctx, base, projectionLockFile+projection.Session)
 	if err != nil {
 		return ProjectionReport{}, err
 	}
@@ -132,6 +129,17 @@ func (l *Library) projectIn(ctx context.Context, base *os.Root, projection Proje
 	}
 	report, err := l.syncSession(copies, projection.Dirs, standings)
 	return report, errors.Join(err, finishSession(sess), copies.record(copies.next))
+}
+
+// CheckProjectionSession refuses a session name that cannot name a projection: one that is not a plain local name, and one that starts with a dot, which the projection reserves for its own entries.
+func CheckProjectionSession(session string) error {
+	if err := localname.Check(session); err != nil {
+		return err
+	}
+	if strings.HasPrefix(session, ".") {
+		return fmt.Errorf("%q: %w", session, ErrHiddenSession)
+	}
+	return nil
 }
 
 func openProjectionBase(dir string) (*os.Root, error) {
@@ -268,15 +276,19 @@ func dropOne(copies sessionCopies, key string) (copyOutcome, error) {
 }
 
 func (c sessionCopies) setAside(key string) (string, error) {
-	keptDir := path.Join(projectionKeptDir, c.name)
-	if err := ensureDir(c.base, keptDir); err != nil {
+	return moveToKept(c.base, c.name, path.Join(c.name, key), path.Base(key))
+}
+
+func moveToKept(base *os.Root, session, from, label string) (string, error) {
+	keptDir := path.Join(projectionKeptDir, session)
+	if err := ensureDir(base, keptDir); err != nil {
 		return "", err
 	}
-	dest, err := freeKeptName(c.base, keptDir, path.Base(key))
+	dest, err := freeKeptName(base, keptDir, label)
 	if err != nil {
 		return "", err
 	}
-	if err := c.base.Rename(path.Join(c.name, key), dest); err != nil {
+	if err := base.Rename(from, dest); err != nil {
 		return "", err
 	}
 	return dest, nil

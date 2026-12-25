@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
 const (
@@ -26,7 +25,7 @@ func skillProjectionBase(statePath string) string {
 }
 
 func skillProjectionRoot(statePath, session string) (string, error) {
-	if err := localname.Check(session); err != nil {
+	if err := skilllibrary.CheckProjectionSession(session); err != nil {
 		return "", err
 	}
 	return filepath.Join(skillProjectionBase(statePath), session), nil

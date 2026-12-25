@@ -52,6 +52,7 @@ type Handler struct {
 	vendorInstalled    func(vendor string) bool
 	sessionClaim       func(name string) (release func(), ok bool)
 	sessionStart       func(name string) (release func(), ok bool)
+	retireProjection   func(ctx context.Context, session string) ([]string, error)
 	validateConnection func(ctx context.Context, vendor, connID string) error
 	gate               func(vendor string) (grain, why string)
 	trackedConsent     func(ctx context.Context, session, rel string, ask bool) bool

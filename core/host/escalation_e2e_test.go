@@ -360,11 +360,11 @@ func TestASessionNeverUnsetsASecret(t *testing.T) {
 }
 
 func TestASecretValueNeverReachesTheStreamOnItsWayToTheOperator(t *testing.T) {
-	es := newEventSocket()
-	defer es.closeAll()
+	es := testEventSocket()
+	defer es.Close()
 	server, client := net.Pipe()
 	defer obs.CloseRead(client)
-	es.add(server)
+	es.Attach(server, func() {})
 
 	rig := newEscalationRigOn(t, es.Publish)
 	done := rig.dispatchAsync(t, []string{"config", "set", "--key", "mail.password", "--value", "hunter2"})

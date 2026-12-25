@@ -189,11 +189,11 @@ func ForwardToDaemon(ctx context.Context, messages *clitext.Messages, layout Run
 
 // SubscribeDaemonEvents streams the daemon's events; the channel closes when ctx ends or the daemon stops.
 func SubscribeDaemonEvents(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, instanceID string) (<-chan DaemonEvent, error) {
-	return SubscribeSessionEvents(ctx, messages, layout, instanceID, EventCursor{})
+	return SubscribeSessionEvents(ctx, messages, layout, instanceID, protocol.EventCursor{})
 }
 
 // SubscribeSessionEvents is SubscribeDaemonEvents with a replay cursor: the daemon first replays the events of cursor.Session that the cursor missed, ending with a caught_up event, then streams the live events of every session, each stamped with its session.
-func SubscribeSessionEvents(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, instanceID string, cursor EventCursor) (<-chan DaemonEvent, error) {
+func SubscribeSessionEvents(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, instanceID string, cursor protocol.EventCursor) (<-chan DaemonEvent, error) {
 	line, err := json.Marshal(cursor)
 	if err != nil {
 		return nil, err
@@ -259,7 +259,7 @@ func sendCursor(conn net.Conn, cursor []byte) error {
 	if cursor == nil {
 		return nil
 	}
-	if err := conn.SetWriteDeadline(time.Now().Add(publishWriteTimeout)); err != nil {
+	if err := conn.SetWriteDeadline(time.Now().Add(cursorWriteTimeout)); err != nil {
 		return err
 	}
 	if _, err := conn.Write(cursor); err != nil {

@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -22,10 +23,10 @@ func watchEvent(seq uint64, session string, event contracts.Event) host.DaemonEv
 
 type scriptedDaemon struct {
 	streams [][]host.DaemonEvent
-	cursors []host.EventCursor
+	cursors []protocol.EventCursor
 }
 
-func (d *scriptedDaemon) subscribe(_ context.Context, cursor host.EventCursor) (<-chan host.DaemonEvent, error) {
+func (d *scriptedDaemon) subscribe(_ context.Context, cursor protocol.EventCursor) (<-chan host.DaemonEvent, error) {
 	d.cursors = append(d.cursors, cursor)
 	var events []host.DaemonEvent
 	if len(d.streams) > 0 {
@@ -42,7 +43,7 @@ func (d *scriptedDaemon) subscribe(_ context.Context, cursor host.EventCursor) (
 func followedFrom(t *testing.T, asJSON bool, daemon *scriptedDaemon) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
-	follow := sessionFollow{view: newWatchView(&out, clitext.NewMessages(), i18n.English, asJSON), cursor: host.EventCursor{Session: "a"}}
+	follow := sessionFollow{view: newWatchView(&out, clitext.NewMessages(), i18n.English, asJSON), cursor: protocol.EventCursor{Session: "a"}}
 	err := follow.run(context.Background(), daemon.subscribe)
 	return out.String(), err
 }
@@ -155,7 +156,7 @@ func TestFollowSessionKeepsTheLinesACoordinationEventOvertook(t *testing.T) {
 }
 
 func TestFollowSessionBoundsTheCoordinationEventsItRemembers(t *testing.T) {
-	follow := sessionFollow{view: newWatchView(io.Discard, clitext.NewMessages(), i18n.English, true), cursor: host.EventCursor{Session: "a"}}
+	follow := sessionFollow{view: newWatchView(io.Discard, clitext.NewMessages(), i18n.English, true), cursor: protocol.EventCursor{Session: "a"}}
 	for seq := range uint64(overtakenLimit * 2) {
 		event := watchEvent(seq+1, "a", contracts.Event{T: eventwire.EventReply, Coordination: &contracts.CoordinationEvent{Kind: "delegated"}})
 		if _, err := follow.take(&event); err != nil {

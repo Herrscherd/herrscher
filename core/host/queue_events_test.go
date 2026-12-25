@@ -34,11 +34,11 @@ func (t *socketTap) snapshot() []contracts.Event {
 }
 
 func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
-	es := newEventSocket()
-	defer es.closeAll()
+	es := testEventSocket()
+	defer es.Close()
 	server, client := net.Pipe()
 	defer obs.CloseRead(client)
-	es.add(server)
+	es.Attach(server, func() {})
 	lines := readSocketLines(client, 5)
 
 	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)

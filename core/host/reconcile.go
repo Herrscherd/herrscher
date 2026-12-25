@@ -75,7 +75,7 @@ func (h *hub) announceClosed(name, target string) {
 	}
 	closed := contracts.Event{T: eventwire.EventClosed}
 	if target != "" {
-		h.eventJournal().rename(name, target)
+		h.eventJournal().Rename(name, target)
 		closed.Value, closed.Text = eventwire.ClosedRenamed, target
 	}
 	h.eventPublisher(name, closed)

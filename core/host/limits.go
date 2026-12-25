@@ -8,6 +8,7 @@ import (
 const (
 	maxHookInput            = 1 << 20
 	commandDialTimeout      = 500 * time.Millisecond
+	cursorWriteTimeout      = 2 * time.Second
 	ownerOnlyFileMode       = os.FileMode(0o600)
 	daemonEventBuffer       = 256
 	daemonLineBufferInitial = 64 * 1024

@@ -22,6 +22,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
@@ -181,7 +182,7 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	rig := newAddRig(t)
 	follower, daemonSide := net.Pipe()
 	t.Cleanup(func() { obs.LogCleanup(follower.Close()) })
-	rig.eventSockets.add(daemonSide)
+	rig.eventSockets.Attach(daemonSide, func() {})
 	received := make(chan string, 64)
 	go func() {
 		scanner := bufio.NewScanner(follower)
@@ -211,7 +212,7 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	})
 	obs.LogCleanup(daemonSide.Close())
 	for _, line := range followedLines(received) {
-		var event wireEvent
+		var event protocol.EventFrame
 		if err := json.Unmarshal([]byte(line), &event); err != nil || event.Seq == 0 || strings.Contains(event.Text, connectorstest.Link) {
 			t.Fatalf("the events socket sent %q: every event a follower reads carries its seq and never the link", line)
 		}

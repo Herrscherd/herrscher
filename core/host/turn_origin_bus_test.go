@@ -7,15 +7,19 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 	var entries []state.TranscriptEntry
-	es := newJournaledEventSocket(newEventJournalFrom(journalTestBase))
-	defer es.closeAll()
+	journal := eventjournal.New(time.UnixMicro(journalTestBase))
+	es := eventsocket.New(journal, time.Now)
+	defer es.Close()
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.emitTap = eventTap(es.Publish, "s1")
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
@@ -27,8 +31,8 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 	if len(entries) != 1 || entries[0].Role != "user" || entries[0].Origin != "passerelle" {
 		t.Fatalf("user entry = %+v, want role user with origin passerelle", entries)
 	}
-	var human []wireEvent
-	for _, e := range catchUpNow(es.journal, EventCursor{Session: "s1", Since: since(journalTestBase)}) {
+	var human []protocol.EventFrame
+	for _, e := range journal.CatchUp(protocol.EventCursor{Session: "s1", Since: new(uint64(journalTestBase))}, journal.Current()) {
 		if e.T == eventwire.EventHuman {
 			human = append(human, e)
 		}

@@ -29,7 +29,6 @@ var (
 	errNoGatewayPlugin             = localized.NewSentinel(clitext.HostFaultNoGatewayPlugin, "no gateway plugin registered")
 	errGatewayFactoryEmpty         = localized.NewSentinel(clitext.HostFaultGatewayFactoryEmpty, "factory returned no gateway")
 	errNoMemoryPlugin              = localized.NewSentinel(clitext.HostFaultNoMemoryPlugin, "memory: no memory plugin registered")
-	errSourceNotSet                = localized.NewSentinel(clitext.HostFaultSourceNotSet, "no source set; run /set source <path> first")
 	errWorktreeSubcommand          = localized.NewSentinel(clitext.HostFaultWorktreeSubcommand, "worktree: want one of create, pre-existing, remove, materialize")
 	errWorktreeMaterializeRequired = localized.NewSentinel(clitext.HostFaultWorktreeMaterializeRequired, "worktree materialize: --worktree is required")
 	errSeedTimeout                 = localized.NewSentinel(clitext.HostFaultSeedTimeout, "seed timeout")
@@ -120,6 +119,10 @@ type approvalPersonError struct {
 
 func (e *approvalPersonError) Error() string {
 	return "this approval is addressed to " + e.person + "; only an owner, or an operator or device linked to " + e.person + ", may answer it"
+}
+
+func (e *approvalPersonError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.Line(lang, clitext.HostFaultApprovalPerson, clitext.Params{clitext.ParamPerson: e.person})
 }
 
 type accessDeniedError struct {

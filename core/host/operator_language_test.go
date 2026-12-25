@@ -81,7 +81,7 @@ func TestSetLangThroughTheWiredManagerChangesBuilderReplies(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	live := newOperatorLanguage(i18n.English)
 	options := Options{DefaultCmd: "banyan", live: live}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil, nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
 	setLang := mountedSetLeaf(t, hdl, "lang")
 	if _, err := setLang.Run(WithLocalOperator(t.Context()), contracts.Input{Args: map[string]string{"lang": "fr"}}); err != nil {
 		t.Fatalf("set lang fr: %v", err)
@@ -113,7 +113,7 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	live := newOperatorLanguage(i18n.English)
 	options := Options{DefaultCmd: "banyan", live: live}
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil, nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, options, t.TempDir(), st, nil, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountCommands(t, reg, live.Get)
 	setLang := mountedSetLeaf(t, hdl, "lang")

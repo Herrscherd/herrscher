@@ -53,8 +53,6 @@ var (
 	ErrModelRequired = &sentinelError{text: "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login", code: contracts.CodeModelRequired}
 	// ErrNoHostRegistered is returned when a remote host is requested but none is registered.
 	ErrNoHostRegistered = &sentinelError{text: "no host is registered", code: contracts.CodeNoHostRegistered, key: clitext.HostErrNoHostRegistered}
-	// ErrServiceControlUnavailable is returned when the host cannot control its own service.
-	ErrServiceControlUnavailable = &sentinelError{text: "service control unavailable", code: contracts.CodeServiceControlUnavailable}
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
 	ErrSessionLimit = localized.CauseError("session limit reached: close a session before creating another")
 )

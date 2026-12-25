@@ -19,3 +19,9 @@ func TestDaemonDownTextNeutralisesTheSocketPath(t *testing.T) {
 		t.Errorf("daemonDownText() does not show the socket as %q:\n%s", want, text)
 	}
 }
+
+func TestTheCheckoutOriginIsEmptyOutsideACheckout(t *testing.T) {
+	if origin := checkoutOrigin(t.Context(), t.TempDir()); origin != "" {
+		t.Errorf("checkoutOrigin() = %q, want empty outside a checkout", origin)
+	}
+}

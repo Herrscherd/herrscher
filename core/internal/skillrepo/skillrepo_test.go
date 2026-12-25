@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
 
 func skillBody(text string) string {

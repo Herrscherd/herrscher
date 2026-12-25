@@ -15,7 +15,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -272,11 +271,10 @@ func TestLastCompactionsReadsTheSevenDayWindow(t *testing.T) {
 		t.Fatalf("Append: %v", err)
 	}
 	history := lastCompactions(ledger)
-	last, err := history.last, history.readErr
-	if err != nil {
-		t.Fatalf("lastCompactions: %v", err)
+	if history.Partial {
+		t.Fatal("a readable ledger was read as partial")
 	}
-	got, ok := last["oak"]
+	got, ok := history.Last["oak"]
 	if !ok || got.Outcome != contracts.CompactFailed || !got.At.Equal(latest) {
 		t.Fatalf("last oak run = %+v, %t, want the failed run at %v", got, ok, latest)
 	}
@@ -299,13 +297,12 @@ func TestLastCompactionsKeepsTheReadableDaysBesideATruncatedOne(t *testing.T) {
 		t.Fatalf("grow: %v", err)
 	}
 	history := lastCompactions(ledger)
-	last, err := history.last, history.readErr
-	got, ok := last["oak"]
+	got, ok := history.Last["oak"]
 	if !ok || got.Outcome != contracts.CompactDone {
 		t.Fatalf("last oak run = %+v, %t, want the run of the readable day", got, ok)
 	}
-	if !errors.Is(err, usage.ErrLedgerTruncated) {
-		t.Fatalf("error = %v, want ErrLedgerTruncated for the skipped day", err)
+	if !history.Partial {
+		t.Fatal("a skipped day was not told")
 	}
 }
 
@@ -323,26 +320,16 @@ func TestLastCompactionsKeepsTheRunOfADayBesideAHardReadFailure(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 	history := lastCompactions(ledger)
-	last, err := history.last, history.readErr
-	if err == nil || errors.Is(err, usage.ErrLedgerTruncated) {
-		t.Fatalf("error = %v, want a hard read failure, not a skipped day", err)
+	if !history.Partial {
+		t.Fatal("an unreadable day was not told")
 	}
-	got, ok := last["oak"]
+	got, ok := history.Last["oak"]
 	if !ok || got.Outcome != contracts.CompactDone {
 		t.Fatalf("last oak run = %+v, %t, want the run of the day read after the unreadable one", got, ok)
 	}
-	probes := compactionProbes([]string{"oak", "autre"}, history, func(string) *health.CompactionKey { return nil })
-	kept := probes[0].Check.Facts
-	if !kept.CompactionPartial || kept.CompactionUnknown || kept.Compaction == nil {
-		t.Fatalf("facts of oak = %+v, want partial with its run kept, not unknown", kept)
-	}
-	absent := probes[1].Check.Facts
-	if !absent.CompactionPartial || !absent.CompactionUnknown || absent.Compaction != nil {
-		t.Fatalf("facts of autre = %+v, want partial and unknown, no run claimed", absent)
-	}
 }
 
-func TestCompactionProbesReportTheKeyTheLastReplyAndTheLastError(t *testing.T) {
+func TestLastCompactionsKeepsTheLastSuccessBesideTheLastFailure(t *testing.T) {
 	now := time.Now().UTC()
 	ledger := usage.Ledger{Dir: t.TempDir(), Now: time.Now, Log: discardLogger()}
 	if err := ledger.Append(t.Context(), []usage.Record{
@@ -351,43 +338,12 @@ func TestCompactionProbesReportTheKeyTheLastReplyAndTheLastError(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Append: %v", err)
 	}
-	absent := func(string) *health.CompactionKey { return &health.CompactionKey{Env: "PRUNER_API_KEY"} }
-	probes := compactionProbes([]string{"oak"}, lastCompactions(ledger), absent)
-	facts := probes[0].Check.Facts
-	if facts.CompactionKey == nil || facts.CompactionKey.Present || facts.CompactionKey.Env != "PRUNER_API_KEY" {
-		t.Fatalf("key = %+v, want the variable named and absent", facts.CompactionKey)
+	history := lastCompactions(ledger)
+	if succeeded := history.Succeeded["oak"]; succeeded.Outcome != contracts.CompactDone {
+		t.Fatalf("succeeded = %+v, want the done run", succeeded)
 	}
-	if facts.CompactionSucceeded == nil || facts.CompactionSucceeded.Outcome != contracts.CompactDone {
-		t.Fatalf("succeeded = %+v, want the done run", facts.CompactionSucceeded)
-	}
-	if facts.CompactionFailed == nil || facts.CompactionFailed.Key != clitext.HealthNoteUnknown || !facts.CompactionFailed.At.Equal(now.Add(-time.Hour)) {
-		t.Fatalf("failed = %+v, want the failed run read as an unknown failure", facts.CompactionFailed)
-	}
-}
-
-func TestRequiredEnvNamesTheFirstRequiredVariable(t *testing.T) {
-	cases := []struct {
-		name     string
-		settings []contracts.Setting
-		want     string
-		ok       bool
-	}{
-		{name: "no setting"},
-		{name: "only optional settings", settings: []contracts.Setting{{Key: "pays", Env: "PAYS"}}},
-		{
-			name:     "the required variable",
-			settings: []contracts.Setting{{Key: "pays", Env: "PAYS"}, {Key: "cle", Env: "PRUNER_API_KEY", Required: true}},
-			want:     "PRUNER_API_KEY",
-			ok:       true,
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got, ok := requiredEnv(tc.settings)
-			if got != tc.want || ok != tc.ok {
-				t.Fatalf("requiredEnv = %q, %t, want %q, %t", got, ok, tc.want, tc.ok)
-			}
-		})
+	if failed := history.Failed["oak"]; failed.Key != clitext.HealthNoteUnknown || !failed.At.Equal(now.Add(-time.Hour)) {
+		t.Fatalf("failed = %+v, want the failed run read as an unknown failure", failed)
 	}
 }
 
@@ -400,11 +356,10 @@ func TestLastCompactionsIgnoresRunsOutsideTheProbeWindow(t *testing.T) {
 		t.Fatalf("Append: %v", err)
 	}
 	history := lastCompactions(ledger)
-	last, err := history.last, history.readErr
-	if err != nil {
-		t.Fatalf("lastCompactions: %v", err)
+	if history.Partial {
+		t.Fatal("a readable ledger was read as partial")
 	}
-	if got, ok := last["oak"]; ok {
+	if got, ok := history.Last["oak"]; ok {
 		t.Fatalf("last oak run = %+v, want none: the run is older than the probe window", got)
 	}
 }

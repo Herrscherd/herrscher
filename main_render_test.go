@@ -10,7 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func TestReportErrorPrintsTheFrenchErrorLine(t *testing.T) {
@@ -37,9 +37,9 @@ func TestReportErrorPrintsTheFrenchErrorLine(t *testing.T) {
 
 func TestDefaultConfigRendersTheRealGatewaySettingsInFrench(t *testing.T) {
 	t.Setenv("HERRSCHER_LANG", "fr")
-	cfg, err := service.DefaultConfig(clitext.NewMessages())
+	cfg, err := host.ServiceConfig(clitext.NewMessages())
 	if err != nil {
-		t.Fatalf("DefaultConfig() with the real plugins: %v", err)
+		t.Fatalf("ServiceConfig() with the real plugins: %v", err)
 	}
 	want := map[string]string{
 		"TERMINAL_LEARN": "la session qu'un lancement ouvre apprend : false rétablit une session qui n'enregistre rien",

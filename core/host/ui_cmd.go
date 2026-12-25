@@ -20,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -48,12 +49,12 @@ var (
 	errUICatalog              = localized.NewSentinel(clitext.HostFaultUICatalog, "the plugin catalog is unreadable or larger than 256 KiB")
 )
 
-func uiFamilyNode(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) (contracts.FamilyNode, func() []uiRejection, error) {
+func uiFamilyNode(reg *cli.Registry, plugins func() []contracts.Plugin, hostedConnectors func() []string, store *state.State, stateDir string, operator func() i18n.Language, log *slog.Logger) (contracts.FamilyNode, func() []healthcheck.RejectedInterface, error) {
 	profiles := newUIProfiles(filepath.Join(stateDir, uiProfilesDir), store)
 	verbs := sync.OnceValue(func() []contracts.UIVerb {
 		return uiVerbs(reg.Index().Leaves(), hostedConnectors(), plugins())
 	})
-	checked := sync.OnceValues(func() ([]uiServed, []uiRejection) {
+	checked := sync.OnceValues(func() ([]uiServed, []healthcheck.RejectedInterface) {
 		return uiServedBy(verbs(), plugins(), log)
 	})
 	served := func() []uiServed {
@@ -91,7 +92,7 @@ func uiFamilyNode(reg *cli.Registry, plugins func() []contracts.Plugin, hostedCo
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, nil, errors.Join(failures...)
 	}
-	rejected := func() []uiRejection {
+	rejected := func() []healthcheck.RejectedInterface {
 		_, left := checked()
 		return left
 	}
@@ -132,14 +133,9 @@ type uiServed struct {
 	bundle contracts.UIBundle
 }
 
-type uiRejection struct {
-	kind string
-	code contracts.Code
-}
-
-func uiServedBy(verbs []contracts.UIVerb, plugins []contracts.Plugin, log *slog.Logger) ([]uiServed, []uiRejection) {
+func uiServedBy(verbs []contracts.UIVerb, plugins []contracts.Plugin, log *slog.Logger) ([]uiServed, []healthcheck.RejectedInterface) {
 	served := []uiServed{}
-	var rejected []uiRejection
+	var rejected []healthcheck.RejectedInterface
 	for index := range plugins {
 		plugin := &plugins[index]
 		if plugin.UI == nil {
@@ -155,7 +151,7 @@ func uiServedBy(verbs []contracts.UIVerb, plugins []contracts.Plugin, log *slog.
 		}
 		if err != nil {
 			log.Warn("plugin interface left out", "plugin", plugin.Manifest.Kind, "err", err)
-			rejected = append(rejected, uiRejection{kind: plugin.Manifest.Kind, code: uiRejectionCode(err)})
+			rejected = append(rejected, healthcheck.RejectedInterface{Kind: plugin.Manifest.Kind, Code: uiRejectionCode(err)})
 			continue
 		}
 		served = append(served, uiServed{plugin: plugin, bundle: bundle})

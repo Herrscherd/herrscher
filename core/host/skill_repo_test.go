@@ -10,8 +10,15 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
+
+func skillImportHome(t *testing.T) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
+}
 
 func skillRepoUpstream(t *testing.T) string {
 	t.Helper()

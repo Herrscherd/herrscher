@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/core/service/servicecmd"
 )
 
 var (
@@ -32,7 +33,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 		return unknownSubcommand(messages, lang, sub)
 	}
 
-	cfg, err := service.DefaultConfig(messages)
+	cfg, err := host.ServiceConfig(messages)
 	if err != nil {
 		return err
 	}
@@ -44,7 +45,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 		return nil
 	}
 
-	input, err := host.ParseService(messages, sub, args[1:])
+	input, err := servicecmd.ParseLocal(messages, sub, args[1:])
 	if err != nil {
 		return err
 	}
@@ -58,7 +59,7 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 
 	switch sub {
 	case cmdInstall:
-		cfg.DefaultCmd = input.Get(host.ServiceParamCmd)
+		cfg.DefaultCmd = input.Get(servicecmd.ParamCmd)
 		return service.Install(ctx, messages, cfg)
 	case cmdUninstall:
 		if err := service.Uninstall(ctx, messages, cfg); err != nil {
@@ -74,10 +75,10 @@ func runService(ctx context.Context, messages *clitext.Messages, args []string) 
 }
 
 func serviceConfigWithFlags(cfg service.Config, input contracts.Input) service.Config {
-	if healthAddr := input.Get(host.ServiceParamHealthAddr); healthAddr != "" {
+	if healthAddr := input.Get(servicecmd.ParamHealthAddr); healthAddr != "" {
 		cfg.HealthAddr = healthAddr
 	}
-	if envFile := input.Get(host.ServiceParamEnvFile); envFile != "" {
+	if envFile := input.Get(servicecmd.ParamEnvFile); envFile != "" {
 		cfg.EnvFile = envFile
 	}
 	return cfg
@@ -112,7 +113,7 @@ func runServiceUpdate(ctx context.Context, messages *clitext.Messages, cfg servi
 	if len(input.Rest) > 0 {
 		return messages.Failure(lang, errUnexpectedArgument, clitext.ServiceUpdateUnexpectedArg, clitext.Params{clitext.ParamArg: strconv.Quote(input.Rest[0])})
 	}
-	source := input.Get(host.ServiceParamSource)
+	source := input.Get(servicecmd.ParamSource)
 	if source == "" {
 		cwd, err := os.Getwd()
 		if err != nil {
@@ -124,7 +125,7 @@ func runServiceUpdate(ctx context.Context, messages *clitext.Messages, cfg servi
 		fmt.Fprintln(os.Stderr, render(messages, lang, clitext.ServiceUpdateRebuilding, clitext.Params{clitext.ParamInstalled: installed, clitext.ParamRan: cfg.BinPath}))
 		cfg.BinPath = installed
 	}
-	if err := service.Update(ctx, messages, cfg, source, !input.Bool(host.ServiceParamNoPull)); err != nil {
+	if err := service.Update(ctx, messages, cfg, source, !input.Bool(servicecmd.ParamNoPull)); err != nil {
 		return err
 	}
 	v := service.SourceVersion(ctx, source)

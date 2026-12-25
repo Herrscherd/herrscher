@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/instance"
 )
 
 var errNoNode = errors.New("no node at this key")
@@ -57,7 +58,7 @@ func useVerbMemory(t *testing.T) {
 
 func mkReg(t *testing.T) *cli.Registry {
 	t.Helper()
-	reg, err := host.NewRegistry(context.Background(), clitext.NewMessages(), nil, host.Options{Runtime: testRuntime(t), Instance: host.IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
+	reg, err := host.NewRegistry(context.Background(), clitext.NewMessages(), nil, host.Options{Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, StatePath: t.TempDir() + "/s.json"})
 	if err != nil {
 		t.Fatal(err)
 	}

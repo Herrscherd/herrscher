@@ -3,7 +3,7 @@ package skillrepo
 import (
 	"errors"
 
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
 
 // Fault is the stable code of the reason a followed repository could not be checked. It is what the library keeps, so it never changes with the wording of a message.

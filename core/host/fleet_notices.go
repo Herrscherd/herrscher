@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/skills"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -140,7 +141,7 @@ func (w *skillWatch) observe(hits []contracts.Node) {
 			continue
 		}
 		w.seen[hit.Key] = struct{}{}
-		if skillStateOf(hit) != contracts.StateActive || hit.Meta[contracts.MetaApproved] != "" {
+		if skills.StateOf(hit) != contracts.StateActive || hit.Meta[contracts.MetaApproved] != "" {
 			continue
 		}
 		w.notices.fleet(contracts.Notice{Code: contracts.CodeSkillPending, Args: []contracts.Arg{contracts.Text("Key", hit.Key)}})

@@ -88,7 +88,6 @@ func table() []shelf {
 			"core/internal/checkout",
 			"core/internal/deadline",
 			"core/internal/gitref",
-			"core/internal/instanceid",
 			"core/internal/metrics",
 			"core/internal/oauthflow",
 			"core/internal/obs",
@@ -118,12 +117,13 @@ func table() []shelf {
 		}},
 		{placement{layer: domain, context: "access"}, []string{"core/internal/access", "core/internal/approval", "core/internal/approval/approvaldesk"}},
 		{placement{layer: commands, context: "access"}, []string{"core/internal/access/accesscmd", "core/internal/approval/approvecmd"}},
-		{placement{layer: domain, context: "agent"}, []string{"core/internal/agent", "core/skills"}},
-		{placement{layer: commands, context: "agent"}, []string{"core/internal/agent/agentcmd"}},
+		{placement{layer: domain, context: "agent"}, []string{"core/internal/agent", "core/internal/skilllibrary", "core/internal/skillrepo", "core/skills"}},
+		{placement{layer: commands, context: "agent"}, []string{"core/internal/agent/agentcmd", "core/internal/skilllibrary/skillcmd"}},
 		{placement{layer: commands, context: "device"}, []string{"core/internal/devices/devicescmd", "core/internal/fleet/fleetcmd"}},
 		{placement{layer: domain, context: "connection"}, []string{"core/accounts", "core/connectors", "core/internal/connection", "core/internal/connlog", "core/keyproxy"}},
 		{placement{layer: commands, context: "connection"}, []string{"core/connectors/connectorcmd", "core/internal/connection/connectioncmd"}},
-		{placement{layer: domain, context: "daemon"}, []string{"core/health", "core/internal/health", "core/otelexport", "core/service"}},
+		{placement{layer: domain, context: "daemon"}, []string{"core/health", "core/instance", "core/internal/health", "core/internal/healthcheck", "core/otelexport", "core/service"}},
+		{placement{layer: commands, context: "daemon"}, []string{"core/health/healthcmd", "core/service/servicecmd"}},
 		{placement{layer: domain, context: "device"}, []string{"core/discovery", "core/internal/devicelink", "core/internal/devices", "core/internal/fleet", "core/internal/tailscale"}},
 		{placement{layer: domain, context: "forge"}, []string{
 			"core/internal/ciloop",
@@ -172,8 +172,6 @@ func table() []shelf {
 		{placement{layer: storage}, []string{
 			"core/internal/memory/recallfile",
 			"core/internal/state",
-			"core/internal/skillrepo",
-			"core/internal/state/skilllibrary",
 		}},
 		{placement{layer: assembly}, []string{
 			"core/host",

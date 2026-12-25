@@ -32,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/manage"
 )
@@ -250,9 +251,9 @@ func verbHandlers() map[string]verbHandler {
 		"service": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 			return runService(ctx, messages, args)
 		},
-		healthVerb: runHealth,
-		usageVerb:  runUsage,
-		"vault":    runVault,
+		healthcmd.Name: runHealth,
+		usageVerb:      runUsage,
+		"vault":        runVault,
 		"whoami": func(ctx context.Context, _ host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 			return runWhoami(ctx, messages, args)
 		},

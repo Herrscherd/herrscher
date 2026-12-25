@@ -15,7 +15,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
-	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -220,47 +219,6 @@ func refusedConnectorKey(err error) clitext.Key {
 // ReservedFamilies names the words no connector can take: the native families, and the words the client reads outside the tree.
 func ReservedFamilies() []string {
 	return append(clitext.CommandFamilies(), "bridge", "help", "install", "plugin-host", "serve", "update", "version")
-}
-
-func (c *connectorHost) probes() []health.Probe {
-	if c == nil {
-		return nil
-	}
-	probes := make([]health.Probe, 0, len(c.families))
-	for _, family := range slices.Sorted(maps.Keys(c.families)) {
-		probes = append(probes, connectorProbe(c.families[family].service))
-	}
-	return probes
-}
-
-func connectorProbe(service connectors.Service) health.Probe {
-	name := service.Catalog().Family() + health.ConnectorSuffix
-	return health.Probe{
-		Check: health.Check{Group: health.GroupCore, Name: name, Facts: health.Facts{Connector: &health.Connector{Name: name}}},
-		Run: func(ctx context.Context, _ bool) (contracts.ProbeReport, health.Facts) {
-			connected, err := service.Catalog().Load()
-			if err != nil {
-				detail := contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", err.Error())}}
-				return contracts.ProbeReport{State: contracts.HealthDegraded, Detail: detail}, health.Facts{Connector: &health.Connector{Name: name}}
-			}
-			facts := &health.Connector{Name: name, Count: len(connected)}
-			tool, drives, err := service.Tool(ctx)
-			if !drives {
-				return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{Connector: facts}
-			}
-			facts.Command = tool.Command
-			if err != nil || tool.Version == "" {
-				facts.Remedy = tool.Remedy
-				level := contracts.HealthOK
-				if len(connected) > 0 {
-					level = contracts.HealthDegraded
-				}
-				return contracts.ProbeReport{State: level}, health.Facts{Connector: facts}
-			}
-			facts.Version = tool.Version
-			return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{Connector: facts}
-		},
-	}
 }
 
 func (c *connectorHost) familyNames() []string {

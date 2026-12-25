@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
@@ -117,6 +117,11 @@ func (s *Service) CheckAll(ctx context.Context, opts Options) ([]Outcome, error)
 		return nil
 	})
 	return outcomes, err
+}
+
+// Follows returns the repositories followed into the library.
+func (s *Service) Follows() ([]skilllibrary.Follow, error) {
+	return s.lib.Follows()
 }
 
 // Unfollow forgets the followed repository id under the same lock as the checks, so it never races with one. Its skills, versions and proposals stay in the library.

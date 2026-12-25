@@ -6,8 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
-	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -56,7 +54,7 @@ func projectSkills(log *slog.Logger, root string, nodes []contracts.Node) {
 	}
 	kept := make(map[string]bool, len(nodes))
 	for _, node := range nodes {
-		body, ok := RenderSkill(skillName(node), node)
+		body, ok := skills.RenderLearned(skills.LearnedName(node.Key), node)
 		if !ok {
 			continue
 		}
@@ -102,46 +100,6 @@ func pruneProjection(log *slog.Logger, root string, keep func(name string) bool)
 		}
 	}
 }
-
-// IsProjectedSkill reports whether a learned skill is written to a session's projection: an active skill with a body and a name a folder can carry.
-func IsProjectedSkill(node contracts.Node) bool {
-	return isProjectableBody(node) && UsableSkillName(skillName(node))
-}
-
-// UsableSkillName reports whether name can be the folder and the name of a skill on disk.
-func UsableSkillName(name string) bool {
-	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`) && !strings.ContainsFunc(name, unsafeInName)
-}
-
-func isProjectableBody(node contracts.Node) bool {
-	return node.Kind == contracts.KindSkill && isLiveSkillState(node.Meta[contracts.MetaState]) && strings.TrimSpace(node.Body) != ""
-}
-
-func isLiveSkillState(state string) bool {
-	return state == "" || state == contracts.StateActive
-}
-
-func skillName(node contracts.Node) string {
-	return node.Key[strings.LastIndex(node.Key, "/")+1:]
-}
-
-// RenderSkill returns the SKILL.md of a learned skill published under name, the one rendering shared by the projection and the promotion to the library.
-func RenderSkill(name string, node contracts.Node) (string, bool) {
-	if !isProjectableBody(node) || !UsableSkillName(name) {
-		return "", false
-	}
-	var out strings.Builder
-	out.WriteString("---\nname: ")
-	out.WriteString(name)
-	out.WriteString("\ndescription: ")
-	out.WriteString(skills.NormalizeDescription(node.Title))
-	out.WriteString("\n---\n")
-	out.WriteString(strings.TrimSpace(node.Body))
-	_ = out.WriteByte('\n')
-	return out.String(), true
-}
-
-func unsafeInName(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }
 
 func reportSkillUse(ctx context.Context, orch contracts.Orchestrator, names []string) {
 	if len(names) == 0 {

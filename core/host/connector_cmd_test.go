@@ -722,28 +722,6 @@ func TestNoVerbPrintsTheSecretOfAKeyedInstance(t *testing.T) {
 	}
 }
 
-func TestTheConnectorCheckDegradesOnlyWhenAnInstanceNeedsItsCommand(t *testing.T) {
-	partDir := t.TempDir()
-	fake := connectorstest.New(t, "alpha")
-	fake.BreakTool()
-	service := connectorService(partDir, nil, fake.Connector())
-	report, facts := connectorProbe(service).Run(t.Context(), false)
-	if report.State != contracts.HealthOK || facts.Connector == nil || facts.Connector.Count != 0 || facts.Connector.Version != "" || facts.Connector.Name != "alphas" {
-		t.Fatalf("no instance and no command: %+v, %+v, want ok", report, facts.Connector)
-	}
-	if err := service.Catalog().Add(t.Context(), connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, nil, ""); err != nil {
-		t.Fatal(err)
-	}
-	report, facts = connectorProbe(service).Run(t.Context(), false)
-	if report.State != contracts.HealthDegraded || facts.Connector.Count != 1 || facts.Connector.Remedy != "fake.remedy" {
-		t.Fatalf("an instance and no command: %+v, %+v, want degraded with the remedy", report, facts.Connector)
-	}
-	report, facts = connectorProbe(connectorService(partDir, nil, connectorstest.New(t, "alpha").Connector())).Run(t.Context(), false)
-	if report.State != contracts.HealthOK || facts.Connector.Version != connectorstest.Version {
-		t.Fatalf("an instance and its command: %+v, %+v, want ok with the version", report, facts.Connector)
-	}
-}
-
 func TestAListingCutShortSaysSoAndItsJSONStaysTheEntries(t *testing.T) {
 	rig := newConnRig(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked, Default: connectors.AccessRead})
 	for _, name := range []string{"a.md", "b.md", "c.md", "d.md"} {

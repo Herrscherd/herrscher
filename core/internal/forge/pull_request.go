@@ -22,6 +22,7 @@ type PullRequestRecord struct {
 	State        contracts.PullRequestState
 	Draft        bool
 	URL          string
+	Title        string
 	Revision     contracts.Revision
 	HeadSHA      string
 	Merge        contracts.MergeState
@@ -38,6 +39,7 @@ func NewPullRequestRecord(number int, pull contracts.PullRequest) PullRequestRec
 		State:        pull.State,
 		Draft:        pull.Draft,
 		URL:          pull.URL,
+		Title:        pull.Title,
 		Revision:     pull.Revision,
 		HeadSHA:      pull.HeadSHA.String(),
 		Merge:        pull.Merge,

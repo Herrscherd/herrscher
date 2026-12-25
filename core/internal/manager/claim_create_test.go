@@ -177,3 +177,19 @@ func TestAPlacementThatFailsAfterClaimingGivesTheClaimBack(t *testing.T) {
 	}
 	claim.Release()
 }
+
+func TestAnOpenProjectGivesItsFolderClaimBackOnceAttached(t *testing.T) {
+	h, wt, project := projectRepoHandler(t)
+	addProjectFixture(t, h.st, "app", "app")
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo")); err != nil {
+		t.Fatalf("create demo: %v", err)
+	}
+	if _, err := h.sessionOpenProjectRun(localCtx(), args("name", "demo", "project", "app")); err != nil {
+		t.Fatalf("open demo in app: %v", err)
+	}
+	claim, err := wt.Claim(wt.Path(project, "demo"))
+	if err != nil {
+		t.Fatalf("the folder of an opened project stayed claimed: %v", err)
+	}
+	claim.Release()
+}

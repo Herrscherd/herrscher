@@ -2,25 +2,22 @@ package host
 
 import (
 	"errors"
-	"io"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
 func closingDriver(t *testing.T) (*sessionDriver, *socketTap) {
 	t.Helper()
-	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
-	driver.emitTap = tap.record
-	driver.queue = turnqueue.New[queued](1, time.Now, driver.announceQueue)
+	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record, queueCapacity: 1})
 	return driver, tap
 }
 

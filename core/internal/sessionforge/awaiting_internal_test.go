@@ -79,14 +79,14 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 }
 
 func TestMineFollowsTheConnectedLogin(t *testing.T) {
-	opened := forge.PullRequestRecord{Revision: "r1", Author: "Shan-Bot"}
+	opened := forge.PullRequestRecord{Revision: "r1", Author: "Alice-Bot"}
 	cases := []struct {
 		name     string
 		record   forge.PullRequestRecord
 		viewer   string
 		wantMine *bool
 	}{
-		{"the connected login is compared without regard to case", opened, "shan-bot", boolPtr(true)},
+		{"the connected login is compared without regard to case", opened, "alice-bot", boolPtr(true)},
 		{"another login is not mine", opened, "ana", boolPtr(false)},
 		{"an unknown login leaves mine absent", opened, "", nil},
 		{"an unknown author leaves mine absent", forge.PullRequestRecord{Revision: "r1"}, "ana", nil},

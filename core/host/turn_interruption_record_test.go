@@ -2,25 +2,28 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 func interruptionDriver(t *testing.T, partDir string) *sessionDriver {
 	t.Helper()
-	d := newSessionDriver(clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
-	d.gate = noBudgetGate{}
-	d.mark.Open("turn-1")
-	d.sink.Transcript = func(e state.TranscriptEntry) error {
-		return state.AppendTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), e)
-	}
+	d := testDriver(driverNeeds{
+		name: "main",
+		link: bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
+		gate: noBudgetGate{},
+		sink: sessionSink{Transcript: func(e state.TranscriptEntry) error {
+			return state.AppendTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), e)
+		}},
+	})
+	d.signature.Open("turn-1")
 	return d
 }
 

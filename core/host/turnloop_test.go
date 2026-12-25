@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -111,7 +112,11 @@ func TestDriverFanOutToAllBoundGateways(t *testing.T) {
 
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}, {Gateway: b, Reader: b}}, toBridge, fromBridge, io.Discard)
+		d := testDriver(driverNeeds{
+			name:      "s1",
+			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}, contracts.GatewaySet{Gateway: b, Reader: b}),
+			link:      bridgelink.New(toBridge, fromBridge),
+		})
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -146,8 +151,12 @@ func TestDriverPollsSessionChannel(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		shareChannel(d, "sess-chan")
+		d := testDriver(driverNeeds{
+			name:      "s1",
+			channel:   "sess-chan",
+			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+			link:      bridgelink.New(toBridge, fromBridge),
+		})
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -184,8 +193,12 @@ func TestDriverDoesNotReplayHistoryWhenCursorInitFails(t *testing.T) {
 		a.feed("marrant tu fonctionne encore?")
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		shareChannel(d, "sess-chan")
+		d := testDriver(driverNeeds{
+			name:      "s1",
+			channel:   "sess-chan",
+			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+			link:      bridgelink.New(toBridge, fromBridge),
+		})
 
 		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 		defer cancel()
@@ -205,7 +218,7 @@ func TestDriverNonEventSinkPostsOnlyFinalReply(t *testing.T) {
 		a.feed("hello")
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		startDriver(ctx, t, d)
@@ -255,7 +268,7 @@ func TestDriverResolvesAttachmentsOntoInput(t *testing.T) {
 	})
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDriver(ctx, t, d)
@@ -277,7 +290,11 @@ func TestDriverEmitsAbandonedOnHangup(t *testing.T) {
 
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}, {Gateway: rec, Reader: rec}}, toBridge, fromBridge, io.Discard)
+		d := testDriver(driverNeeds{
+			name:      "s1",
+			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}, contracts.GatewaySet{Gateway: rec, Reader: rec}),
+			link:      bridgelink.New(toBridge, fromBridge),
+		})
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -308,7 +325,7 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		startDriver(ctx, t, d)
@@ -345,7 +362,11 @@ func TestPickRegistryRoutesToLiveSession(t *testing.T) {
 	defer obs.CloseRead(acc)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go RunSession(ctx, sessionTab, "pickreg", "", []contracts.GatewaySet{{Gateway: a, Reader: a}}, acc, "", nil, sessionSink{}, nil, io.Discard)
+	go runSession(ctx, sessionTab, acc, nil, driverNeeds{
+		name:      "pickreg",
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		warnings:  io.Discard,
+	})
 
 	c := dialCtl(t, sock)
 	defer obs.CloseRead(c)
@@ -360,7 +381,7 @@ func TestPickRegistryRoutesToLiveSession(t *testing.T) {
 
 func TestSeedEnqueuesInput(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	d := newSessionDriver(clitext.NewMessages(), "beta", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
+	d := testDriver(driverNeeds{name: "beta", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1))})
 	sessionTab.register("beta", d)
 	defer sessionTab.unregister("beta", d)
 
@@ -383,7 +404,7 @@ func TestSeedAndWaitReturnsReply(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		toBridge := make(chan contracts.Event, 8)
 		from := make(chan contracts.Event, 8)
-		d := newSessionDriver(clitext.NewMessages(), "solo", nil, toBridge, from, io.Discard)
+		d := testDriver(driverNeeds{name: "solo", link: bridgelink.New(toBridge, from)})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go d.pump(ctx)
@@ -403,7 +424,7 @@ func TestSeedAndWaitReturnsReply(t *testing.T) {
 func TestSeedAndWaitAbandonOnCancel(t *testing.T) {
 	toBridge := make(chan contracts.Event, 8)
 	from := make(chan contracts.Event, 8)
-	d := newSessionDriver(clitext.NewMessages(), "solo", nil, toBridge, from, io.Discard)
+	d := testDriver(driverNeeds{name: "solo", link: bridgelink.New(toBridge, from)})
 	ctx, cancel := context.WithCancel(context.Background())
 	go d.pump(ctx)
 	go func() {
@@ -423,8 +444,12 @@ func TestDriverJournalsParticipants(t *testing.T) {
 		journal := filepath.Join(t.TempDir(), "demo.log")
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		d.participants = journal
+		d := testDriver(driverNeeds{
+			name:         "s1",
+			following:    followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+			link:         bridgelink.New(toBridge, fromBridge),
+			participants: journal,
+		})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		startDriver(ctx, t, d)
@@ -443,7 +468,7 @@ func TestDriverFIFOSerializesTurns(t *testing.T) {
 		a.feed("second")
 		toBridge := make(chan contracts.Event, 8)
 		fromBridge := make(chan contracts.Event, 8)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
+		d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		startDriver(ctx, t, d)
@@ -473,7 +498,11 @@ func TestDriverResetMidTurnDoesNotEndTurn(t *testing.T) {
 
 		toBridge := make(chan contracts.Event, 8)
 		fromBridge := make(chan contracts.Event, 8)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}, {Gateway: rec, Reader: rec}}, toBridge, fromBridge, io.Discard)
+		d := testDriver(driverNeeds{
+			name:      "s1",
+			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}, contracts.GatewaySet{Gateway: rec, Reader: rec}),
+			link:      bridgelink.New(toBridge, fromBridge),
+		})
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -529,7 +558,11 @@ func TestRunSessionReconnectsAndResumes(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go RunSession(ctx, sessionTab, "s1", "", []contracts.GatewaySet{{Gateway: a, Reader: a}}, acc, "", nil, sessionSink{}, nil, io.Discard)
+	go runSession(ctx, sessionTab, acc, nil, driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		warnings:  io.Discard,
+	})
 
 	c1 := dialCtl(t, sock)
 	gotInput(t, c1, "q1")
@@ -554,7 +587,11 @@ func TestRunSessionReconnectsAfterCompletedTurn(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go RunSession(ctx, sessionTab, "s1", "", []contracts.GatewaySet{{Gateway: a, Reader: a}}, acc, "", nil, sessionSink{}, nil, io.Discard)
+	go runSession(ctx, sessionTab, acc, nil, driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		warnings:  io.Discard,
+	})
 
 	c1 := dialCtl(t, sock)
 	gotInput(t, c1, "q1")
@@ -615,10 +652,9 @@ func (stopScanError) Error() string { return "stop" }
 
 func TestFanOutPrefersRoutedEventSink(t *testing.T) {
 	rec := &routedRec{}
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: rec}}, nil, nil, io.Discard)
-	shareChannel(d, "chan-1")
+	d := testDriver(driverNeeds{name: "s1", channel: "chan-1", following: followedBy(contracts.GatewaySet{Gateway: rec})})
 
-	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "hi"})
+	d.voice.Show(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "hi"})
 
 	if len(rec.convs) != 1 {
 		t.Fatalf("EmitTo not called once: %+v", rec.convs)
@@ -738,7 +774,7 @@ func (e *erroringCoord) Route(context.Context, contracts.RouteRequest) (string, 
 
 func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	d := testDriver(driverNeeds{name: "s1"})
 	sessionTab.register("s1", d)
 	defer sessionTab.unregister("s1", d)
 
@@ -764,8 +800,7 @@ func TestSubmitOnUnknownSessionReportsFalse(t *testing.T) {
 func TestSubmitJournalsTheAuthor(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	dir := t.TempDir()
-	d := newSessionDriver(clitext.NewMessages(), "s2", nil, nil, nil, io.Discard)
-	d.participants = filepath.Join(dir, "participants")
+	d := testDriver(driverNeeds{name: "s2", participants: filepath.Join(dir, "participants")})
 	sessionTab.register("s2", d)
 	defer sessionTab.unregister("s2", d)
 

@@ -195,7 +195,7 @@ func TestRewindRefusedWhileTurnInFlight(t *testing.T) {
 		t.Fatal(err)
 	}
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, io.Discard)
+	driver := testDriver(driverNeeds{name: "alpha"})
 	if !driver.claimTurn() {
 		t.Fatal("the fixture must put a turn in flight")
 	}

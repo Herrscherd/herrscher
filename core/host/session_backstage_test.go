@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"path/filepath"
 	"testing"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -29,13 +29,17 @@ func (g *backstageGateway) Emit(e contracts.Event) {
 func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 	gateway := &backstageGateway{}
 	fromBridge := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
-	mustStartLink(t.Context(), t, d)
 	var entries []state.TranscriptEntry
-	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
 	var tapped []contracts.Event
-	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
-	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
+	d := testDriver(driverNeeds{
+		name:      "w1",
+		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		link:      bridgelink.New(make(chan contracts.Event, 8), fromBridge),
+		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
+		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
+		sink:      sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
+	})
+	mustStartLink(t.Context(), t, d)
 
 	sender := handoffSender{delegated: true, exchange: exchange{from: "lead", genre: state.GenreConsigne}}
 	if _, _, ok := d.prepareTurn(context.Background(), queued{ev: handoffEvent("cherche le bug", sender), exchange: sender.exchange}); !ok {
@@ -58,10 +62,14 @@ func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 func TestOperatorMessageStillReachesGateways(t *testing.T) {
 	gateway := &backstageGateway{}
 	fromBridge := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
+	d := testDriver(driverNeeds{
+		name:      "w1",
+		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		link:      bridgelink.New(make(chan contracts.Event, 8), fromBridge),
+		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
+		sink:      sessionSink{Transcript: func(state.TranscriptEntry) error { return nil }},
+	})
 	mustStartLink(t.Context(), t, d)
-	d.sink.Transcript = func(state.TranscriptEntry) error { return nil }
-	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 
 	if _, _, ok := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "bonjour"}}); !ok {
 		t.Fatal("prepareTurn refused the message")

@@ -24,10 +24,9 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 		record:      func(string, state.TranscriptEntry) error { recorded = append(recorded, "transcript"); return nil },
 		recordUsage: func(context.Context, state.Session, []usage.Record) { recorded = append(recorded, "usage") },
 	}
-	driver := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites()})
-	gate := attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
+	driver, gate := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
 
-	driver.emitTap(contracts.Event{T: eventwire.EventReply})
+	driver.publish(contracts.Event{T: eventwire.EventReply})
 	obs.LogCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {
@@ -35,7 +34,7 @@ func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 	}
 
 	gate.shut()
-	driver.emitTap(contracts.Event{T: eventwire.EventReply})
+	driver.publish(contracts.Event{T: eventwire.EventReply})
 	obs.LogCleanup(driver.sink.Transcript(state.TranscriptEntry{}))
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 1}})
 	if want := []string{"publish", "transcript", "usage"}; !slices.Equal(recorded, want) {

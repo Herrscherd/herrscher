@@ -2,16 +2,15 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -40,10 +39,13 @@ func TestAMessageRefusedBecauseTheMemberLeftIsAbandoned(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Name: choiceSession, Person: choiceAlice, Vendor: backendfixture.Kind, Connection: choiceOrgConn}, nil); err != nil {
 		t.Fatal(err)
 	}
-	d := newSessionDriver(clitext.NewMessages(), choiceSession, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
-	d.keepsAccess = sessionKeepsAccess(st, choiceSession)
 	tap := &socketTap{}
-	d.emitTap = tap.record
+	d := testDriver(driverNeeds{
+		name:        choiceSession,
+		link:        bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)),
+		publish:     tap.record,
+		keepsAccess: sessionKeepsAccess(st, choiceSession),
+	})
 	if err := st.LeaveOrg(departureOrgName, choiceAlice, false); err != nil {
 		t.Fatal(err)
 	}
@@ -56,10 +58,13 @@ func TestAMessageRefusedBecauseTheMemberLeftIsAbandoned(t *testing.T) {
 }
 
 func TestAMessageRefusedByTheBudgetIsAbandoned(t *testing.T) {
-	d := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
-	d.gate = reasonGate{reason: pause.Cost}
 	tap := &socketTap{}
-	d.emitTap = tap.record
+	d := testDriver(driverNeeds{
+		name:    "api",
+		link:    bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)),
+		publish: tap.record,
+		gate:    reasonGate{reason: pause.Cost},
+	})
 	if _, _, started := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "budget"}}); started {
 		t.Fatal("a turn started over the budget")
 	}

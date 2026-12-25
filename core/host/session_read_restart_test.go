@@ -64,14 +64,12 @@ func TestARelayedMentionBehindAQueuedMessageIsRelayedOnceAcrossARestart(t *testi
 	batch := []contracts.Message{humanMessage("m6"), relayedMention("m7", "@reviewer relis le diff")}
 
 	first := newRelayFixtureOver(t, st)
-	first.lead.cursorStore = st
 	relayBatch(t, first.lead, batch)
 	if got := queuedTexts(first.worker); len(got) != 1 {
 		t.Fatalf("first run relayed %v to the worker, want one", got)
 	}
 
 	restarted := newRelayFixtureOver(t, st)
-	restarted.lead.cursorStore = st
 	relayBatch(t, restarted.lead, batch)
 	if got := queuedTexts(restarted.worker); len(got) != 0 {
 		t.Fatalf("after the restart the worker received %v again, want nothing", got)
@@ -87,7 +85,6 @@ func TestARelayedMentionAloneSettlesTheCursor(t *testing.T) {
 		t.Fatalf("seeding the cursor: %v, %v", ok, err)
 	}
 	fx := newRelayFixtureOver(t, st)
-	fx.lead.cursorStore = st
 	relayBatch(t, fx.lead, []contracts.Message{relayedMention("m6", "@reviewer relis le diff")})
 	if got := queuedTexts(fx.worker); len(got) != 1 {
 		t.Fatalf("worker queue = %v, want the relayed task", got)

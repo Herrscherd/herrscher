@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"slices"
 	"testing"
 	"time"
@@ -47,7 +46,7 @@ func (g *privateErrorGateway) WithdrawForOperator(_ context.Context, _ contracts
 }
 
 func sessionOwning(gateway contracts.Gateway) *sessionTable {
-	driver := delivering(&sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler), audience: followedBy(contracts.GatewaySet{Gateway: gateway})})
+	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
 	return &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 }
 

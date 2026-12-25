@@ -21,7 +21,9 @@ type Waiting struct {
 // Inbox lists the open pull requests of the visible sessions, those awaiting the user first.
 func (d *Desk) Inbox(ctx context.Context, visible func(session string) bool) []Waiting {
 	waiting := []Waiting{}
-	logins := make(map[contracts.ForgeRepoRef]string)
+	bounded, cancel := context.WithTimeout(ctx, d.needs.AccountLimit)
+	defer cancel()
+	reads := accountReads{desk: d, logins: make(map[contracts.ForgeRepoRef]string)}
 	sessions := d.needs.Store.ForgeSessions()
 	for index := range sessions {
 		sess := sessions[index]
@@ -31,18 +33,23 @@ func (d *Desk) Inbox(ctx context.Context, visible func(session string) bool) []W
 		waiting = append(waiting, Waiting{
 			Session:    sess,
 			AwaitsUser: awaitsUser(sess.PullRequest, sess.Reviewers),
-			Mine:       mineOf(sess.PullRequest, d.connectedLogin(ctx, sess, logins)),
+			Mine:       mineOf(sess.PullRequest, reads.connectedLogin(ctx, bounded, sess)),
 		})
 	}
 	slices.SortStableFunc(waiting, compareWaiting)
 	return waiting
 }
 
-func (d *Desk) connectedLogin(ctx context.Context, sess Session, logins map[contracts.ForgeRepoRef]string) string {
+type accountReads struct {
+	desk   *Desk
+	logins map[contracts.ForgeRepoRef]string
+}
+
+func (r accountReads) connectedLogin(ctx, bounded context.Context, sess Session) string {
 	if sess.Remote {
 		return ""
 	}
-	tree, err := d.workTree(sess)
+	tree, err := r.desk.workTree(sess)
 	if err != nil {
 		slog.Warn("connected account not read, mine left absent", "session", sess.Name, "err", err)
 		return ""
@@ -52,15 +59,19 @@ func (d *Desk) connectedLogin(ctx context.Context, sess Session, logins map[cont
 		slog.Warn("connected account not read, mine left absent", "session", sess.Name, "err", err)
 		return ""
 	}
-	if login, seen := logins[repo]; seen {
+	if login, seen := r.logins[repo]; seen {
 		return login
 	}
-	login := d.readConnectedLogin(ctx, repo)
-	logins[repo] = login
+	login := r.desk.readConnectedLogin(bounded, repo)
+	r.logins[repo] = login
 	return login
 }
 
 func (d *Desk) readConnectedLogin(ctx context.Context, repo contracts.ForgeRepoRef) string {
+	if err := ctx.Err(); err != nil {
+		slog.Warn("connected account not read, mine left absent", "repo", repo.String(), "err", err)
+		return ""
+	}
 	credentials, err := d.needs.Credentials(ctx, repo, contracts.EffectRead)
 	if err != nil {
 		slog.Warn("connected account not read, mine left absent", "repo", repo.String(), "err", err)

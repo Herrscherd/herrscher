@@ -9,10 +9,7 @@ import (
 )
 
 func (d *sessionDriver) announceQueue(change contracts.QueueOp, messageID string) {
-	if d.emitTap == nil {
-		return
-	}
-	d.emitTap(contracts.Event{T: eventwire.EventQueue, Value: messageID, Queue: &contracts.QueueChange{Op: change}, SessionIncarnation: d.incarnation})
+	d.publish(d.signature.Own(contracts.Event{T: eventwire.EventQueue, Value: messageID, Queue: &contracts.QueueChange{Op: change}}))
 }
 
 func (d *sessionDriver) abandonDrained(ctx context.Context, drained []queued) {
@@ -49,8 +46,8 @@ func (d *sessionDriver) abandonItem(ctx context.Context, item queued) {
 	}
 	d.failAwaitedReply(item.ev.TurnID, errSeedAbandoned)
 	if item.exchange.sentBySession() {
-		d.tapEvent(d.stamp(abandonedEvent(item)))
+		d.voice.Publish(abandonedEvent(item))
 		return
 	}
-	d.fanOut(context.WithoutCancel(ctx), abandonedEvent(item))
+	d.voice.Show(context.WithoutCancel(ctx), abandonedEvent(item))
 }

@@ -2,16 +2,15 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -20,9 +19,12 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 	journal := eventjournal.New(time.UnixMicro(journalTestBase))
 	es := eventsocket.New(journal, time.Now)
 	defer es.Close()
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
-	d.emitTap = eventTap(es.Publish, "s1")
-	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
+	d := testDriver(driverNeeds{
+		name:    "s1",
+		link:    bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
+		publish: eventTap(es.Publish, "s1"),
+		sink:    sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
+	})
 
 	if _, _, ok := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Origin: "passerelle", Text: "bonjour"}}); !ok {
 		t.Fatal("prepareTurn refused the turn")
@@ -44,8 +46,11 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 
 func TestAssistantTraceRecordsNoOrigin(t *testing.T) {
 	var entries []state.TranscriptEntry
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
-	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
+	d := testDriver(driverNeeds{
+		name: "s1",
+		link: bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
+		sink: sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
+	})
 	reply := contracts.Event{T: eventwire.EventReply, Text: "salut", Origin: "passerelle", Done: true}
 
 	d.recordTurnTrace(reply, reply, time.Now(), 0)

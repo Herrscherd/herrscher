@@ -2,23 +2,26 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func TestTurnMetricsCountStartCompleteAbandon(t *testing.T) {
 	a := &fanRecorder{}
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-	mustStartLink(t.Context(), t, d)
 	m := metrics.NewRegistry()
-	d.metrics = m
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		metrics:   m,
+	})
+	mustStartLink(t.Context(), t, d)
 
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true}
 	d.awaitTurn(context.Background(), tokenGuard{})

@@ -34,7 +34,13 @@ func (d *sessionDriver) takeRead(ctx context.Context, inbound contracts.Inbound,
 }
 
 func (d *sessionDriver) warnEmptyReadCursor(channel string) {
-	warnTo(d.messages, d.warnings, d.textLanguage()(), clitext.WarnSessionReadEmpty, map[string]any{clitext.ParamName: d.name, clitext.ParamChannel: channel})
+	warnTo(d.messages, d.warnings, d.tongue.Language(), clitext.WarnSessionReadEmpty, map[string]any{clitext.ParamName: d.name, clitext.ParamChannel: channel})
+}
+
+type readCursors interface {
+	ReadCursor(session, kind, channel string) (string, bool)
+	SettledReads(session, kind, channel string) []string
+	SetReadCursor(session, kind, channel, cursor string, settled ...string) (bool, error)
 }
 
 type salonCursors struct {
@@ -42,27 +48,27 @@ type salonCursors struct {
 }
 
 func (c salonCursors) Saved(kind, channel string) (string, bool) {
-	if c.driver.cursorStore == nil {
+	if c.driver.cursors == nil {
 		return "", false
 	}
-	return c.driver.cursorStore.ReadCursor(c.driver.name, kind, channel)
+	return c.driver.cursors.ReadCursor(c.driver.name, kind, channel)
 }
 
 func (c salonCursors) Settled(kind, channel string) []string {
-	if c.driver.cursorStore == nil {
+	if c.driver.cursors == nil {
 		return nil
 	}
-	return c.driver.cursorStore.SettledReads(c.driver.name, kind, channel)
+	return c.driver.cursors.SettledReads(c.driver.name, kind, channel)
 }
 
 func (c salonCursors) Keep(kind, channel, cursor string, settled []string) {
 	driver := c.driver
-	if driver.cursorStore == nil {
+	if driver.cursors == nil {
 		return
 	}
 	end := driver.persists.Begin()
 	defer end()
-	if _, err := driver.cursorStore.SetReadCursor(driver.name, kind, channel, cursor, settled...); err != nil {
-		warnToCaused(driver.messages, driver.warnings, driver.textLanguage()(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: driver.name})
+	if _, err := driver.cursors.SetReadCursor(driver.name, kind, channel, cursor, settled...); err != nil {
+		warnToCaused(driver.messages, driver.warnings, driver.tongue.Language(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: driver.name})
 	}
 }

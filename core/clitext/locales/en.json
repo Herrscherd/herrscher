@@ -1413,6 +1413,12 @@
     "other": "⚠️ the transcript stayed under {{.Name}}"
   },
   {
+    "id": "cli.session.projection.set_aside",
+    "description": "Note after a session close or rename when copies of its skills that a person changed were set aside",
+    "one": "ℹ️ 1 changed skill copy of session {{.Name}} set aside, kept for review",
+    "other": "ℹ️ {{.Count}} changed skill copy(ies) of session {{.Name}} set aside, kept for review"
+  },
+  {
     "id": "cli.session.rename.participants_left",
     "description": "Note after a session rename when the participants journal could not be moved",
     "other": "⚠️ the participants journal stayed under {{.Name}}"

@@ -127,8 +127,8 @@ func TestInterruptDuringTheCompactionEndAnnouncementAbandonsNothing(t *testing.T
 	var f *compactFixture
 	release := make(chan struct{})
 	releaseAnnouncement := sync.OnceFunc(func() { close(release) })
-	f = newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
-		d.emitTap = func(event contracts.Event) {
+	f = newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.publish = func(event contracts.Event) {
 			f.tap(event)
 			if event.T == eventwire.EventCompactionDone {
 				<-release

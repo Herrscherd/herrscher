@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/warnsink"
@@ -338,10 +339,22 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	go func() {
 		defer h.untrackStartup(done)
 		defer close(done)
-		runSessionIdentified(sctx, h.sessions, sess.Name, sess.ChannelID, bound, acc, state.ParticipantsPath(h.partDir, sess.Name), h.metrics,
-			h.liveSink(ctx, sess),
-			eventTap(h.eventPublisher, sess.Name),
-			sessionIdentity{incarnation: sess.Incarnation, agent: sess.Agent, terms: terms, language: liveSessionLanguage(h.st, sess.Name), operator: h.textLanguage(), levels: sess.NotifyLevels, salons: sess.Salons}, h.asked, h.gate, h.warnings)
+		runSession(sctx, h.sessions, acc, h.asked, driverNeeds{
+			name:         sess.Name,
+			incarnation:  sess.Incarnation,
+			agent:        sess.Agent,
+			channel:      sess.ChannelID,
+			following:    audience.Following{Gateways: bound, Levels: sess.NotifyLevels, Salons: sess.Salons},
+			warnings:     h.warnings,
+			language:     liveSessionLanguage(h.st, sess.Name),
+			operator:     h.textLanguage(),
+			publish:      eventTap(h.eventPublisher, sess.Name),
+			gate:         h.gate,
+			terms:        terms,
+			sink:         h.liveSink(ctx, sess),
+			participants: state.ParticipantsPath(h.partDir, sess.Name),
+			metrics:      h.metrics,
+		})
 		if err := acc.Err(); err != nil {
 			h.acceptFailed(sess.Name, done, err)
 		}

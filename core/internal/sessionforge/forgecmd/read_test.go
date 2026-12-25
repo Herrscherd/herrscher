@@ -33,10 +33,10 @@ func inboxState(t *testing.T) *state.State {
 		}
 	}
 	records := map[string]forge.PullRequestRecord{
-		"alpha":   {Number: 11, State: contracts.PullRequestOpen, URL: "https://forge.example.test/acme/widget/pull/11", HeadSHA: inboxHeadSHA, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed, Author: "shan-bot", LatestReview: "review-2"},
+		"alpha":   {Number: 11, State: contracts.PullRequestOpen, URL: "https://forge.example.test/acme/widget/pull/11", HeadSHA: inboxHeadSHA, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed, Author: "alice-bot", LatestReview: "review-2"},
 		"beta":    {Number: 12, State: contracts.PullRequestOpen, Draft: true, Merge: contracts.MergeStateDraft},
 		"gamma":   {Number: 13, State: contracts.PullRequestClosed, Merge: contracts.MergeStateClean},
-		"epsilon": {Number: 15, State: contracts.PullRequestOpen, Merge: contracts.MergeStateBlocked, Author: "shan-bot"},
+		"epsilon": {Number: 15, State: contracts.PullRequestOpen, Merge: contracts.MergeStateBlocked, Author: "alice-bot"},
 	}
 	for name := range records {
 		if err := st.RecordPullRequest(name, records[name]); err != nil {
@@ -77,9 +77,9 @@ func TestPRInboxListsOpenRecordedPullRequestsAwaitingTheUserFirst(t *testing.T) 
 		t.Fatalf("inbox %q does not decode: %v", out, err)
 	}
 	want := []inboxRow{
-		{Host: fleet.Local, Session: "alpha", Number: 11, Author: "shan-bot", AwaitsUser: true},
+		{Host: fleet.Local, Session: "alpha", Number: 11, Author: "alice-bot", AwaitsUser: true},
 		{Host: fleet.Local, Session: "beta", Number: 12, AwaitsUser: false},
-		{Host: fleet.Local, Session: "epsilon", Number: 15, Author: "shan-bot", AwaitsUser: false},
+		{Host: fleet.Local, Session: "epsilon", Number: 15, Author: "alice-bot", AwaitsUser: false},
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("inbox rows = %+v, want %+v", rows, want)
@@ -136,9 +136,9 @@ func TestPRInboxIsEmptyWithoutAnOpenRecordedPullRequest(t *testing.T) {
 }
 
 func TestPRRecordKeepsTheAuthorOfThePullRequest(t *testing.T) {
-	pull := contracts.PullRequest{Ref: mustRef(t), Author: contracts.ForgeActor{Login: "shan-bot"}}
-	if got := forge.NewPullRequestRecord(forgefake.Number, pull).Author; got != "shan-bot" {
-		t.Fatalf("author = %q, want shan-bot", got)
+	pull := contracts.PullRequest{Ref: mustRef(t), Author: contracts.ForgeActor{Login: "alice-bot"}}
+	if got := forge.NewPullRequestRecord(forgefake.Number, pull).Author; got != "alice-bot" {
+		t.Fatalf("author = %q, want alice-bot", got)
 	}
 }
 

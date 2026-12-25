@@ -541,8 +541,9 @@ Visibility is decided first: a skill the session cannot see loses its copies eve
 cannot be read. A skill whose condition cannot be evaluated, because the session's directory cannot
 be read, is reported with its own reason, distinct from an unmet condition. Its copies, intact or
 modified, stay where they are until the condition can be read, so the session keeps loading them in
-the meantime, and the error goes to the daemon log. A library record that cannot be read is closed
-as before: its owner can no longer be checked, so its copies are removed or set aside.
+the meantime, whether its backend loads skills itself or uses the built-in engine, and the error goes
+to the daemon log. A library record that cannot be read is closed as before: its owner can no longer
+be checked, so its copies are removed or set aside.
 
 A session whose name starts with a dot is refused: the projection reserves those names for its own
 entries. Two syncs of the same session at the same time run one after the other under the lock. A

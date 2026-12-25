@@ -44,6 +44,17 @@ func TestStandingsHidesAnInvisibleSkillWithoutReadingItsCondition(t *testing.T) 
 	}
 }
 
+func TestHiddenKeepsASkillWhoseConditionCannotBeRead(t *testing.T) {
+	lib, _ := libraryWithSkills(t, "web")
+	cited := map[string]bool{"web": true}
+	if hidden := Hidden(conditionalWeb(t, lib, unreadableConditionDir(t), anyoneVisible), cited); len(hidden) != 0 {
+		t.Fatalf("hidden = %v, want none while the condition is unknown", hidden)
+	}
+	if hidden := Hidden(conditionalWeb(t, lib, t.TempDir(), anyoneVisible), cited); !hidden["web"] {
+		t.Fatalf("hidden = %v, want web once its condition is read as unmet", hidden)
+	}
+}
+
 func TestProjectionKeepsTheCopiesOfASkillWhoseConditionCannotBeRead(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)

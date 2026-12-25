@@ -181,7 +181,7 @@ func checkBinary(ctx context.Context, run Runner, host Host, wanted string) bina
 	if host.Bin == "" {
 		return binaryCheck{observation: remarked(Finding{Key: clitext.HostCheckNoProvision, Params: clitext.Params{clitext.ParamHost: host.Name}})}
 	}
-	if _, err := Capture(ctx, run, host.Bin, "--help"); err != nil {
+	if _, err := capture(ctx, run, host.Bin, "--help"); err != nil {
 		return binaryCheck{observation: unanswered(clitext.HostCheckUnanswered, err)}
 	}
 	if wanted == "" || host.Version == wanted {
@@ -199,7 +199,7 @@ func checkWorkspace(ctx context.Context, run Runner, workspace string) observati
 	if workspace == "" {
 		return remarked(Finding{Key: clitext.HostCheckNoWorkspace})
 	}
-	_, err := Capture(ctx, run, "test", "-d", workspace)
+	_, err := capture(ctx, run, "test", "-d", workspace)
 	switch {
 	case err == nil:
 		return observation{ok: true}
@@ -210,7 +210,7 @@ func checkWorkspace(ctx context.Context, run Runner, workspace string) observati
 }
 
 func checkGit(ctx context.Context, run Runner) observation {
-	_, err := Capture(ctx, run, "git", "--version")
+	_, err := capture(ctx, run, "git", "--version")
 	switch {
 	case err == nil:
 		return observation{ok: true}
@@ -253,7 +253,7 @@ func readDigest(ctx context.Context, run Runner, bin string) string {
 	if bin == "" {
 		return ""
 	}
-	answered, err := Capture(ctx, run, runner.BinaryDigestArgv(bin)...)
+	answered, err := capture(ctx, run, runner.BinaryDigestArgv(bin)...)
 	if err != nil {
 		return ""
 	}
@@ -265,7 +265,7 @@ func readDigest(ctx context.Context, run Runner, bin string) string {
 }
 
 func readLoad(ctx context.Context, run Runner) *float64 {
-	answered, err := Capture(ctx, run, runner.LoadArgv()...)
+	answered, err := capture(ctx, run, runner.LoadArgv()...)
 	if err != nil {
 		return nil
 	}
@@ -277,7 +277,7 @@ func readLoad(ctx context.Context, run Runner) *float64 {
 }
 
 func readResources(ctx context.Context, run Runner) (*runner.Resources, error) {
-	answered, err := Capture(ctx, run, runner.ResourcesArgv()...)
+	answered, err := capture(ctx, run, runner.ResourcesArgv()...)
 	if err != nil {
 		return nil, err
 	}

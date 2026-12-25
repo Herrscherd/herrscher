@@ -214,9 +214,6 @@ linters:
       - path: ^core/internal/agent/budget\.go$
         linters: [gosec]
         text: "^G703:"
-      - path: ^core/host/hosts_port\.go$
-        linters: [gosec]
-        text: "^G702:"
       - path: ^core/host/operator_posts\.go$
         linters: [gosec]
         text: "^G703:"
@@ -331,7 +328,7 @@ linters:
       - path: ^(core/clitext/keys_[a-z_]+|manage/setup_catalog)\.go$
         linters: [gosec]
         text: "^G101:"
-      - path: ^core/host/(hosts_port|serve)\.go$
+      - path: ^core/host/serve\.go$
         linters: [gosec]
         text: "^G204:"
       - path: ^core/host/(lock|remote_materialize)\.go$

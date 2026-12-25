@@ -96,7 +96,7 @@ func (d *Desk) provision(ctx context.Context, host Host) (Host, error) {
 		return Host{}, err
 	}
 	bin := install.bin()
-	if _, err := Capture(ctx, run, bin, "--help"); err != nil {
+	if _, err := capture(ctx, run, bin, "--help"); err != nil {
 		return Host{}, &SmokeError{Host: host.Name, Cause: err}
 	}
 	host.Bin, host.BinSHA256 = bin, digest
@@ -116,7 +116,7 @@ func (i *installation) bin() string {
 }
 
 func (i *installation) prepare(ctx context.Context) (platform, error) {
-	uname, err := Capture(ctx, i.run, "uname", "-sm")
+	uname, err := capture(ctx, i.run, "uname", "-sm")
 	if err != nil {
 		return platform{}, err
 	}
@@ -124,7 +124,7 @@ func (i *installation) prepare(ctx context.Context) (platform, error) {
 	if err != nil {
 		return platform{}, fmt.Errorf("%s: %w", i.host, err)
 	}
-	answer, err := Capture(ctx, i.run, "pwd")
+	answer, err := capture(ctx, i.run, "pwd")
 	if err != nil {
 		return platform{}, err
 	}
@@ -133,7 +133,7 @@ func (i *installation) prepare(ctx context.Context) (platform, error) {
 		return platform{}, &homeUnresolvedError{host: i.host}
 	}
 	i.dir = home + "/.herrscher/bin"
-	if _, err := Capture(ctx, i.run, "mkdir", "-p", i.dir); err != nil {
+	if _, err := capture(ctx, i.run, "mkdir", "-p", i.dir); err != nil {
 		return platform{}, err
 	}
 	return target, nil
@@ -172,15 +172,15 @@ func (i *installation) moveIn(ctx context.Context, staged, digest, incoming stri
 	if err := i.verify(ctx, incoming, digest); err != nil {
 		return err
 	}
-	if _, err := Capture(ctx, i.run, "chmod", "+x", incoming); err != nil {
+	if _, err := capture(ctx, i.run, "chmod", "+x", incoming); err != nil {
 		return err
 	}
-	_, err := Capture(ctx, i.run, "mv", "-f", incoming, i.bin())
+	_, err := capture(ctx, i.run, "mv", "-f", incoming, i.bin())
 	return err
 }
 
 func (i *installation) verify(ctx context.Context, path, want string) error {
-	answer, err := Capture(ctx, i.run, runner.BinaryDigestArgv(path)...)
+	answer, err := capture(ctx, i.run, runner.BinaryDigestArgv(path)...)
 	if err != nil {
 		return err
 	}
@@ -197,13 +197,13 @@ func (i *installation) verify(ctx context.Context, path, want string) error {
 func (i *installation) discard(ctx context.Context, incoming string, cause error) error {
 	cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), incomingCleanupTimeout)
 	defer cancel()
-	if _, err := Capture(cleanupCtx, i.run, "rm", "-f", incoming); err != nil {
+	if _, err := capture(cleanupCtx, i.run, "rm", "-f", incoming); err != nil {
 		return errors.Join(cause, err)
 	}
 	return cause
 }
 
 func (i *installation) sweepStale(ctx context.Context) {
-	_, err := Capture(ctx, i.run, "find", i.dir, "-maxdepth", "1", "-name", incomingPrefix+"*", "-mmin", "+"+strconv.Itoa(incomingStaleMinutes), "-delete")
+	_, err := capture(ctx, i.run, "find", i.dir, "-maxdepth", "1", "-name", incomingPrefix+"*", "-mmin", "+"+strconv.Itoa(incomingStaleMinutes), "-delete")
 	obs.LogCleanup(err)
 }

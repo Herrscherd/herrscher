@@ -27,41 +27,6 @@ func (e *gatewayEnvUnsupportedError) Phrase(messages *clitext.Messages, lang i18
 	return messages.For(lang).Text(clitext.RemoteGatewayEnvUnsupported, map[string]any{clitext.ParamModel: e.Model})
 }
 
-type hostNotProvisionedError struct {
-	Name string
-}
-
-func (e *hostNotProvisionedError) Error() string {
-	return fmt.Sprintf("host %q is not provisioned: run `host provision %s`", e.Name, e.Name)
-}
-
-type hostVersionMismatchError struct {
-	Name string
-	Have string
-	Want string
-}
-
-func (e *hostVersionMismatchError) Error() string {
-	return fmt.Sprintf("host %q runs herrscher %s but this daemon builds %s: run `host provision %s`", e.Name, e.Have, e.Want, e.Name)
-}
-
-type originReadError struct {
-	Dir string
-	Msg string
-}
-
-func (e *originReadError) Error() string {
-	return fmt.Sprintf("read origin of %s: %s", e.Dir, e.Msg)
-}
-
-type noOriginError struct {
-	Dir string
-}
-
-func (e *noOriginError) Error() string {
-	return e.Dir + " has no origin remote"
-}
-
 type lockHeldError struct {
 	StatePath string
 	Holder    string

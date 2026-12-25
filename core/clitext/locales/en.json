@@ -6630,6 +6630,11 @@
     "other": "git returned output for session {{.Name}} that the changes reader does not understand"
   },
   {
+    "id": "cli.session.changes.head_moved",
+    "description": "Error: the head moved during every read of the changes, so no single commit describes them",
+    "other": "the head of session {{.Name}} moved while its changes were read, twice in a row: read them again"
+  },
+  {
     "id": "cli.session.changes.bad_base",
     "description": "Error: the base recorded for the session starts with a dash and is refused",
     "other": "the base recorded for session {{.Name}} starts with a dash, it is refused and the changes are not read"

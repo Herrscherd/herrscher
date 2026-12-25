@@ -73,6 +73,7 @@ func sessionChangesFailures() []failureCause {
 		{sessiondiff.ErrNoBase, clitext.SessionChangesNoBase},
 		{sessiondiff.ErrStaleBase, clitext.WorktreeBaseStale},
 		{sessiondiff.ErrDiffShape, clitext.SessionChangesShape},
+		{sessiondiff.ErrHeadMoved, clitext.SessionChangesHeadMoved},
 		{sessiondiff.ErrGit, clitext.SessionChangesGit},
 		{gitref.ErrLooksLikeFlag, clitext.SessionChangesBadBase},
 	}

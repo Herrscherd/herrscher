@@ -6615,6 +6615,11 @@
     "other": "git a renvoyé pour la session {{.Name}} une sortie que le lecteur de modifications ne comprend pas"
   },
   {
+    "id": "cli.session.changes.head_moved",
+    "description": "Erreur : la tête a bougé pendant chaque lecture des modifications, aucun commit unique ne les décrit",
+    "other": "la tête de la session {{.Name}} a bougé pendant la lecture de ses modifications, deux fois de suite : relis-les"
+  },
+  {
     "id": "cli.session.changes.bad_base",
     "description": "Erreur : la base enregistrée pour la session commence par un tiret et est refusée",
     "other": "la base enregistrée pour la session {{.Name}} commence par un tiret, elle est refusée et les modifications ne sont pas lues"

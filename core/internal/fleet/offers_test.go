@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -111,6 +112,22 @@ func TestAnUnreachableHostOffersTheOthers(t *testing.T) {
 	want := []fleet.Offer{{Name: fleet.Local, Unlimited: true}, {Name: "spare", Unlimited: true}}
 	if !errors.Is(refusal, fleet.ErrUnreachable) || !slices.Equal(refusal.Offers, want) {
 		t.Fatalf("refusal = %v with %+v, want ErrUnreachable with %+v", refusal.Cause, refusal.Offers, want)
+	}
+}
+
+func TestAnOfferIsMadeWithoutReachingAnyOtherHost(t *testing.T) {
+	store := newStore(t, placeable(askedHost), placeable("spare"))
+	var reached []string
+	placement := placementOn(store, verifying(func(ctx context.Context, transport runner.SSH, bin, digest string) error {
+		reached = append(reached, transport.Target)
+		return sshCutOff(ctx, transport, bin, digest)
+	}))
+	refusal := refusedWith(t, placement, store, "")
+	if !errors.Is(refusal, fleet.ErrUnreachable) {
+		t.Fatalf("refusal = %v, want ErrUnreachable", refusal.Cause)
+	}
+	if want := []string{placeable(askedHost).SSH}; !slices.Equal(reached, want) {
+		t.Fatalf("hosts reached = %q, want only %q", reached, want)
 	}
 }
 

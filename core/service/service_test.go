@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -41,6 +42,8 @@ func TestWriteFileNeverOverwritesTemplate(t *testing.T) {
 	}
 }
 
+const testBridgeDrain = 15 * time.Second
+
 func testConfig(goos string) Config {
 	return Config{
 		GOOS:       goos,
@@ -50,6 +53,8 @@ func testConfig(goos string) Config {
 		EnvFile:    "/home/me/.config/herrscher/herrscher.env",
 		HealthAddr: "127.0.0.1:8787",
 		EnvVars:    testEnvVars(),
+
+		BridgeDrain: testBridgeDrain,
 	}
 }
 
@@ -86,7 +91,7 @@ func TestLinuxPlan(t *testing.T) {
 	for _, want := range []string{
 		"ExecStart=/home/me/.local/bin/herrscher serve --env-file /home/me/.config/herrscher/herrscher.env",
 		"Restart=always",
-		fmt.Sprintf("TimeoutStopSec=%gs", StopTimeout.Seconds()),
+		fmt.Sprintf("TimeoutStopSec=%gs", testConfig("linux").stopTimeout().Seconds()),
 		"StartLimitBurst=5",
 		"WantedBy=default.target",
 	} {
@@ -318,7 +323,7 @@ func TestMacPlan(t *testing.T) {
 	for _, want := range []string{
 		"<key>Label</key><string>com.vskstudio.herrscher</string>",
 		"<key>RunAtLoad</key><true/>",
-		fmt.Sprintf("<key>ExitTimeOut</key><integer>%g</integer>", StopTimeout.Seconds()),
+		fmt.Sprintf("<key>ExitTimeOut</key><integer>%g</integer>", testConfig("linux").stopTimeout().Seconds()),
 		"<string>/home/me/.local/bin/herrscher</string>",
 		"<string>serve</string>",
 		"<string>--env-file</string>",
@@ -748,7 +753,7 @@ func TestBuildUninstallRemovesArtifacts(t *testing.T) {
 }
 
 func TestDefaultConfig(t *testing.T) {
-	c, err := DefaultConfig(clitext.NewMessages())
+	c, err := DefaultConfig(clitext.NewMessages(), Surroundings{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -891,7 +896,7 @@ func fakeGateway(kind, en, fr string) contracts.Plugin {
 func TestSettingHelpRendersInFrench(t *testing.T) {
 	registerGatewaySetting(t, fakeGateway("fake", "Bot token", "Jeton du bot"))
 	translator := clitext.For(i18n.French)
-	envVars, err := registryEnvVars(translator)
+	envVars, err := registryEnvVars(translator, nil)
 	if err != nil {
 		t.Fatalf("registryEnvVars() error = %v", err)
 	}
@@ -913,7 +918,7 @@ func TestDefaultConfigRefusesAPluginKeyCollision(t *testing.T) {
 		fakeGateway("alpha", "Bot token", "Jeton du bot"),
 		fakeGateway("beta", "Other token", "Autre jeton"),
 	)
-	_, err := DefaultConfig(clitext.NewMessages())
+	_, err := DefaultConfig(clitext.NewMessages(), Surroundings{})
 	if !errors.Is(err, i18n.ErrDuplicateKey) {
 		t.Fatalf("DefaultConfig() error = %v, want i18n.ErrDuplicateKey", err)
 	}
@@ -928,7 +933,7 @@ func TestDefaultConfigNamesThePluginWithARawHelpKey(t *testing.T) {
 	gamma := fakeGateway("gamma", "Bot token", "Jeton du bot")
 	gamma.Manifest.Config[0].Help = "Bot token raw"
 	registerGatewaySetting(t, gamma)
-	_, err := DefaultConfig(clitext.NewMessages())
+	_, err := DefaultConfig(clitext.NewMessages(), Surroundings{})
 	if !errors.Is(err, clitext.ErrUndeclaredKey) {
 		t.Fatalf("DefaultConfig() error = %v, want clitext.ErrUndeclaredKey", err)
 	}

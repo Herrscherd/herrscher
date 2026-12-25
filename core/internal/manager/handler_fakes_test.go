@@ -204,40 +204,19 @@ func (f *fakeForge) Clone(_ context.Context, spec, _ string) (string, error) {
 	return f.cloneDir, nil
 }
 
-type fakeUpdater struct {
-	version    string
-	buildErr   error
-	restartErr error
-	builds     []bool
-	restarts   int
-}
-
-func (f *fakeUpdater) Build(_ context.Context, pull bool) (string, error) {
-	f.builds = append(f.builds, pull)
-	return f.version, f.buildErr
-}
-func (f *fakeUpdater) Restart(_ context.Context) error { f.restarts++; return f.restartErr }
-
 const testInstance = "inst"
 
 func newTestHandler(t *testing.T, channelKind string) (*Handler, *fakeChannelAdmin, *fakeSup, *fakeWT, *fakeForge, *state.State) {
-	t.Helper()
-	h, _, d, sup, wt, fg, st := newTestHandlerWithUpdater(t, channelKind)
-	return h, d, sup, wt, fg, st
-}
-
-func newTestHandlerWithUpdater(t *testing.T, channelKind string) (*Handler, *fakeUpdater, *fakeChannelAdmin, *fakeSup, *fakeWT, *fakeForge, *state.State) {
 	t.Helper()
 	d := &fakeChannelAdmin{channelKind: channelKind}
 	sup := &fakeSup{}
 	wt := &fakeWT{path: t.TempDir(), scratchBase: t.TempDir()}
 	fg := &fakeForge{}
-	up := &fakeUpdater{version: "abc1234"}
 	st := state.NewState(t.TempDir() + "/s.json")
 	st.ApplyDefaults(nil, "", "")
 	st.InstanceID = testInstance
 	agents := agent.NewStore(t.TempDir())
-	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, up, agents, st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st)), up, d, sup, wt, fg, st
+	return NewHandler(clitext.NewMessages(), d, sup, wt, fg, agents, st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st)), d, sup, wt, fg, st
 }
 
 func args(kv ...string) contracts.Input {

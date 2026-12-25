@@ -37,14 +37,14 @@ func RunProxy(ctx context.Context, messages *clitext.Messages, layout RuntimeLay
 	if instanceID == "" {
 		return errProxyDaemonAbsent
 	}
-	conn, err := dialProxySocket(ctx, messages, layout, path)
+	conn, err := dialProxySocket(ctx, layout, path)
 	if err != nil {
 		return err
 	}
 	return relayProxy(ctx, conn, stdin, stdout)
 }
 
-func dialProxySocket(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, path string) (net.Conn, error) {
+func dialProxySocket(ctx context.Context, layout RuntimeLayout, path string) (net.Conn, error) {
 	if err := layout.Check(path); err != nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -26,7 +27,7 @@ func (g *slotGuard) start(name string) (func(), bool) {
 func slotGuardHandler(t *testing.T) (*Handler, *fakeSup, *state.State, *slotGuard) {
 	t.Helper()
 	h, _, sup, _, _, st := newTestHandler(t, "category")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", Vendor: "banyan", Cmd: "banyan", Archived: true}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Vendor: "banyan", Cmd: "banyan", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	guard := &slotGuard{held: make(map[string]bool)}

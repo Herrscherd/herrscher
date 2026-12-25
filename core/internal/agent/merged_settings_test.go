@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -185,15 +186,15 @@ func TestAWorkspaceWithoutAgentHooksOnlyTheApprovalsItAsksFor(t *testing.T) {
 	ensureFixtureDeclared()
 	for _, asked := range []bool{false, true} {
 		wt := t.TempDir()
-		if err := (Workspaces{}).ProvisionMCP(t.Context(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Approvals: asked}); err != nil {
+		if err := (Workspaces{HookWait: time.Hour}).ProvisionMCP(t.Context(), SessionWorkspace{Worktree: wt, Kind: backendfixture.Kind, Approvals: asked}); err != nil {
 			t.Fatal(err)
 		}
 		hooks := readFixtureWorkspace(t, wt).Hooks
 		if hooked := len(hooks) == 1; hooked != asked {
 			t.Fatalf("approvals asked = %v, hooks = %+v", asked, hooks)
 		}
-		if asked && hooks[0].Timeout != HookWait {
-			t.Fatalf("hook timeout = %s, want %s", hooks[0].Timeout, HookWait)
+		if asked && hooks[0].Timeout != time.Hour {
+			t.Fatalf("hook timeout = %s, want %s", hooks[0].Timeout, time.Hour)
 		}
 	}
 }

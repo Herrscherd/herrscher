@@ -5,12 +5,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func seedModeSession(t *testing.T, st *state.State, name, vendor, approvals string) {
 	t.Helper()
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Vendor: vendor, Approvals: approvals}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Vendor: vendor, Approvals: approvals}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

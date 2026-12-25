@@ -17,20 +17,33 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/health/healthcmd"
+	"github.com/Herrscherd/herrscher/core/instance"
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/core/service/servicecmd"
+	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 type hostDeps struct {
@@ -39,11 +52,14 @@ type hostDeps struct {
 	voices     *agent.Directory
 	handler    *manager.Handler
 	seedCoord  *coordinatorSlot
+	forge      *sessionforge.Desk
 	schedSlot  *schedulerSlot
 	notices    *noticeSlot
 	connectors *connectorHost
+	directory  *connection.Directory
+	access     *connection.Access
 	moves      *moveRuns
-	uiRejected func() []uiRejection
+	uiRejected func() []healthcheck.RejectedInterface
 }
 
 type coordinatorSlot struct {
@@ -60,28 +76,20 @@ func applyUserBudget(agents *agent.Store) {
 	}
 }
 
-func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
-	hosted, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices)
+func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (*connectorHost, error) {
+	hosted, err := addHostConnectorVerbs(sessions, reg, options, hostState, partDir, notices, directory, access)
 	if err != nil {
 		return nil, err
 	}
-	return hosted, mountRoleFamily(reg, roleFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, reg: reg, writes: options.pluginWrites})
+	return hosted, accesscmd.Mount(reg, roleNeeds(reg, sessions.messages, options, hostState))
 }
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
-	edits := newEditLock()
-	if err := mountVaultFamily(reg, sessions.messages, options.live.Get, consoleSecrets()); err != nil {
-		return err
-	}
-	configNode, err := configFamilyNode(sessions.messages, options.live.Get, func() string { return configPathOr(options.ConfigPath) }, edits)
+	vaultNode, err := vaultcmd.Family(vaultcmd.Needs{Messages: sessions.messages, Language: options.live.Get, Console: vaultcmd.StandardConsole()})
 	if err != nil {
 		return err
 	}
-	envNode, err := envFamilyNode(sessions.messages, options.live.Get, daemonEnvFile, edits, notices)
-	if err != nil {
-		return err
-	}
-	settingsNode, err := settingsFamilyNode(sessions.messages, options.live.Get, daemonEnvFile, edits, contracts.Default.Plugins)
+	err = mountSettings(reg, sessions.messages, options.live.Get, daemonSettings(options.ConfigPath), notices)
 	if err != nil {
 		return err
 	}
@@ -93,15 +101,15 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	healthLeaf, err := healthNode(options.health)
+	healthLeaf, err := healthcmd.Leaf(options.health.check)
 	if err != nil {
 		return err
 	}
-	usageLeaf, err := usageNode(options.usage)
+	usageLeaf, err := usagecmd.Leaf(options.usage.Report)
 	if err != nil {
 		return err
 	}
-	skillNode, err := skillFamilyNode(sessions.messages, options.live.Get)
+	skillNode, err := skillFamily(sessions.messages, options.live.Get, hostState)
 	if err != nil {
 		return err
 	}
@@ -116,14 +124,14 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	routesLeaf, err := routesNode(options.announced)
+	routesLeaf, err := devicescmd.Routes(options.deviceRoutes)
 	if err != nil {
 		return err
 	}
-	return reg.MountNative(configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
+	return reg.MountNative(vaultNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
-func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer) error {
+func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, desk *sessionforge.Desk, daemon service.Daemon) error {
 	inventory := worktree.NewInventory(worktree.InventoryNeeds{
 		Workspaces: recordedWorkspaces{store: hostState},
 		Checkouts:  worktrees,
@@ -133,36 +141,28 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	projectNode, err := hdl.ProjectFamily()
-	if err != nil {
-		return err
-	}
 	setNode, err := hdl.SetFamily()
 	if err != nil {
 		return err
 	}
-	serviceNode, err := hdl.ServiceFamily()
+	serviceNode, err := servicecmd.Family(servicecmd.Needs{Messages: messages, Language: options.languageSource(), Daemon: daemon})
 	if err != nil {
 		return err
 	}
-	agentNode, err := hdl.AgentFamily()
+	forgeNode, err := forgecmd.Family(forgeNeeds(messages, options.languageSource(), hostState, desk, reg))
 	if err != nil {
 		return err
 	}
-	forgeNode, err := forgeFamilyNode(messages, options.languageSource(), hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession)
-	if err != nil {
-		return err
-	}
-	return reg.MountNative(worktreeNode, projectNode, setNode, serviceNode, agentNode, forgeNode)
+	return reg.MountNative(worktreeNode, setNode, serviceNode, forgeNode)
 }
 
-func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvalTable, sessions *sessionTable) (hostDeps, error) {
+func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *state.State, sup *supervisor.Supervisor, instID string, extra []ContributedFamily, reg *cli.Registry, approvals *approvaldesk.Desk, sessions *sessionTable) (hostDeps, error) {
 	options = withOperatorLanguage(options).withModels(sessions.messages)
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.messages, instID)
-	upCfg, cfgErr := service.DefaultConfig(sessions.messages)
+	serviceConfig, cfgErr := ServiceConfig(sessions.messages)
 	obs.LogCleanup(cfgErr)
-	updater := serviceUpdater{cfg: upCfg, st: hostState, messages: sessions.messages, lang: options.languageSource()}
+	daemon := service.Installed{Config: serviceConfig, Source: hostState.SourceDir, Messages: sessions.messages, Language: options.languageSource()}
 	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
 	mcpMeasurer := mcpweight.NewMeasurer(mcpweight.InheritOnly(mcpregistry.ProbeEnvironment()...))
 	applyUserBudget(agents)
@@ -170,22 +170,21 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
 	sessions.keeper = keeper
-	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)))
-	hdl.SetBotTokens(voices)
-	hdl.SetKnownHost(func(name string) bool {
-		_, known := hostState.FindHost(name)
-		return known
-	})
+	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)))
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces)
-	hdl.SetConnectionValidator(sessionConnectionValidator(sessions.messages, hostState, connectionCatalog{configPath: options.ConfigPath, partDir: partDir}))
+	hdl.SetConnectionValidator(connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState).Admit)
 	hdl.SetTrackedConsent(newApprovalDesk(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals, sessions).trackedConsent)
 	warnMCPPending(options.Warnings, sessions.messages, options.live.Get, hostState)
 	wireSupervisor(sup, options.Runtime, hostState, instID, sessions)
+	var hosted *connectorHost
+	directory := connectionSources{configPath: options.ConfigPath, partDir: partDir, families: func() []string { return hosted.familyNames() }}.directory(sessions.messages, hostState)
+	access := newConnectionAccess(sessions.messages, hostState, directory, sessions, time.Now)
 	seedCoord := &coordinatorSlot{}
+	desk := newForgeDesk(sessions, options, hostState, seedCoord)
 	schedSlot := &schedulerSlot{}
 	notices := &noticeSlot{}
 
-	lot, err := addSessionVerbs(reg, sessions.messages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings))
+	lot, err := addSessionVerbs(reg, sessions.messages, options.live.Get, hostState, options.Runtime, partDir, instID, approvals, sessions, access, seedCoord, models, hdl.Transcripts(), options.Warnings, operatorLogger(options.Warnings))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -194,7 +193,11 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, managerReads...)
-	err = errors.Join(mountTerminalFamilies(reg, daemonTerminalRuns()), mountStateFamilies(reg, hdl, sessions.messages, options, hostState, worktrees))
+	err = errors.Join(
+		mountTerminalFamilies(reg, daemonTerminalRuns()),
+		mountStateFamilies(reg, hdl, sessions.messages, options, hostState, worktrees, desk, daemon),
+		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds}),
+	)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -206,7 +209,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, handoff)
-	placer := newHostPlacer(sessions.messages, options.live.Get, options.Warnings, hostState, options.Runtime, options.sshVersion, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)
+	placer := newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
 	moves := newMoveRuns(ctx)
 	mcpServers := newMCPRegistry(
 		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
@@ -218,7 +221,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, placer, sup, partDir, moves)
-	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, schedSlot, seedCoord, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor))
+	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, access, schedSlot, desk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -226,16 +229,11 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	var hosted *connectorHost
-	uiNode, uiRejected, err := uiFamilyNode(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))
+	interfaces, err := mountUI(reg, options, hostState, partDir, func() []string { return hosted.familyNames() })
 	if err != nil {
 		return hostDeps{}, err
 	}
-	err = reg.Mount(contracts.Native(), uiNode)
-	if err != nil {
-		return hostDeps{}, err
-	}
-	hosted, err = addHostedVerbs(reg, sessions, options, hostState, partDir, notices)
+	hosted, err = addHostedVerbs(reg, sessions, options, hostState, partDir, notices, directory, access)
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -258,10 +256,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted, store: hostState})
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, schedSlot: schedSlot, notices: notices, connectors: hosted, moves: moves, uiRejected: uiRejected}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvalTable, schedSlot *schedulerSlot, seedCoord *coordinatorSlot, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
 	settings, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler, ends)
 	if err != nil {
 		return err
@@ -272,7 +270,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 		return err
 	}
 	settings = append(settings, openProject)
-	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, seedCoord, settings); err != nil {
+	if err := addCheckpointAndPRVerbs(reg, sessions, options, hostState, desk, settings); err != nil {
 		return err
 	}
 	if err := mountMemoryFamily(reg, sessions.messages, options.live.Get, hostState); err != nil {
@@ -281,26 +279,19 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountScheduleFamily(reg, sessions.messages, options.live.Get, hostState, agents, schedSlot); err != nil {
 		return err
 	}
-	if err := mountHostFamily(reg, hostFamily{messages: sessions.messages, lang: options.live.Get, warn: options.Warnings, store: hostState, layout: options.Runtime, sshVersion: options.sshVersion}); err != nil {
+	if err := mountHosts(reg, sessions.messages, options, hostState); err != nil {
 		return err
 	}
-	if err := mountApproveFamily(reg, sessions.messages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, hook); err != nil {
+	if err := mountApproveFamily(reg, sessions.messages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, access, hook); err != nil {
 		return err
 	}
-	if err := mountDeviceFamily(reg, sessions.messages, options.live.Get, hostState, time.Now, deviceListenConfigured(sessions.messages), options.announcer); err != nil {
+	if err := mountDevices(reg, sessions.messages, options, hostState); err != nil {
 		return err
 	}
-	if err := addIdentityCommands(reg, sessions, options, hostState); err != nil {
+	if err := mountProjects(reg, projectHost{messages: sessions.messages, lang: options.live.Get, store: hostState, writes: persistTracker{persists: sessions.persists}}); err != nil {
 		return err
 	}
-	return nil
-}
-
-func addIdentityCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State) error {
-	if err := mountPersonFamily(reg, personFamily{messages: sessions.messages, lang: options.live.Get, store: hostState}); err != nil {
-		return err
-	}
-	return mountOrgFamily(reg, orgFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: &sessions.relay, usage: options.usage})
+	return mountOrganisations(reg, organisationHost{messages: sessions.messages, lang: options.live.Get, store: hostState, relay: &sessions.relay, ledger: options.ledger})
 }
 
 func mountContributedFamilies(messages *clitext.Messages, reg *cli.Registry, families []ContributedFamily) error {
@@ -340,16 +331,15 @@ func setAsideConnectorFamilies(messages *clitext.Messages, families []Contribute
 func newRegistry(messages *clitext.Messages) *cli.Registry {
 	reg := cli.NewRegistry(messages)
 	addListHelp(reg)
-	addProjectHelp(reg)
 	return reg
 }
 
-func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *modelcatalog.Discovery, mcpSource manager.MCPSourceOf) *manager.Handler {
+func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, agents *agent.Store, models *modelcatalog.Discovery, mcpSource manager.MCPSourceOf) *manager.Handler {
 	options = withOperatorLanguage(options)
 	launch := func(vendor, modelID, cmd string) (string, error) {
 		return launchListedVendor(ctx, models, vendor, modelID, cmd)
 	}
-	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, updater, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch, mcpSource)
+	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch, mcpSource)
 	hdl.SetRemoteBackend(options.RemoteCategories[contracts.CategoryBackend])
 	hdl.SetLanguage(options.live.Get())
 	hdl.SetDefaultLanguage(options.DefaultLanguage)
@@ -361,7 +351,7 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetSeeder(sessions.attemptSeeder())
 	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
-	hdl.SetHosts(newHostPlacer(sessions.messages, lang, warn, hostState, layout, sshVersion, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, workspaces))
+	hdl.SetHosts(newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, lang, warn, layout, sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, workspaces))
 	hdl.SetVendorInstalled(func(vendor string) bool {
 		_, ok := declaration.Of(vendor)
 		return ok
@@ -373,9 +363,6 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetVendorDefaultModel(func(vendor string) string { return envx.Getenv(modelcatalog.VendorDefaultModelEnv(vendor)) })
 	hdl.SetModelValidator(func(vendor, modelID string) error {
 		return models.CheckChoice(ctx, contracts.Default.Backends(), vendor, modelID)
-	})
-	hdl.SetModelOwner(func(modelID string) (string, error) {
-		return models.VendorOf(ctx, contracts.Default.Backends(), modelID)
 	})
 	hdl.SetEffortValidator(func(cmd, modelID, effort string) error {
 		return models.CheckEffort(ctx, contracts.Default.Backends(), cmd, modelID, effort)
@@ -452,7 +439,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	lang := options.operatorLanguage()
 	hostState, err := loadOperatorState(options)
 	if err != nil {
-		return nil, localizeStoredInstanceError(messages, lang, err)
+		return nil, LocalizeError(messages, lang, err)
 	}
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = kindsOf(gws)
@@ -463,12 +450,8 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	}
 	hostState.ApplyDefaults(home, options.Workspace, options.Source)
 
-	announcer := stateAnnouncer{messages: messages, lang: lang, log: obs.Stderr(false), out: options.Warnings}
-	instID, err := operatorInstanceID(messages, announcer, hostState, options)
-	if _, invalid := errors.AsType[*storedInstanceInvalidError](err); invalid {
-		return nil, localizeStoredInstanceError(messages, lang, err)
-	}
-	unset, instanceUnset := errors.AsType[*instanceUnsetError](err)
+	instID, err := operatorInstanceID(messages, options, hostState)
+	unset, instanceUnset := errors.AsType[*instance.UnsetError](err)
 	if err != nil && !instanceUnset {
 		return nil, LocalizeError(messages, lang, err)
 	}
@@ -484,10 +467,13 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 		return nil, err
 	}
 	options.workspaces = selfToolsWorkspaces(envx.Getenv, cfg)
+	options.gatewayKinds = kindsOf(gws)
 	options.pluginWrites = resolvePluginWrites(envx.Getenv, cfg).policy
 	terminal := newTerminalChannelAdmin()
 	reg := newRegistry(messages)
-	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, reg, newApprovalTable(messages, options.languageSource(), options.Warnings, reg).withLedger(hostState), newSessionTable(messages, options.live.Get, hostState))
+	sessions := newSessionTable(messages, options.live.Get, hostState)
+	approvals := newApprovals(messages, options.languageSource(), options.Warnings, hostState, sessions, reg.Index())
+	deps, err := buildRegistry(ctx, Deps{Admin: adminForHome(gws, hostState.Home, terminal)}, options, hostState, sup, instID, nil, reg, approvals, sessions)
 	if err != nil {
 		return nil, err
 	}
@@ -503,7 +489,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	}
 	wireGatewayHandler(deps.handler, gws, terminal)
 	if instanceUnset {
-		refuseSessionWritesWithoutInstance(reg, cli.Phrase(messages.Line(lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), unset))
+		refuseSessionWritesWithoutInstance(reg, LocalizeError(messages, lang, unset))
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime), options.OwnsState)
 	return reg, nil
@@ -527,32 +513,12 @@ func refuseSessionWritesWithoutInstance(reg *cli.Registry, refusal error) {
 	})
 }
 
-func memoryKinds() []contracts.NodeKind {
-	return []contracts.NodeKind{
-		contracts.KindOrganization, contracts.KindProject, contracts.KindRepo,
-		contracts.KindServer, contracts.KindArchitecture, contracts.KindProduction,
-		contracts.KindSession, contracts.KindDecision, contracts.KindUser,
-		contracts.KindAgent, contracts.KindDomain,
-	}
-}
-
-func memoryKindAllowed(kind contracts.NodeKind) bool {
-	return slices.Contains(memoryKinds(), kind)
-}
-
-func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, seedCoord *coordinatorSlot, commands []contracts.Command) error {
+func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, desk *sessionforge.Desk, commands []contracts.Command) error {
 	repo, err := sessionRepoCommands(sessions.messages, options.live.Get, hostState, filepath.Dir(options.StatePath), sessions, options.Models)
 	if err != nil {
 		return err
 	}
-	prs := newSessionPRs(sessions.messages, options.live.Get, hostState, forgeRepositoryGate(options.StatePath, hostState), openForgeSession, sessionPRForgeLimit, sessions.notices, sessions.prSightings)
-	prs.reviews = sessions.reviewLoopFor()
-	prs.coord = seedCoord
-	forge, err := prs.commands()
-	if err != nil {
-		return err
-	}
-	end, err := prs.endCommand(reg)
+	forge, err := forgecmd.SessionCommands(forgeNeeds(sessions.messages, options.languageSource(), hostState, desk, reg))
 	if err != nil {
 		return err
 	}
@@ -573,15 +539,13 @@ func addCheckpointAndPRVerbs(reg *cli.Registry, sessions *sessionTable, options 
 	if len(failures) > 0 {
 		return errors.Join(failures...)
 	}
-	return mountSessionFamily(reg, append(slices.Concat(repo, forge, commands), watch, end, adopt)...)
+	return mountSessionFamily(reg, append(slices.Concat(repo, forge, commands), watch, adopt)...)
 }
 
-func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot) (*connectorHost, error) {
+func addHostConnectorVerbs(sessions *sessionTable, reg *cli.Registry, options Options, hostState *state.State, partDir string, notices *noticeSlot, directory *connection.Directory, access *connection.Access) (*connectorHost, error) {
 	hosted := newConnectorHost(sessions.messages, options.live.Get, hostState, notices, connectorServices(partDir, hostState, options.hostedConnectors(pluginFamilies(reg), sessions.messages)))
 	hosted.register(reg)
-	catalog := connectionCatalog{configPath: options.ConfigPath, partDir: partDir, families: hosted.familyNames()}
-	sessions.liveness = catalog.liveness(sessions.messages)
-	if err := mountConnectionFamily(reg, connectionFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, catalog: catalog, relay: &sessions.relay, sessions: sessions, secrets: consoleSecrets(), tokens: defaultConnectionTokens()}); err != nil {
+	if err := mountConnectionFamily(reg, connectionFamily{messages: sessions.messages, lang: options.live.Get, store: hostState, directory: directory, relay: &sessions.relay, access: access, secrets: vaultcmd.StandardConsole(), tokens: storedTokens()}); err != nil {
 		return nil, err
 	}
 	return hosted, nil
@@ -610,7 +574,7 @@ func warnPluginRefusal(out io.Writer, messages *clitext.Messages, lang languageS
 		warnHostError(out, messages, lang, err)
 		return
 	}
-	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), refused.Phrase(messages, i18n.Resolve(lang()))))
+	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), refused.Phrase(messages, i18n.Resolve(lang()))))
 }
 
 func isPluginRefusal(err error) bool {

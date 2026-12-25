@@ -6,20 +6,24 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func declareProjectHost(t *testing.T, st *state.State) {
 	t.Helper()
 	const host = "build1"
-	if err := st.AddHost(state.Host{Name: host}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: host}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProject(state.Project{Name: "app", Repos: []string{"app"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "app", Repos: []string{"app"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectHost("app", host, state.PersonActor(state.LocalPersonID), time.Now()); err != nil {
+	if err := st.AddProjectHost("app", host, authz.PersonActor(authz.LocalPersonID), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -42,8 +46,8 @@ func TestASessionOnAnUndeclaredHostOfItsProjectIsRefusedBeforePlacement(t *testi
 	h, hs, localWT, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app", "host", "build2"))
-	if !errors.Is(err, state.ErrProjectHostUnknown) {
-		t.Fatalf("an undeclared host must be refused with ErrProjectHostUnknown, got %v", err)
+	if !errors.Is(err, projects.ErrHostUnknown) {
+		t.Fatalf("an undeclared host must be refused with ErrHostUnknown, got %v", err)
 	}
 	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
 		t.Fatalf("a refused host must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)
@@ -57,7 +61,7 @@ func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.
 	h, hs, localWT, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
 	_, err := h.sessionCreateRun(localCtx(), args("name", "demo", "project", "app", "host", "local"))
-	if !errors.Is(err, state.ErrProjectHostUnknown) {
+	if !errors.Is(err, projects.ErrHostUnknown) {
 		t.Fatalf("the local host must be refused for a project on build1, got %v", err)
 	}
 	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
@@ -68,12 +72,12 @@ func TestASessionOnTheLocalHostOfAProjectThatLivesElsewhereIsRefused(t *testing.
 func TestALocalSessionCannotJoinAProjectThatLivesOnAnotherHost(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", Repo: "app"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", Repo: "app"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	_, err := h.sessionSetProjectRun(localCtx(), args("name", "demo", "project", "app"))
-	if !errors.Is(err, state.ErrProjectHostUnknown) {
-		t.Fatalf("a local session moved into a project on build1: err = %v, want ErrProjectHostUnknown", err)
+	if !errors.Is(err, projects.ErrHostUnknown) {
+		t.Fatalf("a local session moved into a project on build1: err = %v, want ErrHostUnknown", err)
 	}
 	if len(hs.wt.created) != 0 || len(localWT.created) != 0 {
 		t.Fatalf("a refused move must not create a worktree, remote=%v local=%v", hs.wt.created, localWT.created)
@@ -86,7 +90,7 @@ func TestALocalSessionCannotJoinAProjectThatLivesOnAnotherHost(t *testing.T) {
 func TestALocalSessionJoiningAProjectOnAnotherHostIsWrittenInFrench(t *testing.T) {
 	h, _, _, st := handlerWithHosts(t)
 	declareProjectHost(t, st)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", Repo: "app"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", Repo: "app"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.langMu.Lock()
@@ -97,8 +101,7 @@ func TestALocalSessionJoiningAProjectOnAnotherHostIsWrittenInFrench(t *testing.T
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	localized, ok := errors.AsType[failureError](err)
-	if !ok || localized.Text() != want {
+	if !errors.Is(err, projects.ErrHostUnknown) || cli.Localize(h.messages, err, i18n.French).Error() != want {
 		t.Fatalf("the refused host = %v, want the French text %q", err, want)
 	}
 }

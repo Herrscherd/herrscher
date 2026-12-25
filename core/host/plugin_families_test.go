@@ -117,9 +117,9 @@ func TestTheMemoryLenderIsHandedToEveryFactory(t *testing.T) {
 func skillApproveHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	skills, err := skillFamilyNode(clitext.NewMessages(), func() i18n.Language { return i18n.English })
+	skills, err := skillFamily(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
 	if err != nil {
-		t.Fatalf("skillFamilyNode: %v", err)
+		t.Fatalf("skillFamily: %v", err)
 	}
 	if err := reg.MountNative(skills); err != nil {
 		t.Fatalf("mount skill family: %v", err)
@@ -358,5 +358,5 @@ func buildRegistryWithConnectors(t *testing.T, warnings io.Writer, connectors []
 	store := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan", Language: i18n.English, Warnings: warnings, Connectors: connectors}
-	return buildTestRegistry(ctx, options, store, sup, extra, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
+	return buildTestRegistry(ctx, options, store, sup, extra, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 }

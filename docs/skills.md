@@ -252,10 +252,68 @@ its creation time, the digest of its content, an optional note, and, for a rever
 it restores (`origin`). Versions are never changed: a revert adds a new version, and a revert
 whose stored content no longer matches the digest of its record is refused.
 
-The digest covers the names and bytes of the files, not their modes: a change of the execute
-bit alone makes no version. Read-only is a rule of the code: the library refuses to write a
+The digest covers the names and bytes of the files, not their modes: the execute bit is not part
+of it, so a change of the execute bit alone makes no version. Read-only is a rule of the code: the library refuses to write a
 plugin skill, but the directories themselves are not protected from another process. Empty
 directories are not kept.
+
+## Activating library skills
+
+A skill of the library loads in a session only when the set of that session activates it. The
+sets live in the state, next to the MCP sets:
+
+- one set per agent, changed with `skill activate <name> --agent <agent>`;
+- one default set, used by every session without an agent and without a parent session, changed
+  with `skill activate <name> --default`.
+
+`skill activate` takes exactly one scope, `--agent` or `--default`. `--off` removes the skill
+from that set instead of adding it. `--when <path>` makes the activation conditional (see below)
+and cannot be combined with `--off`. `--off` on a skill that is already in the set removes it without
+reading the library, so it works even when the skill has since been deleted or cannot be read.
+`skill activate` can only add a skill the caller sees in the library, the same skills `skill show`
+returns. A skill that is private to another person or held by an organisation the caller does not
+belong to gets the same reply as a skill that does not exist, for the local operator too. A skill
+whose record cannot be read gets that reply as well, except for the local operator, who gets the
+cause. A malformed name gets its own refusal.
+When `--off` leaves the set of an agent empty, the reply says that the agent now has its own empty
+set and no longer inherits from its parent session. The empty set stays declared: the command does
+not remove it, so the agent keeps ignoring its parent until a skill is added to it again.
+Only the owner of the installation can run it, and it never runs inside a session.
+
+The set in force for a session follows these rules:
+
+- an agent that declares a set uses that set;
+- an agent that declares no set inherits the active set of its parent session, as MCP servers do;
+- a session without an agent follows its parent session when the state holds that session, as an
+  agent without a set does; a session with no parent, or with a parent the state does not know,
+  uses the default set;
+- when none of these gives a set, no library skill is active in the session.
+
+The sets apply to the backends that the host serves through its own engine: every backend
+without a native loader, such as codex, cursor and antigravity. On those, a library skill that
+is not active for a session is hidden from it when some set cites its name, even when a copy
+with the same name sits in one of the skill roots. A name that no set cites masks nothing: a
+learned or installed copy with that name keeps loading. Once the last set that cites a name drops
+it with `--off`, the local copy comes back. A backend that loads skills natively (claude) reads
+its own skill directories and receives nothing from the host, so the sets have no effect on it.
+A skill that does not come from the library is not affected by the sets.
+
+The condition of an activation is a relative path inside the session directory, cleaned before
+it is kept, with the wildcards of `path.Match` allowed (`docs/*.md`). The skill is active only
+while something matches the condition in the session directory. A condition that is absolute,
+leaves the directory, contains a NUL byte or is not a valid pattern is refused when it is set.
+It is evaluated on every turn through a root confined to the session directory, so a link
+pointing outside never matches.
+
+The sets and the library are read on every turn, so a change applies from the next turn on.
+When the state or the library directory cannot be read, the set in force stays and a warning is
+logged; when no set has been read yet in the session, the warning says that no activation is in
+force and nothing is hidden. When one record of the library cannot be read, that skill is
+reported, its name is hidden only if a set cites it, and the other skills keep working.
+
+The agent and the parent of a session are read from the state for each turn, by the session's
+name. A session that is not in the state gets the default set. Deleting or renaming an agent
+does not touch its set; this is the same as for MCP servers.
 
 ## Checks on write
 
@@ -296,6 +354,142 @@ Advisory, never blocking:
   finding reads `possible-secret` with its file and line. A keyed value that looks like a
   secret in a binary file gets the same finding.
 - Every `http://` or `https://` link in a text file, with its file, line and host.
+
+## Verbs of the library: rights, visibility and `--from`
+
+The library is reached through the `skill` family: `skill show`, `skill versions`,
+`skill create`, `skill edit`, `skill revert`, `skill share`, `skill import` and `skill promote`.
+`skill list` also shows the library rows the caller may see, beside the skills agents wrote for
+themselves.
+
+Owners are a person, a project or an organisation. `--owner` takes `me` (the caller, the
+default on create), `project:<name>` or `org:<name>`. A skill owned by a person is visible to
+that person only; a project skill is visible to the project's readers, an organisation skill
+to its members. A project with no members is open to any linked person, for reading and for
+writing. A session acts for the person it belongs to and sees what that person sees; a session
+with no person sees no library skill.
+
+In `skill list`, a library row carries its scope: `user` for a person, `project` for a project
+and `org` for an organisation. `--limit` caps only the skills agents wrote for themselves: the
+library rows are always listed in full.
+
+Rights, checked under the library lock on the record as it is at the moment of the write:
+
+- Read (`show`, `versions`, `list`): the owner, any project reader, any organisation member.
+- Write (`create`, `edit`, `revert`, `import`, `promote`): the owner, any project member with the
+  write role, any organisation admin. `import` and `promote` create a new skill, so they need the
+  write right on the owner they name.
+- Share (`share`): the write right on the current owner and on the target owner. A share
+  into an organisation needs an admin there; a share out of it needs the same admin right.
+- A plugin skill is read-only for everyone. A session never writes into the library.
+- A skill the caller may not see is reported as unknown, with the same text as a skill that
+  does not exist, so a name leaks nothing. The same holds for a `project:<name>` owner the caller
+  cannot see, and for a skill whose record cannot be read: a linked caller gets the unknown
+  answer, while the local operator gets the cause.
+- A write refused for rights says so and changes nothing: no version, no scratch directory,
+  no change to the record.
+
+The body of a skill is passed to `--body` or read from a local folder with `--from`. A value
+that starts with `---` (any `SKILL.md` does) must be given in the inline form
+`--body=<value>`, because a separate argument starting with `--` is read as a flag. `--from`
+reads the daemon's disk, so only the local principal may use it: a linked person sending
+`--from` is refused. The folder is opened as a root, and a symbolic link that leaves it is
+refused rather than copied. `--expect <n>` on `edit` refuses the write when the current
+version is not `n`. Without `--expect`, `edit` and `revert` both read the current version just before their write and are refused if another write lands in between, so a concurrent write is never overwritten silently. `revert` takes no `--expect`. `share` reads no version: it only checks the rights and the owner, at the moment of the write.
+
+## Proposals: propose, read, accept, refuse
+
+A proposal is a complete content offered beside a skill. It changes nothing while it is open:
+the skill keeps its current version, and `skill show` and `skill versions` do not move. It is
+decided once, by accepting it or refusing it.
+
+- `skill propose <name>` takes the same content as `edit` (`--body` or `--from`) and an optional
+  `--note`. It needs the write level on the skill, so a viewer who sees a skill cannot propose on
+  it. A session can propose for the person it belongs to; its proposal is recorded with the
+  origin `agent`. A person's proposal is recorded with the origin `person`.
+- `skill proposals <name>` lists the open and decided proposals of a skill. `skill proposal <name> <id>`
+  shows one: its base version, its author, its note, its status, the person who decided it with
+  the decision time, the reason of a refusal, and the diff of each file against the current version
+  (added, removed or modified, with the executable bit when it changed). Binary files show their
+  sizes only. Long files are cut to the changed lines with three lines of context, and a cut is
+  marked with `~`.
+- `skill proposal <name> <id> --file <path>` prints one file of the proposed content, whole. The
+  path is relative to the proposal and must stay inside it.
+- `skill accept <name> <id>` makes a version from the proposed content. The version keeps the
+  author of the proposal, and the accepter is recorded beside it. The digest of the stored
+  content is checked before the version is written. If the skill has moved since the proposal
+  was made, the accept is refused and names both versions; `--expect <n>` names the version the
+  accepter has read and accepts only if it is still current.
+- If the version is written but the proposal cannot be closed, `skill accept` says so: the new
+  version is active, the proposal stays open, and `skill refuse <name> <id>` closes it. The cause
+  goes to the daemon's log, not to the person.
+- `skill refuse <name> <id> [--reason <text>]` closes the proposal without touching the skill.
+- Only a member can accept or refuse. A session and a steward never can: the decision is a
+  human one. A decided proposal cannot be decided again.
+- A proposal is refused on a plugin skill, since plugin skills are read-only. A proposal that would
+  repeat the current content is refused too.
+- A skill holds at most 20 open proposals, and an author at most 5 open proposals on it.
+- A skill keeps the 20 proposals decided last. Deciding a proposal removes the ones decided earlier
+  beyond that count, in the order the decisions were made. The proposal with the highest number is
+  kept as well, even when it was decided long ago. A proposal number is never reused, so a removed
+  number reads as unknown (`no proposal <id> on <name>`), exactly like a number never given.
+- A note or a reason holds at most 2 KiB. A longer one is refused by every write that takes a note:
+  `create`, `edit`, `revert`, `propose` and `refuse`.
+- The text the CLI prints, such as a note, a reason, a description, a body or a proposed file, is
+  shown with its control characters escaped. Line feeds and tabs of multi-line text are kept; the
+  JSON output carries the text unchanged.
+- A skill the caller may not see answers as unknown on every proposal verb, as it does for the
+  other verbs. An unreadable proposal is reported in the `unreadable` field of the JSON listing,
+  and it does not hide the readable ones. The local operator sees the unreadable entries of the
+  skills it cannot read itself; other callers see only the readable proposals.
+- `--from` on `propose` reads the daemon's disk, so a session cannot use it: give the content
+  with `--body`.
+- Nothing is sent to anyone when a proposal is made, accepted or refused.
+
+## Importing and promoting: `skill import` and `skill promote`
+
+`skill import` brings a skill that already sits on this machine into the library, with the source
+`imported`. The local roots are the user's installed skill folders and the `skills.roots` of the
+config. `--from <folder>` adds one more folder, whose sub-folders are candidates. `import` is
+reserved to the owner of the installation: the operator role and linked people are refused, and
+so is a session. `promote` is open to linked people, as the memory verbs are, and is refused to a
+session.
+
+Without a name, `skill import` lists the candidates and writes nothing. Each row gives the name,
+the root and a state:
+
+- `absent from the library`: no library skill has this name, so an import would create one.
+- `identical to the current version`: the folder matches the current version of the library skill.
+- `identical to an older version`: the folder matches an older version of it.
+- `diverged from the library`: the folder matches no version. It is never written over.
+- `name already taken`: the library has a skill with this name that the caller cannot see, or whose
+  record is damaged. Nothing about its owner, versions or content is disclosed.
+- `unreadable`, with the reason: a symbolic link, a special file, an oversize folder, a missing
+  `SKILL.md`, or content the checks refuse. The row stays listed and does not block the others.
+
+A skill delivered by a plugin is marked `delivered by a plugin`, found through the `.herrscher-shipped.json`
+manifest of its root. A plugin skill is read-only, but importing it copies it: the library copy is
+then a skill of its own, owned by the person who imported it.
+
+With a name, `skill import <name>` imports that folder through the same write as `create`, so the
+checks run and their findings are shown. A name found in several roots is refused as ambiguous,
+and `--from` chooses the folder. A name already taken is refused: an import never adds a version.
+The source folder is opened read-only and is never modified, moved or deleted, and the answer says
+so.
+
+`skill promote <key>` copies a learned memory skill into the library, with the source `learned`.
+The memory key is read with the memory verbs' rule: a linked person may read it, and a key that
+cannot be read is reported as unknown. The skill is rendered as its `SKILL.md` by the same
+function as the projection of learned skills. The name is the last part of the key, or the value
+of `--as`; `--as` is the only way to name the copy differently, since `create` takes its name as an
+argument. A skill is refused, with its reason, when it is not a skill, when it is archived or not
+active, when its body is empty, or when its name cannot be a folder. The memory is not modified.
+`--owner` and `--note` work as on `create`.
+
+Promoting does not remove the learned skill, and neither copy changes the other. A promoted copy
+is active in a session only once `skill activate` adds it to that session's set (see
+"Activating library skills"), so right after a promotion the learned skill is still the only one
+that loads.
 
 ## Related
 

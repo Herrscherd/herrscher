@@ -3,12 +3,13 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -67,10 +68,10 @@ func (s stallHosts) ReadyForSession(ctx context.Context, name, _, _ string) (*st
 
 func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "api", Host: "box", Project: "api", Archived: true}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "api", Host: "box", Project: "api", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	hosts := &resumeHosts{allowed: "app"}
 	h.hosts = hosts
 	if err := h.Resume("api"); !errors.Is(err, errResumeProject) {
@@ -86,11 +87,11 @@ func TestHubResumeRefusesAProjectOffTheListBeforeReady(t *testing.T) {
 
 func TestHubResumeWaitingForARoomEndsWhenTheHubStops(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "parked", Host: "box", Archived: true}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "parked", Host: "box", Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	lifetime, stop := context.WithCancel(t.Context())
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withLifetime(lifetime))
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withLifetime(lifetime))
 	h.hosts = stallHosts{}
 	stop()
 	if err := h.Resume("parked"); !errors.Is(err, context.Canceled) {

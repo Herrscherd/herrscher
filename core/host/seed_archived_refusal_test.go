@@ -9,12 +9,13 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestOneShotSeedRefusesAnArchivedSession(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "doomed", ChannelID: "c-doomed", Incarnation: "doomed"}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "doomed", ChannelID: "c-doomed", Incarnation: "doomed"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.SetArchived("doomed", true); err != nil {

@@ -1,9 +1,6 @@
 package host
 
 import (
-	"context"
-	"crypto/ecdsa"
-	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -12,46 +9,24 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/devices"
 )
 
-func TestFifthWrongPairingCodeClosesTheWindowAtTheListener(t *testing.T) {
-	rig := newDeviceRig(t, time.Now)
-	_, parsed := rig.openWindow("viewer")
-	for attempt := 1; attempt <= 5; attempt++ {
-		wrong, err := devices.ParsePairingCode(wrongCodeLike(parsed.String()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := pairWithin(t, rig, wrong, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
-			t.Fatalf("wrong code %d = %v, want the generic refusal", attempt, err)
-		}
-	}
-	if err := pairWithin(t, rig, parsed, newDeviceKey(t)); !errors.Is(err, devices.ErrDaemonRefused) {
-		t.Fatalf("the right code after five wrong ones = %v, want the generic refusal", err)
-	}
-	if n := len(rig.st.DeviceRegistry().Devices); n != 0 {
-		t.Fatalf("a window closed by wrong codes enrolled %d devices", n)
-	}
-}
-
-func deviceRigWithPendingApproval(t *testing.T) (deviceRig, chan approvalVerdict) {
+func deviceRigWithPendingApproval(t *testing.T) (deviceRig, <-chan settledRequest) {
 	t.Helper()
-	rig := newDeviceRig(t, time.Now)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	answer := make(chan approvalVerdict, 1)
-	approvals.m["abc"] = &pendingApproval{id: "abc", req: approval.Request{Tool: "Bash", Subject: "ls"}, answer: answer, deadline: time.Now().Add(time.Hour)}
+	rig := newDeviceRig(t)
+	approvals := testApprovals(t, named("abc"))
+	asked := askAndWait(t, approvals, "", approval.Request{Tool: "Bash", Subject: "ls"})
 	rig.hub.approvals = approvals
 	lang := fixedLanguage(i18n.English)
-	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), lang, io.Discard, nil, nil, approvals, nil, nil); err != nil {
+	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), lang, io.Discard, rig.st, nil, approvals, nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
 		t.Fatal(err)
 	}
-	return rig, answer
+	return rig, asked.settled
 }
 
 func TestAnOperatorDeviceAnswersAnApprovalWithTheOperatorVerbs(t *testing.T) {
 	rig, answer := deviceRigWithPendingApproval(t)
-	creds, _ := rig.pairAndApprove("operator")
+	creds := rig.pairAndApprove("operator")
 	answered := deviceCommand(t, creds, rig.addr, "approve", "deny", "abc")
 	if answered.Err != nil {
 		t.Fatalf("an operator was refused the answer to an approval: %v", *answered.Err)
@@ -68,7 +43,7 @@ func TestAnOperatorDeviceAnswersAnApprovalWithTheOperatorVerbs(t *testing.T) {
 
 func TestAMemberDeviceRunsNoOperatorVerbAndAnswersNothing(t *testing.T) {
 	rig, answer := deviceRigWithPendingApproval(t)
-	creds, _ := rig.pairAndApprove("member")
+	creds := rig.pairAndApprove("member")
 	resp := deviceCommand(t, creds, rig.addr, "schedule", "add")
 	if resp.Err == nil || !strings.Contains(*resp.Err, "`operator`") {
 		t.Fatalf("a member ran an operator verb: %+v", resp)
@@ -86,7 +61,7 @@ func TestAMemberDeviceRunsNoOperatorVerbAndAnswersNothing(t *testing.T) {
 
 func TestAViewerCannotAnswerAnApproval(t *testing.T) {
 	rig, answer := deviceRigWithPendingApproval(t)
-	creds, _ := rig.pairAndApprove("viewer")
+	creds := rig.pairAndApprove("viewer")
 	for _, verb := range []string{"allow", "deny"} {
 		resp := deviceCommand(t, creds, rig.addr, "approve", verb, "abc")
 		if resp.Err == nil || !strings.Contains(*resp.Err, "`operator`") {
@@ -102,14 +77,14 @@ func TestAViewerCannotAnswerAnApproval(t *testing.T) {
 
 func TestDeviceListNamesTheRouteAndTheLastConnection(t *testing.T) {
 	clock := &steppedClock{now: time.Now().Truncate(time.Second)}
-	rig := newDeviceRig(t, clock.Now)
-	creds, _ := rig.pairAndApprove("viewer")
+	rig := newDeviceRigAt(t, clock.Now)
+	creds := rig.pairAndApprove("viewer")
 	clock.advance(time.Hour)
 	seenAt := clock.Now()
 	if resp := deviceCommand(t, creds, rig.addr, "schedule", "list"); resp.Err != nil {
 		t.Fatalf("schedule list: %v", *resp.Err)
 	}
-	list, err := dispatchDevice(rig.t, rig.reg, "device", "list")
+	list, err := dispatchText(rig.t.Context(), rig.reg, []string{"device", "list"})
 	if err != nil {
 		t.Fatalf("device list: %v", err)
 	}
@@ -122,12 +97,4 @@ func TestDeviceListNamesTheRouteAndTheLastConnection(t *testing.T) {
 	if !strings.Contains(list, "route: local listener") {
 		t.Fatalf("device list omits the route the device uses: %q", list)
 	}
-}
-
-func pairWithin(t *testing.T, rig deviceRig, code devices.PairingCode, key *ecdsa.PrivateKey) error {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(rig.t.Context(), deviceTestTimeout)
-	defer cancel()
-	_, err := PairDevice(ctx, rig.addr, code, rig.pin(), key)
-	return err
 }

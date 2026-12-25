@@ -7,14 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -26,7 +24,7 @@ func TestTheSelfToolsPreparerWarnsTheOperatorOfAHandEditedFile(t *testing.T) {
 	}, discardLogger(), drift, func(session, path string) {
 		warned = append(warned, session+" "+path)
 	})
-	prepare(t.Context(), state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"})
+	prepare(t.Context(), state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"})
 	if len(warned) != 1 || warned[0] != "s1 .mcp.json" {
 		t.Fatalf("operator warnings = %q, want the hand-edited .mcp.json of s1", warned)
 	}
@@ -44,7 +42,7 @@ func TestTheSelfToolsWarningClearsOnceTheFileIsRestored(t *testing.T) {
 		}
 		return nil
 	}, discardLogger(), drift, func(string, string) {})
-	sess := state.Session{Person: state.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "s1", Worktree: "/wt/s1"}
 	prepare(t.Context(), sess)
 	edited = false
 	prepare(t.Context(), sess)
@@ -72,20 +70,12 @@ func TestTheHandEditedWarningNamesTheFileAndHowToRestoreIt(t *testing.T) {
 	}
 }
 
-func TestTheHealthFactsListTheMissingEntryAndTheProbeIsDegraded(t *testing.T) {
+func TestTheHealthFactsListTheMissingEntry(t *testing.T) {
 	drift := newSelfToolsDrift(presentAsS1())
 	drift.record("s1", []string{".mcp.json"})
 	facts := measuredSelfTools(cli.NewRegistry(clitext.NewMessages()), config.Config{}, func(string) string { return "" }, drift)()
 	if len(facts.Missing) != 1 || facts.Missing[0] != "s1: .mcp.json" {
 		t.Fatalf("self tools facts = %+v, want the missing entry of s1", facts)
-	}
-	probes := selfToolsProbes(healthInputs{selfTools: func() health.SelfTools { return facts }})
-	if len(probes) != 1 {
-		t.Fatalf("self tools probes = %d, want one", len(probes))
-	}
-	report, _ := probes[0].Run(t.Context(), false)
-	if report.State != contracts.HealthDegraded {
-		t.Fatalf("self tools probe state = %v, want degraded while an entry is missing", report.State)
 	}
 }
 

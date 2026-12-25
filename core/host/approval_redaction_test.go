@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -106,7 +105,7 @@ func TestOtherVerbsKeepTheirSubject(t *testing.T) {
 }
 
 func mustBeSecret(path []string, name string) bool {
-	if len(path) > 0 && path[len(path)-1] == "set" && name == paramValue {
+	if len(path) > 0 && path[len(path)-1] == "set" && name == "value" {
 		return true
 	}
 	return slices.Contains(secretParamsOf(strings.Join(path, " ")), name)
@@ -127,7 +126,7 @@ func TestEverySecretParamOfTheRealRegistryIsMarked(t *testing.T) {
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, sup, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}, st, sup, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}

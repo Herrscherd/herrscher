@@ -28,7 +28,7 @@ type chatVerbs struct {
 	reads atomic.Int32
 }
 
-func newPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs) {
+func newPluginWritesRig(t *testing.T, policy config.PluginWrites) (connRig, *chatVerbs) {
 	t.Helper()
 	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy)
 	verbs := &chatVerbs{}
@@ -52,17 +52,17 @@ func newPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs)
 }
 
 func TestUnderAllowAPluginWriteRunsWithoutAQuestion(t *testing.T) {
-	rig, verbs := newPluginWritesRig(t, pluginWritesAllow)
+	rig, verbs := newPluginWritesRig(t, config.PluginWritesAllow)
 	if out, err := rig.dispatch(t, "chat", "channel", "post", "--text", "hi"); err != nil || out != "posted" {
 		t.Fatalf("post = %q, %v", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 || verbs.posts.Load() != 1 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 || verbs.posts.Load() != 1 {
 		t.Fatalf("pending %+v, posts %d, want the post run at once", pending, verbs.posts.Load())
 	}
 }
 
 func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
-	rig, verbs := newPluginWritesRig(t, pluginWritesAsk)
+	rig, verbs := newPluginWritesRig(t, config.PluginWritesAsk)
 	if out, err := rig.dispatch(t, "chat", "channel", "read"); err != nil || out != "read" {
 		t.Fatalf("a declared read under ask = %q, %v, want it run at once", out, err)
 	}
@@ -74,7 +74,7 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 		}
 		done := rig.dispatchAsync(t, []string{"chat", "channel", "post", "--text", "hi"})
 		pending := onlyPending(t, rig.approvals)
-		if pending.Tool != approval.VerbTool || pending.Subject != "chat channel post --text hi" {
+		if pending.Request.Tool != approval.VerbTool || pending.Request.Subject != "chat channel post --text hi" {
 			t.Fatalf("steward %v: pending = %+v, want the post asked", steward, pending)
 		}
 		answerApproval(rig.approvals, pending.ID, approval.Deny)
@@ -87,12 +87,12 @@ func TestUnderAskAPluginWriteIsPutToTheOperatorAndAReadIsNot(t *testing.T) {
 	}
 }
 
-func newMountedPluginWritesRig(t *testing.T, policy pluginWrites) (connRig, *chatVerbs) {
+func newMountedPluginWritesRig(t *testing.T, policy config.PluginWrites) (connRig, *chatVerbs) {
 	t.Helper()
 	return newDeclaredPluginWritesRig(t, policy, func(post contracts.LeafNode) contracts.LeafNode { return post })
 }
 
-func newDeclaredPluginWritesRig(t *testing.T, policy pluginWrites, declare func(contracts.LeafNode) contracts.LeafNode) (connRig, *chatVerbs) {
+func newDeclaredPluginWritesRig(t *testing.T, policy config.PluginWrites, declare func(contracts.LeafNode) contracts.LeafNode) (connRig, *chatVerbs) {
 	t.Helper()
 	rig := newConnRigClassed(t, connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, policy)
 	verbs := &chatVerbs{}
@@ -114,7 +114,7 @@ func newDeclaredPluginWritesRig(t *testing.T, policy pluginWrites, declare func(
 }
 
 func TestAPluginWriteDeclaredNeverForSessionsIsRefusedWithoutAQuestion(t *testing.T) {
-	for _, policy := range []pluginWrites{pluginWritesAsk, pluginWritesAllow} {
+	for _, policy := range []config.PluginWrites{config.PluginWritesAsk, config.PluginWritesAllow} {
 		for _, steward := range []bool{false, true} {
 			t.Run(adminHolderCase(policy, steward), func(t *testing.T) {
 				assertNeverForSessionsPluginWriteRefused(t, policy, steward)
@@ -123,7 +123,7 @@ func TestAPluginWriteDeclaredNeverForSessionsIsRefusedWithoutAQuestion(t *testin
 	}
 }
 
-func assertNeverForSessionsPluginWriteRefused(t *testing.T, policy pluginWrites, steward bool) {
+func assertNeverForSessionsPluginWriteRefused(t *testing.T, policy config.PluginWrites, steward bool) {
 	t.Helper()
 	rig, verbs := newDeclaredPluginWritesRig(t, policy, func(post contracts.LeafNode) contracts.LeafNode {
 		return post.Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
@@ -143,10 +143,10 @@ func assertNeverForSessionsPluginWriteRefused(t *testing.T, policy pluginWrites,
 
 func TestAMountedPluginWriteIsPutToTheOperatorUnderAskAndRunsUnderAllow(t *testing.T) {
 	t.Run("ask", func(t *testing.T) {
-		rig, verbs := newMountedPluginWritesRig(t, pluginWritesAsk)
+		rig, verbs := newMountedPluginWritesRig(t, config.PluginWritesAsk)
 		done := rig.dispatchAsync(t, []string{"chat", "channel", "post"})
 		pending := onlyPending(t, rig.approvals)
-		if pending.Tool != approval.VerbTool || pending.Subject != "chat channel post" {
+		if pending.Request.Tool != approval.VerbTool || pending.Request.Subject != "chat channel post" {
 			t.Fatalf("pending = %+v, want the mounted plugin write asked to the operator", pending)
 		}
 		answerApproval(rig.approvals, pending.ID, approval.Deny)
@@ -158,31 +158,31 @@ func TestAMountedPluginWriteIsPutToTheOperatorUnderAskAndRunsUnderAllow(t *testi
 		}
 	})
 	t.Run("allow", func(t *testing.T) {
-		rig, verbs := newMountedPluginWritesRig(t, pluginWritesAllow)
+		rig, verbs := newMountedPluginWritesRig(t, config.PluginWritesAllow)
 		if out, err := rig.dispatch(t, "chat", "channel", "post"); err != nil || out != "posted" {
 			t.Fatalf("post = %q, %v, want it run at once", out, err)
 		}
-		if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 || verbs.posts.Load() != 1 {
+		if pending := rig.approvals.Waiting(); len(pending) != 0 || verbs.posts.Load() != 1 {
 			t.Fatalf("pending %+v, posts %d, want the mounted write run without a question", pending, verbs.posts.Load())
 		}
 	})
 }
 
 func TestUnderAskARuleLetsThePluginWriteThrough(t *testing.T) {
-	rig, verbs := newPluginWritesRig(t, pluginWritesAsk)
-	if err := rig.store.AddApprovalRule("allow Herrscher(chat channel post *)"); err != nil {
+	rig, verbs := newPluginWritesRig(t, config.PluginWritesAsk)
+	if err := rig.store.AddApprovalRule("allow Herrscher(chat channel post *)", approval.OriginManual); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := rig.dispatch(t, "chat", "channel", "post", "--text", "hi"); err != nil || out != "posted" {
 		t.Fatalf("post under a rule = %q, %v", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 || verbs.posts.Load() != 1 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 || verbs.posts.Load() != 1 {
 		t.Fatalf("pending %+v, posts %d, want the rule to let it through unasked", pending, verbs.posts.Load())
 	}
 }
 
 func TestAPluginAdminVerbIsNeverPutToTheOperatorForASession(t *testing.T) {
-	for _, policy := range []pluginWrites{pluginWritesAsk, pluginWritesAllow} {
+	for _, policy := range []config.PluginWrites{config.PluginWritesAsk, config.PluginWritesAllow} {
 		for _, steward := range []bool{false, true} {
 			t.Run(adminHolderCase(policy, steward), func(t *testing.T) {
 				assertAdminPluginVerbRefused(t, policy, steward)
@@ -191,7 +191,7 @@ func TestAPluginAdminVerbIsNeverPutToTheOperatorForASession(t *testing.T) {
 	}
 }
 
-func adminHolderCase(policy pluginWrites, steward bool) string {
+func adminHolderCase(policy config.PluginWrites, steward bool) string {
 	holder := "agent"
 	if steward {
 		holder = "steward"
@@ -199,7 +199,7 @@ func adminHolderCase(policy pluginWrites, steward bool) string {
 	return policy.String() + " " + holder
 }
 
-func assertAdminPluginVerbRefused(t *testing.T, policy pluginWrites, steward bool) {
+func assertAdminPluginVerbRefused(t *testing.T, policy config.PluginWrites, steward bool) {
 	t.Helper()
 	rig, verbs := newPluginWritesRig(t, policy)
 	if steward {
@@ -210,7 +210,7 @@ func assertAdminPluginVerbRefused(t *testing.T, policy pluginWrites, steward boo
 	if err := <-rig.dispatchAsync(t, []string{"chat", "channel", "wipe"}); err == nil {
 		t.Fatal("a session ran a plugin verb declared admin")
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("pending %+v, want no question put to the operator for an admin plugin verb", pending)
 	}
 	if verbs.posts.Load() != 0 {
@@ -221,16 +221,16 @@ func assertAdminPluginVerbRefused(t *testing.T, policy pluginWrites, steward boo
 func TestTheDaemonReadsAPluginWritesTypoAsAskAndWarnsOnce(t *testing.T) {
 	cases := []struct {
 		name, env, configured string
-		want                  pluginWrites
+		want                  config.PluginWrites
 		warning               string
 	}{
-		{"nothing set", "", "", pluginWritesAllow, ""},
-		{"config ask", "", "ask", pluginWritesAsk, ""},
-		{"env wins over config", "allow", "ask", pluginWritesAllow, ""},
-		{"env letter case", " ASK ", "", pluginWritesAsk, ""},
-		{"config typo", "", "alow", pluginWritesAsk, config.PluginWritesKey + ` is "alow"`},
-		{"env wins over a config typo", "allow", "alow", pluginWritesAllow, config.PluginWritesKey + ` is "alow"`},
-		{"env typo", "maybe", "allow", pluginWritesAsk, EnvPluginWrites + ` is "maybe"`},
+		{"nothing set", "", "", config.PluginWritesAllow, ""},
+		{"config ask", "", "ask", config.PluginWritesAsk, ""},
+		{"env wins over config", "allow", "ask", config.PluginWritesAllow, ""},
+		{"env letter case", " ASK ", "", config.PluginWritesAsk, ""},
+		{"config typo", "", "alow", config.PluginWritesAsk, config.PluginWritesKey + ` is "alow"`},
+		{"env wins over a config typo", "allow", "alow", config.PluginWritesAllow, config.PluginWritesKey + ` is "alow"`},
+		{"env typo", "maybe", "allow", config.PluginWritesAsk, EnvPluginWrites + ` is "maybe"`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -272,7 +272,7 @@ func startSettingsWithPluginWrites(t *testing.T, configured string) (hubSettings
 func TestHealthShowsThePluginWritesTypoAndTheAskInForce(t *testing.T) {
 	configured := config.Config{Approvals: &config.ApprovalsConfig{PluginWrites: "alow"}}
 	facts := measuredSelfTools(cli.NewRegistry(clitext.NewMessages()), configured, func(string) string { return "" }, newSelfToolsDrift(presentAsS1()))()
-	if facts.PluginWrites != pluginWritesAskName || facts.PluginWritesUnknown != "alow" || facts.PluginWritesFrom != config.PluginWritesKey {
+	if facts.PluginWrites != config.PluginWritesAsk.String() || facts.PluginWritesUnknown != "alow" || facts.PluginWritesFrom != config.PluginWritesKey {
 		t.Fatalf("self tools facts = %+v, want ask in force for alow in %s", facts, config.PluginWritesKey)
 	}
 }

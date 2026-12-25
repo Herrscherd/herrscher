@@ -3,6 +3,8 @@ package host
 import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -59,7 +61,7 @@ func connectorCallerOf(store *state.State, principal authz.Principal) (connector
 	if sess, ok := store.FindSession(principal.Session); ok {
 		caller.Agent = sess.Agent
 		caller.Incarnation = sess.Incarnation
-		if sess.Host == "" || sess.Host == state.LocalHost {
+		if sess.Host == "" || sess.Host == fleet.Local {
 			caller.Worktree = sess.Worktree
 		}
 	}
@@ -81,7 +83,7 @@ type connectorOwnership struct {
 
 func (o connectorOwnership) personOf(caller connectors.Caller) (string, error) {
 	if caller.Session == "" {
-		return state.LocalPersonID, nil
+		return authz.LocalPersonID, nil
 	}
 	return requiredPersonOf(o.store, authz.SessionPrincipal(caller.Session))
 }
@@ -91,7 +93,7 @@ func (o connectorOwnership) CheckNew(caller connectors.Caller, instance string) 
 	if err != nil {
 		return err
 	}
-	return o.store.CheckNewConnection(connectorConnectionID(o.family, instance), person)
+	return o.store.CheckNewConnection(connection.ID(o.family, instance), person)
 }
 
 func (o connectorOwnership) Claim(caller connectors.Caller, instance string, byDefault bool) error {
@@ -99,5 +101,5 @@ func (o connectorOwnership) Claim(caller connectors.Caller, instance string, byD
 	if err != nil {
 		return err
 	}
-	return o.store.AttachConnection(connectorConnectionID(o.family, instance), o.family, person, byDefault)
+	return o.store.AttachConnection(connection.ID(o.family, instance), o.family, person, byDefault)
 }

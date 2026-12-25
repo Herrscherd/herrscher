@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +10,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -50,12 +51,12 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	partDir := t.TempDir()
 	statePath := filepath.Join(partDir, "state.json")
 	st := state.NewState(statePath)
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "orchestrator", ChannelID: "channel", Agent: "orchestrator"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
@@ -63,7 +64,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, pluginWritesAllow)
+	h := newHub(st, sup, nil, partDir, reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	h.coordinator = &recordingCoord{}
 	if withDesk {

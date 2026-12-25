@@ -10,7 +10,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -59,7 +60,7 @@ func sessionWatchRun(messages *clitext.Messages, store *state.State, journal *ev
 }
 
 func watchLeaf(path contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-	return contracts.Leaf(path, contracts.EffectRead, run).Access(sessionResource).Identified(true).Announced(false).SessionParam(paramName).
+	return contracts.Leaf(path, contracts.EffectRead, run).Access(authz.SessionResource).Identified(true).Announced(false).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam(paramSince, clitext.CmdParamSessionWatchSince, false).
 		ValueParam(paramHistory, clitext.CmdParamSessionWatchHistory, false).
@@ -74,7 +75,7 @@ func replayRequested(input contracts.Input) bool {
 
 // SessionSlug is the name the daemon files a session under when it is created or looked up from name.
 func SessionSlug(name string) string {
-	return manager.SessionSlug(name)
+	return slug.Of(name)
 }
 
 func journaledEvents(messages *clitext.Messages, store *state.State, journal *eventJournal, raw, rawSince string) ([]wireEvent, error) {

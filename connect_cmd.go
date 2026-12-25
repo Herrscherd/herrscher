@@ -33,7 +33,7 @@ func connectTerminalRun(messages *clitext.Messages, verb, sub string) host.Termi
 	}
 }
 
-func connectRun(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, path []string, input contracts.Input, output io.Writer) error {
+func connectRun(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, path []string, input contracts.Input, output io.Writer) error {
 	switch path[1] {
 	case connectSubStatus:
 		return connectStatus(ctx, messages, lang, signIns, output)
@@ -45,7 +45,7 @@ func connectRun(ctx context.Context, messages *clitext.Messages, lang i18n.Langu
 	return connectUsage(messages, lang)
 }
 
-func connectLoginCmd(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, input contracts.Input, output io.Writer) error {
+func connectLoginCmd(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, input contracts.Input, output io.Writer) error {
 	sign, err := connectProviderOf(messages, lang, signIns, input)
 	if err != nil {
 		return err
@@ -61,7 +61,7 @@ func connectLoginCmd(ctx context.Context, messages *clitext.Messages, lang i18n.
 	return connectSignIn(ctx, messages, lang, sign, connectOptions{host: forgeHost, folders: folders}, output)
 }
 
-func connectLogoutCmd(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, input contracts.Input, output io.Writer) error {
+func connectLogoutCmd(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, input contracts.Input, output io.Writer) error {
 	sign, err := connectProviderOf(messages, lang, signIns, input)
 	if err != nil {
 		return err
@@ -73,18 +73,18 @@ func connectLogoutCmd(ctx context.Context, messages *clitext.Messages, lang i18n
 	return connectLogout(ctx, messages, lang, sign, forgeHost, output)
 }
 
-func connectProviderOf(messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, input contracts.Input) (host.SignInConnections, error) {
+func connectProviderOf(messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, input contracts.Input) (connectors.ForgeSignIn, error) {
 	if len(input.Rest) != 1 {
-		return host.SignInConnections{}, connectUsage(messages, lang)
+		return connectors.ForgeSignIn{}, connectUsage(messages, lang)
 	}
-	sign, err := pickSignIn(signIns, input.Rest[0])
+	sign, err := connectors.ForgeSignInOf(signIns, input.Rest[0])
 	if err != nil {
-		return host.SignInConnections{}, renderCaused(messages, lang, escapedError{err}, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: input.Rest[0]})
+		return connectors.ForgeSignIn{}, renderCaused(messages, lang, escapedError{err}, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: input.Rest[0]})
 	}
 	return sign, nil
 }
 
-func connectHostOf(messages *clitext.Messages, lang i18n.Language, sign host.SignInConnections, input contracts.Input) (contracts.ForgeHost, error) {
+func connectHostOf(messages *clitext.Messages, lang i18n.Language, sign connectors.ForgeSignIn, input contracts.Input) (contracts.ForgeHost, error) {
 	value, given := input.Args[host.ConnectHostParam]
 	if !given {
 		return sign.DefaultHost()
@@ -104,16 +104,7 @@ func connectFoldersOf(input contracts.Input) ([]string, error) {
 	return connectors.ParseFolders(value)
 }
 
-func pickSignIn(signIns []host.SignInConnections, family string) (host.SignInConnections, error) {
-	for index := range signIns {
-		if signIns[index].Family() == family {
-			return signIns[index], nil
-		}
-	}
-	return host.SignInConnections{}, host.ErrSignInConnectorMissing
-}
-
-func signInFamilies(signIns []host.SignInConnections) string {
+func signInFamilies(signIns []connectors.ForgeSignIn) string {
 	families := make([]string, 0, len(signIns))
 	for index := range signIns {
 		families = append(families, signIns[index].Family())
@@ -135,7 +126,7 @@ func connectUsage(messages *clitext.Messages, lang i18n.Language) error {
 	return exitStatusError{code: exitUsage}
 }
 
-func connectSignIn(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sign host.SignInConnections, opts connectOptions, output io.Writer) error {
+func connectSignIn(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sign connectors.ForgeSignIn, opts connectOptions, output io.Writer) error {
 	translator := messages.For(lang)
 	var showErr error
 	run := contracts.SignInRun{
@@ -159,7 +150,7 @@ func connectFailure(messages *clitext.Messages, lang i18n.Language, forgeHost co
 	return renderCaused(messages, lang, escapedError{cause}, clitext.ConnectFailed, clitext.Params{clitext.ParamHost: forgeHost.String()})
 }
 
-func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []host.SignInConnections, output io.Writer) error {
+func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.Language, signIns []connectors.ForgeSignIn, output io.Writer) error {
 	translator := messages.For(lang)
 	var connections []connectors.ForgeConnection
 	for index := range signIns {
@@ -189,7 +180,7 @@ func connectStatus(ctx context.Context, messages *clitext.Messages, lang i18n.La
 	return nil
 }
 
-func writeSignInPages(translator *clitext.Translator, sign host.SignInConnections, output io.Writer) error {
+func writeSignInPages(translator *clitext.Translator, sign connectors.ForgeSignIn, output io.Writer) error {
 	pages := sign.Pages()
 	if pages.Install != "" {
 		if err := writeText(output, translator, clitext.ConnectInstallLine, clitext.Params{clitext.ParamURL: pages.Install}); err != nil {
@@ -202,7 +193,7 @@ func writeSignInPages(translator *clitext.Translator, sign host.SignInConnection
 	return writeText(output, translator, clitext.ConnectRevokeLine, clitext.Params{clitext.ParamURL: pages.Revoke})
 }
 
-func defaultHostText(sign host.SignInConnections) string {
+func defaultHostText(sign connectors.ForgeSignIn) string {
 	forgeHost, err := sign.DefaultHost()
 	if err != nil {
 		return ""
@@ -232,7 +223,7 @@ func writeStatusLine(ctx context.Context, translator *clitext.Translator, connec
 	return emitf(output, "%s\n", line)
 }
 
-func connectLogout(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sign host.SignInConnections, forgeHost contracts.ForgeHost, output io.Writer) error {
+func connectLogout(ctx context.Context, messages *clitext.Messages, lang i18n.Language, sign connectors.ForgeSignIn, forgeHost contracts.ForgeHost, output io.Writer) error {
 	translator := messages.For(lang)
 	params := clitext.Params{clitext.ParamHost: forgeHost.String()}
 	found, outcome, err := sign.Disconnect(ctx, forgeHost)

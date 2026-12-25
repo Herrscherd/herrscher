@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"slices"
 	"sync"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -19,21 +19,20 @@ import (
 const balanceTimeout = 5 * time.Second
 
 type accountFallback struct {
-	source       *usageSource
-	gateways     []Deps
+	reporter     *usage.Reporter
 	timeout      time.Duration
 	tokenDefault func(ctx context.Context, person, vendor string) bool
 }
 
-func newAccountFallback(source *usageSource, gateways []Deps) *accountFallback {
-	return &accountFallback{source: source, gateways: gateways, timeout: balanceTimeout}
+func newAccountFallback(reporter *usage.Reporter) *accountFallback {
+	return &accountFallback{reporter: reporter, timeout: balanceTimeout}
 }
 
-func accountFallbackFor(cfg config.Config, source *usageSource, gateways []Deps, tokenDefault func(ctx context.Context, person, vendor string) bool) *accountFallback {
+func accountFallbackFor(cfg config.Config, reporter *usage.Reporter, tokenDefault func(ctx context.Context, person, vendor string) bool) *accountFallback {
 	if !cfg.AccountFallback() {
 		return nil
 	}
-	fallback := newAccountFallback(source, gateways)
+	fallback := newAccountFallback(reporter)
 	fallback.tokenDefault = tokenDefault
 	return fallback
 }
@@ -43,19 +42,9 @@ func tokenDefaultOf(store *state.State) func(ctx context.Context, person, vendor
 		if _, declared := declaration.Token(vendor); !declared {
 			return false
 		}
-		connID := chooseConnection(store, person, vendor, declaredConnections(store))
-		return connID != "" && holdsStoredToken(ctx, connID)
+		connID := connection.ChooseDeclared(store, person, vendor)
+		return connID != "" && storedTokens().Holds(ctx, connID)
 	}
-}
-
-func declaredConnections(store *state.State) map[string]bool {
-	live := make(map[string]bool)
-	for _, mark := range store.SnapshotConnectionMarks() {
-		if mark.Declared {
-			live[mark.ID] = true
-		}
-	}
-	return live
 }
 
 func (f *accountFallback) TokenConnection(ctx context.Context, person, vendor string) bool {
@@ -65,35 +54,7 @@ func (f *accountFallback) TokenConnection(ctx context.Context, person, vendor st
 func (f *accountFallback) Balance(ctx context.Context, vendor, planned string) usage.Choice {
 	ctx, cancel := context.WithTimeout(ctx, f.timeout)
 	defer cancel()
-	return usage.ChooseAccount(planned, f.readVendor(ctx, vendor))
-}
-
-func (f *accountFallback) readVendor(ctx context.Context, vendor string) []usage.AccountLimits {
-	targets := slices.DeleteFunc(f.source.targets(usageQuery{}), func(target usage.Target) bool {
-		return target.Vendor != vendor
-	})
-	return f.source.limits.Read(ctx, defaultFirst(targets))
-}
-
-func defaultFirst(targets []usage.Target) []usage.Target {
-	if !slices.ContainsFunc(targets, func(target usage.Target) bool { return target.Default }) {
-		for index := range targets {
-			if targets[index].Account == "" {
-				targets[index].Default = true
-			}
-		}
-	}
-	slices.SortStableFunc(targets, func(left, right usage.Target) int {
-		switch {
-		case left.Default == right.Default:
-			return 0
-		case left.Default:
-			return -1
-		default:
-			return 1
-		}
-	})
-	return targets
+	return f.reporter.Balance(ctx, vendor, planned)
 }
 
 func gatewayOfSession(gws []Deps, home state.HomeRef, gateways []string) (Deps, bool) {
@@ -129,7 +90,7 @@ func (r gatewayNotices) Wait() {
 }
 
 func (r gatewayNotices) Notify(ctx context.Context, session string, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
-	r.socket.notice(session, notice)
+	r.socket.Announce(session, notice)
 	if r.quiet.holds(notice, false) {
 		return
 	}

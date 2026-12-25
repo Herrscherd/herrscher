@@ -7,6 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -111,13 +112,13 @@ func TestUnderAskTheCapabilityBlockPromisesThePluginReadsAlone(t *testing.T) {
 		pluginLeaf(t, "post", contracts.EffectSend),
 	)
 	specs := []contracts.Spec{{Path: []string{"chat", "channel", "read"}}, {Path: []string{"chat", "channel", "post"}}}
-	blockUnder := func(policy pluginWrites) string {
+	blockUnder := func(policy config.PluginWrites) string {
 		return CapabilityEnvPair(specs, func(path []string) authz.Verb { return withPluginWrites(reg.Index().Verb(path), policy) })
 	}
-	if asked := blockUnder(pluginWritesAsk); !strings.Contains(asked, "chat: channel read") || strings.Contains(asked, "post") {
+	if asked := blockUnder(config.PluginWritesAsk); !strings.Contains(asked, "chat: channel read") || strings.Contains(asked, "post") {
 		t.Fatalf("under ask the block = %q, want the read promised and the post left out", asked)
 	}
-	if allowed := blockUnder(pluginWritesAllow); !strings.Contains(allowed, "chat: channel post") {
+	if allowed := blockUnder(config.PluginWritesAllow); !strings.Contains(allowed, "chat: channel post") {
 		t.Fatalf("under allow the block = %q, want the post promised", allowed)
 	}
 }

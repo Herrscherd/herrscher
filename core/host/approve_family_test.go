@@ -21,7 +21,7 @@ import (
 
 func TestApproveVerbsAreDecidedByTheirLeafThroughTheHub(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, map[string]string{"chat:2": "operator", "chat:3": "member", "chat:4": "viewer"})
-	h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := authzHubWithApprovals(t, st, testApprovals(t))
 	for _, tc := range []struct {
 		name    string
 		who     string
@@ -153,7 +153,7 @@ func TestApproveAskAtTheCeilingIsRefusedByTheDeskBeforeTheHubCuts(t *testing.T) 
 		t.Fatal("approve ask is not mounted")
 	}
 	synctest.Test(t, func(t *testing.T) {
-		desk := newStoredWaitDesk(t, state.MaxApprovalWait)
+		desk := newStoredWaitDesk(t, approval.MaxWait)
 		ctx, cancel := context.WithTimeout(context.Background(), ask.Bound)
 		defer cancel()
 		started := time.Now()
@@ -165,8 +165,8 @@ func TestApproveAskAtTheCeilingIsRefusedByTheDeskBeforeTheHubCuts(t *testing.T) 
 		if ctx.Err() != nil {
 			t.Fatalf("the hub cut approve ask before the desk refused it: %v", ctx.Err())
 		}
-		if elapsed != state.MaxApprovalWait {
-			t.Fatalf("the desk refused after %v, want its ceiling %v", elapsed, state.MaxApprovalWait)
+		if elapsed != approval.MaxWait {
+			t.Fatalf("the desk refused after %v, want its ceiling %v", elapsed, approval.MaxWait)
 		}
 	})
 }
@@ -215,7 +215,7 @@ func TestApproveDecisionsPerPrincipalThroughTheHub(t *testing.T) {
 	} {
 		st := authzState(t, sessions, tc.roles)
 		linkDeviceToPerson(t, st, "0123")
-		h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+		h := authzHubWithApprovals(t, st, testApprovals(t))
 		_, err := h.authorize(approvePrincipalContext(tc.who), tc.args)
 		if refused := err != nil; refused != tc.refused {
 			t.Errorf("%s, %s %v: refused = %v (%v), want %v", tc.table, tc.who, tc.args, refused, err, tc.refused)
@@ -231,7 +231,8 @@ func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessi
 	t.Helper()
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), nil); err != nil {
+	table := newSessionTable(clitext.NewMessages(), nil, nil)
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, testApprovals(t), table, accessOver(t, st, table), nil); err != nil {
 		t.Fatal(err)
 	}
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(operator))

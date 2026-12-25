@@ -20,7 +20,7 @@ func TestRecreatingAHandEditedSessionWritesTheRegistryAgain(t *testing.T) {
 	if err := st.SetHome(state.HomeRef{ID: "cat1", Type: "category"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "cedar"}); err != nil {
+	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "cedar"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddMCPServers([]mcp.Record{{Name: "neublox", Transport: agent.TransportStdio, Command: "neublox", Status: mcp.StatusPending}}); err != nil {

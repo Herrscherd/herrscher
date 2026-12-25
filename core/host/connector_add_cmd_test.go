@@ -57,7 +57,7 @@ func (r connRig) callAsync(ctx context.Context, t *testing.T, argv ...string) <-
 func (r connRig) allowOnly(t *testing.T, subject string) {
 	t.Helper()
 	pending := onlyPending(t, r.approvals)
-	if pending.Tool != approval.VerbTool || pending.Subject != subject {
+	if pending.Request.Tool != approval.VerbTool || pending.Request.Subject != subject {
 		t.Fatalf("pending = %+v, want Herrscher(%s)", pending, subject)
 	}
 	if !answerApproval(r.approvals, pending.ID, approval.Allow) {
@@ -121,7 +121,7 @@ func TestADriveAddIsPutToTheOperatorEvenForASteward(t *testing.T) {
 		}
 		done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 		pending := onlyPending(t, rig.approvals)
-		if pending.Tool != approval.VerbTool || pending.Subject != "alpha add box --kind linked" {
+		if pending.Request.Tool != approval.VerbTool || pending.Request.Subject != "alpha add box --kind linked" {
 			t.Fatalf("steward %v: pending = %+v, want Herrscher(alpha add box --kind dropbox)", steward, pending)
 		}
 		answerApproval(rig.approvals, pending.ID, approval.Deny)
@@ -236,7 +236,7 @@ func TestASignInIsRefusedWhenNoGatewayKeepsTheLinkFromTheSession(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "nowhere safe") {
 		t.Fatalf("alpha add = %q, %v, want a refusal naming why the link cannot be sent", out, err)
 	}
-	if pending := pendingApprovals(rig.approvals, nil); len(pending) != 0 {
+	if pending := rig.approvals.Waiting(); len(pending) != 0 {
 		t.Fatalf("the operator was asked about a sign in whose link could not be sent: %+v", pending)
 	}
 	if runs := rig.fake.SignIns(); len(runs) != 0 {
@@ -253,7 +253,7 @@ func TestAnOperatorChannelSessionMayAskForASignIn(t *testing.T) {
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "linked")
 	pending := onlyPending(t, rig.approvals)
-	if pending.Subject != "alpha add box --kind linked" {
+	if pending.Request.Subject != "alpha add box --kind linked" {
 		t.Fatalf("pending = %+v, want the sign in put to the operator", pending)
 	}
 	answerApproval(rig.approvals, pending.ID, approval.Deny)

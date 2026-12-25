@@ -2,24 +2,26 @@ package host
 
 import (
 	"errors"
-	"io"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestRefusedResumeIsRelaunchedByTheNextReconcile(t *testing.T) {
 	name := "refused-resume-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	var starts, stops atomic.Int32
 	h.startBridge = func(state.Session, time.Duration) error {
@@ -56,11 +58,11 @@ func TestAcceptFailureRetiredBridgeIsRelaunchedByReconcile(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "accept-relaunch-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	warnings := &lockedBuffer{}
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(warnings))
+	warnings := &warntest.Buffer{}
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(warnings))
 	h.runtime = layout
 	h.teardownGrace = time.Minute
 	h.listen = brokenFirstListen()
@@ -75,7 +77,7 @@ func TestAcceptFailureRetiredBridgeIsRelaunchedByReconcile(t *testing.T) {
 	}
 	t.Cleanup(func() { h.goDead(name) })
 
-	if err := h.goLiveBridged(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: "first"}); err != nil {
+	if err := h.goLiveBridged(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: "first"}); err != nil {
 		t.Fatal(err)
 	}
 	awaitWarning(t, warnings, errTerminalAccept.Error())

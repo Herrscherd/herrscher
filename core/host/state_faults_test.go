@@ -16,8 +16,23 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func faultSources() map[string]string {
-	return map[string]string{"state": "../internal/state/*.go", "mcp": "../internal/mcp/record.go"}
+type faultSource struct {
+	pkg     string
+	pattern string
+}
+
+func faultSources() []faultSource {
+	return []faultSource{
+		{pkg: "state", pattern: "../internal/state/*.go"},
+		{pkg: "mcp", pattern: "../internal/mcp/record.go"},
+		{pkg: "connection", pattern: "../internal/connection/*.go"},
+		{pkg: "forge", pattern: "../internal/forge/agent_review.go"},
+		{pkg: "forge", pattern: "../internal/forge/pull_request.go"},
+		{pkg: "organisation", pattern: "../internal/organisation/errors.go"},
+		{pkg: "projects", pattern: "../internal/projects/errors.go"},
+		{pkg: "authz", pattern: "../internal/authz/actor.go"},
+		{pkg: "skilllibrary", pattern: "../internal/skilllibrary/activation.go"},
+	}
 }
 
 func TestEveryExportedStoreSentinelHasItsTranslation(t *testing.T) {
@@ -47,10 +62,10 @@ func TestEveryStateFaultRendersInFrench(t *testing.T) {
 func exportedSentinels(t *testing.T) []string {
 	t.Helper()
 	var names []string
-	for pkg, pattern := range faultSources() {
-		for _, path := range sourceFilesMatching(t, pattern) {
+	for _, source := range faultSources() {
+		for _, path := range sourceFilesMatching(t, source.pattern) {
 			for _, name := range sentinelNamesIn(t, path) {
-				names = append(names, pkg+"."+name)
+				names = append(names, source.pkg+"."+name)
 			}
 		}
 	}
@@ -91,7 +106,7 @@ func stateErrSpecNames(gen *ast.GenDecl) []string {
 	var names []string
 	for _, spec := range gen.Specs {
 		valueSpec, isValue := spec.(*ast.ValueSpec)
-		if !isValue {
+		if !isValue || carriesItsTranslation(valueSpec) {
 			continue
 		}
 		for _, name := range valueSpec.Names {
@@ -101,6 +116,14 @@ func stateErrSpecNames(gen *ast.GenDecl) []string {
 		}
 	}
 	return names
+}
+
+func carriesItsTranslation(spec *ast.ValueSpec) bool {
+	if len(spec.Values) == 0 {
+		return false
+	}
+	call, isCall := spec.Values[0].(*ast.CallExpr)
+	return isCall && types.ExprString(call.Fun) == "localized.NewSentinel"
 }
 
 func tableSentinelNames(t *testing.T) []string {

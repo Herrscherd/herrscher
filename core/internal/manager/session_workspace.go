@@ -9,10 +9,12 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -55,7 +57,7 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 	if err != nil {
 		return placement{}, err
 	}
-	repo := RepoFor(wtRoot, repoName)
+	repo := projects.RepoDirectory(wtRoot, repoName)
 	home := project == "" && wtRoot != "" && !req.shared
 	if h.hs != nil && !home {
 		if projectErr := h.hs.EnsureProject(ctx, req.hostName, project, repo); projectErr != nil {
@@ -127,8 +129,8 @@ func (h *Handler) resolveProject(ctx context.Context, input contracts.Input, hos
 		}
 		project = filepath.Base(dir)
 	}
-	if project != "" && !projectRe.MatchString(project) {
-		return "", &InvalidValueError{Field: "project", Value: project, Hint: "use a single name (no /, spaces, or ..)"}
+	if project != "" && !projects.ValidName(project) {
+		return "", &cli.InvalidValueError{Field: "project", Value: project, Hint: "use a single name (no /, spaces, or ..)"}
 	}
 	return project, nil
 }

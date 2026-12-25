@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"io/fs"
 	"slices"
 	"testing"
 
@@ -14,12 +15,16 @@ type fakeMemory struct {
 	nodes      map[string]contracts.Node
 	lastQuery  contracts.Query
 	lastUnlink [2]string
+	recallErr  error
 }
 
 func (m *fakeMemory) Recall(_ context.Context, key string, _ int) (contracts.Subgraph, error) {
+	if m.recallErr != nil {
+		return contracts.Subgraph{}, m.recallErr
+	}
 	n, ok := m.nodes[key]
 	if !ok {
-		return contracts.Subgraph{}, fmt.Errorf("fakeMemory: no node at key %q", key)
+		return contracts.Subgraph{}, fmt.Errorf("fakeMemory: no node at key %q: %w", key, fs.ErrNotExist)
 	}
 	return contracts.Subgraph{Root: n}, nil
 }

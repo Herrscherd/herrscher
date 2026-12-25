@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -196,7 +198,7 @@ func TestSessionBudgetGate_CheckReadsNoCohortMemberWithoutACohortCap(t *testing.
 
 func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.ConnectionMarks = []state.ConnectionMark{{ID: "sub", Subscription: true}}
+	st.ConnectionMarks = []connection.Mark{{ID: "sub", Subscription: true}}
 	st.Sessions = []state.Session{{Name: "game", Connection: "sub", TokenCap: 100}}
 	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "game"), state.TranscriptEntry{
 		Ts: "2026-08-04T00:00:00Z", Role: "assistant", Text: "done", TokensIn: 60, TokensOut: 40,
@@ -204,7 +206,7 @@ func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: false}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{Subagents: true, Subscriptions: false}); err != nil {
 		t.Fatal(err)
 	}
 	off := h.BudgetGate().Check("game")
@@ -216,7 +218,7 @@ func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
 		t.Fatalf("switch off: PausedReason = %q, want none", sess.PausedReason)
 	}
 
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatal(err)
 	}
 	if on := h.BudgetGate().Check("game"); on.Reason != state.PausedTokens {
@@ -226,7 +228,7 @@ func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
 
 func TestSessionBudgetGate_SubscriptionCohortTokensFollowTheSwitch(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.ConnectionMarks = []state.ConnectionMark{{ID: "api"}, {ID: "sub", Subscription: true}}
+	st.ConnectionMarks = []connection.Mark{{ID: "api"}, {ID: "sub", Subscription: true}}
 	st.Sessions = []state.Session{
 		{Name: "parent", Connection: "api", CohortTokenCap: 100},
 		{Name: "child", Parent: "parent", Connection: "sub"},
@@ -242,7 +244,7 @@ func TestSessionBudgetGate_SubscriptionCohortTokensFollowTheSwitch(t *testing.T)
 		}
 	}
 
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: false}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{Subagents: true, Subscriptions: false}); err != nil {
 		t.Fatal(err)
 	}
 	off := h.BudgetGate().Check("parent")
@@ -250,7 +252,7 @@ func TestSessionBudgetGate_SubscriptionCohortTokensFollowTheSwitch(t *testing.T)
 		t.Fatalf("switch off: check = %+v, want no reason, cohort headroom 80", off)
 	}
 
-	if err := st.SetExecutionDefaults(state.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
+	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatal(err)
 	}
 	on := h.BudgetGate().Check("parent")

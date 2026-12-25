@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -13,23 +14,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func bindSessionConnection(messages *clitext.Messages, store *state.State, catalog connectionCatalog, sess state.Session, now time.Time) (state.Session, error) {
-	entries, err := connectionsOf(messages, catalog, store)
+func bindSessionConnection(store *state.State, directory *connection.Directory, sess state.Session, now time.Time) (state.Session, error) {
+	connID, err := directory.Bind(connection.Use{Person: sess.Person, Vendor: sess.Vendor, Connection: sess.Connection}, now)
 	if err != nil {
-		return sess, err
-	}
-	live := liveConnections(entries)
-	connID := sess.Connection
-	if connID == "" {
-		connID = chooseConnection(store, sess.Person, sess.Vendor, live)
-	}
-	if connID == "" {
-		return sess, nil
-	}
-	if !live[connID] {
-		return sess, connectionStoreError(messages, state.ErrConnectionUnknown, connID)
-	}
-	if err := store.TouchConnection(connID, sess.Vendor, live, now); err != nil {
 		return sess, err
 	}
 	if connID != sess.Connection {
@@ -41,9 +28,9 @@ func bindSessionConnection(messages *clitext.Messages, store *state.State, catal
 	return sess, nil
 }
 
-func boundSeedBackend(messages *clitext.Messages, store *state.State, catalog connectionCatalog, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, sessions *sessionTable, keeper *mcpregistry.Keeper) func(context.Context, state.Session) (contracts.Backend, error) {
+func boundSeedBackend(messages *clitext.Messages, store *state.State, directory *connection.Directory, keys *keyproxy.Proxy, models *modelcatalog.Discovery, limits *usage.LimitsCache, sessions *sessionTable, access *connection.Access, keeper *mcpregistry.Keeper) func(context.Context, state.Session) (contracts.Backend, error) {
 	return func(seedCtx context.Context, sess state.Session) (contracts.Backend, error) {
-		bound, err := bindSessionConnection(messages, store, catalog, sess, time.Now())
+		bound, err := bindSessionConnection(store, directory, sess, time.Now())
 		if err != nil {
 			return nil, err
 		}
@@ -55,6 +42,20 @@ func boundSeedBackend(messages *clitext.Messages, store *state.State, catalog co
 		if err != nil {
 			return nil, err
 		}
-		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, limits, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig, newShareLedger(store).withSessions(sessions))
+		return newSeedBackendWithToken(seedCtx, messages, bound, keys, models, limits, sessions.seedToken(seedCtx, sess.Name, liveSessionAllowed(store)), mcpConfig, access)
 	}
+}
+
+func sessionKeepsAccess(store *state.State, name string) func() bool {
+	if store == nil {
+		return nil
+	}
+	return func() bool {
+		sess, ok := findSession(store, name)
+		return !ok || sess.Connection == "" || store.RightOn(sess.Connection, sess.Person).Kept
+	}
+}
+
+func (d *sessionDriver) accessKept() bool {
+	return d.keepsAccess == nil || d.keepsAccess()
 }

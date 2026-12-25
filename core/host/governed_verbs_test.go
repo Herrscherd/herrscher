@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -23,7 +22,7 @@ func realRegistry(t *testing.T) *cli.Registry {
 	dir := t.TempDir()
 	st := state.NewState(filepath.Join(dir, "s.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "s.json"), DefaultCmd: "banyan"}, st, sup, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "s.json"), DefaultCmd: "banyan"}, st, sup, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,6 +71,10 @@ func governedReads() []string {
 		"setup check",
 		"setup screen",
 		"skill list",
+		"skill proposal",
+		"skill proposals",
+		"skill show",
+		"skill versions",
 		"ui apps get",
 		"ui apps list",
 		"ui catalog",
@@ -139,6 +142,7 @@ func governedLevels() map[string]contracts.Level {
 	m["mcp add"] = contracts.LevelAdmin
 	m["mcp connect"] = contracts.LevelWrite
 	m["mcp disable"] = contracts.LevelAdmin
+	m["skill activate"] = contracts.LevelAdmin
 	m["mcp enable"] = contracts.LevelAdmin
 	m["mcp header"] = contracts.LevelAdmin
 	m["mcp import"] = contracts.LevelAdmin
@@ -189,6 +193,15 @@ func governedLevels() map[string]contracts.Level {
 	m["set lang"] = contracts.LevelAdmin
 	m["set source"] = contracts.LevelAdmin
 	m["settings set"] = contracts.LevelAdmin
+	m["skill accept"] = contracts.LevelWrite
+	m["skill create"] = contracts.LevelWrite
+	m["skill propose"] = contracts.LevelWrite
+	m["skill refuse"] = contracts.LevelWrite
+	m["skill edit"] = contracts.LevelWrite
+	m["skill import"] = contracts.LevelWrite
+	m["skill promote"] = contracts.LevelWrite
+	m["skill revert"] = contracts.LevelWrite
+	m["skill share"] = contracts.LevelWrite
 	m["ui apps delete"] = contracts.LevelWrite
 	m["ui apps set"] = contracts.LevelWrite
 	m["ui prefs reset"] = contracts.LevelWrite

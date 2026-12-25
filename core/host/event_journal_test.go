@@ -16,11 +16,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
-
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -553,13 +554,13 @@ func TestJournalOwesAgreesWithWhatCatchUpReplays(t *testing.T) {
 func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{"old", "gone"} {
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c-" + name}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c-" + name}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	sup := supervisor.NewSupervisor(t.Context(), "/nonexistent/herrscher", testRuntime(t), nil)
 	partDir := t.TempDir()
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, serviceUpdater{}, agent.NewStore(t.TempDir()), nil, nil)
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, partDir, st, sup, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
 	reg := sessionVerbs(t, map[string]func() error{"touch": func() error { return nil }})
 	lifecycle, err := hdl.SessionLifecycleCommands()
 	if err != nil {
@@ -569,7 +570,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	mountSessionSettingsForTest(t, reg, st, hdl)
-	h := newHub(st, sup, nil, partDir, reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, sup, nil, partDir, reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	sup.SetFailureSink(func(state.Session, supervisor.Stage, error) {})
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(h.stopLive)
@@ -603,7 +604,7 @@ func TestDispatchAnnouncesARenameAndAClose(t *testing.T) {
 
 func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "a", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	run := sessionWatchRun(clitext.NewMessages(), st, newEventJournalFrom(journalTestBase))
@@ -617,7 +618,7 @@ func TestSessionWatchVerbRefusesTheTranscriptReplay(t *testing.T) {
 
 func TestSessionWatchVerb(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "a", ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "a", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	journal := newEventJournalFrom(journalTestBase)

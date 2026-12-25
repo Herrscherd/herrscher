@@ -1,3 +1,5 @@
+// Package manager runs the lifecycle of the sessions a chat channel hosts: creation,
+// switching, budgets, renames and the commands that inspect them.
 package manager
 
 import (
@@ -31,10 +33,7 @@ type Handler struct {
 	sup                supervisor
 	wt                 Worktrees
 	fg                 forges
-	up                 updater
 	agents             agentStore
-	botTokens          botTokens
-	knownHost          func(name string) bool
 	st                 *state.State
 	mcpSource          MCPSourceOf
 	messages           *clitext.Messages
@@ -48,7 +47,6 @@ type Handler struct {
 	seed               func(name, task string) bool
 	refuseSeed         func(name, task string)
 	validateModel      func(vendor, modelID string) error
-	modelOwner         func(modelID string) (string, error)
 	validateEffort     func(cmd, modelID, effort string) error
 	validateAccount    func(vendor, profile string) error
 	vendorInstalled    func(vendor string) bool
@@ -103,7 +101,7 @@ func (h *Handler) worktreesOn(hostName string) (Worktrees, string, error) {
 const MCPOperationTimeout = 2 * time.Minute
 
 // MCPRefreshMargin is the room a caller leaves past MCPOperationTimeout, so the cut of the operation itself answers before the caller's own cut.
-const MCPRefreshMargin = state.DeskAnswerMargin
+const MCPRefreshMargin = 30 * time.Second
 
 const mcpRollbackTimeout = 2 * time.Minute
 
@@ -359,9 +357,6 @@ func (h *Handler) SetSessionStart(fn func(name string) (release func(), ok bool)
 	h.sessionStart = fn
 }
 
-// SetModelOwner wires the lookup that names the vendor serving a model of any installed vendor.
-func (h *Handler) SetModelOwner(fn func(modelID string) (string, error)) { h.modelOwner = fn }
-
 // SetConnectionValidator wires the check that a connection exists, belongs to the vendor and is an API key.
 func (h *Handler) SetConnectionValidator(fn func(ctx context.Context, vendor, connID string) error) {
 	h.validateConnection = fn
@@ -517,8 +512,8 @@ type turnReader interface {
 // which per-session participant journals live (participants/<name>.log). agents
 // owns the durable agent homes used to provision sessions. mcpSource gives the
 // MCP servers of each session it provisions.
-func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, up updater, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error), mcpSource MCPSourceOf) *Handler {
-	handler := &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, up: up, agents: agents, st: st, mcpSource: mcpSource, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
+func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error), mcpSource MCPSourceOf) *Handler {
+	handler := &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
 	handler.folds = transcripts.NewCache(handler.log)
 	handler.accountCheckBound = AccountCheckTimeout
 	return handler
@@ -534,13 +529,6 @@ func (h *Handler) SetTerminalAdmin(td channelAdmin) { h.td = td }
 func (h *Handler) SetGatewayAdmins(admins map[string]contracts.ChannelAdmin) {
 	h.gatewayAdmins = admins
 }
-
-// SetBotTokens wires the source that tells whether an agent has its own bot
-// token on a gateway. Without it no agent is reported as having one.
-func (h *Handler) SetBotTokens(tokens botTokens) { h.botTokens = tokens }
-
-// SetKnownHost wires the check that a host name is registered on this daemon.
-func (h *Handler) SetKnownHost(known func(name string) bool) { h.knownHost = known }
 
 // SetProjectChanges wires the announcement of a session that changes its project, to its gateways and to the events socket.
 func (h *Handler) SetProjectChanges(changes projectChanges) { h.projects = changes }

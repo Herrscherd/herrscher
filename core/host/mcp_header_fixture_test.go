@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
@@ -48,7 +49,7 @@ func newHeaderFixture(t *testing.T, provider *httptest.Server) headerFixture {
 		t.Fatalf("Save tokens: %v", err)
 	}
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := store.AddSessionInSlot(state.Session{Name: headerOwnerSession, ChannelID: "c-owner", Vendor: backendfixture.Kind, Person: state.LocalPersonID}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Name: headerOwnerSession, ChannelID: "c-owner", Vendor: backendfixture.Kind, Person: authz.LocalPersonID}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	server := mcp.Record{
@@ -56,7 +57,7 @@ func newHeaderFixture(t *testing.T, provider *httptest.Server) headerFixture {
 		Transport: "http",
 		URL:       provider.URL + "/mcp",
 		Status:    mcp.StatusConnected,
-		Owner:     state.LocalPersonID,
+		Owner:     authz.LocalPersonID,
 		OAuth: &mcp.OAuth{
 			AuthURL:  provider.URL + "/authorize",
 			TokenURL: provider.URL + "/token",

@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -172,7 +173,7 @@ type sessionDriver struct {
 	warnings          io.Writer
 	messages          *clitext.Messages
 
-	recalls *memoryRecalls
+	recalls *memory.Recalls
 }
 
 type queued struct {

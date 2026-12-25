@@ -16,11 +16,12 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func leadForRoles() state.Session {
-	return state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}
+	return state.Session{Person: authz.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}
 }
 
 func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *testing.T) {
@@ -205,7 +206,7 @@ func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) 
 	var seeded []string
 	c := newRoleCoordinator(cr,
 		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gum-mini"}},
-		state.Session{Person: state.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead"},
+		state.Session{Person: authz.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead"},
 		&seeded)
 
 	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{

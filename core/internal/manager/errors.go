@@ -35,34 +35,24 @@ var (
 	ErrMissingChannel = localized.NewSentinel(clitext.HostErrMissingChannel, "missing channel")
 	// ErrMissingName is returned when a command omits the session name.
 	ErrMissingName = localized.NewSentinel(clitext.HostErrMissingName, "missing name")
-	// ErrMissingNewName is returned when a rename omits the new name.
-	ErrMissingNewName = localized.NewSentinel(clitext.HostErrMissingNewName, "missing new name")
 	// ErrVendorNotInstalled is returned when a switch names a provider this host does not have.
 	ErrVendorNotInstalled = localized.NewSentinel(clitext.HostFaultVendorNotInstalled, "the provider is not installed on this host: install its backend first")
 	// ErrSwitchSameRuntime is returned when a switch names the provider and command the session already runs.
 	ErrSwitchSameRuntime = localized.NewSentinel(clitext.HostFaultSwitchSameRuntime, "the session already runs on this provider with this command: name another provider or another command to switch it")
 	// ErrSessionInTurn is returned when a session must change runtime while one of its turns is running.
 	ErrSessionInTurn = localized.NewSentinel(clitext.HostFaultSessionTurn, "the session is in a turn: wait for it to finish, then retry")
-	// ErrAgentHasTokens is returned when an agent still has a bot token on a gateway and so cannot be renamed or deleted.
-	ErrAgentHasTokens = localized.CauseError("agent has bot tokens")
 	// ErrSessionCloseUnsaved is returned when a session was stopped to be closed but its removal could not be saved to the state file.
 	ErrSessionCloseUnsaved = localized.CauseError("the session is stopped and still listed, because its removal was not saved")
 	// ErrSessionWorkdirGone is returned when a session whose folder no longer exists is resumed.
 	ErrSessionWorkdirGone = localized.CauseError("the session folder no longer exists")
-	// ErrAgentMCPRemoved is returned when agent create is given the --mcp parameter, which the MCP registry replaced.
-	ErrAgentMCPRemoved = localized.NewSentinel(clitext.HostErrAgentMCPRemoved, "agent create no longer takes --mcp")
 	// ErrMissingPath is returned when a command omits the path it operates on.
 	ErrMissingPath = localized.NewSentinel(clitext.HostErrMissingPath, "missing path")
-	// ErrMissingSoul is returned when an agent is created without a soul.
-	ErrMissingSoul = localized.NewSentinel(clitext.HostErrMissingSoul, "missing soul")
 	// ErrMissingTo is returned when a rename omits the new name.
 	ErrMissingTo = localized.NewSentinel(clitext.HostErrMissingTo, "missing to")
 	// ErrModelRequired is returned when a session under the gateway-only route policy names no model.
 	ErrModelRequired = &sentinelError{text: "a model is required under the gateway-only route policy: without one the session would spawn on this machine's own vendor login", code: contracts.CodeModelRequired}
 	// ErrNoHostRegistered is returned when a remote host is requested but none is registered.
 	ErrNoHostRegistered = &sentinelError{text: "no host is registered", code: contracts.CodeNoHostRegistered, key: clitext.HostErrNoHostRegistered}
-	// ErrServiceControlUnavailable is returned when the host cannot control its own service.
-	ErrServiceControlUnavailable = &sentinelError{text: "service control unavailable", code: contracts.CodeServiceControlUnavailable}
 	// ErrSessionLimit is returned when creating a session would exceed the maximum number of sessions.
 	ErrSessionLimit = localized.CauseError("session limit reached: close a session before creating another")
 )
@@ -106,29 +96,6 @@ func (e *ChannelKindError) Notice() contracts.Notice {
 		code = contracts.CodeChannelKindHome
 	}
 	return contracts.Notice{Code: code, Args: []contracts.Arg{contracts.Ref("Channel", e.Channel), contracts.Text("Kind", e.Kind), contracts.List("Kinds", homeKindsThatCanBeHome())}}
-}
-
-// InvalidValueError reports a command argument whose value is malformed or out of range.
-type InvalidValueError struct {
-	Field string
-	Value string
-	Hint  string
-}
-
-func (e *InvalidValueError) Error() string {
-	if e.Hint == "" {
-		return fmt.Sprintf("invalid %s %q", e.Field, e.Value)
-	}
-	return fmt.Sprintf("invalid %s %q: %s", e.Field, e.Value, e.Hint)
-}
-
-// Notice returns the notice that renders InvalidValueError in the caller's language.
-func (e *InvalidValueError) Notice() contracts.Notice {
-	args := []contracts.Arg{contracts.Text("Field", e.Field), contracts.Text("Value", e.Value)}
-	if e.Hint == "" {
-		return contracts.Notice{Code: contracts.CodeInvalidValue, Args: args}
-	}
-	return contracts.Notice{Code: contracts.CodeInvalidValueHint, Args: append(args, contracts.Text("Hint", e.Hint))}
 }
 
 // SessionNotFoundError reports a reference to a session that does not exist.

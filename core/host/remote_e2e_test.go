@@ -4,8 +4,10 @@ package host
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -23,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -77,7 +80,7 @@ func refuseThisAccount(t *testing.T, target string) {
 
 func remoteAccount(ctx context.Context, t *testing.T, target string) sshAccount {
 	t.Helper()
-	uidText, err := capture(ctx, runner.SSH{Target: target}, "id", "-u")
+	uidText, err := captureOn(ctx, runner.SSH{Target: target}, "id", "-u")
 	if err != nil {
 		t.Fatalf("read the uid of %s: %v", target, err)
 	}
@@ -85,7 +88,7 @@ func remoteAccount(ctx context.Context, t *testing.T, target string) sshAccount 
 	if err != nil {
 		t.Fatalf("the uid of %s is not a number: %q", target, uidText)
 	}
-	machine, err := capture(ctx, runner.SSH{Target: target}, "sh", "-c", remoteMachineIDScript)
+	machine, err := captureOn(ctx, runner.SSH{Target: target}, "sh", "-c", remoteMachineIDScript)
 	if err != nil {
 		machine = ""
 	}
@@ -109,10 +112,10 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 	provisioned := provisionE2EHost(ctx, t, st, target, src)
 	initE2EProject(t, local)
 
-	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, noMultiplexingLayout(), runner.NewSSHVersion(), "e2e", nil, func() string { return service.SourceVersion(ctx, src) }, agent.Workspaces{})
+	p := placerOver(st, newPlacement(st, testHostDialer(noMultiplexingLayout()), func() string { return service.SourceVersion(ctx, src) }))
 	repo := provisioned.Workspace + "/app"
 	t.Cleanup(func() {
-		_, rmErr := capture(context.Background(), runnerForTest(t, provisioned), "rm", "-rf", repo)
+		_, rmErr := captureOn(context.Background(), runnerForTest(t, provisioned), "rm", "-rf", repo)
 		obs.LogCleanup(rmErr)
 	})
 	assertProjectEnsuredTwice(ctx, t, p, repo)
@@ -128,7 +131,7 @@ func TestE2ERemoteProvisionAndWorktree(t *testing.T) {
 	removeE2EWorktree(ctx, t, wt, provisioned, repo, path)
 }
 
-func e2eHost(ctx context.Context, t *testing.T, target, workspace string) state.Host {
+func e2eHost(ctx context.Context, t *testing.T, target, workspace string) fleet.Host {
 	t.Helper()
 	key, err := runner.ScanHostKey(ctx, target, nil)
 	if err != nil {
@@ -138,28 +141,33 @@ func e2eHost(ctx context.Context, t *testing.T, target, workspace string) state.
 	if err := runner.PinHostKey(pinned, key); err != nil {
 		t.Fatal(err)
 	}
-	return state.Host{AllProjects: true, Name: "e2e", SSH: target, Workspace: workspace, HostKey: key.Fingerprint, KnownHosts: pinned}
+	return fleet.Host{AllProjects: true, Name: "e2e", SSH: target, Workspace: workspace, HostKey: key.Fingerprint, KnownHosts: pinned}
 }
 
-func provisionE2EHost(ctx context.Context, t *testing.T, st *state.State, target, src string) state.Host {
+func provisionE2EHost(ctx context.Context, t *testing.T, st *state.State, target, src string) fleet.Host {
 	t.Helper()
-	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
+	if err := st.AddHost(e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))); err != nil {
+		t.Fatal(err)
+	}
+	desk := newHostDesk(clitext.NewMessages(), hostOptions(noMultiplexingLayout(), i18n.English), st)
+	provisioned, err := desk.Provision(ctx, "e2e")
 	if err != nil {
 		t.Fatalf("provision: %v", err)
 	}
 	if provisioned.Bin == "" || provisioned.Version != service.SourceVersion(ctx, src) {
 		t.Fatalf("provisioning must record the binary and the version it put there, got %+v", provisioned)
 	}
-	if putErr := st.AddHost(provisioned); putErr != nil {
-		t.Fatal(putErr)
+	report, err := desk.Check(ctx, "e2e")
+	if err != nil {
+		t.Fatal(err)
 	}
-	rep := checkHost(ctx, runnerForTest(t, provisioned), provisioned, service.SourceVersion(ctx, src), checkNotes{messages: clitext.NewMessages(), lang: i18n.English})
-	if !rep.Reachable || !flagTrue(rep.Workspace) || !flagTrue(rep.Git) || rep.Drift {
-		t.Fatalf("a freshly provisioned host must check clean, got %+v", rep)
+	if !report.Reachable || !seenThere(report.Workspace) || !seenThere(report.Git) || report.Drift {
+		t.Fatalf("a freshly provisioned host must check clean, got %+v", report)
 	}
 	return provisioned
 }
+
+func seenThere(flag *bool) bool { return flag != nil && *flag }
 
 func initE2EProject(t *testing.T, local string) {
 	t.Helper()
@@ -207,7 +215,7 @@ func createE2EWorktree(ctx context.Context, t *testing.T, wt manager.Worktrees, 
 	return path
 }
 
-func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *state.State, provisioned state.Host, path string) {
+func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *state.State, provisioned fleet.Host, path string) {
 	t.Helper()
 	a, err := agent.NewStore(t.TempDir()).Create(agent.CreateSpec{Name: "e2e", Soul: "# E2E\n"})
 	if err != nil {
@@ -218,7 +226,7 @@ func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *
 	if materializeErr := p.Materialize(ctx, "e2e", a, path); materializeErr != nil {
 		t.Fatalf("materialize on the host: %v", materializeErr)
 	}
-	raw, err := capture(ctx, runnerForTest(t, provisioned), "cat", path+"/"+backendfixture.WorkspaceFile)
+	raw, err := captureOn(ctx, runnerForTest(t, provisioned), "cat", path+"/"+backendfixture.WorkspaceFile)
 	if err != nil {
 		t.Fatalf("read the materialized workspace: %v", err)
 	}
@@ -238,12 +246,12 @@ func assertE2EMaterialized(ctx context.Context, t *testing.T, p hostPlacer, st *
 	}
 }
 
-func removeE2EWorktree(ctx context.Context, t *testing.T, wt manager.Worktrees, provisioned state.Host, repo, path string) {
+func removeE2EWorktree(ctx context.Context, t *testing.T, wt manager.Worktrees, provisioned fleet.Host, repo, path string) {
 	t.Helper()
 	if err := wt.RemoveAt(ctx, repo, path, true); err != nil {
 		t.Fatalf("remote worktree remove: %v", err)
 	}
-	if _, err := capture(ctx, runnerForTest(t, provisioned), "test", "-d", path); err == nil {
+	if _, err := captureOn(ctx, runnerForTest(t, provisioned), "test", "-d", path); err == nil {
 		t.Fatal("remove must take the directory with it")
 	}
 }
@@ -261,7 +269,7 @@ func remoteSocketDir(ctx context.Context, t *testing.T, target string) string {
 func removeRemoteRuntimeDirOnExitIfCreated(ctx context.Context, t *testing.T, target string) {
 	t.Helper()
 	dir := expectedRemoteRuntimeDir(ctx, t, target)
-	presence, err := capture(ctx, runner.SSH{Target: target}, "sh", "-c", `if [ -e "$1" ]; then echo present; else echo absent; fi`, "sh", dir)
+	presence, err := captureOn(ctx, runner.SSH{Target: target}, "sh", "-c", `if [ -e "$1" ]; then echo present; else echo absent; fi`, "sh", dir)
 	if err != nil {
 		t.Fatalf("probe the remote runtime dir: %v", err)
 	}
@@ -275,11 +283,11 @@ func removeRemoteRuntimeDirOnExitIfCreated(ctx context.Context, t *testing.T, ta
 
 func reportRemoteRuntimeDirLeft(ctx context.Context, t *testing.T, target, dir string) {
 	t.Helper()
-	_, rmErr := capture(ctx, runner.SSH{Target: target}, "rmdir", "--", dir)
+	_, rmErr := captureOn(ctx, runner.SSH{Target: target}, "rmdir", "--", dir)
 	if rmErr == nil {
 		return
 	}
-	left, lsErr := capture(ctx, runner.SSH{Target: target}, "ls", "-A", dir)
+	left, lsErr := captureOn(ctx, runner.SSH{Target: target}, "ls", "-A", dir)
 	if lsErr != nil {
 		obs.LogCleanup(rmErr)
 		return
@@ -298,14 +306,14 @@ func TestE2ERemoteRuntimeDirIsPrivateAndPerUser(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	dir := remoteSocketDir(ctx, t, target)
-	uid, err := capture(ctx, runner.SSH{Target: target}, "id", "-u")
+	uid, err := captureOn(ctx, runner.SSH{Target: target}, "id", "-u")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := expectedRemoteRuntimeDir(ctx, t, target); dir != want {
 		t.Fatalf("remote runtime dir = %q, want %q", dir, want)
 	}
-	stat, err := capture(ctx, runner.SSH{Target: target}, "stat", "-c", "%a %u", dir)
+	stat, err := captureOn(ctx, runner.SSH{Target: target}, "stat", "-c", "%a %u", dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,14 +326,9 @@ func TestE2ERemoteCommandSocketForward(t *testing.T) {
 	target := e2eTarget(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	src := sourceRoot(t)
 	layout := testRuntime(t)
 
-	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, src)
-	if err != nil {
-		t.Fatalf("provision: %v", err)
-	}
+	provisioned := provisionedE2EHost(ctx, t, target)
 
 	const instID = "e2efwd"
 	local := layout.Socket("herrscher-e2e-daemon.sock")
@@ -337,11 +340,11 @@ func TestE2ERemoteCommandSocketForward(t *testing.T) {
 	if prep := run.ClearForwards(ctx); prep != nil {
 		obs.LogCleanup(prep.Run())
 	}
-	remoteState, err := capture(ctx, runnerForTest(t, provisioned), "mktemp", "-d")
+	remoteState, err := captureOn(ctx, runnerForTest(t, provisioned), "mktemp", "-d")
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := capture(ctx, run, "env",
+	out, err := captureOn(ctx, run, "env",
 		"HERRSCHER_INSTANCE_ID="+instID,
 		"TMPDIR=/tmp",
 		control.CommandSocketVar+"="+remote,
@@ -361,12 +364,8 @@ func TestE2ETwoSessionsReachTheDaemonAtOnce(t *testing.T) {
 	defer cancel()
 	layout := testRuntime(t)
 
-	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
-	if err != nil {
-		t.Fatalf("provision: %v", err)
-	}
-	remoteState, err := capture(ctx, runnerForTest(t, provisioned), "mktemp", "-d")
+	provisioned := provisionedE2EHost(ctx, t, target)
+	remoteState, err := captureOn(ctx, runnerForTest(t, provisioned), "mktemp", "-d")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +387,7 @@ func TestE2ETwoSessionsReachTheDaemonAtOnce(t *testing.T) {
 	plain := runner.SSH{Target: target}
 	for _, name := range sessions {
 		remote := control.RemoteCommandSocketPath(dir, "", name)
-		out, err := capture(ctx, plain, "env",
+		out, err := captureOn(ctx, plain, "env",
 			"TMPDIR=/tmp",
 			control.CommandSocketVar+"="+remote,
 			"HERRSCHER_STATE_DIR="+strings.TrimSpace(remoteState),
@@ -408,11 +407,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	defer cancel()
 	layout := testRuntime(t)
 
-	h := e2eHost(ctx, t, target, remoteWorkspace(ctx, t, target))
-	provisioned, err := provisionHost(ctx, clitext.NewMessages(), fixedLanguageSource(i18n.English), runnerForTest(t, h), h, sourceRoot(t))
-	if err != nil {
-		t.Fatalf("provision: %v", err)
-	}
+	provisioned := provisionedE2EHost(ctx, t, target)
 
 	local := layout.Socket("herrscher-e2e-proxy.sock")
 	serveTestCommandSocket(ctx, t, layout, local, &fakeDispatcher{out: "reached the daemon"}, defaultCommandReadTimeout)
@@ -452,12 +447,15 @@ func remoteProxyWithInstance(ctx context.Context, t *testing.T, target, bin stri
 	t.Helper()
 	run := runner.SSH{Target: target}
 	script := `d=$(mktemp -d) && mkdir "$d/state" && printf '#!/bin/sh\nHERRSCHER_STATE_DIR="%s" HERRSCHER_INSTANCE_ID="%s" exec "%s" "$@"\n' "$d/state" "$1" "$2" > "$d/herrscher" && chmod 700 "$d/herrscher" && echo "$d"`
-	out, err := capture(ctx, run, "sh", "-c", script, "sh", e2eProxyInstance, bin)
+	out, err := captureOn(ctx, run, "sh", "-c", script, "sh", e2eProxyInstance, bin)
 	if err != nil {
 		t.Fatalf("write the remote proxy wrapper: %v", err)
 	}
 	dir := strings.TrimSpace(out)
-	t.Cleanup(func() { _, rmErr := capture(context.WithoutCancel(ctx), run, "rm", "-rf", dir); obs.LogCleanup(rmErr) })
+	t.Cleanup(func() {
+		_, rmErr := captureOn(context.WithoutCancel(ctx), run, "rm", "-rf", dir)
+		obs.LogCleanup(rmErr)
+	})
 	return dir + "/herrscher"
 }
 
@@ -513,12 +511,15 @@ func forwardConfirmed(line, remote string) bool {
 func remoteWorkspace(ctx context.Context, t *testing.T, target string) string {
 	t.Helper()
 	run := runner.SSH{Target: target}
-	out, err := capture(ctx, run, "sh", "-c", "d=$(mktemp -d)/ws; mkdir -p $d; echo $d")
+	out, err := captureOn(ctx, run, "sh", "-c", "d=$(mktemp -d)/ws; mkdir -p $d; echo $d")
 	if err != nil {
 		t.Fatalf("make a remote workspace: %v", err)
 	}
 	ws := strings.TrimSpace(out)
-	t.Cleanup(func() { _, rmErr := capture(context.WithoutCancel(ctx), run, "rm", "-rf", ws); obs.LogCleanup(rmErr) })
+	t.Cleanup(func() {
+		_, rmErr := captureOn(context.WithoutCancel(ctx), run, "rm", "-rf", ws)
+		obs.LogCleanup(rmErr)
+	})
 	return ws
 }
 
@@ -531,9 +532,19 @@ func mustGit(t *testing.T, dir string, argv ...string) {
 	}
 }
 
-func runnerForTest(t *testing.T, h state.Host) hostRunner {
+func captureOn(ctx context.Context, run fleet.Runner, argv ...string) (string, error) {
+	var stdout, stderr bytes.Buffer
+	command := run.Command(ctx, "", argv...)
+	command.Stdout, command.Stderr = &stdout, &stderr
+	if err := command.Run(); err != nil {
+		return "", fmt.Errorf("%s on %s: %w: %s", argv[0], run.Describe(), err, stderr.String())
+	}
+	return stdout.String(), nil
+}
+
+func runnerForTest(t *testing.T, h fleet.Host) fleet.Runner {
 	t.Helper()
-	run, err := runnerFor(clitext.NewMessages(), testLanguage(), io.Discard, noMultiplexingLayout(), runner.NewSSHVersion(), h)
+	run, err := testHostDialer(noMultiplexingLayout()).Open(h)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -544,7 +555,7 @@ const remoteRuntimeDirRule = `uid=$(id -u); p=/run/user/$uid; if [ -d "$p" ] && 
 
 func expectedRemoteRuntimeDir(ctx context.Context, t *testing.T, target string) string {
 	t.Helper()
-	out, err := capture(ctx, runner.SSH{Target: target}, "sh", "-c", remoteRuntimeDirRule)
+	out, err := captureOn(ctx, runner.SSH{Target: target}, "sh", "-c", remoteRuntimeDirRule)
 	if err != nil {
 		t.Fatalf("work out the expected remote runtime dir: %v", err)
 	}
@@ -554,7 +565,7 @@ func expectedRemoteRuntimeDir(ctx context.Context, t *testing.T, target string) 
 func removeRemoteSocketOnExit(t *testing.T, target, path string) {
 	t.Helper()
 	t.Cleanup(func() {
-		_, err := capture(context.Background(), runner.SSH{Target: target}, remoteSocketRemovalArgv(path)...)
+		_, err := captureOn(context.Background(), runner.SSH{Target: target}, remoteSocketRemovalArgv(path)...)
 		obs.LogCleanup(err)
 	})
 }
@@ -578,13 +589,13 @@ func TestE2EEphemeralRunnerLeavesNoSocketBehind(t *testing.T) {
 	if err != nil {
 		t.Fatalf("digest the installed binary: %v", err)
 	}
-	if _, err := capture(ctx, bare, "sh", "-c", `: > "$1"`, "sh", other); err != nil {
+	if _, err := captureOn(ctx, bare, "sh", "-c", `: > "$1"`, "sh", other); err != nil {
 		t.Fatalf("plant the other session's socket: %v", err)
 	}
 	removeRemoteFileOnExit(t, target, other)
 	removeRemoteFileOnExit(t, target, orphan)
 
-	sup := e2eSupervisor(ctx, t, layout, instID, state.Host{Name: e2eHostName, SSH: target, Bin: bin, BinSHA256: digest})
+	sup := e2eSupervisor(ctx, t, layout, instID, fleet.Host{Name: e2eHostName, SSH: target, Bin: bin, BinSHA256: digest})
 	sup.Start(e2eSession(work, "true"))
 	t.Cleanup(func() { obs.LogCleanup(sup.Stop(e2eSessionName)) })
 	awaitRemote(t, "the run to end", func() bool { return remotePathPresent(ctx, t, bare, marker) })

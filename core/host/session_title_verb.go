@@ -7,13 +7,16 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
+
+const paramTitle = "title"
 
 func sessionTitleLeaf(name func(string) contracts.Name, messages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
 	return contracts.Leaf(name("set-title"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(setSessionTitle(messages, store, operator(), input.Get(paramName), input.Get(paramTitle)))
-	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramTitle, clitext.CmdParamSessionSetTitleTitle, true)
 }

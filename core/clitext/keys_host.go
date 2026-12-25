@@ -38,6 +38,7 @@ const (
 	HostErrSetVoice                 = "cli.host.err.set_voice"
 	HostServiceRestarting           = "cli.host.service.restarting"
 	HostServiceRebuilt              = "cli.host.service.rebuilt"
+	HostServiceRebuiltUnnamed       = "cli.host.service.rebuilt_unversioned"
 	HostSessionStartedPost          = "cli.host.session.started_post"
 	HostCheckpointNone              = "cli.host.checkpoint.none"
 	HostCheckpointUndone            = "cli.host.checkpoint.undone"
@@ -101,19 +102,18 @@ const (
 	HostErrSessionLimit             = "cli.host.err.session_limit"
 	HostFaultApproveModeUsage       = "cli.host.fault.approve_mode_usage"
 	HostFaultApproveRuleLocked      = "cli.host.fault.approve_rule_locked"
+	HostFaultApproveRuleUnknown     = "cli.host.fault.approve_rule_unknown"
 	HostFaultConnectionAuthConflict = "cli.host.fault.connection_auth_conflict"
 	HostFaultApproveModeUnknown     = "cli.host.fault.approve_mode_unknown"
 	HostServiceRestartFailed        = "cli.host.service.restart_failed"
 	HostServiceUpdateFailed         = "cli.host.service.update_failed"
 	HostServiceRebuildFailed        = "cli.host.service.rebuilt_restart_failed"
+	HostServiceRebuildUnnamedFailed = "cli.host.service.rebuilt_unversioned_restart_failed"
 	HostSessionBudgetPersist        = "cli.host.session.budget_persist"
 	HostErrMissingSoul              = "cli.host.err.missing_soul"
 	HostErrAgentValue               = "cli.host.err.agent_value"
 	HostErrAgentHasBot              = "cli.host.err.agent_has_bot"
-	HostErrAgentNotFound            = "cli.host.err.agent_not_found"
 	HostErrAgentSkillsBudgetRead    = "cli.host.err.agent_skills_budget_read"
-	HostErrAgentExists              = "cli.host.err.agent_exists"
-	HostErrAgentInvalidName         = "cli.host.err.agent_invalid_name"
 	HostErrMissingTo                = "cli.host.err.missing_to"
 	HostErrConflictingChannel       = "cli.host.err.conflicting_channel"
 	HostErrConflictingPlacement     = "cli.host.err.conflicting_placement"
@@ -220,6 +220,7 @@ func hostKeys() map[Key][]string {
 		HostErrSessionLimit:             {ParamCount},
 		HostServiceRestartFailed:        nil,
 		HostServiceUpdateFailed:         nil,
+		HostServiceRebuildUnnamedFailed: nil,
 		HostServiceRebuildFailed:        {ParamVersion},
 		HostSessionBudgetPersist:        {ParamName},
 		HostAgentCreated:                {ParamName, ParamHome},
@@ -249,6 +250,7 @@ func hostKeys() map[Key][]string {
 		HostErrReadVoice:                nil,
 		HostErrSetVoice:                 nil,
 		HostServiceRestarting:           nil,
+		HostServiceRebuiltUnnamed:       nil,
 		HostServiceRebuilt:              {ParamVersion},
 		HostSessionStartedPost:          {ParamName},
 		HostCheckpointNone:              nil,
@@ -333,10 +335,7 @@ func hostKeys() map[Key][]string {
 		HostErrMissingSoul:              nil,
 		HostErrAgentValue:               {ParamField, ParamValue},
 		HostErrAgentHasBot:              {ParamName},
-		HostErrAgentNotFound:            {ParamName},
 		HostErrAgentSkillsBudgetRead:    {ParamName},
-		HostErrAgentExists:              {ParamName},
-		HostErrAgentInvalidName:         {ParamName},
 		HostErrMissingTo:                nil,
 		HostErrConflictingChannel:       nil,
 		HostErrConflictingPlacement:     nil,

@@ -7,7 +7,9 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/language"
 )
@@ -33,15 +35,15 @@ func checkParentCycle(name, parent string, all []state.Session) error {
 	if parent == "" || !slices.Contains(state.TreeChain(all, parent), name) {
 		return nil
 	}
-	return &InvalidValueError{Field: "parent", Value: parent, Hint: "it would make " + name + " its own ancestor"}
+	return &cli.InvalidValueError{Field: "parent", Value: parent, Hint: "it would make " + name + " its own ancestor"}
 }
 
 func (h *Handler) parseSessionOptions(input contracts.Input, home state.HomeRef, adopted string) (sessionOptions, error) {
 	var options sessionOptions
 	options.parent, _ = input.Lookup("parent")
 	options.memProject, _ = input.Lookup("memory-project")
-	if options.memProject != "" && !projectRe.MatchString(options.memProject) {
-		return sessionOptions{}, &InvalidValueError{Field: "memory-project", Value: options.memProject, Hint: "use a single name (no /, spaces, or ..)"}
+	if options.memProject != "" && !projects.ValidName(options.memProject) {
+		return sessionOptions{}, &cli.InvalidValueError{Field: "memory-project", Value: options.memProject, Hint: "use a single name (no /, spaces, or ..)"}
 	}
 	options.memAgent, _ = input.Lookup("memory-agent")
 	options.projectPinned = input.Bool("project-pinned")
@@ -102,7 +104,7 @@ func optionalFloat(input contracts.Input, key string) (float64, error) {
 	}
 	parsed, err := strconv.ParseFloat(value, 64)
 	if err != nil {
-		return 0, &InvalidValueError{Field: key, Value: value}
+		return 0, &cli.InvalidValueError{Field: key, Value: value}
 	}
 	return parsed, nil
 }
@@ -114,7 +116,7 @@ func optionalNonNegative(input contracts.Input, key string) (int, error) {
 	}
 	count, err := strconv.Atoi(value)
 	if err != nil || count < 0 {
-		return 0, &InvalidValueError{Field: key, Value: value, Hint: nonNegativeHint}
+		return 0, &cli.InvalidValueError{Field: key, Value: value, Hint: nonNegativeHint}
 	}
 	return count, nil
 }
@@ -129,7 +131,7 @@ func parseSessionLanguage(input contracts.Input) (string, error) {
 	}
 	lang, err := i18n.ParseLanguage(raw)
 	if err != nil {
-		return "", &InvalidValueError{Field: langParam, Value: raw, Hint: "use " + clitext.Choices(language.Tags()).Text(i18n.English)}
+		return "", &cli.InvalidValueError{Field: langParam, Value: raw, Hint: "use " + clitext.Choices(language.Tags()).Text(i18n.English)}
 	}
 	return lang.String(), nil
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -31,7 +32,7 @@ const linkedChatIdentity = "chat:1"
 
 func linkedGateway(t *testing.T, st *state.State, role string) {
 	t.Helper()
-	if err := st.AddPerson(state.Person{ID: "alex"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "alex"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LinkIdentities("alex", []string{linkedChatIdentity}); err != nil {
@@ -206,7 +207,7 @@ func TestCreateCoordinatedFromAnUnlinkedIdentityDropsTheCoordinatedModel(t *test
 }
 
 func TestSendAdmitsAnUnlinkedIdentityOnALocalSession(t *testing.T) {
-	st := authzState(t, []state.Session{{Name: "support", Person: state.LocalPersonID}}, nil)
+	st := authzState(t, []state.Session{{Name: "support", Person: authz.LocalPersonID}}, nil)
 	h := chatHub(t, st, []string{"session", "send"})
 	err := h.Send(contracts.WithPrincipal(context.Background(), "chat:9"), "support", contracts.Inbound{Text: "bonjour"})
 	if !errors.Is(err, contracts.ErrNoSession) {
@@ -435,7 +436,7 @@ func TestAccessRefusalIsNotConvertedWhenNoReasonRenders(t *testing.T) {
 	h := chatHub(t, st)
 	refusal := &accessDeniedError{Refusal: authz.Refusal{Kind: authz.RefusalOtherPerson, Session: "revue", Owner: "sam", Principal: linkedChatIdentity, Person: "alex"}}
 	got := h.chatRefusal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), "revue", clitext.ExternalKey("access.refusal.absent"), refusal)
-	if _, converted := errors.AsType[refusedAccessError](got); converted || !errors.Is(got, refusal) {
+	if _, converted := errors.AsType[*cli.AccessRefusedError](got); converted || !errors.Is(got, refusal) {
 		t.Fatalf("with no reason rendered the refusal came back as %v, want the original cause kept", got)
 	}
 	reason := got.Error()

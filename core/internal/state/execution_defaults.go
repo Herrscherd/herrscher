@@ -6,45 +6,21 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
-const (
-	// MinApprovalWait is the shortest answer wait the daemon defaults accept.
-	MinApprovalWait = time.Minute
-	// MaxSessionCost is the largest default session cost cap the daemon accepts.
-	MaxSessionCost = 1000.0
-	// SwitchOn is the word that turns a daemon-wide switch on.
-	SwitchOn = "on"
-	// SwitchOff is the word that turns a daemon-wide switch off.
-	SwitchOff = "off"
-	// MaxDayCost is the largest daemon-wide spend cap over a rolling day the daemon accepts.
-	MaxDayCost = 10000.0
-)
-
-// ExecutionDefaults holds the daemon-wide approval wait, approval mode, session cost cap, day cost cap, sub-agent switch and subscription switch applied to sessions that do not set their own. Zero DayCost means no day cap; Subagents and Subscriptions are on by default.
-type ExecutionDefaults struct {
-	ApprovalWait  time.Duration
-	Mode          string
-	SessionCost   float64
-	DayCost       float64
-	Subagents     bool
-	Subscriptions bool
-	LearnedSkills string
-}
-
 // ExecutionDefaults returns the daemon-wide defaults as they stand now.
-func (s *State) ExecutionDefaults() ExecutionDefaults {
+func (s *State) ExecutionDefaults() approval.ExecutionDefaults {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.executionDefaultsLocked()
 }
 
 // ChangeExecutionDefaults computes the next defaults from the current ones under the state lock and saves them only when they differ, so no concurrent change is lost between the read and the write; a failed change or save leaves the defaults as they were.
-func (s *State) ChangeExecutionDefaults(change func(ExecutionDefaults) (ExecutionDefaults, error)) (ExecutionDefaults, error) {
+func (s *State) ChangeExecutionDefaults(change func(approval.ExecutionDefaults) (approval.ExecutionDefaults, error)) (approval.ExecutionDefaults, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	current := s.executionDefaultsLocked()
 	next, err := change(current)
 	if err != nil {
-		return ExecutionDefaults{}, err
+		return approval.ExecutionDefaults{}, err
 	}
 	if next == current {
 		return next, nil
@@ -61,14 +37,14 @@ func (s *State) ChangeExecutionDefaults(change func(ExecutionDefaults) (Executio
 		s.restoreExecutionDefaults(previous)
 	})
 	if err != nil {
-		return ExecutionDefaults{}, err
+		return approval.ExecutionDefaults{}, err
 	}
 	return next, nil
 }
 
 // SetExecutionDefaults replaces the daemon-wide defaults with defaults and saves them.
-func (s *State) SetExecutionDefaults(defaults ExecutionDefaults) error {
-	_, err := s.ChangeExecutionDefaults(func(ExecutionDefaults) (ExecutionDefaults, error) {
+func (s *State) SetExecutionDefaults(defaults approval.ExecutionDefaults) error {
+	_, err := s.ChangeExecutionDefaults(func(approval.ExecutionDefaults) (approval.ExecutionDefaults, error) {
 		return defaults, nil
 	})
 	return err
@@ -103,8 +79,8 @@ func (s *State) restoreExecutionDefaults(previous storedDefaults) {
 	s.LearnedSkills = previous.learnedSkills
 }
 
-func (s *State) executionDefaultsLocked() ExecutionDefaults {
-	return ExecutionDefaults{
+func (s *State) executionDefaultsLocked() approval.ExecutionDefaults {
+	return approval.ExecutionDefaults{
 		ApprovalWait:  s.approvalWaitLocked(),
 		Mode:          s.DefaultApprovalMode,
 		SessionCost:   s.DefaultSessionCost,
@@ -144,35 +120,35 @@ func (s *State) revalidateApprovalTimeout() {
 		s.ApprovalTimeout = ""
 		return
 	}
-	bounded := min(max(wait, MinApprovalWait), MaxApprovalWait)
+	bounded := min(max(wait, approval.MinWait), approval.MaxWait)
 	if bounded == wait {
 		return
 	}
-	s.logger().Warn("stored approval wait is out of bounds, clamped to the accepted range", "wait", s.ApprovalTimeout, "clamped", bounded.String(), "min", MinApprovalWait.String(), "max", MaxApprovalWait.String())
+	s.logger().Warn("stored approval wait is out of bounds, clamped to the accepted range", "wait", s.ApprovalTimeout, "clamped", bounded.String(), "min", approval.MinWait.String(), "max", approval.MaxWait.String())
 	s.ApprovalTimeout = bounded.String()
 }
 
 func (s *State) revalidateSessionCost() {
-	bounded := min(max(s.DefaultSessionCost, 0), MaxSessionCost)
+	bounded := min(max(s.DefaultSessionCost, 0), approval.MaxSessionCost)
 	if bounded == s.DefaultSessionCost {
 		return
 	}
-	s.logger().Warn("stored default session cost is out of bounds, clamped to the accepted range", "cost", s.DefaultSessionCost, "clamped", bounded, "max", MaxSessionCost)
+	s.logger().Warn("stored default session cost is out of bounds, clamped to the accepted range", "cost", s.DefaultSessionCost, "clamped", bounded, "max", approval.MaxSessionCost)
 	s.DefaultSessionCost = bounded
 }
 
 func (s *State) revalidateDayCost() {
-	bounded := min(max(s.DefaultDayCost, 0), MaxDayCost)
+	bounded := min(max(s.DefaultDayCost, 0), approval.MaxDayCost)
 	if bounded == s.DefaultDayCost {
 		return
 	}
-	s.logger().Warn("stored default day cost is out of bounds, clamped to the accepted range", "cost", s.DefaultDayCost, "clamped", bounded, "max", MaxDayCost)
+	s.logger().Warn("stored default day cost is out of bounds, clamped to the accepted range", "cost", s.DefaultDayCost, "clamped", bounded, "max", approval.MaxDayCost)
 	s.DefaultDayCost = bounded
 }
 
 func (s *State) revalidateLearnedSkills() {
 	switch s.LearnedSkills {
-	case "", SwitchOn, SwitchOff:
+	case "", approval.SwitchOn, approval.SwitchOff:
 		return
 	}
 	s.logger().Warn("stored learned-skills default is unknown, falling back to the plugin default", "value", s.LearnedSkills)

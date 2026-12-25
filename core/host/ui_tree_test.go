@@ -7,6 +7,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/devices"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -14,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/ui"
 )
 
 func mountedUIRegistry(t *testing.T) (*cli.Registry, *hub, *state.State) {
@@ -22,7 +26,7 @@ func mountedUIRegistry(t *testing.T) (*cli.Registry, *hub, *state.State) {
 	st := authzState(t, nil, map[string]string{"chat:2": "operator"})
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
 	options := Options{Runtime: testRuntime(t), StatePath: t.TempDir() + "/s.json", DefaultCmd: "banyan", Language: i18n.English}
-	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
+	reg, _, err := buildTestRegistry(ctx, options, st, sup, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +52,7 @@ func TestTheDeviceAuditKeepsTheVerbOfAMountedLeafGivenArgumentsItCannotParse(t *
 	if _, err := reg.Dispatch(context.Background(), args); err == nil {
 		t.Fatal("the arguments parse, the test proves nothing about unparseable arguments")
 	}
-	call, err := h.beginDeviceCall(deviceIdentity{principal: authz.Principal{ID: "chat:2"}, route: pairingRouteLocal}, args)
+	call, err := h.beginDeviceCall(devicelink.Identity{Principal: authz.Principal{ID: "chat:2"}, Route: devices.RouteLocal}, args)
 	if err != nil {
 		t.Fatalf("beginDeviceCall: %v", err)
 	}
@@ -138,10 +142,10 @@ func TestTheErrorLocalizerTranslatesAMountedUILeafError(t *testing.T) {
 	reg, _, st := mountedUIRegistry(t)
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.French))
 	_, err := reg.Run(context.Background(), []string{"ui", "prefs", "get"}, contracts.Input{})
-	if !errors.Is(err, errUIProfileNoPerson) {
+	if !errors.Is(err, ui.ErrProfileNoPerson) {
 		t.Fatalf("ui prefs get gave %v, want the no-person refusal", err)
 	}
-	if err.Error() == errUIProfileNoPerson.Error() {
+	if err.Error() == ui.ErrProfileNoPerson.Error() {
 		t.Fatal("the error of a mounted ui leaf was not localized to the operator language")
 	}
 }

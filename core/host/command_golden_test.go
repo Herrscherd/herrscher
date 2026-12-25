@@ -10,16 +10,21 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/selftools"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
 
 const commandGoldenFile = "testdata/command_golden.txt"
@@ -144,9 +149,9 @@ func commandGolden(t *testing.T) string {
 	for _, key := range keys {
 		fmt.Fprintln(&b, goldenHumanLine(reg, key, paths[key]))
 	}
-	verbs := pluginVerbs(reg.Index(), pluginWritesAllow)
+	verbs := pluginVerbs(reg.Index(), config.PluginWritesAllow)
 	for _, role := range goldenRoleNames() {
-		text := describeScope(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
+		text := accesscmd.ScopeText(clitext.NewMessages(), i18n.English, authz.Describe(role, verbs))
 		fmt.Fprintf(&b, "describe\t%s\t%s\n", role.String(), strings.ReplaceAll(text, "\n", " | "))
 	}
 	for _, key := range keys {
@@ -366,7 +371,7 @@ func goldenCallers(h *hub, messages *clitext.Messages) []goldenCaller {
 	lang := languageSource(func() i18n.Language { return i18n.English })
 	session := asSession{disp: h, session: goldenSessionName, lang: lang, messages: messages}
 	operator := asOperator{disp: h, lang: lang, messages: messages}
-	device := asDevice{hub: h, who: deviceIdentity{principal: authz.Principal{ID: "golden-human"}}, lang: lang, messages: messages}
+	device := asDevice{hub: h, who: devicelink.Identity{Principal: authz.Principal{ID: "golden-human"}}, lang: lang, messages: messages}
 	return []goldenCaller{
 		{name: "session", call: func(ctx context.Context, args []string) error {
 			_, err := session.Dispatch(ctx, args)
@@ -548,8 +553,8 @@ func goldenParseLines(t *testing.T, reg *cli.Registry, keys []string, paths map[
 		}
 	}
 	for _, argv := range goldenExportArgvs() {
-		input, err := ParseVaultExport(clitext.NewMessages(), argv)
-		lines = append(lines, fmt.Sprintf("export-file\t%s\tto=%q out=%q rest=%q\terr=%s", strings.Join(argv, " "), input.Get(VaultParamTo), input.Get(VaultParamOut), input.Rest, goldenErrorType(err)))
+		input, err := vaultcmd.ParseExport(clitext.NewMessages(), argv)
+		lines = append(lines, fmt.Sprintf("export-file\t%s\tto=%q out=%q rest=%q\terr=%s", strings.Join(argv, " "), input.Get(vaultcmd.ParamTo), input.Get(vaultcmd.ParamOut), input.Rest, goldenErrorType(err)))
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
 		claimed := &pluginKindClaimedError{messages: clitext.NewMessages(), Kind: "golden-kind"}

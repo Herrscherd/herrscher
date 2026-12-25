@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,12 +17,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
@@ -32,12 +31,12 @@ const hookEvent = "PreToolUse"
 
 // HookAnswerWait is the longest an approval hook waits for its answer, so a CLI must let the hook run longer.
 func HookAnswerWait() time.Duration {
-	return agent.HookWait - state.HookAnswerMargin
+	return approval.HookAnswerWait
 }
 
 // BridgeApprovalWait is how long the bridge waits for an approval answer: below the hook's own bound, so the refusal the operator sees is the bridge's.
 func BridgeApprovalWait() time.Duration {
-	return agent.HookWait - state.BridgeAnswerMargin
+	return approval.BridgeAnswerWait
 }
 
 type hookInput struct {
@@ -118,7 +117,7 @@ func runPermissionHook(ctx context.Context, owner *clitext.Messages, stdin io.Re
 
 func askApprovalSocket(ctx context.Context, messages *clitext.Messages, out, errOut io.Writer, lang i18n.Language, socket string, answerWait time.Duration, payload hookInput, rewrite commandRewriter) error {
 	req := contracts.ApprovalRequest{
-		ID:      newApprovalID(),
+		ID:      rand.Text(),
 		Tool:    payload.ToolName,
 		Subject: approval.SubjectOf(payload.ToolName, payload.ToolInput),
 	}
@@ -150,7 +149,7 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *clitext.M
 	lang := language.Client(slog.Default(), "")
 	served, err := ServedInstanceID(DefaultStatePath(), "")
 	if err != nil {
-		return refuseHookWithText(owner, out, errOut, lang, stateRefusalText(owner, lang, err))
+		return refuseHookWithText(owner, out, errOut, lang, errorText(owner, lang, err))
 	}
 	target := func() string {
 		return commandSocketTargetFrom(layout, func() string { return served })
@@ -217,11 +216,4 @@ func writeHookDecision(messages *clitext.Messages, out, errOut io.Writer, lang i
 
 func isDecision(decision string) bool {
 	return decision == verbAllow || decision == verbDeny
-}
-
-func stateRefusalText(messages *clitext.Messages, lang i18n.Language, err error) string {
-	if text, ok := storedInstanceText(messages, lang, err); ok {
-		return text
-	}
-	return errorText(messages, lang, err)
 }

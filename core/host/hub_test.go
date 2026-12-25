@@ -16,10 +16,14 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/instance"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
@@ -34,8 +38,8 @@ func hubWith(t *testing.T, path []string, got *contracts.Input) *hub {
 
 func hubRunning(t *testing.T, path []string, run func(context.Context, contracts.Input) (contracts.Result, error)) *hub {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -45,14 +49,14 @@ func hubRunning(t *testing.T, path []string, run func(context.Context, contracts
 		t.Fatalf("hubRunning mounts a family and a verb, got %v", path)
 	}
 	mountTestFamily(t, r, path[0], contracts.Leaf(mustName(t, path[1]), contracts.EffectWrite, run).Param("name", clitext.CmdParamSessionName, true).Help(clitext.CmdParamHealthDeep))
-	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab, pluginWritesAllow)
+	h := newHub(st, sup, nil, t.TempDir(), r, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 	return h
 }
 
 func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	entered, release := make(chan struct{}), make(chan struct{})
@@ -70,7 +74,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 	}
 	mountTestFamily(t, r, "session", quick)
 	h := newHub(state.NewState(t.TempDir()+"/s.json"),
-		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, pluginWritesAllow)
+		supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil), nil, t.TempDir(), r, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 
 	defer close(release)
@@ -107,7 +111,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 }
 
 func TestSessionSeedRegisteredRequiresNameAndTask(t *testing.T) {
-	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
+	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, StatePath: t.TempDir() + "/s.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,8 +189,8 @@ func TestHubCloseOmitsForceWhenFalse(t *testing.T) {
 }
 
 func TestHubDispatchSetSource(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -196,7 +200,7 @@ func TestHubDispatchSetSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab, pluginWritesAllow)
+	h := newHub(st, sup, nil, t.TempDir(), reg, nil, approvalTab, sessionTab, config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
 
 	if _, err := h.Dispatch(WithLocalOperator(ctx), []string{"set", "source", "--path", "/src/x"}); err != nil {
@@ -209,13 +213,13 @@ func TestHubDispatchSetSource(t *testing.T) {
 
 func newTestHub(t *testing.T, opts ...hubOption) *hub {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	st := state.NewState(t.TempDir() + "/s.json")
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, pluginWritesAllow, opts...)
+	h := newHub(st, sup, nil, t.TempDir(), cli.NewRegistry(clitext.NewMessages()), nil, approvalTab, sessionTab, config.PluginWritesAllow, opts...)
 	h.runtime = isolatedRuntimeDir(t)
 	t.Cleanup(func() { closeHubSink(t, h) })
 	t.Cleanup(h.stopLive)
@@ -227,7 +231,7 @@ func TestHubSessionsSnapshot(t *testing.T) {
 	if got := h.Sessions(); len(got) != 0 {
 		t.Fatalf("empty hub should report no sessions, got %+v", got)
 	}
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text", Gateways: []string{"chat"}}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "demo", ChannelID: "c1", Type: "text", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	got := h.Sessions()
@@ -247,7 +251,7 @@ func TestReconcileStaysSilentOnceTheHubIsClosed(t *testing.T) {
 	var printed bytes.Buffer
 	h := newTestHub(t, withWarnings(&printed))
 	for _, name := range []string{"alpha", "beta"} {
-		if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Incarnation: name}, nil); err != nil {
+		if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: name}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -261,7 +265,7 @@ func TestReconcileStaysSilentOnceTheHubIsClosed(t *testing.T) {
 
 func TestHubReconcileGoLiveGoDead(t *testing.T) {
 	h := newTestHub(t)
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "live1", ChannelID: "c1", Type: "text"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.reconcile(t.Context())
@@ -420,7 +424,7 @@ func (failingForge) Repositories(context.Context, contracts.PageRequest) (contra
 
 func testForgePlugin(fake contracts.Forge) contracts.Plugin {
 	return contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: testForgeKind, Category: contracts.CategoryForge},
+		Manifest: contracts.Manifest{Kind: sessionforgetest.ForgeKind, Category: contracts.CategoryForge},
 		Forge: func(context.Context, contracts.PluginConfig, contracts.ForgeHost, contracts.ForgeCredentials) (contracts.Forge, error) {
 			return fake, nil
 		},
@@ -494,10 +498,10 @@ func TestReposWhenTheForgeFailsLogsAWarning(t *testing.T) {
 
 func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 	h := newTestHub(t)
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "fr", ChannelID: "c1", Language: "fr"}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "fr", ChannelID: "c1", Language: "fr"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "unset", ChannelID: "c2"}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "unset", ChannelID: "c2"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	byName := make(map[string]contracts.SessionInfo)
@@ -514,12 +518,12 @@ func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 
 func testConnectorHost(t *testing.T, name, secret string) *connectorHost {
 	t.Helper()
-	catalog := connectors.Open(t.TempDir(), testForgeKind)
-	instance := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}
-	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": secret}, "secret"); err != nil {
+	catalog := connectors.Open(t.TempDir(), sessionforgetest.ForgeKind)
+	added := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}
+	if err := catalog.Add(t.Context(), added, map[string]string{"secret": secret}, "secret"); err != nil {
 		t.Fatalf("Add(%s): %v", name, err)
 	}
-	fake := connectorstest.New(t, testForgeKind)
+	fake := connectorstest.New(t, sessionforgetest.ForgeKind)
 	fake.UseKeyedHost("forge.example.test")
 	return hostOfService(connectors.NewService(catalog, fake.Connector()))
 }

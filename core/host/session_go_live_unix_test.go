@@ -4,11 +4,12 @@ package host
 
 import (
 	"errors"
-	"io"
 	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -17,7 +18,7 @@ import (
 func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "golive-" + newTurnID()
-	if err := ensureRuntimeDir(clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, "", name)); err != nil {
+	if err := layout.Check(SessionCommandSocketPathIn(layout, "", name)); err != nil {
 		t.Fatal(err)
 	}
 	answeringListener(t, SessionCommandSocketPathIn(layout, "", name))
@@ -28,12 +29,12 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
-	err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"})
+	err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"})
 	if !errors.Is(err, errSocketTaken) {
 		t.Fatalf("goLive with a taken command socket = %v, want errSocketTaken", err)
 	}

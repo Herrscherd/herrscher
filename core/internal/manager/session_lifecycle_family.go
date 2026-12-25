@@ -7,7 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 // SessionLifecycleCommands returns the session leaves the manager runs to open, close, archive, resume and switch a session.
@@ -18,8 +18,8 @@ func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 		contracts.Leaf(name("create"), contracts.EffectWrite, h.sessionCreateRun).
 			Bound(HostRoomWait+CloneTimeout+supervisorGrace).
 			Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).
-			Access(sessionResource).SessionRefusal(clitext.HostFaultRefusalSessionCreate).
-			HumanDecides(func(args []string) bool { return approval.HasFlag(args, "--approvals") }).
+			Access(authz.SessionResource).SessionRefusal(clitext.HostFaultRefusalSessionCreate).
+			HumanDecides(func(args []string) bool { return cli.HasFlag(args, "--approvals") }).
 			Param("name", clitext.CmdParamSessionCreateName, true).
 			Param("channel-id", clitext.CmdParamSessionCreateChannelID, false).
 			Param("under", clitext.CmdParamSessionCreateUnder, false).
@@ -55,23 +55,23 @@ func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 		contracts.Leaf(name("close"), contracts.EffectWrite, h.sessionCloseRun).
 			Bound(HostRoomWait+CloneTimeout+supervisorGrace).
 			Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
-			Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(nameParam).
+			Access(authz.SessionResource).Lifecycle(true).Unnamed(true).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true).
 			Param("force", clitext.CmdParamSessionCloseForce, false),
 		contracts.Leaf(name("archive"), contracts.EffectWrite, h.sessionArchiveRun).
 			Bound(HostRoomWait+supervisorGrace).
 			Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
-			Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(nameParam).
+			Access(authz.SessionResource).Lifecycle(true).Unnamed(true).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true),
 		contracts.Leaf(name("resume"), contracts.EffectWrite, h.sessionResumeRun).
 			Bound(HostRoomWait+supervisorGrace).
 			Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
-			Access(sessionResource).SessionParam(nameParam).
+			Access(authz.SessionResource).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true),
 		contracts.Leaf(name("switch"), contracts.EffectAdmin, h.sessionSwitchRun).
 			Bound(MCPOperationTimeout).
 			Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
-			Access(sessionResource).SessionParam(nameParam).
+			Access(authz.SessionResource).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true).
 			Param("vendor", clitext.CmdParamSessionSwitchVendor, true).
 			Param("cmd", clitext.CmdParamSessionSwitchCmd, true).CommandLine().

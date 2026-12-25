@@ -1,23 +1,25 @@
 package host
 
 import (
-	"io"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestAStuckTeardownWarnsOnceForItsWindow(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "slow", ChannelID: "c1", Incarnation: "slow"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "slow", ChannelID: "c1", Incarnation: "slow"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	var warnings lockedBuffer
-	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(&warnings))
+	var warnings warntest.Buffer
+	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&warnings))
 	h.runtime = isolatedRuntimeDir(t)
 	h.teardownGrace = 30 * time.Millisecond
 	release := make(chan struct{})

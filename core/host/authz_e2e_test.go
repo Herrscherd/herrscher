@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -20,13 +21,13 @@ func TestTheSameArgvIsRefusedOnOneSocketAndRunOnTheOther(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadState: %v", err)
 	}
-	if addErr := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1"}, nil); addErr != nil {
+	if addErr := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil); addErr != nil {
 		t.Fatalf("AddSession: %v", addErr)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, nil); approveErr != nil {
+	approvalTab := testApprovals(t, servedTo(sessionTab))
+	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); approveErr != nil {
 		t.Fatalf("mountApproveFamily: %v", approveErr)
 	}
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})

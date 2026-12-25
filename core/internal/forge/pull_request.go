@@ -1,0 +1,66 @@
+package forge
+
+import (
+	"errors"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+)
+
+var (
+	// ErrPullRequestRecorded reports a session that already holds a pull request.
+	ErrPullRequestRecorded = errors.New("session already has a pull request")
+	// ErrPullRequestOpening reports a session whose pull request another open is still creating.
+	ErrPullRequestOpening = errors.New("session pull request is already being opened")
+	// ErrPullRequestMismatch reports a refresh of a pull request other than the one the session records.
+	ErrPullRequestMismatch = errors.New("session records another pull request")
+)
+
+// PullRequestRecord is the pull request of a session as the host last read it from the forge.
+// Number zero means the session has none. State is zero while it is not known yet.
+type PullRequestRecord struct {
+	Number       int
+	State        contracts.PullRequestState
+	Draft        bool
+	URL          string
+	Revision     contracts.Revision
+	HeadSHA      string
+	Merge        contracts.MergeState
+	Checks       contracts.ChecksState
+	LatestReview contracts.ReviewID
+	Author       string
+	Review       *AgentReview
+}
+
+// NewPullRequestRecord returns the record of pull request number as the forge last reported it.
+func NewPullRequestRecord(number int, pull contracts.PullRequest) PullRequestRecord {
+	return PullRequestRecord{
+		Number:       number,
+		State:        pull.State,
+		Draft:        pull.Draft,
+		URL:          pull.URL,
+		Revision:     pull.Revision,
+		HeadSHA:      pull.HeadSHA.String(),
+		Merge:        pull.Merge,
+		Checks:       pull.Checks,
+		LatestReview: pull.LatestReview,
+		Author:       pull.Author.Login,
+	}
+}
+
+// Ended reports whether the pull request is merged or closed.
+func (r PullRequestRecord) Ended() bool {
+	return r.Number > 0 && (r.State == contracts.PullRequestClosed || r.State == contracts.PullRequestMerged)
+}
+
+// Known reports whether the record names a pull request with a positive number and a state
+// the forge reports. Only a known record can be shown as a [contracts.SessionPullRequest].
+func (r PullRequestRecord) Known() bool {
+	if r.Number <= 0 {
+		return false
+	}
+	switch r.State {
+	case contracts.PullRequestOpen, contracts.PullRequestClosed, contracts.PullRequestMerged:
+		return true
+	}
+	return false
+}

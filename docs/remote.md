@@ -651,7 +651,7 @@ reaches the daemon's own socket, which is always `owner`.
 | Item | Detail |
 |---|---|
 | Authenticates | The ssh login of the host user, whose key ssh checks |
-| Grants | The `local` principal, always `owner` (`errLocalPrincipalRole`) |
+| Grants | The `local` principal, always `owner` (`access.RefusedLocal`) |
 | Never grants | A listening port: `herrscher proxy` relays its standard input and output to a socket |
 | Not consulted | The device roles |
 
@@ -737,7 +737,7 @@ Not covered. These are the limits of this model:
 - **Verbs outside the secret tests.** The verbs of the env, device, role and schedule families are
   tested against a managed secret. The other verbs are not, so no promise covers them.
 - **The device's own key.** The protocol sends only a certificate request, and the key stays in the
-  client that made it (`PairDevice` and `RenewDevice` in `core/host/devicepair.go`). Where the
+  client that made it (`Pair` and `Renew` in `core/internal/devicelink/client.go`). Where the
   client keeps it, such as the system keychain, is not implemented here and is not covered by any
   test.
 - **Node pinning on the local route.** The local route does not ask tailscaled. A device that paired
@@ -854,7 +854,7 @@ Not covered. These are the limits of this model:
   role. A log line never carries the pairing code or a key.
 - **Not yet.** The frontend of #319 (the pairing screen, the device key in the system keychain,
   the device's storage of the daemon's authority pin) is not in this daemon. The Go client checks
-  that pin when it pairs, see `PairDevice`. The route choice itself is left to
+  that pin when it pairs, see `Pair`. The route choice itself is left to
   the client, see [Route announcements](#route-announcements).
 
 ### Who sees an approval
@@ -1201,14 +1201,14 @@ that its current certificate authenticates. It opens the `renew` channel and sen
 new certificate request. The daemon checks the request, signs it for the same device
 identifier and role, records the serial, the key fingerprint and the expiry of the new
 certificate in place of the old ones, and replies with the new certificate and the
-authority. `RenewDevice` in the `host` package is the device side of the exchange. It
+authority. `Renew` in the `devicelink` package is the device side of the exchange. It
 pins the authority as pairing does, and it refuses a certificate that the pinned
 authority did not sign for the new key.
 
 - **Window.** A renewal is accepted only in the last third of the validity, which is
   the last ten days of a thirty-day certificate. Before the window the daemon refuses
   the renewal with the generic `refused` reason and writes nothing. `RenewalDue` and
-  `DeviceCredentials.RenewalDue` give a device the same answer on its side.
+  `Credentials.RenewalDue` give a device the same answer on its side.
 - **One certificate per device.** The record holds one certificate per device, so there
   is never an interval in which two certificates are valid. Once the new one is
   recorded, the old one stops authenticating at once, not at its expiry: its next
@@ -1358,8 +1358,8 @@ Limits of this first version:
   does not extend to it.
 - **Pre-authentication slots.** Sixteen unauthenticated connections can hold the
   listener for up to thirty seconds at a time, as described above.
-- **Client library.** `host.PairDevice(ctx, addr, code, pin, key)` takes the pin the
-  operator typed, and `host.DialDevice` opens a channel with the credentials it
+- **Client library.** `devicelink.Pair(ctx, addr, code, pin, key)` takes the pin the
+  operator typed, and `devicelink.Dial` opens a channel with the credentials it
   returned. They are the Go reference for the protocol, not a command for devices.
 
 ## Tailscale route

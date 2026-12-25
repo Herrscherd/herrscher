@@ -10,6 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/instance"
+	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 )
 
 func TestEveryDeclaredHostErrorHasItsTextInEveryLanguage(t *testing.T) {
@@ -55,7 +57,7 @@ func TestHostErrorsOutsideTheTableAreUnchanged(t *testing.T) {
 }
 
 func TestRegistryCommandErrorsAreWrittenInTheHostLanguage(t *testing.T) {
-	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json", Language: i18n.French})
+	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, StatePath: t.TempDir() + "/s.json", Language: i18n.French})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,14 +65,14 @@ func TestRegistryCommandErrorsAreWrittenInTheHostLanguage(t *testing.T) {
 	if want := "nommez un principal (voir `role list`)"; err == nil || err.Error() != want {
 		t.Fatalf("role revoke error = %v, want %q", err, want)
 	}
-	if !errors.Is(err, errPrincipalMissing) {
+	if !errors.Is(err, accesscmd.ErrPrincipalMissing) {
 		t.Fatal("the localized registry error lost its sentinel")
 	}
 }
 
 func TestRegistryErrorsFollowTheLiveOperatorLanguage(t *testing.T) {
 	live := newOperatorLanguage(i18n.English)
-	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json", Language: i18n.English, live: live})
+	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, StatePath: t.TempDir() + "/s.json", Language: i18n.English, live: live})
 	if err != nil {
 		t.Fatal(err)
 	}

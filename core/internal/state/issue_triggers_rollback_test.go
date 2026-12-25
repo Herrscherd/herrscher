@@ -3,6 +3,8 @@ package state
 import (
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 )
 
 const (
@@ -37,7 +39,7 @@ func seedWatchedRepo(s *State) error {
 		return err
 	}
 	for _, filter := range rollbackFilters() {
-		if _, err := s.AdvanceIssueWatch(rollbackRepo, filter, IssueWatch{}, IssueWatch{Since: watchSinceTime()}); err != nil {
+		if _, err := s.AdvanceIssueWatch(rollbackRepo, filter, issuetrigger.Watch{}, issuetrigger.Watch{Since: watchSinceTime()}); err != nil {
 			return err
 		}
 	}
@@ -59,7 +61,7 @@ func TestIssueTriggerMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 			name: "AdvanceIssueWatch",
 			seed: seedWatchedRepo,
 			mutate: func(s *State) error {
-				_, err := s.AdvanceIssueWatch(rollbackRepo, "open", IssueWatch{Since: watchSinceTime()}, IssueWatch{Since: watchAdvancedTime()})
+				_, err := s.AdvanceIssueWatch(rollbackRepo, "open", issuetrigger.Watch{Since: watchSinceTime()}, issuetrigger.Watch{Since: watchAdvancedTime()})
 				return err
 			},
 		},
@@ -67,7 +69,7 @@ func TestIssueTriggerMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 			name: "AdvanceIssueWatchNewRepo",
 			seed: seedClaimedIssues,
 			mutate: func(s *State) error {
-				_, err := s.AdvanceIssueWatch(otherRepo, "open", IssueWatch{}, IssueWatch{Since: watchAdvancedTime()})
+				_, err := s.AdvanceIssueWatch(otherRepo, "open", issuetrigger.Watch{}, issuetrigger.Watch{Since: watchAdvancedTime()})
 				return err
 			},
 		},

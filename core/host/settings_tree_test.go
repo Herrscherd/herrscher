@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -16,25 +15,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func mountSettingsFamily(t *testing.T, reg *cli.Registry, envFile string, plugins []contracts.Plugin) {
-	t.Helper()
-	node, err := settingsFamilyNode(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return envFile }, newEditLock(), func() []contracts.Plugin { return plugins })
-	if err != nil {
-		t.Fatalf("the settings family refused to build: %v", err)
-	}
-	if err := reg.MountNative(node); err != nil {
-		t.Fatalf("the settings family refused to mount: %v", err)
-	}
-}
-
 func settingsDescribe() []string {
-	return []string{nsSettings, verbSettingsDescribe, "--plugin", "fixture"}
+	return []string{nsSettings, "describe", "--plugin", "fixture"}
 }
 
-func settingsGet() []string { return []string{nsSettings, verbSettingsGet, "--plugin", "fixture"} }
+func settingsGet() []string { return []string{nsSettings, "get", "--plugin", "fixture"} }
 
 func settingsSet() []string {
-	return []string{nsSettings, verbSettingsSet, "--plugin", "fixture", "--key", "port", "--value", "9000"}
+	return []string{nsSettings, "set", "--plugin", "fixture", "--key", "port", "--value", "9000"}
 }
 
 func TestEachHumanRoleReachesTheSettingsLeavesItsRoleCovers(t *testing.T) {
@@ -75,7 +63,7 @@ func TestTheSettingsLeavesRunWhereTheyAreCalledAndOnlySetWrites(t *testing.T) {
 	reg := productionRegistry(t)
 	for _, args := range [][]string{settingsDescribe(), settingsGet(), settingsSet()} {
 		routing := mountedRoute(t, reg, args[:2])
-		if routing.writes != (args[1] == verbSettingsSet) || routing.daemon != contracts.DaemonNone || routing.stateLocked {
+		if routing.writes != (args[1] == "set") || routing.daemon != contracts.DaemonNone || routing.stateLocked {
 			t.Fatalf("%v routed as %+v, want an unlocked run where it is called, writing only for set", args[:2], routing)
 		}
 	}
@@ -107,9 +95,12 @@ func TestNoSessionNorStewardReadsOrSetsAPluginSettingEvenByApproval(t *testing.T
 }
 
 func TestASessionSettingAPluginSettingThroughTheHubWritesNothing(t *testing.T) {
-	_, envFile := useEnvState(t)
+	envFile := useEnvState(t)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	mountSettingsFamily(t, reg, envFile, settingsFixture())
+	mountSettingsAt(t, reg, envFile, &noticeSlot{}, contracts.Plugin{Manifest: contracts.Manifest{
+		Kind:   "fixture",
+		Config: []contracts.Setting{{Key: "port", Env: "HERRSCHER_FIXTURE_PORT", Kind: contracts.SettingNumber}},
+	}})
 	h := authzHubOver(t, authzState(t, []state.Session{{Name: "revue"}}, nil), reg)
 	_, err := h.Dispatch(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), settingsSet())
 	refusal, typed := errors.AsType[*accessDeniedError](err)

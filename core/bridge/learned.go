@@ -6,8 +6,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
-	"unicode"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -56,7 +54,7 @@ func projectSkills(log *slog.Logger, root string, nodes []contracts.Node) {
 	}
 	kept := make(map[string]bool, len(nodes))
 	for _, node := range nodes {
-		body, ok := renderSkill(node)
+		body, ok := skills.RenderLearned(skills.LearnedName(node.Key), node)
 		if !ok {
 			continue
 		}
@@ -102,41 +100,6 @@ func pruneProjection(log *slog.Logger, root string, keep func(name string) bool)
 		}
 	}
 }
-
-// IsProjectedSkill reports whether a learned skill is written to a session's projection: an active skill with a body and a name a folder can carry.
-func IsProjectedSkill(node contracts.Node) bool {
-	if node.Kind != contracts.KindSkill || !isLiveSkillState(node.Meta[contracts.MetaState]) {
-		return false
-	}
-	name := skillName(node)
-	return strings.TrimSpace(node.Body) != "" && name != "" && name != "." && name != ".." &&
-		!strings.ContainsRune(name, '\\') && !strings.ContainsFunc(name, unsafeInName)
-}
-
-func isLiveSkillState(state string) bool {
-	return state == "" || state == contracts.StateActive
-}
-
-func skillName(node contracts.Node) string {
-	return node.Key[strings.LastIndex(node.Key, "/")+1:]
-}
-
-func renderSkill(node contracts.Node) (string, bool) {
-	if !IsProjectedSkill(node) {
-		return "", false
-	}
-	var out strings.Builder
-	out.WriteString("---\nname: ")
-	out.WriteString(skillName(node))
-	out.WriteString("\ndescription: ")
-	out.WriteString(skills.NormalizeDescription(node.Title))
-	out.WriteString("\n---\n")
-	out.WriteString(strings.TrimSpace(node.Body))
-	_ = out.WriteByte('\n')
-	return out.String(), true
-}
-
-func unsafeInName(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }
 
 func reportSkillUse(ctx context.Context, orch contracts.Orchestrator, names []string) {
 	if len(names) == 0 {

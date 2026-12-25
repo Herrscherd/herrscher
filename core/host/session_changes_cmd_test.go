@@ -8,10 +8,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -20,9 +21,9 @@ func changesFixtureRepo(t *testing.T) string {
 	ctx := t.Context()
 	dir := filepath.Join(t.TempDir(), "work")
 	gitIn(ctx, t, t.TempDir(), "init", "-q", "-b", "main", dir)
-	commitFrame(t, dir, "v1\n")
+	sessionforgetest.Commit(t, dir, "v1\n")
 	gitIn(ctx, t, dir, "checkout", "-q", "-b", "feat")
-	commitFrame(t, dir, "v2\n")
+	sessionforgetest.Commit(t, dir, "v2\n")
 	writeFrame(t, dir, "v3\n")
 	return dir
 }
@@ -61,7 +62,7 @@ func sessionsSnapshot(t *testing.T, st *state.State) string {
 
 func TestSessionChangesReportsCommittedAndUncommittedDiff(t *testing.T) {
 	dir := changesFixtureRepo(t)
-	st := prState(t, dir, "")
+	st := sessionforgetest.State(t, dir, "")
 	reg := changesRegistry(t, st)
 
 	out, err := runChanges(t, reg, "--name=alpha", "--json")
@@ -100,7 +101,7 @@ func TestSessionChangesReportsCommittedAndUncommittedDiff(t *testing.T) {
 
 func TestSessionChangesLeavesStateUntouched(t *testing.T) {
 	dir := changesFixtureRepo(t)
-	st := prState(t, dir, "")
+	st := sessionforgetest.State(t, dir, "")
 	reg := changesRegistry(t, st)
 	before := sessionsSnapshot(t, st)
 
@@ -114,7 +115,7 @@ func TestSessionChangesLeavesStateUntouched(t *testing.T) {
 }
 
 func TestSessionChangesRefusesUnknownSession(t *testing.T) {
-	st := prState(t, changesFixtureRepo(t), "")
+	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
 	reg := changesRegistry(t, st)
 
 	_, err := runChanges(t, reg, "--name=ghost", "--json")
@@ -126,8 +127,8 @@ func TestSessionChangesRefusesUnknownSession(t *testing.T) {
 
 func TestSessionChangesRefusesRemoteSession(t *testing.T) {
 	dir := changesFixtureRepo(t)
-	st := prState(t, dir, "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}, nil); err != nil {
+	st := sessionforgetest.State(t, dir, "")
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "remote", ChannelID: "chan-remote", Dir: dir, Host: "vps"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -139,8 +140,8 @@ func TestSessionChangesRefusesRemoteSession(t *testing.T) {
 }
 
 func TestSessionChangesRefusesSessionWithoutDirectory(t *testing.T) {
-	st := prState(t, changesFixtureRepo(t), "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "bare", ChannelID: "chan-bare"}, nil); err != nil {
+	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "bare", ChannelID: "chan-bare"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -153,8 +154,8 @@ func TestSessionChangesRefusesSessionWithoutDirectory(t *testing.T) {
 
 func TestSessionChangesReportsGitFailureInItsOwnWords(t *testing.T) {
 	plain := t.TempDir()
-	st := prState(t, changesFixtureRepo(t), "")
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "plain", ChannelID: "chan-plain", Dir: plain}, nil); err != nil {
+	st := sessionforgetest.State(t, changesFixtureRepo(t), "")
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "plain", ChannelID: "chan-plain", Dir: plain}, nil); err != nil {
 		t.Fatal(err)
 	}
 	reg := changesRegistry(t, st)
@@ -167,7 +168,7 @@ func TestSessionChangesReportsGitFailureInItsOwnWords(t *testing.T) {
 
 func TestSessionChangesFingerprintIsTheHashRevertAccepts(t *testing.T) {
 	dir := changesFixtureRepo(t)
-	st := prState(t, dir, "")
+	st := sessionforgetest.State(t, dir, "")
 
 	out, err := runChanges(t, changesRegistry(t, st), "--name=alpha", "--json")
 	if err != nil {

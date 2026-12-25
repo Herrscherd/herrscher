@@ -2,58 +2,39 @@ package state
 
 import (
 	"crypto/rand"
-	"errors"
 	"fmt"
-	"slices"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
-
-var (
-	// ErrProjectExists reports an add of a project name that is already registered.
-	ErrProjectExists = errors.New("the project already exists")
-	// ErrNoProject reports a reference to a project that is not registered.
-	ErrNoProject = errors.New("no such project")
-	// ErrRepoListed reports an add of a repository the project already holds.
-	ErrRepoListed = errors.New("the repository is already in the project")
-	// ErrRepoNotListed reports a removal of a repository the project does not hold.
-	ErrRepoNotListed = errors.New("the repository is not in the project")
-	// ErrRepoNotInProject reports a session move to a repository the target project does not hold.
-	ErrRepoNotInProject = errors.New("the repository is not in the project")
-)
-
-// Project is a named group of repository directories under the workspace root. A project with no member is open to everyone.
-type Project struct {
-	ID          string           `json:"id,omitempty"`
-	Name        string           `json:"name"`
-	Abbrev      Abbrev           `json:"abbrev,omitzero"`
-	Repos       []string         `json:"repos"`
-	Members     []ProjectMember  `json:"members,omitempty"`
-	Hosts       []string         `json:"hosts,omitempty"`
-	Visibility  Visibility       `json:"visibility,omitempty"`
-	Connections []string         `json:"connections,omitempty"`
-	Elements    []ProjectElement `json:"elements,omitempty"`
-	Journal     []ProjectChange  `json:"journal,omitempty"`
-}
-
-func (project Project) governed() bool {
-	return len(project.Members) > 0
-}
 
 // SnapshotProjects returns a copy of the registered projects.
-func (s *State) SnapshotProjects() []Project {
+func (s *State) SnapshotProjects() []projects.Project {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.cloneProjectsLocked()
 }
 
 // FindProject returns a copy of the project named name.
-func (s *State) FindProject(name string) (Project, bool) {
+func (s *State) FindProject(name string) (projects.Project, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.projectIndexLocked(name)
 	if !ok {
-		return Project{}, false
+		return projects.Project{}, false
 	}
-	return cloneProject(s.Projects[idx]), true
+	return s.Projects[idx].Clone(), true
+}
+
+// ProjectNameByID returns the name of the project whose stable identifier is id.
+func (s *State) ProjectNameByID(projectID string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.projectIndexByIDLocked(projectID)
+	if !ok {
+		return "", false
+	}
+	return s.Projects[idx].Name, true
 }
 
 // ProjectGoverned reports whether the project named name has members, so its memory is written explicitly only.
@@ -61,18 +42,18 @@ func (s *State) ProjectGoverned(name string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.projectIndexLocked(name)
-	return ok && s.Projects[idx].governed()
+	return ok && s.Projects[idx].Governed()
 }
 
 // AddProject registers project and refuses a name already taken.
-func (s *State) AddProject(project Project) error {
+func (s *State) AddProject(project projects.Project) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.projectIndexLocked(project.Name); ok {
-		return fmt.Errorf("%w: %q", ErrProjectExists, project.Name)
+		return fmt.Errorf("%w: %q", projects.ErrExists, project.Name)
 	}
 	previous := s.cloneProjectsLocked()
-	added := cloneProject(project)
+	added := project.Clone()
 	if added.ID == "" {
 		added.ID = s.newProjectIDLocked()
 	}
@@ -81,29 +62,20 @@ func (s *State) AddProject(project Project) error {
 }
 
 // AddProjectRepo adds repo to project on behalf of actor, who must administer a governed project.
-func (s *State) AddProjectRepo(project, repo string, actor Actor) error {
+func (s *State) AddProjectRepo(project, repo string, actor authz.Actor) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.changeProjectLocked(project, actor, func(target *Project) error {
-		if slices.Contains(target.Repos, repo) {
-			return fmt.Errorf("%w: %q in %q", ErrRepoListed, repo, project)
-		}
-		target.Repos = append(target.Repos, repo)
-		return nil
+	return s.changeProjectLocked(project, actor, func(target *projects.Project) error {
+		return target.AddRepo(repo)
 	})
 }
 
 // RemoveProjectRepo drops repo from project on behalf of actor, who must administer a governed project.
-func (s *State) RemoveProjectRepo(project, repo string, actor Actor) error {
+func (s *State) RemoveProjectRepo(project, repo string, actor authz.Actor) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.changeProjectLocked(project, actor, func(target *Project) error {
-		position := slices.Index(target.Repos, repo)
-		if position < 0 {
-			return fmt.Errorf("%w: %q from %q", ErrRepoNotListed, repo, project)
-		}
-		target.Repos = slices.Delete(target.Repos, position, position+1)
-		return nil
+	return s.changeProjectLocked(project, actor, func(target *projects.Project) error {
+		return target.RemoveRepo(repo)
 	})
 }
 
@@ -111,11 +83,11 @@ func (s *State) ensureMonoProjectLocked(name string) {
 	if _, ok := s.projectIndexLocked(name); ok {
 		return
 	}
-	s.Projects = append(s.Projects, Project{ID: s.newProjectIDLocked(), Name: name, Repos: []string{name}})
+	s.Projects = append(s.Projects, projects.Project{ID: s.newProjectIDLocked(), Name: name, Repos: []string{name}})
 }
 
 // SetSessionProject moves the named session to project and repo in one save and leaves its worktree and directory alone. It reports whether the project changed.
-func (s *State) SetSessionProject(name, project, repo string, actor Actor) (bool, error) {
+func (s *State) SetSessionProject(name, project, repo string, actor authz.Actor) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(name)
@@ -124,17 +96,17 @@ func (s *State) SetSessionProject(name, project, repo string, actor Actor) (bool
 	}
 	pidx, ok := s.projectIndexLocked(project)
 	if !ok {
-		return false, fmt.Errorf("%w: %q", ErrNoProject, project)
+		return false, projects.Unknown(project)
 	}
-	if !slices.Contains(s.Projects[pidx].Repos, repo) {
-		return false, fmt.Errorf("%w: %q in %q", ErrRepoNotInProject, repo, project)
+	if err := s.Projects[pidx].RequireRepo(repo); err != nil {
+		return false, err
 	}
 	if from, found := s.projectOfSessionLocked(s.Sessions[idx]); found {
-		if err := s.requireRoleAtLocked(from, actor, ProjectRoleWrite); err != nil {
+		if err := s.requireRoleAtLocked(from, actor, projects.RoleWrite); err != nil {
 			return false, err
 		}
 	}
-	if err := s.requireRoleAtLocked(pidx, actor, ProjectRoleWrite); err != nil {
+	if err := s.requireRoleAtLocked(pidx, actor, projects.RoleWrite); err != nil {
 		return false, err
 	}
 	previous := s.Sessions[idx]
@@ -148,15 +120,15 @@ func (s *State) SetSessionProject(name, project, repo string, actor Actor) (bool
 	return previous.ProjectID != next.ProjectID, nil
 }
 
-func (s *State) cloneProjectsLocked() []Project {
-	out := make([]Project, 0, len(s.Projects))
+func (s *State) cloneProjectsLocked() []projects.Project {
+	out := make([]projects.Project, 0, len(s.Projects))
 	for idx := range s.Projects {
-		out = append(out, cloneProject(s.Projects[idx]))
+		out = append(out, s.Projects[idx].Clone())
 	}
 	return out
 }
 
-func (s *State) saveProjectsLocked(previous []Project) error {
+func (s *State) saveProjectsLocked(previous []projects.Project) error {
 	if err := s.saveLocked(); err != nil {
 		s.Projects = previous
 		return fmt.Errorf("record the projects: %w", err)
@@ -223,21 +195,6 @@ func (s *State) SessionProjectName(session string) string {
 		return s.Projects[pidx].Name
 	}
 	return s.Sessions[idx].Project
-}
-
-func cloneProject(project Project) Project {
-	return Project{
-		ID:          project.ID,
-		Name:        project.Name,
-		Abbrev:      project.Abbrev,
-		Repos:       append([]string(nil), project.Repos...),
-		Members:     append([]ProjectMember(nil), project.Members...),
-		Hosts:       append([]string(nil), project.Hosts...),
-		Visibility:  project.Visibility,
-		Connections: append([]string(nil), project.Connections...),
-		Elements:    append([]ProjectElement(nil), project.Elements...),
-		Journal:     append([]ProjectChange(nil), project.Journal...),
-	}
 }
 
 // RepoName returns the repository directory of the session.

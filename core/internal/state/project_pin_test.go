@@ -4,6 +4,9 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func TestSetProjectPinnedPersistsAndPins(t *testing.T) {
@@ -61,10 +64,10 @@ func TestMemoryRootsPreferTheMemoryFields(t *testing.T) {
 
 func TestSetProjectPinnedRefusesAReaderOfAGovernedProject(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", projects.RoleRead, authz.PersonActor("alice"), orgNow()))
 	must(t, st.AddSessionInSlot(Session{Name: "main", Person: "bob", MemoryProject: "open"}, nil))
-	if err := st.SetProjectPinned("main", "herrscher"); !errors.Is(err, ErrProjectRole) {
-		t.Fatalf("a reader pinned the session to a governed project: err = %v, want ErrProjectRole", err)
+	if err := st.SetProjectPinned("main", "herrscher"); !errors.Is(err, projects.ErrRole) {
+		t.Fatalf("a reader pinned the session to a governed project: err = %v, want ErrRole", err)
 	}
 	got, _ := st.FindSession("main")
 	if got.MemoryProject != "open" || got.ProjectPinned {
@@ -74,7 +77,7 @@ func TestSetProjectPinnedRefusesAReaderOfAGovernedProject(t *testing.T) {
 
 func TestSetProjectPinnedAdmitsAWriterOfAGovernedProject(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleWrite, PersonActor("alice"), orgNow()))
+	must(t, st.AddProjectMember("herrscher", "bob", projects.RoleWrite, authz.PersonActor("alice"), orgNow()))
 	must(t, st.AddSessionInSlot(Session{Name: "main", Person: "bob", MemoryProject: "open"}, nil))
 	if err := st.SetProjectPinned("main", "herrscher"); err != nil {
 		t.Fatalf("a writer was refused: %v", err)
@@ -83,23 +86,23 @@ func TestSetProjectPinnedAdmitsAWriterOfAGovernedProject(t *testing.T) {
 
 func TestTheMemoryRoleCheckFollowsTheMemoryProject(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()))
-	must(t, st.AddProject(Project{Name: "open", Repos: []string{"open"}}))
+	must(t, st.AddProjectMember("herrscher", "bob", projects.RoleRead, authz.PersonActor("alice"), orgNow()))
+	must(t, st.AddProject(projects.Project{Name: "open", Repos: []string{"open"}}))
 	must(t, st.AddSessionInSlot(Session{Name: "placed", Project: "open", Person: "bob", MemoryProject: "herrscher"}, nil))
 	must(t, st.AddSessionInSlot(Session{Name: "learns", Project: "herrscher", Person: "bob", MemoryProject: "open"}, nil))
-	if err := st.RequireSessionMemoryRole("placed", PersonActor("bob"), ProjectRoleWrite); !errors.Is(err, ErrProjectRole) {
+	if err := st.RequireSessionMemoryRole("placed", authz.PersonActor("bob"), projects.RoleWrite); !errors.Is(err, projects.ErrRole) {
 		t.Fatalf("a reader wrote the governed memory of a session placed elsewhere: err = %v", err)
 	}
-	if err := st.RequireSessionMemoryRole("learns", PersonActor("bob"), ProjectRoleWrite); err != nil {
+	if err := st.RequireSessionMemoryRole("learns", authz.PersonActor("bob"), projects.RoleWrite); err != nil {
 		t.Fatalf("an open memory project refused bob: %v", err)
 	}
 }
 
 func TestAGuestSessionCannotPinAGovernedProjectOnTheLocalPersonsRights(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", LocalPersonID, ProjectRoleAdmin, PersonActor("alice"), orgNow()))
-	must(t, st.AddSessionInSlot(Session{Name: "main", Person: LocalPersonID, Guest: true, MemoryProject: "open"}, nil))
-	if err := st.SetProjectPinned("main", "herrscher"); !errors.Is(err, ErrCallerUnlinked) {
+	must(t, st.AddProjectMember("herrscher", authz.LocalPersonID, projects.RoleAdmin, authz.PersonActor("alice"), orgNow()))
+	must(t, st.AddSessionInSlot(Session{Name: "main", Person: authz.LocalPersonID, Guest: true, MemoryProject: "open"}, nil))
+	if err := st.SetProjectPinned("main", "herrscher"); !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("a guest session pinned a governed project on the local person's rights: err = %v, want ErrCallerUnlinked", err)
 	}
 	got, _ := st.FindSession("main")
@@ -110,8 +113,8 @@ func TestAGuestSessionCannotPinAGovernedProjectOnTheLocalPersonsRights(t *testin
 
 func TestTheLocalPersonsSessionKeepsItsPinRight(t *testing.T) {
 	st := newGovernedProjectState(t)
-	must(t, st.AddProjectMember("herrscher", LocalPersonID, ProjectRoleAdmin, PersonActor("alice"), orgNow()))
-	must(t, st.AddSessionInSlot(Session{Name: "main", Person: LocalPersonID, MemoryProject: "open"}, nil))
+	must(t, st.AddProjectMember("herrscher", authz.LocalPersonID, projects.RoleAdmin, authz.PersonActor("alice"), orgNow()))
+	must(t, st.AddSessionInSlot(Session{Name: "main", Person: authz.LocalPersonID, MemoryProject: "open"}, nil))
 	if err := st.SetProjectPinned("main", "herrscher"); err != nil {
 		t.Fatalf("the local person's session was refused: %v", err)
 	}

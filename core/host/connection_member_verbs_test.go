@@ -8,6 +8,8 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -20,21 +22,22 @@ func setMemberRoleTest(t *testing.T, store *state.State, person string) {
 
 func TestAnOrgAdminWithTheMemberRoleMovesAndSharesItsConnections(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, state.OrgRoleAdmin)
+	reviewJoin(t, store, organisation.RoleAdmin)
 	setMemberRoleTest(t, store, reviewAna)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
 	ctx := principalCtx(t, reviewAna)
 	if role, err := heldBy(authz.PrincipalFrom(ctx), store); err != nil || role != authz.Human(authz.RoleMember) {
 		t.Fatalf("role = %q, want member", role)
 	}
-	if _, err := moveConnection(ctx, clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {
+	if _, err := moveConnection(ctx, clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestOwnedByAna, organisation.Owner(orgTestName)); err != nil {
 		t.Fatalf("move into the administered organisation: %v", err)
 	}
-	if owner := store.ConnectionOwner(shareTestOwnedByAna); owner != state.OrgOwner(orgTestName) {
+	if owner := store.ConnectionOwner(shareTestOwnedByAna); owner != organisation.Owner(orgTestName) {
 		t.Fatalf("owner = %q, want the organisation", owner)
 	}
-	input := contracts.Input{Rest: []string{shareTestOwnedByAna, reviewAna}, Args: map[string]string{connAccessParam: contracts.LevelRead.String()}}
-	if _, err := shareConnection(ctx, clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, ""), &relayHub{}, input); err != nil {
+	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relayHub{}, nil)
+	access := map[string]string{"access": contracts.LevelRead.String()}
+	if err := runConnection(ctx, reg, "share", access, shareTestOwnedByAna, reviewAna); err != nil {
 		t.Fatalf("share of the organisation's connection: %v", err)
 	}
 	if _, found := store.ShareOf(shareTestOwnedByAna, reviewAna); !found {
@@ -44,19 +47,20 @@ func TestAnOrgAdminWithTheMemberRoleMovesAndSharesItsConnections(t *testing.T) {
 
 func TestAPlainMemberOfTheOrganisationCannotMoveOrShareItsConnection(t *testing.T) {
 	store := orgTestStore(t)
-	reviewJoin(t, store, reviewAna, state.OrgRoleMember)
+	reviewJoin(t, store, organisation.RoleMember)
 	setMemberRoleTest(t, store, reviewAna)
 	addShareTestConnectionOwnedBy(t, store, shareTestOwnedByAna, reviewAna)
-	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); err != nil {
+	if _, err := moveConnection(principalCtx(t, authz.LocalPrincipal), clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestOwnedByAna, organisation.Owner(orgTestName)); err != nil {
 		t.Fatal(err)
 	}
 	ctx := principalCtx(t, reviewAna)
-	if _, err := moveConnection(ctx, clitext.NewMessages(), i18n.English, store, &relayHub{}, reviewMoveInput(shareTestOwnedByAna)); !errors.Is(err, errConnectionMoveRight) {
+	if _, err := moveConnection(ctx, clitext.NewMessages(), i18n.English, store, &relayHub{}, shareTestOwnedByAna, organisation.Owner(orgTestName)); !errors.Is(err, errConnectionMoveRight) {
 		t.Fatalf("move err = %v, want errConnectionMoveRight", err)
 	}
-	input := contracts.Input{Rest: []string{shareTestOwnedByAna, reviewAna}, Args: map[string]string{connAccessParam: contracts.LevelRead.String()}}
-	if _, err := shareConnection(ctx, clitext.NewMessages(), i18n.English, store, connectionTestCatalog(t, ""), &relayHub{}, input); !errors.Is(err, errConnectionRight) {
-		t.Fatalf("share err = %v, want errConnectionRight", err)
+	reg := connectionTestRegistry(t, store, connectionTestCatalog(t), &relayHub{}, nil)
+	access := map[string]string{"access": contracts.LevelRead.String()}
+	if err := runConnection(ctx, reg, "share", access, shareTestOwnedByAna, reviewAna); !errors.Is(err, connection.ErrRight) {
+		t.Fatalf("share err = %v, want connection.ErrRight", err)
 	}
 	if _, found := store.ShareOf(shareTestOwnedByAna, reviewAna); found {
 		t.Fatal("a share was recorded for a plain member")

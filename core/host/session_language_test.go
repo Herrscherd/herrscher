@@ -4,9 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -25,11 +25,12 @@ func languageStore(t *testing.T, sessions ...state.Session) *state.State {
 }
 
 func TestBuilderRepliesFollowTheTargetSessionLanguage(t *testing.T) {
-	st := languageStore(t, state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"})
-	in := contracts.Input{Args: map[string]string{paramSession: "fr-s", "mode": "bypass"}}
-	got, err := setApprovalMode(clitext.NewMessages(), st, i18n.English, in)
+	st := languageStore(t, state.Session{Person: authz.LocalPersonID, Name: "fr-s", Language: "fr"})
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	reg := approveOver(t, st, testApprovals(t), sessions, accessOver(t, st, sessions))
+	got, err := dispatchText(t.Context(), reg, []string{"approve", "mode", "fr-s", "bypass"})
 	if err != nil {
-		t.Fatalf("setApprovalMode: %v", err)
+		t.Fatalf("approve mode: %v", err)
 	}
 	want := clitext.For(i18n.French).Text(clitext.SessionModeSet, clitext.Params{clitext.ParamName: "fr-s", clitext.ParamMode: "bypass"})
 	if got != want {
@@ -40,9 +41,9 @@ func TestBuilderRepliesFollowTheTargetSessionLanguage(t *testing.T) {
 func TestNamedSessionLanguageFallsBackToTheOperator(t *testing.T) {
 	st := languageStore(
 		t,
-		state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"},
-		state.Session{Person: state.LocalPersonID, Name: "en-s", Language: "en"},
-		state.Session{Person: state.LocalPersonID, Name: "bare-s"},
+		state.Session{Person: authz.LocalPersonID, Name: "fr-s", Language: "fr"},
+		state.Session{Person: authz.LocalPersonID, Name: "en-s", Language: "en"},
+		state.Session{Person: authz.LocalPersonID, Name: "bare-s"},
 	)
 	cases := []struct {
 		name     string
@@ -68,9 +69,9 @@ func TestNamedSessionLanguageFallsBackToTheOperator(t *testing.T) {
 func TestHandoffBriefDirectiveFollowsTheSessionLanguage(t *testing.T) {
 	st := languageStore(
 		t,
-		state.Session{Person: state.LocalPersonID, Name: "fr-s", Language: "fr"},
-		state.Session{Person: state.LocalPersonID, Name: "en-s", Language: "en"},
-		state.Session{Person: state.LocalPersonID, Name: "bare-s"},
+		state.Session{Person: authz.LocalPersonID, Name: "fr-s", Language: "fr"},
+		state.Session{Person: authz.LocalPersonID, Name: "en-s", Language: "en"},
+		state.Session{Person: authz.LocalPersonID, Name: "bare-s"},
 	)
 	cases := []struct {
 		name     string

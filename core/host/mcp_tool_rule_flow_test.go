@@ -7,13 +7,14 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func addSessionInMode(t *testing.T, store *state.State, name string, mode approval.Mode) {
 	t.Helper()
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: name + "-channel", Approvals: mode.String()}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: name + "-channel", Approvals: mode.String()}, nil); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -44,18 +45,17 @@ func TestMCPNeverRuleHoldsInBypassWithoutAPrompt(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("the never rule went to the operator in bypass instead of being enforced")
 	}
-	if n := len(pendingApprovals(approvalTab, nil)); n != 0 {
+	if n := len(approvalTab.Waiting()); n != 0 {
 		t.Fatalf("%d approvals pending, want none", n)
 	}
 }
 
 func TestSmartAskRuledToolIsNotJudged(t *testing.T) {
-	desk, approvalTab, _ := newTestDesk(t)
 	var judged atomic.Int32
-	approvalTab.judge = func(context.Context, approval.Request) (approval.Risk, error) {
+	desk, approvalTab, _ := newTestDesk(t, ratedBy(func(context.Context, approval.Request) (approval.Risk, error) {
 		judged.Add(1)
 		return approval.RiskLow, nil
-	}
+	}))
 	addSessionInMode(t, desk.store, "smart", approval.ModeSmart)
 	declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"search": mcp.ToolAsk})
 	decided := decideInBackground(desk, "smart", "mcp__docs__search")

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -78,10 +79,10 @@ func TestBuildLocalOrchestratorHandsThePluginTheDaemonLearnedSkills(t *testing.T
 		daemon string
 		want   string
 	}{
-		{name: "daemon on", daemon: state.SwitchOn, want: "true"},
-		{name: "daemon off", daemon: state.SwitchOff, want: "false"},
+		{name: "daemon on", daemon: approval.SwitchOn, want: "true"},
+		{name: "daemon off", daemon: approval.SwitchOff, want: "false"},
 		{name: "no daemon default", want: ""},
-		{name: "environment beats the daemon", env: "false", daemon: state.SwitchOn, want: "false"},
+		{name: "environment beats the daemon", env: "false", daemon: approval.SwitchOn, want: "false"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("MEMORY_LEARNED_SKILLS", tc.env)

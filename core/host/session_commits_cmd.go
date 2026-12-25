@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	errSessionCommitsRemote = sessionPRError{clitext.SessionCommitsRemote}
-	errSessionCommitsNoDir  = sessionPRError{clitext.SessionCommitsNoDir}
+	errSessionCommitsRemote = sessionRefusalError{clitext.SessionCommitsRemote}
+	errSessionCommitsNoDir  = sessionRefusalError{clitext.SessionCommitsNoDir}
 )
 
 func sessionCommitsVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State) contracts.LeafNode {
@@ -24,7 +24,7 @@ func sessionCommitsVerb(name func(string) contracts.Name, messages *clitext.Mess
 			return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: name}
 		}
 		language := clitext.CallerLanguage(ctx, lang)
-		params := clitext.Params{clitext.ParamName: escapeLine(name)}
+		params := clitext.Printable(clitext.Params{clitext.ParamName: name})
 		dir, err := localChangesDir(messages, language, sess, params, errSessionCommitsRemote, errSessionCommitsNoDir)
 		if err != nil {
 			return contracts.Result{}, err

@@ -1,0 +1,189 @@
+package agentcmd_test
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+)
+
+func TestAgentCreateFilesTheAgentUnderItsSlug(t *testing.T) {
+	opened := newDesk(t)
+	opened.must(t, "agent", "create", "--name", "Roblox Dev", "--soul", "PERSONA", "--backend", "cedar", "--cmd", "cedar --model gum-5.6")
+	created, found := opened.store.Get("roblox-dev")
+	if !found || created.Backend != "cedar" || created.Cmd != "cedar --model gum-5.6" {
+		t.Fatalf("roblox-dev = %+v (found %v), want the cedar agent with its command", created, found)
+	}
+	if text := opened.must(t, "agent", "list"); !strings.Contains(text, "roblox-dev") {
+		t.Fatalf("the list lacks the created agent: %q", text)
+	}
+}
+
+func TestAgentCreateRefusesTheRemovedMCPParameter(t *testing.T) {
+	opened := newDesk(t)
+	requireKey(t, opened.refused(t, "agent", "create", "--name", "roblox", "--mcp", "neublox serve"), clitext.HostErrAgentMCPRemoved)
+	if opened.has("roblox") {
+		t.Fatal("a refused creation left an agent behind")
+	}
+}
+
+func TestAgentCreateRefusesANameWithNoUsableLetter(t *testing.T) {
+	err := newDesk(t).refused(t, "agent", "create", "--name", "🙂")
+	if _, found := errors.AsType[*cli.InvalidValueError](err); !found {
+		t.Fatalf("err = %v, want an invalid value", err)
+	}
+}
+
+func TestAgentCreateNeedsAName(t *testing.T) {
+	requireMention(t, newDesk(t).refused(t, "agent", "create"), "--name")
+}
+
+func TestAgentCreateRefusesANameAlreadyTaken(t *testing.T) {
+	requireCode(t, deskWithRin(t).refused(t, "agent", "create", "--name", rin), contracts.CodeAgentExists)
+}
+
+func TestAgentRenameMovesTheAgentWhenItHasNoBot(t *testing.T) {
+	opened := deskWithRin(t)
+	opened.must(t, "agent", "rename", "--name", rin, "--new-name", "ren")
+	if opened.has(rin) {
+		t.Fatal("rin still exists after the rename")
+	}
+	if got := opened.shown(t, "ren").Name; got != "ren" {
+		t.Fatalf("renamed agent = %q, want ren", got)
+	}
+}
+
+func TestAgentRenameNeedsANewName(t *testing.T) {
+	opened := deskWithRin(t)
+	requireMention(t, opened.refused(t, "agent", "rename", "--name", rin), "--new-name")
+	if !opened.has(rin) {
+		t.Fatal("rin disappeared after a refused rename")
+	}
+}
+
+func TestAnAgentWithABotIsNeitherRenamedNorDeleted(t *testing.T) {
+	for _, gateway := range []string{runningGateway, stoppedGateway} {
+		t.Run(gateway, func(t *testing.T) {
+			opened := deskWithRin(t, gateway)
+			requireKey(t, opened.refused(t, "agent", "rename", "--name", rin, "--new-name", "ren"), clitext.HostErrAgentHasBot)
+			requireKey(t, opened.refused(t, "agent", "delete", "--name", rin), clitext.HostErrAgentHasBot)
+			if !opened.has(rin) {
+				t.Fatal("rin disappeared after a refusal")
+			}
+		})
+	}
+}
+
+func TestAgentDeleteRemovesTheAgent(t *testing.T) {
+	opened := deskWithRin(t)
+	opened.must(t, "agent", "delete", "--name", rin)
+	if opened.has(rin) {
+		t.Fatal("rin still exists after the delete")
+	}
+}
+
+func TestAgentDeleteNamesTheSessionsThatKeepItsName(t *testing.T) {
+	opened := deskWithRin(t)
+	opened.sessions[rin] = []string{"work", "draft"}
+	if text := opened.must(t, "agent", "delete", "--name", rin); !strings.Contains(text, "draft and work") {
+		t.Fatalf("the answer does not name the linked sessions in order: %q", text)
+	}
+}
+
+func TestAgentSetSoulReplacesThePersona(t *testing.T) {
+	opened := deskWithRin(t)
+	opened.must(t, "agent", "set-soul", "--name", rin, "--soul", "You review diffs.")
+	if got := opened.shown(t, rin).Soul; got != "You review diffs." {
+		t.Fatalf("soul = %q, want the new persona", got)
+	}
+}
+
+func TestAgentSetDefaultMarksTheAgentAndClears(t *testing.T) {
+	opened := deskWithRin(t)
+	opened.must(t, "agent", "set-default", "--name", rin)
+	if !opened.shown(t, rin).Default {
+		t.Fatal("rin is not the default agent after set-default")
+	}
+	opened.must(t, "agent", "set-default")
+	if opened.shown(t, rin).Default {
+		t.Fatal("rin is still the default agent after clearing")
+	}
+}
+
+func TestAgentSetDefaultRefusesAnUnknownAgent(t *testing.T) {
+	requireCode(t, newDesk(t).refused(t, "agent", "set-default", "--name", "ghost"), contracts.CodeAgentNotFound)
+}
+
+func TestSetReplyTakesTheRuleAndChannelsAsOperands(t *testing.T) {
+	opened := deskWithRin(t)
+	opened.must(t, "agent", "set-reply", rin, "channels", "chat:111", "other:-9")
+	got := opened.shown(t, rin)
+	if got.Reply != contracts.ReplyInChannels.String() || strings.Join(got.Channels, " ") != "chat:111 other:-9" {
+		t.Fatalf("reply = %q in %v, want channels in both conversations", got.Reply, got.Channels)
+	}
+}
+
+func TestSetReplyRefusesAnUnknownRuleWithoutEchoingIt(t *testing.T) {
+	opened := deskWithRin(t)
+	err := opened.refused(t, "agent", "set-reply", rin, "shouting")
+	if !errors.Is(err, contracts.ErrUnknownReplyRule) {
+		t.Fatalf("err = %v, want an unknown reply rule", err)
+	}
+	if !strings.Contains(err.Error(), contracts.ReplyOnMention.String()) || strings.Contains(err.Error(), "shouting") {
+		t.Fatalf("the refusal must list the known rules and not echo the refused one: %q", err)
+	}
+	opened.requireReply(t, contracts.ReplyOnMention)
+}
+
+func TestSetReplyRefusesABadChannelAndKeepsTheRule(t *testing.T) {
+	opened := deskWithRin(t)
+	if err := opened.refused(t, "agent", "set-reply", rin, "never", "chat"); !errors.Is(err, agent.ErrBadChannel) {
+		t.Fatalf("err = %v, want a bad channel", err)
+	}
+	opened.requireReply(t, contracts.ReplyOnMention)
+}
+
+func TestSetReplyTakesEffectAtOnceInTheDirectory(t *testing.T) {
+	opened := deskWithRin(t)
+	if got := opened.voices.AgentVoices(runningGateway)[0].Reply; got != contracts.ReplyOnMention {
+		t.Fatalf("reply before set-reply = %v, want mention", got)
+	}
+	opened.must(t, "agent", "set-reply", rin, "never")
+	if got := opened.voices.AgentVoices(runningGateway)[0].Reply; got != contracts.ReplyNever {
+		t.Fatalf("reply after set-reply = %v, want never at once", got)
+	}
+}
+
+func TestSetReplyKeepsTheChannelsWhenTheRuleCannotBeWritten(t *testing.T) {
+	opened := deskWithRin(t)
+	opened.must(t, "agent", "set-reply", rin, "mention", "chat:222")
+	rulePath := filepath.Join(opened.store.Root(), rin, "reply")
+	if err := os.Remove(rulePath); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(rulePath, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	requireKey(t, opened.refused(t, "agent", "set-reply", rin, "channels", "chat:111"), clitext.HostErrSetVoice)
+	channels, err := opened.store.Channels(rin)
+	if err != nil || len(channels) != 1 || channels[0].String() != "chat:222" {
+		t.Fatalf("channels = %v, %v, want the previous chat:222", channels, err)
+	}
+}
+
+func TestSetReplyOfAnUnknownAgentKeepsItsNotice(t *testing.T) {
+	requireCode(t, newDesk(t).refused(t, "agent", "set-reply", "ghost", "never"), contracts.CodeAgentNotFound)
+}
+
+func (d *desk) requireReply(t *testing.T, want contracts.ReplyRule) {
+	t.Helper()
+	if got := d.shown(t, rin).Reply; got != want.String() {
+		t.Fatalf("reply = %q, want %q", got, want)
+	}
+}

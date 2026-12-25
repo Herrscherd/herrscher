@@ -14,6 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -23,7 +25,7 @@ func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err = store.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")
@@ -31,16 +33,16 @@ func TestATerminalSignInRefusedByADeclarationLeavesNothingAndKeepsTheDeclaration
 	box := connectorNameOf(t, "box")
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindTyped, Settings: map[string]string{"username": "alice"}}
 
-	err = ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
+	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), box, func(commit connectors.Commit) error {
 		declaring := func(write func() error) error {
 			if declareErr := store.AddDeclaredConnection("alpha:box", "alpha", "sam", false, noComputedConnections); declareErr != nil {
 				return declareErr
 			}
 			return commit(write)
 		}
-		return ConnectorTerminalSignIn(t.Context(), service, instance, contracts.SignInRun{}, declaring)
+		return service.SignInRecorded(t.Context(), instance, contracts.SignInRun{}, declaring)
 	})
-	if !errors.Is(err, state.ErrConnectionExists) {
+	if !errors.Is(err, connection.ErrExists) {
 		t.Fatalf("a terminal sign in refused by a declaration gave %v, want ErrConnectionExists", err)
 	}
 	if freeErr := service.Free(t.Context(), box); freeErr != nil {
@@ -65,8 +67,8 @@ func TestTheTerminalOAuthAddRecordsUnderTheConnectionLock(t *testing.T) {
 	instance := connectors.Instance{Name: "box", Kind: connectorstest.KindOAuth}
 
 	probed := false
-	err := ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), box, func(commit ConnectorTerminalWrite) error {
-		return ConnectorTerminalOAuth(t.Context(), service, instance, browseAsync(t, provider.server.Client()), connectors.OAuthPages{}, probingWrite(t, statePath, commit, &probed))
+	err := ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), box, func(commit connectors.Commit) error {
+		return service.ConnectOAuth(t.Context(), instance, browseAsync(t, provider.server.Client()), connectors.OAuthPages{}, probingWrite(t, statePath, commit, &probed))
 	})
 	if err != nil {
 		t.Fatalf("terminal OAuth add: %v", err)
@@ -100,7 +102,7 @@ func browseAsync(t *testing.T, client *http.Client) func(string) {
 	}
 }
 
-func probingWrite(t *testing.T, statePath string, commit ConnectorTerminalWrite, probed *bool) ConnectorTerminalWrite {
+func probingWrite(t *testing.T, statePath string, commit connectors.Commit, probed *bool) connectors.Commit {
 	t.Helper()
 	return func(write func() error) error {
 		return commit(func() error {

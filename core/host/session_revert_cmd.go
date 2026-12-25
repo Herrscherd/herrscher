@@ -11,7 +11,6 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -19,10 +18,11 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 )
 
 const (
@@ -41,21 +41,21 @@ const (
 )
 
 var (
-	errSessionRevertPath          = sessionPRError{clitext.SessionRevertBadPath}
-	errSessionRevertGitDir        = sessionPRError{clitext.SessionRevertGitDir}
-	errSessionRevertBadHash       = sessionPRError{clitext.SessionRevertBadHash}
-	errSessionRevertAbsent        = sessionPRError{clitext.SessionRevertAbsent}
-	errSessionRevertSymlink       = sessionPRError{clitext.SessionRevertSymlink}
-	errSessionRevertSubmodule     = sessionPRError{clitext.SessionRevertSubmodule}
-	errSessionRevertUntracked     = sessionPRError{clitext.SessionRevertUntracked}
-	errSessionRevertStale         = sessionPRError{clitext.SessionRevertStale}
-	errSessionRevertFailed        = sessionPRError{clitext.SessionRevertFailed}
-	errSessionRevertUnstaged      = sessionPRError{clitext.SessionRevertUnstaged}
-	errRevertUnsupportedMode      = sessionPRError{clitext.SessionRevertUnsupportedMode}
-	errRevertMalformedTree        = sessionPRError{clitext.SessionRevertMalformedTree}
-	errSessionRevertKept          = sessionPRError{clitext.SessionRevertKept}
-	errSessionRevertRestoreFailed = sessionPRError{clitext.SessionRevertRestoreFailed}
-	errSessionRevertLateWrite     = sessionPRError{clitext.SessionRevertLateWrite}
+	errSessionRevertPath          = sessionRefusalError{clitext.SessionRevertBadPath}
+	errSessionRevertGitDir        = sessionRefusalError{clitext.SessionRevertGitDir}
+	errSessionRevertBadHash       = sessionRefusalError{clitext.SessionRevertBadHash}
+	errSessionRevertAbsent        = sessionRefusalError{clitext.SessionRevertAbsent}
+	errSessionRevertSymlink       = sessionRefusalError{clitext.SessionRevertSymlink}
+	errSessionRevertSubmodule     = sessionRefusalError{clitext.SessionRevertSubmodule}
+	errSessionRevertUntracked     = sessionRefusalError{clitext.SessionRevertUntracked}
+	errSessionRevertStale         = sessionRefusalError{clitext.SessionRevertStale}
+	errSessionRevertFailed        = sessionRefusalError{clitext.SessionRevertFailed}
+	errSessionRevertUnstaged      = sessionRefusalError{clitext.SessionRevertUnstaged}
+	errRevertUnsupportedMode      = sessionRefusalError{clitext.SessionRevertUnsupportedMode}
+	errRevertMalformedTree        = sessionRefusalError{clitext.SessionRevertMalformedTree}
+	errSessionRevertKept          = sessionRefusalError{clitext.SessionRevertKept}
+	errSessionRevertRestoreFailed = sessionRefusalError{clitext.SessionRevertRestoreFailed}
+	errSessionRevertLateWrite     = sessionRefusalError{clitext.SessionRevertLateWrite}
 )
 
 type sessionRevertView struct {
@@ -88,7 +88,7 @@ func revertVerb(name func(string) contracts.Name, messages *clitext.Messages, la
 		}
 		b, err := json.Marshal(view)
 		return contracts.DataResult(string(b)), err
-	}).Access(sessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramRevertPath, clitext.CmdParamSessionRevertPath, true).ValueParam(paramRevertHash, clitext.CmdParamSessionRevertHash, true)
+	}).Access(authz.SessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramRevertPath, clitext.CmdParamSessionRevertPath, true).ValueParam(paramRevertHash, clitext.CmdParamSessionRevertHash, true)
 }
 
 func sessionRevertFailures() []failureCause {
@@ -113,10 +113,10 @@ func sessionRevertFailures() []failureCause {
 
 func revertFailureParams(target sessionGitTarget, rawPath string, err error) clitext.Params {
 	params := maps.Clone(target.params)
-	params[clitext.ParamPath] = escapeLine(rawPath)
+	params[clitext.ParamPath] = termpaint.Escape(rawPath).String()
 	var kept revertKeptError
 	if errors.As(err, &kept) {
-		params[clitext.ParamTemp] = escapeLine(kept.temp)
+		params[clitext.ParamTemp] = termpaint.Escape(kept.temp).String()
 	}
 	return params
 }
@@ -154,7 +154,7 @@ func revertSessionFile(ctx context.Context, target sessionGitTarget, rawPath, ra
 	if err := replaceWithStaged(ctx, target.dir, root, clean, fingerprint, mode, blob, seams); err != nil {
 		return sessionRevertView{}, err
 	}
-	if _, err := prGit(ctx, target.dir, nil, "--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--", clean); err != nil {
+	if _, err := checkout.Git(ctx, target.dir, nil, "--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--", clean); err != nil {
 		return sessionRevertView{}, gitFailure(errSessionRevertUnstaged, err)
 	}
 	return sessionRevertView{Session: target.name, Path: clean}, nil
@@ -350,7 +350,7 @@ func hashRootEntry(ctx context.Context, repo string, root *os.Root, entry, clean
 	if beforeOpen != nil {
 		beforeOpen()
 	}
-	file, err := openNonBlocking(root, entry)
+	file, err := checkout.OpenNonBlocking(root, entry)
 	if err != nil {
 		return "", err
 	}
@@ -367,7 +367,7 @@ func hashRootEntry(ctx context.Context, repo string, root *os.Root, entry, clean
 
 func hashStdin(ctx context.Context, repo, clean string, content io.Reader) (string, error) {
 	var out bytes.Buffer
-	if err := gitPipe(ctx, repo, "hash-object", content, &out, "hash-object", "--stdin", "--path="+clean); err != nil {
+	if err := checkout.Pipe(ctx, repo, content, &out, "hash-object", "--stdin", "--path="+clean); err != nil {
 		return "", err
 	}
 	return strings.TrimSpace(out.String()), nil
@@ -396,7 +396,7 @@ func (t *revertTemp) discard() error {
 }
 
 func headEntry(ctx context.Context, dir, clean string) (string, string, error) {
-	out, err := prGit(ctx, dir, nil, "--literal-pathspecs", "ls-tree", "-z", "HEAD", "--", clean)
+	out, err := checkout.Git(ctx, dir, nil, "--literal-pathspecs", "ls-tree", "-z", "HEAD", "--", clean)
 	if err != nil || out == "" {
 		return "", "", err
 	}
@@ -408,37 +408,13 @@ func headEntry(ctx context.Context, dir, clean string) (string, string, error) {
 }
 
 func streamHeadBlob(ctx context.Context, repo, clean, blob string, out io.Writer) error {
-	return gitPipe(ctx, repo, "cat-file", nil, out, "cat-file", "--filters", "--path="+clean, blob)
-}
-
-func gitPipe(ctx context.Context, repo, verb string, content io.Reader, out io.Writer, args ...string) error {
-	stderr := newPRGitStderr()
-	cmd := runner.Local{}.Command(ctx, repo, append([]string{"git"}, args...)...)
-	gitenv.Extend(cmd, nil)
-	gitenv.Untraced(cmd)
-	cmd.Stdin = content
-	cmd.Stdout = out
-	cmd.Stderr = stderr
-	err := cmd.Run()
-	if err == nil {
-		return nil
-	}
-	if ctx.Err() != nil {
-		return prGitInterruptedError{verb: verb, cause: ctx.Err()}
-	}
-	var exited *exec.ExitError
-	if errors.As(err, &exited) {
-		return prGitFailedError{verb: verb, code: exited.ExitCode(), output: prGitOutput(stderr), cause: err}
-	}
-	return err
+	return checkout.Pipe(ctx, repo, nil, out, "cat-file", "--filters", "--path="+clean, blob)
 }
 
 func headLinkTarget(ctx context.Context, repo, blob string) (string, error) {
-	cmd := runner.Local{}.Command(ctx, repo, "git", "cat-file", "blob", blob)
-	gitenv.Extend(cmd, nil)
-	gitenv.Untraced(cmd)
-	target, err := cmd.Output()
-	return string(target), err
+	var target bytes.Buffer
+	err := checkout.Pipe(ctx, repo, nil, &target, "cat-file", "blob", blob)
+	return target.String(), err
 }
 
 func parseFingerprint(raw string) (string, error) {

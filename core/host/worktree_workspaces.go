@@ -3,7 +3,7 @@ package host
 import (
 	"slices"
 
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -16,10 +16,10 @@ func (w recordedWorkspaces) Root() string { return w.store.WorkspaceRoot() }
 
 func (w recordedWorkspaces) Folder(name string) (string, bool) {
 	root := w.store.WorkspaceRoot()
-	if root == "" || !manager.ValidProject(name) {
+	if root == "" || !projects.ValidName(name) {
 		return "", false
 	}
-	return manager.RepoFor(root, name), true
+	return projects.RepoDirectory(root, name), true
 }
 
 func (w recordedWorkspaces) CheckRepository(project, repository string) error {
@@ -30,16 +30,16 @@ func (w recordedWorkspaces) CheckRepository(project, repository string) error {
 	if !ok || slices.Contains(known.Repos, repository) {
 		return nil
 	}
-	return &manager.RepoNotInProjectError{Repo: repository, Project: project}
+	return &projects.RepoNotInProjectError{Repo: repository, Project: project}
 }
 
 func (w recordedWorkspaces) Projects() []worktree.Project {
 	recorded := w.store.SnapshotProjects()
-	projects := make([]worktree.Project, 0, len(recorded))
+	listed := make([]worktree.Project, 0, len(recorded))
 	for index := range recorded {
-		projects = append(projects, worktree.Project{Name: recorded[index].Name, Repositories: recorded[index].Repos})
+		listed = append(listed, worktree.Project{Name: recorded[index].Name, Repositories: recorded[index].Repos})
 	}
-	return projects
+	return listed
 }
 
 func (w recordedWorkspaces) Occupants() []worktree.Occupant {

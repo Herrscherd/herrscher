@@ -12,6 +12,16 @@ func SubagentTools() []string {
 	return []string{toolTask, toolAgent}
 }
 
+// WithoutSubagents is the policy that refuses every tool a session starts a sub-agent with.
+func WithoutSubagents() Policy {
+	tools := SubagentTools()
+	policy := make(Policy, 0, len(tools))
+	for _, tool := range tools {
+		policy = append(policy, Rule{Decision: Deny, Tool: tool})
+	}
+	return policy
+}
+
 // VerbTool is the tool name a daemon verb carries when a session asks the operator to run it: `allow --always` writes the exact verb, and a wider rule such as `allow Herrscher(schedule add *)` is written by hand with `approve rule`.
 const VerbTool = "Herrscher"
 

@@ -9,11 +9,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func sessionLifecycleCommands(hdl *manager.Handler, messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable, placer hostPlacer, sup supervisorRestarter, partDir string, moves *moveRuns) ([]contracts.Command, error) {
+func sessionLifecycleCommands(hdl *manager.Handler, messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvaldesk.Desk, sessions *sessionTable, placer hostPlacer, sup supervisorRestarter, partDir string, moves *moveRuns) ([]contracts.Command, error) {
 	managed, err := hdl.SessionLifecycleCommands()
 	if err != nil {
 		return nil, err

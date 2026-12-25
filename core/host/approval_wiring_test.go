@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 )
 
 func askWiredInBackground(asker contracts.ApprovalAsker) <-chan contracts.ApprovalAnswer {
@@ -25,7 +26,7 @@ func TestTheBridgeWiringRefusesAnAnswerAfterItsDeskBound(t *testing.T) {
 		id := awaitPending(t, approvalTab, 1)[0].ID
 
 		time.Sleep(bridgeDeskBound() + time.Second)
-		if settleApproval(approvalTab, id, approvalAnswer{scope: scopeSession}) {
+		if approvalTab.Settle(id, approvaldesk.Answer{Scope: approvaldesk.ForSession}) {
 			t.Fatal("the bridge wiring took a session answer one second after its desk bound")
 		}
 		if answer := <-answers; answer.Allowed() {
@@ -42,7 +43,7 @@ func TestTheSeedWiringRefusesAnAnswerAfterItsDeskBound(t *testing.T) {
 		id := awaitPending(t, approvalTab, 1)[0].ID
 
 		time.Sleep(hookDeskBound() + time.Second)
-		if settleApproval(approvalTab, id, approvalAnswer{scope: scopeSession}) {
+		if approvalTab.Settle(id, approvaldesk.Answer{Scope: approvaldesk.ForSession}) {
 			t.Fatal("the seed wiring took a session answer one second after its desk bound")
 		}
 		if answer := <-answers; answer.Allowed() {
@@ -64,7 +65,7 @@ func TestTheTokenWiringRefusesAnAnswerAfterItsDeskBound(t *testing.T) {
 		id := awaitPending(t, approvalTab, 1)[0].ID
 
 		time.Sleep(hookDeskBound() + time.Second)
-		if settleApproval(approvalTab, id, approvalAnswer{scope: scopeSession}) {
+		if approvalTab.Settle(id, approvaldesk.Answer{Scope: approvaldesk.ForSession}) {
 			t.Fatal("the token wiring took a session answer one second after its desk bound")
 		}
 		if decision := <-decisions; decision != approval.Deny {

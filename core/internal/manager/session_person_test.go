@@ -9,12 +9,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestASessionStartedByAnIdentityBelongsToItsPerson(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
-	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := h.st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	ctx := contracts.WithPrincipal(context.Background(), "chat:1")
@@ -31,21 +32,21 @@ func TestASessionStartedWithoutAnIdentityBelongsToTheLocalPerson(t *testing.T) {
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "alpha")); err != nil {
 		t.Fatalf("create alpha: %v", err)
 	}
-	if got := h.st.PersonOfSession("alpha"); got != state.LocalPersonID {
+	if got := h.st.PersonOfSession("alpha"); got != authz.LocalPersonID {
 		t.Fatalf("alpha belongs to %q, want local", got)
 	}
 }
 
 func TestASessionStartedByAnUnlinkedDeviceBelongsToTheLocalPersonAndAnotherPersonCannotClose(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
-	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := h.st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(asPrincipal(authz.DevicePrefix+"phone"), args("name", "alpha")); err != nil {
 		t.Fatalf("create alpha: %v", err)
 	}
 	owner := h.st.PersonOfSession("alpha")
-	if owner != state.LocalPersonID {
+	if owner != authz.LocalPersonID {
 		t.Fatalf("alpha belongs to %q, want local", owner)
 	}
 	req := authz.RequestOf(sessionVerb(t, h, "close"))
@@ -85,7 +86,7 @@ func TestASessionOpenedBySessionOfAGuestIsAGuestWithoutPerson(t *testing.T) {
 
 func TestASessionStartedByALinkedIdentityIsNotAGuest(t *testing.T) {
 	h, _, _ := homedRenamedHandler(t)
-	if err := h.st.AddPerson(state.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
+	if err := h.st.AddPerson(organisation.Person{ID: "sam", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, principal := range []string{authz.LocalPrincipal, "chat:1", "session:parent", "device:phone"} {

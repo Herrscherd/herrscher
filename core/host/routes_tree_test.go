@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 	"testing/synctest"
 
@@ -12,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -19,17 +19,17 @@ func TestAViewerRunsTheMountedRoutesAndWritesNothing(t *testing.T) {
 	reg := productionRegistry(t)
 	viewer := contracts.WithPrincipal(context.Background(), "chat:1")
 	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "viewer"}), reg)
-	if _, err := h.authorize(viewer, []string{routesName}); err != nil {
+	if _, err := h.authorize(viewer, []string{devicescmd.RoutesName}); err != nil {
 		t.Fatalf("a viewer was refused routes through the hub: %v", err)
 	}
-	if route := mountedRoute(t, reg, []string{routesName}); route.writes {
+	if route := mountedRoute(t, reg, []string{devicescmd.RoutesName}); route.writes {
 		t.Fatalf("routes routed as a write: %+v", route)
 	}
 }
 
 func TestAStewardReadsTheMountedRoutesAndASessionOnlyWhenTheOperatorAllowsIt(t *testing.T) {
 	reg := productionRegistry(t)
-	routes := []string{routesName}
+	routes := []string{devicescmd.RoutesName}
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "revue"}, {Name: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
 		h := authzHubOver(t, st, reg)
@@ -41,7 +41,7 @@ func TestAStewardReadsTheMountedRoutesAndASessionOnlyWhenTheOperatorAllowsIt(t *
 		if !typed || refusal.Refusal.Kind != authz.RefusalSessionAlone {
 			t.Fatalf("a session reading the routes without a desk: err = %v, want a session-alone refusal", err)
 		}
-		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
+		approvalTab := testApprovals(t)
 		h.desk = hubDesk(st, approvalTab, newSessionTable(clitext.NewMessages(), nil, nil))
 		results := make(chan error, 1)
 		go func() {

@@ -11,7 +11,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -20,11 +19,6 @@ import (
 var ErrStateLockBusy = localized.NewSentinel(clitext.HostFaultStateLockBusy, "the state lock is held by another process (a daemon starting, or another herrscher command) and no daemon answered on the command socket: retry in a moment")
 
 var (
-	errRequestNameMissing          = localized.NewSentinel(clitext.HostFaultRequestNameMissing, "name a request (see `approve list`)")
-	errApproveRuleUsesRules        = localized.NewSentinel(clitext.HostFaultApproveRuleUsesRules, "approve rule writes or removes a rule: name one, or list the rules with `approve rules`")
-	errMemoryLocateUnsupported     = localized.NewSentinel(clitext.HostFaultMemoryLocateUnsupported, "memory backend does not support locate")
-	errMemoryForgetUnsupported     = localized.NewSentinel(clitext.HostFaultMemoryForgetUnsupported, "memory backend does not support forget")
-	errMemoryRecallsNotCleared     = localized.NewSentinel(clitext.HostFaultMemoryRecallsNotCleared, "the memory is forgotten but its recall count could not be cleared: see the log")
 	errCommandSocketEmpty          = localized.NewSentinel(clitext.HostFaultCommandSocketEmpty, "command socket: empty response")
 	errCommandSocketAbsent         = localized.NewSentinel(clitext.HostFaultCommandSocketAbsent, "no daemon listens on the command socket")
 	errApprovalNotOwned            = localized.NewSentinel(clitext.HostFaultApprovalNotOwned, "approval belongs to another session")
@@ -34,13 +28,7 @@ var (
 	errDaemonRequired              = localized.NewSentinel(clitext.HostFaultDaemonRequired, "this command needs the running herrscher daemon, and none answered on the command socket")
 	errNoGatewayPlugin             = localized.NewSentinel(clitext.HostFaultNoGatewayPlugin, "no gateway plugin registered")
 	errGatewayFactoryEmpty         = localized.NewSentinel(clitext.HostFaultGatewayFactoryEmpty, "factory returned no gateway")
-	errHostNameMissing             = localized.NewSentinel(clitext.HostFaultHostNameMissing, "a host needs a name")
-	errLocalHostReserved           = localized.NewSentinel(clitext.HostFaultLocalHostReserved, "`local` is this machine and always exists: it cannot be registered")
 	errNoMemoryPlugin              = localized.NewSentinel(clitext.HostFaultNoMemoryPlugin, "memory: no memory plugin registered")
-	errPrincipalMissing            = localized.NewSentinel(clitext.HostFaultPrincipalMissing, "name a principal (see `role list`)")
-	errPrincipalExample            = localized.NewSentinel(clitext.HostFaultPrincipalExample, "name a principal: a refusal spells it, e.g. chat:1234")
-	errLocalPrincipalRole          = localized.NewSentinel(clitext.HostFaultLocalPrincipalRole, "`"+authz.LocalPrincipal+"` is the daemon's own socket, and opening it already needs the daemon's uid: it is always `owner`")
-	errSourceNotSet                = localized.NewSentinel(clitext.HostFaultSourceNotSet, "no source set; run /set source <path> first")
 	errWorktreeSubcommand          = localized.NewSentinel(clitext.HostFaultWorktreeSubcommand, "worktree: want one of create, pre-existing, remove, materialize")
 	errWorktreeMaterializeRequired = localized.NewSentinel(clitext.HostFaultWorktreeMaterializeRequired, "worktree materialize: --worktree is required")
 	errSeedTimeout                 = localized.NewSentinel(clitext.HostFaultSeedTimeout, "seed timeout")
@@ -49,7 +37,6 @@ var (
 	errSeedAbandoned               = localized.NewSentinel(clitext.HostFaultSeedAbandoned, "seed abandoned: the session stopped before the seed ran")
 	errNoBackendPlugin             = localized.NewSentinel(clitext.HostFaultNoBackendPlugin, "no backend plugin registered")
 	errDefaultBackendUnset         = localized.NewSentinel(clitext.HostFaultDefaultBackendUnset, "several backends are registered and none is chosen: set HERRSCHER_BACKEND to one of them")
-	errHostNoneRegistered          = localized.NewSentinel(clitext.HostFaultHostNoneRegistered, "name a host: none is registered yet, add one with `host add <name> --ssh <target> --workspace <path>`")
 	errGatewayOnlyNoModel          = localized.NewSentinel(clitext.HostFaultGatewayOnlyNoModel, "the gateway-only route policy forbids a spawn with no model: it would run on this machine's own vendor login")
 	errFanoutNoTasks               = localized.NewSentinel(clitext.HostFaultFanoutNoTasks, "fanout: no tasks")
 	errRouteEmptyTask              = localized.NewSentinel(clitext.HostFaultRouteEmptyTask, "route: empty task")
@@ -100,10 +87,6 @@ func (e *UnknownError) Notice() contracts.Notice {
 	return contracts.Notice{Code: contracts.CodeEntityUnknown, Args: []contracts.Arg{contracts.Text("Kind", e.Kind), contracts.Text("Name", e.Name)}}
 }
 
-func requestNotWaitingRefusal(messages *clitext.Messages, id string) error {
-	return clitext.Refuse(messages, clitext.Refusal{Key: clitext.ApprovalRequestNotWaiting, Params: clitext.Params{"Request": id}, Notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", id)}}})
-}
-
 type choiceRefusedError struct {
 	Name string
 }
@@ -124,42 +107,10 @@ func (e *choiceRefusedError) Phrase(messages *clitext.Messages, lang i18n.Langua
 	return messages.For(lang).Text(clitext.SessionChoiceRefused, map[string]any{clitext.ParamName: e.Name})
 }
 
-type noSuchRuleError struct {
-	Rule string
-}
-
-func (e *noSuchRuleError) Error() string {
-	return "no such rule: " + e.Rule
-}
-
-var errConnectionAuthConflict = localized.NewSentinel(clitext.HostFaultConnectionAuthConflict, "connection add: --subscription declares a subscription login, which stores no token: drop --token or --subscription")
-
-type lockedRuleError struct {
-	Rule string
-}
-
-func (e lockedRuleError) Error() string {
-	return "locked rule: " + e.Rule
-}
-
-type approveModeSyntaxError struct{}
-
-func (approveModeSyntaxError) Error() string {
-	return "usage: approve mode <session> <" + clitext.Pipes(approval.ModeNames()) + ">"
-}
-
-type unknownModeError struct {
-	Mode string
-}
-
-func (e *unknownModeError) Error() string {
-	return fmt.Sprintf("unknown mode %q: %s", e.Mode, clitext.Choices(approval.ModeNames()).Text(i18n.English))
-}
-
 var (
+	errIdentityUnlinked = localized.NewSentinel(clitext.HostFaultIdentityUnlinked, "herrscher: this identity is not linked to a person, so it acts for nobody; link it with `herrscher person link <person> <identity>`")
 	errScopedAnswerRole = localized.NewSentinel(clitext.FaultScopedAnswerRole, "a standing answer, with --always or --session, needs the owner or the operator role")
 	errHumanAnswerRole  = localized.NewSentinel(clitext.FaultHumanAnswerRole, "a request about herrscher's devices or roles is answered by the owner only")
-	errRoleNeedsLocal   = localized.NewSentinel(clitext.FaultRoleNeedsLocal, "the role verbs need a role table: until one exists only the local operator runs them, so grant the first role from the local shell with `role grant`")
 )
 
 type approvalPersonError struct {
@@ -168,6 +119,10 @@ type approvalPersonError struct {
 
 func (e *approvalPersonError) Error() string {
 	return "this approval is addressed to " + e.person + "; only an owner, or an operator or device linked to " + e.person + ", may answer it"
+}
+
+func (e *approvalPersonError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.Line(lang, clitext.HostFaultApprovalPerson, clitext.Params{clitext.ParamPerson: e.person})
 }
 
 type accessDeniedError struct {
@@ -467,65 +422,6 @@ func workerModelKey(reason agent.WorkerModelsReason) (clitext.Key, bool) {
 		return clitext.WorkerModelsDuplicateRole, true
 	}
 	return "", false
-}
-
-type noRoleError struct {
-	Principal string
-}
-
-func (e *noRoleError) Error() string {
-	return e.Principal + " holds no role"
-}
-
-type roleRefusal interface {
-	error
-	refusalKey() clitext.Key
-	refusalParams(lang i18n.Language) clitext.Params
-}
-
-func englishRefusal(refusal roleRefusal) string {
-	text, err := clitext.Text(i18n.English, refusal.refusalKey(), refusal.refusalParams(i18n.English))
-	if err != nil {
-		return err.Error()
-	}
-	return text
-}
-
-type sessionRoleError struct {
-	Principal string
-}
-
-func (e *sessionRoleError) Error() string { return englishRefusal(e) }
-
-func (e *sessionRoleError) refusalKey() clitext.Key { return clitext.AuthzRoleGrantSession }
-
-func (e *sessionRoleError) refusalParams(_ i18n.Language) clitext.Params {
-	return clitext.Params{clitext.ParamPrincipal: fmt.Sprintf("%#q", e.Principal)}
-}
-
-type roleRequiredError struct {
-	Grantable []string
-}
-
-func (e *roleRequiredError) Error() string { return englishRefusal(e) }
-
-func (e *roleRequiredError) refusalKey() clitext.Key { return clitext.AuthzRoleGrantRequired }
-
-func (e *roleRequiredError) refusalParams(lang i18n.Language) clitext.Params {
-	return clitext.Params{clitext.ParamChoices: clitext.Choices(e.Grantable).Text(lang)}
-}
-
-type unknownRoleError struct {
-	Role      string
-	Grantable []string
-}
-
-func (e *unknownRoleError) Error() string { return englishRefusal(e) }
-
-func (e *unknownRoleError) refusalKey() clitext.Key { return clitext.AuthzRoleGrantUnknown }
-
-func (e *unknownRoleError) refusalParams(lang i18n.Language) clitext.Params {
-	return clitext.Params{clitext.ParamName: e.Role, clitext.ParamChoices: clitext.Choices(e.Grantable).Text(lang)}
 }
 
 type scheduleExistsError struct {

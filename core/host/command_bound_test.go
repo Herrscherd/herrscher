@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"strings"
 	"testing"
 	"time"
@@ -11,16 +10,20 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 func declaredBounds(t *testing.T) map[string]*int64 {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -52,14 +55,14 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 	bounds := declaredBounds(t)
 
 	want := map[string]time.Duration{
-		"session shell":    state.MaxApprovalWait + shellTimeout,
+		"session shell":    approval.MaxWait + shellTimeout,
 		"session move":     moveWaitLimit + moveRunLimit,
-		"session pr open":  sessionPRForgeLimit,
-		"host check":       hostCheckLimit,
+		"session pr open":  forgeLimit,
+		"host check":       fleet.CheckLimit,
 		"whoami":           contracts.DefaultBound,
 		"approve ask":      hookDeskBound(),
-		"host provision":   manager.ServiceBuildTimeout + 5*time.Minute,
-		"usage":            maxLimitsTimeout,
+		"host provision":   service.BuildTimeout + 5*time.Minute,
+		"usage":            usage.MaxLimitsTimeout,
 		"session create":   manager.HostRoomWait + manager.CloneTimeout + 5*time.Second,
 		"session resume":   manager.HostRoomWait + 5*time.Second,
 		"session commit":   sessionGitLimit,
@@ -90,15 +93,15 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 	bounds := declaredBounds(t)
 	spawn := []time.Duration{manager.HostRoomWait, manager.CloneTimeout}
-	rounds := defaultCheckRounds()
+	rounds := fleet.DefaultRounds()
 	terms := map[string][]time.Duration{
-		"host check":       {rounds.version, rounds.reach, rounds.probe},
-		"host add":         {contracts.DefaultBound, manager.ServiceBuildTimeout, 5 * time.Minute},
-		"session shell":    {state.MaxApprovalWait, shellTimeout},
+		"host check":       {rounds.Version, rounds.Reach, rounds.Probe},
+		"host add":         {contracts.DefaultBound, service.BuildTimeout, 5 * time.Minute},
+		"session shell":    {approval.MaxWait, shellTimeout},
 		"session move":     {moveWaitLimit, moveRunLimit},
 		"session create":   {manager.HostRoomWait, manager.CloneTimeout, 5 * time.Second},
 		"session resume":   {manager.HostRoomWait, 5 * time.Second},
-		"host provision":   {manager.ServiceBuildTimeout, 5 * time.Minute},
+		"host provision":   {service.BuildTimeout, 5 * time.Minute},
 		"session merge":    {sessionGitLimit, sessionGitLimit},
 		"session delegate": spawn,
 		"session fanout":   spawn,
@@ -106,7 +109,7 @@ func TestDeclaredBoundsAreTheSumOfTheirNamedTerms(t *testing.T) {
 		"session seed":     {seedMaxTurnTimeout, seedConsolidateTimeout, 2 * seedJoinGrace, persistWriteGrace},
 		"mcp restart":      {mcpregistry.SignInWait, manager.MCPOperationTimeout},
 		"approve mode":     {manager.MCPOperationTimeout, manager.MCPRefreshMargin},
-		"approve ask":      {state.MaxApprovalWait, state.DeskAnswerMargin},
+		"approve ask":      {approval.MaxWait, approval.DeskMargin},
 	}
 	for path, parts := range terms {
 		var sum time.Duration

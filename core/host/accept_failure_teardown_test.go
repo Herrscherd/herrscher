@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -10,22 +9,25 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestGoDeadWaitsForAnAcceptFailureStillRetiring(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "accept-teardown-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
-	warnings := &lockedBuffer{}
-	h := newHub(st, sup, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow, withWarnings(warnings))
+	warnings := &warntest.Buffer{}
+	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(warnings))
 	h.runtime = layout
 	h.teardownGrace = time.Minute
 	h.listen = brokenFirstListen()
@@ -45,7 +47,7 @@ func TestGoDeadWaitsForAnAcceptFailureStillRetiring(t *testing.T) {
 	t.Cleanup(func() { h.goDead(name) })
 	t.Cleanup(releaseHalt)
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 		t.Fatal(err)
 	}
 	select {

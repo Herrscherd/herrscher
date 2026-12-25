@@ -13,6 +13,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -109,8 +111,8 @@ func TestBackstageAdmissionFollowsTheRealRules(t *testing.T) {
 
 func TestAdmitTranscriptReadNeverOpensAQuestionToTheOperator(t *testing.T) {
 	h, _ := backstageRulesHub(t)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	fillPendingApprovals(approvals)
+	approvals := testApprovals(t)
+	waiting := fillPendingApprovals(t, approvals)
 	h.desk = newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, h.st, nil, approvals, h.sessions)
 
 	err := h.admitTranscriptRead(contracts.WithPrincipal(context.Background(), "user:alex"), "revue")
@@ -121,18 +123,17 @@ func TestAdmitTranscriptReadNeverOpensAQuestionToTheOperator(t *testing.T) {
 	if errors.As(err, &denied) && denied.Reason != "" {
 		t.Fatalf("the refusal carries an operator decision (%q), so the desk was asked", denied.Reason)
 	}
-	if len(approvals.m) != maxPendingApprovals {
-		t.Fatalf("pending approvals = %d, want the %d already waiting and no new one", len(approvals.m), maxPendingApprovals)
+	if len(approvals.Waiting()) != waiting {
+		t.Fatalf("pending approvals = %d, want the %d already waiting and no new one", len(approvals.Waiting()), waiting)
 	}
 }
 
-func fillPendingApprovals(approvals *approvalTable) {
-	approvals.mu.Lock()
-	defer approvals.mu.Unlock()
-	for idx := range maxPendingApprovals {
-		key := "pending-" + strconv.Itoa(idx)
-		approvals.m[key] = &pendingApproval{id: key, session: "autre"}
+func fillPendingApprovals(t *testing.T, approvals *approvaldesk.Desk) int {
+	t.Helper()
+	for idx := range 5 {
+		askAndWait(t, approvals, "autre", approval.Request{Tool: "Bash", Subject: "make " + strconv.Itoa(idx)})
 	}
+	return len(approvals.Waiting())
 }
 
 func entryTexts(entries []backstageLine) []string {

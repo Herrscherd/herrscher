@@ -2,7 +2,6 @@ package host
 
 import (
 	"errors"
-	"io"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -10,8 +9,11 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
@@ -20,13 +22,13 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	other := "served-" + newTurnID()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, name := range []string{stuck, other} {
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
 	mountTestFamily(t, reg, "session", sessionListLeaf(t))
-	h := newHub(st, nil, nil, t.TempDir(), reg, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), reg, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = layout
 	h.teardownGrace = time.Hour
 	settling := make(chan struct{})
@@ -45,22 +47,22 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	t.Cleanup(func() {
 		settled.Store(true)
 		close(settling)
-		awaitBackground(t, h.relaunches.settled(), "the relaunch of the refused session outlived the test")
+		warntest.Await(t, h.relaunches.settled(), "the relaunch of the refused session outlived the test")
 	})
 
 	var resumeErr error
-	resumed := runInBackground(func() { resumeErr = h.Resume(stuck) })
-	awaitBackground(t, resumed, "Resume hung on the stopping bridge of the refused session")
+	resumed := warntest.Background(func() { resumeErr = h.Resume(stuck) })
+	warntest.Await(t, resumed, "Resume hung on the stopping bridge of the refused session")
 	if !errors.Is(resumeErr, supervisor.ErrStillStopping) {
 		t.Fatalf("Resume = %v, want ErrStillStopping", resumeErr)
 	}
 
 	var out string
 	var dispatchErr error
-	dispatched := runInBackground(func() {
+	dispatched := warntest.Background(func() {
 		out, dispatchErr = dispatchText(WithLocalOperator(t.Context()), h, []string{"session", "list"})
 	})
-	awaitBackground(t, dispatched, "Dispatch waited on the stopping bridge of the refused session")
+	warntest.Await(t, dispatched, "Dispatch waited on the stopping bridge of the refused session")
 
 	if dispatchErr != nil {
 		t.Fatalf("Dispatch during a refused resume: %v", dispatchErr)

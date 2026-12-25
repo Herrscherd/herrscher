@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestNoticeEmittedBeforeBindReachesTheSocketOnBind(t *testing.T) {
 	notices := &sessionNotices{}
-	notices.notice(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
+	notices.Announce(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
 
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)
@@ -29,7 +30,7 @@ func TestNoticesEmittedWhileBindingAreDeliveredOnce(t *testing.T) {
 	for range emitters {
 		emitting.Go(func() {
 			<-start
-			notices.notice(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
+			notices.Announce(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
 		})
 	}
 	close(start)
@@ -45,7 +46,7 @@ func TestNoticesHeldBeforeBindReplayInEmissionOrder(t *testing.T) {
 	codes := []contracts.Code{contracts.CodeAccountFallback, contracts.CodeConnectorReconnect, contracts.CodeSessionPRMerged}
 	notices := &sessionNotices{}
 	for _, code := range codes {
-		notices.notice(testSession, contracts.Notice{Code: code})
+		notices.Announce(testSession, contracts.Notice{Code: code})
 	}
 
 	recorder := &socketRecorder{}
@@ -60,9 +61,9 @@ func TestNoticesHeldBeforeBindReplayInEmissionOrder(t *testing.T) {
 	}
 }
 
-func captureLogs(t *testing.T) *lockedBuffer {
+func captureLogs(t *testing.T) *warntest.Buffer {
 	t.Helper()
-	logs := &lockedBuffer{}
+	logs := &warntest.Buffer{}
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
@@ -75,7 +76,7 @@ func TestNoticesHeldBeyondTheLimitAreCountedAndReportedOnceAtBind(t *testing.T) 
 
 	notices := &sessionNotices{}
 	for range pendingNoticeLimit + extra {
-		notices.notice(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
+		notices.Announce(testSession, contracts.Notice{Code: contracts.CodeAccountFallback})
 	}
 	recorder := &socketRecorder{}
 	notices.bind(recorder.record)

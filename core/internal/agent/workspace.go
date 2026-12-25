@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -27,9 +28,10 @@ const (
 	workspaceScratchPrefix = "herrscher-workspace-"
 )
 
-// Workspaces prepares the session workspaces of this process; SelfToolsOff is the operator's switch that leaves the herrscher MCP server out of every one of them.
+// Workspaces prepares the session workspaces of this process. SelfToolsOff is the operator's switch that leaves the herrscher MCP server out of every one of them, and HookWait is how long the approval hook they carry may run.
 type Workspaces struct {
 	SelfToolsOff bool
+	HookWait     time.Duration
 }
 
 // UnknownBackendError reports a session whose backend declares no workspace, so the host has no files to give it.
@@ -47,6 +49,7 @@ type workspaceInput struct {
 	bin       string
 	rtk       bool
 	hooks     bool
+	hookWait  time.Duration
 	required  bool
 	selfTools bool
 	servers   []MCPServer
@@ -65,7 +68,7 @@ func (input workspaceInput) workspace(dir string) contracts.Workspace {
 		Settings:       []byte(strings.ReplaceAll(string(input.settings), worktreeToken, jsonStringInner(input.worktree))),
 	}
 	if input.bin != "" && input.hooks {
-		prepared.Hooks = []contracts.Hook{approvalHook(input.bin, input.rtk)}
+		prepared.Hooks = []contracts.Hook{approvalHook(input.bin, input.rtk, input.hookWait)}
 	}
 	return prepared
 }
@@ -77,13 +80,13 @@ func (input workspaceInput) contractServers() []contracts.MCPServer {
 		converted = append(converted, contractServer(server, input.worktree))
 	}
 	if input.bin != "" && input.selfTools {
-		converted = append(converted, selfToolsServer(input.bin))
+		converted = append(converted, selfToolsServer(input.bin, input.hookWait))
 	}
 	return converted
 }
 
-func selfToolsServer(bin string) contracts.MCPServer {
-	return contracts.MCPServer{Name: SelfToolsServer, Command: bin, Args: []string{mcpVerbArg}, EnvForward: selfToolsForwardedEnv(), ToolTimeout: SelfToolsCallWait}
+func selfToolsServer(bin string, hookWait time.Duration) contracts.MCPServer {
+	return contracts.MCPServer{Name: SelfToolsServer, Command: bin, Args: []string{mcpVerbArg}, EnvForward: selfToolsForwardedEnv(), ToolTimeout: SelfToolsCallWait(hookWait)}
 }
 
 func contractServer(server MCPServer, worktree string) contracts.MCPServer {
@@ -132,12 +135,12 @@ func substituteValues(values map[string]string, worktree string) map[string]stri
 	return out
 }
 
-func approvalHook(bin string, rtk bool) contracts.Hook {
+func approvalHook(bin string, rtk bool, wait time.Duration) contracts.Hook {
 	command := []string{bin, approvalArg, hookArg}
 	if rtk {
 		command = append(command, rtkArg)
 	}
-	return contracts.Hook{Event: approvalEvent, Command: command, FailClosed: true, Timeout: HookWait}
+	return contracts.Hook{Event: approvalEvent, Command: command, FailClosed: true, Timeout: wait}
 }
 
 func (w Workspaces) inputFor(profile Agent, selection MCPSelection, worktree, herrscherBin string) (workspaceInput, error) {
@@ -170,6 +173,7 @@ func (w Workspaces) inputFor(profile Agent, selection MCPSelection, worktree, he
 		bin:       herrscherBin,
 		rtk:       profile.RTK,
 		hooks:     true,
+		hookWait:  w.HookWait,
 		required:  profile.Backend != "" && profile.Backend == profile.launchedBackend(),
 		selfTools: !w.SelfToolsOff,
 		servers:   selection.Servers,
@@ -540,7 +544,7 @@ type SessionWorkspace struct {
 
 // ProvisionMCP refreshes the MCP servers of a session without an agent: the backend of the session writes its files for the selected servers.
 func (w Workspaces) ProvisionMCP(ctx context.Context, session SessionWorkspace) error {
-	input := workspaceInput{worktree: session.Worktree, bin: SelfBin(), hooks: session.Approvals, selfTools: !w.SelfToolsOff, servers: session.Selection.Servers}
+	input := workspaceInput{worktree: session.Worktree, bin: SelfBin(), hooks: session.Approvals, hookWait: w.HookWait, selfTools: !w.SelfToolsOff, servers: session.Selection.Servers}
 	return installWorkspace(ctx, session.Kind, session.Selection, input, nil)
 }
 

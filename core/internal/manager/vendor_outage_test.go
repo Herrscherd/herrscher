@@ -34,8 +34,8 @@ func TestSessionOnAnOverloadedVendorMovesToTheFallbackModelOfAnotherVendor(t *te
 	h, st := newOutageHandler(t, "banyan")
 	createBanyanRin(t, h)
 	knownVendorModels(h)
-	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
-		t.Fatalf("set-fallback: %v", err)
+	if err := storeOf(t, h).SetFallbackModel("rin", "cedar", "gw-cedar-1"); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
@@ -50,8 +50,8 @@ func TestSessionOnAHealthyVendorKeepsTheAgentModel(t *testing.T) {
 	h, st := newOutageHandler(t)
 	createBanyanRin(t, h)
 	knownVendorModels(h)
-	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
-		t.Fatalf("set-fallback: %v", err)
+	if err := storeOf(t, h).SetFallbackModel("rin", "cedar", "gw-cedar-1"); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
@@ -66,8 +66,8 @@ func TestSessionOnAnOverloadedVendorIgnoresAFallbackOnTheSameVendor(t *testing.T
 	h, fallback, st := newFallbackHandler(t)
 	h.SetVendorOutage(fakeVendorOutage{down: map[string]bool{"banyan": true}})
 	createBanyanRin(t, h)
-	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gum-5.6"); err != nil {
-		t.Fatalf("set-fallback: %v", err)
+	if err := storeOf(t, h).SetFallbackModel("rin", "", "gum-5.6"); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
@@ -86,8 +86,8 @@ func TestRemoteHostIgnoresTheLocalOutage(t *testing.T) {
 	h, st := newOutageHandler(t, "banyan")
 	createBanyanRin(t, h)
 	knownVendorModels(h)
-	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
-		t.Fatalf("set-fallback: %v", err)
+	if err := storeOf(t, h).SetFallbackModel("rin", "cedar", "gw-cedar-1"); err != nil {
+		t.Fatal(err)
 	}
 	h.SetHosts(&fakeHosts{name: "box", wt: &fakeWT{path: "/srv/work/fresh-wt", scratchBase: t.TempDir()}, workspace: "/srv/work"})
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin", "host", "box", "project", "app")); err != nil {
@@ -104,8 +104,8 @@ func TestVendorSwitchAnnouncesTheFallbackModel(t *testing.T) {
 	h.SetVendorOutage(fakeVendorOutage{down: map[string]bool{"banyan": true}})
 	createBanyanRin(t, h)
 	knownVendorModels(h)
-	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
-		t.Fatalf("set-fallback: %v", err)
+	if err := storeOf(t, h).SetFallbackModel("rin", "cedar", "gw-cedar-1"); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)
@@ -120,8 +120,8 @@ func TestFallbackOnAnotherDownVendorKeepsTheAgentModelAndSaysSo(t *testing.T) {
 	h.SetVendorOutage(fakeVendorOutage{down: map[string]bool{"banyan": true, "cedar": true}})
 	createBanyanRin(t, h)
 	knownVendorModels(h)
-	if err := setField(h.agentSetFieldRun("account-fallback", h.setFallback), "gw-cedar-1"); err != nil {
-		t.Fatalf("set-fallback: %v", err)
+	if err := storeOf(t, h).SetFallbackModel("rin", "cedar", "gw-cedar-1"); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "fresh", "agent", "rin")); err != nil {
 		t.Fatal(err)

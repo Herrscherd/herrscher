@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"crypto/rand"
 	"io"
 	"strings"
 	"time"
@@ -11,15 +12,35 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func bridgeDeskBound() time.Duration {
-	return BridgeApprovalWait() - state.DeskAnswerMargin
+	return BridgeApprovalWait() - approval.DeskMargin
 }
 
 func hookDeskBound() time.Duration {
-	return HookAnswerWait() - state.DeskAnswerMargin
+	return HookAnswerWait() - approval.DeskMargin
+}
+
+func newApprovals(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, sessions *sessionTable, tree approval.Tree) *approvaldesk.Desk {
+	return approvaldesk.New(approvalNeeds(messages, lang, warn, store, sessions, tree))
+}
+
+func approvalNeeds(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, sessions *sessionTable, tree approval.Tree) approvaldesk.Needs {
+	return approvaldesk.Needs{
+		Sessions:      approvalSessions{sessions: sessions},
+		Rules:         ruleBookOf(store),
+		Ledger:        store,
+		Judge:         registryRiskJudge(messages),
+		Tree:          tree,
+		Hides:         hidesSubject,
+		ReminderAfter: func() time.Duration { return store.Notifications().Remind },
+		Report:        approvalTroubleReporter(messages, lang, warn),
+		Now:           time.Now,
+		NewID:         rand.Text,
+	}
 }
 
 type approvalDesk struct {
@@ -28,34 +49,51 @@ type approvalDesk struct {
 	warn      io.Writer
 	store     *state.State
 	agents    *agent.Store
-	approvals *approvalTable
+	approvals *approvaldesk.Desk
 	sessions  *sessionTable
 }
 
-func newApprovalDesk(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvalTable, sessions *sessionTable) *approvalDesk {
+func newApprovalDesk(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, agents *agent.Store, approvals *approvaldesk.Desk, sessions *sessionTable) *approvalDesk {
 	return &approvalDesk{messages: messages, lang: lang, warn: warn, store: store, agents: agents, approvals: approvals, sessions: sessions}
 }
 
 func (d *approvalDesk) decideWithin(ctx context.Context, bound time.Duration, session string, req approval.Request) (approval.Decision, string) {
-	req = addressedTo(d.store, session, req)
 	bounded, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	pol, mode := sessionPolicy(d.messages, d.lang, d.warn, d.store, d.agents, session)
-	return askApproval(bounded, d.approvals, d.sessions, session, req, pol, mode, d.store.ApprovalWait(), bound)
+	question := d.questionOf(session, req)
+	question.Bound = bound
+	return d.answered(bounded, question)
 }
 
-func addressedTo(store *state.State, session string, req approval.Request) approval.Request {
-	req.Person = store.PersonOfSession(session)
-	return req
+func (d *approvalDesk) decide(ctx context.Context, session string, req approval.Request) (approval.Decision, string) {
+	return d.answered(ctx, d.questionOf(session, req))
 }
 
-func (d *approvalDesk) decideVerb(ctx context.Context, session string, req approval.Request) (approval.Decision, denial) {
-	req = addressedTo(d.store, session, req)
+func (d *approvalDesk) answered(ctx context.Context, question approvaldesk.Question) (approval.Decision, string) {
+	decision, denial := d.approvals.Decide(ctx, question)
+	if decision == approval.Allow {
+		return approval.Allow, ""
+	}
+	return decision, d.denialText(denial, describeRequest(question.Request))
+}
+
+func (d *approvalDesk) questionOf(session string, req approval.Request) approvaldesk.Question {
+	req.Person = d.store.PersonOfSession(session)
+	policy, mode := sessionPolicy(d.messages, d.lang, d.warn, d.store, d.agents, session)
+	return approvaldesk.Question{Session: session, Request: req, Policy: policy, Mode: mode, Wait: d.store.ApprovalWait()}
+}
+
+func (d *approvalDesk) denialText(denial approvaldesk.Denial, request string) string {
+	return approvalDenialText(d.messages, d.lang, denial, request)
+}
+
+func (d *approvalDesk) decideVerb(ctx context.Context, session string, req approval.Request) (approval.Decision, approvaldesk.Denial) {
 	bound := hookDeskBound()
 	bounded, cancel := context.WithTimeout(ctx, bound)
 	defer cancel()
-	pol, _ := sessionPolicy(d.messages, d.lang, d.warn, d.store, d.agents, session)
-	return decideApproval(bounded, d.approvals, d.sessions, session, req, pol, approval.ModeStrict, d.store.ApprovalWait(), bound)
+	question := d.questionOf(session, req)
+	question.Mode, question.Bound = approval.ModeStrict, bound
+	return d.approvals.Decide(bounded, question)
 }
 
 func (d *approvalDesk) trackedConsent(ctx context.Context, session, rel string, ask bool) bool {
@@ -69,9 +107,8 @@ func (d *approvalDesk) trackedConsent(ctx context.Context, session, rel string, 
 }
 
 func (d *approvalDesk) allowedWithoutAsking(session string, req approval.Request) bool {
-	req = addressedTo(d.store, session, req)
-	pol, _ := sessionPolicy(d.messages, d.lang, d.warn, d.store, d.agents, session)
-	decided, _ := pol.Decide(req)
+	question := d.questionOf(session, req)
+	decided, _ := question.Policy.Decide(question.Request)
 	return decided == approval.Allow
 }
 

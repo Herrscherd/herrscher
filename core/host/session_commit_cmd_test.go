@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -64,7 +65,7 @@ func lastSubjectAndAuthor(t *testing.T, dir string) (string, string) {
 
 func gitOutput(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	out, err := prGit(t.Context(), dir, nil, args...)
+	out, err := checkout.Git(t.Context(), dir, nil, args...)
 	if err != nil {
 		t.Fatalf("git %v: %v", args, err)
 	}

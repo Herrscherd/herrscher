@@ -197,9 +197,9 @@ func TestGarbledAnswerIsMalformed(t *testing.T) {
 	}
 }
 
-func fixed(state contracts.HealthState) func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
-	return func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
-		return contracts.ProbeReport{State: state}, health.Facts{}
+func fixed(state contracts.HealthState) func(context.Context, bool) (contracts.ProbeReport, health.Measured) {
+	return func(context.Context, bool) (contracts.ProbeReport, health.Measured) {
+		return contracts.ProbeReport{State: state}, health.Measured{}
 	}
 }
 
@@ -220,7 +220,7 @@ func TestRunnerKeepsTheProbeOrder(t *testing.T) {
 func TestRunnerNeverRunsMoreProbesThanItsWorkers(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var running, peak atomic.Int32
-		slow := func(_ context.Context, _ bool) (contracts.ProbeReport, health.Facts) {
+		slow := func(_ context.Context, _ bool) (contracts.ProbeReport, health.Measured) {
 			now := running.Add(1)
 			for {
 				old := peak.Load()
@@ -230,7 +230,7 @@ func TestRunnerNeverRunsMoreProbesThanItsWorkers(t *testing.T) {
 			}
 			time.Sleep(time.Second)
 			running.Add(-1)
-			return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{}
+			return contracts.ProbeReport{State: contracts.HealthOK}, health.Measured{}
 		}
 		probes := make([]health.Probe, 7)
 		for index := range probes {
@@ -246,9 +246,9 @@ func TestRunnerNeverRunsMoreProbesThanItsWorkers(t *testing.T) {
 	})
 }
 
-func stalls(ctx context.Context, _ bool) (contracts.ProbeReport, health.Facts) {
+func stalls(ctx context.Context, _ bool) (contracts.ProbeReport, health.Measured) {
 	<-ctx.Done()
-	return contracts.ProbeReport{State: contracts.HealthOK, Remedy: contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", "banyan login")}}}, health.Facts{}
+	return contracts.ProbeReport{State: contracts.HealthOK, Remedy: contracts.Notice{Code: contracts.CodeHealthRemedyRun, Args: []contracts.Arg{contracts.Text("Command", "banyan login")}}}, health.Measured{}
 }
 
 func TestProbePastItsTimeoutIsDown(t *testing.T) {
@@ -277,9 +277,9 @@ func TestDeepRunWaitsForTheDeepTimeout(t *testing.T) {
 
 func TestDeepFlagReachesTheProbe(t *testing.T) {
 	var deep atomic.Bool
-	probe := health.Probe{Run: func(_ context.Context, asked bool) (contracts.ProbeReport, health.Facts) {
+	probe := health.Probe{Run: func(_ context.Context, asked bool) (contracts.ProbeReport, health.Measured) {
 		deep.Store(asked)
-		return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{}
+		return contracts.ProbeReport{State: contracts.HealthOK}, health.Measured{}
 	}}
 	health.Runner{}.Run(context.Background(), []health.Probe{probe}, true)
 	if !deep.Load() {

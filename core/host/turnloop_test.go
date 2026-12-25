@@ -333,8 +333,8 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 }
 
 func TestPickRegistryRoutesToLiveSession(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	a := &fanRecorder{}
 	a.feed("ping")
 	sock := tmpSock(t)
@@ -602,7 +602,7 @@ func gotInput(t *testing.T, c *control.Conn, want string) {
 		if g != want {
 			t.Fatalf("input = %q, want %q", g, want)
 		}
-	case <-expiresAfter(asyncWaitGuard):
+	case <-time.After(asyncWaitGuard):
 		t.Fatalf("timed out waiting for input %q", want)
 	}
 }

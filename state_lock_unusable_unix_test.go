@@ -10,7 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/daemonlock"
 )
 
 func unusableStateLock(t *testing.T) string {
@@ -22,7 +22,7 @@ func unusableStateLock(t *testing.T) string {
 	t.Setenv("HERRSCHER_INSTANCE_ID", "")
 	t.Setenv("HERRSCHER_OWNER_ID", "")
 	statePath := filepath.Join(dir, "state.json")
-	if err := os.Mkdir(host.StateLockPath(statePath), 0o700); err != nil {
+	if err := os.Mkdir(daemonlock.StatePath(statePath), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	return statePath
@@ -31,7 +31,7 @@ func unusableStateLock(t *testing.T) string {
 func TestThePromptRegistryReportsAnUnusableStateLockInsteadOfActingAsAClient(t *testing.T) {
 	statePath := unusableStateLock(t)
 	_, err := newPromptRegistry(t.Context(), testRuntime(t), testMessages(), config.Config{Instance: "work"}, i18n.English)
-	if err == nil || !strings.Contains(err.Error(), host.StateLockPath(statePath)) {
-		t.Fatalf("prompt registry over an unusable state lock = %v, want the lock error naming %s", err, host.StateLockPath(statePath))
+	if err == nil || !strings.Contains(err.Error(), daemonlock.StatePath(statePath)) {
+		t.Fatalf("prompt registry over an unusable state lock = %v, want the lock error naming %s", err, daemonlock.StatePath(statePath))
 	}
 }

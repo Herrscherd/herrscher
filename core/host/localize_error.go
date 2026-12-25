@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/core/vault"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 	"github.com/Herrscherd/herrscher/internal/filelock"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -50,7 +51,7 @@ func externalSentinels() []externalSentinel {
 		{vault.ErrBadRecipient, clitext.HostFaultVaultBadRecipient},
 		{vault.ErrEmptySecret, clitext.HostFaultVaultEmptySecret},
 		{vault.ErrExportExists, clitext.HostFaultVaultExportExists},
-		{errVaultExportOut, clitext.HostFaultVaultExportOut},
+		{vaultcmd.ErrExportOut, clitext.HostFaultVaultExportOut},
 		{errHostFlagOnDaemon, clitext.HostFaultHostFlagDaemon},
 		{vault.ErrExportTooLarge, clitext.HostFaultVaultExportTooLarge},
 		{vault.ErrExportWrite, clitext.HostFaultVaultExportWrite},
@@ -122,12 +123,6 @@ func LocalizeError(messages *clitext.Messages, lang i18n.Language, err error) er
 		return nil
 	}
 	resolved := i18n.Resolve(lang)
-	if stateText, ok := storedInstanceText(messages, resolved, err); ok {
-		return cli.Phrase(stateText, err)
-	}
-	if personText, ok := approvalPersonText(messages, resolved, err); ok {
-		return cli.Phrase(personText, err)
-	}
 	if refusedText, ok := authzRefusalText(messages, resolved, err); ok {
 		return cli.Phrase(refusedText, err)
 	}

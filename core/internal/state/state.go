@@ -15,11 +15,17 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -135,8 +141,8 @@ type Session struct {
 	PullRequestChecks       contracts.ChecksState      `json:"pullRequestChecks,omitempty"`
 	PullRequestLatestReview contracts.ReviewID         `json:"pullRequestLatestReview,omitempty"`
 	PullRequestAuthor       string                     `json:"pullRequestAuthor,omitempty"`
-	AgentReview             *AgentReview               `json:"agentReview,omitempty"`
-	PullRequestReviewers    PullRequestReviewers       `json:"pullRequestReviewers,omitzero"`
+	AgentReview             *forge.AgentReview         `json:"agentReview,omitempty"`
+	PullRequestReviewers    forge.PullRequestReviewers `json:"pullRequestReviewers,omitzero"`
 	CINudgePullRequest      int                        `json:"ciNudgePullRequest,omitempty"`
 	CINudgeAttempts         int                        `json:"ciNudgeAttempts,omitempty"`
 	CINudgeHead             string                     `json:"ciNudgeHead,omitempty"`
@@ -233,25 +239,27 @@ type State struct {
 	// (each reply folds its resume token back in): putting them here does not
 	// change the write profile, and they inherit the existing mutex and atomic
 	// write. See schedules.go for the accessors.
-	Schedules     []schedule.Schedule `json:"schedules,omitempty"`
-	IssueTriggers []IssueTriggerState `json:"issueTriggers,omitempty"`
+	Schedules     []schedule.Schedule   `json:"schedules,omitempty"`
+	IssueTriggers []issuetrigger.Record `json:"issueTriggers,omitempty"`
 	// Hosts are the registered places a session can run. They live here for the
 	// same reason schedules do: state.json is already rewritten on every turn, so
 	// this changes no write profile and inherits the existing mutex and atomic
 	// write. See hosts.go for the accessors.
-	Hosts           []Host              `json:"hosts,omitempty"`
-	Projects        []Project           `json:"projects,omitempty"`
-	MCPServers      []mcp.Record        `json:"mcpServers,omitempty"`
-	MCPAgentUse     map[string][]string `json:"mcpAgentUse,omitempty"`
-	MCPDefaultUse   []string            `json:"mcpDefaultUse,omitempty"`
-	MCPPending      []string            `json:"mcpPending,omitempty"`
-	People          []Person            `json:"people,omitempty"`
-	Orgs            []Org               `json:"orgs,omitempty"`
-	OrgInvites      []OrgInvite         `json:"orgInvites,omitempty"`
-	ProjectInvites  []ProjectInvite     `json:"projectInvites,omitempty"`
-	ConnectionMarks []ConnectionMark    `json:"connectionMarks,omitempty"`
-	Shares          []Share             `json:"shares,omitempty"`
-	AccessGrants    []AccessGrant       `json:"accessGrants,omitempty"`
+	Hosts           []fleet.Host                         `json:"hosts,omitempty"`
+	Projects        []projects.Project                   `json:"projects,omitempty"`
+	MCPServers      []mcp.Record                         `json:"mcpServers,omitempty"`
+	MCPAgentUse     map[string][]string                  `json:"mcpAgentUse,omitempty"`
+	MCPDefaultUse   []string                             `json:"mcpDefaultUse,omitempty"`
+	MCPPending      []string                             `json:"mcpPending,omitempty"`
+	SkillAgentUse   map[string][]skilllibrary.Activation `json:"skillAgentUse,omitempty"`
+	SkillDefaultUse []skilllibrary.Activation            `json:"skillDefaultUse,omitempty"`
+	People          []organisation.Person                `json:"people,omitempty"`
+	Orgs            []organisation.Org                   `json:"orgs,omitempty"`
+	OrgInvites      []organisation.Invite                `json:"orgInvites,omitempty"`
+	ProjectInvites  []projects.Invite                    `json:"projectInvites,omitempty"`
+	ConnectionMarks []connection.Mark                    `json:"connectionMarks,omitempty"`
+	Shares          []connection.Share                   `json:"shares,omitempty"`
+	AccessGrants    []connection.Grant                   `json:"accessGrants,omitempty"`
 	// Roles is who may run what, keyed by principal ("chat:1234"). Empty means
 	// the daemon decides nothing about humans, which is what an install that
 	// configured nothing gets. Role definitions are not here: they are in

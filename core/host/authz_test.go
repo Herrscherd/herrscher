@@ -4,21 +4,24 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -29,11 +32,12 @@ func authzHub(t *testing.T, st *state.State, verbs ...[]string) *hub {
 	return authzHubWithApprovals(t, st, nil, verbs...)
 }
 
-func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvalTable, verbs ...[]string) *hub {
+func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvaldesk.Desk, verbs ...[]string) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if approvals != nil {
-		if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, newSessionTable(clitext.NewMessages(), nil, nil), nil); err != nil {
+		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+		if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, sessions, accessOver(t, st, sessions), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -98,7 +102,7 @@ func authzHubOver(t *testing.T, st *state.State, reg *cli.Registry) *hub {
 	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
 }
 
-func lifecycleHub(t *testing.T, st *state.State, approvals *approvalTable) *hub {
+func lifecycleHub(t *testing.T, st *state.State, approvals *approvaldesk.Desk) *hub {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -132,7 +136,7 @@ func authzState(t *testing.T, sessions []state.Session, roles map[string]string)
 		if strings.HasPrefix(principal, authz.SessionPrefix) || strings.HasPrefix(principal, authz.DevicePrefix) {
 			continue
 		}
-		if err := st.AddPerson(state.Person{ID: "person-" + principal, Identities: []string{principal}}); err != nil {
+		if err := st.AddPerson(organisation.Person{ID: "person-" + principal, Identities: []string{principal}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -141,7 +145,7 @@ func authzState(t *testing.T, sessions []state.Session, roles map[string]string)
 
 func TestASessionMayNotRewriteThePolicyItIsBoundBy(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
-	h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := authzHubWithApprovals(t, st, testApprovals(t))
 	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), []string{"approve", "rule", "allow Bash(*)"})
 	if err == nil {
 		t.Fatal("a session must not widen the rules that decide its own tool calls")
@@ -153,7 +157,7 @@ func TestASessionMayNotRewriteThePolicyItIsBoundBy(t *testing.T) {
 
 func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 	st := authzState(t, nil, nil)
-	h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard), []string{"vault", "rm"})
+	h := authzHubWithApprovals(t, st, testApprovals(t), []string{"vault", "rm"})
 	for _, argv := range [][]string{{"approve", "rule", "allow Read(*)"}, {"vault", "rm"}} {
 		if _, err := h.authorize(WithLocalOperator(context.Background()), argv); err != nil {
 			t.Fatalf("the operator socket was refused %v: %v", argv, err)
@@ -163,7 +167,7 @@ func TestTheOperatorSocketMayRunAnything(t *testing.T) {
 
 func TestASessionMayNotSpeakForAnother(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}, {Name: "release"}}, nil)
-	h := authzHubWithApprovals(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := authzHubWithApprovals(t, st, testApprovals(t))
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue"))
 	if _, err := h.authorize(ctx, []string{"approve", "ask", "--session", "revue", "--tool", "Bash"}); err != nil {
 		t.Fatalf("a session must ask for itself: %v", err)
@@ -254,7 +258,7 @@ func TestASessionReachesTheSessionsItDelegated(t *testing.T) {
 
 func TestASessionClosesArchivesAndInterruptsItsDelegatesDirectly(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, nil)
-	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := lifecycleHub(t, st, testApprovals(t))
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	for _, verb := range []string{"close", "archive", "interrupt"} {
 		for _, target := range []string{"lead", "worker"} {
@@ -271,7 +275,7 @@ func TestASessionClosesArchivesAndInterruptsItsDelegatesDirectly(t *testing.T) {
 
 func TestAStewardsLifecycleActsOnItsSubtreeAreAnnouncedAsSteward(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "worker", Parent: "lead"}}, map[string]string{authz.SessionPrefix + "lead": "steward"})
-	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := lifecycleHub(t, st, testApprovals(t))
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
 	for _, verb := range []string{"close", "archive", "interrupt", "end"} {
 		adm, err := h.authorize(ctx, []string{"session", verb, "--name", "worker"})
@@ -286,7 +290,7 @@ func TestAStewardsLifecycleActsOnItsSubtreeAreAnnouncedAsSteward(t *testing.T) {
 
 func TestASessionCannotCloseAnotherSessionWithoutTheOperatorsSay(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
-	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := lifecycleHub(t, st, testApprovals(t))
 	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close", "--name", "release"})
 	refusal, typed := errors.AsType[*accessDeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalOtherSession {
@@ -297,8 +301,8 @@ func TestASessionCannotCloseAnotherSessionWithoutTheOperatorsSay(t *testing.T) {
 func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release"}}, nil)
-		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+		approvalTab := testApprovals(t, servedTo(sessionTab))
 		h := lifecycleHub(t, st, approvalTab)
 		h.desk = hubDesk(st, approvalTab, sessionTab)
 		results := make(chan error, 1)
@@ -319,8 +323,8 @@ func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		st := authzState(t, []state.Session{{Name: "lead"}, {Name: "release", Person: "sam"}}, nil)
-		approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+		approvalTab := testApprovals(t, servedTo(sessionTab))
 		h := lifecycleHub(t, st, approvalTab)
 		h.desk = hubDesk(st, approvalTab, sessionTab)
 		results := make(chan error, 1)
@@ -337,7 +341,7 @@ func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testin
 		default:
 			t.Fatal("a session asked the operator about another person's session")
 		}
-		if pending := pendingApprovals(approvalTab, nil); len(pending) != 0 {
+		if pending := approvalTab.Waiting(); len(pending) != 0 {
 			t.Fatalf("another person's session put %d approval(s) to the operator", len(pending))
 		}
 	})
@@ -345,7 +349,7 @@ func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testin
 
 func TestANamelessSessionCloseIsRefusedAsUnnamed(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "lead"}}, nil)
-	h := lifecycleHub(t, st, newApprovalTableWithNoMountedLeaf(io.Discard))
+	h := lifecycleHub(t, st, testApprovals(t))
 	_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close"})
 	refusal, typed := errors.AsType[*accessDeniedError](err)
 	if !typed || refusal.Refusal.Kind != authz.RefusalSessionUnnamed {
@@ -449,8 +453,8 @@ func operatorRegistryForTest(t *testing.T) *cli.Registry {
 
 func operatorRegistryWithConnectors(t *testing.T, hosted []*contracts.Connector) (*cli.Registry, hostDeps) {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	dir := t.TempDir()
@@ -557,10 +561,11 @@ func TestWithNoRoleTableAnUnlinkedGatewayRunsNoVerbAndTheLocalOperatorRunsConnec
 func answerHub(t *testing.T, roles map[string]string, pending map[string]approval.Request) *hub {
 	t.Helper()
 	st := authzState(t, nil, roles)
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	ids := slices.Sorted(maps.Keys(pending))
+	approvals := testApprovals(t, named(ids...))
 	h := authzHubWithApprovals(t, st, approvals)
-	for id, request := range pending {
-		h.approvals.m[id] = &pendingApproval{id: id, req: request, answer: make(chan approvalVerdict, 1), deadline: time.Now().Add(time.Hour)}
+	for _, id := range ids {
+		askAndWait(t, approvals, "", pending[id])
 	}
 	return h
 }
@@ -647,7 +652,7 @@ func declaredSessionHub(t *testing.T, st *state.State) *hub {
 		verb   string
 		effect contracts.Effect
 	}{{"send", contracts.EffectSend}, {"close", contracts.EffectAdmin}} {
-		leaf := contracts.Leaf(mustName(t, spec.verb), spec.effect, testVerbRun).Help(clitext.CmdParamHealthDeep).ValueParam("name", clitext.CmdParamSessionName, false).Access(sessionResource)
+		leaf := contracts.Leaf(mustName(t, spec.verb), spec.effect, testVerbRun).Help(clitext.CmdParamHealthDeep).ValueParam("name", clitext.CmdParamSessionName, false).Access(authz.SessionResource)
 		sessionLeaves = append(sessionLeaves, leaf)
 	}
 	if err := mountSessionFamily(reg, sessionLeaves...); err != nil {
@@ -693,7 +698,7 @@ func TestAnUnnamedCloseAndArchiveAreRefusedOnTheProductionRegistry(t *testing.T)
 func roleLessInstallWithLinkedHuman(t *testing.T) *state.State {
 	t.Helper()
 	st := authzState(t, nil, nil)
-	if err := st.AddPerson(state.Person{ID: "person-chat:1", Identities: []string{"chat:1"}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "person-chat:1", Identities: []string{"chat:1"}}); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -709,7 +714,7 @@ func assertRefusedBeforeRunning(t *testing.T, h *hub, args []string, want error)
 
 func TestRoleLessInstallRefusesALinkedHumanOnConnectionVerbs(t *testing.T) {
 	h := authzHubOver(t, roleLessInstallWithLinkedHuman(t), productionRegistry(t))
-	assertRefusedBeforeRunning(t, h, []string{nsConnection, "list"}, errConnectionNeedsOperator)
+	assertRefusedBeforeRunning(t, h, []string{nsConnection, "list"}, connectioncmd.ErrNeedsOperator)
 }
 
 func TestRoleLessInstallAdmitsALinkedHumanOnAMutatingVerb(t *testing.T) {
@@ -722,8 +727,8 @@ func TestRoleLessInstallAdmitsALinkedHumanOnAMutatingVerb(t *testing.T) {
 func TestAnUnnamedCallOnAnIdentityVerbIsRefusedBeforeDecide(t *testing.T) {
 	h := authzHubOver(t, authzState(t, nil, nil), productionRegistry(t))
 	_, err := h.authorize(context.Background(), []string{nsConnection, "list"})
-	if !errors.Is(err, errConnectionNeedsOperator) {
-		t.Fatalf("connection list with no identity: err = %v, want %v", err, errConnectionNeedsOperator)
+	if !errors.Is(err, connectioncmd.ErrNeedsOperator) {
+		t.Fatalf("connection list with no identity: err = %v, want %v", err, connectioncmd.ErrNeedsOperator)
 	}
 }
 

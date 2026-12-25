@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"strings"
 	"testing"
 
@@ -13,11 +12,12 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestCommandsVerbDescribesTheRegistry(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -105,8 +105,8 @@ func mountCommands(t *testing.T, reg *cli.Registry, lang languageSource) {
 }
 
 func TestSkillVerbsAreRegistered(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	st := state.NewState(t.TempDir() + "/s.json")
@@ -159,7 +159,7 @@ func TestCommandsJSONWarnsThroughTheLogOnARawHelpText(t *testing.T) {
 		t.Fatal(err)
 	}
 	mountCommands(t, reg, fixedLanguage(i18n.English))
-	logs := captureDefaultLog(t)
+	logs := warntest.CaptureDefaultLog(t)
 
 	out, err := dispatchText(context.Background(), reg, []string{"commands", "--json"})
 	if err != nil {

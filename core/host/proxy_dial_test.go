@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/internal/boundedbuf"
 	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
 )
 
@@ -207,7 +208,7 @@ func TestDialProxyCloseKillsAChannelTheDaemonKeepsOpen(t *testing.T) {
 }
 
 func TestStderrIsEscapedBeforeItIsShown(t *testing.T) {
-	conn := &ProxyConn{stderr: newBoundedBuffer(proxyStderrLimit)}
+	conn := &ProxyConn{stderr: boundedbuf.NewTail(proxyStderrLimit)}
 	if _, err := conn.stderr.Write([]byte("\x1b[31mred\x1b[0m\r\n\x1b]0;titre\x07ok\n\xff tail")); err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +219,7 @@ func TestStderrIsEscapedBeforeItIsShown(t *testing.T) {
 }
 
 func TestStderrStaysWithinItsLimitOnceEscaped(t *testing.T) {
-	conn := &ProxyConn{stderr: newBoundedBuffer(proxyStderrLimit)}
+	conn := &ProxyConn{stderr: boundedbuf.NewTail(proxyStderrLimit)}
 	if _, err := conn.stderr.Write([]byte(strings.Repeat("\x1b", proxyStderrLimit/2) + "\nthe daemon reason é")); err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +233,7 @@ func TestStderrStaysWithinItsLimitOnceEscaped(t *testing.T) {
 }
 
 func TestStderrKeepsTheTailWhenTheLastLineIsLongOnceEscaped(t *testing.T) {
-	conn := &ProxyConn{stderr: newBoundedBuffer(proxyStderrLimit)}
+	conn := &ProxyConn{stderr: boundedbuf.NewTail(proxyStderrLimit)}
 	if _, err := conn.stderr.Write([]byte("start\n" + strings.Repeat("\x1b", proxyStderrLimit/3) + "\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +265,7 @@ func TestStderrTailWithoutALineBreakStartsOnARune(t *testing.T) {
 }
 
 func TestBoundedBufferKeepsTheTailOfAStderrOverItsLimit(t *testing.T) {
-	buf := newBoundedBuffer(proxyStderrLimit)
+	buf := boundedbuf.NewTail(proxyStderrLimit)
 	if _, err := buf.Write([]byte("short\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +290,7 @@ func TestBoundedBufferKeepsTheTailOfAStderrOverItsLimit(t *testing.T) {
 	if want := strings.Repeat(filler, fillersThatFit) + reason; got != want {
 		t.Fatalf("stderr holds %d bytes, want the %d whole lines that fit before the reason, %d bytes", len(got), fillersThatFit, len(want))
 	}
-	if !buf.Dropped() {
+	if !buf.Truncated() {
 		t.Fatal("stderr over its limit is not reported as dropped")
 	}
 }

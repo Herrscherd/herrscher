@@ -19,7 +19,6 @@ const (
 	HostFaultConversationFork             = "cli.host.fault.conversation_fork"
 	HostFaultConversationRestore          = "cli.host.fault.conversation_restore"
 	HostFaultScopeConflict                = "cli.host.fault.scope_conflict"
-	HostFaultNoRiskModel                  = "cli.host.fault.no_risk_model"
 	HostFaultAnnounceDisabled             = "cli.host.fault.announce_disabled"
 	HostFaultAnnounceNoDirect             = "cli.host.fault.announce_no_direct"
 	HostFaultAnnounceNoAddress            = "cli.host.fault.announce_no_address"
@@ -178,15 +177,11 @@ const (
 	HostFaultDaemonEventsUnreachable      = "cli.host.fault.daemon_events_unreachable"
 	HostFaultDaemonInstanceUnrecorded     = "cli.host.fault.daemon_instance_unrecorded"
 	HostFaultNoRuntimeDir                 = "cli.host.fault.no_runtime_dir"
-	HostFaultIssueWebhookStopped          = "cli.host.fault.issue_webhook_stopped"
-	HostFaultIssueWebhookUndeclared       = "cli.host.fault.issue_webhook_undeclared"
-	HostFaultOrphanClaimRelease           = "cli.host.fault.orphan_claim_release"
 	HostFaultHubClosed                    = "cli.host.fault.hub_closed"
 	HostFaultSeedTimedOut                 = "cli.host.fault.seed_timed_out"
 	HostFaultBackstageLimit               = "cli.host.fault.backstage_limit"
 	HostFaultDelegatePostureEscalation    = "cli.host.fault.delegate_posture_escalation"
 	HostFaultStillStopping                = "cli.host.fault.still_stopping"
-	HostFaultInstanceLocked               = "cli.host.fault.instance_locked"
 	HostFaultSocketTaken                  = "cli.host.fault.socket_taken"
 	HostFaultEmptyShellCommand            = "cli.host.fault.empty_shell_command"
 	HostFaultUnknownShellSession          = "cli.host.fault.unknown_shell_session"
@@ -215,7 +210,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultConversationFork:             nil,
 		HostFaultConversationRestore:          nil,
 		HostFaultScopeConflict:                nil,
-		HostFaultNoRiskModel:                  nil,
 		HostFaultAnnounceDisabled:             nil,
 		HostFaultAnnounceNoDirect:             nil,
 		HostFaultAnnounceNoAddress:            nil,
@@ -276,6 +270,7 @@ func hostErrKeys() map[Key][]string {
 		HostFaultRequestNameMissing:           nil,
 		HostFaultApproveModeUsage:             {ParamModes},
 		HostFaultApproveRuleLocked:            {ParamRule},
+		HostFaultApproveRuleUnknown:           {ParamRule},
 		HostFaultConnectionAuthConflict:       nil,
 		HostFaultApproveModeUnknown:           {ParamMode, ParamModes},
 		HostFaultApproveRuleUsesRules:         nil,
@@ -378,15 +373,11 @@ func hostErrKeys() map[Key][]string {
 		HostFaultDaemonEventsUnreachable:      nil,
 		HostFaultDaemonInstanceUnrecorded:     nil,
 		HostFaultNoRuntimeDir:                 nil,
-		HostFaultIssueWebhookStopped:          nil,
-		HostFaultIssueWebhookUndeclared:       nil,
-		HostFaultOrphanClaimRelease:           nil,
 		HostFaultHubClosed:                    nil,
 		HostFaultSeedTimedOut:                 nil,
 		HostFaultBackstageLimit:               nil,
 		HostFaultDelegatePostureEscalation:    nil,
 		HostFaultStillStopping:                nil,
-		HostFaultInstanceLocked:               nil,
 		HostFaultSocketTaken:                  nil,
 		HostFaultEmptyShellCommand:            nil,
 		HostFaultUnknownShellSession:          nil,

@@ -23,7 +23,7 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "session"}, nil); err != nil {
+	if err = store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "session"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")
@@ -59,7 +59,7 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := ConnectorTerminalService(statePath, fake.Connector())
-	err = ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), name, func(commit ConnectorTerminalWrite) error {
+	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), name, func(commit connectors.Commit) error {
 		return commit(func() error { return service.Add(t.Context(), instance, nil) })
 	})
 	if !errors.Is(err, connectors.ErrSignInNameBusy) {

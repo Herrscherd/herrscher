@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -253,8 +252,8 @@ func TestScheduleRunNeedsALiveDaemon(t *testing.T) {
 }
 
 func TestScheduleVerbsAreInTheRealRegistry(t *testing.T) {
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	ctx, cancel := context.WithCancel(WithLocalOperator(context.Background()))
 	defer cancel()
 	dir := t.TempDir()

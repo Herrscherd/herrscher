@@ -5,24 +5,11 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/memory/memorycmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-func mountEnvFamily(t *testing.T, reg *cli.Registry, envFile string, notices *noticeSlot) {
-	t.Helper()
-	node, err := envFamilyNode(clitext.NewMessages(), fixedLanguage(i18n.English), func() string { return envFile }, newEditLock(), notices)
-	if err != nil {
-		t.Fatalf("the env family refused to build: %v", err)
-	}
-	if err := reg.MountNative(node); err != nil {
-		t.Fatalf("the env family refused to mount: %v", err)
-	}
-}
 
 func envGet() []string { return []string{nsEnv, "get"} }
 
@@ -120,7 +107,7 @@ func TestASessionRunningAnAnnouncedMountedWriteIsAdmittedUnderItsName(t *testing
 	reg := productionRegistry(t)
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
 	h := authzHubOver(t, st, reg)
-	record := []string{memoryFamily, "record", "--key", "facts/a", "--kind", "decision"}
+	record := []string{memorycmd.FamilyName, "record", "--key", "facts/a", "--kind", "decision"}
 	if _, mounted := reg.Index().Mounted(record[:2]); !mounted {
 		t.Fatal("memory record is not a mounted leaf, the test proves nothing about mounted writes")
 	}

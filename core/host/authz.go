@@ -6,10 +6,15 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -86,7 +91,7 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 		return admission{}, nil
 	}
 	if namesNoRule(path, input) {
-		return admission{}, errApproveRuleUsesRules
+		return admission{}, approvecmd.ErrNoRuleNamed
 	}
 	if guardErr := h.guardSession(ctx, principal, path, input, args); guardErr != nil {
 		return admission{}, guardErr
@@ -109,7 +114,7 @@ func (h *hub) authorizeHeld(ctx context.Context, args []string, principal authz.
 	return h.verdict(ctx, args, holder, path, input, req)
 }
 
-func verbFacts(index cli.CommandIndex, writes pluginWrites, path []string) authz.Verb {
+func verbFacts(index cli.CommandIndex, writes config.PluginWrites, path []string) authz.Verb {
 	return withPluginWrites(index.Verb(path), writes)
 }
 
@@ -205,8 +210,8 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 	req := approval.Request{Tool: approval.VerbTool, Subject: subject, Shown: shown}
 	decision, cause := h.desk.decideVerb(ctx, session, req)
 	if decision != approval.Allow {
-		h.announce(session, selfToolsRefusedNotice(h.desk.approvals, cause, strings.Join(path, " ")))
-		return admission{}, &accessDeniedError{Reason: h.desk.approvals.denialText(cause, describeRequest(req))}
+		h.announce(session, selfToolsRefusedNotice(h.desk, cause, strings.Join(path, " ")))
+		return admission{}, &accessDeniedError{Reason: h.desk.denialText(cause, describeRequest(req))}
 	}
 	restarts, err := h.admitRestart(session, path)
 	if err != nil {
@@ -215,8 +220,8 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 	return admission{session: session, subject: shown, how: admittedAsked, restarts: restarts}, nil
 }
 
-func selfToolsRefusedNotice(approvals *approvalTable, cause denial, verb string) contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, verb), contracts.Text(clitext.ParamDetail, withoutHostHead(approvals.denialText(cause, verb)))}}
+func selfToolsRefusedNotice(desk *approvalDesk, cause approvaldesk.Denial, verb string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, verb), contracts.Text(clitext.ParamDetail, withoutHostHead(desk.denialText(cause, verb)))}}
 }
 
 func withoutHostHead(text string) string {
@@ -229,22 +234,11 @@ func withoutHostHead(text string) string {
 }
 
 func namesNoRule(path []string, input contracts.Input) bool {
-	if strings.Join(path, " ") != "approve rule" {
-		return false
-	}
-	return noRuleNamed(ruleArgs(input))
+	return strings.Join(path, " ") == "approve rule" && approvecmd.NamesNoRule(input)
 }
 
 func declaresParam(facts contracts.Facts, name string) bool {
 	return slices.ContainsFunc(facts.Params, func(param contracts.Param) bool { return param.Name == name })
-}
-
-func noRuleNamed(removal, raw string) bool {
-	return removal == "" && raw == ""
-}
-
-func ruleArgs(input contracts.Input) (string, string) {
-	return strings.TrimSpace(input.Get("rm")), cli.FirstOperand(input.Get("rule"), input.Rest)
 }
 
 func (h *hub) callSubject(path []string, input contracts.Input, args []string) string {
@@ -322,7 +316,7 @@ func personOf(store *state.State, principal authz.Principal) string {
 	return actor.Person
 }
 
-func actorOfPrincipal(store *state.State, principal authz.Principal) (state.Actor, error) {
+func actorOfPrincipal(store *state.State, principal authz.Principal) (authz.Actor, error) {
 	if principal.Session != "" {
 		return store.ActorOfPrincipal(authz.SessionPrincipal(principal.Session).ID)
 	}
@@ -378,38 +372,39 @@ func (h *hub) refuseUnsafeAnswer(principal authz.Principal, holder authz.Holder,
 	if err != nil || !answers {
 		return err
 	}
-	if (scope == scopeSession || scope == scopeAlways) && !approvalAllowRoleOK(holder) {
+	answerer := approval.Answerer{Holder: holder, Person: personOf(h.st, principal)}
+	if (scope == approvaldesk.ForSession || scope == approvaldesk.Always) && !answerer.Stands() {
 		return h.localized(errScopedAnswerRole)
 	}
 	if h.approvals == nil {
 		return nil
 	}
-	request, found := h.approvals.requestOf(approvalID)
+	waiting, found := h.approvals.Find(approvalID)
 	if !found {
 		return nil
 	}
-	if !approvalAnswerRoleOK(holder, request, h.reg.Index()) {
+	if !answerer.Suffices(waiting.Request, h.reg.Index()) {
 		return h.localized(errHumanAnswerRole)
 	}
-	if !approvalAnswerPersonOK(holder, personOf(h.st, principal), request) {
-		return h.localized(&approvalPersonError{person: request.Person})
+	if !answerer.IsAsked(waiting.Request) {
+		return h.localized(&approvalPersonError{person: waiting.Request.Person})
 	}
 	return nil
 }
 
-func (h *hub) answeredApproval(path []string, input contracts.Input) (string, approvalScope, bool, error) {
+func (h *hub) answeredApproval(path []string, input contracts.Input) (string, approvaldesk.Scope, bool, error) {
 	facts, answers := h.answeringLeaf(path)
 	switch {
 	case !answers:
 		return "", 0, false, nil
 	case declaresParam(facts, "value"):
 		approvalID, answer, ok := parseApprovalPick(input.Get("value"))
-		return approvalID, answer.scope, ok, nil
+		return approvalID, answer.Scope, ok, nil
 	case declaresParam(facts, "always"):
-		approvalID, scope, err := allowOperands(input)
+		approvalID, scope, err := approvecmd.AllowOperands(input)
 		return approvalID, scope, err == nil, err
 	}
-	return cli.FirstOperand(input.Get("id"), input.Rest), scopeDeny, true, nil
+	return cli.FirstOperand(input.Get("id"), input.Rest), approvaldesk.Refused, true, nil
 }
 
 func (h *hub) localized(err error) error {
@@ -444,7 +439,7 @@ func listedForCaller(ctx context.Context, store *state.State, session string) bo
 
 type asDevice struct {
 	hub      *hub
-	who      deviceIdentity
+	who      devicelink.Identity
 	lang     languageSource
 	messages *clitext.Messages
 }
@@ -455,13 +450,13 @@ func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
 	var res contracts.Result
 	call, err := a.hub.beginDeviceCall(a.who, args)
 	if err == nil {
-		res, err = a.hub.Dispatch(authz.WithPrincipal(ctx, a.who.principal), args)
+		res, err = a.hub.Dispatch(authz.WithPrincipal(ctx, a.who.Principal), args)
 	}
 	a.hub.endDeviceCall(ctx, call, err)
 	return cli.Render(a.messages, res, err, a.hub.WantsJSON(args), a.lang())
 }
 
-func (h *hub) deviceCommands(who deviceIdentity) asDevice {
+func (h *hub) deviceCommands(who devicelink.Identity) asDevice {
 	return asDevice{hub: h, who: who, lang: h.textLanguage(), messages: h.messages}
 }
 
@@ -521,15 +516,6 @@ func (h *hub) targetSessionOf(args []string) string {
 	return namedSession(index, path, input)
 }
 
-type refusedAccessError struct {
-	notice error
-	cause  error
-}
-
-func (e refusedAccessError) Error() string { return e.notice.Error() }
-
-func (e refusedAccessError) Unwrap() []error { return []error{e.notice, e.cause} }
-
 func (h *hub) admitSpeaker(ctx context.Context, verb, name string) (bool, error) {
 	principal := h.identified(authz.PrincipalFrom(ctx))
 	if principal.ID == "" {
@@ -551,7 +537,7 @@ func (h *hub) guestMayTalkTo(name string) bool {
 }
 
 func personlessMayReach(person string) bool {
-	return person == "" || person == state.LocalPersonID
+	return person == "" || person == authz.LocalPersonID
 }
 
 func (h *hub) actsThroughMapping(principal authz.Principal) (bool, error) {

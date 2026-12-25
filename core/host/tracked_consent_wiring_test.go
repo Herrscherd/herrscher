@@ -2,15 +2,15 @@ package host
 
 import (
 	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -23,8 +23,8 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 	dir := t.TempDir()
 	st := state.NewState(filepath.Join(dir, "state.json"))
 	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	options := Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "state.json"), DefaultCmd: "banyan"}
 	reg, deps, err := buildTestRegistry(ctx, options, st, sup, nil, approvalTab, sessionTab)
 	if err != nil {
@@ -37,7 +37,7 @@ func TestRefreshMCPAsksTheOperatorThroughTheProductionWiring(t *testing.T) {
 	if err = st.SetMCPDefaultUse("docs", true); err != nil {
 		t.Fatalf("SetMCPDefaultUse: %v", err)
 	}
-	if err = st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "c1", Worktree: wt, Vendor: "banyan"}, nil); err != nil {
+	if err = st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Worktree: wt, Vendor: "banyan"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
 	refreshed := make(chan error, 1)
@@ -66,8 +66,8 @@ func trackedWorktree(t *testing.T, rel, content string) string {
 	if err := os.WriteFile(filepath.Join(wt, rel), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runGit(t, wt, "init", "-q")
-	runGit(t, wt, "add", rel)
-	runGit(t, wt, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
+	gitenvtest.Git(t, wt, "init", "-q")
+	gitenvtest.Git(t, wt, "add", rel)
+	gitenvtest.Git(t, wt, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
 	return wt
 }

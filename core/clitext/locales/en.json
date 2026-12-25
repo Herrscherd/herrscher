@@ -2036,7 +2036,7 @@
   {
     "id": "cli.help.param.skill.list.limit",
     "description": "Help of the --limit param of the command skill list",
-    "other": "max rows (default 50)"
+    "other": "max learned skills shown (default 50); library rows are never cut"
   },
   {
     "id": "cli.help.param.memory.search.text",
@@ -3170,6 +3170,11 @@
     "other": "rebuilt \"{{.Version}}\", restarting the daemon…"
   },
   {
+    "id": "cli.host.service.rebuilt_unversioned",
+    "description": "Reply of a host command, service rebuilt and its new version could not be read",
+    "other": "rebuilt, restarting the daemon…"
+  },
+  {
     "id": "cli.host.session.budget_persist",
     "description": "Error of a host command, the budget of a session could not be saved",
     "other": "persist budget for {{.Name}}"
@@ -3178,6 +3183,11 @@
     "id": "cli.host.service.rebuilt_restart_failed",
     "description": "Error of a host command, the daemon was rebuilt but its restart failed",
     "other": "rebuilt {{.Version}} but restart failed"
+  },
+  {
+    "id": "cli.host.service.rebuilt_unversioned_restart_failed",
+    "description": "Error of a host command, the daemon was rebuilt, its new version could not be read and its restart failed",
+    "other": "rebuilt but restart failed"
   },
   {
     "id": "cli.host.service.update_failed",
@@ -3837,11 +3847,6 @@
     "other": "--session and --always are two scopes: pick one"
   },
   {
-    "id": "cli.host.fault.no_risk_model",
-    "description": "Host command error shown to the operator (no risk model)",
-    "other": "no LLM backend is configured"
-  },
-  {
     "id": "cli.host.fault.announce_disabled",
     "description": "Host command error shown to the operator (announce disabled)",
     "other": "the local network announcement is switched off by deviceAnnounce"
@@ -4030,6 +4035,11 @@
     "id": "cli.host.fault.approve_rule_uses_rules",
     "description": "Host command error shown to the operator (approve rule with no rule to write or remove)",
     "other": "approve rule writes or removes a rule: name one, or list the rules with `approve rules`"
+  },
+  {
+    "id": "cli.host.fault.approve_rule_unknown",
+    "description": "Refusal when the rule to remove from the approval rules is not among them. Rule is the rule as it was typed",
+    "other": "no such rule: {{.Rule}}"
   },
   {
     "id": "cli.host.fault.approve_rule_locked",
@@ -4271,7 +4281,6 @@
     "description": "Error of a host command given to an agent: a handoff on another machine",
     "other": "an agent hands off on its own machine: choosing another machine is the operator's call, or the agent moves its own session with session move, which asks the operator"
   },
-
   {
     "id": "cli.host.fault.handoff_no_source",
     "description": "Host command error shown to the operator (handoff no source)",
@@ -4308,17 +4317,17 @@
     "other": "the daemon was started without a runtime directory"
   },
   {
-    "id": "cli.host.fault.issue_webhook_stopped",
+    "id": "cli.issue.webhook.stopped",
     "description": "The issue webhook went down while the daemon was running",
     "other": "issue webhook stopped"
   },
   {
-    "id": "cli.host.fault.issue_webhook_undeclared",
+    "id": "cli.issue.webhook.undeclared",
     "description": "The issue webhook is enabled but no forge plugin declares one",
     "other": "issue webhook enabled but no forge plugin declares one"
   },
   {
-    "id": "cli.host.fault.orphan_claim_release",
+    "id": "cli.issue.trigger.claim_stuck",
     "description": "The daemon could not release the claim on an issue whose session never opened",
     "other": "issue trigger could not release a claim"
   },
@@ -4346,11 +4355,6 @@
     "id": "cli.host.fault.still_stopping",
     "description": "The previous bridge of a session is still stopping when a new start asks for it within the grace",
     "other": "the previous bridge of this session is still stopping"
-  },
-  {
-    "id": "cli.host.fault.instance_locked",
-    "description": "Host command error shown to the operator (instance lock held by another daemon)",
-    "other": "another daemon already holds the lock of this instance: stop it or pass --instance"
   },
   {
     "id": "cli.host.fault.socket_taken",
@@ -7074,6 +7078,11 @@
     "id": "cli.session.pr.rate_limited",
     "description": "Error: forge rate limit reached, with the reset time",
     "other": "the forge rate limit is reached, resets at {{.Reset}}"
+  },
+  {
+    "id": "cli.session.pr.reset_unknown",
+    "description": "Stands for the reset time of the forge rate limit when the forge does not give it",
+    "other": "unknown time"
   },
   {
     "id": "cli.session.pr.timed_out",
@@ -11124,6 +11133,11 @@
     "other": "no proposal of that identifier is waiting"
   },
   {
+    "id": "cli.host.fault.connector_log_limit",
+    "description": "The log of a connector is asked with a limit that is not a positive whole number",
+    "other": "--limit takes a positive whole number"
+  },
+  {
     "id": "cli.host.fault.connector_proposal_name",
     "description": "Error of a connector verb shown to the operator",
     "other": "name a proposal (see the proposals verb of its family)"
@@ -12499,21 +12513,6 @@
     "other": "agent {{.Name}} has bot tokens on a gateway: remove them before renaming or deleting it."
   },
   {
-    "id": "cli.host.err.agent_invalid_name",
-    "description": "Reply of a host command, the agent name is not a usable slug, Name names the agent",
-    "other": "invalid agent name {{.Name}}"
-  },
-  {
-    "id": "cli.host.err.agent_exists",
-    "description": "Reply of a host command, an agent with that name already exists, Name names the agent",
-    "other": "agent {{.Name}} already exists"
-  },
-  {
-    "id": "cli.host.err.agent_not_found",
-    "description": "Reply of a host command, no agent with that name, Name names the agent",
-    "other": "no agent {{.Name}}"
-  },
-  {
     "id": "cli.host.err.agent_skills_budget_read",
     "description": "Reply of a host command, the skills budget of the agent cannot be read, Name names the agent",
     "other": "cannot read the skills budget of agent {{.Name}}"
@@ -12752,6 +12751,11 @@
     "id": "cli.state.err.org_owns_connections",
     "description": "Message of the state failure ErrOrgOwnsConnections, rendered at the operator boundary",
     "other": "the organisation still owns connections, so its last member cannot leave"
+  },
+  {
+    "id": "cli.state.err.org_owns_skills",
+    "description": "Message of the state failure ErrOrgOwnsSkills, rendered at the operator boundary",
+    "other": "the organisation still holds skills, so its last member cannot leave"
   },
   {
     "id": "cli.state.err.org_role",
@@ -13082,6 +13086,11 @@
     "id": "cli.authz.role.grant_session",
     "description": "Refusal of a role grant to a session, which can only hold the one role a session may be granted",
     "other": "{{.Principal}} is a session: it is `agent`, and the one role it can be granted is `steward`"
+  },
+  {
+    "id": "cli.authz.role.not_held",
+    "description": "Refusal to take its role from someone who holds none",
+    "other": "{{.Principal}} holds no role"
   },
   {
     "id": "cli.host.device.role_ungrantable",
@@ -13807,11 +13816,6 @@
     "other": "events socket {{.Path}}"
   },
   {
-    "id": "cli.daemon.instance_locked",
-    "description": "The instance lock file or mutex is held by another live daemon, Path names it",
-    "other": "another daemon already holds the lock of this instance: {{.Path}}"
-  },
-  {
     "id": "cli.daemon.socket_taken",
     "description": "A daemon socket path already answers for another live daemon, Path gives the path and Detail carries the cause",
     "other": "socket {{.Path}}"
@@ -13827,14 +13831,29 @@
     "other": "cannot clone {{.Project}} onto {{.Host}}"
   },
   {
-    "id": "cli.lock.dir",
-    "description": "The state lock directory is unreachable, Detail carries the cause",
-    "other": "state lock directory"
-  },
-  {
     "id": "cli.lock.unsafe",
     "description": "The lock file cannot be used, Path names it and Detail carries the cause",
     "other": "lock file {{.Path}} cannot be used"
+  },
+  {
+    "id": "cli.lock.held",
+    "description": "Another daemon already serves the state file, Path names that file",
+    "other": "another herrscher is already serving {{.Path}}\nOnly one daemon may serve a state file: a second one answers every message a second time.\nStop the other one, or pass --state to serve a separate world."
+  },
+  {
+    "id": "cli.lock.held_by",
+    "description": "Another daemon already serves the state file, Path names that file and PID the process of that daemon",
+    "other": "another herrscher is already serving {{.Path}} (pid {{.PID}})\nOnly one daemon may serve a state file: a second one answers every message a second time.\nStop the other one, or pass --state to serve a separate world."
+  },
+  {
+    "id": "cli.lock.instance_held",
+    "description": "The instance lock file or mutex is held by another live daemon, Path names it",
+    "other": "another daemon already holds the lock of this instance ({{.Path}}): stop it or pass --instance"
+  },
+  {
+    "id": "cli.runtime.unsafe_dir.not_dir",
+    "description": "The path of the private runtime directory is something else than a directory, Path names it",
+    "other": "private runtime directory {{.Path}} cannot be used: it is not a directory. Remove it and herrscher creates the directory."
   },
   {
     "id": "cli.runtime.unsafe_dir.symlink",
@@ -13857,9 +13876,9 @@
     "other": "private runtime directory {{.Path}} cannot be used"
   },
   {
-    "id": "cli.lock.state",
-    "description": "The state lock cannot be taken, Detail carries the cause",
-    "other": "state lock"
+    "id": "cli.memory.unknown_kind",
+    "description": "`memory record` refuses a kind that is not one of a memory, Kind carries it",
+    "other": "unknown memory kind \"{{.Kind}}\""
   },
   {
     "id": "cli.memory.wrap",
@@ -14633,11 +14652,6 @@
     "other": "approvals: {{.Request}} was allowed once: it has no exact subject a rule could name without matching more"
   },
   {
-    "id": "cli.approval.no_rule_store",
-    "description": "A request allowed always cannot become a rule because no rule store is attached, Request names the tool and its subject",
-    "other": "approvals: {{.Request}} was allowed once: no rule store is attached, so no rule was written"
-  },
-  {
     "id": "cli.approval.rule_not_saved",
     "description": "A request allowed always could not be written to the rule store, Request names the tool and its subject, Rule names the rule, Detail carries the cause",
     "other": "approvals: {{.Request}} was allowed once: the rule \"{{.Rule}}\" was not saved"
@@ -15167,5 +15181,645 @@
     "id": "cli.org.member_missing",
     "description": "org remove without a member name",
     "other": "herrscher: name the member to remove"
+  },
+  {
+    "id": "cli.help.cmd.skill.activate",
+    "description": "Help of the command skill activate",
+    "other": "make a library skill active or inactive for an agent or for sessions without agent"
+  },
+  {
+    "id": "cli.state.err.skill_name_missing",
+    "description": "Message of the state failure ErrNoSkillName, rendered at the operator boundary",
+    "other": "a skill activation names the skill it activates"
+  },
+  {
+    "id": "cli.state.err.skill_condition_invalid",
+    "description": "Message of the state failure ErrSkillCondition, rendered at the operator boundary",
+    "other": "a skill condition is a relative path inside the session directory, with optional glob wildcards"
+  },
+  {
+    "id": "cli.help.param.skill.name",
+    "description": "Help of the skill name of skill activate",
+    "other": "the library skill to activate or deactivate"
+  },
+  {
+    "id": "cli.help.param.skill.agent",
+    "description": "Help of the --agent flag of skill activate",
+    "other": "change the set of the named agent"
+  },
+  {
+    "id": "cli.help.param.skill.default",
+    "description": "Help of the --default flag of skill activate",
+    "other": "change the set used by sessions without agent"
+  },
+  {
+    "id": "cli.help.param.skill.when",
+    "description": "Help of the --when flag of skill activate",
+    "other": "activate the skill only when this relative path exists in the session directory, glob wildcards allowed"
+  },
+  {
+    "id": "cli.help.param.skill.off",
+    "description": "Help of the --off flag of skill activate",
+    "other": "deactivate the skill instead of activating it"
+  },
+  {
+    "id": "cli.skill.on.agent",
+    "description": "Reply of skill activate --agent",
+    "other": "skill {{.Name}} is active for agent {{.Agent}}"
+  },
+  {
+    "id": "cli.skill.on.agent_when",
+    "description": "Reply of skill activate --agent with --when",
+    "other": "skill {{.Name}} is active for agent {{.Agent}} when {{.When}} exists"
+  },
+  {
+    "id": "cli.skill.off.agent",
+    "description": "Reply of skill activate --agent --off",
+    "other": "skill {{.Name}} is inactive for agent {{.Agent}}"
+  },
+  {
+    "id": "cli.skill.off.agent_empty",
+    "description": "Reply of skill activate --agent --off when the agent's own set is left empty",
+    "other": "skill {{.Name}} is inactive for agent {{.Agent}}; that agent now has its own empty set and no longer inherits from its parent session"
+  },
+  {
+    "id": "cli.skill.on.default",
+    "description": "Reply of skill activate --default",
+    "other": "skill {{.Name}} is active for sessions without agent"
+  },
+  {
+    "id": "cli.skill.on.default_when",
+    "description": "Reply of skill activate --default with --when",
+    "other": "skill {{.Name}} is active for sessions without agent when {{.When}} exists"
+  },
+  {
+    "id": "cli.skill.off.default",
+    "description": "Reply of skill activate --default --off",
+    "other": "skill {{.Name}} is inactive for sessions without agent"
+  },
+  {
+    "id": "cli.help.cmd.skill.show",
+    "description": "Help of the command skill show",
+    "other": "show a skill of the library: its header, description, other files and body"
+  },
+  {
+    "id": "cli.help.cmd.skill.versions",
+    "description": "Help of the command skill versions",
+    "other": "list the versions of a skill of the library, newest first"
+  },
+  {
+    "id": "cli.help.cmd.skill.create",
+    "description": "Help of the command skill create",
+    "other": "create a skill in the library from a body or from a local folder"
+  },
+  {
+    "id": "cli.help.cmd.skill.edit",
+    "description": "Help of the command skill edit",
+    "other": "write a new version of a skill of the library"
+  },
+  {
+    "id": "cli.help.cmd.skill.revert",
+    "description": "Help of the command skill revert",
+    "other": "write a new version that copies an older version of a skill of the library"
+  },
+  {
+    "id": "cli.help.cmd.skill.import",
+    "description": "Help of the command skill import",
+    "other": "list the skills that can be imported from the installed roots, or import one of them into the library as a copy"
+  },
+  {
+    "id": "cli.help.cmd.skill.promote",
+    "description": "Help of the command skill promote",
+    "other": "copy a skill learned in the memory into the library as a new skill, the memory staying unchanged"
+  },
+  {
+    "id": "cli.help.cmd.skill.share",
+    "description": "Help of the command skill share",
+    "other": "move a skill of the library to another owner"
+  },
+  {
+    "id": "cli.help.param.skill.owner",
+    "description": "cli.help.param.skill.owner",
+    "other": "the owner of the skill: me (default), project:<name> or org:<name>"
+  },
+  {
+    "id": "cli.help.param.skill.note",
+    "description": "cli.help.param.skill.note",
+    "other": "a note for the new version"
+  },
+  {
+    "id": "cli.help.param.skill.body",
+    "description": "cli.help.param.skill.body",
+    "other": "the text of SKILL.md, instead of --from"
+  },
+  {
+    "id": "cli.help.param.skill.from",
+    "description": "cli.help.param.skill.from",
+    "other": "a folder of the daemon's disk holding the skill: local operator only"
+  },
+  {
+    "id": "cli.help.param.skill.expect",
+    "description": "cli.help.param.skill.expect",
+    "other": "the version the edit replaces: refused when the skill has moved on"
+  },
+  {
+    "id": "cli.help.param.skill.as",
+    "description": "cli.help.param.skill.as",
+    "other": "the name the skill takes in the library (the last part of the key by default)"
+  },
+  {
+    "id": "cli.host.skill_lib.imported",
+    "description": "cli.host.skill_lib.imported",
+    "other": "skill {{.Name}} imported as version {{.Version}}; the source folder was not modified, moved or deleted"
+  },
+  {
+    "id": "cli.host.skill_lib.promoted",
+    "description": "cli.host.skill_lib.promoted",
+    "other": "skill {{.Name}} promoted as version {{.Version}} from {{.Key}}; the memory was not modified"
+  },
+  {
+    "id": "cli.host.skill_import.none",
+    "description": "cli.host.skill_import.none",
+    "other": "no skill found in the installed roots, the configured roots or the --from folder"
+  },
+  {
+    "id": "cli.host.skill_import.row",
+    "description": "cli.host.skill_import.row",
+    "other": "{{.Name}} · {{.Root}} · {{.State}}"
+  },
+  {
+    "id": "cli.host.skill_import.shipped",
+    "description": "cli.host.skill_import.shipped",
+    "other": "(delivered by a plugin)"
+  },
+  {
+    "id": "cli.host.skill_import.absent",
+    "description": "cli.host.skill_import.absent",
+    "other": "absent from the library"
+  },
+  {
+    "id": "cli.host.skill_import.same",
+    "description": "cli.host.skill_import.same",
+    "other": "identical to the current version"
+  },
+  {
+    "id": "cli.host.skill_import.older",
+    "description": "cli.host.skill_import.older",
+    "other": "identical to an older version"
+  },
+  {
+    "id": "cli.host.skill_import.diverged",
+    "description": "cli.host.skill_import.diverged",
+    "other": "diverged from the library"
+  },
+  {
+    "id": "cli.host.skill_import.taken",
+    "description": "cli.host.skill_import.taken",
+    "other": "name already taken"
+  },
+  {
+    "id": "cli.host.skill_import.unreadable",
+    "description": "cli.host.skill_import.unreadable",
+    "other": "unreadable: {{.Reason}}"
+  },
+  {
+    "id": "cli.host.fault.skill_import_not_found",
+    "description": "cli.host.fault.skill_import_not_found",
+    "other": "no skill called {{.Name}} in the roots searched; --from names another folder to search"
+  },
+  {
+    "id": "cli.host.fault.skill_import_ambiguous",
+    "description": "cli.host.fault.skill_import_ambiguous",
+    "other": "several folders are called {{.Name}}; --from chooses the folder to import from"
+  },
+  {
+    "id": "cli.host.fault.skill_key_missing",
+    "description": "cli.host.fault.skill_key_missing",
+    "other": "name the memory key of the skill to promote"
+  },
+  {
+    "id": "cli.host.fault.skill_key_unknown",
+    "description": "cli.host.fault.skill_key_unknown",
+    "other": "no memory at key {{.Key}}"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_not_skill",
+    "description": "cli.host.fault.skill_promote_not_skill",
+    "other": "the memory at {{.Key}} is not a skill"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_archived",
+    "description": "cli.host.fault.skill_promote_archived",
+    "other": "the skill at {{.Key}} is archived or not active"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_empty",
+    "description": "cli.host.fault.skill_promote_empty",
+    "other": "the skill at {{.Key}} has no body"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_name",
+    "description": "cli.host.fault.skill_promote_name",
+    "other": "{{.Name}} cannot name a skill folder; give another name with --as"
+  },
+  {
+    "id": "cli.host.fault.skill_promote_inactive",
+    "description": "cli.host.fault.skill_promote_inactive",
+    "other": "the skill at {{.Key}} cannot be rendered as SKILL.md"
+  },
+  {
+    "id": "cli.help.param.skill.to",
+    "description": "cli.help.param.skill.to",
+    "other": "the version to bring back"
+  },
+  {
+    "id": "cli.host.skill_lib.created",
+    "description": "cli.host.skill_lib.created",
+    "other": "skill {{.Name}} created at version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.edited",
+    "description": "cli.host.skill_lib.edited",
+    "other": "skill {{.Name}} now at version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.reverted",
+    "description": "cli.host.skill_lib.reverted",
+    "other": "skill {{.Name}} now at version {{.Version}}, the content of version {{.From}}"
+  },
+  {
+    "id": "cli.host.skill_lib.shared",
+    "description": "cli.host.skill_lib.shared",
+    "other": "skill {{.Name}} now belongs to {{.Owner}}"
+  },
+  {
+    "id": "cli.host.skill_lib.header",
+    "description": "cli.host.skill_lib.header",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}} · {{.Author}} · {{.When}}"
+  },
+  {
+    "id": "cli.host.skill_lib.description",
+    "description": "cli.host.skill_lib.description",
+    "other": "description: {{.Description}}"
+  },
+  {
+    "id": "cli.host.skill_lib.files",
+    "description": "cli.host.skill_lib.files",
+    "other": "other files: {{.Files}}"
+  },
+  {
+    "id": "cli.host.skill_lib.version_row",
+    "description": "cli.host.skill_lib.version_row",
+    "other": "version {{.Version}} · {{.When}} · {{.Author}} · {{.Note}}"
+  },
+  {
+    "id": "cli.host.skill_lib.copy_of",
+    "description": "cli.host.skill_lib.copy_of",
+    "other": "copy of version {{.From}}"
+  },
+  {
+    "id": "cli.host.skill_lib.finding",
+    "description": "cli.host.skill_lib.finding",
+    "other": "{{.Kind}} in {{.File}}, line {{.Line}}"
+  },
+  {
+    "id": "cli.host.skill_lib.list_row",
+    "description": "cli.host.skill_lib.list_row",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.unreadable",
+    "description": "cli.host.skill_lib.unreadable",
+    "other": "skill {{.Name}}: its record is unreadable, so it is not listed"
+  },
+  {
+    "id": "cli.host.skill_lib.content_unreadable",
+    "description": "cli.host.skill_lib.content_unreadable",
+    "other": "{{.Name}} · {{.Owner}} · {{.Source}} · version {{.Version}} · content unreadable"
+  },
+  {
+    "id": "cli.host.skill_lib.no_versions",
+    "description": "cli.host.skill_lib.no_versions",
+    "other": "no version yet"
+  },
+  {
+    "id": "cli.host.fault.skill_unknown",
+    "description": "cli.host.fault.skill_unknown",
+    "other": "no skill named {{.Name}} in the library"
+  },
+  {
+    "id": "cli.host.fault.skill_exists",
+    "description": "cli.host.fault.skill_exists",
+    "other": "the library already holds a skill named {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_denied",
+    "description": "cli.host.fault.skill_denied",
+    "other": "you may not change skill {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_corrupt",
+    "description": "Message of a skill whose record or version is damaged, shown to the local operator with the skill name",
+    "other": "skill {{.Name}} is damaged in the library and cannot be read; its record or a version must be restored before it can be used"
+  },
+  {
+    "id": "cli.host.fault.skill_read_only",
+    "description": "cli.host.fault.skill_read_only",
+    "other": "skill {{.Name}} comes from a plugin and is read-only"
+  },
+  {
+    "id": "cli.host.fault.skill_unchanged",
+    "description": "cli.host.fault.skill_unchanged",
+    "other": "skill {{.Name}} already has this content, so no version was made"
+  },
+  {
+    "id": "cli.host.fault.skill_moved",
+    "description": "cli.host.fault.skill_moved",
+    "other": "skill {{.Name}} is at version {{.Current}}, not {{.Expected}}"
+  },
+  {
+    "id": "cli.host.fault.skill_version_unknown",
+    "description": "cli.host.fault.skill_version_unknown",
+    "other": "skill {{.Name}} has no version {{.Version}}"
+  },
+  {
+    "id": "cli.host.fault.skill_refused",
+    "description": "cli.host.fault.skill_refused",
+    "other": "skill {{.Name}} was refused by its checks"
+  },
+  {
+    "id": "cli.host.fault.skill_content_choice",
+    "description": "cli.host.fault.skill_content_choice",
+    "other": "give the content with --body or --from, exactly one of them"
+  },
+  {
+    "id": "cli.host.fault.skill_from_local",
+    "description": "cli.host.fault.skill_from_local",
+    "other": "--from reads the daemon's disk: only the local operator may use it"
+  },
+  {
+    "id": "cli.host.fault.skill_from_session",
+    "description": "cli.host.fault.skill_from_session",
+    "other": "--from reads the daemon's disk: a session cannot use it, give the content with --body"
+  },
+  {
+    "id": "cli.host.fault.skill_from_read",
+    "description": "cli.host.fault.skill_from_read",
+    "other": "cannot read the folder {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_name_missing",
+    "description": "cli.host.fault.skill_name_missing",
+    "other": "name the skill"
+  },
+  {
+    "id": "cli.host.fault.skill_name_invalid",
+    "description": "cli.host.fault.skill_name_invalid",
+    "other": "the skill name must be one visible directory name"
+  },
+  {
+    "id": "cli.host.fault.skill_owner_invalid",
+    "description": "cli.host.fault.skill_owner_invalid",
+    "other": "the owner must be me, project:<name> or org:<name>"
+  },
+  {
+    "id": "cli.host.fault.skill_owner_unknown",
+    "description": "cli.host.fault.skill_owner_unknown",
+    "other": "no project or organisation named {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_number",
+    "description": "cli.host.fault.skill_number",
+    "other": "{{.Name}} is not a version number"
+  },
+  {
+    "id": "cli.host.fault.skill_to_missing",
+    "description": "cli.host.fault.skill_to_missing",
+    "other": "--to names the version to bring back"
+  },
+  {
+    "id": "cli.host.fault.skill_no_person",
+    "description": "cli.host.fault.skill_no_person",
+    "other": "no person is linked to this caller"
+  },
+  {
+    "id": "cli.host.fault.skill_limit",
+    "description": "cli.host.fault.skill_limit",
+    "other": "the skill content is too large"
+  },
+  {
+    "id": "cli.help.cmd.skill.propose",
+    "description": "cli.help.cmd.skill.propose",
+    "other": "offer a complete content beside a skill, to be accepted later"
+  },
+  {
+    "id": "cli.help.cmd.skill.proposals",
+    "description": "cli.help.cmd.skill.proposals",
+    "other": "list the open proposals of the skills you can see"
+  },
+  {
+    "id": "cli.help.cmd.skill.proposal",
+    "description": "cli.help.cmd.skill.proposal",
+    "other": "show one proposal with its differences from the current version"
+  },
+  {
+    "id": "cli.help.cmd.skill.accept",
+    "description": "cli.help.cmd.skill.accept",
+    "other": "accept a proposal: its content becomes the current version"
+  },
+  {
+    "id": "cli.help.cmd.skill.refuse",
+    "description": "cli.help.cmd.skill.refuse",
+    "other": "refuse a proposal: the skill does not change"
+  },
+  {
+    "id": "cli.help.param.skill.file",
+    "description": "cli.help.param.skill.file",
+    "other": "the file of the proposal to read whole, a path inside the skill"
+  },
+  {
+    "id": "cli.help.param.skill.reason",
+    "description": "cli.help.param.skill.reason",
+    "other": "why the proposal is refused"
+  },
+  {
+    "id": "cli.host.skill_lib.proposed",
+    "description": "cli.host.skill_lib.proposed",
+    "other": "proposal {{.ID}} recorded on {{.Name}}, nothing changed yet"
+  },
+  {
+    "id": "cli.host.skill_lib.accepted",
+    "description": "cli.host.skill_lib.accepted",
+    "other": "proposal {{.ID}} accepted: {{.Name}} is now at version {{.Version}}"
+  },
+  {
+    "id": "cli.host.skill_lib.refused",
+    "description": "cli.host.skill_lib.refused",
+    "other": "proposal {{.ID}} on {{.Name}} refused"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_row",
+    "description": "cli.host.skill_lib.proposal_row",
+    "other": "{{.Name}} #{{.ID}} on version {{.Version}} · {{.When}} · {{.Author}} · {{.Note}}"
+  },
+  {
+    "id": "cli.host.skill_lib.no_proposals",
+    "description": "cli.host.skill_lib.no_proposals",
+    "other": "no open proposal"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_header",
+    "description": "cli.host.skill_lib.proposal_header",
+    "other": "proposal {{.ID}} on {{.Name}} · {{.Author}} · {{.When}} · based on version {{.Version}}, current version {{.Current}} · {{.Status}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_note",
+    "description": "cli.host.skill_lib.proposal_note",
+    "other": "note: {{.Note}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_file",
+    "description": "cli.host.skill_lib.proposal_file",
+    "other": "file {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_truncated",
+    "description": "cli.host.skill_lib.proposal_truncated",
+    "other": "the difference is too long and was cut short"
+  },
+  {
+    "id": "cli.host.skill_lib.file_added",
+    "description": "cli.host.skill_lib.file_added",
+    "other": "added: {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_removed",
+    "description": "cli.host.skill_lib.file_removed",
+    "other": "removed: {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_modified",
+    "description": "cli.host.skill_lib.file_modified",
+    "other": "modified: {{.File}}"
+  },
+  {
+    "id": "cli.host.skill_lib.file_binary",
+    "description": "cli.host.skill_lib.file_binary",
+    "other": "binary file {{.File}}: {{.Before}} bytes before, {{.After}} bytes after, content not shown"
+  },
+  {
+    "id": "cli.host.skill_lib.file_binary_only",
+    "description": "cli.host.skill_lib.file_binary_only",
+    "other": "binary file {{.File}}, {{.Bytes}} bytes, not shown as text"
+  },
+  {
+    "id": "cli.host.skill_lib.file_exec_on",
+    "description": "cli.host.skill_lib.file_exec_on",
+    "other": "{{.File}} becomes executable"
+  },
+  {
+    "id": "cli.host.skill_lib.file_exec_off",
+    "description": "cli.host.skill_lib.file_exec_off",
+    "other": "{{.File}} is no longer executable"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_cut",
+    "description": "cli.host.skill_lib.proposal_cut",
+    "other": "[unchanged lines skipped]"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_decision",
+    "description": "cli.host.skill_lib.proposal_decision",
+    "other": "{{.Status}} by {{.Author}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_reason",
+    "description": "cli.host.skill_lib.proposal_reason",
+    "other": "reason: {{.Reason}}"
+  },
+  {
+    "id": "cli.host.skill_lib.proposal_unreadable",
+    "description": "cli.host.skill_lib.proposal_unreadable",
+    "other": "a proposal of {{.Name}} is unreadable (number {{.ID}})"
+  },
+  {
+    "id": "cli.host.skill_lib.skill_unreadable",
+    "description": "cli.host.skill_lib.skill_unreadable",
+    "other": "the proposals of {{.Name}} are unreadable"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_file",
+    "description": "cli.host.fault.skill_proposal_file",
+    "other": "proposal {{.ID}} of {{.Name}} has no file {{.File}}"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_unknown",
+    "description": "cli.host.fault.skill_proposal_unknown",
+    "other": "no proposal {{.ID}} on {{.Name}}"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_closed",
+    "description": "cli.host.fault.skill_proposal_closed",
+    "other": "proposal {{.ID}} on {{.Name}} is no longer open"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_limit",
+    "description": "cli.host.fault.skill_proposal_limit",
+    "other": "too many open proposals on this skill"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_number",
+    "description": "cli.host.fault.skill_proposal_number",
+    "other": "{{.Name}} is not a proposal number"
+  },
+  {
+    "id": "cli.host.fault.skill_accepted_open",
+    "description": "cli.host.fault.skill_accepted_open",
+    "other": "version {{.Version}} of {{.Name}} is active, proposal {{.ID}} stays open: `skill refuse {{.Name}} {{.ID}}` closes it"
+  },
+  {
+    "id": "cli.host.fault.skill_storage",
+    "description": "Message of a system error on the skill library, whose cause goes to the log only",
+    "other": "the skill library could not be read or written; the cause is in the daemon's log"
+  },
+  {
+    "id": "cli.host.fault.skill_note_too_long",
+    "description": "cli.host.fault.skill_note_too_long",
+    "other": "a note or a reason holds at most {{.Limit}} bytes"
+  },
+  {
+    "id": "cli.host.fault.skill_proposal_id_missing",
+    "description": "cli.host.fault.skill_proposal_id_missing",
+    "other": "name the proposal by its number, after the skill"
+  },
+  {
+    "id": "cli.org.owns_skills",
+    "description": "cli.org.owns_skills",
+    "other": "herrscher: {{.Name}} still holds skills, so its last member cannot leave: share them elsewhere with `herrscher skill share` (for example `--owner me`) before leaving"
+  },
+  {
+    "id": "cli.org.skill_unreadable",
+    "description": "cli.org.skill_unreadable",
+    "other": "herrscher: {{.Name}} may still hold the unreadable skills {{.Skills}}, so its last member cannot leave until the daemon's owner repairs or removes them from the library"
+  },
+  {
+    "id": "cli.org.skill_unreadable_hidden",
+    "description": "cli.org.skill_unreadable_hidden",
+    "other": "herrscher: {{.Name}} may still hold a skill whose record is unreadable, so its last member cannot leave until the daemon's owner repairs or removes it"
+  },
+  {
+    "id": "cli.skill.error.scope",
+    "description": "Refusal of skill activate naming neither or both of --agent and --default",
+    "other": "choose one scope: --agent or --default"
+  },
+  {
+    "id": "cli.skill.error.when_off",
+    "description": "Refusal of skill activate --off with --when",
+    "other": "--when conditions an activation, not a deactivation: drop --when or --off"
+  },
+  {
+    "id": "cli.skill.error.condition",
+    "description": "Refusal of a --when value that is not a relative path",
+    "other": "{{.When}} is not a relative path inside the session directory, with optional glob wildcards"
   }
 ]

@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/shellquote"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -169,7 +170,7 @@ func knownHost(store *state.State) func(host string) error {
 			return nil
 		}
 		if _, ok := store.FindHost(host); !ok {
-			return unknownHost(store, host, "")
+			return fleet.NotRegistered(store.SnapshotHosts(), host)
 		}
 		return nil
 	}
@@ -180,7 +181,7 @@ func sessionHandoffLeaf(name func(string) contracts.Name, deps handoffDeps) cont
 		ctx, cancel := context.WithTimeout(ctx, handoffLimit)
 		defer cancel()
 		return cli.Data(deps.run(ctx, input))
-	}).Bound(handoffLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	}).Bound(handoffLimit).Reconciled(false).Sessions(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionHandoffName, false).
 		Param(paramTo, clitext.CmdParamSessionHandoffTo, false).
 		Param("project", clitext.CmdParamSessionHandoffProject, false).

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -76,8 +78,8 @@ func TestOldDriverCannotUnregisterSameNameReplacement(t *testing.T) {
 
 func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, servedTo(sessionTab))
 	name := "rebind-" + newTurnID()
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
@@ -88,18 +90,18 @@ func TestSameNameSessionCanRebindAfterTeardown(t *testing.T) {
 		nil,
 		approvalTab,
 		sessionTab,
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "old-incarnation"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "old-incarnation"}); err != nil {
 		t.Fatal(err)
 	}
 	awaitRegisteredIncarnation(t, sessionTab, name, "old-incarnation")
 	h.goDead(name)
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "new-incarnation"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "new-incarnation"}); err != nil {
 		t.Fatal(err)
 	}
 	awaitRegisteredIncarnation(t, sessionTab, name, "new-incarnation")
@@ -135,15 +137,15 @@ func TestSessionSocketOutlivesTheContextThatCreatedIt(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
 
 	ctx, cancel := context.WithCancel(t.Context())
-	if err := h.goLive(ctx, state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
+	if err := h.goLive(ctx, state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
 		t.Fatal(err)
 	}
 	cancel()
@@ -190,14 +192,14 @@ func TestGoDeadReleasesTheSocketsWhileHoldingTheLifecycle(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	t.Cleanup(func() { h.goDead(name) })
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
 		t.Fatal(err)
 	}
 	probe := probeRelease(h, name)
@@ -222,9 +224,9 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		sessionTab,
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	h.teardownGrace = 0
@@ -232,7 +234,7 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 	releaseTeardown := sync.OnceFunc(sessionTab.mu.Unlock)
 	t.Cleanup(releaseTeardown)
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "old-incarnation"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "old-incarnation"}); err != nil {
 		t.Fatal(err)
 	}
 	awaitRegisteredIncarnation(t, sessionTab, name, "old-incarnation")
@@ -255,11 +257,11 @@ func TestRebindSurvivesAnOverrunTeardown(t *testing.T) {
 	if got := probe.calls.Load(); got != 1 {
 		t.Fatalf("goDead returned after %d releases of the overrun session, want 1", got)
 	}
-	if socketAnswers(t.Context(), clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, h.instanceID, name)) {
+	if socketAnswers(t.Context(), layout, SessionCommandSocketPathIn(layout, h.instanceID, name)) {
 		t.Fatal("the command socket still answers once goDead has returned")
 	}
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "new-incarnation"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "new-incarnation"}); err != nil {
 		t.Fatalf("rebind while the old teardown is still held: %v", err)
 	}
 	releaseTeardown()
@@ -306,19 +308,19 @@ func TestReleasedCommandSocketIsUnreachableOnceGoDeadReturns(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 	)
 	h.runtime = layout
 	h.teardownGrace = 0
 	for range 3000 {
 		name := "released-" + newTurnID()
-		if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
+		if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"}); err != nil {
 			t.Fatal(err)
 		}
 		h.goDead(name)
-		if socketAnswers(t.Context(), clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, h.instanceID, name)) {
+		if socketAnswers(t.Context(), layout, SessionCommandSocketPathIn(layout, h.instanceID, name)) {
 			t.Fatalf("session %s: the command socket still answers once goDead has returned", name)
 		}
 	}

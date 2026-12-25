@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -139,7 +140,7 @@ func TestSessionCreateOnHostUsesRemoteWorktree(t *testing.T) {
 
 func TestSessionCreateLocalHostIsThisMachine(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", state.LocalHost)); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", fleet.Local)); err != nil {
 		t.Fatal(err)
 	}
 	if len(localWT.created) != 1 {
@@ -153,7 +154,7 @@ func TestSessionCreateLocalHostIsThisMachine(t *testing.T) {
 
 func TestSessionCreateTakesTheAgentDefaultHost(t *testing.T) {
 	h, hs, _, st := handlerWithHosts(t)
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
+	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova")); err != nil {
@@ -171,10 +172,10 @@ func TestSessionCreateTakesTheAgentDefaultHost(t *testing.T) {
 func TestSessionCreateExplicitHostBeatsTheAgentDefault(t *testing.T) {
 	h, _, localWT, st := handlerWithHosts(t)
 	localWT.path = t.TempDir()
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
+	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova", "host", state.LocalHost)); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova", "host", fleet.Local)); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("demo")
@@ -289,7 +290,7 @@ func TestSessionCreateStoresTheApprovalMode(t *testing.T) {
 
 func TestSessionCreateOnHostMaterializesInBypass(t *testing.T) {
 	h, hs, _, _ := handlerWithHosts(t)
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
+	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova", "approvals", "bypass")); err != nil {
@@ -302,7 +303,7 @@ func TestSessionCreateOnHostMaterializesInBypass(t *testing.T) {
 
 func TestSessionCreateOnHostMaterializesByDefault(t *testing.T) {
 	h, hs, _, _ := handlerWithHosts(t)
-	if _, err := h.agents.Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
+	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova")); err != nil {

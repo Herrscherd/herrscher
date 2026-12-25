@@ -15,7 +15,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -167,7 +169,7 @@ func (p hostPlacer) reserveMoveSlot(ctx context.Context, host string) (*state.Ho
 	if host == "" {
 		return state.NoHostSlot(), nil
 	}
-	return p.admit(ctx, host)
+	return p.takeSlot(func(reserve fleet.Reserve) error { return p.placement.Admit(ctx, host, reserve) })
 }
 
 func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destination string) (moveTarget, error) {
@@ -198,7 +200,7 @@ type supervisorRestarter interface {
 func sessionMoveVerb(name func(string) contracts.Name, deps moveDeps) contracts.LeafNode {
 	return contracts.Leaf(name(verbMove), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(deps.run(ctx, input))
-	}).Bound(moveWaitLimit+moveRunLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionMoveName, true).Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false)
+	}).Bound(moveWaitLimit+moveRunLimit).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionMoveName, true).Param(paramMoveHost, clitext.CmdParamSessionMoveHost, true).Param(paramMoveWait, clitext.CmdParamSessionMoveWait, false)
 }
 
 func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error) {
@@ -210,7 +212,7 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	if destination == "" {
 		return "", errMoveNoHost
 	}
-	if destination == state.LocalHost {
+	if destination == fleet.Local {
 		destination = ""
 	}
 	sess, ok := d.store.FindSession(name)
@@ -244,14 +246,14 @@ func (d moveDeps) checkWriter(ctx context.Context, sess state.Session) error {
 	if err != nil {
 		return err
 	}
-	return projectRoleFault(d.store.RequireSessionProjectRole(sess.Name, actor, state.ProjectRoleWrite))
+	return projectRoleFault(d.store.RequireSessionProjectRole(sess.Name, actor, projects.RoleWrite))
 }
 
 func projectRoleFault(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, state.ErrProjectRole), errors.Is(err, state.ErrProjectNotMember):
+	case errors.Is(err, projects.ErrRole), errors.Is(err, projects.ErrNotMember):
 		return fmt.Errorf("%w: %w", errProjectRoleTooLow, err)
 	}
 	return err
@@ -266,20 +268,20 @@ func (d moveDeps) checkDestination(destination string, sess state.Session) error
 	}
 	host, ok := d.store.FindHost(destination)
 	if !ok {
-		return unknownHost(d.store, destination, "")
+		return fleet.NotRegistered(d.store.SnapshotHosts(), destination)
 	}
-	return checkProject(host, sess.Project)
+	return host.CheckProject(sess.Project)
 }
 
 func destinationHostName(destination string) string {
 	if destination == "" {
-		return state.LocalHost
+		return fleet.Local
 	}
 	return destination
 }
 
 func projectHostFault(err error) error {
-	if errors.Is(err, state.ErrProjectHostUnknown) {
+	if errors.Is(err, projects.ErrHostUnknown) {
 		return fmt.Errorf("%w: %w", errProjectHostDenied, err)
 	}
 	return err
@@ -364,7 +366,7 @@ func (d moveDeps) deferredReply(name, destination string) string {
 
 func hostLabel(destination string) string {
 	if destination == "" {
-		return state.LocalHost
+		return fleet.Local
 	}
 	return destination
 }
@@ -593,15 +595,12 @@ func (p hostPlacer) moveEndAt(hostName string, side moveSide) (moveEnd, error) {
 	if hostName == "" {
 		return p.localMoveEnd(side), nil
 	}
-	host, remote, err := p.resolve(hostName)
+	host, transport, err := p.placement.Reach(hostName)
 	if err != nil {
 		return nil, err
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
-	if err != nil {
-		return nil, err
-	}
-	repo := manager.RepoFor(host.Workspace, side.project)
+	remote := p.newRemote(transport, host.Bin)
+	repo := projects.RepoDirectory(host.Workspace, side.project)
 	end := sessionmove.RemoteWorktree{
 		Run:      transport,
 		Bin:      host.Bin,
@@ -624,7 +623,7 @@ func (p hostPlacer) moveEndAt(hostName string, side moveSide) (moveEnd, error) {
 }
 
 func (p hostPlacer) localMoveEnd(side moveSide) sessionmove.LocalWorktree {
-	repo := manager.RepoFor(p.st.WorkspaceRoot(), side.project)
+	repo := projects.RepoDirectory(p.st.WorkspaceRoot(), side.project)
 	end := sessionmove.LocalWorktree{
 		Dir:     side.dir,
 		Home:    side.home,
@@ -645,13 +644,13 @@ func (p hostPlacer) localMoveEnd(side moveSide) sessionmove.LocalWorktree {
 
 func (p hostPlacer) sessionDirOn(hostName, project, name string) (string, error) {
 	if hostName == "" {
-		return p.local.Path(manager.RepoFor(p.st.WorkspaceRoot(), project), name), nil
+		return p.local.Path(projects.RepoDirectory(p.st.WorkspaceRoot(), project), name), nil
 	}
-	host, remote, err := p.resolve(hostName)
+	host, remote, err := p.remoteOn(hostName)
 	if err != nil {
 		return "", err
 	}
-	return remote.Path(manager.RepoFor(host.Workspace, project), name), nil
+	return remote.Path(projects.RepoDirectory(host.Workspace, project), name), nil
 }
 
 func createAt(ctx context.Context, want string, create func(context.Context) (string, error)) error {

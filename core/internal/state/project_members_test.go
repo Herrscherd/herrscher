@@ -4,15 +4,20 @@ import (
 	"errors"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
 
 func newGovernedProjectState(t *testing.T) *State {
 	t.Helper()
 	st := newOrgState(t)
-	if err := st.AddProject(Project{Name: "herrscher", Repos: []string{"herrscher"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "herrscher", Repos: []string{"herrscher"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("herrscher", "alice", ProjectRoleAdmin, PersonActor("alice"), orgNow()); err != nil {
+	if err := st.AddProjectMember("herrscher", "alice", projects.RoleAdmin, authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	return st
@@ -20,10 +25,10 @@ func newGovernedProjectState(t *testing.T) *State {
 
 func TestAnUngovernedProjectStaysOpenToEveryone(t *testing.T) {
 	st := newOrgState(t)
-	if err := st.AddProject(Project{Name: "open", Repos: []string{"open"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "open", Repos: []string{"open"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RequireProjectRole("open", PersonActor("bob"), ProjectRoleAdmin); err != nil {
+	if err := st.RequireProjectRole("open", authz.PersonActor("bob"), projects.RoleAdmin); err != nil {
 		t.Fatalf("ungoverned project refused bob: %v", err)
 	}
 	if !st.ProjectVisibleTo("open", "bob") {
@@ -33,39 +38,39 @@ func TestAnUngovernedProjectStaysOpenToEveryone(t *testing.T) {
 
 func TestOnlyTheLocalPersonManagesAnOpenProject(t *testing.T) {
 	st := newOrgState(t)
-	if err := st.AddProject(Project{Name: "open", Repos: []string{"open"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "open", Repos: []string{"open"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RequireProjectAdmin("open", PersonActor(LocalPersonID)); err != nil {
+	if err := st.RequireProjectAdmin("open", authz.PersonActor(authz.LocalPersonID)); err != nil {
 		t.Fatalf("local person refused on an open project: %v", err)
 	}
-	if err := st.RequireProjectAdmin("open", PersonActor("bob")); !errors.Is(err, ErrProjectRole) {
-		t.Fatalf("bob manages an open project: err = %v, want ErrProjectRole", err)
+	if err := st.RequireProjectAdmin("open", authz.PersonActor("bob")); !errors.Is(err, projects.ErrRole) {
+		t.Fatalf("bob manages an open project: err = %v, want ErrRole", err)
 	}
 }
 
 func TestTheFirstMemberOfAProjectBecomesItsAdmin(t *testing.T) {
 	st := newGovernedProjectState(t)
-	if err := st.RequireProjectAdmin("herrscher", PersonActor("alice")); err != nil {
+	if err := st.RequireProjectAdmin("herrscher", authz.PersonActor("alice")); err != nil {
 		t.Fatalf("first member is not admin: %v", err)
 	}
 }
 
 func TestAReadOnlyMemberCannotWrite(t *testing.T) {
 	st := newGovernedProjectState(t)
-	if err := st.AddProjectMember("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()); err != nil {
+	if err := st.AddProjectMember("herrscher", "bob", projects.RoleRead, authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	err := st.RequireProjectRole("herrscher", PersonActor("bob"), ProjectRoleWrite)
-	if !errors.Is(err, ErrProjectRole) {
-		t.Fatalf("read-only write check = %v, want ErrProjectRole", err)
+	err := st.RequireProjectRole("herrscher", authz.PersonActor("bob"), projects.RoleWrite)
+	if !errors.Is(err, projects.ErrRole) {
+		t.Fatalf("read-only write check = %v, want ErrRole", err)
 	}
 }
 
 func TestAStrangerIsNotAMember(t *testing.T) {
 	st := newGovernedProjectState(t)
-	if err := st.RequireProjectRole("herrscher", PersonActor("carol"), ProjectRoleRead); !errors.Is(err, ErrProjectNotMember) {
-		t.Fatalf("stranger check = %v, want ErrProjectNotMember", err)
+	if err := st.RequireProjectRole("herrscher", authz.PersonActor("carol"), projects.RoleRead); !errors.Is(err, projects.ErrNotMember) {
+		t.Fatalf("stranger check = %v, want ErrNotMember", err)
 	}
 	if st.ProjectVisibleTo("herrscher", "carol") {
 		t.Fatal("private-by-default members visible to a stranger")
@@ -74,13 +79,13 @@ func TestAStrangerIsNotAMember(t *testing.T) {
 
 func TestTheLastOwnerCannotLeaveOrBeDemoted(t *testing.T) {
 	st := newGovernedProjectState(t)
-	if err := st.RemoveProjectMember("herrscher", "alice", PersonActor("alice"), orgNow()); !errors.Is(err, ErrProjectLastOwner) {
-		t.Fatalf("removing the last owner = %v, want ErrProjectLastOwner", err)
+	if err := st.RemoveProjectMember("herrscher", "alice", authz.PersonActor("alice"), orgNow()); !errors.Is(err, projects.ErrLastOwner) {
+		t.Fatalf("removing the last owner = %v, want ErrLastOwner", err)
 	}
-	if err := st.SetProjectMemberRole("herrscher", "alice", ProjectRoleWrite, PersonActor("alice"), orgNow()); !errors.Is(err, ErrProjectLastOwner) {
-		t.Fatalf("demoting the last owner = %v, want ErrProjectLastOwner", err)
+	if err := st.SetProjectMemberRole("herrscher", "alice", projects.RoleWrite, authz.PersonActor("alice"), orgNow()); !errors.Is(err, projects.ErrLastOwner) {
+		t.Fatalf("demoting the last owner = %v, want ErrLastOwner", err)
 	}
-	if err := st.RequireProjectAdmin("herrscher", PersonActor("alice")); err != nil {
+	if err := st.RequireProjectAdmin("herrscher", authz.PersonActor("alice")); err != nil {
 		t.Fatalf("the last owner lost its role after a refused change: %v", err)
 	}
 }
@@ -90,29 +95,29 @@ func TestAnOrgMemberInheritsTheOrgRole(t *testing.T) {
 	if err := st.CreateOrg("vsk", "carol"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleWrite, PersonActor("alice"), orgNow()); err != nil {
+	if err := st.AddProjectMember("herrscher", organisation.Owner("vsk"), projects.RoleWrite, authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RequireProjectRole("herrscher", PersonActor("carol"), ProjectRoleWrite); err != nil {
+	if err := st.RequireProjectRole("herrscher", authz.PersonActor("carol"), projects.RoleWrite); err != nil {
 		t.Fatalf("org member does not inherit the org's project role: %v", err)
 	}
-	if !errors.Is(st.RequireProjectAdmin("herrscher", PersonActor("carol")), ErrProjectRole) {
+	if !errors.Is(st.RequireProjectAdmin("herrscher", authz.PersonActor("carol")), projects.ErrRole) {
 		t.Fatal("org role of write granted admin")
 	}
 }
 
 func TestAnUnknownMemberIsRefused(t *testing.T) {
 	st := newGovernedProjectState(t)
-	if err := st.AddProjectMember("herrscher", "ghost", ProjectRoleRead, PersonActor("alice"), orgNow()); !errors.Is(err, ErrProjectMemberUnknown) {
-		t.Fatalf("unknown member = %v, want ErrProjectMemberUnknown", err)
+	if err := st.AddProjectMember("herrscher", "ghost", projects.RoleRead, authz.PersonActor("alice"), orgNow()); !errors.Is(err, projects.ErrMemberUnknown) {
+		t.Fatalf("unknown member = %v, want ErrMemberUnknown", err)
 	}
 }
 
 func TestAFailedChangeLeavesTheProjectUntouched(t *testing.T) {
 	st := newGovernedProjectState(t)
 	before := len(st.Projects[0].Members)
-	if err := st.AddProjectMember("herrscher", "alice", ProjectRoleRead, PersonActor("alice"), orgNow()); !errors.Is(err, ErrProjectMemberListed) {
-		t.Fatalf("duplicate member = %v, want ErrProjectMemberListed", err)
+	if err := st.AddProjectMember("herrscher", "alice", projects.RoleRead, authz.PersonActor("alice"), orgNow()); !errors.Is(err, projects.ErrMemberListed) {
+		t.Fatalf("duplicate member = %v, want ErrMemberListed", err)
 	}
 	if got := len(st.Projects[0].Members); got != before {
 		t.Fatalf("members = %d after a refused add, want %d", got, before)
@@ -122,24 +127,24 @@ func TestAFailedChangeLeavesTheProjectUntouched(t *testing.T) {
 func TestAProjectRunsOnlyOnItsDeclaredHosts(t *testing.T) {
 	st := newGovernedProjectState(t)
 	for _, name := range []string{"h1", "h2"} {
-		if err := st.AddHost(Host{Name: name}); err != nil {
+		if err := st.AddHost(fleet.Host{Name: name}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := st.AddProjectHost("herrscher", "h1", PersonActor("alice"), orgNow()); err != nil {
+	if err := st.AddProjectHost("herrscher", "h1", authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if host, err := st.ProjectHostFor("herrscher", ""); err != nil || host != "h1" {
 		t.Fatalf("default host = (%q, %v), want h1", host, err)
 	}
-	if _, err := st.ProjectHostFor("herrscher", "h2"); !errors.Is(err, ErrProjectHostUnknown) {
-		t.Fatalf("undeclared host = %v, want ErrProjectHostUnknown", err)
+	if _, err := st.ProjectHostFor("herrscher", "h2"); !errors.Is(err, projects.ErrHostUnknown) {
+		t.Fatalf("undeclared host = %v, want ErrHostUnknown", err)
 	}
 }
 
 func TestAProjectWithoutDeclaredHostsAcceptsAnyHost(t *testing.T) {
 	st := newOrgState(t)
-	if err := st.AddProject(Project{Name: "free", Repos: []string{"free"}}); err != nil {
+	if err := st.AddProject(projects.Project{Name: "free", Repos: []string{"free"}}); err != nil {
 		t.Fatal(err)
 	}
 	if host, err := st.ProjectHostFor("free", "h9"); err != nil || host != "h9" {
@@ -149,10 +154,10 @@ func TestAProjectWithoutDeclaredHostsAcceptsAnyHost(t *testing.T) {
 
 func TestAPrivateProjectHidesItsMembersFromThem(t *testing.T) {
 	st := newGovernedProjectState(t)
-	if err := st.AddProjectMember("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()); err != nil {
+	if err := st.AddProjectMember("herrscher", "bob", projects.RoleRead, authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetProjectVisibility("herrscher", VisibilityPrivate, PersonActor("alice"), orgNow()); err != nil {
+	if err := st.SetProjectVisibility("herrscher", projects.VisibilityPrivate, authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if st.ProjectVisibleTo("herrscher", "bob") {
@@ -165,15 +170,15 @@ func TestAPrivateProjectHidesItsMembersFromThem(t *testing.T) {
 
 func TestTheJournalNamesTheAuthorOfEachChange(t *testing.T) {
 	st := newGovernedProjectState(t)
-	if err := st.AddProjectMember("herrscher", "bob", ProjectRoleRead, PersonActor("alice"), orgNow()); err != nil {
+	if err := st.AddProjectMember("herrscher", "bob", projects.RoleRead, authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetProjectMemberRole("herrscher", "bob", ProjectRoleWrite, PersonActor("alice"), orgNow()); err != nil {
+	if err := st.SetProjectMemberRole("herrscher", "bob", projects.RoleWrite, authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	journal := st.Projects[0].Journal
 	last := journal[len(journal)-1]
-	if last.Action != ProjectActionMemberRole || last.Subject != "bob" || last.Role != ProjectRoleWrite || last.By != "alice" {
+	if last.Action != projects.ActionMemberRole || last.Subject != "bob" || last.Role != projects.RoleWrite || last.By != "alice" {
 		t.Fatalf("last journal entry = %+v, want a role change of bob by alice", last)
 	}
 }
@@ -183,7 +188,7 @@ func TestAnOrgLeavingTakesItsConnectionsOffTheProject(t *testing.T) {
 	if err := st.CreateOrg("vsk", "carol"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleWrite, PersonActor("alice"), orgNow()); err != nil {
+	if err := st.AddProjectMember("herrscher", organisation.Owner("vsk"), projects.RoleWrite, authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	noComputed := func() (map[string]bool, error) { return make(map[string]bool), nil }
@@ -193,10 +198,10 @@ func TestAnOrgLeavingTakesItsConnectionsOffTheProject(t *testing.T) {
 	if err := st.MoveConnectionToOrg("banyan:vsk-bot", "vsk"); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AttachProjectConnection("herrscher", "banyan:vsk-bot", PersonActor("alice"), orgNow()); err != nil {
+	if err := st.AttachProjectConnection("herrscher", "banyan:vsk-bot", authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.RemoveProjectMember("herrscher", OrgOwner("vsk"), PersonActor("alice"), orgNow()); err != nil {
+	if err := st.RemoveProjectMember("herrscher", organisation.Owner("vsk"), authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	if got := len(st.Projects[0].Connections); got != 0 {
@@ -207,24 +212,24 @@ func TestAnOrgLeavingTakesItsConnectionsOffTheProject(t *testing.T) {
 func TestAnOrgOwnerLeavingKeepsTheProjectRepositoriesAndOtherOwners(t *testing.T) {
 	st := newGovernedProjectState(t)
 	must(t, st.CreateOrg("vsk", "carol"))
-	must(t, st.AddProjectRepo("herrscher", "banyan", PersonActor("alice")))
-	must(t, st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleAdmin, PersonActor("alice"), orgNow()))
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementRepo, "banyan", VisibilityOrg, PersonActor("alice"), orgNow()); err != nil {
+	must(t, st.AddProjectRepo("herrscher", "banyan", authz.PersonActor("alice")))
+	must(t, st.AddProjectMember("herrscher", organisation.Owner("vsk"), projects.RoleAdmin, authz.PersonActor("alice"), orgNow()))
+	if _, err := st.SetProjectElementVisibility("herrscher", projects.ElementRepo, "banyan", projects.VisibilityOrg, authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
-	must(t, st.RemoveProjectMember("herrscher", OrgOwner("vsk"), PersonActor("alice"), orgNow()))
+	must(t, st.RemoveProjectMember("herrscher", organisation.Owner("vsk"), authz.PersonActor("alice"), orgNow()))
 
 	project, _ := st.FindProject("herrscher")
 	if !slices.Equal(project.Repos, []string{"herrscher", "banyan"}) {
 		t.Fatalf("repos after the org left = %v, want both kept", project.Repos)
 	}
-	if got := st.ProjectElementVisibility("herrscher", ElementRepo, "banyan"); got != VisibilityOrg {
+	if got := st.ProjectElementVisibility("herrscher", projects.ElementRepo, "banyan"); got != projects.VisibilityOrg {
 		t.Fatalf("repository visibility after the org left = %q, want org", got)
 	}
-	if err := st.RequireProjectAdmin("herrscher", PersonActor("alice")); err != nil {
+	if err := st.RequireProjectAdmin("herrscher", authz.PersonActor("alice")); err != nil {
 		t.Fatalf("the other owner lost the project: %v", err)
 	}
-	if err := st.RequireProjectRole("herrscher", PersonActor("carol"), ProjectRoleRead); !errors.Is(err, ErrProjectNotMember) {
+	if err := st.RequireProjectRole("herrscher", authz.PersonActor("carol"), projects.RoleRead); !errors.Is(err, projects.ErrNotMember) {
 		t.Fatalf("carol kept a right through the org that left: %v", err)
 	}
 }
@@ -232,8 +237,8 @@ func TestAnOrgOwnerLeavingKeepsTheProjectRepositoriesAndOtherOwners(t *testing.T
 func TestAnOrgLeavingKeepsTheProjectsMemoryAndSessions(t *testing.T) {
 	st := newGovernedProjectState(t)
 	must(t, st.CreateOrg("vsk", "carol"))
-	must(t, st.AddProjectMember("herrscher", OrgOwner("vsk"), ProjectRoleAdmin, PersonActor("alice"), orgNow()))
-	if _, err := st.SetProjectElementVisibility("herrscher", ElementMemory, "herrscher", VisibilityOrg, PersonActor("alice"), orgNow()); err != nil {
+	must(t, st.AddProjectMember("herrscher", organisation.Owner("vsk"), projects.RoleAdmin, authz.PersonActor("alice"), orgNow()))
+	if _, err := st.SetProjectElementVisibility("herrscher", projects.ElementMemory, "herrscher", projects.VisibilityOrg, authz.PersonActor("alice"), orgNow()); err != nil {
 		t.Fatal(err)
 	}
 	must(t, st.AddSessionInSlot(Session{Name: "lead", Project: "herrscher", Repo: "herrscher", Person: "alice"}, nil))
@@ -241,12 +246,12 @@ func TestAnOrgLeavingKeepsTheProjectsMemoryAndSessions(t *testing.T) {
 	project, _ := st.FindProject("herrscher")
 	before, _ := st.FindSession("lead")
 
-	must(t, st.RemoveProjectMember("herrscher", OrgOwner("vsk"), PersonActor("alice"), orgNow()))
+	must(t, st.RemoveProjectMember("herrscher", organisation.Owner("vsk"), authz.PersonActor("alice"), orgNow()))
 
 	if kept, ok := st.FindProject("herrscher"); !ok || kept.ID != project.ID {
 		t.Fatalf("the project did not survive its org leaving: %+v", kept)
 	}
-	if got := st.ProjectElementVisibility("herrscher", ElementMemory, "herrscher"); got != VisibilityOrg {
+	if got := st.ProjectElementVisibility("herrscher", projects.ElementMemory, "herrscher"); got != projects.VisibilityOrg {
 		t.Fatalf("the memory element changed to %q after the org left", got)
 	}
 	after, _ := st.FindSession("lead")

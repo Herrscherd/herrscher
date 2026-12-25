@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/sessionturns"
 )
@@ -21,7 +22,7 @@ func (h *Handler) sessionHistoryRun(ctx context.Context, input contracts.Input) 
 	if !ok {
 		return contracts.Result{}, h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
-	name := slugify(raw)
+	name := slug.Of(raw)
 	if !h.hasHistory(name) {
 		return contracts.Result{}, &SessionNotFoundError{Name: raw}
 	}
@@ -29,7 +30,7 @@ func (h *Handler) sessionHistoryRun(ctx context.Context, input contracts.Input) 
 	if since, given := input.Lookup(sinceParam); given {
 		after, found := sessionturns.After(turns, since)
 		if !found {
-			return contracts.Result{}, &InvalidValueError{Field: sinceParam, Value: since}
+			return contracts.Result{}, &cli.InvalidValueError{Field: sinceParam, Value: since}
 		}
 		turns = after
 	}

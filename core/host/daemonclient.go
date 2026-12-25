@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/internal/openconn"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
@@ -22,7 +24,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/scope"
-	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 // DaemonEvent is one line off the events socket: a turn event tagged with the
@@ -127,9 +128,6 @@ func (e *stateUnreadableError) Unwrap() error { return e.cause }
 
 // StateUnreadableText renders in lang why StoredInstanceID could not read the state.
 func StateUnreadableText(messages *clitext.Messages, lang i18n.Language, err error) string {
-	if text, ok := storedInstanceText(messages, lang, err); ok {
-		return text
-	}
 	unreadable, ok := errors.AsType[*stateUnreadableError](err)
 	if !ok {
 		return err.Error()
@@ -211,7 +209,7 @@ func subscribeAt(ctx context.Context, messages *clitext.Messages, layout runtime
 	if path == "" {
 		return nil, errDaemonInstanceUnrecorded
 	}
-	if err := ensureRuntimeDir(messages, layout, path); err != nil {
+	if err := layout.Check(path); err != nil {
 		return nil, err
 	}
 	var d net.Dialer
@@ -224,7 +222,7 @@ func subscribeAt(ctx context.Context, messages *clitext.Messages, layout runtime
 		return nil, messages.CausedFailure(i18n.English, errDaemonEventsUnreachable, clitext.DaemonEventsSocket, map[string]any{clitext.ParamVaultPath: path})
 	}
 	out := make(chan DaemonEvent, daemonEventBuffer)
-	stopClose := closeOnDone(ctx, conn)
+	stopClose := openconn.CloseOnDone(ctx, conn)
 	go func() {
 		defer close(out)
 		defer stopClose()
@@ -286,21 +284,4 @@ func parseAttachmentPaths(messages *clitext.Messages, raw string) ([]contracts.A
 		})
 	}
 	return out, nil
-}
-
-// ServingPID reports the pid of the daemon currently serving statePath, and
-// false when nobody is. It answers the question the lock error raises, "which
-// process has it, and is it still alive?" It does so without claiming the lock. The check
-// takes the lock only long enough to find out it was free, then drops it.
-func ServingPID(statePath string) (int, bool) {
-	lockFile, err := openLockFile(StateLockPath(statePath))
-	if err != nil {
-		return 0, false
-	}
-	defer obs.CloseRead(lockFile)
-	locked, err := filelock.TryLock(lockFile)
-	if err != nil || locked {
-		return 0, false
-	}
-	return readPID(lockFile), true
 }

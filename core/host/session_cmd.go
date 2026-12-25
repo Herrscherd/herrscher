@@ -15,7 +15,9 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -26,6 +28,10 @@ import (
 
 var errNoPendingChoice = localized.NewSentinel(clitext.HostFaultNoPendingChoice, "has no pending choice")
 
+type sessionFinder interface {
+	FindSession(name string) (state.Session, bool)
+}
+
 func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language) i18n.Language {
 	sess, ok := st.FindSession(name)
 	if !ok {
@@ -34,7 +40,7 @@ func namedSessionLanguage(st sessionFinder, name string, operator i18n.Language)
 	return sessionLanguage(sess, i18n.Resolve(operator))
 }
 
-func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvalTable, sessions *sessionTable, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
+func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languageSource, store *state.State, layout RuntimeLayout, partDir, instID string, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access, seedCoord *coordinatorSlot, models *modelcatalog.Discovery, folds *transcripts.Cache, warnings io.Writer, log *slog.Logger) ([]contracts.Command, error) {
 	seen := newSeenTable(time.Now())
 	branches := worktree.NewWorktreer(messages, instID)
 	var failures []error
@@ -42,7 +48,7 @@ func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languag
 	lot := []contracts.Command{
 		seedLeaf(name, sessions, store, layout, instID, seedCoord, models, localUsageLedger(partDir, store, sessions.messages, warnings, log)),
 		sessionSendLeaf(name, sessions),
-		sessionPickLeaf(name, messages, lang, store, approvals, sessions),
+		sessionPickLeaf(name, messages, lang, access, approvals, sessions),
 		sessionSeenLeaf(name, seen),
 		sessionFollowLeaf(name, store, sessions, lang),
 		sessionUnfollowLeaf(name, store, sessions, lang),
@@ -73,7 +79,7 @@ func sessionSeenLeaf(name func(string) contracts.Name, seen *seenTable) contract
 	return contracts.Leaf(name(verbSeen), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		seen.mark(input.Get(paramName), time.Now())
 		return contracts.Result{}, nil
-	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true)
 }
 
@@ -90,7 +96,7 @@ func seedLeaf(name func(string) contracts.Name, sessions *sessionTable, store *s
 			return contracts.Result{}, err
 		}
 		return contracts.DataResult(outcome), nil
-	}).Bound(seedLimit).Reconciled(false).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	}).Bound(seedLimit).Reconciled(false).Daemon(contracts.DaemonNone).Sessions(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("task", clitext.CmdParamSessionSeedTask, true).
 		ValueParam("turn-id", clitext.CmdParamSessionSeedTurnID, false).
@@ -145,7 +151,7 @@ func sessionSendLeaf(name func(string) contracts.Name, sessions *sessionTable) c
 }
 
 func sessionSendLeafRunning(name func(string) contracts.Name, run func(context.Context, contracts.Input) (contracts.Result, error)) contracts.LeafNode {
-	return contracts.Leaf(name(verbSend), contracts.EffectSend, run).Bound(seedMaxTurnTimeout).Sessions(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).
+	return contracts.Leaf(name(verbSend), contracts.EffectSend, run).Bound(seedMaxTurnTimeout).Sessions(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("text", clitext.CmdParamSessionSendText, true).
 		Param("author", clitext.CmdParamSessionSendAuthor, false).
@@ -223,11 +229,11 @@ func cliScrollback(log *slog.Logger, partDir, name string, lang i18n.Language) [
 	return lines
 }
 
-func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, approvals *approvalTable, sessions *sessionTable) contracts.LeafNode {
+func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messages, lang languageSource, access *connection.Access, approvals *approvaldesk.Desk, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(names(verbPick), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 		name, value := input.Get(paramName), input.Get("value")
 		if strings.HasPrefix(value, accessPickPrefix) {
-			if err := answerAccessPick(ctx, store, sessions, value); err != nil {
+			if err := answerAccessPick(ctx, access, value); err != nil {
 				return contracts.Result{}, err
 			}
 			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
@@ -238,7 +244,7 @@ func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messag
 		if approvalPickNotOwned(approvals, name, value) {
 			return contracts.Result{}, clitext.RefuseNamed(sessions.messages, errApprovalNotOwned, clitext.ApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
 		}
-		handled, err := answerApprovalPick(approvals, name, value)
+		handled, err := answerApprovalPick(sessions.messages, approvals, name, value)
 		if err != nil {
 			return contracts.Result{}, err
 		}
@@ -246,7 +252,7 @@ func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messag
 			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
 		return contracts.Result{}, &choiceRefusedError{Name: name}
-	}).Answers(true).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Answers(true).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		ValueParam("value", clitext.CmdParamSessionPickValue, true)
 }
@@ -257,10 +263,11 @@ func sessionInterruptVerb(name func(string) contracts.Name, messages *clitext.Me
 			return contracts.Result{}, &noTurnInFlightError{Session: input.Get(paramName)}
 		}
 		return contracts.DataResult(messages.For(lang()).Text(clitext.SessionInterrupted, clitext.Params{clitext.ParamName: input.Get(paramName)})), nil
-	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(sessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
+	}).Role(contracts.RoleOperator).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).Access(authz.SessionResource).Lifecycle(true).Unnamed(true).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true)
 }
 
 const (
+	verbPick = "pick"
 	verbSeen = "seen"
 	verbSend = "send"
 )
@@ -270,7 +277,7 @@ const verbCompact = "compact"
 func sessionCompactVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name(verbCompact), contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		return cli.Data(compactSession(ctx, messages, lang(), store, sessions, in))
-	}).Bound(historyCallTimeout+compactionCallTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(sessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param("instruction", clitext.CmdParamSessionCompactInstruction, false).Param("origin", clitext.CmdParamSessionSendOrigin, false)
+	}).Bound(historyCallTimeout+compactionCallTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param("instruction", clitext.CmdParamSessionCompactInstruction, false).Param("origin", clitext.CmdParamSessionSendOrigin, false)
 }
 
 func compactSession(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
@@ -333,7 +340,7 @@ func sessionSetCompactLeaf(name func(string) contracts.Name, messages *clitext.M
 			return contracts.Result{}, &NotFoundError{Kind: kindSession, Name: target}
 		}
 		return contracts.Result{}, nil
-	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param("percent", clitext.CmdParamSessionSetCompactPercent, false)
 }
@@ -355,7 +362,7 @@ func applyCompactPercent(messages *clitext.Messages, store *state.State, name, r
 func sessionLangLeaf(name func(string) contracts.Name, messages *clitext.Messages, store *state.State, operator languageSource) contracts.LeafNode {
 	return contracts.Leaf(name("lang"), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		return cli.Data(setSessionLang(messages, store, operator(), input.Get(paramName), input.Get(paramLang)))
-	}).Role(contracts.RoleOperator).Access(sessionResource).SessionParam(paramName).
+	}).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(paramName).
 		Param(paramName, clitext.CmdParamSessionName, true).
 		Param(paramLang, clitext.CmdParamSessionLangLang, true)
 }

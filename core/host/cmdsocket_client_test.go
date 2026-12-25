@@ -26,7 +26,7 @@ func (d *clientDispatcher) Dispatch(_ context.Context, argv []string) (string, e
 func TestDispatchLiveCommandRoundTrips(t *testing.T) {
 	layout := testRuntime(t)
 	path := CommandSocketPathIn(layout, fmt.Sprintf("client-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
-	ln, err := listenCommandSocket(t.Context(), clitext.NewMessages(), layout, path)
+	ln, err := listenCommandSocket(t.Context(), layout, path)
 	if err != nil {
 		t.Fatalf("listenCommandSocket: %v", err)
 	}

@@ -8,11 +8,11 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
-
-	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 func TestARenamedSessionClosesTheWorktreeItWasCreatedWith(t *testing.T) {
@@ -58,7 +58,7 @@ func TestARenamedScratchSessionClosesItsScratchDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "alpha", Worktree: path, Dir: path, Scratch: true}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Worktree: path, Dir: path, Scratch: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	renameSession(t, h, "alpha", "beta")
@@ -94,7 +94,7 @@ func renamedSessionHandler(t *testing.T) (*Handler, *worktree.Worktreer, string)
 	if err := st.SetWorkspace(repo); err != nil {
 		t.Fatal(err)
 	}
-	h := NewHandler(messages, &fakeChannelAdmin{}, &fakeSup{}, wt, &fakeForge{}, &fakeUpdater{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st))
+	h := NewHandler(messages, &fakeChannelAdmin{}, &fakeSup{}, wt, &fakeForge{}, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), []string{"chat"}, nil, nil, registrySource(st))
 	return h, wt, repo
 }
 
@@ -104,7 +104,7 @@ func createSessionWorktree(t *testing.T, h *Handler, wt *worktree.Worktreer, rep
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Worktree: path, Dir: path}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Worktree: path, Dir: path}, nil); err != nil {
 		t.Fatal(err)
 	}
 	return path

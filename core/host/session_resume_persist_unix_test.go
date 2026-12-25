@@ -3,11 +3,12 @@
 package host
 
 import (
-	"io"
 	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -18,18 +19,18 @@ func resumeHubWith(t *testing.T, sess state.Session) (*hub, *state.State) {
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err := ensureRuntimeDir(clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, "", sess.Name)); err != nil {
+	if err := layout.Check(SessionCommandSocketPathIn(layout, "", sess.Name)); err != nil {
 		t.Fatal(err)
 	}
 	answeringListener(t, SessionCommandSocketPathIn(layout, "", sess.Name))
-	h := newHub(st, nil, nil, t.TempDir(), nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil), pluginWritesAllow)
+	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = layout
 	return h, st
 }
 
 func TestResumeKeepsAnArchivedSessionArchivedWhenItCannotGoLive(t *testing.T) {
 	name := "resume-" + newTurnID()
-	h, st := resumeHubWith(t, state.Session{Person: state.LocalPersonID, Name: name, Archived: true, Incarnation: "incarnation"})
+	h, st := resumeHubWith(t, state.Session{Person: authz.LocalPersonID, Name: name, Archived: true, Incarnation: "incarnation"})
 	if err := h.Resume(name); err == nil {
 		t.Fatal("Resume with a taken command socket succeeded")
 	}
@@ -40,7 +41,7 @@ func TestResumeKeepsAnArchivedSessionArchivedWhenItCannotGoLive(t *testing.T) {
 
 func TestRestartWithResumeKeepsTheOldTokenWhenItCannotGoLive(t *testing.T) {
 	name := "restart-" + newTurnID()
-	h, st := resumeHubWith(t, state.Session{Person: state.LocalPersonID, Name: name, ResumeToken: "old", Incarnation: "incarnation"})
+	h, st := resumeHubWith(t, state.Session{Person: authz.LocalPersonID, Name: name, ResumeToken: "old", Incarnation: "incarnation"})
 	if err := h.RestartWithResume(name, "new"); err == nil {
 		t.Fatal("RestartWithResume with a taken command socket succeeded")
 	}

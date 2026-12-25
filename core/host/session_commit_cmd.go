@@ -13,6 +13,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -26,12 +28,12 @@ const (
 )
 
 var (
-	errSessionCommitEmpty   = sessionPRError{clitext.SessionCommitEmpty}
-	errSessionCommitTooLong = sessionPRError{clitext.SessionCommitTooLong}
-	errSessionCommitScope   = sessionPRError{clitext.SessionCommitScope}
-	errSessionCommitPath    = sessionPRError{clitext.SessionCommitBadPath}
-	errSessionCommitNothing = sessionPRError{clitext.SessionCommitNothing}
-	errSessionCommitFailed  = sessionPRError{clitext.SessionCommitFailed}
+	errSessionCommitEmpty   = sessionRefusalError{clitext.SessionCommitEmpty}
+	errSessionCommitTooLong = sessionRefusalError{clitext.SessionCommitTooLong}
+	errSessionCommitScope   = sessionRefusalError{clitext.SessionCommitScope}
+	errSessionCommitPath    = sessionRefusalError{clitext.SessionCommitBadPath}
+	errSessionCommitNothing = sessionRefusalError{clitext.SessionCommitNothing}
+	errSessionCommitFailed  = sessionRefusalError{clitext.SessionCommitFailed}
 )
 
 type sessionCommitView struct {
@@ -54,7 +56,7 @@ func sessionCommitVerb(name func(string) contracts.Name, messages *clitext.Messa
 		}
 		b, err := json.Marshal(view)
 		return contracts.DataResult(string(b)), err
-	}).Bound(sessionGitLimit).Access(sessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramCommitMessage, clitext.CmdParamSessionCommitMessage, true).Param(paramCommitAll, clitext.CmdParamSessionCommitAll, false)
+	}).Bound(sessionGitLimit).Access(authz.SessionResource).Reach(contracts.UIReachAll()).Sessions(contracts.SessionAsks).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).ValueParam(paramCommitMessage, clitext.CmdParamSessionCommitMessage, true).Param(paramCommitAll, clitext.CmdParamSessionCommitAll, false)
 }
 
 func sessionCommitFailures() []failureCause {
@@ -93,7 +95,7 @@ func commitSession(ctx context.Context, target sessionGitTarget, input contracts
 	if err != nil {
 		return sessionCommitView{}, err
 	}
-	if _, err = prGit(ctx, target.dir, nil, append([]string{"add", "--all", "--"}, pathspec...)...); err != nil {
+	if _, err = checkout.Git(ctx, target.dir, nil, append([]string{"add", "--all", "--"}, pathspec...)...); err != nil {
 		return sessionCommitView{}, gitFailure(errSessionCommitFailed, err)
 	}
 	staged, err := hasStagedChanges(ctx, target.dir, pathspec)
@@ -104,7 +106,7 @@ func commitSession(ctx context.Context, target sessionGitTarget, input contracts
 		return sessionCommitView{}, errSessionCommitNothing
 	}
 	commitArgs := append([]string{"-c", "user.useConfigOnly=true", "commit", "--quiet", "--only", "-m", message, "--"}, pathspec...)
-	if _, err = prGit(ctx, target.dir, nil, commitArgs...); err != nil {
+	if _, err = checkout.Git(ctx, target.dir, nil, commitArgs...); err != nil {
 		return sessionCommitView{}, gitFailure(errSessionCommitFailed, err)
 	}
 	return lastCommit(ctx, target.dir, target.name)
@@ -141,18 +143,18 @@ func commitPath(raw string) (string, error) {
 }
 
 func hasStagedChanges(ctx context.Context, dir string, pathspec []string) (bool, error) {
-	_, err := prGit(ctx, dir, nil, append([]string{"diff", "--cached", "--quiet", "--"}, pathspec...)...)
+	_, err := checkout.Git(ctx, dir, nil, append([]string{"diff", "--cached", "--quiet", "--"}, pathspec...)...)
 	if err == nil {
 		return false, nil
 	}
-	if code, ok := gitExitCode(err); ok && code == gitDiffChanged {
+	if checkout.ExitedWith(err, gitDiffChanged) {
 		return true, nil
 	}
 	return false, gitFailure(errSessionCommitFailed, err)
 }
 
 func lastCommit(ctx context.Context, dir, name string) (sessionCommitView, error) {
-	out, err := prGit(ctx, dir, nil, "log", "--max-count=1", commitSummaryFormat, "HEAD")
+	out, err := checkout.Git(ctx, dir, nil, "log", "--max-count=1", commitSummaryFormat, "HEAD")
 	if err != nil {
 		return sessionCommitView{}, gitFailure(errSessionCommitFailed, err)
 	}

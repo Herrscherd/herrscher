@@ -11,10 +11,12 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -26,12 +28,12 @@ func gitFixture(t *testing.T) (string, string) {
 	work := filepath.Join(root, "work")
 	gitIn(ctx, t, root, "init", "-q", "--bare", "-b", "main", bare)
 	gitIn(ctx, t, root, "init", "-q", "-b", "main", work)
-	commitFrame(t, work, "v1\n")
-	gitIn(ctx, t, work, "remote", "add", originRemote, bare)
-	gitIn(ctx, t, work, "push", "-q", originRemote, "main")
+	sessionforgetest.Commit(t, work, "v1\n")
+	gitIn(ctx, t, work, "remote", "add", checkout.OriginRemote, bare)
+	gitIn(ctx, t, work, "push", "-q", checkout.OriginRemote, "main")
 	gitIn(ctx, t, work, "checkout", "-q", "-b", "feat")
-	commitFrame(t, work, "v2\n")
-	gitIn(ctx, t, work, "push", "-q", originRemote, "feat")
+	sessionforgetest.Commit(t, work, "v2\n")
+	gitIn(ctx, t, work, "push", "-q", checkout.OriginRemote, "feat")
 	return work, bare
 }
 
@@ -46,10 +48,10 @@ func gitStateRegistry(t *testing.T, st *state.State) *cli.Registry {
 
 func alphaGitState(t *testing.T, sess state.Session) *state.State {
 	t.Helper()
-	sess.Person = state.LocalPersonID
+	sess.Person = authz.LocalPersonID
 	sess.Name = "alpha"
 	sess.ChannelID = "chan-alpha"
-	return prStateWith(t, sess)
+	return sessionforgetest.StateWith(t, &sess)
 }
 
 func runSessionGitRaw(t *testing.T, st *state.State) (string, error) {
@@ -93,14 +95,14 @@ func englishSessionGitText(t *testing.T, key clitext.Key) string {
 
 func TestSessionGitCountsAheadAndBehindOfUpstreamAndBase(t *testing.T) {
 	work, bare := gitFixture(t)
-	commitFrame(t, work, "v3\n")
-	commitFrame(t, work, "v4\n")
+	sessionforgetest.Commit(t, work, "v3\n")
+	sessionforgetest.Commit(t, work, "v4\n")
 	other := filepath.Join(filepath.Dir(bare), "other")
 	gitIn(t.Context(), t, filepath.Dir(bare), "clone", "-q", bare, other)
 	gitIn(t.Context(), t, other, "checkout", "-q", "-b", "feat", "origin/feat")
-	commitFrame(t, other, "v5\n")
-	gitIn(t.Context(), t, other, "push", "-q", originRemote, "feat")
-	gitIn(t.Context(), t, work, "fetch", "-q", originRemote)
+	sessionforgetest.Commit(t, other, "v5\n")
+	gitIn(t.Context(), t, other, "push", "-q", checkout.OriginRemote, "feat")
+	gitIn(t.Context(), t, work, "fetch", "-q", checkout.OriginRemote)
 
 	view, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work}))
 	if err != nil {
@@ -122,7 +124,7 @@ func TestSessionGitCountsAheadAndBehindOfUpstreamAndBase(t *testing.T) {
 	if len(view.Unpushed) != 2 {
 		t.Fatalf("unpushed = %+v, want 2 commits", view.Unpushed)
 	}
-	head, err := endGit(t, work, "rev-parse", "HEAD")
+	head, err := checkout.Git(t.Context(), work, nil, "rev-parse", "HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,8 +139,8 @@ func TestSessionGitCountsAheadAndBehindOfUpstreamAndBase(t *testing.T) {
 func TestSessionGitReportsUnpushedBranchAgainstBase(t *testing.T) {
 	work, _ := gitFixture(t)
 	gitIn(t.Context(), t, work, "checkout", "-q", "-b", "wip")
-	commitFrame(t, work, "v3\n")
-	commitFrame(t, work, "v4\n")
+	sessionforgetest.Commit(t, work, "v3\n")
+	sessionforgetest.Commit(t, work, "v4\n")
 
 	view, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work, Base: "main"}))
 	if err != nil {
@@ -174,7 +176,7 @@ func TestSessionGitCapsUnpushedEntriesAtFifty(t *testing.T) {
 	work, _ := gitFixture(t)
 	gitIn(t.Context(), t, work, "checkout", "-q", "-b", "wip")
 	for i := range 55 {
-		commitFrame(t, work, fmt.Sprintf("n%d\n", i))
+		sessionforgetest.Commit(t, work, fmt.Sprintf("n%d\n", i))
 	}
 
 	view, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work, Base: "main"}))
@@ -189,9 +191,9 @@ func TestSessionGitCapsUnpushedEntriesAtFifty(t *testing.T) {
 func TestSessionGitCountsBaseThatMovedOnWhileTheBranchDiverged(t *testing.T) {
 	work, _ := gitFixture(t)
 	gitIn(t.Context(), t, work, "checkout", "-q", "-b", "wip")
-	commitFrame(t, work, "v3\n")
+	sessionforgetest.Commit(t, work, "v3\n")
 	gitIn(t.Context(), t, work, "checkout", "-q", "main")
-	commitFrame(t, work, "m\n")
+	sessionforgetest.Commit(t, work, "m\n")
 	gitIn(t.Context(), t, work, "checkout", "-q", "wip")
 
 	view, err := runSessionGit(t, alphaGitState(t, state.Session{Dir: work, Base: "main"}))
@@ -225,7 +227,7 @@ func TestSessionGitReadRefusalIsLocalized(t *testing.T) {
 
 func TestSessionGitUnpushedIsAnEmptyArrayWhenNothingIsToPush(t *testing.T) {
 	work, _ := gitFixture(t)
-	gitIn(t.Context(), t, work, "fetch", "-q", originRemote)
+	gitIn(t.Context(), t, work, "fetch", "-q", checkout.OriginRemote)
 
 	out, err := runSessionGitRaw(t, alphaGitState(t, state.Session{Dir: work}))
 	if err != nil {
@@ -250,7 +252,7 @@ func TestSessionGitRefusesWhatItCannotRead(t *testing.T) {
 	plain := t.TempDir()
 	noBase := filepath.Join(t.TempDir(), "solo")
 	gitIn(t.Context(), t, filepath.Dir(noBase), "init", "-q", "-b", "dev", noBase)
-	commitFrame(t, noBase, "v1\n")
+	sessionforgetest.Commit(t, noBase, "v1\n")
 	detached := filepath.Join(t.TempDir(), "detached")
 	gitIn(t.Context(), t, filepath.Dir(detached), "clone", "-q", work, detached)
 	gitIn(t.Context(), t, detached, "checkout", "-q", "--detach")
@@ -278,7 +280,7 @@ func TestSessionGitRefusesWhatItCannotRead(t *testing.T) {
 }
 
 func TestSessionGitRefusesUnknownSession(t *testing.T) {
-	st := prState(t, t.TempDir(), "")
+	st := sessionforgetest.State(t, t.TempDir(), "")
 	reg := gitStateRegistry(t, st)
 
 	_, err := reg.Dispatch(t.Context(), []string{nsSession, "git", "--name=ghost", "--json"})

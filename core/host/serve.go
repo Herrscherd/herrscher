@@ -13,10 +13,15 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -27,43 +32,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
-	"github.com/Herrscherd/herrscher/core/service"
 	"github.com/Herrscherd/herrscher/core/usage"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
-
-type serviceUpdater struct {
-	cfg      service.Config
-	st       *state.State
-	messages *clitext.Messages
-	lang     languageSource
-}
-
-func (u serviceUpdater) Build(ctx context.Context, pull bool) (string, error) {
-	lang := clitext.CallerLanguage(ctx, u.lang)
-	src := u.st.SourceDir()
-	if src == "" {
-		return "", errSourceNotSet
-	}
-	ctx, cancel := context.WithTimeout(ctx, manager.ServiceBuildTimeout)
-	defer cancel()
-	if pull {
-		if err := service.Pull(ctx, u.messages, lang, src); err != nil {
-			return "", err
-		}
-	}
-	if err := service.Build(ctx, u.messages, lang, src, u.cfg.BinPath); err != nil {
-		return "", err
-	}
-	if err := service.Smoke(ctx, u.messages, lang, u.cfg.BinPath); err != nil {
-		return "", err
-	}
-	return service.SourceVersion(ctx, src), nil
-}
-
-func (u serviceUpdater) Restart(ctx context.Context) error {
-	return service.RestartDetached(ctx, u.messages, u.cfg)
-}
 
 // Deps is the channel the daemon drives. It is the neutral contracts.GatewaySet
 // the registry produces, so serve carries no platform-specific imports and works
@@ -79,13 +50,15 @@ type Options struct {
 	Warnings        io.Writer
 	DefaultLanguage i18n.Language
 	live            *operatorLanguage
-	announced       servedRoutes
-	announcer       pairingAnnouncer
+	deviceRoutes    devicelink.Routes
+	announcer       devicescmd.Announcer
 	sshVersion      *runner.SSHVersion
 	health          *healthSource
-	usage           *usageSource
+	usage           *usage.Reporter
+	ledger          usage.Ledger
 	workspaces      agent.Workspaces
-	pluginWrites    pluginWrites
+	gatewayKinds    []string
+	pluginWrites    config.PluginWrites
 	Models          *modelcatalog.Discovery
 	Prices          *usage.PriceSource
 	DefaultCmd      string
@@ -96,16 +69,12 @@ type Options struct {
 	CompactStack   []string
 	ContextLimits  map[string]int
 
-	Instance IDSetting
-
-	InstanceFlag bool
+	Instance instance.Request
 
 	OwnsState bool
 
-	// Declarative config.json defaults. Owner is the per-daemon instance-id
-	// Home, Workspace and Source seed state in-memory only if unset, so a live
+	// Declarative config.json defaults: Home, Workspace and Source seed state in-memory only if unset, so a live
 	// /set always wins (see state.ApplyDefaults).
-	Owner     IDSetting
 	Home      *HomeRef
 	Workspace string
 	Source    string
@@ -170,7 +139,7 @@ func (options Options) operatorLanguage() i18n.Language {
 }
 
 func claimInstance(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, instID string) (func(), error) {
-	release, err := lockInstance(messages, layout, instID)
+	release, err := daemonlock.Instance(layout, instID)
 	if err != nil {
 		return nil, err
 	}

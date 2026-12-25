@@ -6,7 +6,6 @@ import (
 	"io"
 	"log/slog"
 	"maps"
-	"path/filepath"
 	"slices"
 	"sync"
 	"time"
@@ -16,7 +15,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
-	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -221,121 +219,6 @@ func refusedConnectorKey(err error) clitext.Key {
 // ReservedFamilies names the words no connector can take: the native families, and the words the client reads outside the tree.
 func ReservedFamilies() []string {
 	return append(clitext.CommandFamilies(), "bridge", "help", "install", "plugin-host", "serve", "update", "version")
-}
-
-func (c *connectorHost) probes() []health.Probe {
-	if c == nil {
-		return nil
-	}
-	probes := make([]health.Probe, 0, len(c.families))
-	for _, family := range slices.Sorted(maps.Keys(c.families)) {
-		probes = append(probes, connectorProbe(c.families[family].service))
-	}
-	return probes
-}
-
-func connectorProbe(service connectors.Service) health.Probe {
-	name := service.Catalog().Family() + health.ConnectorSuffix
-	return health.Probe{
-		Check: health.Check{Group: health.GroupCore, Name: name, Facts: health.Facts{Connector: &health.Connector{Name: name}}},
-		Run: func(ctx context.Context, _ bool) (contracts.ProbeReport, health.Facts) {
-			connected, err := service.Catalog().Load()
-			if err != nil {
-				detail := contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text("Detail", err.Error())}}
-				return contracts.ProbeReport{State: contracts.HealthDegraded, Detail: detail}, health.Facts{Connector: &health.Connector{Name: name}}
-			}
-			facts := &health.Connector{Name: name, Count: len(connected)}
-			tool, drives, err := service.Tool(ctx)
-			if !drives {
-				return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{Connector: facts}
-			}
-			facts.Command = tool.Command
-			if err != nil || tool.Version == "" {
-				facts.Remedy = tool.Remedy
-				level := contracts.HealthOK
-				if len(connected) > 0 {
-					level = contracts.HealthDegraded
-				}
-				return contracts.ProbeReport{State: level}, health.Facts{Connector: facts}
-			}
-			facts.Version = tool.Version
-			return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{Connector: facts}
-		},
-	}
-}
-
-// TerminalConnectors returns the connectors the operator's terminal reaches:
-// those of the plugins compiled in whose family names no verb of the client.
-func TerminalConnectors() []*contracts.Connector {
-	return Connectors(DefaultStatePath(), ReservedFamilies(), func(string, error) {})
-}
-
-// ConnectorTerminalService is the service of connector on the catalogue
-// beside the state at statePath, as the operator's terminal reaches it.
-func ConnectorTerminalService(statePath string, connector *contracts.Connector) connectors.Service {
-	return connectorService(filepath.Dir(statePath), nil, connector)
-}
-
-// ConnectorTerminalWrite runs write under the connection identifier lock, after the identifier is rechecked.
-type ConnectorTerminalWrite func(write func() error) error
-
-// ConnectorTerminalAdd refuses name when a catalogue instance or a declared connection holds it, then runs add, which records through its commit argument.
-func ConnectorTerminalAdd(ctx context.Context, messages *clitext.Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, add func(commit ConnectorTerminalWrite) error) error {
-	if err := checkTerminalAdd(ctx, messages, statePath, connector, name); err != nil {
-		return err
-	}
-	return add(func(write func() error) error {
-		return commitTerminalAdd(ctx, messages, statePath, connector, name, write)
-	})
-}
-
-// ConnectorTerminalSignIn runs the interactive sign in of instance and records what it yields through commit, and when commit refuses, forgets the files the sign in left.
-func ConnectorTerminalSignIn(ctx context.Context, service connectors.Service, instance connectors.Instance, run contracts.SignInRun, commit ConnectorTerminalWrite) error {
-	return service.SignInRecorded(ctx, instance, run, commit)
-}
-
-// ConnectorTerminalOAuth runs the browser sign in of instance and records its tokens and instance through commit, under the connection identifier lock.
-func ConnectorTerminalOAuth(ctx context.Context, service connectors.Service, instance connectors.Instance, link func(string), pages connectors.OAuthPages, commit ConnectorTerminalWrite) error {
-	return service.ConnectOAuth(ctx, instance, link, pages, commit)
-}
-
-func commitTerminalAdd(ctx context.Context, messages *clitext.Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName, write func() error) error {
-	unlock, lockErr := lockConnectionIDs(ctx, statePath)
-	if lockErr != nil {
-		return lockErr
-	}
-	defer unlock()
-	if err := recheckTerminalAdd(messages, statePath, connector, name); err != nil {
-		return err
-	}
-	return write()
-}
-
-func recheckTerminalAdd(messages *clitext.Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
-	_, findErr := ConnectorTerminalService(statePath, connector).Catalog().Find(name.String())
-	if findErr == nil {
-		return &connectors.ExistsError{Family: connector.Family()}
-	}
-	if _, missing := errors.AsType[*connectors.NotFoundError](findErr); !missing {
-		return findErr
-	}
-	return checkDeclaredConnection(messages, statePath, connector, name)
-}
-
-func checkTerminalAdd(ctx context.Context, messages *clitext.Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
-	if err := ConnectorTerminalService(statePath, connector).Free(ctx, name); err != nil {
-		return err
-	}
-	return checkDeclaredConnection(messages, statePath, connector, name)
-}
-
-func checkDeclaredConnection(messages *clitext.Messages, statePath string, connector *contracts.Connector, name contracts.ConnectorName) error {
-	store, err := state.ReadState(statePath)
-	if err != nil {
-		return err
-	}
-	connID := connectorConnectionID(connector.Family(), name.String())
-	return connectionStoreError(messages, store.CheckNewConnection(connID, state.LocalPersonID), connID)
 }
 
 func (c *connectorHost) familyNames() []string {

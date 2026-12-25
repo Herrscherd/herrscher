@@ -11,27 +11,34 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-const departureOrgName = "vsk"
+const (
+	departureOrgName = "vsk"
+	choiceOrgConn    = "testbackend:max-1"
+	choiceAlice      = "alice"
+	choiceSession    = "revue"
+)
 
 func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t *testing.T) {
 	st := connectionTestState(t)
-	if err := st.AddPerson(state.Person{ID: choiceAlice, Name: choiceAlice, Identities: []string{choiceAlice}}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: choiceAlice, Name: choiceAlice, Identities: []string{choiceAlice}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.CreateOrg(departureOrgName, choiceAlice); err != nil {
 		t.Fatal(err)
 	}
 	const successorDigest = "successor-admin"
-	if err := st.IssueInvite(departureOrgName, state.OrgRoleAdmin, choiceAlice, state.InviteDigest(successorDigest), time.Now().Add(time.Hour), time.Now()); err != nil {
+	if err := st.IssueInvite(departureOrgName, organisation.RoleAdmin, choiceAlice, organisation.InviteDigest(successorDigest), time.Now().Add(time.Hour), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.AcceptInvite(state.InviteDigest(successorDigest), "bob", time.Now()); err != nil {
+	if _, _, err := st.AcceptInvite(organisation.InviteDigest(successorDigest), "bob", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AttachConnection(choiceOrgConn, backendfixture.Kind, state.LocalPersonID, false); err != nil {
+	if err := st.AttachConnection(choiceOrgConn, backendfixture.Kind, authz.LocalPersonID, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.MoveConnectionToOrg(choiceOrgConn, departureOrgName); err != nil {
@@ -52,7 +59,7 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "premier", TurnID: newTurnID()}}); !started {
 		t.Fatal("the first turn was refused while the person was still a member")
 	}
-	if err := st.LeaveOrg(departureOrgName, choiceAlice); err != nil {
+	if err := st.LeaveOrg(departureOrgName, choiceAlice, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "second", TurnID: newTurnID()}}); started {

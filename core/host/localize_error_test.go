@@ -61,7 +61,6 @@ func typedNilLocalizables() []error {
 		(*RemoteResolveError)(nil),
 		(*gatewayEnvUnsupportedError)(nil),
 		(*unsafeTarMemberError)(nil),
-		(*instanceIDMismatchError)(nil),
 		(*remoteAccountError)(nil),
 		(*orphanedSessionError)(nil),
 		(*seedTimedOutError)(nil),

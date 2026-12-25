@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
@@ -29,7 +28,7 @@ func resolveSessionGit(ctx context.Context, messages *clitext.Messages, lang lan
 		return sessionGitTarget{}, &NotFoundError{Kind: kindSession, Name: name}
 	}
 	language := clitext.CallerLanguage(ctx, lang)
-	params := clitext.Params{clitext.ParamName: escapeLine(name)}
+	params := clitext.Printable(clitext.Params{clitext.ParamName: name})
 	if sess.Host != "" {
 		return sessionGitTarget{}, messages.Failure(language, errSessionGitRemote, clitext.SessionGitRemote, params)
 	}
@@ -56,12 +55,4 @@ func currentBranch(ctx context.Context, dir string) (string, error) {
 
 func gitFailure(sentinel, err error) error {
 	return fmt.Errorf("%w: %w", sentinel, err)
-}
-
-func gitExitCode(err error) (int, bool) {
-	var exited *exec.ExitError
-	if errors.As(err, &exited) {
-		return exited.ExitCode(), true
-	}
-	return 0, false
 }

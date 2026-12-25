@@ -2,17 +2,21 @@ package host
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
-	"io"
+	"errors"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -28,31 +32,50 @@ func listControlState(t *testing.T) *state.State {
 	return st
 }
 
+type deskAt string
+
+func (d deskAt) SessionOf([]string) string { return string(d) }
+
+func (deskAt) Show(context.Context, *connection.Question) {}
+
+func (deskAt) Close(*connection.Question, connection.Answer) {}
+
 type listControlFixture struct {
 	store     *state.State
-	approvals *approvalTable
+	approvals *approvaldesk.Desk
 	sessions  *sessionTable
-	tree      approval.Tree
-	list      func(context.Context, contracts.Input) (contracts.Result, error)
+	list      *cli.Registry
 }
 
 func newListControlFixture(t *testing.T, toolPerson string) listControlFixture {
 	t.Helper()
+	return newListControlFixtureFor(t, approval.Request{Tool: "shell", Person: toolPerson})
+}
+
+func newListControlFixtureFor(t *testing.T, waiting approval.Request) listControlFixture {
+	t.Helper()
 	store := listControlState(t)
-	now := time.Now()
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.m["beta"] = &pendingApproval{id: "beta", session: "beta", req: approval.Request{Tool: "shell", Person: toolPerson}, asked: now, deadline: now.Add(time.Hour)}
-	sessions := accessTestSessions(&now)
-	if !sessions.access.open(&accessQuestion{id: "q-beta", connection: listControlConnection, person: "bob", level: contracts.LevelRead, session: "beta", asked: now, expires: now.Add(time.Hour)}) {
-		t.Fatal("access question not opened")
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvals := testApprovals(t, servedTo(sessions), named("beta"))
+	askAndWait(t, approvals, "beta", waiting)
+	access := connection.NewAccess(connection.AccessNeeds{
+		Messages:  clitext.NewMessages(),
+		Directory: connectionTestCatalog(t).over(store),
+		Rights:    connectionRights(store),
+		Ledger:    store,
+		Leases:    &relayHub{},
+		Desk:      deskAt("beta"),
+		Clock:     time.Now,
+		NewID:     rand.Text,
+	})
+	if _, err := access.Hold(t.Context(), listControlConnection, "bob", contracts.LevelRead); !errors.Is(err, connection.ErrAsked) {
+		t.Fatalf("hold err = %v, want connection.ErrAsked", err)
 	}
-	tree := cli.NewRegistry(clitext.NewMessages()).Index()
 	return listControlFixture{
 		store:     store,
 		approvals: approvals,
 		sessions:  sessions,
-		tree:      tree,
-		list:      approveListRun(store, approvals, sessions, tree),
+		list:      approveOver(t, store, approvals, sessions, access),
 	}
 }
 
@@ -68,18 +91,7 @@ func (f listControlFixture) seenBy(ctx context.Context, t *testing.T) []string {
 
 func (f listControlFixture) sessionsWhere(ctx context.Context, t *testing.T, tool string) []string {
 	t.Helper()
-	res, err := f.list(ctx, contracts.Input{JSON: true})
-	if err != nil {
-		t.Fatalf("approve list: %v", err)
-	}
-	raw, err := renderResult(res, true)
-	if err != nil {
-		t.Fatalf("approve list render: %v", err)
-	}
-	var rows []PendingApproval
-	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
-		t.Fatalf("approve list %q does not decode: %v", raw, err)
-	}
+	rows := listedApprovals(ctx, t, f.list)
 	var sessions []string
 	for _, row := range rows {
 		if tool == "" || row.Tool == tool {
@@ -117,7 +129,7 @@ func TestApproveListShowsAConnectionManagerTheAccessQuestionOfAnotherSession(t *
 func newOutsiderFixture(t *testing.T) listControlFixture {
 	t.Helper()
 	f := newListControlFixture(t, "")
-	if err := f.store.AddPerson(state.Person{ID: "cara", Name: "cara", Identities: []string{"cara"}}); err != nil {
+	if err := f.store.AddPerson(organisation.Person{ID: "cara", Name: "cara", Identities: []string{"cara"}}); err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -176,10 +188,7 @@ const requiresHumanTool = "Bash"
 
 func newRequiresHumanFixture(t *testing.T) listControlFixture {
 	t.Helper()
-	f := newListControlFixture(t, "")
-	now := time.Now()
-	f.approvals.m["beta"] = &pendingApproval{id: "beta", session: "beta", req: approval.Request{Tool: requiresHumanTool, Subject: "xargs herrscher approve allow"}, asked: now, deadline: now.Add(time.Hour)}
-	return f
+	return newListControlFixtureFor(t, approval.Request{Tool: requiresHumanTool, Subject: "xargs herrscher approve allow"})
 }
 
 func TestApproveListHidesAnotherSessionsEntriesFromAnAgentOutsideItsSubtree(t *testing.T) {
@@ -204,10 +213,9 @@ func TestApproveListThroughTheHubShowsAnOwnerEveryPersonsApproval(t *testing.T) 
 	if _, err := st.SetRole("ana", "owner", ""); err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now()
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
+	approvals := testApprovals(t, named("alpha", "beta"))
 	for _, session := range []string{"alpha", "beta"} {
-		approvals.m[session] = &pendingApproval{id: session, session: session, req: approval.Request{Tool: "shell"}, asked: now, deadline: now.Add(time.Hour)}
+		askAndWait(t, approvals, session, approval.Request{Tool: "shell"})
 	}
 	h := authzHubWithApprovals(t, st, approvals)
 	res, err := h.Dispatch(withPrincipal(authz.Principal{ID: "ana"}), []string{"approve", "list", "--json"})
@@ -218,7 +226,7 @@ func TestApproveListThroughTheHubShowsAnOwnerEveryPersonsApproval(t *testing.T) 
 	if err != nil {
 		t.Fatalf("approve list render: %v", err)
 	}
-	var rows []PendingApproval
+	var rows []listedApprovalRow
 	if err := json.Unmarshal([]byte(raw), &rows); err != nil {
 		t.Fatalf("approve list %q does not decode: %v", raw, err)
 	}
@@ -236,12 +244,30 @@ func TestApproveListHidesASameOwnerSessionOutsideTheAgentsSubtree(t *testing.T) 
 	if err := st.AddSessionInSlot(state.Session{Person: "ana", Name: "gamma", ChannelID: "chan-gamma", Dir: t.TempDir()}, nil); err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now()
-	approvals := newApprovalTableWithNoMountedLeaf(io.Discard)
-	approvals.m["alpha"] = &pendingApproval{id: "alpha", session: "alpha", req: approval.Request{Tool: "shell"}, asked: now, deadline: now.Add(time.Hour)}
-	list := approveListRun(st, approvals, &sessionTable{}, cli.NewRegistry(clitext.NewMessages()).Index())
+	approvals := testApprovals(t, named("alpha"))
+	askAndWait(t, approvals, "alpha", approval.Request{Tool: "shell"})
+	list := approveOver(t, st, approvals, &sessionTable{}, newAccessRig(t, st).access)
 
-	if seen := listedApprovalSessions(holderCtx(authz.SessionPrincipal("gamma"), authz.Agent()), t, list); containsSession(seen, "alpha") {
+	if seen := listedSessions(holderCtx(authz.SessionPrincipal("gamma"), authz.Agent()), t, list); containsSession(seen, "alpha") {
 		t.Fatalf("agent of gamma sees %v, want no entry of alpha, a session of the same person outside its subtree", seen)
+	}
+}
+
+func TestApproveListHidesAnotherPersonsApprovalsFromAMember(t *testing.T) {
+	st := twoPersonState(t)
+	approvals := testApprovals(t, named("alpha", "beta"))
+	for _, session := range []string{"alpha", "beta"} {
+		askAndWait(t, approvals, session, approval.Request{Tool: "shell"})
+	}
+	list := approveOver(t, st, approvals, &sessionTable{}, newAccessRig(t, st).access)
+
+	if seen := listedSessions(anaAs(authz.Human(authz.RoleMember)), t, list); len(seen) != 1 || seen[0] != "alpha" {
+		t.Fatalf("approve list seen by a member of ana = %v, want only alpha, the approval of his own session", seen)
+	}
+	if seen := listedSessions(anaAs(authz.Human(authz.RoleOperator)), t, list); len(seen) != 2 {
+		t.Fatalf("approve list seen by an operator of ana = %v, want alpha and beta, both unbound to a person", seen)
+	}
+	if owner := listedSessions(anaAs(authz.Human(authz.RoleOwner)), t, list); len(owner) != 2 {
+		t.Fatalf("approve list seen by the owner = %v, want alpha and beta", owner)
 	}
 }

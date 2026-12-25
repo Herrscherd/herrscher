@@ -1,7 +1,6 @@
 package host
 
 import (
-	"io"
 	"path/filepath"
 	"testing"
 	"time"
@@ -53,7 +52,7 @@ func TestSessionOverviewCarriesTheHostBranchAndAccountOfEachSession(t *testing.T
 		branches:  &fakeWTC{},
 		partDir:   t.TempDir(),
 		sessions:  newSessionTable(clitext.NewMessages(), nil, nil),
-		approvals: newApprovalTableWithNoMountedLeaf(io.Discard),
+		approvals: testApprovals(t),
 		folds:     transcripts.NewCache(discardLogger()),
 		seen:      newSeenTable(time.Now()),
 	}

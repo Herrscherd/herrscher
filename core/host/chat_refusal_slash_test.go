@@ -11,13 +11,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func managerChatHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
-	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil, nil)
+	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil, nil)
 	reg := handlerSessionRegistry(t, handler)
 	mountSessionSettingsForTest(t, reg, st, handler)
 	return testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, live: make(map[string]liveSession)})
@@ -25,7 +27,7 @@ func managerChatHub(t *testing.T, st *state.State) *hub {
 
 func unroledGateway(t *testing.T, st *state.State) {
 	t.Helper()
-	if err := st.AddPerson(state.Person{ID: "alex"}); err != nil {
+	if err := st.AddPerson(organisation.Person{ID: "alex"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.LinkIdentities("alex", []string{linkedChatIdentity}); err != nil {
@@ -140,7 +142,7 @@ func TestRoleRefusalsOfAChatIdentityWithoutRoleNameNoRole(t *testing.T) {
 func TestDeviceRefusalKeepsTheFullTextOutsideChats(t *testing.T) {
 	st := authzState(t, nil, nil)
 	h := withDeviceFamily(t, chatHub(t, st))
-	args := []string{nsDevice, "list"}
+	args := []string{devicescmd.FamilyName, "list"}
 	ctx := authz.WithPrincipal(contracts.WithPrincipal(context.Background(), linkedChatIdentity), authz.DevicePrincipal("laptop"))
 	_, full := h.authorize(ctx, args)
 	if full == nil {

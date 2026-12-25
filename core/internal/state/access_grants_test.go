@@ -6,6 +6,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
 )
 
 func accessGrantsNow() time.Time { return time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC) }
@@ -13,7 +14,7 @@ func accessGrantsNow() time.Time { return time.Date(2026, 12, 13, 9, 0, 0, 0, ti
 func TestAOnceGrantOfAnotherLevelDoesNotReplaceIt(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, level := range []contracts.Level{contracts.LevelRead, contracts.LevelWrite} {
-		if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "ana", Kind: AccessGrantOnce, Level: level, Expires: accessGrantsNow().Add(time.Hour)}, accessGrantsNow()); err != nil {
+		if err := s.PutAccessGrant(connection.Grant{Connection: "banyan:max-1", Person: "ana", Kind: connection.GrantOnce, Level: level, Expires: accessGrantsNow().Add(time.Hour)}, accessGrantsNow()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -31,7 +32,7 @@ func TestAOnceGrantOfAnotherLevelDoesNotReplaceIt(t *testing.T) {
 func TestAOnceGrantOfTheSameLevelReplacesTheEarlierOne(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	for _, expires := range []time.Duration{time.Hour, 2 * time.Hour} {
-		if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "ana", Kind: AccessGrantOnce, Level: contracts.LevelRead, Expires: accessGrantsNow().Add(expires)}, accessGrantsNow()); err != nil {
+		if err := s.PutAccessGrant(connection.Grant{Connection: "banyan:max-1", Person: "ana", Kind: connection.GrantOnce, Level: contracts.LevelRead, Expires: accessGrantsNow().Add(expires)}, accessGrantsNow()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -43,19 +44,19 @@ func TestAOnceGrantOfTheSameLevelReplacesTheEarlierOne(t *testing.T) {
 func TestExpiredGrantsAreDroppedWhenGrantsAreWrittenAndWhenLoaded(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := NewState(path)
-	if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "ana", Kind: AccessGrantOnce, Level: contracts.LevelRead, Expires: accessGrantsNow().Add(time.Hour)}, accessGrantsNow()); err != nil {
+	if err := s.PutAccessGrant(connection.Grant{Connection: "banyan:max-1", Person: "ana", Kind: connection.GrantOnce, Level: contracts.LevelRead, Expires: accessGrantsNow().Add(time.Hour)}, accessGrantsNow()); err != nil {
 		t.Fatal(err)
 	}
 	later := accessGrantsNow().Add(2 * time.Hour)
 	farFuture := time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
-	if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "bob", Kind: AccessGrantDenied, Expires: farFuture}, later); err != nil {
+	if err := s.PutAccessGrant(connection.Grant{Connection: "banyan:max-1", Person: "bob", Kind: connection.GrantDenied, Expires: farFuture}, later); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.AccessGrants) != 1 || s.AccessGrants[0].Person != "bob" {
 		t.Fatalf("grants after a write = %+v, want only bob's denial", s.AccessGrants)
 	}
 
-	s.AccessGrants = append(s.AccessGrants, AccessGrant{Connection: "banyan:max-1", Person: "old", Kind: AccessGrantDenied, Expires: time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)})
+	s.AccessGrants = append(s.AccessGrants, connection.Grant{Connection: "banyan:max-1", Person: "old", Kind: connection.GrantDenied, Expires: time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)})
 	if err := s.saveLocked(); err != nil {
 		t.Fatal(err)
 	}
@@ -72,11 +73,11 @@ func TestADenialDropsThePersonsPendingOnceGrantOnly(t *testing.T) {
 	s := NewState(filepath.Join(t.TempDir(), "state.json"))
 	expires := accessGrantsNow().Add(time.Hour)
 	for _, person := range []string{"ana", "bob"} {
-		if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: person, Kind: AccessGrantOnce, Level: contracts.LevelRead, Expires: expires}, accessGrantsNow()); err != nil {
+		if err := s.PutAccessGrant(connection.Grant{Connection: "banyan:max-1", Person: person, Kind: connection.GrantOnce, Level: contracts.LevelRead, Expires: expires}, accessGrantsNow()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := s.PutAccessGrant(AccessGrant{Connection: "banyan:max-1", Person: "ana", Kind: AccessGrantDenied, Expires: expires}, accessGrantsNow()); err != nil {
+	if err := s.PutAccessGrant(connection.Grant{Connection: "banyan:max-1", Person: "ana", Kind: connection.GrantDenied, Expires: expires}, accessGrantsNow()); err != nil {
 		t.Fatal(err)
 	}
 	if _, spent, err := s.TakeOnceGrant("banyan:max-1", "ana", contracts.LevelRead, accessGrantsNow()); err != nil || spent {

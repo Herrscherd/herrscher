@@ -7,9 +7,12 @@ import (
 	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -43,7 +46,7 @@ func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (cont
 	if err := h.sup.StopWithin(name, supervisorGrace); err != nil {
 		return contracts.Result{}, err
 	}
-	repo := RepoFor(repoRoot, sess.RepoName())
+	repo := projects.RepoDirectory(repoRoot, sess.RepoName())
 	if err := h.removeWorkspace(ctx, wtRoot, repo, sess, force); err != nil {
 		if !closeRecordedUnsaved(ctx, name) {
 			h.warnIfFailed(h.sup.StartWithin(sess, supervisorGrace), "start "+name)
@@ -126,9 +129,9 @@ func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (
 	if !ok {
 		return contracts.Result{}, h.failure(clitext.HostErrMissingTo, nil, ErrMissingTo)
 	}
-	target := slugify(raw)
+	target := slug.Of(raw)
 	if target == "" || !sessionNameRe.MatchString(target) {
-		return contracts.Result{}, &InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
+		return contracts.Result{}, &cli.InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
 	}
 	sess, exists := h.st.FindSession(name)
 	if !exists {
@@ -180,7 +183,7 @@ func (h *Handler) resumeSlot(ctx context.Context, sess state.Session) (*state.Ho
 	if err != nil {
 		return nil, h.projectFault(sess.Project, err)
 	}
-	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(sess.Name, actor, state.ProjectRoleWrite)); err != nil {
+	if err := h.projectFault(sess.Project, h.st.RequireSessionProjectRole(sess.Name, actor, projects.RoleWrite)); err != nil {
 		return nil, err
 	}
 	if err := h.checkProjectOn(sess.Host, sess.Project); err != nil {

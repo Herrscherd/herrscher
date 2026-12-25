@@ -4,9 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
-
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -23,7 +22,7 @@ func (h *hub) linkDeclaredOwner(principal authz.Principal) {
 	if _, linked := h.st.PersonOf(principal.ID); linked || !h.declaresOwner(principal.ID) {
 		return
 	}
-	if _, err := h.st.LinkIdentities(state.LocalPersonID, []string{principal.ID}); err != nil {
+	if _, err := h.st.LinkIdentities(authz.LocalPersonID, []string{principal.ID}); err != nil {
 		warnLiveCaused(h.messages, h.warnings, h.textLanguage(), err, clitext.WarnOwnerLinkFailed, map[string]any{clitext.ParamName: principal.ID})
 	}
 }
@@ -103,7 +102,7 @@ func (h *hub) actsAsDeclaredOwner(principal authz.Principal) bool {
 		return false
 	}
 	person, linked := h.st.PersonOf(principal.ID)
-	return linked && person == state.LocalPersonID
+	return linked && person == authz.LocalPersonID
 }
 
 func (h *hub) answersPlainChoice(principal authz.Principal, args []string) bool {

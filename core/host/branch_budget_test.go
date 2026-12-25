@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
@@ -34,7 +35,7 @@ func hangingWorktreeSessions(t *testing.T, count int) *state.State {
 	st := state.NewState(filepath.Join(t.TempDir(), "s.json"))
 	for i := range count {
 		name := fmt.Sprintf("s%d", i)
-		if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: name, Worktree: filepath.Join(t.TempDir(), name)}, nil); err != nil {
+		if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: name, Worktree: filepath.Join(t.TempDir(), name)}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -70,7 +71,7 @@ func TestSessionOverviewGivesUpBranchReadsWithinItsBudget(t *testing.T) {
 			branches:  hangingBranches{},
 			partDir:   t.TempDir(),
 			sessions:  newSessionTable(clitext.NewMessages(), nil, nil),
-			approvals: newApprovalTableWithNoMountedLeaf(io.Discard),
+			approvals: testApprovals(t),
 			folds:     transcripts.NewCache(discardLogger()),
 			seen:      newSeenTable(time.Now()),
 		}})

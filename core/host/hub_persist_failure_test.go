@@ -5,14 +5,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestFailedPersistOfALiveSessionJoinsItsGoroutine(t *testing.T) {
 	h := newTestHub(t)
 	name := "failed-persist-" + newTurnID()
-	sess := state.Session{Person: state.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
+	sess := state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1", Incarnation: name}
 	errPersist := errors.New("persist failed")
 	var done <-chan struct{}
 	h.startBridge = func(state.Session, time.Duration) error {
@@ -42,7 +42,7 @@ func TestFailedPersistOfALiveSessionJoinsItsGoroutine(t *testing.T) {
 	if h.isLive(name) {
 		t.Fatal("a session whose persist failed stayed live")
 	}
-	if socketAnswers(t.Context(), clitext.NewMessages(), h.runtime, SessionCommandSocketPathIn(h.runtime, h.instanceID, name)) {
+	if socketAnswers(t.Context(), h.runtime, SessionCommandSocketPathIn(h.runtime, h.instanceID, name)) {
 		t.Fatal("the command socket of a session whose persist failed still answers once goLiveAndPersist has returned")
 	}
 }

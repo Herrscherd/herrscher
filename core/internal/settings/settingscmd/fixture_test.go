@@ -1,0 +1,107 @@
+package settingscmd
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/settings"
+	"github.com/Herrscherd/herrscher/core/vault"
+)
+
+const (
+	envSecretValue      = "sk-env-secret-sentinel-5e1d"
+	settingsSecretValue = "s3cret-settings-value"
+)
+
+var errUnheard = errors.New("nobody reads the request")
+
+type plainVoice struct{}
+
+func (plainVoice) Reply(key clitext.Key, _ clitext.Params, _ vault.KeyHome) (string, error) {
+	return string(key), nil
+}
+
+func (plainVoice) Failure(err error) error { return err }
+
+type rig struct {
+	registry *cli.Registry
+	asked    []string
+	unheard  error
+}
+
+func newRig(t *testing.T, path string, plugins []contracts.Plugin) *rig {
+	t.Helper()
+	built := &rig{registry: cli.NewRegistry(clitext.NewMessages())}
+	file := func() string { return path }
+	variables := settings.NewVariables(settings.Places{File: file, Vault: vault.DefaultDir})
+	needs := Needs{
+		Messages:  clitext.NewMessages(),
+		Language:  func() i18n.Language { return i18n.English },
+		Variables: variables,
+		Plugins:   settings.NewPlugins(func() []contracts.Plugin { return plugins }, variables),
+		Config:    settings.NewConfig(file),
+		Vault:     func(i18n.Language) VaultVoice { return plainVoice{} },
+		AskOperator: func(session, key, reason string) error {
+			built.asked = []string{session, key, reason}
+			return built.unheard
+		},
+	}
+	if err := Mount(built.registry, needs); err != nil {
+		t.Fatalf("Mount: %v", err)
+	}
+	return built
+}
+
+func (r *rig) run(ctx context.Context, argv ...string) (string, error) {
+	result, err := r.registry.Dispatch(ctx, argv)
+	if err != nil {
+		return "", err
+	}
+	return cli.Render(clitext.NewMessages(), result, nil, false, i18n.English)
+}
+
+func runVerb(ctx context.Context, t *testing.T, built *rig, path []string, args map[string]string) (string, error) {
+	t.Helper()
+	result, err := built.registry.Run(ctx, path, contracts.Input{Args: args})
+	if err != nil {
+		return "", err
+	}
+	return cli.Render(clitext.NewMessages(), result, nil, false, i18n.English)
+}
+
+func runEnvVerb(t *testing.T, path, verb string, args map[string]string) (string, error) {
+	t.Helper()
+	return runVerb(t.Context(), t, newRig(t, path, nil), []string{familyEnv, verb}, args)
+}
+
+func runSettingsVerb(ctx context.Context, t *testing.T, path, verb string, plugins []contracts.Plugin, args map[string]string) (string, error) {
+	t.Helper()
+	return runVerb(ctx, t, newRig(t, path, plugins), []string{familySettings, verb}, args)
+}
+
+func useEnvState(t *testing.T) (string, string) {
+	t.Helper()
+	stateDir := t.TempDir()
+	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
+	return stateDir, filepath.Join(stateDir, "herrscher.env")
+}
+
+func settingsFixture() []contracts.Plugin {
+	return []contracts.Plugin{{Manifest: contracts.Manifest{
+		Kind: "fixture",
+		Config: []contracts.Setting{
+			{Key: "port", Env: "HERRSCHER_FIXTURE_PORT", Kind: contracts.SettingNumber, Default: "8080"},
+			{Key: "name", Env: "HERRSCHER_FIXTURE_NAME", Default: "herrscher"},
+			{Key: "token", Env: "FIXTURE_TOKEN", Kind: contracts.SettingSecret, Default: "not-shown"},
+			{Key: "orphan"},
+			{Key: "apitoken", Env: "FIXTURE_API_TOKEN"},
+		},
+	}}}
+}

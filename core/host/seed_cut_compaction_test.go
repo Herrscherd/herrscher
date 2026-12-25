@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -112,11 +113,13 @@ func (s *seedEmissions) kinds() []string {
 	return kinds
 }
 
-func seedWithHistoryStage(backend contracts.Backend, budget time.Duration, emissions *seedEmissions) (string, error) {
-	return seedWithStage(historyPruningStage{}, backend, budget, emissions)
+func seedWithHistoryStage(t *testing.T, backend contracts.Backend, budget time.Duration, emissions *seedEmissions) (string, error) {
+	t.Helper()
+	return seedWithStage(t, historyPruningStage{}, backend, budget, emissions)
 }
 
-func seedWithStage(stage contracts.Compactor, backend contracts.Backend, budget time.Duration, emissions *seedEmissions) (string, error) {
+func seedWithStage(t *testing.T, stage contracts.Compactor, backend contracts.Backend, budget time.Duration, emissions *seedEmissions) (string, error) {
+	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	policy := compactPolicy(50, "oak")
 	policy.plugins["oak"] = stage
@@ -124,7 +127,7 @@ func seedWithStage(stage contracts.Compactor, backend contracts.Backend, budget 
 	policy.limits = contextwindow.NewLimits("1000", nil)
 	table.compaction = policy
 	runtime := oneShotSeedRuntime{
-		desk:     stubSeedDesk(),
+		desk:     stubSeedDesk(t),
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
 		timeout:  budget,
@@ -134,14 +137,14 @@ func seedWithStage(stage contracts.Compactor, backend contracts.Backend, budget 
 			return backend, nil
 		},
 	}
-	sess := state.Session{Person: state.LocalPersonID, Name: "seed-cut", Vendor: backendfixture.Kind, ChannelID: "channel"}
+	sess := state.Session{Person: authz.LocalPersonID, Name: "seed-cut", Vendor: backendfixture.Kind, ChannelID: "channel"}
 	return runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", "turn-cut", nil, runtime)
 }
 
 func TestSeedCutDuringAHistoryEditLeavesTheSessionUsable(t *testing.T) {
 	backend := newHistoryEditingBackend()
 	var emissions seedEmissions
-	reply, err := seedWithHistoryStage(backend, cutSeedBudget, &emissions)
+	reply, err := seedWithHistoryStage(t, backend, cutSeedBudget, &emissions)
 	if err != nil || reply != "reply" {
 		t.Fatalf("seed = (%q, %v), want the reply the turn produced", reply, err)
 	}
@@ -158,7 +161,7 @@ func TestSeedCutDuringAHistoryEditLeavesTheSessionUsable(t *testing.T) {
 	if slices.Contains(kinds, eventwire.EventCompactionDone) {
 		t.Fatalf("events = %v, a cut compaction must not report itself done", kinds)
 	}
-	reply, err = seedWithHistoryStage(backend, time.Minute, &emissions)
+	reply, err = seedWithHistoryStage(t, backend, time.Minute, &emissions)
 	if err != nil || reply != "reply" {
 		t.Fatalf("next seed = (%q, %v), want the session to answer after the cut", reply, err)
 	}

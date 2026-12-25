@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -264,7 +265,7 @@ func TestExplicitSpentAccountIsNeverMovedNorAnnounced(t *testing.T) {
 
 func TestAgentAccountIsNeverMovedNorAnnounced(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
-	created, err := h.agents.Create(agent.CreateSpec{Name: "bob", Backend: "banyan"})
+	created, err := storeOf(t, h).Create(agent.CreateSpec{Name: "bob", Backend: "banyan"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +360,7 @@ func TestPreflightNeverBalancesAnAccount(t *testing.T) {
 
 func TestResumedThenSwitchedSessionKeepsItsAccount(t *testing.T) {
 	h, fallback, st := newFallbackHandler(t, spentDefaultWork(), readOf("perso", 10))
-	if err := st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "running", Account: "work", Archived: true, ResumeToken: "resume-me"}, nil); err != nil {
+	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "running", Account: "work", Archived: true, ResumeToken: "resume-me"}, nil); err != nil {
 		t.Fatal(err)
 	}
 

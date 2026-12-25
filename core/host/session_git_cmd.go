@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
 	"github.com/Herrscherd/herrscher/core/internal/sessiondiff"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -26,11 +27,11 @@ const (
 )
 
 var (
-	errSessionGitRemote   = sessionPRError{clitext.SessionGitRemote}
-	errSessionGitNoDir    = sessionPRError{clitext.SessionGitNoDir}
-	errSessionGitGone     = sessionPRError{clitext.SessionGitGone}
-	errSessionGitDetached = sessionPRError{clitext.SessionGitDetached}
-	errSessionGitRead     = sessionPRError{clitext.SessionGitRead}
+	errSessionGitRemote   = sessionRefusalError{clitext.SessionGitRemote}
+	errSessionGitNoDir    = sessionRefusalError{clitext.SessionGitNoDir}
+	errSessionGitGone     = sessionRefusalError{clitext.SessionGitGone}
+	errSessionGitDetached = sessionRefusalError{clitext.SessionGitDetached}
+	errSessionGitRead     = sessionRefusalError{clitext.SessionGitRead}
 )
 
 type sessionGitView struct {
@@ -139,19 +140,19 @@ func sessionBaseWith(sess state.Session, resolve func() (string, error)) (string
 }
 
 func upstreamOf(ctx context.Context, dir, branch string) (string, error) {
-	ref := "refs/remotes/" + originRemote + "/" + branch
-	out, err := prGit(ctx, dir, nil, "for-each-ref", "--format=%(refname)", ref)
+	ref := "refs/remotes/" + checkout.OriginRemote + "/" + branch
+	out, err := checkout.Git(ctx, dir, nil, "for-each-ref", "--format=%(refname)", ref)
 	if err != nil {
 		return "", gitReadError(err)
 	}
 	if !slices.Contains(strings.Split(out, "\n"), ref) {
 		return "", nil
 	}
-	return originRemote + "/" + branch, nil
+	return checkout.OriginRemote + "/" + branch, nil
 }
 
 func countCommits(ctx context.Context, dir, commitRange string) (int, error) {
-	out, err := prGit(ctx, dir, nil, "rev-list", "--count", gitenv.EndOfOptions, commitRange)
+	out, err := checkout.Git(ctx, dir, nil, "rev-list", "--count", gitenv.EndOfOptions, commitRange)
 	if err != nil {
 		return 0, gitReadError(err)
 	}
@@ -163,7 +164,7 @@ func countCommits(ctx context.Context, dir, commitRange string) (int, error) {
 }
 
 func unpushedCommits(ctx context.Context, dir, commitRange string) ([]gitCommitView, error) {
-	out, err := prGit(ctx, dir, nil, "log", "--max-count="+strconv.Itoa(gitLogLimit), gitLogFormat, gitenv.EndOfOptions, commitRange)
+	out, err := checkout.Git(ctx, dir, nil, "log", "--max-count="+strconv.Itoa(gitLogLimit), gitLogFormat, gitenv.EndOfOptions, commitRange)
 	if err != nil {
 		return nil, gitReadError(err)
 	}

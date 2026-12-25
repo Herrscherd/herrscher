@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -18,22 +19,18 @@ func asPrincipal(ctx context.Context, principal authz.Principal) context.Context
 }
 
 func TestAViewerGetsNoTokenForACoveredRepository(t *testing.T) {
-	for _, verb := range []string{verbPRStatus, verbPRChecks, verbPRComments} {
+	for _, verb := range []string{"status", "checks", "comments"} {
 		t.Run(verb, func(t *testing.T) {
-			dir := prFixtureRepo(t)
-			st := prState(t, dir, "")
-			if err := st.RecordPullRequest("alpha", state.PullRequestRecord{Number: 42, State: contracts.PullRequestOpen}); err != nil {
-				t.Fatal(err)
-			}
-			opened := 0
-			reg := newPRRegistryWithGate(t, st, coveringGate(t, prFixtureRepository), countingOpener(&fakePRForge{pullRequest: prNumbered(t)}, &opened))
+			st := openPullState(t, sessionforgetest.Clone(t))
+			client := openPullForge(t)
+			reg := gatedRegistry(t, st, coveringGate(t, prFixtureRepository), client)
 			ctx := asPrincipal(t.Context(), authz.DevicePrincipal("viewer"))
 
-			if _, err := reg.Dispatch(ctx, []string{nsSession, verbPR, verb, "--name", "alpha"}); err != nil {
+			if err := dispatchPR(ctx, t, reg, verb, "--name", "alpha"); err != nil {
 				t.Logf("%s for the viewer: %v", verb, err)
 			}
-			if opened != 0 {
-				t.Fatalf("%s opened the forge %d times for a viewer, want 0: a viewer got a token the operator bypass handed it", verb, opened)
+			if client.opened != 0 {
+				t.Fatalf("%s opened the forge %d times for a viewer, want 0: a viewer got a token the operator bypass handed it", verb, client.opened)
 			}
 		})
 	}

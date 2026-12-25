@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"path/filepath"
 	"strings"
@@ -13,9 +12,12 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 var errTerminalAccept = errors.New("accept: the listener failed for good")
@@ -38,7 +40,7 @@ func brokenFirstListen() func(context.Context, string) (net.Listener, error) {
 	}
 }
 
-func awaitWarning(t *testing.T, warnings *lockedBuffer, want string) {
+func awaitWarning(t *testing.T, warnings *warntest.Buffer, want string) {
 	t.Helper()
 	awaitSignal(t, pollEvery(t, time.Millisecond), fmt.Sprintf("a warning mentions %q", want), func() bool {
 		return strings.Contains(warnings.String(), want)
@@ -48,7 +50,7 @@ func awaitWarning(t *testing.T, warnings *lockedBuffer, want string) {
 func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "accept-failure-" + newTurnID()
-	warnings := &lockedBuffer{}
+	warnings := &warntest.Buffer{}
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
 		nil,
@@ -56,9 +58,9 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 		t.TempDir(),
 		nil,
 		nil,
-		newApprovalTableWithNoMountedLeaf(io.Discard),
+		testApprovals(t),
 		newSessionTable(clitext.NewMessages(), nil, nil),
-		pluginWritesAllow,
+		config.PluginWritesAllow,
 		withWarnings(warnings),
 	)
 	h.runtime = layout
@@ -66,7 +68,7 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 	h.listen = brokenFirstListen()
 	t.Cleanup(func() { h.goDead(name) })
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "first"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "first"}); err != nil {
 		t.Fatal(err)
 	}
 	awaitWarning(t, warnings, errTerminalAccept.Error())
@@ -81,7 +83,7 @@ func TestTerminalAcceptErrorRetiresTheSessionAndRebinds(t *testing.T) {
 		t.Fatalf("the terminal accept error was not reported to the operator with its session: %q", out)
 	}
 
-	if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "second"}); err != nil {
+	if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "second"}); err != nil {
 		t.Fatalf("goLive after a terminal accept error: %v", err)
 	}
 	conn, err := control.Dial(control.SocketPath(layout, "", name))
@@ -100,7 +102,7 @@ func TestNormalStopReportsNothing(t *testing.T) {
 		t.Run(stop, func(t *testing.T) {
 			layout := isolatedRuntimeDir(t)
 			name := "normal-stop-" + newTurnID()
-			warnings := &lockedBuffer{}
+			warnings := &warntest.Buffer{}
 			h := newHub(
 				state.NewState(filepath.Join(t.TempDir(), "state.json")),
 				nil,
@@ -108,15 +110,15 @@ func TestNormalStopReportsNothing(t *testing.T) {
 				t.TempDir(),
 				nil,
 				nil,
-				newApprovalTableWithNoMountedLeaf(io.Discard),
+				testApprovals(t),
 				newSessionTable(clitext.NewMessages(), nil, nil),
-				pluginWritesAllow,
+				config.PluginWritesAllow,
 				withWarnings(warnings),
 			)
 			h.runtime = layout
 			t.Cleanup(func() { h.goDead(name) })
 
-			if err := h.goLive(t.Context(), state.Session{Person: state.LocalPersonID, Name: name, Incarnation: "only"}); err != nil {
+			if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "only"}); err != nil {
 				t.Fatal(err)
 			}
 			run(h, name)
@@ -131,7 +133,7 @@ func TestStaleAcceptFailureLeavesTheReplacementLive(t *testing.T) {
 	name := "stale-" + newTurnID()
 	current := make(chan struct{})
 	stale := make(chan struct{})
-	var warnings lockedBuffer
+	var warnings warntest.Buffer
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: &warnings, live: map[string]liveSession{name: {done: current, cancel: func() {}, release: func() {}}}})
 
 	h.acceptFailed(name, stale, errTerminalAccept)

@@ -7,8 +7,12 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/gitref"
+	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -133,16 +137,8 @@ func sessionCreateNotices(place placement, req createRequest) []contracts.Notice
 	return notices
 }
 
-func (h *Handler) actorOfCaller(ctx context.Context) (state.Actor, error) {
+func (h *Handler) actorOfCaller(ctx context.Context) (authz.Actor, error) {
 	return h.st.ActorOfPrincipal(contracts.PrincipalFrom(ctx))
-}
-
-func (h *Handler) viewerOf(ctx context.Context) string {
-	actor, err := h.actorOfCaller(ctx)
-	if err != nil {
-		return ""
-	}
-	return actor.Person
 }
 
 func (h *Handler) checkHostProject(hostName string, input contracts.Input) error {
@@ -152,7 +148,7 @@ func (h *Handler) checkHostProject(hostName string, input contracts.Input) error
 
 func (h *Handler) checkProjectOn(hostName, project string) error {
 	if hostName == "" {
-		_, err := h.st.ProjectHostFor(project, state.LocalHost)
+		_, err := h.st.ProjectHostFor(project, fleet.Local)
 		return h.projectFault(project, err)
 	}
 	if h.hs == nil {
@@ -170,9 +166,9 @@ func (h *Handler) parseCreateName(input contracts.Input) (string, error) {
 	if !ok {
 		return "", h.failure(clitext.HostErrMissingName, nil, ErrMissingName)
 	}
-	name := slugify(raw)
+	name := slug.Of(raw)
 	if name == "" || !sessionNameRe.MatchString(name) {
-		return "", &InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
+		return "", &cli.InvalidValueError{Field: nameParam, Value: raw, Hint: "use letters, digits, - or _ (max 64, no /, spaces or ..)"}
 	}
 	if _, exists := h.st.FindSession(name); exists {
 		return "", &SessionExistsError{Name: name}

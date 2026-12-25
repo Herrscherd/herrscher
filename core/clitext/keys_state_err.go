@@ -16,6 +16,7 @@ const (
 	StateFaultOrgLastAdmin           = "cli.state.err.org_last_admin"
 	StateFaultOrgNotMember           = "cli.state.err.org_not_member"
 	StateFaultOrgOwnsConnections     = "cli.state.err.org_owns_connections"
+	StateFaultOrgOwnsSkills          = "cli.state.err.org_owns_skills"
 	StateFaultOrgRole                = "cli.state.err.org_role"
 	StateFaultOrgUnknown             = "cli.state.err.org_unknown"
 	StateFaultSessionHasProject      = "cli.state.err.session_has_project"
@@ -29,6 +30,8 @@ const (
 	StateFaultProjectRole            = "cli.state.err.project_role"
 	StateFaultPullRequestMismatch    = "cli.state.err.pull_request_mismatch"
 	StateFaultSalonInUse             = "cli.state.err.salon_in_use"
+	StateFaultNoSkillName            = "cli.state.err.skill_name_missing"
+	StateFaultSkillCondition         = "cli.state.err.skill_condition_invalid"
 	StateFaultPullRequestOpening     = "cli.state.err.pull_request_opening"
 	StateFaultPullRequestRecorded    = "cli.state.err.pull_request_recorded"
 	StateFaultRepoNotListed          = "cli.state.err.repo_not_listed"
@@ -63,6 +66,7 @@ func stateErrKeys() map[Key][]string {
 		StateFaultOrgLastAdmin:           nil,
 		StateFaultOrgNotMember:           nil,
 		StateFaultOrgOwnsConnections:     nil,
+		StateFaultOrgOwnsSkills:          nil,
 		StateFaultOrgRole:                nil,
 		StateFaultOrgUnknown:             nil,
 		StateFaultSessionHasProject:      nil,
@@ -76,6 +80,8 @@ func stateErrKeys() map[Key][]string {
 		StateFaultProjectRole:            nil,
 		StateFaultPullRequestMismatch:    nil,
 		StateFaultSalonInUse:             nil,
+		StateFaultNoSkillName:            nil,
+		StateFaultSkillCondition:         nil,
 		StateFaultPullRequestOpening:     nil,
 		StateFaultPullRequestRecorded:    nil,
 		StateFaultRepoNotListed:          nil,

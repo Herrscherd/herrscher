@@ -15,26 +15,29 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func newTestDesk(t *testing.T) (*approvalDesk, *approvalTable, *cli.Registry) {
+func newTestDesk(t *testing.T, change ...func(*approvaldesk.Needs)) (*approvalDesk, *approvaldesk.Desk, *cli.Registry) {
 	t.Helper()
-	approvalTab := newApprovalTableWithNoMountedLeaf(io.Discard)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
+	approvalTab := testApprovals(t, append([]func(*approvaldesk.Needs){servedTo(sessionTab)}, change...)...)
 	reg, st := approveReg(t, approvalTab, sessionTab)
-	if err := st.AddApprovalRule("ask Bash(git push*)"); err != nil {
+	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	return desk, approvalTab, reg
 }
 
-func stubSeedDesk() *approvalDesk {
-	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, newApprovalTableWithNoMountedLeaf(io.Discard), newSessionTable(clitext.NewMessages(), nil, nil))
+func stubSeedDesk(t *testing.T) *approvalDesk {
+	t.Helper()
+	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
 }
 
-func hubDesk(st *state.State, approvals *approvalTable, sessions *sessionTable) *approvalDesk {
+func hubDesk(st *state.State, approvals *approvaldesk.Desk, sessions *sessionTable) *approvalDesk {
 	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, sessions)
 }
 
@@ -119,7 +122,7 @@ func TestSeedBridgeBuildsItsBackendWithTheSessionAsker(t *testing.T) {
 		},
 	}
 	bridgeErr := make(chan error, 1)
-	runOneShotBridge(context.Background(), func() {}, state.Session{Person: state.LocalPersonID, Name: "s1"}, nil, runtime, make(chan contracts.Event), make(chan contracts.Event, 1), bridgeErr)
+	runOneShotBridge(context.Background(), func() {}, state.Session{Person: authz.LocalPersonID, Name: "s1"}, nil, runtime, make(chan contracts.Event), make(chan contracts.Event, 1), bridgeErr)
 	if !<-seen {
 		t.Fatal("the backend was built without an approval asker in its context")
 	}
@@ -137,7 +140,7 @@ func TestSeedWithoutADeskFailsBeforeItsBackendIsBuilt(t *testing.T) {
 			return nil, errors.New("stop")
 		},
 	}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
 	if !errors.Is(err, errSeedWithoutApprovalDesk) {
 		t.Fatalf("error %v, want the seed without an approval desk", err)
 	}
@@ -161,7 +164,7 @@ func TestLocalSeedWithoutADeskStillRunsItsBackend(t *testing.T) {
 			return nil, failure
 		},
 	}
-	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: state.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+	_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
 	if !built {
 		t.Fatalf("the local seed never built its backend: %v", err)
 	}
@@ -221,7 +224,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: state.LocalPersonID, Name: "seed", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
+		_, err := runOneShotSeedWithIDRuntime(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "seed", ChannelID: "channel"}, "tâche", newTurnID(), nil, runtime)
 		done <- err
 	}()
 	pending := awaitPendingLive(t, approvalTab, 1)

@@ -707,6 +707,36 @@ func TestWriteSecretsTightensAnOpenFile(t *testing.T) {
 	}
 }
 
+func TestWriteSecretsQuotesAValueAndKeepsTheOtherLines(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "stack", ".env")
+	if err := writeSecretsTo(path, map[string]string{envHarborToken: "first"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("# mine\nexport "+envHarborToken+"=first\nA=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeSecretsTo(path, map[string]string{envHarborToken: "a $value # whole"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "# mine\n" + envHarborToken + "='a $value # whole'\nA=1\n"; string(raw) != want {
+		t.Fatalf("the file holds %q, want %q", raw, want)
+	}
+}
+
+func TestWriteSecretsLeavesAFileItCannotRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeSecretsTo(path, map[string]string{envHarborToken: "secret"}); err == nil {
+		t.Fatal("writeSecretsTo replaced what it could not read")
+	}
+}
+
 func TestExpandHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

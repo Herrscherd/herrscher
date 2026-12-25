@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 )
 
 func readOnlyStore(t *testing.T, seed func(*State) error) *State {
@@ -48,7 +50,7 @@ type rollbackCase struct {
 	mutate func(*State) error
 }
 
-func seedPeople(s *State) error { return s.AddPerson(Person{ID: "alice"}) }
+func seedPeople(s *State) error { return s.AddPerson(organisation.Person{ID: "alice"}) }
 
 func seedLead(s *State) error { return s.AddSessionInSlot(Session{Name: "lead", ChannelID: "1"}, nil) }
 

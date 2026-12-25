@@ -2,7 +2,6 @@ package host
 
 import (
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -72,7 +71,7 @@ func TestOverviewIsUnknownAndFlaggedWhenAReviewCannotBeReadWithinItsBudget(t *te
 			branches:  &fakeWTC{},
 			partDir:   partDir,
 			sessions:  newSessionTable(clitext.NewMessages(), nil, nil),
-			approvals: newApprovalTableWithNoMountedLeaf(io.Discard),
+			approvals: testApprovals(t),
 			folds:     transcripts.NewCache(discardLogger()),
 			seen:      newSeenTable(time.Date(2026, 12, 16, 8, 0, 0, 0, time.UTC)),
 		}

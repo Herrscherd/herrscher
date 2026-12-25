@@ -1,24 +1,12 @@
 package host
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
-
-func TestHealthKeepsTheServiceThatFollowsASwitch(t *testing.T) {
-	for _, name := range []string{HealthParamDeep, HealthParamWatch, HealthParamQuiet} {
-		input, err := ParseHealth(clitext.NewMessages(), []string{"--" + name, "web"})
-		if err != nil {
-			t.Fatalf("ParseHealth(--%s web): %v", name, err)
-		}
-		if !input.Bool(name) || !slices.Equal(input.Rest, []string{"web"}) {
-			t.Errorf("--%s web = %v, rest %q, want the switch on and the service web", name, input.Args, input.Rest)
-		}
-	}
-}
 
 func TestWorktreeRemoveKeepsForceBeforeAnotherArgument(t *testing.T) {
 	input, err := parseWorktree(clitext.NewMessages(), worktreeSubRemove, []string{"--force", "extra"})
@@ -32,7 +20,7 @@ func TestWorktreeRemoveKeepsForceBeforeAnotherArgument(t *testing.T) {
 
 func TestAParsedCommandNamesItsWholePathInItsErrors(t *testing.T) {
 	messages := clitext.NewMessages()
-	_, export := ParseVaultExport(messages, []string{"--to", "golden", "--bogus"})
+	_, export := vaultcmd.ParseExport(messages, []string{"--to", "golden", "--bogus"})
 	_, watch := ParseSessionFollow(messages, []string{"a", "--bogus"})
 	_, create := parseWorktree(messages, worktreeSubCreate, []string{"--force"})
 	for path, err := range map[string]error{"vault export": export, "session watch": watch, "worktree create": create} {

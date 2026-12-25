@@ -14,8 +14,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -45,9 +45,9 @@ func RunWorktree(ctx context.Context, messages *clitext.Messages, args []string)
 	if sub != worktreeSubMaterialize && (input.Get(worktreeParamRepo) == "" || input.Get(paramName) == "") {
 		return &worktreeFlagsError{Sub: sub}
 	}
-	instance := input.Get(worktreeParamInstance)
-	if namespacedWorktreeSub(sub) && !instanceid.Validate(instance) {
-		text := messages.Line(clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instance)})
+	instID := input.Get(worktreeParamInstance)
+	if namespacedWorktreeSub(sub) && !instance.ValidID(instID) {
+		text := messages.Line(clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instID)})
 		return &worktreeInstanceError{text: text}
 	}
 	return runWorktreeSub(ctx, messages, sub, input)
@@ -210,7 +210,7 @@ func provisionWorktreeMCP(ctx context.Context, messages *clitext.Messages, lang 
 	if err := json.NewDecoder(src).Decode(&payload); err != nil {
 		return localizedMCPProfileError(messages, lang, "", redact.JSONError(err))
 	}
-	if err := (agent.Workspaces{SelfToolsOff: payload.SelfToolsOff}).ProvisionMCP(ctx, agent.SessionWorkspace{Worktree: worktreePath, Kind: payload.Kind, Selection: agent.MCPSelection{Servers: payload.Servers}}); err != nil {
+	if err := sessionWorkspaces(payload.SelfToolsOff).ProvisionMCP(ctx, agent.SessionWorkspace{Worktree: worktreePath, Kind: payload.Kind, Selection: agent.MCPSelection{Servers: payload.Servers}}); err != nil {
 		return localizedMCPProfileError(messages, lang, "", err)
 	}
 	return emitJSON(map[string]bool{"provisioned": true})

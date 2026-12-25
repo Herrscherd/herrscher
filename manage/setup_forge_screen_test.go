@@ -8,23 +8,30 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-func forgeFixtureSignIn(t *testing.T) host.SignInConnections {
+func forgeFixture(t *testing.T) *contracts.Connector {
 	t.Helper()
 	fake := connectorstest.New(t, "forgefix")
 	fake.UseOAuth(contracts.OAuthEndpoint{AuthURL: "https://auth.example.test/authorize", TokenURL: "https://auth.example.test/token", ClientID: "client"})
 	fake.UseSignInPages(contracts.ConnectorPages{Install: "https://forge.example.test/install"}, "forge.example.test")
-	sign, err := host.NewSignInConnections(clitext.NewMessages(), t.TempDir()+"/state.json", fake.Connector())
+	return fake.Connector()
+}
+
+func forgeFixtureSignIn(t *testing.T) connectors.ForgeSignIn {
+	t.Helper()
+	sign, err := connectors.NewForgeSignIn(host.ConnectorTerminal(clitext.NewMessages(), t.TempDir()+"/state.json", forgeFixture(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return sign
 }
 
-func defaultForgeHost(t *testing.T, sign host.SignInConnections) contracts.ForgeHost {
+func defaultForgeHost(t *testing.T, sign connectors.ForgeSignIn) contracts.ForgeHost {
 	t.Helper()
 	forgeHost, err := sign.DefaultHost()
 	if err != nil {
@@ -42,6 +49,21 @@ func TestTheForgeScreenOffersTheDeviceModeWithItsLoginCommand(t *testing.T) {
 	mode := report.Modes[0]
 	if mode.Form != contracts.LoginDevice || !slices.Equal(mode.Login, []string{"forgefix", "add"}) {
 		t.Fatalf("mode = %+v, want the device form with the login command forgefix add", mode)
+	}
+}
+
+func TestTheLoginCommandTheForgeScreenShowsIsACommandOfTheConnector(t *testing.T) {
+	connector := forgeFixture(t)
+	commands, err := connectorcmd.New(connectorcmd.Needs{
+		Service: connectors.NewService(connectors.Open(t.TempDir(), connector.Family()), connector),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sign := forgeFixtureSignIn(t)
+	login := forgeScreenOf(clitext.NewMessages(), sign, defaultForgeHost(t, sign), false).Modes[0].Login
+	if !commands.Owns(login) {
+		t.Fatalf("the login command %v is not a command of the connector", login)
 	}
 }
 

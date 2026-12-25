@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -43,7 +44,7 @@ func TestMCPToolPolicyTurnsEachRuleIntoItsDecision(t *testing.T) {
 func TestMCPToolRulesReachSessionsWithoutAgent(t *testing.T) {
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	declareRuledDocs(t, store, map[string]mcp.ToolRule{"write_file": mcp.ToolNever})
-	if err := store.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "plain", ChannelID: "c1", Approvals: "strict"}, nil); err != nil {
+	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "plain", ChannelID: "c1", Approvals: "strict"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	pol, _ := sessionPolicy(clitext.NewMessages(), testLanguage(), io.Discard, store, nil, "plain")

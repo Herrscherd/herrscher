@@ -6,14 +6,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/health"
+	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
 )
 
@@ -36,8 +37,17 @@ func TestTheDaemonStartsBesideIgnoredValuesAndWarnsOnceForEach(t *testing.T) {
 	if err != nil {
 		t.Fatalf("start settings beside ignored values: %v", err)
 	}
-	if settings.contextDelta || len(settings.routes.hosts) != 0 {
-		t.Fatalf("context delta %v, device routes %v, want both off", settings.contextDelta, settings.routes.hosts)
+	doors, err := devicelink.Open(t.Context(), clitext.NewMessages(), settings.devicePlan, nil, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.contextDelta {
+		t.Fatal("an ignored contextDelta must leave it off")
+	}
+	for _, route := range doors.Routes().Routes {
+		if route.Kind != devicelink.RouteSSH {
+			t.Fatalf("an ignored deviceListen opened the %s route", route.Kind)
+		}
 	}
 	out := warnings.String()
 	for _, want := range []string{
@@ -79,17 +89,17 @@ func TestTheDaemonStartsBesideABadSwitchVariableAndWarnsOnce(t *testing.T) {
 	}
 }
 
-func TestHealthCarriesTheIgnoredValuesInADegradedConfigCheck(t *testing.T) {
+func TestHealthCarriesTheIgnoredValues(t *testing.T) {
 	cfg, err := config.Load(writeConfig(t, configWithIgnoredValues))
 	if err != nil {
 		t.Fatal(err)
 	}
-	probes := configProbes(healthInputs{configIgnored: ignoredConfigFacts(cfg.Ignored)})
-	if len(probes) != 1 || probes[0].Check.Name != health.ServiceConfig || len(probes[0].Check.Facts.ConfigIgnored) != 4 {
-		t.Fatalf("probes = %+v, want one config check listing the four values", probes)
+	facts := ignoredConfigFacts(cfg.Ignored)
+	if len(facts) != 4 {
+		t.Fatalf("facts = %+v, want the four values", facts)
 	}
 	listed := make(map[string]health.ConfigValue)
-	for _, value := range probes[0].Check.Facts.ConfigIgnored {
+	for _, value := range facts {
 		listed[value.Key] = value
 	}
 	if compactAt := listed["compactAt"]; compactAt.Value != `"150"` || compactAt.Fallback != "unset" || compactAt.Reason == "" {
@@ -97,12 +107,6 @@ func TestHealthCarriesTheIgnoredValuesInADegradedConfigCheck(t *testing.T) {
 	}
 	if deviceListen := listed["deviceListen"]; deviceListen.Fallback != "off" {
 		t.Fatalf("deviceListen = %+v, want it read as off", deviceListen)
-	}
-	if report, _ := probes[0].Run(t.Context(), false); report.State != contracts.HealthDegraded {
-		t.Fatalf("state = %v, want degraded", report.State)
-	}
-	if configProbes(healthInputs{}) != nil {
-		t.Fatal("a config without ignored values must add no check")
 	}
 }
 

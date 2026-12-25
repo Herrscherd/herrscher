@@ -15,8 +15,8 @@ func TestSentinelsReadAsEnglishSentences(t *testing.T) {
 	sentinels := []error{
 		ErrCloneUnsupported, ErrConflictingChannel, ErrConflictingPlacement,
 		ErrExplicitCmdRefused, ErrMissingChannel, ErrMissingName, ErrMissingPath,
-		ErrMissingSoul, ErrMissingTo, ErrModelRequired,
-		ErrNoHostRegistered, ErrServiceControlUnavailable, ErrSessionLimit,
+		ErrMissingTo, ErrModelRequired,
+		ErrNoHostRegistered, ErrSessionLimit,
 		ErrAccountVendor, ErrAccountRemote, ErrSessionCloseUnsaved,
 	}
 	for _, sentinel := range sentinels {

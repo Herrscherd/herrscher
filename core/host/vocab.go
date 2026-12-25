@@ -2,6 +2,9 @@ package host
 
 import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
+	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
+	"github.com/Herrscherd/herrscher/core/internal/organisation/organisationcmd"
 )
 
 const (
@@ -11,18 +14,21 @@ const (
 	paramLang       = "lang"
 	paramSession    = "session"
 	paramAgent      = "agent"
+	paramProject    = "project"
 	nsSession       = "session"
 	nsAgent         = "agent"
 	verbList        = "list"
 	verbAdd         = "add"
 	verbRemove      = "remove"
 	verbCreate      = "create"
-	nsApprove       = "approve"
+	verbClose       = "close"
+	nsApprove       = approvecmd.FamilyName
 	verbAllow       = "allow"
 	verbDeny        = "deny"
 	nsSchedule      = "schedule"
-	nsPerson        = "person"
-	nsConnection    = "connection"
+	nsPerson        = organisationcmd.PersonFamily
+	nsOrg           = organisationcmd.OrgFamily
+	nsConnection    = connectioncmd.FamilyName
 	verbSeed        = "seed"
 	kindSession     = "session"
 	kindLead        = "lead"
@@ -31,7 +37,7 @@ const (
 	kindSchedule    = "schedule"
 	kindProject     = "project"
 	liveSessionKind = "live session"
-	kindVariable    = "variable"
+	paramKey        = "key"
 	roleSession     = "session"
 	roleLead        = "lead"
 	roleParent      = "parent"

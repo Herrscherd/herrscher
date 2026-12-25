@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -33,7 +34,7 @@ type growingCreator struct {
 }
 
 func (g growingCreator) CreateCoordinated(_ context.Context, s contracts.CreateSession, _, _ string) (contracts.Result, error) {
-	g.sessions.list = append(g.sessions.list, state.Session{Person: state.LocalPersonID, Name: s.Name, Project: s.Project, Parent: s.Parent, Worktree: "/wt/" + s.Name})
+	g.sessions.list = append(g.sessions.list, state.Session{Person: authz.LocalPersonID, Name: s.Name, Project: s.Project, Parent: s.Parent, Worktree: "/wt/" + s.Name})
 	g.wt.branches[g.wt.Branch(s.Name)] = true
 	return contracts.DataResult(s.Name), nil
 }

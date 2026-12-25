@@ -16,9 +16,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
-	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -40,7 +41,7 @@ type moveWorld struct {
 	t        *testing.T
 	st       *state.State
 	placer   hostPlacer
-	host     state.Host
+	host     fleet.Host
 	local    string
 	restarts []string
 }
@@ -60,7 +61,8 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 	}
 	host := provisionE2EHost(ctx, t, st, target, src)
 	initE2EProject(t, workspace)
-	placer := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, noMultiplexingLayout(), runner.NewSSHVersion(), moveInstance, worktree.NewWorktreer(clitext.NewMessages(), moveInstance), func() string { return service.SourceVersion(ctx, src) }, agent.Workspaces{})
+	placement := newPlacement(st, testHostDialer(noMultiplexingLayout()), func() string { return service.SourceVersion(ctx, src) })
+	placer := newHostPlacer(clitext.NewMessages(), st, placement, moveInstance, worktree.NewWorktreer(clitext.NewMessages(), moveInstance), agent.Workspaces{})
 	repo := host.Workspace + "/" + moveProject
 	if err := placer.EnsureProject(ctx, moveInstance, moveProject, repo); err != nil {
 		t.Fatalf("clone onto the host: %v", err)
@@ -70,7 +72,7 @@ func newMoveWorld(t *testing.T, target string) *moveWorld {
 
 func (w *moveWorld) startSession() string {
 	w.t.Helper()
-	path, err := w.placer.local.Create(w.t.Context(), manager.RepoFor(w.local, moveProject), moveSessionName, "")
+	path, err := w.placer.local.Create(w.t.Context(), projects.RepoDirectory(w.local, moveProject), moveSessionName, "")
 	if err != nil {
 		w.t.Fatalf("local worktree: %v", err)
 	}
@@ -82,7 +84,7 @@ func (w *moveWorld) startSession() string {
 	writeMoveFile(w.t, filepath.Join(path, "notes.txt"), "untracked\n")
 	writeMoveFile(w.t, filepath.Join(path, "build", "out.bin"), "ignored\n")
 	writeMoveFile(w.t, mustTranscriptPath(w.t, os.Getenv("HOME"), path, moveToken), "conversation\n")
-	if err := w.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: moveSessionName, Vendor: e2eBackend(w.t), ResumeToken: moveToken, Worktree: path, Project: moveProject, Repo: moveProject}, nil); err != nil {
+	if err := w.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: moveSessionName, Vendor: e2eBackend(w.t), ResumeToken: moveToken, Worktree: path, Project: moveProject, Repo: moveProject}, nil); err != nil {
 		w.t.Fatal(err)
 	}
 	return path
@@ -144,13 +146,13 @@ func (w *moveWorld) localSnapshot(path string) string {
 	return string(out)
 }
 
-func (w *moveWorld) remoteRun() hostRunner {
+func (w *moveWorld) remoteRun() fleet.Runner {
 	return runnerForTest(w.t, w.host)
 }
 
 func (w *moveWorld) remoteSnapshot(path string) string {
 	w.t.Helper()
-	out, err := capture(w.t.Context(), w.remoteRun(), "sh", "-c", moveSnapshotScript, "sh", path)
+	out, err := captureOn(w.t.Context(), w.remoteRun(), "sh", "-c", moveSnapshotScript, "sh", path)
 	if err != nil {
 		w.t.Fatalf("snapshot %s on the host: %v", path, err)
 	}
@@ -159,13 +161,13 @@ func (w *moveWorld) remoteSnapshot(path string) string {
 
 func (w *moveWorld) remotePresent(path string) bool {
 	w.t.Helper()
-	_, err := capture(w.t.Context(), w.remoteRun(), "test", "-e", path)
+	_, err := captureOn(w.t.Context(), w.remoteRun(), "test", "-e", path)
 	return err == nil
 }
 
 func (w *moveWorld) remoteHasTranscript(token string) bool {
 	w.t.Helper()
-	found, err := capture(w.t.Context(), w.remoteRun(), "sh", "-c", `find "$HOME" -name "$1*" 2>/dev/null; true`, "sh", token)
+	found, err := captureOn(w.t.Context(), w.remoteRun(), "sh", "-c", `find "$HOME" -name "$1*" 2>/dev/null; true`, "sh", token)
 	if err != nil {
 		w.t.Fatalf("look for the transcript on the host: %v", err)
 	}
@@ -217,7 +219,7 @@ func TestE2EMovingASessionToTheHostAndBackKeepsItsWork(t *testing.T) {
 		t.Fatal("the conversation transcript must be on the host")
 	}
 
-	if _, err := w.move(state.LocalHost, identityWrap); err != nil {
+	if _, err := w.move(fleet.Local, identityWrap); err != nil {
 		t.Fatalf("move back: %v", err)
 	}
 	back, _ := w.st.FindSession(moveSessionName)

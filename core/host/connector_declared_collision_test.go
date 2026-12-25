@@ -11,10 +11,11 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -93,7 +94,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err = store.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
 	if err = store.AddDeclaredConnection("alpha:box", "alpha", "sam", true, noComputedConnections); err != nil {
@@ -103,11 +104,11 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	box := connectorNameOf(t, "box")
 
 	written := false
-	err = ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), box, func(ConnectorTerminalWrite) error {
+	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), box, func(connectors.Commit) error {
 		written = true
 		return nil
 	})
-	if !errors.Is(err, state.ErrConnectionExists) {
+	if !errors.Is(err, connection.ErrExists) {
 		t.Fatalf("a terminal add over a declared connection gave %v, want ErrConnectionExists", err)
 	}
 	if written {
@@ -125,7 +126,7 @@ func TestTheTerminalAddRefusesAnIdentifierADeclaredConnectionHolds(t *testing.T)
 	}
 
 	other := connectorNameOf(t, "other")
-	err = ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), other, func(ConnectorTerminalWrite) error { return nil })
+	err = ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), other, func(connectors.Commit) error { return nil })
 	if err != nil {
 		t.Fatalf("a terminal add over a free identifier gave %v, want nil", err)
 	}
@@ -137,7 +138,7 @@ func TestTheTerminalWriteHoldsTheConnectionLockAcrossRecheckAndWrite(t *testing.
 		t.Fatal(err)
 	}
 	fake := connectorstest.New(t, "alpha")
-	err := ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, fake.Connector(), connectorNameOf(t, "box"), func(commit ConnectorTerminalWrite) error {
+	err := ConnectorTerminal(clitext.NewMessages(), statePath, fake.Connector()).Add(t.Context(), connectorNameOf(t, "box"), func(commit connectors.Commit) error {
 		return commit(func() error {
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
@@ -160,11 +161,11 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err = store.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	catalog := connectionTestCatalog(t, "")
-	catalog.families = []string{"alpha"}
+	catalog := connectionTestCatalog(t)
+	catalog.families = func() []string { return []string{"alpha"} }
 	catalog.partDir = filepath.Dir(statePath)
 	fake := connectorstest.New(t, "alpha")
 	connector := fake.Connector()
@@ -174,7 +175,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	answered := make(chan struct{})
 	terminal := make(chan error, 1)
 	go func() {
-		terminal <- ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, connector, box, func(commit ConnectorTerminalWrite) error {
+		terminal <- ConnectorTerminal(clitext.NewMessages(), statePath, connector).Add(t.Context(), box, func(commit connectors.Commit) error {
 			close(prompting)
 			<-answered
 			return commit(func() error {
@@ -184,9 +185,10 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	}()
 	receive(t, prompting, "the terminal prompt to open")
 
+	registry := connectionTestRegistry(t, store, catalog, &relayHub{}, nil)
 	declaration := make(chan error, 1)
 	go func() {
-		_, addErr := addConnection(t.Context(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
+		addErr := runConnection(t.Context(), registry, "add", map[string]string{"owner": "sam"}, "alpha:box")
 		declaration <- addErr
 	}()
 	declarationErr := receive(t, declaration, "the declaration while the terminal prompt is open")
@@ -195,7 +197,7 @@ func TestADeclarationIsNotBlockedByAnOpenTerminalPrompt(t *testing.T) {
 	}
 	close(answered)
 	terminalErr := receive(t, terminal, "the terminal add")
-	if !errors.Is(terminalErr, state.ErrConnectionExists) {
+	if !errors.Is(terminalErr, connection.ErrExists) {
 		t.Fatalf("the terminal write after the declaration gave %v, want ErrConnectionExists", terminalErr)
 	}
 }
@@ -206,11 +208,11 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = store.AddPerson(state.Person{ID: "sam"}); err != nil {
+	if err = store.AddPerson(organisation.Person{ID: "sam"}); err != nil {
 		t.Fatal(err)
 	}
-	catalog := connectionTestCatalog(t, "")
-	catalog.families = []string{"alpha"}
+	catalog := connectionTestCatalog(t)
+	catalog.families = func() []string { return []string{"alpha"} }
 	catalog.partDir = filepath.Dir(statePath)
 	fake := connectorstest.New(t, "alpha")
 	connector := fake.Connector()
@@ -221,7 +223,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 	overlapped := make(chan bool, 1)
 	terminal := make(chan error, 1)
 	go func() {
-		terminal <- ConnectorTerminalAdd(t.Context(), clitext.NewMessages(), statePath, connector, box, func(commit ConnectorTerminalWrite) error {
+		terminal <- ConnectorTerminal(clitext.NewMessages(), statePath, connector).Add(t.Context(), box, func(commit connectors.Commit) error {
 			return commit(func() error {
 				close(entered)
 				select {
@@ -236,9 +238,10 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 	}()
 	receive(t, entered, "the terminal write reaching its write")
 
+	registry := connectionTestRegistry(t, store, catalog, &relayHub{}, nil)
 	declaration := make(chan error, 1)
 	go func() {
-		_, addErr := addConnection(t.Context(), clitext.NewMessages(), i18n.English, store, catalog, connectionInput(map[string]string{connRefParam: "alpha:box", connOwnerParam: "sam"}))
+		addErr := runConnection(t.Context(), registry, "add", map[string]string{"owner": "sam"}, "alpha:box")
 		close(declared)
 		declaration <- addErr
 	}()
@@ -251,7 +254,7 @@ func TestAConnectionAddAndATerminalWriteOfOneIdentifierAreSerialized(t *testing.
 		t.Fatalf("the terminal add gave %v, want it to write the first connection", terminalErr)
 	}
 	declarationErr := receive(t, declaration, "the connection add")
-	if !errors.Is(declarationErr, state.ErrConnectionExists) {
+	if !errors.Is(declarationErr, connection.ErrExists) {
 		t.Fatalf("the connection add after the terminal add gave %v, want ErrConnectionExists", declarationErr)
 	}
 }

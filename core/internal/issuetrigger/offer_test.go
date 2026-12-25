@@ -1,4 +1,4 @@
-package issuetrigger
+package issuetrigger_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 )
 
 func TestOfferOpensTheSessionOfALabelledIssue(t *testing.T) {
@@ -85,8 +86,8 @@ func TestOfferThenPollOpensOneSession(t *testing.T) {
 
 func (h *harness) offer(t *testing.T, issue contracts.Issue, texts []string) error {
 	t.Helper()
-	run, err := h.poller.Offer(h.target, issue, texts)
-	if errors.Is(err, ErrNotOffered) {
+	run, err := h.poller.Offer(h.target.Repo, issue, texts)
+	if errors.Is(err, issuetrigger.ErrNotOffered) {
 		return nil
 	}
 	if err != nil {
@@ -115,7 +116,7 @@ func TestOfferClaimsSynchronouslyAndOpensLater(t *testing.T) {
 	h := newHarness(t, false)
 	h.start()
 	issue := h.issue(51, time.Minute, contracts.AssociationMember, "ready")
-	run, err := h.poller.Offer(h.target, issue, nil)
+	run, err := h.poller.Offer(h.target.Repo, issue, nil)
 	if err != nil || run == nil {
 		t.Fatalf("run nil = %t, err = %v", run == nil, err)
 	}

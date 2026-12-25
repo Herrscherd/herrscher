@@ -4,9 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,17 +15,10 @@ func TestSessionPRReviewersAndCommitsRefuseACallerOutsideItsLineage(t *testing.T
 		{Name: "worker", Parent: "lead"},
 		{Name: "stranger"},
 	}, nil)
-	commands, err := (sessionPRs{store: st}).commands()
-	if err != nil {
-		t.Fatal(err)
-	}
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountSessionFamily(reg, commands...); err != nil {
-		t.Fatal(err)
-	}
+	reg := deskRegistry(t, st, sessionforgetest.Needs(st, nil))
 	h := authzHubOver(t, st, reg)
 	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
-	for _, verb := range []string{verbPRReviewers, verbPRCommits} {
+	for _, verb := range []string{"reviewers", "commits"} {
 		for _, format := range [][]string{nil, {"--json"}} {
 			base := append([]string{"session", "pr", verb}, format...)
 			if _, err := h.authorize(ctx, append(append([]string{}, base...), "--name", "worker")); err != nil {

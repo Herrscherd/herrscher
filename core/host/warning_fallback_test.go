@@ -10,10 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
-
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -26,7 +27,7 @@ func TestNilWarningsReachStderrWithoutPanicking(t *testing.T) {
 		return
 	}
 	printed := runNilWarningsChild(t)
-	for _, marker := range []string{"probe-warnto", "approvals: probe-warnf", "the approval wait of ", "bad addr", "probe-consolidate"} {
+	for _, marker := range []string{"probe-warnto", "probe-warnf", "the approval wait of ", "bad addr", "probe-consolidate"} {
 		if !strings.Contains(printed, marker) {
 			t.Fatalf("stderr = %q, want it to contain %q", printed, marker)
 		}
@@ -56,8 +57,9 @@ func emitNilWarnings() {
 	messages := clitext.NewMessages()
 
 	warnToCaused(messages, nil, i18n.English, errors.New("probe-warnto"), clitext.WarnHealthServer, nil)
-	newApprovalTableWithNoMountedLeaf(nil).warnf("approvals: probe-warnf\n")
-	newApprovalTableWithNoMountedLeaf(nil).warnWaitTruncated(agent.HookWait, HookAnswerWait())
+	report := approvalTroubleReporter(messages, testLanguage(), nil)
+	report(approvaldesk.Trouble{Problem: approvaldesk.RuleNotKept, Err: errors.New("probe-warnf")})
+	report(approvaldesk.Trouble{Problem: approvaldesk.WaitShortened, Wait: approval.HookWait, Bound: HookAnswerWait()})
 	serveHealth(ctx, "bad addr", health.NewHealth(time.Now()), messages, fixedLanguageSource(i18n.English), nil)
-	consolidateOneShot(ctx, &consolidateSpy{err: consolidated}, newSeedGate(messages, "nil-writer", nil, fixedLanguageSource(i18n.English)), state.Session{Person: state.LocalPersonID, Name: "nil-writer"}, messages, nil, fixedLanguageSource(i18n.English))
+	consolidateOneShot(ctx, &consolidateSpy{err: consolidated}, newSeedGate(messages, "nil-writer", nil, fixedLanguageSource(i18n.English)), state.Session{Person: authz.LocalPersonID, Name: "nil-writer"}, messages, nil, fixedLanguageSource(i18n.English))
 }

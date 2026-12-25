@@ -117,9 +117,9 @@ func TestTheMemoryLenderIsHandedToEveryFactory(t *testing.T) {
 func skillApproveHub(t *testing.T, st *state.State) *hub {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	skills, err := skillFamilyNode(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
+	skills, err := skillFamily(clitext.NewMessages(), func() i18n.Language { return i18n.English }, st)
 	if err != nil {
-		t.Fatalf("skillFamilyNode: %v", err)
+		t.Fatalf("skillFamily: %v", err)
 	}
 	if err := reg.MountNative(skills); err != nil {
 		t.Fatalf("mount skill family: %v", err)

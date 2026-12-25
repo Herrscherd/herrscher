@@ -45,7 +45,7 @@ func (c commands) create(ctx context.Context, input contracts.Input) (contracts.
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
-	return c.written(clitext.HostSkillLibCreated, nil, created), nil
+	return c.written(clitext.HostSkillLibCreated, clitext.Params{clitext.ParamName: created.Skill.Name(), clitext.ParamVersion: created.Skill.Current().Number}, created), nil
 }
 
 func (c commands) edit(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -66,7 +66,7 @@ func (c commands) edit(ctx context.Context, input contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
-	return c.written(clitext.HostSkillLibEdited, nil, edited), nil
+	return c.written(clitext.HostSkillLibEdited, clitext.Params{clitext.ParamName: edited.Skill.Name(), clitext.ParamVersion: edited.Skill.Current().Number}, edited), nil
 }
 
 func (c commands) revert(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -86,7 +86,7 @@ func (c commands) revert(ctx context.Context, input contracts.Input) (contracts.
 	if err != nil {
 		return contracts.Result{}, c.fault(name, target, err)
 	}
-	return c.written(clitext.HostSkillLibReverted, clitext.Params{clitext.ParamFrom: target}, reverted), nil
+	return c.written(clitext.HostSkillLibReverted, clitext.Params{clitext.ParamFrom: target, clitext.ParamName: reverted.Skill.Name(), clitext.ParamVersion: reverted.Skill.Current().Number}, reverted), nil
 }
 
 func (c commands) share(ctx context.Context, input contracts.Input) (contracts.Result, error) {
@@ -116,12 +116,8 @@ func (c commands) writeViewOf(change skilllibrary.Written) writeView {
 	}
 }
 
-func (c commands) written(key clitext.Key, extra clitext.Params, change skilllibrary.Written) contracts.Result {
+func (c commands) written(key clitext.Key, params clitext.Params, change skilllibrary.Written) contracts.Result {
 	view := c.writeViewOf(change)
-	params := clitext.Params{clitext.ParamName: view.Name, clitext.ParamVersion: view.Version}
-	for name, value := range extra {
-		params[name] = value
-	}
 	return c.confirmed(key, params, view.Findings, view)
 }
 

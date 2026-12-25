@@ -69,7 +69,7 @@ func (c commands) importNamed(ctx context.Context, actor authz.Actor, name, from
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
-	return c.written(clitext.HostSkillLibImported, nil, imported), nil
+	return c.written(clitext.HostSkillLibImported, clitext.Params{clitext.ParamName: imported.Skill.Name(), clitext.ParamVersion: imported.Skill.Current().Number}, imported), nil
 }
 
 func (c commands) searchFault(name string, err error) error {

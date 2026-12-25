@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,7 +10,6 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/outbox"
@@ -75,15 +73,27 @@ func turnFrame(t *testing.T, root string) outbox.Frame {
 	}
 }
 
-func newOutboundDriver(gateways []contracts.Gateway, root string) *sessionDriver {
+func outboundNeeds(gateways []contracts.Gateway, root string) driverNeeds {
 	gws := make([]contracts.GatewaySet, 0, len(gateways))
 	for _, gateway := range gateways {
 		gws = append(gws, contracts.GatewaySet{Gateway: contracts.Degrade(gateway)})
 	}
-	d := newSessionDriver(clitext.NewMessages(), "s1", gws, nil, nil, io.Discard)
-	d.files = outfiles.NewBox(outfiles.Needs{Root: root, MaxBytes: outboundTestMaxBytes, Log: discardLogger()})
-	d.fileSenders = fileSendersOf(gateways)
-	return d
+	return driverNeeds{
+		name:        "s1",
+		following:   followedBy(gws...),
+		files:       outfiles.NewBox(outfiles.Needs{Root: root, MaxBytes: outboundTestMaxBytes, Log: discardLogger()}),
+		fileSenders: fileSendersOf(gateways),
+	}
+}
+
+func newOutboundDriver(gateways []contracts.Gateway, root string) *sessionDriver {
+	return testDriver(outboundNeeds(gateways, root))
+}
+
+func newTappedOutboundDriver(gateways []contracts.Gateway, root string, publish func(contracts.Event)) *sessionDriver {
+	needs := outboundNeeds(gateways, root)
+	needs.publish = publish
+	return testDriver(needs)
 }
 
 func TestReplyEmitsNormallyThenSendsFilesThroughFileSender(t *testing.T) {
@@ -192,10 +202,9 @@ func TestReplySaidElsewhereNamesTheFilesThatStayUnsent(t *testing.T) {
 	root := t.TempDir()
 	frame := turnFrame(t, root)
 	gw := &routedFileGateway{}
-	d := newOutboundDriver([]contracts.Gateway{gw}, root)
-	d.saidElsewhere = true
 	var tapped []contracts.Event
-	d.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
+	d := newTappedOutboundDriver([]contracts.Gateway{gw}, root, func(event contracts.Event) { tapped = append(tapped, event) })
+	d.saidElsewhere = true
 
 	d.deliverReply(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, frame)
 
@@ -203,7 +212,7 @@ func TestReplySaidElsewhereNamesTheFilesThatStayUnsent(t *testing.T) {
 		t.Fatalf("gateway got routed=%d calls=%q sent=%q, want nothing for a reply said elsewhere", len(gw.routed), gw.calls, gw.sent)
 	}
 	if len(tapped) != 1 {
-		t.Fatalf("emitTap got %d events, want the reply once", len(tapped))
+		t.Fatalf("the tap got %d events, want the reply once", len(tapped))
 	}
 	text := tapped[0].Text
 	if !strings.HasPrefix(text, "hello") || !strings.Contains(text, "a.png") {
@@ -218,14 +227,13 @@ func TestRefusedNoticeReachesTheTap(t *testing.T) {
 	root := t.TempDir()
 	frame := turnFrame(t, root)
 	frame.Refused = []string{"big.bin"}
-	d := newOutboundDriver([]contracts.Gateway{&textRecordingGateway{}}, root)
 	var tapped []contracts.Event
-	d.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
+	d := newTappedOutboundDriver([]contracts.Gateway{&textRecordingGateway{}}, root, func(event contracts.Event) { tapped = append(tapped, event) })
 
 	d.deliverReply(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, frame)
 
 	if len(tapped) != 1 {
-		t.Fatalf("emitTap got %d events, want the reply once", len(tapped))
+		t.Fatalf("the tap got %d events, want the reply once", len(tapped))
 	}
 	for _, want := range []string{"hello", "a.png", "big.bin"} {
 		if !strings.Contains(tapped[0].Text, want) {
@@ -235,28 +243,26 @@ func TestRefusedNoticeReachesTheTap(t *testing.T) {
 }
 
 func TestReplySaidElsewhereNamesRefusedFilesWithoutSentOnes(t *testing.T) {
-	d := newOutboundDriver([]contracts.Gateway{&routedFileGateway{}}, t.TempDir())
-	d.saidElsewhere = true
 	var tapped []contracts.Event
-	d.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
+	d := newTappedOutboundDriver([]contracts.Gateway{&routedFileGateway{}}, t.TempDir(), func(event contracts.Event) { tapped = append(tapped, event) })
+	d.saidElsewhere = true
 
 	d.deliverReply(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, outbox.Frame{Refused: []string{"big.bin"}})
 
 	if len(tapped) != 1 || !strings.HasPrefix(tapped[0].Text, "hello") || !strings.Contains(tapped[0].Text, "big.bin") {
-		t.Fatalf("emitTap got %+v, want the reply followed by a notice naming big.bin", tapped)
+		t.Fatalf("the tap got %+v, want the reply followed by a notice naming big.bin", tapped)
 	}
 }
 
 func TestReplySaidElsewhereWithoutFilesAddsNoNotice(t *testing.T) {
 	root := t.TempDir()
-	d := newOutboundDriver([]contracts.Gateway{&routedFileGateway{}}, root)
-	d.saidElsewhere = true
 	var tapped []contracts.Event
-	d.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
+	d := newTappedOutboundDriver([]contracts.Gateway{&routedFileGateway{}}, root, func(event contracts.Event) { tapped = append(tapped, event) })
+	d.saidElsewhere = true
 
 	d.deliverReply(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, outbox.Frame{})
 
 	if len(tapped) != 1 || tapped[0].Text != "hello" {
-		t.Fatalf("emitTap got %+v, want the unchanged reply", tapped)
+		t.Fatalf("the tap got %+v, want the unchanged reply", tapped)
 	}
 }

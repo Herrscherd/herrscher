@@ -2,22 +2,26 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func TestAwaitTurnPersistsSettledProject(t *testing.T) {
 	from := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartLink(t.Context(), t, d)
 	var gotResume, gotProject string
-	d.sink.Resume = func(tok string) { gotResume = tok }
-	d.sink.Project = func(p string) { gotProject = p }
+	d := testDriver(driverNeeds{
+		name: "s",
+		link: bridgelink.New(make(chan contracts.Event, 1), from),
+		sink: sessionSink{
+			Resume:  func(tok string) { gotResume = tok },
+			Project: func(p string) { gotProject = p },
+		},
+	})
+	mustStartLink(t.Context(), t, d)
 
 	from <- contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true, Resume: "sid-1", Project: "neublox"}
 	if !d.awaitTurn(context.Background(), tokenGuard{}) {
@@ -33,10 +37,13 @@ func TestAwaitTurnPersistsSettledProject(t *testing.T) {
 
 func TestAwaitTurnSkipsAnEmptyProject(t *testing.T) {
 	from := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartLink(t.Context(), t, d)
 	called := false
-	d.sink.Project = func(string) { called = true }
+	d := testDriver(driverNeeds{
+		name: "s",
+		link: bridgelink.New(make(chan contracts.Event, 1), from),
+		sink: sessionSink{Project: func(string) { called = true }},
+	})
+	mustStartLink(t.Context(), t, d)
 
 	from <- contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true}
 	_ = d.awaitTurn(context.Background(), tokenGuard{})
@@ -47,10 +54,13 @@ func TestAwaitTurnSkipsAnEmptyProject(t *testing.T) {
 
 func TestAwaitTurnKeepsALateHistoryAnswerFromTheGateways(t *testing.T) {
 	from := make(chan contracts.Event, 2)
-	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartLink(t.Context(), t, d)
 	var tapped []contracts.Event
-	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
+	d := testDriver(driverNeeds{
+		name:    "s",
+		link:    bridgelink.New(make(chan contracts.Event, 1), from),
+		publish: func(e contracts.Event) { tapped = append(tapped, e) },
+	})
+	mustStartLink(t.Context(), t, d)
 
 	from <- contracts.Event{T: historywire.EventHistory, Who: "3", Text: `{"messages":[]}`, Done: true}
 	from <- contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true}

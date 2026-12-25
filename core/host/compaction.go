@@ -36,12 +36,12 @@ func neverCompacted() int {
 	return 0
 }
 
-func (d *sessionDriver) compactWith(policy *compaction.Policy, percent func() int) {
-	d.compaction = compaction.NewRunner(compaction.Needs{
+func (d *sessionDriver) compactionRunner() *compaction.Runner {
+	return compaction.NewRunner(compaction.Needs{
 		Session:     d.name,
 		Incarnation: d.incarnation,
-		Policy:      policy,
-		Percent:     percent,
+		Policy:      d.policy,
+		Percent:     d.percent,
 		Model: func() compaction.Model {
 			now := d.modelNow()
 			return compaction.Model{Vendor: now.Vendor, Window: now.Window}
@@ -55,7 +55,7 @@ func (d *sessionDriver) compactWith(policy *compaction.Policy, percent func() in
 			warnToCaused(d.messages, d.warnings, d.textLanguage()(), cause, key, params)
 		},
 		Now: time.Now,
-		Log: d.noticeLog.With(keySession, d.name),
+		Log: d.log.With(keySession, d.name),
 	})
 }
 
@@ -121,9 +121,9 @@ func (d *sessionDriver) recordCompaction(ctx context.Context, runs []compaction.
 	}
 }
 
-func (t *sessionTable) attachCompaction(driver *sessionDriver, name string) {
+func (t *sessionTable) compactionOf(name string) (*compaction.Policy, func() int) {
 	if t == nil {
-		return
+		return &compaction.Policy{}, neverCompacted
 	}
-	driver.compactWith(t.compaction, func() int { return t.percentOfSession(name) })
+	return t.compaction, func() int { return t.percentOfSession(name) }
 }

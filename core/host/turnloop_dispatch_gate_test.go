@@ -2,16 +2,15 @@ package host
 
 import (
 	"context"
-	"io"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
@@ -31,11 +30,15 @@ func TestDispatchRefusedWhilePaused(t *testing.T) {
 
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: pause.Cost}
 	tap := newEmitRecorder()
-	d.emitTap = tap.record
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		publish:   tap.record,
+		gate:      fixedGate{reason: pause.Cost},
+	})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -58,9 +61,13 @@ func TestDispatchProceedsWhenNotPaused(t *testing.T) {
 
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: 0}
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		gate:      fixedGate{reason: 0},
+	})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -82,11 +89,15 @@ func TestPausedReachesEmitTap(t *testing.T) {
 
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: pause.Cost}
 	tap := newEmitRecorder()
-	d.emitTap = tap.record
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		publish:   tap.record,
+		gate:      fixedGate{reason: pause.Cost},
+	})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -103,11 +114,15 @@ func TestRefusedInputAcknowledgedNotSilentlyDropped(t *testing.T) {
 
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: pause.Cost}
 	tap := newEmitRecorder()
-	d.emitTap = tap.record
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		publish:   tap.record,
+		gate:      fixedGate{reason: pause.Cost},
+	})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

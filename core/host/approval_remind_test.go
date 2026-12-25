@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"testing"
@@ -47,10 +46,9 @@ func reminderRig(t *testing.T, remind time.Duration, window approval.QuietHours)
 	approvals := testApprovals(t, servedTo(sessions), remindedAfter(remind))
 	sessions.store = store
 	gateway := newNoticeGateway()
-	driver := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	driver.deliverThrough(quietGateOf(store, quietNoon, runAfter))
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: quietGateOf(store, quietNoon, runAfter)})
 	driver.delivery.Start(ctx)
 	sessions.register("s1", driver)
 	return approvals, gateway

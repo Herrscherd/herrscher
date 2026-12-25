@@ -18,6 +18,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -148,23 +150,34 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	toBridge := make(chan contracts.Event, 1)
 	bridgeIn := make(chan contracts.Event)
 	fromBridge := make(chan contracts.Event, bridgeEventBuffer)
-	driver := newSessionDriver(runtime.messages, sess.Name, nil, toBridge, fromBridge, runtime.warnings)
-	driver.renewLease = runtime.sessions.renewLease
-	driver.recalls = runtime.sessions.recallLedger()
+	oneShot := runtime.persists
+	gate := newSeedGate(runtime.messages, sess.Name, runtime.warnings, runtime.languageOf(sess))
+	policy, percent := runtime.sessions.compactionOf(sess.Name)
+	terms := knownTermsOfSessions(runtime.models)
+	driver := newDriver(driverNeeds{
+		name:        sess.Name,
+		incarnation: sess.Incarnation,
+		agent:       sess.Agent,
+		link:        bridgelink.New(toBridge, fromBridge),
+		messages:    runtime.messages,
+		warnings:    runtime.warnings,
+		log:         obs.Stderr(false),
+		language:    func() i18n.Language { return knownSessionLanguage(sess) },
+		publish:     runtime.publisherThrough(gate, sess),
+		files:       outfiles.NewBox(outfiles.Needs{Log: slog.Default()}),
+		terms:       func() modelcatalog.Terms { return terms(sess) },
+		policy:      policy,
+		percent:     percent,
+		sink:        runtime.sinkThrough(gate, sess),
+		persists:    oneShot,
+		recalls:     runtime.sessions.recallLedger(),
+		telemetry:   runtime.sessions.telemetryExporter(),
+		renewLease:  runtime.sessions.renewLease,
+	})
 	runtime.sessions.observe(sess.Name, driver)
 	defer runtime.sessions.forget(sess.Name, driver)
-	oneShot := runtime.persists
-	driver.persists = oneShot
 	defer awaitOneShotWrites(runtime.messages, oneShot, runtime.warnings, runtime.languageOf(sess))
-	driver.incarnation = sess.Incarnation
-	driver.agent = sess.Agent
-	driver.language = func() i18n.Language { return knownSessionLanguage(sess) }
-	gate := attachOneShotTaps(driver, sess, runtime)
 	defer gate.shut()
-	runtime.sessions.attachCompaction(driver, sess.Name)
-	runtime.sessions.attachTelemetry(driver)
-	terms := knownTermsOfSessions(runtime.models)
-	driver.terms = func() modelcatalog.Terms { return terms(sess) }
 	pumpCtx, pumpCancel := context.WithCancel(seedCtx)
 	defer pumpCancel()
 	pumpDone := make(chan struct{})
@@ -248,35 +261,39 @@ func oneShotTurnTimeout(runtime oneShotSeedRuntime) time.Duration {
 	return runtime.timeout
 }
 
-func attachOneShotTaps(driver *sessionDriver, sess state.Session, runtime oneShotSeedRuntime) *seedGate {
-	gate := newSeedGate(runtime.messages, sess.Name, runtime.warnings, runtime.languageOf(sess))
-	if runtime.record != nil {
-		driver.sink.Transcript = func(entry state.TranscriptEntry) error {
+func (r oneShotSeedRuntime) publisherThrough(gate *seedGate, sess state.Session) func(contracts.Event) {
+	if r.publish == nil {
+		return nil
+	}
+	return func(event contracts.Event) {
+		if event.T == eventwire.EventApprovalAnswered || event.T == eventwire.EventQueue {
+			r.publish(sess.Name, event)
+			return
+		}
+		gate.admit(clitext.SeedLateEvent, func() { r.publish(sess.Name, event) })
+	}
+}
+
+func (r oneShotSeedRuntime) sinkThrough(gate *seedGate, sess state.Session) sessionSink {
+	var sink sessionSink
+	if r.record != nil {
+		sink.Transcript = func(entry state.TranscriptEntry) error {
 			var err error
-			gate.admit(clitext.SeedLateTranscript, func() { err = runtime.record(sess.Name, entry) })
+			gate.admit(clitext.SeedLateTranscript, func() { err = r.record(sess.Name, entry) })
 			return err
 		}
 	}
-	if runtime.publish != nil {
-		driver.emitTap = func(event contracts.Event) {
-			if event.T == eventwire.EventApprovalAnswered || event.T == eventwire.EventQueue {
-				runtime.publish(sess.Name, event)
-				return
-			}
-			gate.admit(clitext.SeedLateEvent, func() { runtime.publish(sess.Name, event) })
+	if r.recordUsage != nil {
+		sink.Usage = func(turnCtx context.Context, records []usage.Record) {
+			gate.admit(clitext.SeedLateUsage, func() { r.recordUsage(turnCtx, sess, records) })
 		}
 	}
-	if runtime.recordUsage != nil {
-		driver.sink.Usage = func(turnCtx context.Context, records []usage.Record) {
-			gate.admit(clitext.SeedLateUsage, func() { runtime.recordUsage(turnCtx, sess, records) })
+	if r.resume != nil {
+		sink.Resume = func(token string) {
+			gate.admit(clitext.SeedLateResume, func() { r.resume(sess.Name, token) })
 		}
 	}
-	if runtime.resume != nil {
-		driver.sink.Resume = func(token string) {
-			gate.admit(clitext.SeedLateResume, func() { runtime.resume(sess.Name, token) })
-		}
-	}
-	return gate
+	return sink
 }
 
 func forwardToBridge(ctx context.Context, from <-chan contracts.Event, bridgeIn chan<- contracts.Event) {

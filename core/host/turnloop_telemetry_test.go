@@ -23,7 +23,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -107,16 +106,13 @@ func flushTelemetry(t *testing.T, exporter otelexport.Exporter) {
 }
 
 func telemetryDriver(exporter otelexport.Exporter, terms func() modelcatalog.Terms) *sessionDriver {
-	return delivering(&sessionDriver{
-		audience:  followedBy(),
-		messages:  clitext.NewMessages(),
-		persists:  newPersistWrites(),
-		link:      bridgelink.New(nil, nil),
+	return testDriver(driverNeeds{
 		name:      "alpha",
-		telemetry: exporter,
-		terms:     terms,
+		link:      bridgelink.New(nil, nil),
 		gate:      noBudgetGate{},
+		terms:     terms,
 		metrics:   metrics.NewRegistry(),
+		telemetry: exporter,
 	})
 }
 
@@ -247,9 +243,8 @@ func TestModelIsReadWhenTheTurnStarts(t *testing.T) {
 
 func TestUnexportableTurnIsLoggedThroughTheSessionLogger(t *testing.T) {
 	_, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, banyanTerms)
 	var logs bytes.Buffer
-	d.noticeLog = slog.New(slog.NewTextHandler(&logs, nil))
+	d := testDriver(driverNeeds{name: "alpha", telemetry: exporter, terms: banyanTerms, log: slog.New(slog.NewTextHandler(&logs, nil))})
 	d.exportTurn(context.Background(), otelexport.Outcome(0), contracts.Event{})
 	if !strings.Contains(logs.String(), "turn not exported to telemetry") || !strings.Contains(logs.String(), "session=alpha") {
 		t.Fatalf("log = %q, want the session logger to name the session that lost its turn", logs.String())

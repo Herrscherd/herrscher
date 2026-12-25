@@ -24,7 +24,7 @@ func (d *sessionDriver) journal(authorID string) {
 	if first {
 		end := d.persists.Begin()
 		defer end()
-		_, appendErr := state.AppendParticipant(d.noticeLog, d.participants, authorID)
+		_, appendErr := state.AppendParticipant(d.log, d.participants, authorID)
 		obs.LogCleanup(appendErr)
 	}
 }
@@ -49,7 +49,7 @@ func (d *sessionDriver) recordUsage(ctx context.Context, event contracts.Event) 
 	}
 	records, err := withToolOutputs(usageRecords(d.name, time.Now().UTC(), d.modelNow().Model, event), d.calls.Calls())
 	if err != nil {
-		d.noticeLog.Warn("usage tool outputs not recorded", "err", err)
+		d.log.Warn("usage tool outputs not recorded", "err", err)
 	}
 	if len(records) == 0 {
 		return

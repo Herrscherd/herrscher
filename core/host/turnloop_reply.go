@@ -118,8 +118,8 @@ func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, 
 
 func (d *sessionDriver) tapEvent(event contracts.Event) {
 	d.observeCalls(event)
-	if d.emitTap != nil {
-		d.emitTap(event)
+	if d.publish != nil {
+		d.publish(event)
 	}
 }
 

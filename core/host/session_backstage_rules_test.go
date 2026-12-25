@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -146,7 +147,15 @@ func entryTexts(entries []backstageLine) []string {
 
 func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	gateway := &backstageGateway{}
-	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	var tapped []contracts.Event
+	d := testDriver(driverNeeds{
+		sink:      sessionSink{Transcript: func(state.TranscriptEntry) error { return nil }},
+		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
+		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
+		name:      "w1",
+		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		link:      bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 1)),
+	})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("w1", d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "corrige X"}}
@@ -158,10 +167,6 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	if !ok || item.exchange != (exchange{from: "lead", genre: state.GenreMessage}) {
 		t.Fatalf("queued exchange = %+v, want from lead, genre message", item.exchange)
 	}
-	d.sink.Transcript = func(state.TranscriptEntry) error { return nil }
-	var tapped []contracts.Event
-	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
-	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 	if _, _, ok := d.prepareTurn(context.Background(), item); !ok {
 		t.Fatal("prepareTurn refused the session message")
 	}
@@ -175,7 +180,11 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 
 func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 	gateway := &backstageGateway{}
-	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
+	d := testDriver(driverNeeds{
+		name:      "w1",
+		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		link:      bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 1)),
+	})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("w1", d)
 	input := contracts.Input{Args: map[string]string{paramName: "w1", "text": "bonjour"}}
@@ -194,9 +203,13 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 
 func TestAbandonedSessionMessageReachesOnlyTheTap(t *testing.T) {
 	gateway := &backstageGateway{}
-	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), make(chan contracts.Event, 1), io.Discard)
 	var tapped []contracts.Event
-	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
+	d := testDriver(driverNeeds{
+		name:      "w1",
+		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		link:      bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 1)),
+		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
+	})
 	item := queued{
 		ev:       contracts.Event{T: eventwire.EventInput, Who: "lead", Text: "corrige X"},
 		exchange: exchange{from: "lead", genre: state.GenreMessage},

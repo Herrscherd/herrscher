@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -365,9 +364,8 @@ func wireRoutedTable(t *testing.T, h *hub) (*sessionDriver, *sessionDriver) {
 	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	table.routes = h.routeMention
-	lead := newSessionDriver(clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
-	worker := newSessionDriver(clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
-	lead.sessions, worker.sessions = table, table
+	lead := testDriver(driverNeeds{name: "lead", sessions: table})
+	worker := testDriver(driverNeeds{name: "worker", sessions: table})
 	table.register("lead", lead)
 	table.register("worker", worker)
 	h.sessions = table

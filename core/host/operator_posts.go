@@ -54,7 +54,7 @@ func (d *sessionDriver) operatorRooms() []operatorpost.Room {
 }
 
 func (d *sessionDriver) operatorAudience(lang i18n.Language) operatorpost.Audience {
-	return operatorpost.Audience{Rooms: d.operatorRooms(), Lang: lang, Quiet: d.quiet, Log: d.noticeLog.With(keySession, d.name)}
+	return operatorpost.Audience{Rooms: d.operatorRooms(), Lang: lang, Quiet: d.quiet, Log: d.log.With(keySession, d.name)}
 }
 
 func (t *sessionTable) postToOperator(ctx context.Context, session string, notice contracts.Notice, wait operatorpost.Wait, ledger *operatorpost.Ledger) (func(context.Context) bool, bool, error) {

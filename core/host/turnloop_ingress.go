@@ -29,12 +29,12 @@ func (d *sessionDriver) enqueue(item queued) error {
 }
 
 func (d *sessionDriver) announceRefused(item queued) {
-	if item.ev.T != eventwire.EventInput || d.emitTap == nil {
+	if item.ev.T != eventwire.EventInput || d.publish == nil {
 		return
 	}
 	event := abandonedEvent(item)
 	event.SessionIncarnation = d.incarnation
-	d.emitTap(event)
+	d.publish(event)
 }
 
 func (d *sessionDriver) RefuseSeed(task string, sender handoffSender) {

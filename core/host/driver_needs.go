@@ -1,0 +1,104 @@
+package host
+
+import (
+	"cmp"
+	"io"
+	"log/slog"
+	"time"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
+	"github.com/Herrscherd/herrscher/core/internal/memory"
+	"github.com/Herrscherd/herrscher/core/internal/metrics"
+	"github.com/Herrscherd/herrscher/core/internal/quiet"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
+	"github.com/Herrscherd/herrscher/core/otelexport"
+)
+
+const defaultEnqueueTimeout = 2 * time.Second
+
+type driverNeeds struct {
+	name        string
+	incarnation string
+	agent       string
+	channel     string
+	following   audience.Following
+	link        *bridgelink.Link
+
+	messages *clitext.Messages
+	warnings io.Writer
+	log      *slog.Logger
+	language func() i18n.Language
+	operator languageSource
+
+	publish     func(contracts.Event)
+	quiet       quiet.Gate
+	files       *outfiles.Box
+	fileSenders map[string]contracts.FileSender
+
+	gate        budgetGate
+	keepsAccess func() bool
+	terms       func() modelcatalog.Terms
+	signInDesk  *signInDesk
+	policy      *compaction.Policy
+	percent     func() int
+
+	cursors      readCursors
+	kept         parkedturns.Store
+	sink         sessionSink
+	participants string
+	persists     *inflight.Writes
+	recalls      *memory.Recalls
+	metrics      *metrics.Registry
+	telemetry    otelexport.Exporter
+
+	sessions       *sessionTable
+	renewLease     func(session string)
+	onDayCapParked func()
+
+	queueCapacity  int
+	enqueueTimeout time.Duration
+}
+
+func newDriver(needs driverNeeds) *sessionDriver {
+	needs.queueCapacity = cmp.Or(needs.queueCapacity, turnQueueCapacity)
+	needs.enqueueTimeout = cmp.Or(needs.enqueueTimeout, defaultEnqueueTimeout)
+	if needs.gate == nil {
+		needs.gate = noBudgetGate{}
+	}
+	driver := &sessionDriver{
+		driverNeeds: needs,
+		audience:    audience.New(needs.channel, needs.following),
+		parked:      parkedturns.New(needs.name, needs.kept),
+		turn:        make(chan struct{}, 1),
+		seen:        make(map[string]bool),
+		drops:       newDropQueue(),
+	}
+	driver.queue = turnqueue.New[queued](needs.queueCapacity, time.Now, driver.announceQueue)
+	driver.bridge = bridgecall.New(bridgecall.Needs{Link: needs.link, GiveUp: driver.Interrupt})
+	driver.salons = driver.salonListener()
+	driver.delivery = delivery.New(delivery.Needs{
+		Session:  needs.name,
+		Audience: driver.audience,
+		Quiet:    needs.quiet,
+		Stamp:    driver.stamp,
+		Language: driver.textLanguage(),
+		Spoken:   driver.tellLanguage,
+		After:    time.After,
+		Log:      needs.log,
+	})
+	driver.compaction = driver.compactionRunner()
+	driver.signIns = needs.signInDesk.gateOf(driver)
+	return driver
+}

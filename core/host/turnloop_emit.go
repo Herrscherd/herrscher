@@ -43,7 +43,7 @@ func (d *sessionDriver) tellLanguage() i18n.Language {
 func (d *sessionDriver) notifyBackendNotice(ctx context.Context, event contracts.Event) {
 	code, err := strconv.ParseUint(event.Value, 10, 16)
 	if err != nil {
-		d.noticeLog.Warn("backend notice dropped, its code is not a number", keySession, d.name, "value", event.Value)
+		d.log.Warn("backend notice dropped, its code is not a number", keySession, d.name, "value", event.Value)
 		return
 	}
 	d.delivery.Notify(ctx, contracts.Notice{Code: contracts.Code(code)}, nil)

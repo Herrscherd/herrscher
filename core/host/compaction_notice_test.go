@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -17,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
@@ -123,9 +121,9 @@ func reasonText(t *testing.T, notice contracts.Notice) string {
 
 func TestCompactionNoticeReachesTheGatewayTyped(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
@@ -171,8 +169,8 @@ func TestCompactionWithoutNoticeKeepsTheNote(t *testing.T) {
 
 func TestNoticeWithUnknownCodeFallsBackToTheNote(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
 	})
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
@@ -192,9 +190,9 @@ func TestBlockedGatewayDoesNotStallTheTurns(t *testing.T) {
 	gateway := newNoticeGateway()
 	gateway.release = make(chan struct{})
 	t.Cleanup(func() { close(gateway.release) })
-	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
@@ -211,9 +209,9 @@ func TestBlockedGatewayDoesNotStallTheTurns(t *testing.T) {
 
 func TestUnsupportedCompactionFailureTravelsAsANotice(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, "otherkind", compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, "otherkind", compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
@@ -279,9 +277,9 @@ func openTurnFromElsewhere(t *testing.T, f *compactFixture, tokensIn int) {
 
 func TestAutomaticCompactionNoticeReachesTheGatewayAfterATurnFromElsewhere(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 50), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 50), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	openTurnFromElsewhere(t, f, 150_000)
 	if !compactFrameOrQuiet(t, f, mustAnswer(t, contracts.CompactResult{TokensAfter: 20_000, TokensMeasured: true, Note: "compacté", Notice: contracts.Notice{Code: contracts.CodeCompacted}})) {
@@ -294,9 +292,9 @@ func TestAutomaticCompactionNoticeReachesTheGatewayAfterATurnFromElsewhere(t *te
 
 func TestManualCompactionNoticeReachesTheGatewayAfterATurnFromElsewhere(t *testing.T) {
 	gateway := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	openTurnFromElsewhere(t, f, 10)
 	askCompaction(t, f.driver)
@@ -312,11 +310,10 @@ func TestFailurePayloadIsKeptWhenTheFullQueueDropsItsNotice(t *testing.T) {
 	gateway.entered = make(chan struct{}, 1)
 	gateway.release = make(chan struct{})
 	t.Cleanup(func() { close(gateway.release) })
-	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
-		d.operator = fixedLanguageSource(i18n.French)
-		d.noticeLog = slog.New(slog.NewTextHandler(&warntest.Buffer{}, nil))
-		d.deliverThrough(quiet.Gate{})
+	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.operator = fixedLanguageSource(i18n.French)
+		needs.log = slog.New(slog.NewTextHandler(&warntest.Buffer{}, nil))
 	})
 	blockNotices(t, f.driver, gateway)
 	askCompaction(t, f.driver)
@@ -330,11 +327,10 @@ func TestFullNoticeQueueDropsTheNoticeAndTheTurnAdvances(t *testing.T) {
 	gateway.release = make(chan struct{})
 	t.Cleanup(func() { close(gateway.release) })
 	logs := &warntest.Buffer{}
-	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
-		d.operator = fixedLanguageSource(i18n.French)
-		d.noticeLog = slog.New(slog.NewTextHandler(logs, nil))
-		d.deliverThrough(quiet.Gate{})
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.operator = fixedLanguageSource(i18n.French)
+		needs.log = slog.New(slog.NewTextHandler(logs, nil))
 	})
 	blockNotices(t, f.driver, gateway)
 	askCompaction(t, f.driver)
@@ -431,9 +427,9 @@ func decodeFailure(t *testing.T, failed contracts.Event) eventwire.CompactionFai
 func TestNoticeDeliveryFailureRelaysTheSuccessAsDoneNeverAsAFailure(t *testing.T) {
 	first := newFailingNoticeGateway()
 	second := newFailingNoticeGateway()
-	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: first}, contracts.GatewaySet{Gateway: second})
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: first}, contracts.GatewaySet{Gateway: second})
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
@@ -476,9 +472,9 @@ func awaitPosted(t *testing.T, gateway *postOnlyGateway) string {
 func TestPostOnlyGatewayAndNoticeSinkEachReceiveTheNoticeOnce(t *testing.T) {
 	postOnly := &postOnlyGateway{posted: make(chan string, 4)}
 	sink := newNoticeGateway()
-	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: contracts.Degrade(postOnly)}, contracts.GatewaySet{Gateway: sink})
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: contracts.Degrade(postOnly)}, contracts.GatewaySet{Gateway: sink})
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
@@ -503,9 +499,8 @@ func TestPostOnlyGatewayAndNoticeSinkEachReceiveTheNoticeOnce(t *testing.T) {
 }
 
 func TestCompactionFailureReasonReachesTheTapWithoutAGateway(t *testing.T) {
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 	var tapped []contracts.Event
-	d.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
+	d := testDriver(driverNeeds{name: "s1", publish: func(event contracts.Event) { tapped = append(tapped, event) }})
 
 	compactionVoice{driver: d}.Fail(t.Context(), hungUpCompaction(t))
 
@@ -517,9 +512,9 @@ func TestCompactionFailureReasonReachesTheTapWithoutAGateway(t *testing.T) {
 
 func TestRefusedFailureNoticeTapsTheFailureOnce(t *testing.T) {
 	gateway := newFailingNoticeGateway()
-	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
@@ -533,9 +528,9 @@ func TestRefusedFailureNoticeTapsTheFailureOnce(t *testing.T) {
 
 func TestRefusedFailureRelayCarriesACodeAndNoText(t *testing.T) {
 	gateway := newFailingNoticeGateway()
-	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(d *sessionDriver) {
-		listenTo(d, contracts.GatewaySet{Gateway: gateway})
-		d.operator = fixedLanguageSource(i18n.French)
+	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.following = followedBy(contracts.GatewaySet{Gateway: gateway})
+		needs.operator = fixedLanguageSource(i18n.French)
 	})
 	askCompaction(t, f.driver)
 	waitEmitted(t, f, eventwire.EventCompactionFailed)
@@ -692,9 +687,12 @@ func outcomeGateway(outcome failureOutcome, emitted chan contracts.Event, notifi
 
 func newOutcomeDriver(t *testing.T, outcome failureOutcome, gateway contracts.GatewaySet, tapped *[]contracts.Event) *sessionDriver {
 	t.Helper()
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{gateway}, nil, nil, io.Discard)
-	d.operator = fixedLanguageSource(i18n.French)
-	d.emitTap = func(event contracts.Event) { *tapped = append(*tapped, event) }
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(gateway),
+		operator:  fixedLanguageSource(i18n.French),
+		publish:   func(event contracts.Event) { *tapped = append(*tapped, event) },
+	})
 	if outcome.full {
 		fillNotices(t, d, newNoticeGateway())
 	} else {

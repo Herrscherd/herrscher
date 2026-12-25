@@ -76,9 +76,8 @@ func awaitParked(t *testing.T, d *sessionDriver) {
 func TestKeptTurnWhoseRemovalFailsDoesNotRun(t *testing.T) {
 	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
 	gate := &lockedGate{reason: pause.Cost}
-	d, _ := recordedParkingDriver(st, gate)
 	store := &dropFailingStore{State: st}
-	d.parked = parkedturns.New(d.name, store)
+	d, _ := recordedParkingDriver(store, gate)
 	d.park(inputItem("hello"), pause.Cost)
 	gate.set(0)
 	d.resumeParked()
@@ -108,9 +107,7 @@ func TestKeptTurnWhoseRemovalFailsDoesNotRun(t *testing.T) {
 func TestHeldDayTurnDoesNotArmReliefAgain(t *testing.T) {
 	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
 	gate := &lockedGate{reason: pause.DayCost}
-	d, _ := recordedParkingDriver(st, gate)
-	store := &dropFailingStore{State: st, fail: true}
-	d.parked = parkedturns.New(d.name, store)
+	d, _ := recordedParkingDriver(&dropFailingStore{State: st, fail: true}, gate)
 	d.park(inputItem("hello"), pause.DayCost)
 	gate.set(0)
 	d.resumeParked()
@@ -233,9 +230,10 @@ func TestAcceptancePathSettlesTheKeptTurn(t *testing.T) {
 func TestParkingAfterStartArmsDayRelief(t *testing.T) {
 	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
 	gate := &lockedGate{reason: pause.DayCost}
-	d, _ := recordedParkingDriver(st, gate)
+	needs, _ := recordedParkingNeeds(st, gate)
 	var armed atomic.Int32
-	d.onDayCapParked = func() { armed.Add(1) }
+	needs.onDayCapParked = func() { armed.Add(1) }
+	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	startDriver(ctx, t, d)
@@ -274,10 +272,10 @@ func TestPumpRunsRelaunchableKeptTurnBeforeNewerMessage(t *testing.T) {
 func relayWithRelaunchedKeptTurn(t *testing.T, store func(*state.State) parkedturns.Store) (*relayFixture, *state.State, string) {
 	t.Helper()
 	st := mentionState(t)
-	fx := newRelayFixtureOver(t, st)
-	fx.lead.gate = &switchGate{}
-	fx.lead.parked = parkedturns.New(fx.lead.name, store(st))
-	fx.worker.parked = parkedturns.New(fx.worker.name, st)
+	fx := newConfiguredRelayFixture(t, st, func(lead, worker *driverNeeds) {
+		lead.gate, lead.kept = &switchGate{}, store(st)
+		worker.kept = st
+	})
 	if !fx.lead.park(inputItem("relis"), pause.DayCost) {
 		t.Fatal("the refused turn was not kept")
 	}
@@ -339,9 +337,9 @@ func (s *resumingStore) AddParkedTurn(name string, turn parkedturns.Turn, limit 
 
 func TestACapRaisedWhileATurnIsBeingKeptRelaunchesItOnce(t *testing.T) {
 	st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
-	d, _, _ := parkingDriverOn(st, "s1", &switchGate{})
-	store := &resumingStore{State: st, resume: d.resumeParked, resumed: make(chan struct{})}
-	d.parked = parkedturns.New(d.name, store)
+	store := &resumingStore{State: st, resumed: make(chan struct{})}
+	d, _, _ := parkingDriverOn(store, "s1", &switchGate{})
+	store.resume = d.resumeParked
 
 	if !d.park(inputItem("human"), pause.Cost) {
 		t.Fatal("refused turn not kept")
@@ -426,8 +424,7 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 func TestQueueDropKeepsTheTurnWhenTheStoreRefuses(t *testing.T) {
 	base := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
 	store := &dropFailingStore{State: base, fail: true}
-	d, sink := recordedParkingDriver(base, &switchGate{})
-	d.parked = parkedturns.New(d.name, store)
+	d, sink := recordedParkingDriver(store, &switchGate{})
 	d.park(inputItem("kept"), pause.Cost)
 	d.resumeParked()
 	id := d.queue.Messages()[0].ID
@@ -454,8 +451,7 @@ func TestInterruptRemovalRetriedAtTheNextTriggerDoesNotReturnAfterRestart(t *tes
 	path := filepath.Join(t.TempDir(), "state.json")
 	base := openParkingState(t, path, "s1")
 	store := &dropFailingStore{State: base, fail: true}
-	d, _ := recordedParkingDriver(base, &switchGate{})
-	d.parked = parkedturns.New(d.name, store)
+	d, _ := recordedParkingDriver(store, &switchGate{})
 	d.park(inputItem("kept"), pause.Cost)
 	d.Interrupt()
 	if len(base.ParkedTurns("s1")) != 1 {
@@ -492,8 +488,7 @@ func TestEditOfARelaunchedKeptTurnSurvivesARestart(t *testing.T) {
 func TestEditOfAKeptTurnWhoseStoreRefusesChangesNothing(t *testing.T) {
 	base := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
 	store := &dropFailingStore{State: base, failEdit: true}
-	d, _ := recordedParkingDriver(base, &switchGate{})
-	d.parked = parkedturns.New(d.name, store)
+	d, _ := recordedParkingDriver(store, &switchGate{})
 	d.park(inputItem("old"), pause.Cost)
 	d.resumeParked()
 	id := d.queue.Messages()[0].ID

@@ -3,7 +3,6 @@ package host
 import (
 	"bufio"
 	"encoding/json"
-	"io"
 	"net"
 	"strings"
 	"sync"
@@ -12,8 +11,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 type socketTap struct {
@@ -41,8 +40,11 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 	es.Attach(server, func() {})
 	lines := readSocketLines(client, 5)
 
-	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
-	driver.emitTap = func(event contracts.Event) { es.Publish("api", event) }
+	driver := testDriver(driverNeeds{
+		name:    "api",
+		link:    bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)),
+		publish: func(event contracts.Event) { es.Publish("api", event) },
+	})
 	fx := newQueueFixtureFor(t, driver)
 
 	mustPush(t, driver.queue, inputFrame("à éditer"))
@@ -125,9 +127,8 @@ func readSocketLines(client net.Conn, count int) <-chan socketLines {
 }
 
 func TestARefusedDropOfAGuaranteedMessageSendsNoQueueEvent(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
-	driver.emitTap = tap.record
+	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record})
 	fx := newQueueFixtureFor(t, driver)
 
 	mustPush(t, driver.queue, queued{ev: contracts.Event{T: "input", Who: authorSeed, Text: "tâche"}, guaranteed: true})

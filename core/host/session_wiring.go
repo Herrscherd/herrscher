@@ -3,14 +3,16 @@ package host
 import (
 	"context"
 
+	"github.com/Herrscherd/herrscher/core/otelexport"
+
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-func (t *sessionTable) attachTelemetry(driver *sessionDriver) {
+func (t *sessionTable) telemetryExporter() otelexport.Exporter {
 	if t == nil {
-		return
+		return otelexport.Exporter{}
 	}
-	driver.telemetry = t.telemetry
+	return t.telemetry
 }
 
 func (d *sessionDriver) awaitTurnRelease(ctx context.Context) {

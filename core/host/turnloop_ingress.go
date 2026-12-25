@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -160,15 +161,7 @@ func (d *sessionDriver) run(parent context.Context) {
 	defer d.stopHeld(ctx)
 	defer cancel()
 	d.setHeldLifetime(ctx)
-	d.bindMu.Lock()
-	d.startPoll = func(key pollKey, kind string) context.CancelFunc {
-		pollCtx, cancel := context.WithCancel(ctx)
-		ledger := d.newReadLedger(kind, key)
-		go d.poll(pollCtx, key, kind, ledger)
-		return stopPolling(ledger, cancel)
-	}
-	d.reconcilePollersLocked(d.gateways)
-	d.bindMu.Unlock()
+	d.listeners.Listen(d.audience.Sources, func(source audience.Source) context.CancelFunc { return d.startPoll(ctx, source) })
 	d.goRelease(func() { d.deliverNotices(ctx) })
 	d.goRelease(func() { d.reportUndelivered(ctx) })
 	d.pump(ctx)
@@ -181,69 +174,28 @@ func stopPolling(ledger *readledger.Ledger, cancel context.CancelFunc) context.C
 	}
 }
 
-func (d *sessionDriver) newReadLedger(kind string, key pollKey) *readledger.Ledger {
-	if !key.pinned {
+func (d *sessionDriver) startPoll(ctx context.Context, source audience.Source) context.CancelFunc {
+	pollCtx, cancel := context.WithCancel(ctx)
+	ledger := d.newReadLedger(source)
+	go d.poll(pollCtx, source, ledger)
+	return stopPolling(ledger, cancel)
+}
+
+func (d *sessionDriver) newReadLedger(source audience.Source) *readledger.Ledger {
+	if !source.Pinned {
 		return &readledger.Ledger{}
 	}
-	return readledger.New(d.savedSettledReads(kind, key.channel), d.parked.Messages(kind, key.channel), func(cursor string, settled []string) {
-		d.keepReadCursor(kind, key.channel, cursor, settled)
+	return readledger.New(d.savedSettledReads(source.Kind, source.Channel), d.parked.Messages(source.Kind, source.Channel), func(cursor string, settled []string) {
+		d.keepReadCursor(source.Kind, source.Channel, cursor, settled)
 	})
 }
 
-type pollKey struct {
-	reader  contracts.ChannelReader
-	channel string
-	pinned  bool
-}
-
-func (d *sessionDriver) reconcilePollersLocked(gateways []contracts.GatewaySet) {
-	if d.startPoll == nil {
-		return
-	}
-	if d.pollers == nil {
-		d.pollers = make(map[pollKey]context.CancelFunc)
-	}
-	wanted := make(map[pollKey]string)
-	for _, gateway := range gateways {
-		if gateway.Reader == nil {
-			continue
-		}
-		kind := gatewayKind(gateway)
-		key := d.pollTargetLocked(kind, gateway.Reader)
-		if _, seen := wanted[key]; !seen {
-			wanted[key] = kind
-		}
-	}
-	for key, cancel := range d.pollers {
-		if _, keep := wanted[key]; !keep {
-			cancel()
-			delete(d.pollers, key)
-		}
-	}
-	for key, kind := range wanted {
-		if _, running := d.pollers[key]; running {
-			continue
-		}
-		d.pollers[key] = d.startPoll(key, kind)
-	}
-}
-
-func (d *sessionDriver) pollTargetLocked(kind string, reader contracts.ChannelReader) pollKey {
-	if salon := d.salons[kind]; salon != "" {
-		return pollKey{reader: reader, channel: salon, pinned: true}
-	}
-	if d.channel != "" {
-		return pollKey{reader: reader, channel: d.channel, pinned: true}
-	}
-	return pollKey{reader: reader, channel: reader.DefaultChannel()}
-}
-
-func (d *sessionDriver) poll(ctx context.Context, key pollKey, kind string, ledger *readledger.Ledger) {
-	log := obs.Stderr(false).With("component", "poll", keySession, d.name, "channel", key.channel)
+func (d *sessionDriver) poll(ctx context.Context, source audience.Source, ledger *readledger.Ledger) {
+	log := obs.Stderr(false).With("component", "poll", keySession, d.name, "channel", source.Channel)
 	var last string
 	emptyRestore := false
-	if key.pinned {
-		cursor, restored, ok := d.resumePollCursor(ctx, key, kind, log)
+	if source.Pinned {
+		cursor, restored, ok := d.resumePollCursor(ctx, source, log)
 		if !ok {
 			return
 		}
@@ -251,18 +203,18 @@ func (d *sessionDriver) poll(ctx context.Context, key pollKey, kind string, ledg
 		emptyRestore = restored && cursor == ""
 	}
 	ledger.Begin(last)
-	d.pollLoop(ctx, key, kind, last, ledger, emptyRestore, log)
+	d.pollLoop(ctx, source, last, ledger, emptyRestore, log)
 }
 
-func (d *sessionDriver) resumePollCursor(ctx context.Context, key pollKey, kind string, log *slog.Logger) (string, bool, bool) {
-	if saved, ok := d.savedReadCursor(kind, key.channel); ok {
+func (d *sessionDriver) resumePollCursor(ctx context.Context, source audience.Source, log *slog.Logger) (string, bool, bool) {
+	if saved, ok := d.savedReadCursor(source.Kind, source.Channel); ok {
 		return saved, true, true
 	}
-	cursor, ok := initPollCursor(ctx, key.reader, key.channel, log)
+	cursor, ok := initPollCursor(ctx, source.Reader, source.Channel, log)
 	if !ok {
 		return "", false, false
 	}
-	d.keepReadCursor(kind, key.channel, cursor, nil)
+	d.keepReadCursor(source.Kind, source.Channel, cursor, nil)
 	return cursor, false, true
 }
 
@@ -324,11 +276,11 @@ func sleepOrDone(ctx context.Context, delay time.Duration) bool {
 	}
 }
 
-func (d *sessionDriver) pollLoop(ctx context.Context, key pollKey, kind, last string, ledger *readledger.Ledger, emptyRestore bool, log *slog.Logger) {
-	origin := contracts.Conversation{Gateway: kind, ID: key.channel}
+func (d *sessionDriver) pollLoop(ctx context.Context, source audience.Source, last string, ledger *readledger.Ledger, emptyRestore bool, log *slog.Logger) {
+	origin := contracts.Conversation{Gateway: source.Kind, ID: source.Channel}
 	delay := pollInterval
 	for ctx.Err() == nil {
-		msgs, err := key.reader.Read(ctx, key.channel, pollBatchSize, last)
+		msgs, err := source.Reader.Read(ctx, source.Channel, pollBatchSize, last)
 		if err != nil {
 			delay = min(backoffFactor*delay, maxPollBackoff)
 			log.Warn("poll read failed", "err", err, "retry_in", delay)
@@ -336,7 +288,7 @@ func (d *sessionDriver) pollLoop(ctx context.Context, key pollKey, kind, last st
 			delay = pollInterval
 			if emptyRestore {
 				emptyRestore = false
-				d.warnFullFirstBatch(key.channel, msgs)
+				d.warnFullFirstBatch(source.Channel, msgs)
 			}
 			var ok bool
 			last, ok = d.forwardPolled(ctx, msgs, last, origin, ledger)

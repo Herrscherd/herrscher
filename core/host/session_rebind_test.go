@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -29,7 +30,7 @@ func kindedDep(kind string) Deps {
 
 func boundKinds(driver *sessionDriver) []string {
 	var kinds []string
-	for _, gw := range driver.boundGateways() {
+	for _, gw := range followersOf(driver) {
 		kinds = append(kinds, gw.Gateway.Manifest().Kind)
 	}
 	return kinds
@@ -45,7 +46,7 @@ func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 	table.gateways = []Deps{kindedDep("chat"), kindedDep("relay")}
 	table.register("alpha", driver)
 
-	if _, err := st.FollowSessionGateway("alpha", "relay", followLevelAll, "", false); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", false); err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
 	if !table.Rebind(st, "alpha") {
@@ -55,7 +56,7 @@ func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 		t.Fatalf("after mirror the driver is bound to %v, want chat and relay", got)
 	}
 
-	if _, err := st.FollowSessionGateway("alpha", "relay", followAgreement, "", true); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAgreements, "", true); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
 	table.Rebind(st, "alpha")
@@ -111,7 +112,7 @@ func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{readingDep("chat", chat), readingDep("relay", relay)}
 	driver := newSessionDriver(clitext.NewMessages(), "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
-	driver.channel = "chan"
+	shareChannel(driver, "chan")
 	table.register("alpha", driver)
 
 	ctx, stop := context.WithCancel(context.Background())
@@ -119,13 +120,13 @@ func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 	go driver.run(ctx)
 	waitForReads(t, chat)
 
-	if _, err := st.FollowSessionGateway("alpha", "relay", followLevelAll, "", false); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", false); err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
 	table.Rebind(st, "alpha")
 	waitForReads(t, relay)
 
-	if _, err := st.FollowSessionGateway("alpha", "relay", followLevelAll, "", true); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", true); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
 	table.Rebind(st, "alpha")
@@ -178,7 +179,7 @@ func TestRebindsAreSerializedSoTheLastStoreReadWins(t *testing.T) {
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{readingDep("chat", &countingReader{}), readingDep("relay", &countingReader{})}
 	driver := newSessionDriver(clitext.NewMessages(), "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
-	driver.channel = "chan"
+	shareChannel(driver, "chan")
 	table.register("alpha", driver)
 
 	ctx, stop := context.WithCancel(context.Background())

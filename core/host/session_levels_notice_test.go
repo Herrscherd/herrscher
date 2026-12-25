@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 func TestAgreementsLevelKeepsOperatorNoticeOutOfTheLedger(t *testing.T) {
@@ -18,7 +19,7 @@ func TestAgreementsLevelKeepsOperatorNoticeOutOfTheLedger(t *testing.T) {
 	muted := &namedGateway{kind: "chat"}
 	loud := &namedGateway{kind: "lobby"}
 	driver := newSessionDriver(clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: muted}, {Gateway: loud}}, nil, nil, io.Discard)
-	driver.levels = map[string]string{"chat": followAgreement}
+	holdToAgreements(driver, "chat")
 	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 
 	forget := table.tellGatewaysRecorded(context.Background(), "alpha", contracts.Notice{Code: contracts.CodeMCPSignInRequired}, turnInterrupted("wait-level"), ledger)
@@ -52,7 +53,7 @@ func TestAgreementsLevelKeepsOperatorLinkOutOfReach(t *testing.T) {
 	muted := &namedOperatorGateway{kind: "chat"}
 	loud := &namedOperatorGateway{kind: "lobby"}
 	driver := newSessionDriver(clitext.NewMessages(), "alpha", []contracts.GatewaySet{{Gateway: muted}, {Gateway: loud}}, nil, nil, io.Discard)
-	driver.levels = map[string]string{"chat": followAgreement}
+	holdToAgreements(driver, "chat")
 	table := &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 
 	withdraw, landed, err := table.postToOperator(context.Background(), "alpha", contracts.Notice{Code: contracts.CodeMCPSignInRequired}, turnInterrupted("link-level"), ledger)
@@ -68,7 +69,7 @@ func TestAgreementsLevelKeepsOperatorLinkOutOfReach(t *testing.T) {
 		t.Fatalf("all-level gateway received %d operator links, want 1: %v", len(private), private)
 	}
 
-	quietOnly := &sessionDriver{name: "beta", levels: map[string]string{"chat": followAgreement}, gateways: []contracts.GatewaySet{{Gateway: &namedOperatorGateway{kind: "chat"}}}}
+	quietOnly := &sessionDriver{name: "beta", audience: audience.New("", audience.Following{Gateways: []contracts.GatewaySet{{Gateway: &namedOperatorGateway{kind: "chat"}}}, Levels: map[string]string{"chat": audience.LevelAgreements}})}
 	if quietOnly.postsForOperator() {
 		t.Fatal("a session whose only operator gateway is at agreements level reports that it reaches the operator, want false")
 	}

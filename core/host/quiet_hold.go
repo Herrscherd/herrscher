@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 const maxHeldTexts = 256
@@ -20,13 +21,12 @@ const releaseSendWait = 10 * time.Second
 const atStopEmitWait = 2 * time.Second
 
 type heldLoss struct {
-	gateway contracts.GatewaySet
-	count   int
+	room  audience.Room
+	count int
 }
 
 type heldItem struct {
-	index    int
-	gateway  contracts.GatewaySet
+	room     audience.Room
 	relay    *relayedEvent
 	delivery *noticeDelivery
 }
@@ -51,10 +51,9 @@ type heldTexts struct {
 }
 
 type report struct {
-	index   int
-	gateway contracts.GatewaySet
-	event   contracts.Event
-	count   int
+	room  audience.Room
+	event contracts.Event
+	count int
 }
 
 func (d *sessionDriver) setHeldLifetime(ctx context.Context) {
@@ -93,7 +92,7 @@ func (d *sessionDriver) holdAndEmitState(ctx context.Context, relay relayedEvent
 		return
 	}
 	if ok {
-		d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(state))
+		d.emitTo(ctx, relay.room, d.stamp(state))
 	}
 }
 
@@ -135,21 +134,21 @@ func (d *sessionDriver) holdRelay(ctx context.Context, relay relayedEvent) {
 	if d.held.closed {
 		d.held.mu.Unlock()
 		d.noticeLog.Warn("held event arrived after the session stopped, not sent", keySession, d.name, "event", relay.event.T)
-		d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
+		d.countAfterStop(ctx, relay.room, unreadCount(relay))
 		return
 	}
 	if d.held.stopped {
-		d.recordCutLocked(relay.index, relay.gateway, 1)
+		d.recordCutLocked(relay.room, 1)
 		d.held.mu.Unlock()
 		return
 	}
 	if len(d.held.items) >= maxHeldTexts {
-		d.recordLossLocked(relay.index, relay.gateway)
+		d.recordLossLocked(relay.room)
 		d.held.mu.Unlock()
 		d.noticeLog.Warn("held text counted as lost, the quiet window holds too many", keySession, d.name, "event", relay.event.T)
 		return
 	}
-	d.held.items = append(d.held.items, heldItem{index: relay.index, gateway: relay.gateway, relay: &relay})
+	d.held.items = append(d.held.items, heldItem{room: relay.room, relay: &relay})
 	d.armReleaseLocked()
 	d.held.mu.Unlock()
 }
@@ -159,55 +158,50 @@ func (d *sessionDriver) holdNotice(ctx context.Context, delivery noticeDelivery)
 	if d.held.closed {
 		d.held.mu.Unlock()
 		d.noticeLog.Warn("held notice arrived after the session stopped, not sent", keySession, d.name, "code", delivery.notice.Code)
-		d.countAfterStop(ctx, delivery.index, delivery.gateway, 1)
+		d.countAfterStop(ctx, delivery.room, 1)
 		return
 	}
 	if d.held.stopped {
-		d.recordCutLocked(delivery.index, delivery.gateway, 1)
+		d.recordCutLocked(delivery.room, 1)
 		d.held.mu.Unlock()
 		return
 	}
 	if len(d.held.items) >= maxHeldTexts {
-		d.recordLossLocked(delivery.index, delivery.gateway)
+		d.recordLossLocked(delivery.room)
 		d.held.mu.Unlock()
 		d.noticeLog.Warn("held notice counted as lost, the quiet window holds too many", keySession, d.name, "code", delivery.notice.Code)
 		return
 	}
-	d.held.items = append(d.held.items, heldItem{index: delivery.index, gateway: delivery.gateway, delivery: &delivery})
+	d.held.items = append(d.held.items, heldItem{room: delivery.room, delivery: &delivery})
 	d.armReleaseLocked()
 	d.held.mu.Unlock()
 }
 
-func (d *sessionDriver) recordCutLocked(index int, gateway contracts.GatewaySet, count int) {
+func (d *sessionDriver) recordCutLocked(room audience.Room, count int) {
 	if d.held.cut == nil {
 		d.held.cut = make(map[int]*heldLoss)
 	}
-	addCount(d.held.cut, index, gateway, count)
+	addCount(d.held.cut, room, count)
 }
 
-func (d *sessionDriver) recordCut(index int, gateway contracts.GatewaySet, count int) {
+func (d *sessionDriver) recordCut(room audience.Room, count int) {
 	if count == 0 {
 		return
 	}
 	d.held.mu.Lock()
 	defer d.held.mu.Unlock()
-	d.recordCutLocked(index, gateway, count)
+	d.recordCutLocked(room, count)
 }
 
-func (d *sessionDriver) recordLossLocked(index int, gateway contracts.GatewaySet) {
+func (d *sessionDriver) recordLossLocked(room audience.Room) {
 	if d.held.lost == nil {
 		d.held.lost = make(map[int]*heldLoss)
 	}
-	addLoss(d.held.lost, index, gateway)
+	addLoss(d.held.lost, room)
 }
 
-func addLoss(losses map[int]*heldLoss, index int, gateway contracts.GatewaySet) {
-	loss := losses[index]
-	if loss == nil {
-		loss = &heldLoss{gateway: gateway}
-		losses[index] = loss
-	}
-	loss.count++
+func addLoss(losses map[int]*heldLoss, room audience.Room) {
+	addCount(losses, room, 1)
 }
 
 func (d *sessionDriver) armReleaseLocked() {
@@ -230,13 +224,13 @@ func (d *sessionDriver) stopHeld(ctx context.Context) {
 	d.held.mu.Lock()
 	losses := make(map[int]*heldLoss)
 	for index := range d.held.items {
-		addLoss(losses, d.held.items[index].index, d.held.items[index].gateway)
+		addLoss(losses, d.held.items[index].room)
 	}
-	for index, loss := range d.held.lost {
-		addCount(losses, index, loss.gateway, loss.count)
+	for _, loss := range d.held.lost {
+		addCount(losses, loss.room, loss.count)
 	}
-	for index, loss := range d.held.cut {
-		addCount(losses, index, loss.gateway, loss.count)
+	for _, loss := range d.held.cut {
+		addCount(losses, loss.room, loss.count)
 	}
 	undelivered := d.held.undelivered
 	stranded := d.held.stranded
@@ -246,11 +240,11 @@ func (d *sessionDriver) stopHeld(ctx context.Context) {
 		d.noticeLog.Warn("texts dropped with no gateway left, not reported", keySession, d.name, "count", stranded)
 	}
 	reports := make([]report, 0, len(losses)+len(undelivered))
-	for index, loss := range losses {
-		reports = append(reports, report{index: index, gateway: loss.gateway, event: heldLossEvent(loss.count), count: loss.count})
+	for _, loss := range losses {
+		reports = append(reports, report{room: loss.room, event: heldLossEvent(loss.count), count: loss.count})
 	}
-	for index, loss := range undelivered {
-		reports = append(reports, report{index: index, gateway: loss.gateway, event: undeliveredEvent(loss.count), count: loss.count})
+	for _, loss := range undelivered {
+		reports = append(reports, report{room: loss.room, event: undeliveredEvent(loss.count), count: loss.count})
 	}
 	d.logRefused(d.emitReports(ctx, reports))
 }
@@ -283,18 +277,18 @@ func (d *sessionDriver) offerNotice(delivery noticeDelivery) (bool, bool) {
 	}
 }
 
-func (d *sessionDriver) countAfterStop(ctx context.Context, index int, gateway contracts.GatewaySet, count int) {
-	if count == 0 || gateway.Gateway == nil {
+func (d *sessionDriver) countAfterStop(ctx context.Context, room audience.Room, count int) {
+	if count == 0 || room.Gateway == nil {
 		return
 	}
-	d.emitLoss(ctx, index, gateway, count)
+	d.emitLoss(ctx, room, count)
 }
 
 func (d *sessionDriver) countUnread() {
 	for drained := false; !drained; {
 		select {
 		case relay := <-d.relays:
-			d.recordCut(relay.index, relay.gateway, unreadCount(relay))
+			d.recordCut(relay.room, unreadCount(relay))
 		default:
 			drained = true
 		}
@@ -302,7 +296,7 @@ func (d *sessionDriver) countUnread() {
 	for drained := false; !drained; {
 		select {
 		case delivery := <-d.notices:
-			d.recordCut(delivery.index, delivery.gateway, 1)
+			d.recordCut(delivery.room, 1)
 		default:
 			drained = true
 		}
@@ -319,13 +313,12 @@ func unreadCount(relay relayedEvent) int {
 	return lostTexts(relay.event)
 }
 
-func (d *sessionDriver) emitLoss(ctx context.Context, index int, gateway contracts.GatewaySet, count int) {
-	d.logRefused(d.emitReports(ctx, []report{{index: index, gateway: gateway, event: heldLossEvent(count), count: count}}))
+func (d *sessionDriver) emitLoss(ctx context.Context, room audience.Room, count int) {
+	d.logRefused(d.emitReports(ctx, []report{{room: room, event: heldLossEvent(count), count: count}}))
 }
 
 type flight struct {
-	index     int
-	gateway   contracts.GatewaySet
+	room      audience.Room
 	remaining int
 }
 
@@ -333,12 +326,12 @@ func (d *sessionDriver) emitReports(ctx context.Context, reports []report) []rep
 	batches := make(map[int][]int)
 	for index := range reports {
 		item := &reports[index]
-		if item.gateway.Gateway == nil {
+		if item.room.Gateway == nil {
 			d.noticeLog.Warn("report not sent, no gateway to tell", keySession, d.name, "code", item.event.Notice.Code)
 			continue
 		}
 		item.event = d.stamp(item.event)
-		batches[item.index] = append(batches[item.index], index)
+		batches[item.room.Place] = append(batches[item.room.Place], index)
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), atStopEmitWait)
 	defer cancel()
@@ -353,7 +346,7 @@ func (d *sessionDriver) emitReports(ctx context.Context, reports []report) []rep
 			}
 			continue
 		}
-		flying := &flight{index: index, gateway: reports[members[0]].gateway}
+		flying := &flight{room: reports[members[0]].room}
 		items := make([]report, 0, len(members))
 		for _, member := range members {
 			items = append(items, reports[member])
@@ -380,13 +373,13 @@ func (d *sessionDriver) emitReports(ctx context.Context, reports []report) []rep
 }
 
 func (d *sessionDriver) emitFlight(ctx context.Context, flying *flight, items []report) {
-	defer d.endEmit(flying.index)
+	defer d.endEmit(flying.room.Place)
 	for index := range items {
 		if ctx.Err() != nil {
 			return
 		}
 		item := &items[index]
-		d.emitToGateway(ctx, item.index, item.gateway, item.event)
+		d.emitTo(ctx, item.room, item.event)
 		d.settle(flying, item.count)
 	}
 }
@@ -402,7 +395,7 @@ func (d *sessionDriver) logUnfinished(started []*flight) {
 	defer d.held.mu.Unlock()
 	for _, flying := range started {
 		if flying.remaining > 0 {
-			d.noticeLog.Warn("reports not confirmed by the gateway within the delay, not retried", keySession, d.name, "gateway", flying.gateway.Gateway.Manifest().Kind, "count", flying.remaining)
+			d.noticeLog.Warn("reports not confirmed by the gateway within the delay, not retried", keySession, d.name, "gateway", flying.room.Kind(), "count", flying.remaining)
 		}
 	}
 }
@@ -410,10 +403,10 @@ func (d *sessionDriver) logUnfinished(started []*flight) {
 func (d *sessionDriver) logRefused(refused []report) {
 	counts := make(map[int]*heldLoss)
 	for index := range refused {
-		addCount(counts, refused[index].index, refused[index].gateway, refused[index].count)
+		addCount(counts, refused[index].room, refused[index].count)
 	}
 	for _, loss := range counts {
-		d.noticeLog.Warn("reports not sent, the previous report is still with the gateway", keySession, d.name, "gateway", loss.gateway.Gateway.Manifest().Kind, "count", loss.count)
+		d.noticeLog.Warn("reports not sent, the previous report is still with the gateway", keySession, d.name, "gateway", loss.room.Kind(), "count", loss.count)
 	}
 }
 
@@ -440,11 +433,11 @@ func (d *sessionDriver) endEmit(index int) {
 	}
 }
 
-func addCount(losses map[int]*heldLoss, index int, gateway contracts.GatewaySet, count int) {
-	loss := losses[index]
+func addCount(losses map[int]*heldLoss, room audience.Room, count int) {
+	loss := losses[room.Place]
 	if loss == nil {
-		loss = &heldLoss{gateway: gateway}
-		losses[index] = loss
+		loss = &heldLoss{room: room}
+		losses[room.Place] = loss
 	}
 	loss.count += count
 }
@@ -468,19 +461,19 @@ func (d *sessionDriver) releaseHeld() {
 	d.held.items, d.held.lost, d.held.armed = nil, nil, false
 	groups := make(map[int][]heldItem)
 	for index := range items {
-		groups[items[index].index] = append(groups[items[index].index], items[index])
+		groups[items[index].room.Place] = append(groups[items[index].room.Place], items[index])
 	}
 	prior := make(map[int]*heldLoss, len(lost))
-	for index, loss := range lost {
-		prior[index] = &heldLoss{gateway: loss.gateway, count: loss.count}
+	for _, loss := range lost {
+		prior[loss.room.Place] = &heldLoss{room: loss.room, count: loss.count}
 	}
 	for index, group := range groups {
 		loss := prior[index]
 		delete(prior, index)
 		d.goRelease(func() { d.releaseGateway(done, group, loss) })
 	}
-	for index, loss := range prior {
-		d.goRelease(func() { d.reportLoss(done, index, loss.gateway, loss.count) })
+	for _, loss := range prior {
+		d.goRelease(func() { d.reportLoss(done, loss.room, loss.count) })
 	}
 }
 
@@ -488,21 +481,21 @@ func (d *sessionDriver) releaseGateway(done <-chan struct{}, group []heldItem, p
 	deadline := d.releaseDeadline()
 	losses := make(map[int]*heldLoss)
 	if prior != nil {
-		losses[group[0].index] = &heldLoss{gateway: group[0].gateway, count: prior.count}
+		losses[group[0].room.Place] = &heldLoss{room: group[0].room, count: prior.count}
 	}
 	cut := false
 	for index := range group {
 		if cut {
-			addLoss(losses, group[index].index, group[index].gateway)
+			addLoss(losses, group[index].room)
 			continue
 		}
 		if !d.sendHeld(group[index], deadline, done) {
 			cut = true
-			addLoss(losses, group[index].index, group[index].gateway)
+			addLoss(losses, group[index].room)
 		}
 	}
-	for index, loss := range losses {
-		d.reportLoss(done, index, loss.gateway, loss.count)
+	for _, loss := range losses {
+		d.reportLoss(done, loss.room, loss.count)
 	}
 }
 
@@ -536,8 +529,8 @@ func (d *sessionDriver) sendHeld(item heldItem, deadline <-chan time.Time, done 
 	}
 }
 
-func (d *sessionDriver) reportLoss(done <-chan struct{}, index int, gateway contracts.GatewaySet, count int) {
-	report := relayedEvent{index: index, gateway: gateway, released: true, bypassElsewhere: true, lost: count}
+func (d *sessionDriver) reportLoss(done <-chan struct{}, room audience.Room, count int) {
+	report := relayedEvent{room: room, released: true, bypassElsewhere: true, lost: count}
 	select {
 	case d.relays <- report:
 	case <-done:
@@ -545,7 +538,7 @@ func (d *sessionDriver) reportLoss(done <-chan struct{}, index int, gateway cont
 		if d.held.cut == nil {
 			d.held.cut = make(map[int]*heldLoss)
 		}
-		addCount(d.held.cut, index, gateway, count)
+		addCount(d.held.cut, room, count)
 		d.held.mu.Unlock()
 	}
 }

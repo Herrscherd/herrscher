@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 )
 
@@ -28,6 +29,7 @@ type sessionIdentity struct {
 	language    func() i18n.Language
 	operator    languageSource
 	levels      map[string]string
+	salons      map[string]string
 }
 
 // RunSession drives a session without a declared identity until ctx is done.
@@ -53,7 +55,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.recalls = sessions.recalls
 	driver.incarnation = identity.incarnation
 	driver.agent = identity.agent
-	driver.channel = channel
+	driver.audience = audience.New(channel, audience.Following{Gateways: gws, Levels: identity.levels, Salons: identity.salons})
 	driver.outboxRoot = sessions.outboxRoot
 	driver.outboundMaxBytes = sessions.outboundMaxBytes
 	driver.telemetry = sessions.telemetry
@@ -65,7 +67,6 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.terms = identity.terms
 	driver.language = identity.language
 	driver.operator = identity.operator
-	driver.levels = identity.levels
 	sessions.attachCompaction(driver, name)
 	if gate != nil {
 		driver.gate = gate

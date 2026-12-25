@@ -20,7 +20,7 @@ func TestAttachOneShotTapsRecordsTheUsageOfTheSeed(t *testing.T) {
 		owner = sess.Name
 		recorded = append(recorded, records...)
 	}}
-	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
+	driver := &sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites()}
 
 	attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-a"}, runtime)
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 7, Out: 3, Cost: 0.02}})

@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 )
 
@@ -43,13 +44,14 @@ func (r *salonReader) readChannels() []string {
 func TestAFollowedGatewayPollerReadsItsSalon(t *testing.T) {
 	for _, shared := range []string{"", "C0"} {
 		driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
-		driver.channel = shared
+		shareChannel(driver, shared)
 		ctx, cancel := context.WithCancel(context.Background())
 		reader := &salonReader{home: "HOME"}
 		cancelOnRead := &cancellingReader{salonReader: reader, cancel: cancel}
 		gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}, Reader: cancelOnRead}
-		driver.bind([]contracts.GatewaySet{gateway}, nil, map[string]string{followProbeKind: "S1"})
-		driver.poll(ctx, pollKey{reader: cancelOnRead, channel: "S1"}, followProbeKind, driver.newReadLedger(followProbeKind, pollKey{reader: cancelOnRead, channel: "S1"}))
+		driver.bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}, Salons: map[string]string{followProbeKind: "S1"}})
+		source := driver.audience.Sources()[0]
+		driver.poll(ctx, source, driver.newReadLedger(source))
 		if got := reader.readChannels(); len(got) != 1 || got[0] != "S1" {
 			t.Fatalf("shared channel %q: the poller of a followed gateway read %v, want [S1] the salon the replies are typed in", shared, got)
 		}
@@ -74,22 +76,20 @@ func TestAFollowedGatewayPollerIsKeyedBySalon(t *testing.T) {
 	reader := &salonReader{home: "HOME"}
 	var started []string
 	cancelled := 0
-	driver.bindMu.Lock()
-	driver.startPoll = func(key pollKey, _ string) context.CancelFunc {
-		started = append(started, key.channel)
+	driver.listeners.Listen(driver.audience.Sources, func(source audience.Source) context.CancelFunc {
+		started = append(started, source.Channel)
 		return func() { cancelled++ }
-	}
-	driver.bindMu.Unlock()
+	})
 	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}, Reader: reader}
 
-	driver.bind([]contracts.GatewaySet{gateway}, nil, map[string]string{followProbeKind: "S1"})
-	driver.bind([]contracts.GatewaySet{gateway}, nil, map[string]string{followProbeKind: "S2"})
+	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}, Salons: map[string]string{followProbeKind: "S1"}})
+	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}, Salons: map[string]string{followProbeKind: "S2"}})
 	if len(started) != 2 || started[0] != "S1" || started[1] != "S2" || cancelled != 1 {
 		t.Fatalf("a salon change started %v with %d cancels, want the poller of S1 replaced by one on S2", started, cancelled)
 	}
-	driver.bind(nil, nil, nil)
-	if cancelled != 2 || len(driver.pollers) != 0 {
-		t.Fatalf("after unfollow: %d cancels and %d pollers left, want 2 and 0", cancelled, len(driver.pollers))
+	driver.bind(audience.Following{})
+	if cancelled != 2 || len(driver.listeners.running) != 0 {
+		t.Fatalf("after unfollow: %d cancels and %d pollers left, want 2 and 0", cancelled, len(driver.listeners.running))
 	}
 }
 
@@ -97,13 +97,14 @@ func TestAReplyTypedInTheSalonReachesTheSession(t *testing.T) {
 	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
 	reader := &salonReader{home: "HOME", script: [][]contracts.Message{nil, {{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "oui"}}}}
 	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}, Reader: reader}
-	driver.bind([]contracts.GatewaySet{gateway}, nil, map[string]string{followProbeKind: "S1"})
+	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}, Salons: map[string]string{followProbeKind: "S1"}})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		driver.poll(ctx, pollKey{reader: reader, channel: "S1"}, followProbeKind, driver.newReadLedger(followProbeKind, pollKey{reader: reader, channel: "S1"}))
+		source := driver.audience.Sources()[0]
+		driver.poll(ctx, source, driver.newReadLedger(source))
 	}()
 	deadline := time.Now().Add(3 * time.Second)
 	for driver.queue.Len() == 0 && time.Now().Before(deadline) {

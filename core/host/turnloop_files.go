@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
@@ -86,32 +87,32 @@ const (
 	unmeasuredBytes   = bytesPerSendBatch + 1
 )
 
-func (d *sessionDriver) sendReplyFiles(ctx context.Context, index int, gateway contracts.GatewaySet, sender contracts.FileSender, files []contracts.OutboundFile) {
+func (d *sessionDriver) sendReplyFiles(ctx context.Context, room audience.Room, sender contracts.FileSender, files []contracts.OutboundFile) {
 	batches := sendBatches(files, outboundSize)
 	for position, batch := range batches {
 		if ctx.Err() != nil {
-			d.noticeUnsentFiles(ctx, index, gateway, slices.Concat(batches[position:]...))
+			d.noticeUnsentFiles(ctx, room, slices.Concat(batches[position:]...))
 			return
 		}
-		d.sendFileBatch(ctx, index, gateway, sender, batch)
+		d.sendFileBatch(ctx, room, sender, batch)
 	}
 }
 
-func (d *sessionDriver) noticeUnsentFiles(ctx context.Context, index int, gateway contracts.GatewaySet, files []contracts.OutboundFile) {
+func (d *sessionDriver) noticeUnsentFiles(ctx context.Context, room audience.Room, files []contracts.OutboundFile) {
 	if d.quiet.Active() {
 		return
 	}
 	notice := d.hostText(clitext.OutboundFailed, map[string]any{clitext.ParamNames: d.noticeNames(fileNames(files))})
-	d.emitToGateway(ctx, index, gateway, d.stamp(contracts.Event{T: eventwire.EventStatus, Text: notice}))
+	d.emitTo(ctx, room, d.stamp(contracts.Event{T: eventwire.EventStatus, Text: notice}))
 }
 
-func (d *sessionDriver) sendFileBatch(ctx context.Context, index int, gateway contracts.GatewaySet, sender contracts.FileSender, batch []contracts.OutboundFile) {
-	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
+func (d *sessionDriver) sendFileBatch(ctx context.Context, room audience.Room, sender contracts.FileSender, batch []contracts.OutboundFile) {
+	conv := d.audience.Conversation(room)
 	sendCtx, cancel := context.WithTimeout(ctx, fileSendTimeout)
 	defer cancel()
 	if _, err := sender.SendFiles(sendCtx, conv, "", "", batch); err != nil {
 		slog.Warn("reply files not sent", "gateway", conv.Gateway, "err", err)
-		d.noticeUnsentFiles(ctx, index, gateway, batch)
+		d.noticeUnsentFiles(ctx, room, batch)
 	}
 }
 

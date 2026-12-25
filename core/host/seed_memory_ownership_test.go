@@ -273,7 +273,7 @@ func TestLocalOneShotReportsAFailedLedgerWrite(t *testing.T) {
 	}
 	ledger := localUsageLedger(partDir, state.NewState(filepath.Join(t.TempDir(), "state.json")), messages, &warnings, discardLogger())
 	runtime.recordUsage = ledger.oneShotRecorder(runtime)
-	driver := &sessionDriver{messages: messages, persists: runtime.persists}
+	driver := &sessionDriver{audience: followedBy(), messages: messages, persists: runtime.persists}
 	gate := attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "solo"}, runtime)
 	driver.sink.Usage(t.Context(), []usage.Record{{In: 3, Out: 2}})
 	gate.shut()

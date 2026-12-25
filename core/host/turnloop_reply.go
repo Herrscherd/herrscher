@@ -11,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -102,18 +103,18 @@ func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, 
 	}
 	shown := d.withUnsentFiles(event, files, d.carriesFiles())
 	d.tapEvent(d.stamp(shown))
-	d.eachGatewayFor(deliveryClassOf(event), func(index int, gateway contracts.GatewaySet) {
-		sender, canSend := d.fileSenders[gateway.Gateway.Manifest().Kind]
+	for _, room := range d.audience.Rooms(audience.ClassOf(event)) {
+		sender, canSend := d.fileSenders[room.Kind()]
 		reply := d.gatewayReply(event, files, canSend)
 		if d.quiet.HoldsEvent(event) || (hostText && d.quiet.Active()) {
-			d.holdAndEmitState(ctx, relayedEvent{index: index, gateway: gateway, event: reply})
+			d.holdAndEmitState(ctx, relayedEvent{room: room, event: reply})
 		} else {
-			d.emitToGateway(ctx, index, gateway, d.stamp(reply))
+			d.emitTo(ctx, room, d.stamp(reply))
 		}
 		if canSend {
-			d.sendReplyFiles(ctx, index, gateway, sender, files.Files)
+			d.sendReplyFiles(ctx, room, sender, files.Files)
 		}
-	})
+	}
 	return shown
 }
 
@@ -131,8 +132,8 @@ func (d *sessionDriver) observeCalls(event contracts.Event) {
 }
 
 func (d *sessionDriver) carriesFiles() bool {
-	for _, gateway := range d.boundGateways() {
-		if _, ok := d.fileSenders[gateway.Gateway.Manifest().Kind]; ok {
+	for _, room := range d.audience.Rooms(audience.Reply) {
+		if _, ok := d.fileSenders[room.Kind()]; ok {
 			return true
 		}
 	}

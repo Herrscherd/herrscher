@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -100,8 +101,8 @@ func (d *sessionDriver) askAccess(ctx context.Context, question *connection.Ques
 	}
 	d.publishApproval(events)
 	opts := accessChoices(question.ID)
-	for _, gateway := range d.boundGateways() {
-		d.announceApproval(ctx, gateway, nil, prompt, hint, opts)
+	for _, room := range d.audience.Rooms(audience.Agreement) {
+		d.announceApproval(ctx, room, nil, prompt, hint, opts)
 	}
 }
 

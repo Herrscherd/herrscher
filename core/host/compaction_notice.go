@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
@@ -24,19 +25,19 @@ func (d *sessionDriver) failCompaction(ctx context.Context, trigger contracts.Co
 		return
 	}
 	notice, queueable := d.renderableNotice(err)
-	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
+	for _, room := range d.audience.Rooms(audience.Stream) {
 		if d.quiet.Active() {
-			d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))
-			return
+			d.emitTo(ctx, room, d.stamp(d.quietFailure(trigger)))
+			continue
 		}
 		if queueable {
-			if outcome := d.queueNotice(ctx, index, gateway, notice, d.failedFallback(trigger, notice)); outcome == noticeQueued || outcome == noticeHeld {
-				d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))
-				return
+			if outcome := d.queueNotice(ctx, room, notice, d.failedFallback(trigger, notice)); outcome == noticeQueued || outcome == noticeHeld {
+				d.emitTo(ctx, room, d.stamp(d.quietFailure(trigger)))
+				continue
 			}
 		}
-		d.emitToGateway(ctx, index, gateway, d.stamp(event))
-	})
+		d.emitTo(ctx, room, d.stamp(event))
+	}
 }
 
 func (d *sessionDriver) renderableNotice(err error) (contracts.Notice, bool) {
@@ -159,16 +160,14 @@ type noticeDelivery struct {
 	conv      contracts.Conversation
 	lang      languageSource
 	notice    contracts.Notice
-	index     int
-	gateway   contracts.GatewaySet
+	room      audience.Room
 	fallback  func() contracts.Event
 	agreement bool
 	released  bool
 }
 
 type relayedEvent struct {
-	index           int
-	gateway         contracts.GatewaySet
+	room            audience.Room
 	event           contracts.Event
 	bypassElsewhere bool
 	notice          *contracts.Notice
@@ -177,11 +176,11 @@ type relayedEvent struct {
 }
 
 func (d *sessionDriver) notifyGateways(ctx context.Context, notice contracts.Notice, fallback func() contracts.Event) {
-	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
-		if d.queueNotice(ctx, index, gateway, notice, fallback) == noticeFull {
-			d.countUndelivered(index, gateway, 1)
+	for _, room := range d.audience.Rooms(audience.Stream) {
+		if d.queueNotice(ctx, room, notice, fallback) == noticeFull {
+			d.countUndelivered(room, 1)
 		}
-	})
+	}
 }
 
 func (d *sessionDriver) notifyBackendNotice(ctx context.Context, event contracts.Event) {
@@ -195,21 +194,21 @@ func (d *sessionDriver) notifyBackendNotice(ctx context.Context, event contracts
 }
 
 func (d *sessionDriver) tellAllGateways(ctx context.Context, notice contracts.Notice) {
-	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
-		if gateway.Gateway == nil {
-			return
+	for _, room := range d.audience.Rooms(audience.Stream) {
+		if room.Gateway == nil {
+			continue
 		}
-		d.enqueueNotice(ctx, index, gateway, notice, false)
-	})
+		d.enqueueNotice(ctx, room, notice, false)
+	}
 }
 
-func (d *sessionDriver) enqueueNotice(ctx context.Context, index int, gateway contracts.GatewaySet, notice contracts.Notice, agreement bool) {
-	sink, ok := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
+func (d *sessionDriver) enqueueNotice(ctx context.Context, room audience.Room, notice contracts.Notice, agreement bool) {
+	sink, ok := contracts.Degrade(room.Gateway).(contracts.NoticeSink)
 	if !ok {
 		return
 	}
-	if d.sendNoticeDelivery(ctx, noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.tellLanguage, notice: notice, index: index, gateway: gateway, agreement: agreement}) == noticeFull {
-		d.countUndelivered(index, gateway, 1)
+	if d.sendNoticeDelivery(ctx, noticeDelivery{sink: sink, conv: d.audience.Conversation(room), lang: d.tellLanguage, notice: notice, room: room, agreement: agreement}) == noticeFull {
+		d.countUndelivered(room, 1)
 	}
 }
 
@@ -220,16 +219,12 @@ func (d *sessionDriver) tellLanguage() i18n.Language {
 	return i18n.English
 }
 
-func (d *sessionDriver) queueNotice(ctx context.Context, index int, gateway contracts.GatewaySet, notice contracts.Notice, fallback func() contracts.Event) noticeSend {
-	sink, ok := gateway.Gateway.(contracts.NoticeSink)
+func (d *sessionDriver) queueNotice(ctx context.Context, room audience.Room, notice contracts.Notice, fallback func() contracts.Event) noticeSend {
+	sink, ok := room.Gateway.(contracts.NoticeSink)
 	if !ok {
 		return noticeDropped
 	}
-	return d.sendNoticeDelivery(ctx, noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.textLanguage(), notice: notice, index: index, gateway: gateway, fallback: fallback})
-}
-
-func (d *sessionDriver) noticeConversation(gateway contracts.GatewaySet) contracts.Conversation {
-	return contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
+	return d.sendNoticeDelivery(ctx, noticeDelivery{sink: sink, conv: d.audience.Conversation(room), lang: d.textLanguage(), notice: notice, room: room, fallback: fallback})
 }
 
 type noticeSend int
@@ -252,7 +247,7 @@ func (d *sessionDriver) sendNoticeDelivery(ctx context.Context, delivery noticeD
 		return noticeQueued
 	case closed:
 		d.noticeLog.Warn("notice arrived after the session stopped, counted as lost", keySession, d.name, "code", delivery.notice.Code)
-		d.countAfterStop(ctx, delivery.index, delivery.gateway, 1)
+		d.countAfterStop(ctx, delivery.room, 1)
 		return noticeDropped
 	default:
 		d.noticeLog.Warn("notice dropped, the gateway's queue is full", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway)
@@ -267,7 +262,7 @@ func (d *sessionDriver) deliverNotices(ctx context.Context) {
 			return
 		case delivery := <-d.notices:
 			if ctx.Err() != nil {
-				d.countAfterStop(ctx, delivery.index, delivery.gateway, 1)
+				d.countAfterStop(ctx, delivery.room, 1)
 				continue
 			}
 			d.deliverNotice(ctx, delivery)
@@ -276,7 +271,7 @@ func (d *sessionDriver) deliverNotices(ctx context.Context) {
 }
 
 func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDelivery) {
-	if d.releasedKind(delivery.conv.Gateway) {
+	if d.audience.Released(delivery.conv.Gateway) {
 		d.noticeLog.Warn("notice for a gateway no longer followed not sent", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway)
 		d.countReleasedDrop(1)
 		return
@@ -294,12 +289,12 @@ func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDel
 	if delivery.fallback == nil {
 		d.noticeLog.Warn("notice not delivered", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway, "err", err)
 		if delivery.released {
-			d.relayNotice(ctx, relayedEvent{index: delivery.index, gateway: delivery.gateway, released: true, bypassElsewhere: true, lost: 1})
+			d.relayNotice(ctx, relayedEvent{room: delivery.room, released: true, bypassElsewhere: true, lost: 1})
 		}
 		return
 	}
 	obs.LogCleanup(err)
-	d.relayNotice(ctx, relayedEvent{index: delivery.index, gateway: delivery.gateway, event: delivery.fallback(), notice: &delivery.notice})
+	d.relayNotice(ctx, relayedEvent{room: delivery.room, event: delivery.fallback(), notice: &delivery.notice})
 }
 
 func (d *sessionDriver) relayNotice(ctx context.Context, relay relayedEvent) {
@@ -307,35 +302,35 @@ func (d *sessionDriver) relayNotice(ctx context.Context, relay relayedEvent) {
 	switch {
 	case queued:
 	case closed:
-		d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
+		d.countAfterStop(ctx, relay.room, unreadCount(relay))
 	default:
 		select {
 		case d.relays <- relay:
 		case <-d.heldDone():
-			d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
+			d.countAfterStop(ctx, relay.room, unreadCount(relay))
 		}
 	}
 }
 
 func (d *sessionDriver) relayToGateways(ctx context.Context, event contracts.Event) {
-	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
-		if gateway.Gateway == nil {
-			return
+	for _, room := range d.audience.Rooms(audience.Stream) {
+		if room.Gateway == nil {
+			continue
 		}
-		relay := relayedEvent{index: index, gateway: gateway, event: event, bypassElsewhere: true}
+		relay := relayedEvent{room: room, event: event, bypassElsewhere: true}
 		queued, closed := d.queueRelay(relay)
 		switch {
 		case queued:
 		case closed:
 			d.noticeLog.Warn("event arrived after the session stopped, counted as lost", keySession, d.name, "event", event.T)
-			d.countAfterStop(ctx, index, gateway, unreadCount(relay))
+			d.countAfterStop(ctx, room, unreadCount(relay))
 		default:
-			d.noticeLog.Warn("event dropped, the relay queue is full", keySession, d.name, "event", event.T, "gateway", gateway.Gateway.Manifest().Kind)
+			d.noticeLog.Warn("event dropped, the relay queue is full", keySession, d.name, "event", event.T, "gateway", room.Kind())
 			if lost := lostTexts(event); lost > 0 {
-				d.countUndelivered(index, gateway, lost)
+				d.countUndelivered(room, lost)
 			}
 		}
-	})
+	}
 }
 
 func (d *sessionDriver) relayEvent(ctx context.Context, relay relayedEvent) {
@@ -343,11 +338,11 @@ func (d *sessionDriver) relayEvent(ctx context.Context, relay relayedEvent) {
 		return
 	}
 	if relay.lost > 0 {
-		d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(heldLossEvent(relay.lost)))
+		d.emitTo(ctx, relay.room, d.stamp(heldLossEvent(relay.lost)))
 		return
 	}
 	if !relay.released && d.heldRelay(ctx, relay) {
 		return
 	}
-	d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(relay.event))
+	d.emitTo(ctx, relay.room, d.stamp(relay.event))
 }

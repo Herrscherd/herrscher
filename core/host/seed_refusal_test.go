@@ -12,7 +12,7 @@ import (
 
 func refusingDriver(t *testing.T, tap *socketTap) *sessionDriver {
 	t.Helper()
-	driver := &sessionDriver{name: "alpha", incarnation: "inc-1", parked: parkedturns.New("alpha", nil), queue: testQueue(1), enqueueTimeout: time.Millisecond}
+	driver := &sessionDriver{audience: followedBy(), name: "alpha", incarnation: "inc-1", parked: parkedturns.New("alpha", nil), queue: testQueue(1), enqueueTimeout: time.Millisecond}
 	if tap != nil {
 		driver.emitTap = tap.record
 	}

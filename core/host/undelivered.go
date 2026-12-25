@@ -6,6 +6,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 func displaysOrApplies(event contracts.Event) bool {
@@ -31,20 +32,20 @@ func undeliveredEvent(count int) contracts.Event {
 	return contracts.Event{T: eventwire.EventStatus, Notice: &contracts.Notice{Code: contracts.CodeNoticesUndelivered, Args: []contracts.Arg{contracts.Count(count)}}}
 }
 
-func (d *sessionDriver) countUndelivered(index int, gateway contracts.GatewaySet, count int) {
-	if gateway.Gateway == nil {
+func (d *sessionDriver) countUndelivered(room audience.Room, count int) {
+	if room.Gateway == nil {
 		return
 	}
 	d.held.mu.Lock()
 	if d.held.closed {
 		d.held.mu.Unlock()
-		d.noticeLog.Warn("undelivered notice counted after the session stopped, not reported", keySession, d.name, "gateway", gateway.Gateway.Manifest().Kind)
+		d.noticeLog.Warn("undelivered notice counted after the session stopped, not reported", keySession, d.name, "gateway", room.Kind())
 		return
 	}
 	if d.held.undelivered == nil {
 		d.held.undelivered = make(map[int]*heldLoss)
 	}
-	addCount(d.held.undelivered, index, gateway, count)
+	addCount(d.held.undelivered, room, count)
 	d.held.mu.Unlock()
 	d.signalUndelivered()
 }
@@ -60,15 +61,9 @@ func (d *sessionDriver) countReleasedDrop(count int) {
 	if count == 0 {
 		return
 	}
-	d.bindMu.RLock()
-	bound := d.gateways
-	slots := d.slotsOf(bound)
-	d.bindMu.RUnlock()
-	for position, survivor := range bound {
-		if survivor.Gateway != nil {
-			d.countUndelivered(slots[position], survivor, count)
-			return
-		}
+	if survivor, ok := d.audience.First(); ok {
+		d.countUndelivered(survivor, count)
+		return
 	}
 	d.countStranded(count)
 }
@@ -85,19 +80,12 @@ func (d *sessionDriver) countStranded(count int) {
 }
 
 func (d *sessionDriver) reportStranded() {
-	d.bindMu.RLock()
-	bound := d.gateways
-	slots := d.slotsOf(bound)
-	d.bindMu.RUnlock()
-	for position, survivor := range bound {
-		if survivor.Gateway != nil {
-			d.moveStranded(slots[position], survivor)
-			return
-		}
+	if survivor, ok := d.audience.First(); ok {
+		d.moveStranded(survivor)
 	}
 }
 
-func (d *sessionDriver) moveStranded(index int, gateway contracts.GatewaySet) {
+func (d *sessionDriver) moveStranded(room audience.Room) {
 	d.held.mu.Lock()
 	if d.held.closed || d.held.stranded == 0 {
 		d.held.mu.Unlock()
@@ -106,7 +94,7 @@ func (d *sessionDriver) moveStranded(index int, gateway contracts.GatewaySet) {
 	if d.held.undelivered == nil {
 		d.held.undelivered = make(map[int]*heldLoss)
 	}
-	addCount(d.held.undelivered, index, gateway, d.held.stranded)
+	addCount(d.held.undelivered, room, d.held.stranded)
 	d.held.stranded = 0
 	d.held.mu.Unlock()
 	d.signalUndelivered()
@@ -129,8 +117,8 @@ func (d *sessionDriver) flushUndelivered(ctx context.Context) {
 	d.held.undelivered = nil
 	d.held.mu.Unlock()
 	reports := make([]report, 0, len(pending))
-	for index, loss := range pending {
-		reports = append(reports, report{index: index, gateway: loss.gateway, event: undeliveredEvent(loss.count), count: loss.count})
+	for _, loss := range pending {
+		reports = append(reports, report{room: loss.room, event: undeliveredEvent(loss.count), count: loss.count})
 	}
 	d.restoreRefused(d.emitReports(ctx, reports))
 }
@@ -149,7 +137,7 @@ func (d *sessionDriver) restoreRefused(refused []report) {
 		d.held.undelivered = make(map[int]*heldLoss)
 	}
 	for index := range refused {
-		addCount(d.held.undelivered, refused[index].index, refused[index].gateway, refused[index].count)
+		addCount(d.held.undelivered, refused[index].room, refused[index].count)
 	}
 	d.held.mu.Unlock()
 }

@@ -125,7 +125,7 @@ func TestQuietWindowHoldsBackendNoticesOnTheGateway(t *testing.T) {
 func TestQuietWindowHoldsCompactionNoticesOnTheGateway(t *testing.T) {
 	gateway := newNoticeGateway()
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	set := driver.queueNotice(t.Context(), 0, contracts.GatewaySet{Gateway: gateway}, accountNotice(), nil)
+	set := driver.queueNotice(t.Context(), roomAt(0, gateway), accountNotice(), nil)
 	if set != noticeHeld {
 		t.Fatalf("a compaction notice during the quiet window is %v, want held", set)
 	}
@@ -198,7 +198,7 @@ func TestQuietWindowHoldsARelayedNoticeQueuedBeforeTheWindow(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	notice := accountNotice()
-	driver.relayEvent(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true})
+	driver.relayEvent(t.Context(), relayedEvent{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true})
 	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
 		t.Fatalf("a relayed notice queued before the window reached the gateway during it as %v, want the state without the notice", gateway.events)
 	}
@@ -208,7 +208,7 @@ func TestQuietWindowHoldsTheUnsentFilesStatusOfAReply(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 
-	driver.noticeUnsentFiles(t.Context(), 0, contracts.GatewaySet{Gateway: gateway}, []contracts.OutboundFile{{Name: "notes.md"}})
+	driver.noticeUnsentFiles(t.Context(), roomAt(0, gateway), []contracts.OutboundFile{{Name: "notes.md"}})
 
 	if len(gateway.events) != 0 {
 		t.Fatalf("an unsent-files status reached the gateway during the quiet window: %v", gateway.events)
@@ -219,7 +219,7 @@ func TestOutsideTheQuietWindowTheUnsentFilesStatusReachesTheGateway(t *testing.T
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAfterNoon(), gateway)
 
-	driver.noticeUnsentFiles(t.Context(), 0, contracts.GatewaySet{Gateway: gateway}, []contracts.OutboundFile{{Name: "notes.md"}})
+	driver.noticeUnsentFiles(t.Context(), roomAt(0, gateway), []contracts.OutboundFile{{Name: "notes.md"}})
 
 	if len(gateway.events) != 1 || gateway.events[0].T != eventwire.EventStatus {
 		t.Fatalf("outside the quiet window the gateway received %v, want one status", gateway.events)
@@ -282,7 +282,7 @@ func TestQuietWindowHoldsAFallbackRelayCarryingANotice(t *testing.T) {
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	notice := accountNotice()
 
-	driver.relayEvent(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: driver.failedFallback(contracts.TriggerManual, notice)(), bypassElsewhere: true, notice: &notice})
+	driver.relayEvent(t.Context(), relayedEvent{room: roomAt(0, gateway), event: driver.failedFallback(contracts.TriggerManual, notice)(), bypassElsewhere: true, notice: &notice})
 
 	if len(gateway.events) != 1 {
 		t.Fatalf("a fallback relay carrying a notice reached the gateway %d times during the quiet window, want its state once", len(gateway.events))
@@ -302,7 +302,7 @@ func TestQuietWindowHoldsTheNoticeOfACompactedFallback(t *testing.T) {
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	notice := accountNotice()
 
-	driver.relayEvent(t.Context(), relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: driver.compactedFallback(contracts.TriggerManual, notice, 3)(), bypassElsewhere: true, notice: &notice})
+	driver.relayEvent(t.Context(), relayedEvent{room: roomAt(0, gateway), event: driver.compactedFallback(contracts.TriggerManual, notice, 3)(), bypassElsewhere: true, notice: &notice})
 
 	if len(gateway.events) != 1 {
 		t.Fatalf("a compacted fallback reached the gateway %d times during the quiet window, want its state once", len(gateway.events))

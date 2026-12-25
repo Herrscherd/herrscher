@@ -8,7 +8,7 @@ import (
 )
 
 func projectRelay(gateway contracts.Gateway) relayedEvent {
-	return relayedEvent{index: 0, gateway: contracts.GatewaySet{Gateway: gateway}, event: contracts.Event{T: eventwire.EventProject, Project: "lib"}}
+	return relayedEvent{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Project: "lib"}}
 }
 
 func TestAQueuedProjectRelayCutByTheStopIsCounted(t *testing.T) {
@@ -41,7 +41,7 @@ func TestAProjectRelayCountedAfterTheStopIsReportedOnce(t *testing.T) {
 	driver, _ := releasingQuietDriver(t, gateway)
 	driver.stopHeld(t.Context())
 
-	driver.countAfterStop(t.Context(), 0, contracts.GatewaySet{Gateway: gateway}, unreadCount(projectRelay(gateway)))
+	driver.countAfterStop(t.Context(), roomAt(0, gateway), unreadCount(projectRelay(gateway)))
 	if total := sumLossCounts(gateway); total != 1 {
 		t.Fatalf("a project relay counted after the stop was told %d lost, want 1", total)
 	}

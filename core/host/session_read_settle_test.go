@@ -32,8 +32,8 @@ func pollKind(driver *sessionDriver, kind string, batches ...[]contracts.Message
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	reader := newCursorReader(len(batches)+1, cancel, batches...)
-	key := pollKey{reader: reader, channel: readChannel, pinned: true}
-	driver.poll(ctx, key, kind, driver.newReadLedger(kind, key))
+	source := pinnedSource(kind, readChannel, reader)
+	driver.poll(ctx, source, driver.newReadLedger(source))
 	return reader
 }
 

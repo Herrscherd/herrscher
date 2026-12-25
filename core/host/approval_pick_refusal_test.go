@@ -19,7 +19,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 	approvalTab := testApprovals(t, servedTo(sessionTab), func(needs *approvaldesk.Needs) {
 		needs.Now = func() time.Time { return time.Now().Add(elapsed) }
 	})
-	alpha := &sessionDriver{messages: clitext.NewMessages(), name: "alpha", queue: testQueue(1), enqueueTimeout: time.Second}
+	alpha := &sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), name: "alpha", queue: testQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 	elapsed = 2 * time.Hour
@@ -45,7 +45,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
-	alpha := &sessionDriver{messages: clitext.NewMessages(), name: "alpha", queue: testQueue(1), enqueueTimeout: time.Second}
+	alpha := &sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), name: "alpha", queue: testQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
 	value := approvalview.Pick("unknown-approval", approvaldesk.Once)
 

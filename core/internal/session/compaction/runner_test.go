@@ -21,7 +21,7 @@ func TestTheStagesRunInOrderWithTheRequestOfTheSession(t *testing.T) {
 	stage := leaving(120_000)
 	stage.takes = func() { order = append(order, "oak") }
 	bridge := &fakeBridge{during: func() { order = append(order, "backend") }}
-	fixture := newRunnerFixture(t, settingsOf(80, stagePlugin("oak", stage)), bridge)
+	fixture := newRunnerFixture(t, settingsOf(80, oakPlugin(stage)), bridge)
 	fixture.Measured(150_000)
 	if _, err := fixture.Request("keep the plan", func() bool { return true }); err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestTheEventsCarryTheTokensOnlyWhenTheyAreMeasured(t *testing.T) {
 
 func TestABackendWithoutCompactorIsRefusedBeforeItIsAsked(t *testing.T) {
 	stage := leaving(0)
-	fixture := newRunnerFixture(t, settingsOf(80, stagePlugin("oak", stage)), &fakeBridge{})
+	fixture := newRunnerFixture(t, settingsOf(80, oakPlugin(stage)), &fakeBridge{})
 	fixture.vendor = "otherkind"
 	if err := fixture.Supported(); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("Supported() = %v, want ErrUnsupported", err)
@@ -161,7 +161,7 @@ func TestAMalformedNoticeIsReportedAndKeepsTheResult(t *testing.T) {
 func TestAStageReadsAndPrunesTheHistoryOfTheSession(t *testing.T) {
 	bridge := &fakeBridge{history: contracts.History{Messages: []contracts.HistoryMessage{{}}}}
 	stage := leaving(0)
-	fixture := newRunnerFixture(t, settingsOf(80, stagePlugin("oak", stage)), bridge)
+	fixture := newRunnerFixture(t, settingsOf(80, oakPlugin(stage)), bridge)
 	fixture.Manual(t.Context())
 	editor := stage.requests[0].History
 	if editor == nil {
@@ -180,7 +180,7 @@ func TestAStageReadsAndPrunesTheHistoryOfTheSession(t *testing.T) {
 
 func TestAStageGetsNoEditorWhenTheBackendDeclaresNone(t *testing.T) {
 	stage := leaving(0)
-	settings := settingsOf(80, stagePlugin("oak", stage))
+	settings := settingsOf(80, oakPlugin(stage))
 	settings.Backends = []contracts.Plugin{backendPlugin(backendfixture.Kind, contracts.Capabilities{Compactor: true})}
 	fixture := newRunnerFixture(t, settings, &fakeBridge{})
 	fixture.Manual(t.Context())
@@ -191,7 +191,7 @@ func TestAStageGetsNoEditorWhenTheBackendDeclaresNone(t *testing.T) {
 
 func TestABackendWithoutTheHistoryPortItDeclaresIsReportedOnce(t *testing.T) {
 	stage := leaving(0)
-	fixture := newRunnerFixture(t, settingsOf(80, stagePlugin("oak", stage)), &fakeBridge{historyErr: historywire.ErrNoHistoryEditor})
+	fixture := newRunnerFixture(t, settingsOf(80, oakPlugin(stage)), &fakeBridge{historyErr: historywire.ErrNoHistoryEditor})
 	fixture.Manual(t.Context())
 	editor := stage.requests[0].History
 	if _, err := editor.ReadHistory(t.Context()); !errors.Is(err, historywire.ErrNoHistoryEditor) {

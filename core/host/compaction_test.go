@@ -113,9 +113,9 @@ func (f *compactFixture) emittedOf(kind string) []contracts.Event {
 	return out
 }
 
-func newCompactFixture(t *testing.T, vendor string, policy *compaction.Policy) *compactFixture {
+func newCompactFixture(t *testing.T, policy *compaction.Policy) *compactFixture {
 	t.Helper()
-	return newConfiguredCompactFixture(t, vendor, policy, func(*sessionDriver) {})
+	return newConfiguredCompactFixture(t, backendfixture.Kind, policy, func(*sessionDriver) {})
 }
 
 func newConfiguredCompactFixture(t *testing.T, vendor string, policy *compaction.Policy, configure func(*sessionDriver)) *compactFixture {
@@ -182,9 +182,9 @@ func compactPolicy(t *testing.T, percent int) *compaction.Policy {
 	return policyOf(t, compactSettings(percent))
 }
 
-func askCompaction(t *testing.T, d *sessionDriver, instruction string) {
+func askCompaction(t *testing.T, d *sessionDriver) {
 	t.Helper()
-	joined, err := d.compaction.Request(instruction, func() bool {
+	joined, err := d.compaction.Request("", func() bool {
 		return d.enqueue(queued{ev: contracts.Event{T: eventwire.EventCompactNow}}) == nil
 	})
 	if err != nil || joined {
@@ -299,8 +299,8 @@ func mustAnswer(t *testing.T, result contracts.CompactResult) contracts.Event {
 }
 
 func TestCompactionIsNotRunningWhenItsEndIsAnnounced(t *testing.T) {
-	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92))
-	askCompaction(t, f.driver, "")
+	f := newCompactFixture(t, compactPolicy(t, 92))
+	askCompaction(t, f.driver)
 	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
@@ -312,12 +312,12 @@ func TestCompactionIsNotRunningWhenItsEndIsAnnounced(t *testing.T) {
 }
 
 func TestCompactionNeverOverlapsATurn(t *testing.T) {
-	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92))
+	f := newCompactFixture(t, compactPolicy(t, 92))
 	mustPush(t, f.driver.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}})
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	expectNoFrame(t, f)
 	f.from <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true, TokensIn: 10}
 	if got := nextFrame(t, f); got.T != compactwire.EventRequest || got.Value != contracts.TriggerManual.String() {
@@ -330,7 +330,7 @@ func TestCompactionNeverOverlapsATurn(t *testing.T) {
 }
 
 func TestAutomaticCompactionRunsOnceTheThresholdIsCrossed(t *testing.T) {
-	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(t, 50))
+	f := newCompactFixture(t, compactPolicy(t, 50))
 	openTurn(t, f, 150_000)
 	if !compactFrameOrQuiet(t, f, measuredAnswer(t, 20_000)) {
 		t.Fatal("no automatic compaction after a turn at 75 percent of the window, threshold 50")
@@ -346,7 +346,7 @@ func TestBackendWithoutCompactorIsRefusedBeforeAnySend(t *testing.T) {
 		listenTo(d, contracts.GatewaySet{Gateway: gateway})
 		d.operator = fixedLanguageSource(i18n.French)
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
 	got := awaitNotice(t, gateway)
 	if got.notice.Code != contracts.CodeCompactUnavailable {
@@ -360,7 +360,7 @@ func TestCompactFailureCodeIsKeptWhenNoGatewayIsLinked(t *testing.T) {
 	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(t, 92), func(d *sessionDriver) {
 		d.operator = fixedLanguageSource(i18n.French)
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
 	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
 	expectNoFrame(t, f)
@@ -378,8 +378,8 @@ func requireFailure(t *testing.T, failed contracts.Event, code contracts.Code, r
 }
 
 func TestNoPortAnswerFailsTheCompaction(t *testing.T) {
-	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92))
-	askCompaction(t, f.driver, "")
+	f := newCompactFixture(t, compactPolicy(t, 92))
+	askCompaction(t, f.driver)
 	if got := nextFrame(t, f); got.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want a compaction request", got)
 	}
@@ -388,7 +388,7 @@ func TestNoPortAnswerFailsTheCompaction(t *testing.T) {
 }
 
 func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
-	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(t, 50))
+	f := newCompactFixture(t, compactPolicy(t, 50))
 	f.percent.Store(0)
 	openTurn(t, f, 150_000)
 	expectNoFrame(t, f)

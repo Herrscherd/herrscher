@@ -12,7 +12,7 @@ import (
 )
 
 func oakAt(percent int, stage *fakeStage) contracts.Plugin {
-	return stagePlugin("oak", triggeredStage{fakeStage: stage, percent: percent})
+	return oakPlugin(triggeredStage{fakeStage: stage, percent: percent})
 }
 
 func leaving(tokens int) *fakeStage {
@@ -51,7 +51,7 @@ func TestAutomaticRunPicksTheStagesDueAtTheUsage(t *testing.T) {
 
 func TestAStageWithoutATriggerWaitsForTheHostThreshold(t *testing.T) {
 	stage := leaving(100_000)
-	fixture := newRunnerFixture(t, settingsOf(80, stagePlugin("oak", stage)), &fakeBridge{})
+	fixture := newRunnerFixture(t, settingsOf(80, oakPlugin(stage)), &fakeBridge{})
 	fixture.turnEndsAt(t, 100_000)
 	if len(stage.requests) != 0 {
 		t.Fatalf("the stage ran %d times under the host threshold, want none", len(stage.requests))

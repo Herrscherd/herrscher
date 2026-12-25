@@ -1,7 +1,6 @@
 package host
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -11,8 +10,7 @@ import (
 )
 
 func TestTooManyEditsReachesTheOperatorInFrenchWithoutTheEnglishText(t *testing.T) {
-	err := fmt.Errorf("stage: %w", bridgecall.ErrTooManyEdits)
-	localized := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
+	localized := LocalizeError(clitext.NewMessages(), i18n.French, bridgecall.ErrTooManyEdits).Error()
 	want, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.too_many_edits"), nil)
 	if textErr != nil {
 		t.Fatalf("French text of cli.host.fault.too_many_edits: %v", textErr)

@@ -43,7 +43,7 @@ func TestAPolicyRefusesSettingsThatMeanNothing(t *testing.T) {
 		}, want: ErrNoFactory},
 		{name: "nothing built", change: func(s *Settings) {
 			s.Stack = []string{"oak"}
-			s.Compactors = []contracts.Plugin{stagePlugin("oak", nil)}
+			s.Compactors = []contracts.Plugin{oakPlugin(nil)}
 		}, want: ErrNilCompactor},
 	}
 	for _, tc := range tests {
@@ -84,7 +84,7 @@ func TestAStageTriggerCountsOnlyUnderTheHostThreshold(t *testing.T) {
 }
 
 func keyedStage(keys *[]string) contracts.Plugin {
-	plugin := stagePlugin("oak", nil)
+	plugin := oakPlugin(nil)
 	plugin.Manifest.Config = []contracts.Setting{{Key: "api_key", Env: "PRUNER_API_KEY", Required: true}}
 	plugin.Compactor = func(_ context.Context, cfg contracts.PluginConfig) (contracts.Compactor, error) {
 		*keys = append(*keys, cfg.Settings["api_key"])

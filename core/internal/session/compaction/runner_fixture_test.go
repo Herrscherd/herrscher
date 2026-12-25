@@ -146,9 +146,9 @@ func backendPlugin(kind string, capabilities contracts.Capabilities) contracts.P
 	return contracts.Plugin{Manifest: contracts.Manifest{Kind: kind, Category: contracts.CategoryBackend, Capabilities: capabilities}}
 }
 
-func stagePlugin(name string, compactor contracts.Compactor) contracts.Plugin {
+func oakPlugin(compactor contracts.Compactor) contracts.Plugin {
 	return contracts.Plugin{
-		Manifest:  contracts.Manifest{Kind: name, Category: contracts.CategoryCompactor},
+		Manifest:  contracts.Manifest{Kind: "oak", Category: contracts.CategoryCompactor},
 		Compactor: func(context.Context, contracts.PluginConfig) (contracts.Compactor, error) { return compactor, nil },
 	}
 }

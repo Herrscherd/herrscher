@@ -127,7 +127,7 @@ func TestCompactionNoticeReachesTheGatewayTyped(t *testing.T) {
 		listenTo(d, contracts.GatewaySet{Gateway: gateway})
 		d.operator = fixedLanguageSource(i18n.French)
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{
 		TokensAfter:    50_000,
@@ -160,8 +160,8 @@ func TestCompactionNoticeReachesTheGatewayTyped(t *testing.T) {
 }
 
 func TestCompactionWithoutNoticeKeepsTheNote(t *testing.T) {
-	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92))
-	askCompaction(t, f.driver, "")
+	f := newCompactFixture(t, compactPolicy(t, 92))
+	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 50_000, TokensMeasured: true, Note: "compacté"})
 	if done := waitEmitted(t, f, eventwire.EventCompactionDone); done.Text != "compacté" {
@@ -174,7 +174,7 @@ func TestNoticeWithUnknownCodeFallsBackToTheNote(t *testing.T) {
 	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
 		listenTo(d, contracts.GatewaySet{Gateway: gateway})
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{
 		TokensAfter:    50_000,
@@ -196,7 +196,7 @@ func TestBlockedGatewayDoesNotStallTheTurns(t *testing.T) {
 		listenTo(d, contracts.GatewaySet{Gateway: gateway})
 		d.operator = fixedLanguageSource(i18n.French)
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{
 		TokensAfter:    50_000,
@@ -205,7 +205,7 @@ func TestBlockedGatewayDoesNotStallTheTurns(t *testing.T) {
 		Notice:         contracts.Notice{Code: contracts.CodeCompacted},
 	})
 	waitEmitted(t, f, eventwire.EventCompactionDone)
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	nextFrame(t, f)
 }
 
@@ -215,7 +215,7 @@ func TestUnsupportedCompactionFailureTravelsAsANotice(t *testing.T) {
 		listenTo(d, contracts.GatewaySet{Gateway: gateway})
 		d.operator = fixedLanguageSource(i18n.French)
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
 	got := awaitNotice(t, gateway)
 	if got.notice.Code != contracts.CodeCompactUnavailable {
@@ -299,7 +299,7 @@ func TestManualCompactionNoticeReachesTheGatewayAfterATurnFromElsewhere(t *testi
 		d.operator = fixedLanguageSource(i18n.French)
 	})
 	openTurnFromElsewhere(t, f, 10)
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 4_000, TokensMeasured: true, Note: "compacté", Notice: contracts.Notice{Code: contracts.CodeCompacted}})
 	if got := awaitNotice(t, gateway); got.notice.Code != contracts.CodeCompacted {
@@ -319,7 +319,7 @@ func TestFailurePayloadIsKeptWhenTheFullQueueDropsItsNotice(t *testing.T) {
 		d.deliverThrough(quiet.Gate{})
 	})
 	blockNotices(t, f.driver, gateway)
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
 	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
 }
@@ -337,7 +337,7 @@ func TestFullNoticeQueueDropsTheNoticeAndTheTurnAdvances(t *testing.T) {
 		d.deliverThrough(quiet.Gate{})
 	})
 	blockNotices(t, f.driver, gateway)
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 4_000, TokensMeasured: true, Note: "compacté", Notice: contracts.Notice{Code: contracts.CodeCompacted}})
 	if done := waitEmitted(t, f, eventwire.EventCompactionDone); done.Tokens != 4_000 {
@@ -435,7 +435,7 @@ func TestNoticeDeliveryFailureRelaysTheSuccessAsDoneNeverAsAFailure(t *testing.T
 		listenTo(d, contracts.GatewaySet{Gateway: first}, contracts.GatewaySet{Gateway: second})
 		d.operator = fixedLanguageSource(i18n.French)
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 50_000, TokensMeasured: true, Note: "compacted", Notice: contracts.Notice{Code: contracts.CodeCompacted}})
 	waitEmitted(t, f, eventwire.EventCompactionDone)
@@ -480,7 +480,7 @@ func TestPostOnlyGatewayAndNoticeSinkEachReceiveTheNoticeOnce(t *testing.T) {
 		listenTo(d, contracts.GatewaySet{Gateway: contracts.Degrade(postOnly)}, contracts.GatewaySet{Gateway: sink})
 		d.operator = fixedLanguageSource(i18n.French)
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
 	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
 	got := awaitNotice(t, sink)
@@ -521,7 +521,7 @@ func TestRefusedFailureNoticeTapsTheFailureOnce(t *testing.T) {
 		listenTo(d, contracts.GatewaySet{Gateway: gateway})
 		d.operator = fixedLanguageSource(i18n.French)
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
 	awaitCall(t, gateway.calls)
 	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
@@ -537,7 +537,7 @@ func TestRefusedFailureRelayCarriesACodeAndNoText(t *testing.T) {
 		listenTo(d, contracts.GatewaySet{Gateway: gateway})
 		d.operator = fixedLanguageSource(i18n.French)
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	waitEmitted(t, f, eventwire.EventCompactionFailed)
 	awaitCall(t, gateway.calls)
 	relayed := awaitRelayedCode(t, gateway.events, eventwire.EventCompactionFailed)

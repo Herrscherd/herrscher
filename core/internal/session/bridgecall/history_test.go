@@ -42,7 +42,7 @@ func TestAPruneTooLargeIsRefusedBeforeItIsSent(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				b := newBridge(t, Waits{})
+				b := newBridge(t)
 				started := time.Now()
 				if _, err := b.PruneHistory(t.Context(), tc.edits); !errors.Is(err, tc.want) {
 					t.Fatalf("PruneHistory = %v, want %v", err, tc.want)
@@ -57,7 +57,7 @@ func TestAPruneTooLargeIsRefusedBeforeItIsSent(t *testing.T) {
 
 func TestThePruneSendsTheMaximumOfEditsInOneFrame(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := newBridge(t, Waits{})
+		b := newBridge(t)
 		done := ask(func() (contracts.PruneOutcome, error) {
 			return b.PruneHistory(t.Context(), numberedEdits("c", historywire.MaxPruneEdits))
 		})
@@ -80,7 +80,7 @@ func TestThePruneSendsTheMaximumOfEditsInOneFrame(t *testing.T) {
 
 func TestAHistoryCallIsBoundedByItsWaitAndByItsCaller(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := newBridge(t, Waits{})
+		b := newBridge(t)
 		done := b.startRead(t.Context())
 		<-b.to
 		if got := <-done; !errors.Is(got.err, ErrHistoryTimeout) {
@@ -101,7 +101,7 @@ func TestAHistoryCallIsBoundedByItsWaitAndByItsCaller(t *testing.T) {
 
 func TestAHistoryCallLeavesTheTurnItsFrames(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := newBridge(t, Waits{})
+		b := newBridge(t)
 		b.sendTurnFrames(bridgelink.Backlog)
 		done := b.startRead(t.Context())
 		request := <-b.to

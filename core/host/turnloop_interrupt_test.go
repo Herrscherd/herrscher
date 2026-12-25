@@ -11,8 +11,8 @@ import (
 )
 
 func TestInterruptAbandonsATurnQueuedBehindACompaction(t *testing.T) {
-	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92))
-	askCompaction(t, f.driver, "")
+	f := newCompactFixture(t, compactPolicy(t, 92))
+	askCompaction(t, f.driver)
 	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
@@ -55,7 +55,7 @@ func drainUntilInterruptThen(t *testing.T, f *compactFixture, next string) {
 }
 
 func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
-	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(t, 80))
+	f := newCompactFixture(t, compactPolicy(t, 80))
 	openTurn(t, f, 160_000)
 	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the automatic compaction request", req)
@@ -72,7 +72,7 @@ func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
 }
 
 func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
-	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92))
+	f := newCompactFixture(t, compactPolicy(t, 92))
 	mustPush(t, f.driver.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "premier"}})
 	if in := nextFrame(t, f); in.T != eventwire.EventInput || in.Text != "premier" {
 		t.Fatalf("frame = %+v, want the first turn", in)
@@ -80,7 +80,7 @@ func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 	if f.driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "avant"}}) != nil {
 		t.Fatal("the message was not queued before the compaction")
 	}
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 
 	f.from <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true}
 	if before := nextFrame(t, f); before.T != eventwire.EventInput || before.Text != "avant" {
@@ -101,8 +101,8 @@ func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 }
 
 func TestInterruptAfterTheCompactionEndAbandonsNothing(t *testing.T) {
-	f := newCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92))
-	askCompaction(t, f.driver, "")
+	f := newCompactFixture(t, compactPolicy(t, 92))
+	askCompaction(t, f.driver)
 	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}
@@ -136,7 +136,7 @@ func TestInterruptDuringTheCompactionEndAnnouncementAbandonsNothing(t *testing.T
 		}
 	})
 	t.Cleanup(releaseAnnouncement)
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	if req := nextFrame(t, f); req.T != compactwire.EventRequest {
 		t.Fatalf("frame = %+v, want the compaction request", req)
 	}

@@ -20,7 +20,9 @@ const (
 	NoCompactor   = protocol.CompactErrorNoCompactor
 )
 
-var errNoCompactorText = errors.New("backend implements no compaction")
+// ErrNoCompactor reports a backend instance that does not implement
+// contracts.Compactor.
+var ErrNoCompactor = errors.New("backend implements no compaction")
 
 // ErrNoticeMalformed reports a compaction notice that cannot be decoded.
 var ErrNoticeMalformed = errors.New("compaction notice malformed")
@@ -216,16 +218,27 @@ func Failure(err error) contracts.Event {
 
 // NoPort encodes the refusal of an instance that does not implement Compactor.
 func NoPort() contracts.Event {
-	return contracts.Event{T: EventError, Value: NoCompactor, Text: errNoCompactorText.Error()}
+	return contracts.Event{T: EventError, Value: NoCompactor, Text: ErrNoCompactor.Error()}
 }
 
-// DecodeFailure returns the error carried by a failure frame.
+// DecodeFailure returns the error carried by a failure frame. It matches
+// ErrNoCompactor when the frame names that code.
 func DecodeFailure(frame contracts.Event) error {
-	return compactFailureError(frame.Text)
+	if frame.Value == NoCompactor {
+		return compactFailureError{text: frame.Text, cause: ErrNoCompactor}
+	}
+	return compactFailureError{text: frame.Text}
 }
 
-type compactFailureError string
+type compactFailureError struct {
+	text  string
+	cause error
+}
 
 func (e compactFailureError) Error() string {
-	return string(e)
+	return e.text
+}
+
+func (e compactFailureError) Unwrap() error {
+	return e.cause
 }

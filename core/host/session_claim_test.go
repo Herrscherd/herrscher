@@ -120,8 +120,8 @@ func TestClaimTurnSlotHoldsTheSlotAndKeepsTheQueue(t *testing.T) {
 		t.Fatal("a held turn slot must refuse a second claim")
 	}
 	release()
-	if driver.queue.pending() != 1 {
-		t.Fatalf("the queued message must survive the claim: pending = %d", driver.queue.pending())
+	if driver.queue.Len() != 1 {
+		t.Fatalf("the queued message must survive the claim: pending = %d", driver.queue.Len())
 	}
 	mustTake(t, driver.queue)
 }
@@ -145,7 +145,7 @@ func TestMessagesReceivedDuringAClaimAreTakenOnceAndInOrderAfterIt(t *testing.T)
 	if second := mustTake(t, driver.queue); second.interrupts != 2 {
 		t.Fatalf("second taken message = %d, want the second one received", second.interrupts)
 	}
-	if _, more := driver.queue.take(); more {
+	if _, more := driver.queue.Take(); more {
 		t.Fatal("each message must be taken once")
 	}
 }

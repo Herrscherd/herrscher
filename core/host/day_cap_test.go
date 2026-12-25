@@ -8,11 +8,12 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 type reasonGate struct {
-	reason state.PauseReason
+	reason pause.Reason
 }
 
 func (g reasonGate) Check(string) manager.BudgetCheck {
@@ -45,8 +46,8 @@ func dayGateWith(t *testing.T, defaults approval.ExecutionDefaults, inner budget
 func TestDayCapTripsAtTheCapNotBelow(t *testing.T) {
 	defaults := approval.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}
 	at := &spendRecorder{spent: 10}
-	if got := dayGateWith(t, defaults, reasonGate{}, at).Check("s").Reason; got != state.PausedDayCost {
-		t.Fatalf("spend at the cap: reason %v, want %v", got, state.PausedDayCost)
+	if got := dayGateWith(t, defaults, reasonGate{}, at).Check("s").Reason; got != pause.DayCost {
+		t.Fatalf("spend at the cap: reason %v, want %v", got, pause.DayCost)
 	}
 	below := &spendRecorder{spent: 9.99}
 	if got := dayGateWith(t, defaults, reasonGate{}, below).Check("s").Reason; got != 0 {
@@ -67,8 +68,8 @@ func TestZeroDayCapNeverTrips(t *testing.T) {
 
 func TestInnerReasonWinsOverTheDayCap(t *testing.T) {
 	spend := &spendRecorder{spent: 100}
-	gate := dayGateWith(t, approval.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}, reasonGate{reason: state.PausedCost}, spend)
-	if got := gate.Check("s").Reason; got != state.PausedCost {
+	gate := dayGateWith(t, approval.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}, reasonGate{reason: pause.Cost}, spend)
+	if got := gate.Check("s").Reason; got != pause.Cost {
 		t.Fatalf("inner reason: got %v, want cost", got)
 	}
 	if len(spend.asked) != 0 {
@@ -86,7 +87,7 @@ func TestDayCapPassesTheSubscriptionSwitch(t *testing.T) {
 
 func TestDayCapStillEnforcesOnAPartialLedger(t *testing.T) {
 	spend := &spendRecorder{spent: 12, err: errors.New("partial")}
-	if got := dayGateWith(t, approval.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}, reasonGate{}, spend).Check("s").Reason; got != state.PausedDayCost {
-		t.Fatalf("partial ledger: reason %v, want %v", got, state.PausedDayCost)
+	if got := dayGateWith(t, approval.ExecutionDefaults{DayCost: 10, Subagents: true, Subscriptions: true}, reasonGate{}, spend).Check("s").Reason; got != pause.DayCost {
+		t.Fatalf("partial ledger: reason %v, want %v", got, pause.DayCost)
 	}
 }

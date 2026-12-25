@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"testing"
+	"time"
 
 	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
 
@@ -14,11 +15,20 @@ import (
 func TestPickTurnCutBeforeBridgeIsExportedOnceAsAbandoned(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
 	d := telemetryDriver(exporter, banyanTerms)
-	hangup := make(chan struct{})
-	close(hangup)
-	d.hangup = hangup
-
-	d.runTurn(context.Background(), contracts.Event{T: eventwire.EventPick}, tokenGuard{})
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		d.runTurn(context.Background(), contracts.Event{T: eventwire.EventPick}, tokenGuard{})
+	}()
+	awaitSignal(t, pollEvery(t, time.Millisecond), "the turn ends once the bridge has hung up", func() bool {
+		d.link.HangUp()
+		select {
+		case <-ended:
+			return true
+		default:
+			return false
+		}
+	})
 	flushTelemetry(t, exporter)
 
 	if d.turnSpan != (turnSpan{}) {

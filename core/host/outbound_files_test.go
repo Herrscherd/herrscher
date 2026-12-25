@@ -337,7 +337,7 @@ func TestFailedBatchNamesOnlyItsFiles(t *testing.T) {
 	gw := &batchFileGateway{failing: "a10.png"}
 	d := newOutboundDriver([]contracts.Gateway{gw}, root)
 
-	d.sendReplyFiles(context.Background(), 0, d.gateways[0], gw, files)
+	d.sendReplyFiles(context.Background(), roomAt(0, gw), gw, files)
 
 	if len(gw.batches) != 2 || len(gw.batches[0]) != filesPerSendBatch || !slices.Equal(gw.batches[1], []string{"a10.png"}) {
 		t.Fatalf("batches = %q, want the eleven files sent as ten then one", gw.batches)
@@ -360,7 +360,7 @@ func TestFailedFirstBatchStillSendsTheNextOne(t *testing.T) {
 	gw := &batchFileGateway{failing: "a0.png"}
 	d := newOutboundDriver([]contracts.Gateway{gw}, root)
 
-	d.sendReplyFiles(context.Background(), 0, d.gateways[0], gw, files)
+	d.sendReplyFiles(context.Background(), roomAt(0, gw), gw, files)
 
 	if len(gw.batches) != 2 || !slices.Equal(gw.batches[1], []string{"a10.png"}) {
 		t.Fatalf("batches = %q, want the second batch sent after the first failed", gw.batches)
@@ -382,7 +382,7 @@ func TestCancelledTurnNamesTheRemainingFilesOnce(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	d.sendReplyFiles(ctx, 0, d.gateways[0], gw, files)
+	d.sendReplyFiles(ctx, roomAt(0, gw), gw, files)
 
 	if len(gw.batches) != 0 {
 		t.Fatalf("batches = %q, want nothing sent after cancellation", gw.batches)

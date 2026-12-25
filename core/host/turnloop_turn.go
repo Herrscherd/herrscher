@@ -21,7 +21,7 @@ import (
 func (d *sessionDriver) pump(ctx context.Context) {
 	defer func() {
 		d.retryRemovals()
-		d.abandonDrained(ctx, d.queue.drain())
+		d.abandonDrained(ctx, d.queue.Close())
 	}()
 	if !d.startReader(ctx) {
 		return
@@ -33,13 +33,9 @@ func (d *sessionDriver) pump(ctx context.Context) {
 			return
 		case <-d.drops.wakeup():
 			d.flushDrops(ctx)
-		case relay := <-d.relays:
-			if ctx.Err() != nil {
-				d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
-				continue
-			}
-			d.relayEvent(ctx, relay)
-		case <-d.queue.wakeup():
+		case relay := <-d.delivery.Relays():
+			d.delivery.Show(ctx, relay, d.saidElsewhere)
+		case <-d.queue.Wakeup():
 			item, ok := d.nextQueued()
 			if ok && !d.handleQueued(ctx, item) {
 				d.retireUnstarted(ctx, item)
@@ -58,7 +54,7 @@ func (d *sessionDriver) flushDrops(ctx context.Context) {
 }
 
 func (d *sessionDriver) startReader(ctx context.Context) bool {
-	if err := d.startDemux(ctx); err != nil {
+	if err := d.link.Start(ctx); err != nil {
 		slog.Error("the bridge reader cannot start", "err", err)
 		return false
 	}
@@ -70,7 +66,7 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		return false
 	}
 	if item.ev.T == eventwire.EventCompactNow {
-		d.runCompactNow(ctx, d.takeCompactInstruction())
+		d.compaction.Manual(ctx)
 		d.releaseTurn()
 		return true
 	}
@@ -89,14 +85,13 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		d.releaseTurn()
 		return true
 	}
-	item.read.settle()
-	d.turnReading = 0
+	item.read.Settle()
+	d.compaction.Measured(0)
 	d.calls = timeline.Recorder{}
 	d.runTurn(ctx, event, guard)
-	d.activeTurnID = ""
-	d.pickTurnID = ""
+	d.mark.Clear()
 	d.closeTurn()
-	d.maybeAutoCompact(ctx)
+	d.compaction.Automatic(ctx)
 	d.releaseTurn()
 	return true
 }
@@ -142,16 +137,15 @@ func (d *sessionDriver) inTurn() bool {
 
 func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts.Event, tokenGuard, bool) {
 	event := item.ev
-	d.saidElsewhere = event.T == eventwire.EventInput && outsideBoundGateways(item.origin, d.boundGateways())
+	d.saidElsewhere = event.T == eventwire.EventInput && d.outsideAudience(item.origin)
 	if event.T != eventwire.EventInput {
 		event.SessionIncarnation = ""
 		event.TurnID = ""
 		if event.T == eventwire.EventPick {
-			d.pickTurnID = newTurnID()
-			event.TurnID = d.pickTurnID
+			event.TurnID = newTurnID()
 		}
 		event.Agent = ""
-		d.activeTurnID = ""
+		d.mark.Pick(event.TurnID)
 		return event, tokenGuard{}, true
 	}
 	if !d.accessKept() {
@@ -177,7 +171,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 	}
 	event.SessionIncarnation = d.incarnation
 	event.Agent = d.agent
-	d.activeTurnID = event.TurnID
+	d.mark.Open(event.TurnID)
 	d.openTurn(time.Now().UTC())
 	if d.sink.TurnOpened != nil {
 		d.sink.TurnOpened(event.TurnID)
@@ -199,27 +193,13 @@ func (d *sessionDriver) runTurn(ctx context.Context, event contracts.Event, guar
 	if d.telemetry.Enabled() {
 		d.turnSpan = d.openTurnSpan()
 	}
-	select {
-	case <-d.hangup:
-	default:
-	}
-	if !d.announceLanguage(ctx) || !d.sendToBridge(ctx, event) {
+	d.link.ForgetHangUp()
+	if !d.announceLanguage(ctx) || !d.link.Send(ctx, event) {
 		d.abandon(ctx, event)
 		return
 	}
 	if !d.awaitTurn(ctx, guard) {
 		d.abandon(ctx, event)
-	}
-}
-
-func (d *sessionDriver) sendToBridge(ctx context.Context, event contracts.Event) bool {
-	select {
-	case d.toBridge <- event:
-		return true
-	case <-d.hangup:
-		return false
-	case <-ctx.Done():
-		return false
 	}
 }
 
@@ -251,10 +231,10 @@ func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 		case <-ctx.Done():
 			d.metrics.TurnAbandoned()
 			return false
-		case <-d.hangup:
+		case <-d.link.Gone():
 			d.metrics.TurnAbandoned()
 			return false
-		case event, ok := <-d.inbox:
+		case event, ok := <-d.link.Frames():
 			if !ok {
 				d.metrics.TurnAbandoned()
 				return false

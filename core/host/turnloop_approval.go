@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 func (d *sessionDriver) remember(req approval.Request) {
@@ -54,29 +55,27 @@ func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req 
 	hint := d.hostText(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + approvalID, "Help": "approve allow --help"})
 	d.publishApproval(asked.StreamEvents())
 	announcements := asked.AnswererEvents()
-	d.eachGatewayFor(deliveryAgreement, func(_ int, gateway contracts.GatewaySet) {
-		d.announceApproval(ctx, gateway, announcements, prompt, hint, choices)
-	})
+	for _, room := range d.audience.Rooms(audience.Agreement) {
+		d.announceApproval(ctx, room, announcements, prompt, hint, choices)
+	}
 }
 
-func (d *sessionDriver) announceApproval(ctx context.Context, gateway contracts.GatewaySet, announcements []contracts.Event, prompt, hint string, opts []contracts.Choice) {
-	channel := d.renderChannel(gateway)
-	if gateway.Gateway != nil {
-		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}
+func (d *sessionDriver) announceApproval(ctx context.Context, room audience.Room, announcements []contracts.Event, prompt, hint string, opts []contracts.Choice) {
+	conv := d.audience.Conversation(room)
+	if room.Gateway != nil {
 		for idx := range announcements {
-			emitApprovalEvent(gateway.Gateway, conv, announcements[idx])
+			emitApprovalEvent(room.Gateway, conv, announcements[idx])
 		}
 	}
-	if mr, ok := gateway.Reader.(contracts.MenuRouter); ok && channel != "" {
-		if _, err := mr.RouteMenu(ctx, channel, "", prompt, d.name, opts); err == nil {
+	if mr, ok := room.Reader.(contracts.MenuRouter); ok && conv.ID != "" {
+		if _, err := mr.RouteMenu(ctx, conv.ID, "", prompt, d.name, opts); err == nil {
 			return
 		}
 	}
-	if gateway.Gateway == nil {
+	if room.Gateway == nil {
 		return
 	}
-	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}
-	obs.LogCleanup(contracts.Degrade(gateway.Gateway).Menu(ctx, conv, "", prompt+hint, opts))
+	obs.LogCleanup(contracts.Degrade(room.Gateway).Menu(ctx, conv, "", prompt+hint, opts))
 }
 
 func (d *sessionDriver) publishApproval(events []contracts.Event) {
@@ -99,9 +98,5 @@ func emitApprovalEvent(gateway contracts.Gateway, conv contracts.Conversation, e
 
 func (d *sessionDriver) remindApproval(ctx context.Context, approvalID string) {
 	notice := contracts.Notice{Code: contracts.CodeApprovalReminder, Args: []contracts.Arg{contracts.Text(clitext.ParamName, d.name), contracts.Text("Approval", approvalID)}}
-	d.eachGatewayFor(deliveryAgreement, func(index int, gateway contracts.GatewaySet) {
-		if gateway.Gateway != nil {
-			d.enqueueNotice(ctx, index, gateway, notice, true)
-		}
-	})
+	d.delivery.TellAgreement(ctx, notice)
 }

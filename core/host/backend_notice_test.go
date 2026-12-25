@@ -16,7 +16,7 @@ func TestABackendNoticeIsDeliveredToTheNoticeSink(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
-	go d.deliverNotices(ctx)
+	d.delivery.Start(ctx)
 	guard := tokenGuard{}
 	d.relayTurnEvent(ctx, &guard, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)}, 0)
 	record := awaitNotice(t, gateway)
@@ -30,7 +30,7 @@ func TestABackendNoticeReachesTheAttachedTabs(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
-	go d.deliverNotices(ctx)
+	d.delivery.Start(ctx)
 	var tapped []contracts.Event
 	d.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
 	guard := tokenGuard{}
@@ -47,12 +47,12 @@ func TestABackendNoticeFailureRelaysNoCompactionFailure(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
-	go d.deliverNotices(ctx)
+	d.delivery.Start(ctx)
 	d.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
 	awaitCall(t, gateway.calls)
 	drainNotices(t, d)
 	select {
-	case relay := <-d.relays:
+	case relay := <-d.delivery.Relays():
 		t.Fatalf("backend notice relayed %+v", relay)
 	default:
 	}
@@ -63,7 +63,7 @@ func TestABackendNoticeWithANonNumericCodeIsNotDelivered(t *testing.T) {
 		gateway := newNoticeGateway()
 		ctx, cancel := context.WithCancel(context.Background())
 		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
-		go d.deliverNotices(ctx)
+		d.delivery.Start(ctx)
 		d.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: value})
 		expectNoNotice(t, gateway, d)
 		cancel()
@@ -88,9 +88,8 @@ func TestABackendNoticeSkipsAGatewayWithoutNoticeSink(t *testing.T) {
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	guard := tokenGuard{}
 	d.relayTurnEvent(ctx, &guard, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)}, 0)
-	if queued := len(d.notices); queued != 0 {
-		t.Fatalf("%d notices queued for a gateway without NoticeSink, want none", queued)
-	}
+	d.delivery.Start(ctx)
+	drainNotices(t, d)
 	select {
 	case text := <-gateway.posts:
 		t.Fatalf("gateway without NoticeSink received %q", text)

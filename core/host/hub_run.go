@@ -31,6 +31,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
@@ -88,15 +89,15 @@ func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers
 }
 
 func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr error) error {
-	if settings, ok := errors.AsType[compactorSettingsError](serveErr); ok {
+	if settings, ok := errors.AsType[*compaction.SettingsError](serveErr); ok {
 		return localizeCompactorSettings(messages, lang, settings)
 	}
 	return LocalizeError(messages, lang, serveErr)
 }
 
-func localizeCompactorSettings(messages *clitext.Messages, lang i18n.Language, settings compactorSettingsError) error {
+func localizeCompactorSettings(messages *clitext.Messages, lang i18n.Language, settings *compaction.SettingsError) error {
 	notice := cli.Localize(messages, settings, lang).Error()
-	text := messages.CausedText(lang, localized.CauseError(notice), clitext.CompactionStackNamed, map[string]any{clitext.ParamName: settings.stage})
+	text := messages.CausedText(lang, localized.CauseError(notice), clitext.CompactionStackNamed, map[string]any{clitext.ParamName: settings.Stage})
 	return cli.Phrase(text, settings)
 }
 
@@ -130,7 +131,7 @@ type hubSettings struct {
 	cfg          config.Config
 	contextDelta bool
 	stablePrefix bool
-	compaction   compactionPolicy
+	compaction   *compaction.Policy
 	issueTargets []issuetrigger.Target
 	devicePlan   devicelink.Plan
 	pluginWrites pluginWritesSetting
@@ -166,7 +167,7 @@ func hubSettingsBeforeState(ctx context.Context, messages *clitext.Messages, opt
 	settings.contextDelta, settings.stablePrefix, envIgnored = daemonSwitches(envx.Getenv, cfg)
 	warnIgnored(messages, options.Warnings, options.languageSource(), clitext.WarnEnvIgnored, envIgnored)
 	settings.ignored = append(slices.Clone(cfg.Ignored), envIgnored...)
-	settings.compaction, err = newCompactionPolicy(ctx, messages, options.languageSource(), options.Warnings, options.CompactPercent, options.CompactStack, options.ContextLimits)
+	settings.compaction, err = options.compactionPolicy(ctx, messages)
 	if err != nil {
 		return hubSettings{}, messages.CausedFailure(i18n.English, err, clitext.ServeCompaction, nil)
 	}
@@ -273,8 +274,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		newSkillWatch(messages, sessions.notices),
 	)
 	defer stopFleet()
-	policy := settings.compaction
-	sessions.compaction = policy
+	sessions.compaction = settings.compaction
 	telemetry, stopTelemetry := startTelemetryForConfig(ctx, messages, options.operatorLanguage(), log, cfg)
 	defer stopTelemetry()
 	sessions.telemetry = telemetry
@@ -348,7 +348,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Interfaces:  deps.uiRejected,
 		RTK:         measuredRTK,
 		Connectors:  deps.connectors.checked(),
-		Compactors:  policy.names,
+		Compactors:  settings.compaction.Stack(),
 		Compactions: func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
 	}))
 	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withResumeClaims(deps.handler.ClaimResumedWorkdir))

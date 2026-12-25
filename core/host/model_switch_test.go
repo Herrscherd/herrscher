@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -59,13 +58,15 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", ChannelID: "c1", Vendor: "alpha", ModelID: "big"}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	policy := compactPolicy(50)
-	policy.limits = contextwindow.NewLimits("", nil)
+	policy := compactPolicy(t, 50)
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 	d.terms = liveModelTerms(st, switchingModels(t), "s1")
-	d.compaction = policy
+	contextLimit := func() int {
+		now := d.modelNow()
+		return policy.LimitFor(now.Vendor, now.Window)
+	}
 
-	if got := d.contextLimit(); got != 1_050_000 {
+	if got := contextLimit(); got != 1_050_000 {
 		t.Fatalf("contextLimit on big = %d, want 1050000", got)
 	}
 	if got := d.modelNow().Rates.Input; got != 5 {
@@ -75,7 +76,7 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 	if _, err := st.SetBackendTarget("s1", "alpha", "", "small"); err != nil {
 		t.Fatalf("SetBackendTarget: %v", err)
 	}
-	if got := d.contextLimit(); got != 200_000 {
+	if got := contextLimit(); got != 200_000 {
 		t.Fatalf("contextLimit after switch to small = %d, want 200000: compaction would fire at the old window", got)
 	}
 	if got := d.modelNow().Rates.Input; got != 1 {
@@ -106,8 +107,7 @@ func TestUnofferedModelWarnsOnceForTheSession(t *testing.T) {
 	}
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
 	d.terms = liveModelTerms(st, switchingModels(t), "s1")
-	for range 5 {
-		d.contextLimit()
+	for range 10 {
 		d.modelNow()
 	}
 	if got := strings.Count(logs.String(), "no longer resolves"); got != 1 {

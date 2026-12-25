@@ -47,8 +47,8 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 
 	mustPush(t, driver.queue, inputFrame("à éditer"))
 	mustPush(t, driver.queue, inputFrame("à retirer"))
-	waiting := driver.queue.snapshot()
-	editID, dropID := waiting[0].id, waiting[1].id
+	waiting := driver.queue.Messages()
+	editID, dropID := waiting[0].ID, waiting[1].ID
 
 	if out, err := fx.run("queue", "edit", "--name", "api", "--id", editID, "--text", "édité"); err != nil || out == "" {
 		t.Fatalf("queue edit: %v", err)
@@ -56,7 +56,7 @@ func TestQueueChangesReachTheEventsSocketForEachOperation(t *testing.T) {
 	if out, err := fx.run("queue", "drop", "--name", "api", "--id", dropID); err != nil || out == "" {
 		t.Fatalf("queue drop: %v", err)
 	}
-	if got, ok := driver.queue.take(); !ok || got.ev.Text != "édité" {
+	if got, ok := driver.queue.Take(); !ok || got.ev.Text != "édité" {
 		t.Fatalf("the turn takes %q ok=%t, want the edited message", got.ev.Text, ok)
 	}
 
@@ -131,7 +131,7 @@ func TestARefusedDropOfAGuaranteedMessageSendsNoQueueEvent(t *testing.T) {
 	fx := newQueueFixtureFor(t, driver)
 
 	mustPush(t, driver.queue, queued{ev: contracts.Event{T: "input", Who: authorSeed, Text: "tâche"}, guaranteed: true})
-	id := driver.queue.snapshot()[0].id
+	id := driver.queue.Messages()[0].ID
 	tap.snapshot()
 	if out, err := fx.run("queue", "drop", "--name", "api", "--id", id); err == nil || out != "" {
 		t.Fatal("drop of a seed was accepted")

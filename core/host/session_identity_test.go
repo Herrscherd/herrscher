@@ -21,7 +21,7 @@ func TestSessionInfoCarriesTheHostBranchAndAccountOfEachSession(t *testing.T) {
 		}
 	}
 
-	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), &fakeWTC{}, compactPolicy(0), knownTermsOfSessions(nil))
+	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), &fakeWTC{}, compactPolicy(t, 0), knownTermsOfSessions(nil))
 	byName := make(map[string]struct{ host, branch, account string })
 	for _, info := range infos {
 		byName[info.Name] = struct{ host, branch, account string }{info.Host, info.Branch, info.Account}

@@ -39,12 +39,12 @@ func (g *turnIDRoutedGateway) EmitTo(_ contracts.Conversation, e contracts.Event
 func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
 	var got []state.TranscriptEntry
 	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
 
-	d.activeTurnID = "turn-7"
+	d.mark.Open("turn-7")
 	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "hi", "hi", 0, turnUsage{}))
-	d.activeTurnID = ""
+	d.mark.Clear()
 	obs.LogCleanup(d.recordEntry("notice", "", exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
 
 	if len(got) != 2 {
@@ -93,7 +93,7 @@ func TestEveryReplyFanOutCarriesItsTurnID(t *testing.T) {
 		{Gateway: plain, Reader: plain},
 		{Gateway: routed, Reader: routed},
 	}, nil, nil, io.Discard)
-	d.activeTurnID = "turn-7"
+	d.mark.Open("turn-7")
 	var tapped []contracts.Event
 	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
 
@@ -123,7 +123,7 @@ func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 	gateway := &turnIDPlainGateway{}
 	fromBridge := make(chan contracts.Event, 1)
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
 	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 	ctx := context.Background()

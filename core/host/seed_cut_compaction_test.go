@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -121,11 +120,9 @@ func seedWithHistoryStage(t *testing.T, backend contracts.Backend, budget time.D
 func seedWithStage(t *testing.T, stage contracts.Compactor, backend contracts.Backend, budget time.Duration, emissions *seedEmissions) (string, error) {
 	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	policy := compactPolicy(50, "oak")
-	policy.plugins["oak"] = stage
-	policy.historyEditors[backendfixture.Kind] = true
-	policy.limits = contextwindow.NewLimits("1000", nil)
-	table.compaction = policy
+	settings := withStage(compactSettings(50, "oak"), "oak", stage)
+	settings.ContextLimits = map[string]int{backendfixture.Kind: 1000}
+	table.compaction = policyOf(t, settings)
 	runtime := oneShotSeedRuntime{
 		asked:    stubSeedDesk(t),
 		persists: newPersistWrites(),

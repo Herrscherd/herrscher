@@ -1,0 +1,67 @@
+package audience
+
+import (
+	"context"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+
+	"github.com/Herrscherd/herrscher/core/internal/obs"
+)
+
+const postLimit = 2000
+
+// Emit shows an event in a room. It reports false, and shows nothing, when the
+// gateway of the room no longer follows the session. A room without a gateway
+// has nothing to show: it is not a refusal.
+func (a *Audience) Emit(ctx context.Context, room Room, event contracts.Event) bool {
+	if a.Released(room.Kind()) {
+		return false
+	}
+	conversation := a.Conversation(room)
+	switch sink := room.Gateway.(type) {
+	case nil:
+	case contracts.RoutedEventSink:
+		sink.EmitTo(conversation, event)
+	case contracts.EventSink:
+		sink.Emit(event)
+	default:
+		postReply(ctx, room.Gateway, conversation, event)
+	}
+	return true
+}
+
+func postReply(ctx context.Context, gateway contracts.Gateway, conversation contracts.Conversation, event contracts.Event) {
+	if !isFinalReply(event) {
+		return
+	}
+	for _, part := range chunk(event.Text, postLimit) {
+		_, postErr := gateway.Post(ctx, conversation, part)
+		obs.LogCleanup(postErr)
+	}
+}
+
+func chunk(text string, limit int) []string {
+	var parts []string
+	runes := []rune(text)
+	for len(runes) > limit {
+		cut := cutAtNewline(runes, limit)
+		parts = append(parts, string(runes[:cut]))
+		runes = runes[cut:]
+		if runes[0] == '\n' {
+			runes = runes[1:]
+		}
+	}
+	if len(runes) > 0 {
+		parts = append(parts, string(runes))
+	}
+	return parts
+}
+
+func cutAtNewline(runes []rune, limit int) int {
+	for index := limit - 1; index > limit/2; index-- {
+		if runes[index] == '\n' {
+			return index
+		}
+	}
+	return limit
+}

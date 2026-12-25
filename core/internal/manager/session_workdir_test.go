@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -106,14 +107,14 @@ func TestAResumeRefusesASessionWhoseFolderIsGone(t *testing.T) {
 		t.Fatalf("started = %v, want no bridge for a folder that is gone", sup.started)
 	}
 	sess, _ := st.FindSession("keep")
-	if sess.PausedReason != state.PausedWorkdirGone {
+	if sess.PausedReason != pause.WorkdirGone {
 		t.Fatalf("PausedReason = %q, want the pause persisted for the missing folder", sess.PausedReason)
 	}
 }
 
 func TestAResumeClearsAStalePauseWhenTheFolderIsBack(t *testing.T) {
 	h, _, st, _ := archivedSessionWithFolder(t)
-	if err := st.SetPausedReason("keep", state.PausedWorkdirGone); err != nil {
+	if err := st.SetPausedReason("keep", pause.WorkdirGone); err != nil {
 		t.Fatal(err)
 	}
 
@@ -161,7 +162,7 @@ func TestAResumeRefusedForAGoneFolderKeepsABudgetPause(t *testing.T) {
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetPausedReason("keep", state.PausedCost); err != nil {
+	if err := st.SetPausedReason("keep", pause.Cost); err != nil {
 		t.Fatal(err)
 	}
 
@@ -172,7 +173,7 @@ func TestAResumeRefusedForAGoneFolderKeepsABudgetPause(t *testing.T) {
 		t.Fatalf("started = %v, want no bridge for a folder that is gone", sup.started)
 	}
 	sess, _ := st.FindSession("keep")
-	if sess.PausedReason != state.PausedCost {
+	if sess.PausedReason != pause.Cost {
 		t.Fatalf("PausedReason = %q, want the budget pause kept over the folder pause", sess.PausedReason)
 	}
 }
@@ -214,18 +215,18 @@ func TestARenameThatFailsToPersistDoesNotRelaunchAnUnrecordedSession(t *testing.
 
 func TestAStaleFolderSnapshotDoesNotClearABudgetPauseAtAdmission(t *testing.T) {
 	h, _, st, _ := archivedSessionWithFolder(t)
-	if err := st.SetPausedReason("keep", state.PausedCost); err != nil {
+	if err := st.SetPausedReason("keep", pause.Cost); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("keep")
 	stale := sess
-	stale.PausedReason = state.PausedWorkdirGone
+	stale.PausedReason = pause.WorkdirGone
 
 	if err := h.admitWorkdir(stale); err != nil {
 		t.Fatalf("admitWorkdir = %v, want nil for a folder that is back", err)
 	}
 	current, _ := st.FindSession("keep")
-	if current.PausedReason != state.PausedCost {
+	if current.PausedReason != pause.Cost {
 		t.Fatalf("PausedReason = %q, want the budget pause kept against a stale folder snapshot", current.PausedReason)
 	}
 }

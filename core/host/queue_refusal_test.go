@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -56,7 +57,7 @@ func TestAMessageRefusedBecauseTheMemberLeftIsAbandoned(t *testing.T) {
 
 func TestAMessageRefusedByTheBudgetIsAbandoned(t *testing.T) {
 	d := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
-	d.gate = reasonGate{reason: state.PausedCost}
+	d.gate = reasonGate{reason: pause.Cost}
 	tap := &socketTap{}
 	d.emitTap = tap.record
 	if _, _, started := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "budget"}}); started {

@@ -16,6 +16,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -33,7 +35,7 @@ type sessionTable struct {
 
 	checkpoints   checkpoint.Store
 	persists      *inflight.Writes
-	compaction    compactionPolicy
+	compaction    *compaction.Policy
 	store         *state.State
 	quiet         quiet.Gate
 	outboxRoot    string
@@ -68,14 +70,14 @@ type sessionTable struct {
 func (t *sessionTable) percentOfSession(name string) int {
 	if t.store != nil {
 		if sess, ok := t.store.FindSession(name); ok {
-			return t.compaction.percentFor(sess)
+			return t.compaction.PercentFor(sess.CompactPercent)
 		}
 	}
-	return t.compaction.percent
+	return t.compaction.PercentFor(nil)
 }
 
 func newSessionTable(messages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, signIns: newSignInWaits()}
+	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, signIns: newSignInWaits(), compaction: &compaction.Policy{}}
 	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
 	table.relief = newDayRelief()
 	return table
@@ -96,7 +98,6 @@ func (t *sessionTable) oneShotPersists() *inflight.Writes {
 
 func (t *sessionTable) register(name string, driver *sessionDriver) {
 	t.mu.Lock()
-	driver.quiet = t.quiet
 	t.m[name] = driver
 	onRegister := t.onRegister
 	t.mu.Unlock()
@@ -119,7 +120,7 @@ func (t *sessionTable) Rebind(store sessionFinder, name string) bool {
 	if !ok {
 		return false
 	}
-	driver.bind(boundGateways(gateways, sess.BoundGateways()), sess.NotifyLevels, sess.Salons)
+	driver.bind(audience.Following{Gateways: boundGateways(gateways, sess.BoundGateways()), Levels: sess.NotifyLevels, Salons: sess.Salons})
 	return true
 }
 
@@ -199,7 +200,7 @@ func (t *sessionTable) claimIdle(session string) (func(), bool) {
 	if driver == nil {
 		return func() {}, true
 	}
-	if driver.queue.pending() > 0 || !driver.claimTurn() {
+	if driver.queue.Len() > 0 || !driver.claimTurn() {
 		return nil, false
 	}
 	return driver.releaseClaim, true
@@ -323,7 +324,7 @@ func (t *sessionTable) Notify(ctx context.Context, session string, notice contra
 	if driver == nil {
 		return false
 	}
-	driver.tellAllGateways(ctx, notice)
+	driver.delivery.Tell(ctx, notice)
 	return true
 }
 
@@ -340,13 +341,13 @@ func (t *sessionTable) remindApproval(ctx context.Context, session, approvalID s
 
 func (t *sessionTable) tellGateways(ctx context.Context, session string, notice contracts.Notice) {
 	if driver := t.lookup(session); driver != nil {
-		driver.tellAllGateways(ctx, notice)
+		driver.delivery.Tell(ctx, notice)
 	}
 }
 
 func (t *sessionTable) relayToGateways(ctx context.Context, session string, event contracts.Event) {
 	if driver := t.lookup(session); driver != nil {
-		driver.relayToGateways(ctx, event)
+		driver.delivery.Relay(ctx, event)
 	}
 }
 

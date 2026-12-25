@@ -4,8 +4,11 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"runtime"
 	"syscall"
 )
+
+const errWindowsInvalidName = syscall.Errno(123)
 
 type conditionProbe struct {
 	dir     string
@@ -78,5 +81,12 @@ func (w *readWatch) record(err error) {
 
 func hidesAMatch(err error) bool {
 	errno, fromSystem := errors.AsType[syscall.Errno](err)
-	return fromSystem && !errors.Is(err, fs.ErrNotExist) && errno != syscall.ENOTDIR && errno != syscall.ELOOP
+	return fromSystem && !errors.Is(err, fs.ErrNotExist) && !namesNothing(errno)
+}
+
+func namesNothing(errno syscall.Errno) bool {
+	if runtime.GOOS == "windows" && errno == errWindowsInvalidName {
+		return true
+	}
+	return errno == syscall.ENOTDIR || errno == syscall.ELOOP || errno == syscall.ENAMETOOLONG
 }

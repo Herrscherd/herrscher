@@ -75,7 +75,7 @@ func TestStandingsReadsAConditionNothingCanMatchAsUnmet(t *testing.T) {
 			t.Skipf("symlinks unavailable: %v", err)
 		}
 	}
-	for _, condition := range []string{"absent/*.md", "absent", "plain/*.md", "plain/a.md", "out/*.md", "out/a.md", "loop/*.md", "loop/a.md", "dangling", "*/a.md"} {
+	for _, condition := range []string{"absent/*.md", "absent", "plain/*.md", "plain/a.md", "out/*.md", "out/a.md", "loop/*.md", "loop/a.md", "dangling", "*/a.md", strings.Repeat("n", 300), strings.Repeat("n", 300) + "/*.md", "a:b|c.md"} {
 		t.Run(condition, func(t *testing.T) {
 			standings, err := standingsWhen(t, session, condition, "web")
 			if err != nil {

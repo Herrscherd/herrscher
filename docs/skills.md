@@ -306,7 +306,8 @@ leaves the directory, contains a NUL byte or is not a valid pattern is refused w
 It is evaluated on every turn through a root confined to the session directory, so a link
 pointing outside never matches. When nothing matches and a directory the condition goes through
 cannot be read, the condition is unknown rather than unmet: the skill keeps the state it has in the
-session, and the daemon log names the skill and the cause. A missing path is an unmet condition.
+session, and the daemon log names the skill and the cause. A path that is missing, or that the file
+system cannot hold, is an unmet condition.
 
 The sets and the library are read on every turn, so a change applies from the next turn on.
 When the state or the library directory cannot be read, the set in force stays and a warning is

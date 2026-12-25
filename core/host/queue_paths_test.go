@@ -111,7 +111,7 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 	synctest.Test(t, func(t *testing.T) {
 		published := make(chan contracts.Event, 1)
 		runtime := oneShotSeedRuntime{
-			desk:        seedDesk(t),
+			asked:       seedDesk(t),
 			persists:    newPersistWrites(),
 			messages:    clitext.NewMessages(),
 			publish:     func(_ string, event contracts.Event) { published <- event },

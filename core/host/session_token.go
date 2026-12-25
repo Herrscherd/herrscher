@@ -5,12 +5,8 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 
-	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-// TokenVar is the environment variable a session's approval hook reads its token from.
-const TokenVar = control.ApprovalKeyVar
 
 func (t *sessionTable) issueToken(session string) string {
 	t.mu.Lock()

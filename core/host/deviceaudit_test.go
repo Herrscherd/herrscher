@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"strconv"
@@ -446,7 +445,7 @@ func TestAnApprovalAnsweredByAnOperatorIsAuditedAsRefusedHuman(t *testing.T) {
 	rig := auditedRig(t, spans, counts)
 	const approvalID = "audit-human"
 	rig.hub.approvals = testApprovals(t, named(approvalID))
-	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, rig.st, nil, rig.hub.approvals, nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
+	if err := mountApproveFamily(rig.reg, clitext.NewMessages(), fixedLanguage(i18n.English), rig.st, rig.hub.approvals, consentOver(rig.st, rig.hub.approvals), nil, accessOver(t, rig.st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), nil); err != nil {
 		t.Fatal(err)
 	}
 	operator := rig.pairAndApprove("operator")

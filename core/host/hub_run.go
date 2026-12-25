@@ -356,7 +356,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.hosts = newHostPlacer(messages, store, newPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)
 	runningHub.models = options.Models
 	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessions.keeper)
-	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)
+	runningHub.asked = deps.asked
 	runningHub.selfRestarts = newSelfRestarts(store)
 	deps.notices.bind(func(session string, notice contracts.Notice) {
 		runningHub.announce(session, notice)

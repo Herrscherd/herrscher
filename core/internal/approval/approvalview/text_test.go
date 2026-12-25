@@ -1,7 +1,6 @@
-package host
+package approvalview
 
 import (
-	"bytes"
 	"errors"
 	"testing"
 	"time"
@@ -28,7 +27,7 @@ func TestEveryDenialIsToldToTheAgentInItsLanguage(t *testing.T) {
 		{name: "full session", denial: approvaldesk.Denial{Cause: approvaldesk.ByFullSession, Session: "s1", Limit: 8}, want: "herrscher : Bash(git push) a été refusé : la session « s1 » a déjà 8 appels d'outils qui sont en attente d'un humain, c'est la limite ; attendez leurs réponses, et demandez moins de choses à la fois"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := approvalDenialText(clitext.NewMessages(), fixedLanguage(i18n.French), tt.denial, "Bash(git push)"); got != tt.want {
+			if got := DenialText(clitext.NewMessages(), i18n.French, tt.denial, "Bash(git push)"); got != tt.want {
 				t.Fatalf("denial = %q, want %q", got, tt.want)
 			}
 		})
@@ -54,11 +53,38 @@ func TestEveryTroubleIsWarnedInTheOperatorsLanguage(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tt.trouble.Request = approval.Request{Tool: "Bash", Subject: "git push"}
-			var warned bytes.Buffer
-			approvalTroubleReporter(clitext.NewMessages(), fixedLanguage(i18n.French), &warned)(tt.trouble)
-			if got := warned.String(); got != tt.want+"\n" {
-				t.Fatalf("warning = %q, want %q", got, tt.want+"\n")
+			if got := TroubleText(clitext.NewMessages(), i18n.French, tt.trouble); got != tt.want {
+				t.Fatalf("warning = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestAWaitIsWrittenForAHuman(t *testing.T) {
+	cases := []struct {
+		wait time.Duration
+		want string
+	}{
+		{0, "0ms"},
+		{50 * time.Millisecond, "50ms"},
+		{999 * time.Millisecond, "999ms"},
+		{time.Second, "1s"},
+		{1100 * time.Millisecond, "1s"},
+		{1500 * time.Millisecond, "2s"},
+		{59 * time.Second, "59s"},
+		{59*time.Second + 600*time.Millisecond, "1m"},
+		{90 * time.Second, "1m30s"},
+		{810 * time.Second, "13m30s"},
+		{59*time.Minute + 59*time.Second, "59m59s"},
+		{59*time.Minute + 59*time.Second + 600*time.Millisecond, "1h"},
+		{time.Hour, "1h"},
+		{90 * time.Minute, "1h30m"},
+		{2*time.Hour + 5*time.Second, "2h5s"},
+		{3*time.Hour + 2*time.Minute + time.Second, "3h2m1s"},
+	}
+	for _, c := range cases {
+		if got := humanWait(c.wait); got != c.want {
+			t.Errorf("humanWait(%v) = %q, want %q", c.wait, got, c.want)
+		}
 	}
 }

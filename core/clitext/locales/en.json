@@ -14622,11 +14622,6 @@
     "other": "approvals: smart mode could not rate {{.Request}}, so it is decided as in ask mode"
   },
   {
-    "id": "cli.approval.unknown_consumer",
-    "description": "The daemon refuses an approval request whose consumer it does not know, so nothing is asked of the operator",
-    "other": "herrscher: this approval request has no known consumer, so this tool call is refused"
-  },
-  {
     "id": "cli.approval.refusal.invalid",
     "description": "The transport refused an approval because the request or its answer was malformed, so the tool call is denied",
     "other": "herrscher: this approval was refused because its request or its answer was malformed"

@@ -173,7 +173,6 @@ func newRig(t *testing.T, lang i18n.Language, change ...func(*approvecmd.Needs))
 		Answerer:       func(context.Context) approval.Answerer { return approval.Answerer{} },
 		RatesRisk:      func() bool { return false },
 		LearnedSkills:  func() (string, string) { return "", "" },
-		Shown:          func(request approval.Request) string { return request.Subject },
 		UnknownSession: func(string) error { return errUnknownSession },
 		Resume:         func() { built.resumed++ },
 		Now:            func() time.Time { return time.Date(2026, 12, 21, 23, 0, 0, 0, time.UTC) },

@@ -19,6 +19,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
@@ -81,7 +83,7 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 		t.Fatalf("second approval event = %+v, want the subject", got[1])
 	}
 
-	if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "s1", approvalPickPrefix+pending.ID+":allow"); err != nil || !handled {
+	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Once)); err != nil || !handled {
 		t.Fatal("the allow button must settle the pending call")
 	}
 	awaitAsk(t, out)
@@ -129,38 +131,6 @@ func TestEnvValueStaysOffTheEventStreamButNotTheChat(t *testing.T) {
 	}
 	if !hasSubjectEvent(tapped, "id1", "Herrscher(env set --key API_HOST --value …)") {
 		t.Fatalf("the event stream subject = %+v, want the displayed subject", tapped)
-	}
-}
-
-func TestStreamSubjectShowsOnlyTheDisplayedSubject(t *testing.T) {
-	tests := []struct {
-		name string
-		req  approval.Request
-		want string
-	}{
-		{name: "a verb shows its displayed form", req: approval.Request{Tool: approval.VerbTool, Subject: "drive write notes/a.md", Shown: "drive write notes/a.md"}, want: "Herrscher(drive write notes/a.md)"},
-		{name: "a verb without a displayed form is hidden", req: approval.Request{Tool: approval.VerbTool, Subject: "env set API_HOST hunter2"}, want: "Herrscher(…)"},
-		{name: "a tool shows its subject", req: approval.Request{Tool: "Bash", Subject: "make test"}, want: "Bash(make test)"},
-		{name: "a tool without subject shows its name", req: approval.Request{Tool: "Bash"}, want: "Bash"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := streamSubject(tt.req); got != tt.want {
-				t.Fatalf("streamSubject = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestStreamSubjectIsBoundedWhateverTheTool(t *testing.T) {
-	long := strings.Repeat("x", 3*subjectMaxLen)
-	for _, req := range []approval.Request{
-		{Tool: "Bash", Subject: long},
-		{Tool: approval.VerbTool, Subject: long, Shown: long},
-	} {
-		if got := []rune(streamSubject(req)); len(got) > subjectMaxLen+1 {
-			t.Fatalf("streamSubject(%s) has %d runes, want at most %d", req.Tool, len(got), subjectMaxLen+1)
-		}
 	}
 }
 
@@ -212,7 +182,7 @@ func TestApprovalListHidesSecretValues(t *testing.T) {
 	if strings.Contains(listed, "hunter2") || !strings.Contains(listed, "mail.password") {
 		t.Fatalf("approve list = %s, want the key without its value", listed)
 	}
-	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
+	mustAnswerApprovalPick(t, approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Refused))
 	awaitAsk(t, out)
 }
 
@@ -244,7 +214,7 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
-	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
+	mustAnswerApprovalPick(t, approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Refused))
 	awaitAsk(t, out)
 
 	replay := journal.CatchUp(protocol.EventCursor{Session: "s1"}, journal.Current())
@@ -277,7 +247,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	if opened[0].T != eventwire.EventApproval || opened[0].Value != pending.ID || opened[0].Session != "seed" {
 		t.Fatalf("one-shot approval event = %+v, want approval %s on seed", opened[0], pending.ID)
 	}
-	if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "seed", approvalPickPrefix+pending.ID+":deny"); err != nil || !handled {
+	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "seed", approvalview.Pick(pending.ID, approvaldesk.Refused)); err != nil || !handled {
 		t.Fatal("the deny button must settle the pending call")
 	}
 	awaitAsk(t, out)
@@ -305,7 +275,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	readStreamedEvents(t, client, 2)
 
 	gate.shut()
-	if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "seed", approvalPickPrefix+pending.ID+":deny"); err != nil || !handled {
+	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "seed", approvalview.Pick(pending.ID, approvaldesk.Refused)); err != nil || !handled {
 		t.Fatal("the deny button must settle the pending call")
 	}
 	awaitAsk(t, out)

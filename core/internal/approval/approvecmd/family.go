@@ -80,7 +80,7 @@ type Sessions interface {
 	Refreshed(ctx context.Context, session string) string
 }
 
-// Needs is everything the approval commands are built from. Language is the language of the operator, and Answerer is who calls. Ask puts a call of session to the desk and returns the reason of a refusal. RatesRisk reports whether a model rates the calls of the smart mode. LearnedSkills returns the variable that overrides the setting of the same name, and its value. Shown is the subject of a request as people may read it. UnknownSession refuses the name of a session that is not there. Resume wakes the turns that a setting held back. AskBound and ModeBound are the longest those two commands run.
+// Needs is everything the approval commands are built from. Language is the language of the operator, and Answerer is who calls. Ask puts a call of session to the desk and returns the reason of a refusal. RatesRisk reports whether a model rates the calls of the smart mode. LearnedSkills returns the variable that overrides the setting of the same name, and its value. UnknownSession refuses the name of a session that is not there. Resume wakes the turns that a setting held back. AskBound and ModeBound are the longest those two commands run.
 type Needs struct {
 	Messages       *clitext.Messages
 	Language       func() i18n.Language
@@ -94,7 +94,6 @@ type Needs struct {
 	Ask            func(ctx context.Context, session string, request approval.Request) (approval.Decision, string)
 	RatesRisk      func() bool
 	LearnedSkills  func() (name, value string)
-	Shown          func(request approval.Request) string
 	UnknownSession func(session string) error
 	Resume         func()
 	Now            func() time.Time

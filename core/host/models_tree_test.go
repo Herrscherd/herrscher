@@ -8,7 +8,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -71,7 +70,7 @@ func TestASessionRefreshesTheMountedModelsOnlyWhenTheOperatorAllowsIt(t *testing
 			t.Fatalf("a session refreshing the models without a desk: err = %v, want a session-alone refusal", err)
 		}
 		approvalTab := testApprovals(t)
-		h.desk = hubDesk(st, approvalTab, newSessionTable(clitext.NewMessages(), nil, nil))
+		h.asked = consentOver(st, approvalTab)
 		results := make(chan error, 1)
 		go func() {
 			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("revue")), refresh)

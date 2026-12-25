@@ -59,7 +59,7 @@ func TestMCPToolRuleDecidesBeforeAnyPrompt(t *testing.T) {
 	for tool, want := range map[string]approval.Decision{"write_file": approval.Deny, "read_file": approval.Allow} {
 		decided := make(chan approval.Decision, 1)
 		go func() {
-			decision, _ := desk.decideWithin(context.Background(), 30*time.Second, "s1", approval.Request{Tool: "mcp__docs__" + tool})
+			decision, _ := desk.DecideWithin(context.Background(), 30*time.Second, "s1", approval.Request{Tool: "mcp__docs__" + tool})
 			decided <- decision
 		}()
 		select {

@@ -19,8 +19,6 @@ import (
 var ErrStateLockBusy = localized.NewSentinel(clitext.HostFaultStateLockBusy, "the state lock is held by another process (a daemon starting, or another herrscher command) and no daemon answered on the command socket: retry in a moment")
 
 var (
-	errApprovalNotOwned            = localized.NewSentinel(clitext.HostFaultApprovalNotOwned, "approval belongs to another session")
-	errApprovalPickMalformed       = localized.NewSentinel(clitext.HostFaultApprovalPickMalformed, "approval pick is malformed")
 	errDaemonRequired              = localized.NewSentinel(clitext.HostFaultDaemonRequired, "this command needs the running herrscher daemon, and none answered on the command socket")
 	errNoGatewayPlugin             = localized.NewSentinel(clitext.HostFaultNoGatewayPlugin, "no gateway plugin registered")
 	errGatewayFactoryEmpty         = localized.NewSentinel(clitext.HostFaultGatewayFactoryEmpty, "factory returned no gateway")

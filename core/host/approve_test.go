@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 type menuGatewayFake struct {
@@ -129,7 +130,7 @@ func TestPickRoutesApprovalValuesAwayFromTheBackend(t *testing.T) {
 			done <- d
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
-		if !testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("s-no-driver", approvalPickPrefix+id+":deny") {
+		if !testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, approvals: approvalTab, sessions: sessionTab}).Pick("s-no-driver", approvalview.Pick(id, approvaldesk.Refused)) {
 			t.Fatal("an approval pick must be handled even with no live driver")
 		}
 		if d := <-done; d != approval.Deny {

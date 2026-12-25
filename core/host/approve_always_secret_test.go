@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 func envSecretRequest(t *testing.T) approval.Request {
@@ -26,7 +26,7 @@ func TestAlwaysOnASecretAllowsOnceWithoutWritingARule(t *testing.T) {
 	approvals := testApprovals(t, servedTo(sessions), reportedTo(testLanguage(), &warn), ruledIn(rules))
 	out := askInBackground(approvals, "s1", envSecretRequest(t), askPolicy(), approval.ModeAsk, time.Minute)
 	pending := onlyPending(t, approvals)
-	if handled, err := answerApprovalPick(clitext.NewMessages(), approvals, "s1", approvalPickPrefix+pending.ID+":allow-always"); err != nil || !handled {
+	if handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Always)); err != nil || !handled {
 		t.Fatal("the operator's pick was not taken")
 	}
 	if got := awaitAsk(t, out); got.decision != approval.Allow {
@@ -106,31 +106,6 @@ func TestNoWarningOnASecretRequestCarriesTheSecret(t *testing.T) {
 	}
 }
 
-func TestTheAlwaysChoiceIsNotOfferedForAHiddenSubject(t *testing.T) {
-	values := choiceValues(approvalChoices("p1", envSecretRequest(t)))
-	if slices.Contains(values, approvalPickPrefix+"p1:"+scopeWord(approvaldesk.Always)) {
-		t.Fatalf("choices %q offer allow-always for a masked subject", values)
-	}
-	for _, want := range []approvaldesk.Scope{approvaldesk.Once, approvaldesk.ForSession, approvaldesk.Refused} {
-		if !slices.Contains(values, approvalPickPrefix+"p1:"+scopeWord(want)) {
-			t.Fatalf("choices %q lack %q", values, scopeWord(want))
-		}
-	}
-	for _, choice := range approvalChoices("p1", envSecretRequest(t)) {
-		if strings.Contains(choice.Label, "hunter2") {
-			t.Fatalf("choice label %q carries the secret", choice.Label)
-		}
-	}
-}
-
-func TestTheAlwaysChoiceIsOfferedForAPlainSubject(t *testing.T) {
-	req := approval.Request{Tool: "Bash", Subject: "go test ./..."}
-	values := choiceValues(approvalChoices("p1", req))
-	if !slices.Contains(values, approvalPickPrefix+"p1:"+scopeWord(approvaldesk.Always)) {
-		t.Fatalf("choices %q do not offer allow-always for a plain subject", values)
-	}
-}
-
 func TestAlwaysOnAMaskedCommandAllowsOnceAndWarns(t *testing.T) {
 	var warn bytes.Buffer
 	rules := &recordingRules{}
@@ -147,12 +122,4 @@ func TestAlwaysOnAMaskedCommandAllowsOnceAndWarns(t *testing.T) {
 	if warn.Len() == 0 {
 		t.Fatal("the always answer on a masked command was taken without a warning")
 	}
-}
-
-func choiceValues(choices []contracts.Choice) []string {
-	values := make([]string, 0, len(choices))
-	for _, choice := range choices {
-		values = append(values, choice.Value)
-	}
-	return values
 }

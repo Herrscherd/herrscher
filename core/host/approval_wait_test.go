@@ -2,17 +2,15 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
-func newStoredWaitDesk(t *testing.T, wait time.Duration) *approvalDesk {
+func newStoredWaitDesk(t *testing.T, wait time.Duration) testDesk {
 	t.Helper()
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
@@ -24,7 +22,7 @@ func newStoredWaitDesk(t *testing.T, wait time.Duration) *approvalDesk {
 		t.Fatalf("SetExecutionDefaults: %v", err)
 	}
 	sessionTab.register("s1", &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
-	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
+	return testDesk{Broker: consentOver(st, approvalTab), store: st, sessions: sessionTab}
 }
 
 func TestTheStoredWaitIsTheWaitTheBridgeGateApplies(t *testing.T) {
@@ -47,7 +45,7 @@ func TestTheStoredWaitIsTheWaitTheHookGateApplies(t *testing.T) {
 		started := time.Now()
 		decisions := make(chan approval.Decision, 1)
 		go func() {
-			decision, _ := desk.decideVerb(context.Background(), "s1", approval.Request{Tool: "Bash", Subject: "git push"})
+			decision, _ := desk.DecideVerb(context.Background(), "s1", approval.Request{Tool: "Bash", Subject: "git push"})
 			decisions <- decision
 		}()
 		if decision := <-decisions; decision == approval.Allow {

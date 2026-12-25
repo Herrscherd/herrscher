@@ -16,11 +16,19 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func newTestDesk(t *testing.T, change ...func(*approvaldesk.Needs)) (*approvalDesk, *approvaldesk.Desk, *cli.Registry) {
+type testDesk struct {
+	*consent.Broker
+
+	store    *state.State
+	sessions *sessionTable
+}
+
+func newTestDesk(t *testing.T, change ...func(*approvaldesk.Needs)) (testDesk, *approvaldesk.Desk, *cli.Registry) {
 	t.Helper()
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, append([]func(*approvaldesk.Needs){servedTo(sessionTab)}, change...)...)
@@ -28,23 +36,22 @@ func newTestDesk(t *testing.T, change ...func(*approvaldesk.Needs)) (*approvalDe
 	if err := st.AddApprovalRule("ask Bash(git push*)", approval.OriginManual); err != nil {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
-	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
-	return desk, approvalTab, reg
+	return testDesk{Broker: consentOver(st, approvalTab), store: st, sessions: sessionTab}, approvalTab, reg
 }
 
-func stubSeedDesk(t *testing.T) *approvalDesk {
+func stubSeedDesk(t *testing.T) *consent.Broker {
 	t.Helper()
-	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil))
+	return consentOver(nil, testApprovals(t))
 }
 
-func hubDesk(st *state.State, approvals *approvaldesk.Desk, sessions *sessionTable) *approvalDesk {
-	return newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, sessions)
+func consentOver(st *state.State, approvals *approvaldesk.Desk) *consent.Broker {
+	return newConsent(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals)
 }
 
-func seedDesk(t *testing.T) *approvalDesk {
+func seedDesk(t *testing.T) *consent.Broker {
 	t.Helper()
 	desk, _, _ := newTestDesk(t)
-	return desk
+	return desk.Broker
 }
 
 func TestApprovalDeskAskerReturnsTheOperatorsAllow(t *testing.T) {
@@ -52,7 +59,7 @@ func TestApprovalDeskAskerReturnsTheOperatorsAllow(t *testing.T) {
 		desk, approvalTab, reg := newTestDesk(t)
 		answers := make(chan contracts.ApprovalAnswer, 1)
 		go func() {
-			answers <- desk.askerFor(bridgeConsumer, "s1")(context.Background(), contracts.ApprovalRequest{ID: "req-1", Tool: "Bash", Subject: "git push"})
+			answers <- desk.Asker("s1", consent.BridgeBound)(context.Background(), contracts.ApprovalRequest{ID: "req-1", Tool: "Bash", Subject: "git push"})
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
 		if _, err := dispatchText(context.Background(), reg, []string{"approve", "allow", id}); err != nil {
@@ -70,7 +77,7 @@ func TestApprovalDeskAskerReturnsTheOperatorsDeny(t *testing.T) {
 		desk, approvalTab, reg := newTestDesk(t)
 		answers := make(chan contracts.ApprovalAnswer, 1)
 		go func() {
-			answers <- desk.askerFor(bridgeConsumer, "s1")(context.Background(), contracts.ApprovalRequest{ID: "req-2", Tool: "Bash", Subject: "git push"})
+			answers <- desk.Asker("s1", consent.BridgeBound)(context.Background(), contracts.ApprovalRequest{ID: "req-2", Tool: "Bash", Subject: "git push"})
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
 		if _, err := dispatchText(context.Background(), reg, []string{"approve", "deny", id}); err != nil {
@@ -86,7 +93,7 @@ func TestApprovalDeskAskerReturnsTheOperatorsDeny(t *testing.T) {
 func TestApprovalDeskAskerDeniesWhenNobodyAnswers(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		desk, _, _ := newTestDesk(t)
-		answer := desk.askerFor(bridgeConsumer, "s1")(context.Background(), contracts.ApprovalRequest{ID: "req-3", Tool: "Bash", Subject: "git push"})
+		answer := desk.Asker("s1", consent.BridgeBound)(context.Background(), contracts.ApprovalRequest{ID: "req-3", Tool: "Bash", Subject: "git push"})
 		if answer.ID != "req-3" || answer.Allowed() {
 			t.Fatalf("answer %+v, want req-3 refused after the wait", answer)
 		}
@@ -99,7 +106,7 @@ func TestApprovalDeskAskerDeniesWhenTheTurnIsCancelled(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		answers := make(chan contracts.ApprovalAnswer, 1)
 		go func() {
-			answers <- desk.askerFor(bridgeConsumer, "s1")(ctx, contracts.ApprovalRequest{ID: "req-4", Tool: "Bash", Subject: "git push"})
+			answers <- desk.Asker("s1", consent.BridgeBound)(ctx, contracts.ApprovalRequest{ID: "req-4", Tool: "Bash", Subject: "git push"})
 		}()
 		awaitPending(t, approvalTab, 1)
 		cancel()
@@ -114,7 +121,7 @@ func TestSeedBridgeBuildsItsBackendWithTheSessionAsker(t *testing.T) {
 	seen := make(chan bool, 1)
 	failure := errors.New("stop after the context was inspected")
 	runtime := oneShotSeedRuntime{
-		desk: desk,
+		asked: desk.Broker,
 		backend: func(ctx context.Context, _ state.Session) (contracts.Backend, error) {
 			_, ok := contracts.ApprovalAskerFrom(ctx)
 			seen <- ok
@@ -176,7 +183,7 @@ func TestApprovalDeskAskerKeepsTwoConcurrentRequestsApart(t *testing.T) {
 		answers := make(chan contracts.ApprovalAnswer, 2)
 		for _, id := range []string{"req-5", "req-6"} {
 			go func() {
-				answers <- desk.askerFor(bridgeConsumer, "s1")(context.Background(), contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "git push " + id})
+				answers <- desk.Asker("s1", consent.BridgeBound)(context.Background(), contracts.ApprovalRequest{ID: id, Tool: "Bash", Subject: "git push " + id})
 			}()
 		}
 		for _, pending := range awaitPending(t, approvalTab, 2) {
@@ -203,7 +210,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 	events := make(chan contracts.Event, 8)
 	failure := errors.New("stop after the approval was settled")
 	runtime := oneShotSeedRuntime{
-		desk:     desk,
+		asked:    desk.Broker,
 		sessions: desk.sessions,
 		messages: clitext.NewMessages(),
 		warnings: io.Discard,

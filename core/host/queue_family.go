@@ -109,7 +109,7 @@ func keptView(item queued) queueView {
 		ID:          item.parkID,
 		Author:      item.ev.Who,
 		Origin:      item.ev.Origin,
-		Preview:     clip(item.ev.Text),
+		Preview:     clitext.Excerpt(item.ev.Text),
 		Attachments: len(item.ev.Attachments),
 		Kept:        true,
 	}
@@ -121,7 +121,7 @@ func queuedView(entry pendingInput) queueView {
 		Author:      entry.item.ev.Who,
 		Origin:      entry.item.ev.Origin,
 		Since:       entry.since.UTC().Format(time.RFC3339),
-		Preview:     clip(entry.item.ev.Text),
+		Preview:     clitext.Excerpt(entry.item.ev.Text),
 		Attachments: len(entry.item.ev.Attachments),
 		Kept:        entry.item.parkID != "",
 	}

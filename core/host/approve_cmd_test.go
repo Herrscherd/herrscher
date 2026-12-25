@@ -38,7 +38,7 @@ func approveRegOn(t *testing.T, path string, lang i18n.Language, approvalTab *ap
 		t.Fatalf("LoadState: %v", err)
 	}
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(lang), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(lang), st, approvalTab, consentOver(st, approvalTab), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	return reg, st
@@ -335,7 +335,7 @@ func TestApproveModeHooksTheSessionItSets(t *testing.T) {
 		hooked = append(hooked, session+" "+sessionMode(st, session))
 		return " (ungated)"
 	}
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, nil, nil, accessOver(t, st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), hook); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, nil, consentOver(st, nil), nil, accessOver(t, st, newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)), hook); err != nil {
 		t.Fatal(err)
 	}
 	out, err := dispatchText(t.Context(), reg, []string{"approve", "mode", "s1", "strict"})

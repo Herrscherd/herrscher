@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"io"
 	"testing"
 	"testing/synctest"
@@ -10,6 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
@@ -27,12 +30,12 @@ func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := askAndWait(t, approvalTab, tc.owner, approval.Request{Tool: "Bash"})
-			handled, err := answerApprovalPick(clitext.NewMessages(), approvalTab, tc.clicker, approvalPickPrefix+p.id+":allow")
-			if err != nil {
-				t.Fatal(err)
+			handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvalTab, tc.clicker, approvalview.Pick(p.id, approvaldesk.Once))
+			if errors.Is(err, approvalview.ErrPickNotOwned) == tc.answered {
+				t.Fatalf("err = %v, want a refusal only for a request of another session", err)
 			}
 			if handled != tc.swallowd {
-				t.Fatalf("answerApprovalPick handled = %v, want %v", handled, tc.swallowd)
+				t.Fatalf("AnswerPick handled = %v, want %v", handled, tc.swallowd)
 			}
 			assertSettlement(t, p, tc.answered)
 		})

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
@@ -60,7 +61,7 @@ func TestCommandsJSONExposesDeclaredBounds(t *testing.T) {
 		"session pr open":  forgeLimit,
 		"host check":       fleet.CheckLimit,
 		"whoami":           contracts.DefaultBound,
-		"approve ask":      hookDeskBound(),
+		"approve ask":      consent.HookBound,
 		"host provision":   service.BuildTimeout + 5*time.Minute,
 		"usage":            usage.MaxLimitsTimeout,
 		"session create":   manager.HostRoomWait + manager.CloneTimeout + 5*time.Second,

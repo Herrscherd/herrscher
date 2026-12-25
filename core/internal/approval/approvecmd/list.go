@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -51,7 +52,7 @@ func (c commands) pendingOf(waiting approvaldesk.Waiting, now time.Time) Pending
 		ID:       waiting.ID,
 		Session:  waiting.Session,
 		Tool:     waiting.Request.Tool,
-		Subject:  c.Shown(waiting.Request),
+		Subject:  clitext.Excerpt(approvalview.Subject(waiting.Request)),
 		Age:      now.Sub(waiting.Asked).Truncate(time.Second),
 		Deadline: waiting.Deadline,
 	}

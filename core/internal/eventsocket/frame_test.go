@@ -45,7 +45,7 @@ func TestMarshalSessionEvent(t *testing.T) {
 
 func TestEventSocketPublishReachesSubscriber(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		es := socketFrom(journalBase)
+		es := socketFromBase()
 		defer es.Close()
 		server, client := net.Pipe()
 		defer obs.CloseRead(client)
@@ -111,7 +111,7 @@ func TestEveryEventFrameCarriesTheProtocolVersion(t *testing.T) {
 func TestMalformedCursorAnswersWithItsErrorCode(t *testing.T) {
 	server, client := net.Pipe()
 	t.Cleanup(func() { obs.LogCleanup(client.Close()) })
-	socket := socketFrom(journalBase)
+	socket := socketFromBase()
 	sub := &subscriber{conn: server, ch: make(chan []byte, 1)}
 	var outcome cursorOutcome
 	var open bool
@@ -177,7 +177,7 @@ func TestCursorWithSinceAndNoSessionAnswersMalformedCursor(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	obs.LogCleanup(server.SetDeadline(deadline))
 	obs.LogCleanup(client.SetDeadline(deadline))
-	socket := socketFrom(journalBase)
+	socket := socketFromBase()
 	sub := &subscriber{conn: server, ch: make(chan []byte, 1)}
 	var outcome cursorOutcome
 	var open bool

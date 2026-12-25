@@ -20,12 +20,12 @@ import (
 
 const journalBase = 1000
 
-func socketFrom(base int64) *Socket {
-	return New(eventjournal.New(time.UnixMicro(base)), time.Now)
+func socketFromBase() *Socket {
+	return New(eventjournal.New(time.UnixMicro(journalBase)), time.Now)
 }
 
 func TestPublishStampsTheSeqItJournals(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	es.Publish("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "x"})
@@ -81,7 +81,7 @@ func (r *socketReader) read(count int) []protocol.EventFrame {
 }
 
 func TestEventSocketReplaysTheCursorBeforeLiveEvents(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	seen := es.journal.Record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "missed"})
@@ -93,7 +93,7 @@ func TestEventSocketReplaysTheCursorBeforeLiveEvents(t *testing.T) {
 }
 
 func TestEventSocketWithoutCursorStreamsLiveOnly(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "before"})
 	reader := subscribeToSocket(t, es, nil)
@@ -104,7 +104,7 @@ func TestEventSocketWithoutCursorStreamsLiveOnly(t *testing.T) {
 }
 
 func TestEventSocketMarksDroppedLines(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	reader := subscribeToSocket(t, es, nil)
 	for idx := range subscriberBuffer * 2 {
@@ -134,7 +134,7 @@ func TestEventSocketAnswersACursorItCouldNotReadWithItsErrorCode(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			es := socketFrom(journalBase)
+			es := socketFromBase()
 			defer es.Close()
 			server, client := net.Pipe()
 			t.Cleanup(func() { obs.LogCleanup(client.Close()) })
@@ -161,7 +161,7 @@ func (c endedConn) Read(p []byte) (int, error) {
 }
 
 func TestEventSocketReplaysACursorEndedByTheEndOfTheStream(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	seen := es.journal.Record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "missed"})
@@ -190,7 +190,7 @@ func subscribeWithLateCursor(t *testing.T, es *Socket, cursor protocol.EventCurs
 }
 
 func TestEventSocketSendsNoGapToALateCursorThatMissedNothing(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "seen"})
 	reader := subscribeWithLateCursor(t, es, protocol.EventCursor{Session: "a", Since: new(es.journal.Current())})
@@ -201,7 +201,7 @@ func TestEventSocketSendsNoGapToALateCursorThatMissedNothing(t *testing.T) {
 }
 
 func TestEventSocketSignalsADroppedGapToALateCursorThatMissedEvents(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "missed"})
 	reader := subscribeWithLateCursor(t, es, protocol.EventCursor{Session: "a", Since: new(uint64(journalBase))})
@@ -211,7 +211,7 @@ func TestEventSocketSignalsADroppedGapToALateCursorThatMissedEvents(t *testing.T
 }
 
 func TestEventSocketSendsNoGapToALateCursorThatNamesNoSession(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "seen"})
 	reader := subscribeToSocket(t, es, nil)
@@ -223,7 +223,7 @@ func TestEventSocketSendsNoGapToALateCursorThatNamesNoSession(t *testing.T) {
 }
 
 func TestEventSocketSignalsADroppedGapToALateCursorBetweenTheMarksOfAMergedChunk(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	hel := es.journal.Record("a", contracts.Event{T: eventwire.EventChunk, Text: "hel"})
 	es.journal.Record("a", contracts.Event{T: eventwire.EventChunk, Text: "lo "})
@@ -275,7 +275,7 @@ func TestEventSocketSignalsADroppedGapToALateCursorThatIsUnreadable(t *testing.T
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			es := socketFrom(journalBase)
+			es := socketFromBase()
 			defer es.Close()
 			reader := subscribeToSocket(t, es, nil)
 			sendLateLine(t, reader, tc.line)
@@ -296,7 +296,7 @@ func TestEventSocketSendsNoGapToALateBlankLine(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			es := socketFrom(journalBase)
+			es := socketFromBase()
 			defer es.Close()
 			reader := subscribeToSocket(t, es, nil)
 			sendLateLine(t, reader, tc.line)
@@ -309,7 +309,7 @@ func TestEventSocketSendsNoGapToALateBlankLine(t *testing.T) {
 }
 
 func TestEventSocketDeliversAnEventPublishedBeforeTheLateCursorExactlyOnce(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	es.Publish("a", contracts.Event{T: eventwire.EventStatus, Text: "seen"})
 	seen := new(es.journal.Current())
@@ -332,7 +332,7 @@ func TestEventSocketDeliversAnEventPublishedBeforeTheLateCursorExactlyOnce(t *te
 const otherSessions = 200
 
 func TestEventSocketSignalsDroppedToALateCursorWhoseSessionWasEvicted(t *testing.T) {
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	last := es.journal.Record("a", contracts.Event{T: eventwire.EventStatus, Text: "last"})
 	for idx := range otherSessions {

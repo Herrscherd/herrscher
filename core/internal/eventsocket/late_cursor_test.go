@@ -15,7 +15,7 @@ func TestALateCursorForARemovedSubscriberIsIgnored(t *testing.T) {
 		obs.LogCleanup(client.Close())
 	})
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	es.subs[sub] = struct{}{}
 	es.remove(sub)
 	es.flagDropped(sub)
@@ -28,7 +28,7 @@ func TestALateCursorReadAfterRemovalDoesNotPanic(t *testing.T) {
 	server, client := net.Pipe()
 	t.Cleanup(func() { obs.LogCleanup(server.Close()) })
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	es.subs[sub] = struct{}{}
 	hungUp := make(chan struct{})
 	go es.watchInbound(sub, es.journal.Current(), true, func() { close(hungUp) })

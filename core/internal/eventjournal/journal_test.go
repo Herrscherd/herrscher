@@ -16,8 +16,8 @@ import (
 
 const journalBase = 1000
 
-func journalFrom(base int64) *Journal {
-	return New(time.UnixMicro(base))
+func journalFromBase() *Journal {
+	return New(time.UnixMicro(journalBase))
 }
 
 func catchUpNow(journal *Journal, cursor protocol.EventCursor) []protocol.EventFrame {
@@ -33,7 +33,7 @@ func TestJournalSeqStartsAboveEveryEarlierDaemon(t *testing.T) {
 }
 
 func TestJournalCatchUpReturnsWhatFollowed(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	journal.Record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	seen := journal.Record("a", contracts.Event{T: eventwire.EventStatus, Text: "Read x"})
 	journal.Record("b", contracts.Event{T: eventwire.EventStatus, Text: "other"})
@@ -47,7 +47,7 @@ func TestJournalCatchUpReturnsWhatFollowed(t *testing.T) {
 }
 
 func TestJournalCatchUpFromAnEarlierDaemonReportsAGap(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	journal.Record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	want := []string{"gap:expired", "human:q", "caught_up:running"}
 	if got := catchUpNow(journal, protocol.EventCursor{Session: "a", Since: new(uint64(journalBase - 1))}); !framestest.Same(got, want...) {
@@ -59,7 +59,7 @@ func TestJournalCatchUpFromAnEarlierDaemonReportsAGap(t *testing.T) {
 }
 
 func TestJournalCatchUpPastATrimmedRingReportsAGap(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	first := journal.Record("a", contracts.Event{T: eventwire.EventStatus, Text: "0"})
 	for idx := range ringDepth {
 		journal.Record("a", contracts.Event{T: eventwire.EventStatus, Text: strconv.Itoa(idx + 1)})
@@ -75,7 +75,7 @@ func TestJournalCatchUpPastATrimmedRingReportsAGap(t *testing.T) {
 }
 
 func TestJournalMergesChunksWithoutRepeatingSeenText(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	journal.Record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	journal.Record("a", contracts.Event{T: eventwire.EventChunk, Text: "hel"})
 	seen := journal.Record("a", contracts.Event{T: eventwire.EventChunk, Text: "lo "})
@@ -93,7 +93,7 @@ func TestJournalMergesChunksWithoutRepeatingSeenText(t *testing.T) {
 }
 
 func TestJournalCurrentTurnAndItsState(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	journal.Record("a", contracts.Event{T: eventwire.EventHuman, Text: "old"})
 	journal.Record("a", contracts.Event{T: eventwire.EventReply, Text: "done", Done: true})
 	if got := catchUpNow(journal, protocol.EventCursor{Session: "a"}); !framestest.Same(got, "human:old", "reply:done", "caught_up:idle") {
@@ -110,7 +110,7 @@ func TestJournalCurrentTurnAndItsState(t *testing.T) {
 }
 
 func TestJournalIsBoundedInEventsAndBytes(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	for idx := range ringDepth + 10 {
 		journal.Record("a", contracts.Event{T: eventwire.EventStatus, Text: strconv.Itoa(idx)})
 	}
@@ -134,7 +134,7 @@ func TestJournalIsBoundedInEventsAndBytes(t *testing.T) {
 }
 
 func TestJournalEvictsTheQuietestSessionAndRemembersIt(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	seen := journal.Record("a", contracts.Event{T: eventwire.EventStatus})
 	for idx := range maxSessions {
 		journal.Record("s"+strconv.Itoa(idx), contracts.Event{T: eventwire.EventStatus})
@@ -151,7 +151,7 @@ func TestJournalEvictsTheQuietestSessionAndRemembersIt(t *testing.T) {
 }
 
 func TestJournalRenameMovesTheRing(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	journal.Record("old", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	journal.Rename("old", "new")
 	got := catchUpNow(journal, protocol.EventCursor{Session: "new"})
@@ -164,7 +164,7 @@ func TestJournalRenameMovesTheRing(t *testing.T) {
 }
 
 func TestJournalOwesAgreesWithWhatCatchUpReplays(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	journal.Record("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
 	journal.Record("a", contracts.Event{T: eventwire.EventStatus, Text: "s"})
 	journal.Record("a", contracts.Event{T: eventwire.EventChunk, Text: "hel"})
@@ -203,7 +203,7 @@ func TestJournalCostCountsEveryToolCallField(t *testing.T) {
 }
 
 func TestJournalStoresToolDetailAndErrorWithinTheBound(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	huge := strings.Repeat("e", 1<<20)
 	for range ringDepth {
 		journal.Record("tools", contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "c", Tool: "bash", Detail: huge, Error: huge, State: contracts.ToolCallFailed}})
@@ -237,7 +237,7 @@ func recordToolErrorOfAMebibyte(journal *Journal) {
 }
 
 func TestJournalReleasesTheToolTextItCuts(t *testing.T) {
-	journal := journalFrom(journalBase)
+	journal := journalFromBase()
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)

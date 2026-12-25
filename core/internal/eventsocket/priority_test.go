@@ -75,7 +75,7 @@ func TestEventSocketMarshalsNestedCoordinationUnchanged(t *testing.T) {
 func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) {
 	server, client := net.Pipe()
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	es.subs[sub] = struct{}{}
 	t.Cleanup(func() {
 		es.Close()
@@ -114,7 +114,7 @@ func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) 
 func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 	server, client := net.Pipe()
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	es.subs[sub] = struct{}{}
 	t.Cleanup(func() {
 		es.Close()
@@ -147,7 +147,7 @@ func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 
 func TestEventSocketPreservesFIFOAndTurnIdentity(t *testing.T) {
 	server, client := net.Pipe()
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	es.Attach(server, func() {})
 	t.Cleanup(func() {
 		es.Close()

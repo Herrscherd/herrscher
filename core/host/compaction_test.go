@@ -407,7 +407,7 @@ func TestCompactionEventsCarryTokensOnlyWhenMeasured(t *testing.T) {
 func TestMergedRequestIsNotAcceptedWhenTheFirstEnqueueFails(t *testing.T) {
 	queue := testQueue(1)
 	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput}})
-	d := &sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond}
+	d := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond})
 	first := make(chan [2]bool, 1)
 	registered := make(chan struct{})
 	d.compactRegistered = func() { close(registered) }

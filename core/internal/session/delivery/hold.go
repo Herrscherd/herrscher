@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"context"
-	"log/slog"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -18,11 +17,11 @@ type heldItem struct {
 	notice *noticeDelivery
 }
 
-func (h *heldItem) trace() slog.Attr {
+func (h *heldItem) trace() (string, any) {
 	if h.relay != nil {
-		return slog.String(keyEvent, h.relay.event.T)
+		return keyEvent, h.relay.event.T
 	}
-	return slog.Any(keyCode, h.notice.notice.Code)
+	return keyCode, h.notice.notice.Code
 }
 
 func (h *heldItem) unread() int {
@@ -55,12 +54,13 @@ func (d *Delivery) holdNotice(ctx context.Context, delivery noticeDelivery) {
 }
 
 func (d *Delivery) hold(ctx context.Context, item heldItem) {
+	key, value := item.trace()
 	switch d.keep(item) {
 	case keptBack:
 	case keptTooMany:
-		d.log.Warn("held text counted as lost, the quiet window holds too many", item.trace())
+		d.log.Warn("held text counted as lost, the quiet window holds too many", key, value)
 	case keptTooLate:
-		d.log.Warn("held text arrived after the session stopped, not sent", item.trace())
+		d.log.Warn("held text arrived after the session stopped, not sent", key, value)
 		d.countAfterStop(ctx, item.room, item.unread())
 	}
 }
@@ -119,18 +119,18 @@ func (d *Delivery) release() {
 
 func (d *Delivery) takeHeldLocked() map[int]*release {
 	rooms := make(map[int]*release)
-	at := func(room audience.Room) *release {
+	roomOf := func(room audience.Room) *release {
 		if rooms[room.Place] == nil {
 			rooms[room.Place] = &release{room: room}
 		}
 		return rooms[room.Place]
 	}
 	for index := range d.held {
-		room := at(d.held[index].room)
+		room := roomOf(d.held[index].room)
 		room.items = append(room.items, d.held[index])
 	}
 	for _, known := range d.lost {
-		at(known.room).lost = known.count
+		roomOf(known.room).lost = known.count
 	}
 	d.held, d.lost, d.armed = nil, make(tally), false
 	return rooms

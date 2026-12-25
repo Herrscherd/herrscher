@@ -1,12 +1,22 @@
 package host
 
 import (
+	"log/slog"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 func followedBy(gateways ...contracts.GatewaySet) *audience.Audience {
 	return audience.New("", audience.Following{Gateways: gateways})
+}
+
+func delivering(driver *sessionDriver) *sessionDriver {
+	if driver.noticeLog == nil {
+		driver.noticeLog = slog.New(slog.DiscardHandler)
+	}
+	driver.deliverThrough(driver.quiet)
+	return driver
 }
 
 func listenTo(driver *sessionDriver, gateways ...contracts.GatewaySet) {

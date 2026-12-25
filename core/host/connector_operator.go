@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 )
 
 const (
@@ -22,7 +23,7 @@ const (
 type connectorOperator struct {
 	family   string
 	notices  *noticeSlot
-	ledger   *operatorPostLedger
+	ledger   *operatorpost.Ledger
 	messages *clitext.Messages
 }
 
@@ -33,7 +34,7 @@ func (o connectorOperator) notice(code contracts.Code, instance string, args ...
 
 func (o connectorOperator) Reaches(session string) bool { return o.notices.reachesOperator(session) }
 
-func (o connectorOperator) Ready() error { return o.ledger.verify() }
+func (o connectorOperator) Ready() error { return o.ledger.Verify() }
 
 func (o connectorOperator) SendLink(ctx context.Context, session string, link connectors.SignInLink) (connectors.Withdrawal, error) {
 	code := contracts.CodeConnectorSignIn
@@ -45,8 +46,8 @@ func (o connectorOperator) SendLink(ctx context.Context, session string, link co
 	switch {
 	case posted:
 		return withdraw, nil
-	case errors.Is(err, errLinkUnconfirmed):
-		return withdraw, errLinkUnconfirmed
+	case errors.Is(err, operatorpost.ErrLinkUnconfirmed):
+		return withdraw, operatorpost.ErrLinkUnconfirmed
 	}
 	return withdraw, connectors.ErrSignInNowhere
 }

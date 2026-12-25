@@ -170,6 +170,7 @@ func table() []shelf {
 			"core/internal/transcripts",
 			"core/sessionturns",
 		}},
+		{placement{layer: domain, context: "notice"}, []string{"core/internal/operatorpost", "core/internal/quiet"}},
 		{placement{layer: domain, context: "organisation"}, []string{"core/internal/organisation", "core/internal/projects"}},
 		{placement{layer: commands, context: "organisation"}, []string{"core/internal/organisation/organisationcmd", "core/internal/projects/projectscmd"}},
 		{placement{layer: domain, context: "usage"}, []string{"core/usage"}},

@@ -24,7 +24,7 @@ func (d *sessionDriver) failCompaction(ctx context.Context, trigger contracts.Co
 	}
 	notice, queueable := d.renderableNotice(err)
 	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
-		if d.quiet.active() {
+		if d.quiet.Active() {
 			d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))
 			return
 		}
@@ -241,7 +241,7 @@ const (
 )
 
 func (d *sessionDriver) sendNoticeDelivery(ctx context.Context, delivery noticeDelivery) noticeSend {
-	if d.quiet.holds(delivery.notice, delivery.agreement) {
+	if d.quiet.Holds(delivery.notice, delivery.agreement) {
 		d.holdNotice(ctx, delivery)
 		return noticeHeld
 	}
@@ -280,7 +280,7 @@ func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDel
 		d.countReleasedDrop(1)
 		return
 	}
-	if !delivery.released && d.quiet.holds(delivery.notice, delivery.agreement) {
+	if !delivery.released && d.quiet.Holds(delivery.notice, delivery.agreement) {
 		d.holdNotice(parent, delivery)
 		return
 	}

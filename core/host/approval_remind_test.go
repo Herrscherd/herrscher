@@ -46,7 +46,7 @@ func reminderRig(t *testing.T, remind time.Duration, window approval.QuietHours)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvals := testApprovals(t, servedTo(sessions), remindedAfter(remind))
 	sessions.store = store
-	sessions.quiet = noticeGate{store: store, now: quietNoon}
+	sessions.quiet = quietGateOf(store, quietNoon, runAfter)
 	gateway := newNoticeGateway()
 	driver := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())

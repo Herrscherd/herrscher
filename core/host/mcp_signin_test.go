@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -48,7 +49,7 @@ func (n *recordedSignInNotice) render(notice contracts.Notice) string {
 	return text
 }
 
-func (n *recordedSignInNotice) post(_ context.Context, _ string, notice contracts.Notice, _ abandonedWait) func(context.Context) bool {
+func (n *recordedSignInNotice) post(_ context.Context, _ string, notice contracts.Notice, _ operatorpost.Wait) func(context.Context) bool {
 	text := n.render(notice)
 	n.posted = append(n.posted, text)
 	select {
@@ -61,7 +62,7 @@ func (n *recordedSignInNotice) post(_ context.Context, _ string, notice contract
 	}
 }
 
-func (n *recordedSignInNotice) tell(_ context.Context, _ string, notice contracts.Notice, _ abandonedWait) func(context.Context) {
+func (n *recordedSignInNotice) tell(_ context.Context, _ string, notice contracts.Notice, _ operatorpost.Wait) func(context.Context) {
 	text := n.render(notice)
 	n.told = append(n.told, text)
 	return func(context.Context) {}

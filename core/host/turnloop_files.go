@@ -98,7 +98,7 @@ func (d *sessionDriver) sendReplyFiles(ctx context.Context, index int, gateway c
 }
 
 func (d *sessionDriver) noticeUnsentFiles(ctx context.Context, index int, gateway contracts.GatewaySet, files []contracts.OutboundFile) {
-	if d.quiet.active() {
+	if d.quiet.Active() {
 		return
 	}
 	notice := d.hostText(clitext.OutboundFailed, map[string]any{clitext.ParamNames: d.noticeNames(fileNames(files))})

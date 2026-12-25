@@ -301,7 +301,7 @@ func TestZeroPercentDisablesAutomaticCompaction(t *testing.T) {
 func TestBackendWithoutCompactorIsRefusedBeforeAnySend(t *testing.T) {
 	gateway := newNoticeGateway()
 	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(92), func(d *sessionDriver) {
-		d.audience = followedBy(contracts.GatewaySet{Gateway: gateway})
+		listenTo(d, contracts.GatewaySet{Gateway: gateway})
 		d.operator = fixedLanguageSource(i18n.French)
 	})
 	f.driver.requestCompaction("", contracts.Conversation{})

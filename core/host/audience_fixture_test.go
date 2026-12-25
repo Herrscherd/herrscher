@@ -9,6 +9,11 @@ func followedBy(gateways ...contracts.GatewaySet) *audience.Audience {
 	return audience.New("", audience.Following{Gateways: gateways})
 }
 
+func listenTo(driver *sessionDriver, gateways ...contracts.GatewaySet) {
+	driver.audience = followedBy(gateways...)
+	driver.deliverThrough(driver.quiet)
+}
+
 func roomAt(place int, gateway contracts.Gateway) audience.Room {
 	return audience.Room{GatewaySet: contracts.GatewaySet{Gateway: gateway}, Place: place}
 }

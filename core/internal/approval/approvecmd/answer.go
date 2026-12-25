@@ -3,6 +3,7 @@ package approvecmd
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -10,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -71,7 +73,7 @@ func (c commands) settle(ctx context.Context, requestID string, answer approvald
 			return contracts.Result{}, err
 		}
 	} else if !c.Desk.Settle(requestID, answer) {
-		return contracts.Result{}, NotWaiting(c.Messages, requestID)
+		return contracts.Result{}, approvalview.NotWaiting(c.Messages, requestID)
 	}
 	return c.said(settled, clitext.Params{clitext.ParamID: requestID})
 }
@@ -79,6 +81,16 @@ func (c commands) settle(ctx context.Context, requestID string, answer approvald
 type decided struct {
 	Decision string `json:"decision"`
 	Reason   string `json:"reason,omitempty"`
+}
+
+// AskArgs is the command line that puts request to the daemon on behalf of session.
+func AskArgs(session string, request approval.Request) []string {
+	return slices.Concat(
+		[]string{FamilyName, verbAsk},
+		cli.FlagArg(paramSession, session),
+		cli.FlagArg(paramTool, request.Tool),
+		cli.FlagArg(paramSubject, request.Subject),
+	)
 }
 
 func (c commands) ask(ctx context.Context, input contracts.Input) (contracts.Result, error) {

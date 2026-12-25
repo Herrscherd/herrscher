@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -192,8 +193,8 @@ func TestApproveHookAnswersWithoutBuildingTheRegistry(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", dir)
 	t.Setenv("HERRSCHER_COMMAND_SOCKET", filepath.Join(t.TempDir(), "absent.sock"))
 	t.Setenv("HERRSCHER_LANG", "en")
-	t.Setenv(host.SessionVar, "s1")
-	t.Setenv(host.TokenVar, "token-s1")
+	t.Setenv(envx.SessionVar, "s1")
+	t.Setenv(envx.SessionTokenVar, "token-s1")
 	if err := os.WriteFile(filepath.Join(dir, "config.json"), []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}

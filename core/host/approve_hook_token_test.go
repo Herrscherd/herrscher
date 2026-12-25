@@ -6,13 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
 func hookSession(t *testing.T) {
 	t.Helper()
-	t.Setenv(SessionVar, "s1")
-	t.Setenv(TokenVar, "token-s1")
+	t.Setenv(envx.SessionVar, "s1")
+	t.Setenv(envx.SessionTokenVar, "token-s1")
 }
 
 func TestHookSendsTheSessionTokenWithTheAsk(t *testing.T) {
@@ -33,8 +34,8 @@ func TestHookSendsTheSessionTokenWithTheAsk(t *testing.T) {
 
 func TestHookRefusesWithoutASessionToken(t *testing.T) {
 	pinEnglish(t)
-	t.Setenv(SessionVar, "s1")
-	t.Setenv(TokenVar, "")
+	t.Setenv(envx.SessionVar, "s1")
+	t.Setenv(envx.SessionTokenVar, "")
 	asked := false
 	ask := func(context.Context, []string) (string, bool, error) {
 		asked = true

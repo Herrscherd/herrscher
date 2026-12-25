@@ -116,7 +116,7 @@ func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 	if !strings.Contains(block, envx.CommandSocketVar+"=/tmp/herrscher-1000/herrscher-command-inst.s1.sock\n") {
 		t.Fatalf("stdin block misses the command socket path: %q", block)
 	}
-	if !strings.Contains(block, control.SessionVar+"=s1\n") {
+	if !strings.Contains(block, envx.SessionVar+"=s1\n") {
 		t.Fatalf("stdin block misses the session name: %q", block)
 	}
 }

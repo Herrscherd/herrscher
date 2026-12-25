@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -258,13 +259,7 @@ func sessionPickLeaf(names func(string) contracts.Name, messages *clitext.Messag
 			}
 			return contracts.DataResult(messages.For(lang()).Text(clitext.SessionPicked, clitext.Params{clitext.ParamName: name})), nil
 		}
-		if approvalPickMalformed(value) {
-			return contracts.Result{}, clitext.RefuseNamed(sessions.messages, errApprovalPickMalformed, clitext.ApprovalPickMalformed, contracts.CodeApprovalPickMalformed, name)
-		}
-		if approvalPickNotOwned(approvals, name, value) {
-			return contracts.Result{}, clitext.RefuseNamed(sessions.messages, errApprovalNotOwned, clitext.ApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, name)
-		}
-		handled, err := answerApprovalPick(sessions.messages, approvals, name, value)
+		handled, err := approvalview.AnswerPick(sessions.messages, approvals, name, value)
 		if err != nil {
 			return contracts.Result{}, err
 		}

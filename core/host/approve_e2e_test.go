@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -32,7 +33,7 @@ func TestHookThroughTheCommandSocket(t *testing.T) {
 	reg := newApprovalRegistry(t, menus)
 	sock := startApprovalSocket(t, reg)
 
-	t.Setenv(SessionVar, "s1")
+	t.Setenv(envx.SessionVar, "s1")
 	in := strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"git push origin master"}}`)
 	var out, errOut bytes.Buffer
 	done := runHookAsync(ctx, isolatedRuntimeDir(t), in, &out, &errOut, sock)
@@ -79,7 +80,7 @@ func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	t.Setenv(TokenVar, sessionTab.issueToken("s1"))
+	t.Setenv(envx.SessionTokenVar, sessionTab.issueToken("s1"))
 	sessionTab.register("s1", newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: menus, Reader: menus}}, nil, nil, io.Discard))
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, testApprovals(t, servedTo(sessionTab)), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {

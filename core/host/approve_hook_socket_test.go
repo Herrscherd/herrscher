@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher-contracts/echotest"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
@@ -33,8 +34,8 @@ func privateSocketPath(t *testing.T) string {
 
 func TestTheHookSendsEveryApprovalRequestWithAnID(t *testing.T) {
 	pinEnglish(t)
-	t.Setenv(SessionVar, "")
-	t.Setenv(TokenVar, "")
+	t.Setenv(envx.SessionVar, "")
+	t.Setenv(envx.SessionTokenVar, "")
 	path := listenApprovals(t, func(_ context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
 		if req.ID == "" {
 			t.Errorf("the hook sent a request without an ID, which the socket refuses")
@@ -81,8 +82,8 @@ const bashPayload = `{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_in
 
 func TestHookAnswersFromTheApprovalSocketWithoutTheDaemon(t *testing.T) {
 	pinEnglish(t)
-	t.Setenv(SessionVar, "")
-	t.Setenv(TokenVar, "")
+	t.Setenv(envx.SessionVar, "")
+	t.Setenv(envx.SessionTokenVar, "")
 	asked := make(chan contracts.ApprovalRequest, 1)
 	path := listenApprovals(t, func(_ context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
 		asked <- req

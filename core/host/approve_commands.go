@@ -3,16 +3,15 @@ package host
 import (
 	"context"
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -21,8 +20,7 @@ import (
 
 type hookWriter func(ctx context.Context, session string) string
 
-func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, warn io.Writer, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access, hook hookWriter) error {
-	desk := newApprovalDesk(messages, lang, warn, hostState, agents, approvals, sessions)
+func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang languageSource, hostState *state.State, approvals *approvaldesk.Desk, asked *consent.Broker, sessions *sessionTable, access *connection.Access, hook hookWriter) error {
 	return approvecmd.Mount(reg, approvecmd.Needs{
 		Messages:  messages,
 		Language:  lang,
@@ -36,16 +34,15 @@ func mountApproveFamily(reg *cli.Registry, messages *clitext.Messages, lang lang
 			return approval.Answerer{Holder: callerHolder(ctx), Person: personOf(hostState, authz.PrincipalFrom(ctx))}
 		},
 		Ask: func(ctx context.Context, session string, request approval.Request) (approval.Decision, string) {
-			return desk.decideFor(ctx, tokenConsumer, session, request)
+			return asked.DecideWithin(ctx, consent.HookBound, session, request)
 		},
-		RatesRisk:      riskModelConfigured,
+		RatesRisk:      newRiskRater(messages).Configured,
 		LearnedSkills:  learnedSkillsEnvironment,
-		Shown:          func(request approval.Request) string { return clip(displayedSubject(request)) },
 		UnknownSession: func(session string) error { return &NotFoundError{Kind: kindSession, Name: session} },
 		Resume:         sessions.resumeParkedTurns,
 		Now:            time.Now,
 		Log:            hostState.Log(),
-		AskBound:       hookDeskBound(),
+		AskBound:       consent.HookBound,
 		ModeBound:      manager.MCPOperationTimeout + manager.MCPRefreshMargin,
 	})
 }

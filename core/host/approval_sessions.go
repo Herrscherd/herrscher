@@ -4,10 +4,9 @@ import (
 	"context"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/protocol"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 type approvalSessions struct {
@@ -64,20 +63,6 @@ func (a approvalAudience) Remind(ctx context.Context, id string) {
 
 func (a approvalAudience) Close(requestID string, outcome approvaldesk.Outcome) {
 	if a.driver != nil {
-		a.driver.publishApproval([]contracts.Event{{T: eventwire.EventApprovalAnswered, Value: requestID, Text: approvalOutcomeWord(outcome)}})
+		a.driver.publishApproval([]contracts.Event{approvalview.ClosedEvent(requestID, outcome)})
 	}
-}
-
-func approvalOutcomeWord(outcome approvaldesk.Outcome) string {
-	switch outcome {
-	case approvaldesk.Allowed:
-		return protocol.ApprovalOutcomeAllow
-	case approvaldesk.Denied:
-		return protocol.ApprovalOutcomeDeny
-	case approvaldesk.Expired:
-		return protocol.ApprovalOutcomeExpired
-	case approvaldesk.Ended:
-		return protocol.ApprovalOutcomeEnded
-	}
-	return ""
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
@@ -84,7 +85,7 @@ func TestHookSpellsASubjectThatLooksLikeAFlag(t *testing.T) {
 
 func TestHookRefusesWithNoSessionInTheEnvironment(t *testing.T) {
 	pinEnglish(t)
-	t.Setenv(SessionVar, "")
+	t.Setenv(envx.SessionVar, "")
 	ask := func(context.Context, []string) (string, bool, error) {
 		t.Error("the daemon must not be asked about a call that belongs to no session")
 		return "", false, nil
@@ -93,10 +94,10 @@ func TestHookRefusesWithNoSessionInTheEnvironment(t *testing.T) {
 	var out, errOut bytes.Buffer
 	mustRunHook(context.Background(), t, in, &out, &errOut, testTarget, ask)
 	d, reason := hookDecision(t, out.String())
-	if d != "deny" || !strings.Contains(reason, SessionVar) {
+	if d != "deny" || !strings.Contains(reason, envx.SessionVar) {
 		t.Fatalf("got %q/%q, want a refusal naming the missing session", d, reason)
 	}
-	if !strings.Contains(errOut.String(), SessionVar) {
+	if !strings.Contains(errOut.String(), envx.SessionVar) {
 		t.Fatalf("stderr was %q, want the variable whose absence turned the hook off", errOut.String())
 	}
 }

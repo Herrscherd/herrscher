@@ -24,6 +24,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -112,7 +114,7 @@ type hub struct {
 	accessAsked  func(questionID string) bool
 	sessions     *sessionTable
 	folds        *transcripts.Cache
-	desk         *approvalDesk
+	asked        *consent.Broker
 	selfRestarts *selfRestarts
 }
 
@@ -332,7 +334,7 @@ func (h *hub) daemonSeedRuntime() oneShotSeedRuntime {
 		backend:         h.seedBackend,
 		models:          h.models,
 		sessions:        h.sessions,
-		desk:            h.desk,
+		asked:           h.asked,
 		persists:        oneShot,
 		recordUsage: func(ctx context.Context, sess state.Session, records []usage.Record) {
 			h.recordUsageWith(ctx, oneShot, sess, records)
@@ -687,18 +689,12 @@ func (h *hub) Pick(name, value string) bool {
 	if strings.HasPrefix(value, accessPickPrefix) {
 		return false
 	}
-	handled, err := answerApprovalPick(h.messages, h.approvals, name, value)
+	handled, err := approvalview.AnswerPick(h.messages, h.approvals, name, value)
 	if err != nil {
 		slog.Debug("approval pick refused", "session", name, "err", err)
 		return false
 	}
-	if handled {
-		return true
-	}
-	if approvalPickNotOwned(h.approvals, name, value) {
-		return false
-	}
-	return h.sessions.pick(name, value)
+	return handled || h.sessions.pick(name, value)
 }
 
 func (h *hub) Repos(ctx context.Context) ([]contracts.RepoRef, error) {

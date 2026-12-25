@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
 	"github.com/Herrscherd/herrscher/core/language"
 )
@@ -101,8 +102,8 @@ func TestAnUnknownRefusalGivesTheGenericTextInEachLanguage(t *testing.T) {
 
 func TestAHookRefusedByTheTransportWritesItsTextInFrench(t *testing.T) {
 	t.Setenv(language.EnvVar, "fr")
-	t.Setenv(SessionVar, "")
-	t.Setenv(TokenVar, "")
+	t.Setenv(envx.SessionVar, "")
+	t.Setenv(envx.SessionTokenVar, "")
 	path := listenApprovals(t, func(_ context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
 		answer, err := contracts.RefusedAnswer(req.ID, contracts.RefusalTooMany)
 		if err != nil {
@@ -116,8 +117,8 @@ func TestAHookRefusedByTheTransportWritesItsTextInFrench(t *testing.T) {
 
 func TestAHookRefusedByTheTransportWritesItsTextInEnglish(t *testing.T) {
 	pinEnglish(t)
-	t.Setenv(SessionVar, "")
-	t.Setenv(TokenVar, "")
+	t.Setenv(envx.SessionVar, "")
+	t.Setenv(envx.SessionTokenVar, "")
 	path := listenApprovals(t, func(_ context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
 		answer, err := contracts.RefusedAnswer(req.ID, contracts.RefusalDeadline)
 		if err != nil {
@@ -131,8 +132,8 @@ func TestAHookRefusedByTheTransportWritesItsTextInEnglish(t *testing.T) {
 
 func TestAHookRefusedWithAnUnknownCodeWritesTheGenericText(t *testing.T) {
 	pinEnglish(t)
-	t.Setenv(SessionVar, "")
-	t.Setenv(TokenVar, "")
+	t.Setenv(envx.SessionVar, "")
+	t.Setenv(envx.SessionTokenVar, "")
 	path := listenApprovals(t, func(_ context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
 		return contracts.ApprovalAnswer{ID: req.ID, Decision: contracts.DecisionDeny, Refusal: "martian"}
 	})
@@ -142,8 +143,8 @@ func TestAHookRefusedWithAnUnknownCodeWritesTheGenericText(t *testing.T) {
 
 func TestADenialWithoutACodeKeepsItsReason(t *testing.T) {
 	pinEnglish(t)
-	t.Setenv(SessionVar, "")
-	t.Setenv(TokenVar, "")
+	t.Setenv(envx.SessionVar, "")
+	t.Setenv(envx.SessionTokenVar, "")
 	path := listenApprovals(t, func(_ context.Context, req contracts.ApprovalRequest) contracts.ApprovalAnswer {
 		return contracts.ApprovalAnswer{ID: req.ID, Decision: contracts.DecisionDeny, Reason: "use make clean"}
 	})
@@ -160,8 +161,8 @@ type hookRun struct {
 
 func TestAHookRefusedThroughTheTransportWithoutAnAskerWritesItsText(t *testing.T) {
 	pinEnglish(t)
-	t.Setenv(SessionVar, "")
-	t.Setenv(TokenVar, "")
+	t.Setenv(envx.SessionVar, "")
+	t.Setenv(envx.SessionTokenVar, "")
 	path := privateSocketPath(t)
 	t.Setenv(approvalsock.EnvApprovalSocket, path)
 	backend, remote := remoteSessionOverMTLS(t)
@@ -275,15 +276,15 @@ func TestAHookDenialWithoutAnyReasonWritesTheGenericText(t *testing.T) {
 	}
 	t.Run("english", func(t *testing.T) {
 		pinEnglish(t)
-		t.Setenv(SessionVar, "")
-		t.Setenv(TokenVar, "")
+		t.Setenv(envx.SessionVar, "")
+		t.Setenv(envx.SessionTokenVar, "")
 		t.Setenv(approvalsock.EnvApprovalSocket, listenApprovals(t, deny))
 		assertHookRefusal(t, "en", "herrscher: this tool call was denied, and the approval gave no reason")
 	})
 	t.Run("french", func(t *testing.T) {
 		t.Setenv(language.EnvVar, "fr")
-		t.Setenv(SessionVar, "")
-		t.Setenv(TokenVar, "")
+		t.Setenv(envx.SessionVar, "")
+		t.Setenv(envx.SessionTokenVar, "")
 		t.Setenv(approvalsock.EnvApprovalSocket, listenApprovals(t, deny))
 		assertHookRefusal(t, "fr", "herrscher : cet appel d'outil a été refusé, et l'approbation n'a donné aucune raison")
 	})

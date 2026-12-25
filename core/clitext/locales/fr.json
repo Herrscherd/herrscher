@@ -14622,11 +14622,6 @@
     "other": "approbations : le mode smart n'a pas pu évaluer {{.Request}}, il est donc décidé comme en mode demande"
   },
   {
-    "id": "cli.approval.unknown_consumer",
-    "description": "Le démon refuse une demande d'approbation dont il ne connaît pas le consommateur, sans rien demander à l'opérateur",
-    "other": "herrscher : cette demande d'approbation n'a pas de consommateur connu, cet appel d'outil est donc refusé"
-  },
-  {
     "id": "cli.approval.refusal.invalid",
     "description": "Le transport refuse une approbation parce que la demande ou sa réponse était mal formée, l'appel d'outil est donc refusé",
     "other": "herrscher : cette approbation a été refusée, sa demande ou sa réponse était mal formée"

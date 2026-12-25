@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/approvalsock"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 )
 
@@ -68,8 +69,8 @@ func jsonString(t *testing.T, value string) string {
 
 func runHookWithDecision(t *testing.T, cwd, command, decision string, rtkOn bool) (map[string]any, string) {
 	t.Helper()
-	t.Setenv(SessionVar, "s1")
-	t.Setenv(TokenVar, "token")
+	t.Setenv(envx.SessionVar, "s1")
+	t.Setenv(envx.SessionTokenVar, "token")
 	t.Setenv(approvalsock.EnvApprovalSocket, "")
 	if cwd != "" {
 		t.Chdir(cwd)
@@ -221,8 +222,8 @@ func TestMeasuredRTKReadsTheOperatorSettingsNotTheDaemonDirectory(t *testing.T) 
 func TestAnUnansweredHookNeverRewrites(t *testing.T) {
 	isolateHome(t)
 	dir, counter := rtkCounterDir(t)
-	t.Setenv(SessionVar, "s1")
-	t.Setenv(TokenVar, "token")
+	t.Setenv(envx.SessionVar, "s1")
+	t.Setenv(envx.SessionTokenVar, "token")
 	t.Setenv(approvalsock.EnvApprovalSocket, "")
 	t.Chdir(dir)
 	noDaemon := func(context.Context, []string) (string, bool, error) {

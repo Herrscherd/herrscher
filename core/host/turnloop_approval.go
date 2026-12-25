@@ -8,9 +8,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
 
@@ -46,13 +45,17 @@ func (d *sessionDriver) setVerdict(req approval.Request, risk approval.Risk) {
 }
 
 func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req approval.Request, deadline time.Time) {
-	opts := approvalChoices(approvalID, req)
-	prompt := d.hostText(clitext.ApprovalPrompt, requestParams(req))
+	asked := approvalview.Asked{ID: approvalID, Request: req, Deadline: deadline}
+	if risk, rated := d.verdict(req); rated {
+		asked.Risk = &risk
+	}
+	choices := approvalview.Choices(approvalID, req)
+	prompt := d.hostText(clitext.ApprovalPrompt, clitext.Params{clitext.ParamRequest: approvalview.Describe(req)})
 	hint := d.hostText(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + approvalID, "Help": "approve allow --help"})
-	d.publishApproval(d.approvalEvents(approvalID, req, deadline, streamSubject(req)))
-	announcements := d.approvalEvents(approvalID, req, deadline, describeRequest(req))
+	d.publishApproval(asked.StreamEvents())
+	announcements := asked.AnswererEvents()
 	d.eachGatewayFor(deliveryAgreement, func(_ int, gateway contracts.GatewaySet) {
-		d.announceApproval(ctx, gateway, announcements, prompt, hint, opts)
+		d.announceApproval(ctx, gateway, announcements, prompt, hint, choices)
 	})
 }
 
@@ -76,22 +79,6 @@ func (d *sessionDriver) announceApproval(ctx context.Context, gateway contracts.
 	obs.LogCleanup(contracts.Degrade(gateway.Gateway).Menu(ctx, conv, "", prompt+hint, opts))
 }
 
-func (d *sessionDriver) approvalEvents(approvalID string, req approval.Request, deadline time.Time, subject string) []contracts.Event {
-	events := []contracts.Event{{T: eventwire.EventApproval, Value: approvalID, Text: approvalDeadlineText(deadline)}}
-	if risk, ok := d.verdict(req); ok {
-		events = append(events, contracts.Event{T: eventwire.EventApprovalRisk, Value: approvalID, Text: risk.String()})
-	}
-	return append(events, contracts.Event{T: eventwire.EventApprovalSubject, Value: approvalID, Text: subject})
-}
-
-func approvalDeadline(deadline time.Time) time.Time {
-	return deadline.UTC().Truncate(time.Second)
-}
-
-func approvalDeadlineText(deadline time.Time) string {
-	return approvalDeadline(deadline).Format(time.RFC3339)
-}
-
 func (d *sessionDriver) publishApproval(events []contracts.Event) {
 	if d.emitTap == nil {
 		return
@@ -99,24 +86,6 @@ func (d *sessionDriver) publishApproval(events []contracts.Event) {
 	for idx := range events {
 		d.emitTap(events[idx])
 	}
-}
-
-func displayedSubject(req approval.Request) string {
-	if req.Tool != approval.VerbTool {
-		return cli.RedactCommand(req.Subject)
-	}
-	if req.Shown == "" {
-		return cli.RedactedValue
-	}
-	return req.Shown
-}
-
-func streamSubject(req approval.Request) string {
-	subject := displayedSubject(req)
-	if subject == "" {
-		return clip(req.Tool)
-	}
-	return clip(req.Tool + "(" + subject + ")")
 }
 
 func emitApprovalEvent(gateway contracts.Gateway, conv contracts.Conversation, event contracts.Event) {

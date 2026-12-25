@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/envx"
 )
 
 const exitNotStartedForTest = 127
@@ -16,7 +17,7 @@ func condenseEnv(t *testing.T) string {
 	t.Helper()
 	stateDir := t.TempDir()
 	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
-	t.Setenv(SessionVar, "s1")
+	t.Setenv(envx.SessionVar, "s1")
 	return stateDir
 }
 
@@ -29,7 +30,7 @@ func runCondenseArgs(t *testing.T, args ...string) (int, string, string) {
 
 func TestCondenseRefusesWithoutASession(t *testing.T) {
 	condenseEnv(t)
-	t.Setenv(SessionVar, "  ")
+	t.Setenv(envx.SessionVar, "  ")
 	marker := filepath.Join(t.TempDir(), "ran")
 	code, out, _ := runCondenseArgs(t, "--filter", "rg", "--", "touch", marker)
 	if code != condenseExitUsage {

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -44,7 +45,7 @@ func daemonCredentialSupervisor(t *testing.T) *Supervisor {
 func TestRemoteEnvironmentCarriesNoDaemonCredential(t *testing.T) {
 	s := daemonCredentialSupervisor(t)
 	block := s.remoteEnvBlock(ephemeralSession("s1"), remoteDirForTest)
-	for _, secret := range []string{gatewayTokenSecret, announceSecret, sessionTokenSecret, futureSecret, control.GatewayURLVar, control.AnnounceKeyVar, control.ApprovalKeyVar} {
+	for _, secret := range []string{gatewayTokenSecret, announceSecret, sessionTokenSecret, futureSecret, control.GatewayURLVar, control.AnnounceKeyVar, envx.SessionTokenVar} {
 		if strings.Contains(block, secret) {
 			t.Fatalf("remote environment carries %q: %s", secret, block)
 		}

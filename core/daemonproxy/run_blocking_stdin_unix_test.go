@@ -11,8 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
 
 func TestProxyReturnsWhenTheDaemonClosesWhileStdinBlocks(t *testing.T) {

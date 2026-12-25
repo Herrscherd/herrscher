@@ -1,13 +1,12 @@
 package daemonproxy
 
 import (
-	"context"
 	"errors"
 	"io"
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
 func TestProxyRefusesEveryChannelOnWindows(t *testing.T) {

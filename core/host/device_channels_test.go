@@ -22,6 +22,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
@@ -264,14 +265,14 @@ func TestAStuckTailscaledIsNamedWithItsRemedyAndItsDeadline(t *testing.T) {
 	}
 }
 
-func okText(resp cmdResponse) string {
+func okText(resp protocol.CommandResponse) string {
 	if resp.Ok == nil {
 		return ""
 	}
 	return *resp.Ok
 }
 
-func deviceCommand(t *testing.T, creds devicelink.Credentials, addr string, argv ...string) cmdResponse {
+func deviceCommand(t *testing.T, creds devicelink.Credentials, addr string, argv ...string) protocol.CommandResponse {
 	t.Helper()
 	conn, err := devicelink.Dial(t.Context(), addr, creds, devicelink.ChannelCommand)
 	if err != nil {
@@ -281,16 +282,16 @@ func deviceCommand(t *testing.T, creds devicelink.Credentials, addr string, argv
 	return writeCommand(t, conn, argv...)
 }
 
-func writeCommand(t *testing.T, conn net.Conn, argv ...string) cmdResponse {
+func writeCommand(t *testing.T, conn net.Conn, argv ...string) protocol.CommandResponse {
 	t.Helper()
-	payload, err := json.Marshal(cmdRequest{Argv: argv})
+	payload, err := json.Marshal(protocol.CommandRequest{Argv: argv})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return writeRawCommand(t, conn, payload)
 }
 
-func writeRawCommand(t *testing.T, conn net.Conn, payload []byte) cmdResponse {
+func writeRawCommand(t *testing.T, conn net.Conn, payload []byte) protocol.CommandResponse {
 	t.Helper()
 	if _, err := conn.Write(append(payload, '\n')); err != nil {
 		t.Fatal(err)
@@ -299,7 +300,7 @@ func writeRawCommand(t *testing.T, conn net.Conn, payload []byte) cmdResponse {
 	if err != nil {
 		t.Fatalf("reading the answer: %v", err)
 	}
-	var resp cmdResponse
+	var resp protocol.CommandResponse
 	if err := json.Unmarshal(line, &resp); err != nil {
 		t.Fatal(err)
 	}
@@ -432,7 +433,7 @@ func TestNoVerbAnOwnerDeviceRunsReturnsASecretValue(t *testing.T) {
 	}
 }
 
-func answerHolds(resp cmdResponse, secret string) bool {
+func answerHolds(resp protocol.CommandResponse, secret string) bool {
 	fields := []string{okText(resp), resp.Notice, resp.Output}
 	if resp.Err != nil {
 		fields = append(fields, *resp.Err)

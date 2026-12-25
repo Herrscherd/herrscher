@@ -1,10 +1,11 @@
+//go:build !windows
+
 package daemonproxy
 
 import (
 	"bufio"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"os"
@@ -14,24 +15,21 @@ import (
 	"time"
 	"unicode/utf8"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 	"github.com/Herrscherd/herrscher/internal/boundedbuf"
-	"github.com/Herrscherd/herrscher/internal/testsupport/vaultstate"
 )
 
 const (
-	standInEnv   = "HERRSCHER_TEST_SSH_STAND_IN"
-	standInRoot  = "HERRSCHER_TEST_SSH_ROOT"
-	standInBin   = "HERRSCHER_TEST_SSH_BIN"
-	testTarget   = "build1"
-	testBin      = "/home/build/.herrscher/bin/herrscher"
+	standInEnv  = "HERRSCHER_TEST_SSH_STAND_IN"
+	standInRoot = "HERRSCHER_TEST_SSH_ROOT"
+	standInBin  = "HERRSCHER_TEST_SSH_BIN"
+	testTarget  = "build1"
+	testBin     = "/home/build/.herrscher/bin/herrscher"
 )
 
 func TestMain(m *testing.M) {

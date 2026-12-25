@@ -12,27 +12,28 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/sessionturns"
 )
 
-func followWithPlan(t *testing.T, asJSON bool, plan replayPlan, replayErr error, live ...host.DaemonEvent) (string, error) {
+func followWithPlan(t *testing.T, asJSON bool, plan replayPlan, replayErr error, live ...daemonlink.Event) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
 	follow := sessionFollow{view: newWatchView(&out, clitext.NewMessages(), i18n.English, asJSON), cursor: protocol.EventCursor{Session: "a"}}
 	follow.history = func() (replayPlan, error) { return plan, replayErr }
-	daemon := &scriptedDaemon{streams: [][]host.DaemonEvent{live}}
+	daemon := &scriptedDaemon{streams: [][]daemonlink.Event{live}}
 	err := follow.run(context.Background(), daemon.subscribe)
 	return out.String(), err
 }
 
-func replayedFrom(t *testing.T, asJSON bool, turns []sessionturns.Turn, replayErr error, live ...host.DaemonEvent) (string, error) {
+func replayedFrom(t *testing.T, asJSON bool, turns []sessionturns.Turn, replayErr error, live ...daemonlink.Event) (string, error) {
 	t.Helper()
 	return followWithPlan(t, asJSON, planReplay(turns, turns), replayErr, live...)
 }
 
-func replayOutput(t *testing.T, asJSON bool, turns []sessionturns.Turn, live ...host.DaemonEvent) string {
+func replayOutput(t *testing.T, asJSON bool, turns []sessionturns.Turn, live ...daemonlink.Event) string {
 	t.Helper()
 	out, err := replayedFrom(t, asJSON, turns, nil, live...)
 	if !errors.Is(err, errWatchDaemonLost) {
@@ -41,7 +42,7 @@ func replayOutput(t *testing.T, asJSON bool, turns []sessionturns.Turn, live ...
 	return out
 }
 
-func planOutput(t *testing.T, plan replayPlan, live ...host.DaemonEvent) string {
+func planOutput(t *testing.T, plan replayPlan, live ...daemonlink.Event) string {
 	t.Helper()
 	out, err := followWithPlan(t, false, plan, nil, live...)
 	if !errors.Is(err, errWatchDaemonLost) {
@@ -50,7 +51,7 @@ func planOutput(t *testing.T, plan replayPlan, live ...host.DaemonEvent) string 
 	return out
 }
 
-func turnEvent(seq uint64, turnID string, event contracts.Event) host.DaemonEvent {
+func turnEvent(seq uint64, turnID string, event contracts.Event) daemonlink.Event {
 	event.TurnID = turnID
 	return watchEvent(seq, "a", event)
 }

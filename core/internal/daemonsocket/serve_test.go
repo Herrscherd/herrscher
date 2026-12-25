@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
@@ -96,6 +97,18 @@ func TestACommandRunsInTheLanguageOfItsCaller(t *testing.T) {
 		if seen != want {
 			t.Errorf("a request in %q ran in %v, want %v", named, seen, want)
 		}
+	}
+}
+
+func TestACommandRunsWithTheTokenOfItsCaller(t *testing.T) {
+	var seen string
+	layout, path := served(t, daemontest.DispatcherFunc(func(ctx context.Context, _ []string) (string, error) {
+		seen = authz.CallerToken(ctx)
+		return "", nil
+	}))
+	daemontest.Send(t, layout, path, protocol.CommandRequest{Argv: []string{"approve", "ask"}, Token: "tok-s1"})
+	if seen != "tok-s1" {
+		t.Fatalf("the command ran with the token %q, want the one the request carried", seen)
 	}
 }
 

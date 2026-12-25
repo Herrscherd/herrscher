@@ -17,10 +17,12 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
 func TestHookThroughTheCommandSocket(t *testing.T) {
@@ -89,7 +91,7 @@ func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 func startApprovalSocket(ctx context.Context, t *testing.T, reg *cli.Registry) string {
 	t.Helper()
 	sock := testSocketPath(t, "cmd.sock")
-	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), sock, textDispatch(reg), defaultCommandReadTimeout)
+	daemontest.Serve(t, isolatedRuntimeDir(t), sock, textDispatch(reg))
 	return sock
 }
 
@@ -97,7 +99,7 @@ func runHookAsync(ctx context.Context, layout runtimedir.Layout, in io.Reader, o
 	done := make(chan error, 1)
 	go func() {
 		done <- RunPermissionHook(ctx, clitext.NewMessages(), in, out, errOut, func() string { return sock }, HookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
-			return dispatchLiveCommand(c, clitext.NewMessages(), layout, sock, argv)
+			return daemonlink.Forward(c, layout, sock, argv)
 		})
 	}()
 	return done

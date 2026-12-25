@@ -12,9 +12,11 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/fleet/fleetcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
 func addArgs(ssh, hostKey string) map[string]string {
@@ -47,13 +49,13 @@ func TestHostAddFailureCrossesTheSocket(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	target := unreachableTarget(t)
 	reg := hostRegistryAt(t, state.NewState(filepath.Join(t.TempDir(), "state.json")), layout)
-	serveTestCommandSocket(ctx, t, layout, sock, dispatcherFunc(func(ctx context.Context, args []string) (string, error) {
+	daemontest.Serve(t, layout, sock, daemontest.DispatcherFunc(func(ctx context.Context, args []string) (string, error) {
 		result, err := reg.Dispatch(ctx, args)
 		return cli.Render(clitext.NewMessages(), result, err, true, i18n.English)
-	}), defaultCommandReadTimeout)
+	}))
 
 	add := []string{fleetcmd.FamilyName, "add", "--name", "build1", "--ssh", target, "--workspace", "/srv/work", "--allow-all-projects", "--json"}
-	_, handled, err := dispatchLiveCommand(ctx, clitext.NewMessages(), layout, sock, add)
+	_, handled, err := daemonlink.Forward(ctx, layout, sock, add)
 	partial, ok := errors.AsType[cli.PartialError](err)
 	if !handled || !ok {
 		t.Fatalf("socket returned handled=%v err=%v, want a stopped add", handled, err)

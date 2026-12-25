@@ -1,8 +1,6 @@
 package host
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -10,21 +8,20 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
 func renderAcrossSocket(t *testing.T, serverErr error, lang i18n.Language) string {
 	t.Helper()
+	layout := isolatedRuntimeDir(t)
 	sock := testSocketPath(t, "n.sock")
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), sock, dispatcherFunc(func(context.Context, []string) (string, error) {
-		return "", serverErr
-	}), defaultCommandReadTimeout)
+	daemontest.Serve(t, layout, sock, &daemontest.Recorder{Err: serverErr})
 
-	_, handled, err := dispatchLiveCommand(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), sock, []string{"session", "close", "revue"})
-	if !handled || err == nil {
-		t.Fatalf("socket returned handled=%v err=%v, want a failure", handled, err)
+	_, err := daemonlink.Dispatch(t.Context(), layout, sock, []string{"session", "close", "revue"})
+	if err == nil {
+		t.Fatal("the socket returned no failure")
 	}
 	_, rendered := cli.Render(clitext.NewMessages(), contracts.Result{}, err, false, lang)
 	if rendered == nil {
@@ -119,20 +116,5 @@ func TestUnknownNoticesCarryTheirArgsAndEnglishText(t *testing.T) {
 	other := &UnknownError{Kind: kindWorker, Name: "w1"}
 	if notice := other.Notice(); notice.Code != contracts.CodeEntityUnknown || fmt.Sprint(describeNoticeArgs(notice.Args)) != fmt.Sprint([]string{"Kind/1=worker", "Name/1=w1"}) {
 		t.Fatalf("generic notice = %s %v", notice.Code.Key(), describeNoticeArgs(notice.Args))
-	}
-}
-
-func TestCommandResponseCarriesTheNoticeUnderItsWireName(t *testing.T) {
-	msg := "no session named \"revue\""
-	payload, err := json.Marshal(cmdResponse{Err: &msg, Notice: "frame"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var wire map[string]any
-	if err := json.Unmarshal(payload, &wire); err != nil {
-		t.Fatal(err)
-	}
-	if wire["notice"] != "frame" {
-		t.Fatalf("wire notice field = %v in %s, want key \"notice\"", wire["notice"], payload)
 	}
 }

@@ -10,8 +10,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
@@ -19,19 +19,19 @@ func watchStart() time.Time {
 	return time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 }
 
-func toolStart(seq uint64, id string) host.DaemonEvent {
+func toolStart(seq uint64, id string) daemonlink.Event {
 	return watchEvent(seq, "a", contracts.Event{T: eventwire.EventStatus, Text: "read env.go", ToolCall: &contracts.ToolCall{ID: id, Tool: "read", Detail: "env.go", State: contracts.ToolCallStarted, At: watchStart()}})
 }
 
-func toolDone(seq uint64, id string, elapsed time.Duration, state contracts.ToolCallState) host.DaemonEvent {
+func toolDone(seq uint64, id string, elapsed time.Duration, state contracts.ToolCallState) daemonlink.Event {
 	return watchEvent(seq, "a", contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: id, State: state, At: watchStart().Add(elapsed)}})
 }
 
-func replyDone(seq uint64) host.DaemonEvent {
+func replyDone(seq uint64) daemonlink.Event {
 	return watchEvent(seq, "a", contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true})
 }
 
-func sessionClosed(seq uint64) host.DaemonEvent {
+func sessionClosed(seq uint64) daemonlink.Event {
 	return watchEvent(seq, "a", contracts.Event{T: eventwire.EventClosed})
 }
 
@@ -72,7 +72,7 @@ func TestFollowSessionListsUnfinishedCallsAtTheReply(t *testing.T) {
 }
 
 func TestFollowSessionKeepsTheBoundNoticeOnce(t *testing.T) {
-	events := make([]host.DaemonEvent, 0, timeline.MaxCalls+4)
+	events := make([]daemonlink.Event, 0, timeline.MaxCalls+4)
 	for i := range timeline.MaxCalls + 2 {
 		events = append(events, toolStart(uint64(i+1), strconv.Itoa(i)))
 	}
@@ -198,7 +198,7 @@ func TestFollowSessionPrintsEachConcurrentCallAtItsOwnDone(t *testing.T) {
 	}
 }
 
-func resetEvent(seq uint64) host.DaemonEvent {
+func resetEvent(seq uint64) daemonlink.Event {
 	return watchEvent(seq, "a", contracts.Event{T: eventwire.EventReset})
 }
 

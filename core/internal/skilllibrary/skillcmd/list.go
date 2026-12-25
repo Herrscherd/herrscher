@@ -1,0 +1,219 @@
+package skillcmd
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/skills"
+)
+
+const (
+	originLearned   = "learned"
+	originInstalled = "installed"
+	originConfig    = "config"
+	originLibrary   = "library"
+	scopeAgent      = "agent"
+	scopeProject    = "project"
+	scopeUser       = "user"
+	scopeOrg        = "org"
+	sharingApproved = "approved"
+	sharingPrivate  = "private"
+	neverSeen       = "never"
+)
+
+type row struct {
+	Name        string   `json:"name"`
+	Label       string   `json:"label"`
+	Origin      string   `json:"origin"`
+	State       string   `json:"state,omitempty"`
+	Unreadable  bool     `json:"unreadable,omitempty"`
+	Approved    bool     `json:"approved"`
+	Sharing     string   `json:"sharing,omitempty"`
+	Scope       string   `json:"scope"`
+	Agents      []string `json:"agents,omitempty"`
+	LastSeen    string   `json:"lastSeen,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Version     string   `json:"version,omitempty"`
+	MenuTokens  int      `json:"menuTokens"`
+	Path        string   `json:"path,omitempty"`
+	Offered     bool     `json:"offered"`
+	Owner       string   `json:"owner,omitempty"`
+	Source      string   `json:"source,omitempty"`
+}
+
+func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	return c.Lend(ctx, func(held contracts.Memory) (contracts.Result, error) {
+		settings := c.Settings()
+		learned, err := held.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindSkill}, IncludeArchived: true})
+		if err != nil {
+			return contracts.Result{}, err
+		}
+		library, err := c.Desk.List(c.reader(ctx))
+		if err != nil {
+			return contracts.Result{}, c.storageFault("", err)
+		}
+		limit := cli.Limit(input, paramLimit, cli.ListLimit)
+		kept := c.libraryRows(library)
+		rows := append(sessionRows(learned, settings, limit), kept...)
+		for _, name := range library.Damaged {
+			rows = append(rows, row{Name: name, Label: name, Origin: originLibrary, Unreadable: true})
+		}
+		lang := c.Language()
+		return cli.Rendered(cli.Rows(rows), func(*clitext.Messages, i18n.Language) (string, error) {
+			return c.listText(lang, learned[:min(limit, len(learned))], kept, library.Damaged), nil
+		}), nil
+	})
+}
+
+func sessionRows(learned []contracts.Node, settings Settings, limit int) []row {
+	rows := make([]row, 0, len(learned))
+	candidates := make([]skills.Candidate, 0, len(learned))
+	for _, node := range learned {
+		found := learnedRow(node)
+		rows = append(rows, found)
+		candidates = append(candidates, skills.Candidate{Key: found.Name, Name: found.Label, Origin: skills.OriginLearned, Projected: skills.IsProjected(node)})
+	}
+	for _, installed := range skills.Installed() {
+		rows = append(rows, folderRow(installed, installed.Name, originInstalled))
+		candidates = append(candidates, skills.Candidate{Key: installed.Name, Name: installed.Name, Origin: skills.OriginInstalled})
+	}
+	for _, configured := range skills.Discover(settings.Roots) {
+		rows = append(rows, folderRow(configured, configured.Dir, originConfig))
+		candidates = append(candidates, skills.Candidate{Key: configured.Dir, Name: configured.Name, Origin: skills.OriginConfigured})
+	}
+	if settings.Offered {
+		for index, offered := range skills.Offered(candidates) {
+			rows[index].Offered = offered
+		}
+	}
+	if len(learned) <= limit {
+		return rows
+	}
+	return append(rows[:limit:limit], rows[len(learned):]...)
+}
+
+func learnedRow(node contracts.Node) row {
+	label := skills.LearnedName(node.Key)
+	description := skills.NormalizeDescription(node.Title)
+	found := row{
+		Name:        node.Key,
+		Label:       label,
+		Origin:      originLearned,
+		State:       skills.StateOf(node),
+		Approved:    isApproved(node),
+		Sharing:     sharingOf(node),
+		Scope:       scopeProject,
+		LastSeen:    node.Meta[contracts.MetaLastSeen],
+		Description: description,
+		MenuTokens:  skills.MenuTokens(label, description),
+	}
+	if !found.Approved {
+		found.Scope, found.Agents = scopeAgent, learnerOf(node.Key)
+	}
+	return found
+}
+
+func learnerOf(key string) []string {
+	parts := strings.Split(key, "/")
+	if len(parts) != 4 || parts[0] != "agents" || parts[2] != "skills" || parts[1] == "" {
+		return nil
+	}
+	return []string{parts[1]}
+}
+
+func folderRow(found skills.Skill, name, origin string) row {
+	return row{
+		Name:        name,
+		Label:       found.Name,
+		Origin:      origin,
+		Scope:       scopeUser,
+		Description: found.Description,
+		Version:     found.Version,
+		MenuTokens:  skills.MenuTokens(found.Name, found.Description),
+		Path:        found.Dir,
+	}
+}
+
+func (c commands) libraryRows(library skilllibrary.Listing) []row {
+	rows := make([]row, 0, len(library.Skills))
+	for _, listed := range library.Skills {
+		skill := listed.Skill
+		found := row{
+			Name:       skill.Name(),
+			Label:      skill.Name(),
+			Origin:     originLibrary,
+			Scope:      scopeOf(skill.Owner()),
+			Version:    strconv.Itoa(skill.Current().Number),
+			Owner:      c.ownerLabel(skill.Owner()),
+			Source:     sourceLabel(skill.Source()),
+			Unreadable: listed.Unreadable,
+		}
+		if !listed.Unreadable {
+			found.Description = listed.Description
+			found.MenuTokens = skills.MenuTokens(skill.Name(), listed.Description)
+		}
+		rows = append(rows, found)
+	}
+	return rows
+}
+
+func scopeOf(owner skilllibrary.Owner) string {
+	switch owner.Kind() {
+	case skilllibrary.OwnerPerson:
+		return scopeUser
+	case skilllibrary.OwnerOrg:
+		return scopeOrg
+	case skilllibrary.OwnerProject:
+		return scopeProject
+	}
+	return scopeProject
+}
+
+func (c commands) listText(lang i18n.Language, learned []contracts.Node, library []row, damaged []string) string {
+	texts := c.Messages.For(lang)
+	var lines []string
+	for _, node := range learned {
+		lastUsed := texts.Text(clitext.HostMemorySkillLastUsed, clitext.Params{clitext.ParamWhen: lastSeenOf(node)})
+		lines = append(lines, fmt.Sprintf("%s\t%s\t%s\t%s", node.Key, skills.StateOf(node), sharingOf(node), lastUsed))
+	}
+	if len(learned) == 0 && len(library) == 0 {
+		lines = append(lines, texts.Text(clitext.HostMemorySkillsNone, nil))
+	}
+	for index := range library {
+		found := &library[index]
+		key := clitext.Key(clitext.HostSkillLibListRow)
+		if found.Unreadable {
+			key = clitext.HostSkillLibContentUnreadable
+		}
+		lines = append(lines, texts.Text(key, clitext.Params{clitext.ParamName: found.Name, clitext.ParamOwner: found.Owner, clitext.ParamSource: found.Source, clitext.ParamVersion: found.Version}))
+	}
+	for _, name := range damaged {
+		lines = append(lines, texts.Text(clitext.HostSkillLibUnreadable, clitext.Params{clitext.ParamName: name}))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func isApproved(node contracts.Node) bool {
+	return node.Meta[contracts.MetaApproved] != ""
+}
+
+func sharingOf(node contracts.Node) string {
+	if isApproved(node) {
+		return sharingApproved
+	}
+	return sharingPrivate
+}
+
+func lastSeenOf(node contracts.Node) string {
+	if lastSeen := node.Meta[contracts.MetaLastSeen]; lastSeen != "" {
+		return lastSeen
+	}
+	return neverSeen
+}

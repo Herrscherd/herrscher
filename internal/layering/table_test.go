@@ -118,8 +118,8 @@ func table() []shelf {
 		}},
 		{placement{layer: domain, context: "access"}, []string{"core/internal/access", "core/internal/approval", "core/internal/approval/approvaldesk"}},
 		{placement{layer: commands, context: "access"}, []string{"core/internal/access/accesscmd", "core/internal/approval/approvecmd"}},
-		{placement{layer: domain, context: "agent"}, []string{"core/internal/agent", "core/skills"}},
-		{placement{layer: commands, context: "agent"}, []string{"core/internal/agent/agentcmd"}},
+		{placement{layer: domain, context: "agent"}, []string{"core/internal/agent", "core/internal/skilllibrary", "core/skills"}},
+		{placement{layer: commands, context: "agent"}, []string{"core/internal/agent/agentcmd", "core/internal/skilllibrary/skillcmd"}},
 		{placement{layer: commands, context: "device"}, []string{"core/internal/devices/devicescmd", "core/internal/fleet/fleetcmd"}},
 		{placement{layer: domain, context: "connection"}, []string{"core/accounts", "core/connectors", "core/internal/connection", "core/internal/connlog", "core/keyproxy"}},
 		{placement{layer: commands, context: "connection"}, []string{"core/connectors/connectorcmd", "core/internal/connection/connectioncmd"}},
@@ -172,7 +172,6 @@ func table() []shelf {
 		{placement{layer: storage}, []string{
 			"core/internal/memory/recallfile",
 			"core/internal/state",
-			"core/internal/state/skilllibrary",
 		}},
 		{placement{layer: assembly}, []string{
 			"core/host",

@@ -21,55 +21,57 @@ import (
 
 // Handler holds the dependencies the session/service/agent commands act on.
 type Handler struct {
-	log                *slog.Logger
-	accountCheckBound  time.Duration
-	d                  channelAdmin
-	td                 channelAdmin
-	gatewayAdmins      map[string]contracts.ChannelAdmin
-	fallback           accountFallback
-	outage             vendorOutage
-	notices            noticeRouter
-	projects           projectChanges
-	sup                supervisor
-	wt                 Worktrees
-	fg                 forges
-	agents             agentStore
-	st                 *state.State
-	mcpSource          MCPSourceOf
-	messages           *clitext.Messages
-	defaultCmd         string
-	defaultGateways    []string
-	partDir            string
-	folds              *transcripts.Cache
-	resolveVendor      func(vendor, modelID, cmd string) (string, error)
-	coord              coordinationReader
-	turns              turnReader
-	seed               func(name, task string) bool
-	refuseSeed         func(name, task string)
-	validateModel      func(vendor, modelID string) error
-	validateEffort     func(cmd, modelID, effort string) error
-	validateAccount    func(vendor, profile string) error
-	vendorInstalled    func(vendor string) bool
-	sessionClaim       func(name string) (release func(), ok bool)
-	sessionStart       func(name string) (release func(), ok bool)
-	validateConnection func(ctx context.Context, vendor, connID string) error
-	gate               func(vendor string) (grain, why string)
-	trackedConsent     func(ctx context.Context, session, rel string, ask bool) bool
-	trackedQuestions   agent.TrackedQuestions
-	gatewayOnly        func() bool
-	defaultModel       string
-	vendorDefault      func(vendor string) string
-	hs                 Hosts
-	workspaces         agent.Workspaces
-	remoteBackend      bool
-	langMu             sync.RWMutex
-	lang               i18n.Language
-	defaultLang        i18n.Language
-	onLanguage         func(i18n.Language)
-	writes             WriteTracker
-	mcpSlot            chan struct{}
-	mcpSlotOnce        sync.Once
-	mcpBudget          time.Duration
+	log                   *slog.Logger
+	accountCheckBound     time.Duration
+	d                     channelAdmin
+	td                    channelAdmin
+	gatewayAdmins         map[string]contracts.ChannelAdmin
+	fallback              accountFallback
+	outage                vendorOutage
+	notices               noticeRouter
+	projects              projectChanges
+	sup                   supervisor
+	wt                    Worktrees
+	fg                    forges
+	agents                agentStore
+	st                    *state.State
+	mcpSource             MCPSourceOf
+	messages              *clitext.Messages
+	defaultCmd            string
+	defaultGateways       []string
+	partDir               string
+	folds                 *transcripts.Cache
+	resolveVendor         func(vendor, modelID, cmd string) (string, error)
+	coord                 coordinationReader
+	turns                 turnReader
+	seed                  func(name, task string) bool
+	refuseSeed            func(name, task string)
+	validateModel         func(vendor, modelID string) error
+	validateEffort        func(cmd, modelID, effort string) error
+	validateAccount       func(vendor, profile string) error
+	vendorInstalled       func(vendor string) bool
+	sessionClaim          func(name string) (release func(), ok bool)
+	sessionStart          func(name string) (release func(), ok bool)
+	retireProjection      func(ctx context.Context, session string) ([]string, error)
+	projectionRetireBound time.Duration
+	validateConnection    func(ctx context.Context, vendor, connID string) error
+	gate                  func(vendor string) (grain, why string)
+	trackedConsent        func(ctx context.Context, session, rel string, ask bool) bool
+	trackedQuestions      agent.TrackedQuestions
+	gatewayOnly           func() bool
+	defaultModel          string
+	vendorDefault         func(vendor string) string
+	hs                    Hosts
+	workspaces            agent.Workspaces
+	remoteBackend         bool
+	langMu                sync.RWMutex
+	lang                  i18n.Language
+	defaultLang           i18n.Language
+	onLanguage            func(i18n.Language)
+	writes                WriteTracker
+	mcpSlot               chan struct{}
+	mcpSlotOnce           sync.Once
+	mcpBudget             time.Duration
 }
 
 // SetHosts wires the placement resolver. Without it every session is local,
@@ -513,7 +515,7 @@ type turnReader interface {
 // owns the durable agent homes used to provision sessions. mcpSource gives the
 // MCP servers of each session it provisions.
 func NewHandler(messages *clitext.Messages, d channelAdmin, sup supervisor, wt Worktrees, fg forges, agents agentStore, st *state.State, defaultCmd, partDir string, defaultGateways []string, validateAccount func(vendor, profile string) error, resolveVendor func(vendor, modelID, cmd string) (string, error), mcpSource MCPSourceOf) *Handler {
-	handler := &Handler{log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
+	handler := &Handler{projectionRetireBound: SkillProjectionRetireBound, log: obs.NewLogger(os.Stderr, slog.LevelInfo), messages: messages, lang: i18n.English, d: d, sup: sup, wt: wt, fg: fg, agents: agents, st: st, mcpSource: mcpSource, defaultCmd: defaultCmd, partDir: partDir, defaultGateways: defaultGateways, validateAccount: validateAccount, resolveVendor: resolveVendor}
 	handler.folds = transcripts.NewCache(handler.log)
 	handler.accountCheckBound = AccountCheckTimeout
 	return handler

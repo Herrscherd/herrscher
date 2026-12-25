@@ -58,6 +58,7 @@ const (
 	SessionChannelLeftOpen        = "cli.session.channel.left_open"
 	SessionTranscriptLeft         = "cli.session.rename.transcript_left"
 	SessionParticipantsLeft       = "cli.session.rename.participants_left"
+	SessionProjectionSetAside     = "cli.session.projection.set_aside"
 	SessionScheduleOwnsSession    = "cli.session.rename.schedule_owns"
 	SessionBudgetUpdated          = "cli.session.budget.updated"
 	SessionSwitchedNoResume       = "cli.session.switch.no_resume"
@@ -161,6 +162,7 @@ func sessionKeys() map[Key][]string {
 		SessionChannelLeftOpen:        nil,
 		SessionTranscriptLeft:         {ParamName},
 		SessionParticipantsLeft:       {ParamName},
+		SessionProjectionSetAside:     {ParamName, ParamCount},
 		SessionScheduleOwnsSession:    {ParamSchedule, ParamName},
 		SessionBudgetUpdated:          {ParamCount},
 		SessionSwitchedNoResume:       {ParamName, ParamVendor, ParamNote},

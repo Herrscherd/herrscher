@@ -17,7 +17,7 @@ func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
 	driver := cursorDriver(st, &bytes.Buffer{})
 	driver.gate = gate
 	driver.parked = parkedturns.New(driver.name, st)
-	pollBatches(driver, []contracts.Message{humanMessage("m6")})
+	pollBatches(t, driver, []contracts.Message{humanMessage("m6")})
 	item, ok := driver.queue.Take()
 	if !ok {
 		t.Fatal("the read message was not queued")

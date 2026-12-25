@@ -78,6 +78,8 @@ func TestRebindReportsNoLiveSession(t *testing.T) {
 	}
 }
 
+const releasedPollerSilence = 150 * time.Millisecond
+
 type countingReader struct {
 	reads atomic.Int64
 }
@@ -131,7 +133,7 @@ func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 	}
 	table.Rebind(st, "alpha")
 	stalled := chat.reads.Load()
-	time.Sleep(3 * pollInterval)
+	time.Sleep(releasedPollerSilence)
 	if chat.reads.Load() != stalled {
 		t.Fatal("the poller of a gateway released by the transfer kept reading")
 	}

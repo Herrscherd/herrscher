@@ -17,6 +17,9 @@ func delivering(driver *sessionDriver) *sessionDriver {
 		driver.noticeLog = slog.New(slog.DiscardHandler)
 	}
 	driver.deliverThrough(driver.quiet)
+	if driver.salons == nil {
+		driver.salons = driver.salonListener()
+	}
 	if driver.compaction == nil {
 		driver.compactWith(&compaction.Policy{}, neverCompacted)
 	}

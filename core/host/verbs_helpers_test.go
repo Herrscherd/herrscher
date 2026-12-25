@@ -11,17 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func leavesOf(t *testing.T, nodes ...contracts.TreeNode) []contracts.Facts {
-	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
-	for _, node := range nodes {
-		if err := reg.Mount(contracts.Native(), node); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return reg.Index().Leaves()
-}
-
 func plain(res contracts.Result, err error) (string, error) {
 	return cli.Render(clitext.NewMessages(), res, err, false, i18n.English)
 }

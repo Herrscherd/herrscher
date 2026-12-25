@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/ui"
 )
 
 func mountedUIRegistry(t *testing.T) (*cli.Registry, *hub, *state.State) {
@@ -141,10 +142,10 @@ func TestTheErrorLocalizerTranslatesAMountedUILeafError(t *testing.T) {
 	reg, _, st := mountedUIRegistry(t)
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(i18n.French))
 	_, err := reg.Run(context.Background(), []string{"ui", "prefs", "get"}, contracts.Input{})
-	if !errors.Is(err, errUIProfileNoPerson) {
+	if !errors.Is(err, ui.ErrProfileNoPerson) {
 		t.Fatalf("ui prefs get gave %v, want the no-person refusal", err)
 	}
-	if err.Error() == errUIProfileNoPerson.Error() {
+	if err.Error() == ui.ErrProfileNoPerson.Error() {
 		t.Fatal("the error of a mounted ui leaf was not localized to the operator language")
 	}
 }

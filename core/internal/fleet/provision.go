@@ -124,11 +124,11 @@ func (i *installation) prepare(ctx context.Context) (platform, error) {
 	if err != nil {
 		return platform{}, fmt.Errorf("%s: %w", i.host, err)
 	}
-	printed, err := capture(ctx, i.run, "pwd")
+	answer, err := capture(ctx, i.run, "pwd")
 	if err != nil {
 		return platform{}, err
 	}
-	home := strings.TrimSpace(printed)
+	home := strings.TrimSpace(answer)
 	if home == "" {
 		return platform{}, &homeUnresolvedError{host: i.host}
 	}
@@ -180,11 +180,11 @@ func (i *installation) moveIn(ctx context.Context, staged, digest, incoming stri
 }
 
 func (i *installation) verify(ctx context.Context, path, want string) error {
-	printed, err := capture(ctx, i.run, runner.BinaryDigestArgv(path)...)
+	answer, err := capture(ctx, i.run, runner.BinaryDigestArgv(path)...)
 	if err != nil {
 		return err
 	}
-	got, err := runner.ParseDigest(printed)
+	got, err := runner.ParseDigest(answer)
 	if err != nil {
 		return fmt.Errorf("%s: %w", i.host, err)
 	}

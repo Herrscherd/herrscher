@@ -35,9 +35,9 @@ func (b *Backlog) Waiting() []Message {
 	return messages
 }
 
-func messageOf(id string, item Item, since time.Time) Message {
+func messageOf(identifier string, item Item, since time.Time) Message {
 	return Message{
-		ID:          id,
+		ID:          identifier,
 		Author:      item.Event.Who,
 		Origin:      item.Event.Origin,
 		Text:        item.Event.Text,

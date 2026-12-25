@@ -45,9 +45,13 @@ func TestTryAcquireAndRemoveInRendersAnOpenErrorInsteadOfBusy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
-	if err := os.Symlink(filepath.Join(dir, "target"), filepath.Join(dir, "link.lock")); err != nil {
-		t.Skip("symbolic links are not available:", err)
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if symlinkErr := os.Symlink(filepath.Join(dir, "target"), filepath.Join(dir, "link.lock")); symlinkErr != nil {
+		t.Skip("symbolic links are not available:", symlinkErr)
 	}
 	release, held, err := TryAcquireAndRemoveIn(root, "link.lock")
 	if release != nil {

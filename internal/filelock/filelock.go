@@ -71,26 +71,20 @@ func AcquireAndRemoveIn(ctx context.Context, root *os.Root, name string) (func()
 }
 
 func acquireRemovable(ctx context.Context, attempt func() (func(), lockState, error), denied func(error) bool, denialLimit time.Duration) (func(), error) {
-	var deniedSince time.Time
+	var denials removalDenials
 	for {
 		release, state, err := attempt()
-		if err == nil && state == lockHeld {
+		switch {
+		case err == nil && state == lockHeld:
 			return release, nil
-		}
-		if err == nil && state == lockStale {
+		case err == nil && state == lockStale:
 			continue
-		}
-		if err == nil {
-			deniedSince = time.Time{}
-		} else if !denied(err) {
+		case err == nil:
+			denials.reset()
+		case !denied(err):
 			return nil, err
-		} else {
-			if deniedSince.IsZero() {
-				deniedSince = time.Now()
-			}
-			if time.Since(deniedSince) >= denialLimit {
-				return nil, err
-			}
+		case denials.exceeded(denialLimit):
+			return nil, err
 		}
 		select {
 		case <-ctx.Done():
@@ -98,6 +92,21 @@ func acquireRemovable(ctx context.Context, attempt func() (func(), lockState, er
 		case <-time.After(pollInterval):
 		}
 	}
+}
+
+type removalDenials struct {
+	since time.Time
+}
+
+func (d *removalDenials) exceeded(limit time.Duration) bool {
+	if d.since.IsZero() {
+		d.since = time.Now()
+	}
+	return time.Since(d.since) >= limit
+}
+
+func (d *removalDenials) reset() {
+	d.since = time.Time{}
 }
 
 // TryAcquireAndRemoveIn takes the exclusive lock of the file name inside root without waiting. It returns the function that removes the file and then releases the lock, and true, or false when another holder has the lock. An error opening the file is returned. A holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so two holders never share a removed file.

@@ -35,7 +35,6 @@ const (
 	StateFaultPullRequestOpening     = "cli.state.err.pull_request_opening"
 	StateFaultPullRequestRecorded    = "cli.state.err.pull_request_recorded"
 	StateFaultRepoNotListed          = "cli.state.err.repo_not_listed"
-	StateFaultScheduleExists         = "cli.state.err.schedule_exists"
 	StateFaultUnknownElementKind     = "cli.state.err.element_kind_unknown"
 	StateFaultSharePermission        = "cli.state.err.share_permission"
 	StateFaultUnknownMCPServer       = "cli.state.err.mcp_server_unknown"
@@ -85,7 +84,6 @@ func stateErrKeys() map[Key][]string {
 		StateFaultPullRequestOpening:     nil,
 		StateFaultPullRequestRecorded:    nil,
 		StateFaultRepoNotListed:          nil,
-		StateFaultScheduleExists:         nil,
 		StateFaultUnknownElementKind:     nil,
 		StateFaultSharePermission:        nil,
 		StateFaultUnknownMCPServer:       nil,

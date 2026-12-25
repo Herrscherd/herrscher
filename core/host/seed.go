@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -47,7 +48,7 @@ type oneShotSeedRuntime struct {
 	backend         func(context.Context, state.Session) (contracts.Backend, error)
 	models          *modelcatalog.Discovery
 	sessions        *sessionTable
-	desk            *approvalDesk
+	asked           *consent.Broker
 	localRun        bool
 	persists        *persistWrites
 	joinGrace       time.Duration
@@ -123,7 +124,7 @@ func runOneShotSeedIDWithRuntime(ctx context.Context, store *state.State, name, 
 }
 
 func requireApprovalDesk(runtime oneShotSeedRuntime) error {
-	if runtime.desk == nil && !runtime.localRun {
+	if runtime.asked == nil && !runtime.localRun {
 		return errSeedWithoutApprovalDesk
 	}
 	return nil
@@ -296,14 +297,15 @@ func forwardToBridge(ctx context.Context, from <-chan contracts.Event, bridgeIn 
 }
 
 func runOneShotBridge(ctx context.Context, cancel context.CancelFunc, sess state.Session, orch contracts.Orchestrator, runtime oneShotSeedRuntime, toBridge, fromBridge chan contracts.Event, bridgeErr chan<- error) {
-	if runtime.desk != nil {
-		ctx = contracts.WithApprovalAsker(ctx, runtime.desk.askerFor(seedConsumer, sess.Name))
+	if runtime.asked != nil {
+		ctx = contracts.WithApprovalAsker(ctx, runtime.asked.Asker(sess.Name, consent.HookBound))
 	}
 	dir := seedRunDir(sess)
 	bridgeLog := Logger(false).With("component", "bridge")
 	bridge.ProjectLearnedSkills(ctx, bridgeLog, orch, dir)
 	hidden := SkillsHiddenReader(DefaultStatePath(), dir, sess.Name)
-	err := bridge.RunUntilClosedIn(ctx, bridgeLog, dir, bridge.AgentBudgetReader(DefaultAgentsRoot(), sess.Agent), hidden, bridge.AgentMemoryBudgetReader(bridgeLog, DefaultAgentsRoot(), sess.Agent), func(string) (contracts.Backend, error) {
+	projection := SkillProjectionOf(ctx, DefaultStatePath(), dir, sess.Name)
+	err := bridge.RunUntilClosedInProjected(ctx, bridgeLog, dir, bridge.AgentBudgetReader(DefaultAgentsRoot(), sess.Agent), hidden, projection, bridge.AgentMemoryBudgetReader(bridgeLog, DefaultAgentsRoot(), sess.Agent), func(string) (contracts.Backend, error) {
 		return runtime.backendFactory()(ctx, sess)
 	}, orch, sess.ChannelID, toBridge, fromBridge)
 	bridgeErr <- err

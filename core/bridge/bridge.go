@@ -87,6 +87,7 @@ type Options struct {
 	ApprovalWait     time.Duration
 	SkillsBudget     BudgetReader
 	SkillsHidden     HiddenReader
+	SkillsProjection Projection
 	MemoryBudget     MemoryBudgetReader
 	Log              *slog.Logger
 }
@@ -124,6 +125,11 @@ func orStderr(log *slog.Logger) *slog.Logger {
 
 // RunUntilClosedIn is RunUntilClosed for a session whose skills live in dir rather than in the working directory.
 func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget BudgetReader, hidden HiddenReader, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
+	return RunUntilClosedInProjected(ctx, log, dir, budget, hidden, Projection{}, recall, newBackend, orch, channel, input, out)
+}
+
+// RunUntilClosedInProjected runs the session like RunUntilClosedIn, with its library skills projected by projection on every turn.
+func RunUntilClosedInProjected(ctx context.Context, log *slog.Logger, dir string, budget BudgetReader, hidden HiddenReader, projection Projection, recall MemoryBudgetReader, newBackend BackendFactory, orch contracts.Orchestrator, channel string, input <-chan contracts.Event, out chan<- contracts.Event) error {
 	log = orStderr(log)
 	resp, err := newBackend(channel)
 	if err != nil {
@@ -133,6 +139,7 @@ func RunUntilClosedIn(ctx context.Context, log *slog.Logger, dir string, budget 
 
 	var lang i18n.Language
 	skill := newHiddenSkillSession(log, resp, dir, budget, hidden)
+	skill.projection = projection
 	aff := affordances{log: log, skillSess: skill, messages: skill.messages, memoryBudget: recall, lastTurn: &turnSizes{}}
 	for {
 		select {

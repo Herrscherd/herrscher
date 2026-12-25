@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -687,7 +688,7 @@ func goldenDisplayedSubjectLines() []string {
 	}
 	var lines []string
 	for _, c := range cases {
-		lines = append(lines, fmt.Sprintf("displayed\t%s\t%s", c.name, displayedSubject(c.req)))
+		lines = append(lines, fmt.Sprintf("displayed\t%s\t%s", c.name, approvalview.Subject(c.req)))
 	}
 	return lines
 }

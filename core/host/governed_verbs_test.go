@@ -216,6 +216,7 @@ func governedLevels() map[string]contracts.Level {
 	m["vault set"] = contracts.LevelAdmin
 	m["worktree delete-branch"] = contracts.LevelWrite
 	m["worktree attach"] = contracts.LevelWrite
+	m["worktree delete"] = contracts.LevelAdmin
 	m["worktree prune-merged"] = contracts.LevelAdmin
 	return m
 }

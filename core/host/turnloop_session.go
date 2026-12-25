@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -33,11 +34,11 @@ func RunSession(ctx context.Context, sessions *sessionTable, name, channel strin
 	runSessionIdentified(ctx, sessions, name, channel, gws, acc, participants, m, sink, nil, sessionIdentity{}, nil, gate, warnings)
 }
 
-func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, channel string, gws []contracts.GatewaySet, acc *control.Acceptor, participants string, registry *metrics.Registry, sink sessionSink, emit func(contracts.Event), identity sessionIdentity, desk *approvalDesk, gate budgetGate, warnings io.Writer) {
+func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, channel string, gws []contracts.GatewaySet, acc *control.Acceptor, participants string, registry *metrics.Registry, sink sessionSink, emit func(contracts.Event), identity sessionIdentity, asked *consent.Broker, gate budgetGate, warnings io.Writer) {
 	defer obs.CloseRead(acc)
 	approvals := bridgeApprovals{messages: sessions.messages, lang: identity.operator}
-	if desk != nil {
-		approvals.asker = desk.askerFor(bridgeConsumer, name)
+	if asked != nil {
+		approvals.asker = asked.Asker(name, consent.BridgeBound)
 	}
 	if approvals.lang == nil {
 		approvals.lang = fixedLanguageSource(i18n.English)

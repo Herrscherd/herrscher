@@ -34,7 +34,6 @@ const (
 	ApprovalSmartNoModel        = "cli.approval.smart_no_model"
 	ApprovalSmartRateFailed     = "cli.approval.smart_rate_failed"
 	ApprovalTimeout             = "cli.approval.timeout"
-	ApprovalUnknownConsumer     = "cli.approval.unknown_consumer"
 )
 
 func approvalKeys() map[Key][]string {
@@ -71,6 +70,5 @@ func approvalKeys() map[Key][]string {
 		ApprovalSmartNoModel:        {ParamRequest},
 		ApprovalSmartRateFailed:     {ParamRequest},
 		ApprovalTimeout:             {ParamRequest, ParamWait},
-		ApprovalUnknownConsumer:     nil,
 	}
 }

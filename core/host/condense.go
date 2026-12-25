@@ -15,25 +15,25 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/rtk"
 	"github.com/Herrscherd/herrscher/core/language"
 )
 
 const (
-	condenseKeep        = 50
-	condenseExitUsage   = 2
-	condenseFilterParam = "filter"
+	condenseKeep      = 50
+	condenseExitUsage = 2
 )
 
 func condenseLeaf() (contracts.LeafNode, error) {
 	var failures []error
-	node := contracts.Leaf(cli.TreeName(condenseVerb, &failures), contracts.EffectWrite, refuseTerminal([]string{condenseVerb})).
+	node := contracts.Leaf(cli.TreeName(rtk.CondenseVerb, &failures), contracts.EffectWrite, refuseTerminal([]string{rtk.CondenseVerb})).
 		Role(contracts.RoleOperator).
 		Sessions(contracts.SessionNever).
 		Stewards(contracts.SessionNever).
-		ValueParam(condenseFilterParam, clitext.CmdParamCondenseFilter, true).
-		Help(string(clitext.CommandHelpKey([]string{condenseVerb})))
+		ValueParam(rtk.CondenseFilter, clitext.CmdParamCondenseFilter, true).
+		Help(string(clitext.CommandHelpKey([]string{rtk.CondenseVerb})))
 	return node, errors.Join(failures...)
 }
 
@@ -45,9 +45,9 @@ func RunCondense(ctx context.Context, messages *clitext.Messages, stdout, stderr
 		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.For(lang).Text(clitext.CondenseUsage, nil)))
 		return condenseExitUsage
 	}
-	session := strings.TrimSpace(os.Getenv(SessionVar))
+	session := strings.TrimSpace(os.Getenv(envx.SessionVar))
 	if session == "" {
-		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.For(lang).Text(clitext.CondenseNoSession, map[string]any{clitext.ParamVariable: SessionVar})))
+		obs.LogWriteFailure(fmt.Fprintln(stderr, messages.For(lang).Text(clitext.CondenseNoSession, map[string]any{clitext.ParamVariable: envx.SessionVar})))
 		return condenseExitUsage
 	}
 	job := rtk.Job{
@@ -81,11 +81,11 @@ func parseCondense(messages *clitext.Messages, args []string) (string, []string,
 	if err != nil {
 		return "", nil, false
 	}
-	_, input, err := cli.ParseNode(messages, leaf, append([]string{condenseVerb}, head...))
+	_, input, err := cli.ParseNode(messages, leaf, append([]string{rtk.CondenseVerb}, head...))
 	if err != nil {
 		return "", nil, false
 	}
-	filter := input.Args[condenseFilterParam]
+	filter := input.Args[rtk.CondenseFilter]
 	if filter == "" {
 		return "", nil, false
 	}
@@ -94,7 +94,7 @@ func parseCondense(messages *clitext.Messages, args []string) (string, []string,
 
 func splitAtCondenseSplit(args []string) ([]string, []string, bool) {
 	for index, arg := range args {
-		if arg == condenseSplit {
+		if arg == rtk.CondenseSplit {
 			return args[:index], args[index+1:], true
 		}
 	}

@@ -11,13 +11,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/schedule/schedulecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func scheduleList() []string { return []string{nsSchedule, "list"} }
+func scheduleList() []string { return []string{schedulecmd.FamilyName, "list"} }
 
 func scheduleAddNamed(name, session string) []string {
-	return []string{nsSchedule, "add", "--name", name, "--session", session, "--every", "1h", "--task", "revue"}
+	return []string{schedulecmd.FamilyName, "add", "--name", name, "--session", session, "--every", "1h", "--task", "revue"}
 }
 
 func scheduleAddFor(session string) []string { return scheduleAddNamed("digest", session) }
@@ -25,10 +26,10 @@ func scheduleAddFor(session string) []string { return scheduleAddNamed("digest",
 func scheduleWrites() [][]string {
 	return [][]string{
 		scheduleAddFor("revue"),
-		{nsSchedule, "rm", "--name", "digest"},
-		{nsSchedule, "pause", "--name", "digest"},
-		{nsSchedule, "resume", "--name", "digest"},
-		{nsSchedule, "run", "--name", "digest"},
+		{schedulecmd.FamilyName, "rm", "--name", "digest"},
+		{schedulecmd.FamilyName, "pause", "--name", "digest"},
+		{schedulecmd.FamilyName, "resume", "--name", "digest"},
+		{schedulecmd.FamilyName, "run", "--name", "digest"},
 	}
 }
 
@@ -113,7 +114,7 @@ func TestOnlyTheSessionParameterOfScheduleAddNamesASession(t *testing.T) {
 		t.Fatalf("a session scheduling a turn for another session: refusal = %v, want session-alone", kind)
 	}
 	for _, args := range scheduleWrites()[1:] {
-		named := []string{nsSchedule, args[1], "--name", "revue"}
+		named := []string{schedulecmd.FamilyName, args[1], "--name", "revue"}
 		if _, err := h.authorize(steward, named); err != nil {
 			t.Fatalf("the steward's %v on a schedule named like a session was refused: %v, a schedule name is not a session", args[:2], err)
 		}
@@ -149,7 +150,7 @@ func TestTheErrorOfAMountedScheduleLeafSpeaksTheLanguageOfTheSessionItsParameter
 	}
 	reader := withPrincipal(authz.Principal{ID: "chat:2"})
 	for _, verb := range []string{"rm", "pause", "resume", "run"} {
-		_, err := reg.Dispatch(reader, []string{nsSchedule, verb, "--name", "nightly"})
+		_, err := reg.Dispatch(reader, []string{schedulecmd.FamilyName, verb, "--name", "nightly"})
 		if err == nil || !strings.Contains(err.Error(), english) {
 			t.Fatalf("schedule %s --name nightly gave %v, want the operator's english %q: a schedule name is not a session", verb, err, english)
 		}

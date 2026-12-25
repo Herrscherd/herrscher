@@ -25,6 +25,7 @@ const (
 	verbDeleteBranch = "delete-branch"
 	verbAttach       = "attach"
 	verbPruneMerged  = "prune-merged"
+	verbDelete       = "delete"
 )
 
 const (
@@ -32,6 +33,8 @@ const (
 	paramRepo    = "repo"
 	paramBranch  = "branch"
 	paramConfirm = "confirm"
+	paramPath    = "path"
+	paramForce   = "force"
 )
 
 type commands struct {
@@ -52,6 +55,7 @@ func Family(inventory *worktree.Inventory, messages *clitext.Messages, lang func
 		verbs.deleteBranch(cli.TreeName(verbDeleteBranch, &failures)),
 		verbs.attach(cli.TreeName(verbAttach, &failures)),
 		verbs.pruneMerged(cli.TreeName(verbPruneMerged, &failures)),
+		verbs.delete(cli.TreeName(verbDelete, &failures)),
 	)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)
@@ -104,6 +108,17 @@ func (c commands) pruneMerged(name contracts.Name) contracts.LeafNode {
 	})).Access(contracts.ResourceFolder).Reach(contracts.UIReachAll()).
 		Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
 		ValueParam(paramConfirm, clitext.CmdParamWorktreePruneConfirm, false)
+}
+
+func (c commands) delete(name contracts.Name) contracts.LeafNode {
+	return contracts.Leaf(name, contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+		path := input.Get(paramPath)
+		err := c.inventory.DeleteWorktree(ctx, path, input.Bool(paramForce))
+		return c.reply(ctx, deletedWorktreeView{Path: path, Deleted: true}, err)
+	}).Role(contracts.RoleOperator).Access(contracts.ResourceFolder).Reach(contracts.UIReachAll()).
+		Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+		ValueParam(paramPath, clitext.CmdParamWorktreeDeletePath, true).
+		Param(paramForce, clitext.CmdParamWorktreeDeleteForce, false)
 }
 
 func onRepository(leaf contracts.LeafNode) contracts.LeafNode {

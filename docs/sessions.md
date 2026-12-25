@@ -427,6 +427,43 @@ not refuse a branch checked out by a worktree created in the gap between the
 check and the delete, so the checked-out test is made just before the delete and
 is not atomic with it.
 
+## Removing a worktree
+
+`herrscher worktree delete --path=<chemin> [--force] --json` removes one worktree
+of a project. The path must be exactly the `path` that `worktree list` gives for
+it. The branch of the worktree is kept: the command never deletes a branch.
+It is an admin verb: an owner or an operator runs it, a member or a viewer is
+refused, and every session and steward is refused whatever its role
+(`never-for-session`), as with `prune-merged`. Its answer is
+`{"path": "<chemin>", "deleted": true}`.
+
+Nothing is deleted and the command refuses, with a localized message, when the
+path is not one that `worktree list` gives: a relative path, a path containing
+`..`, a symbolic link, or a path outside the inventory. A worktree that a session
+holds is refused even with `--force`, and the refusal names the session. An
+archived session does not hold its worktree.
+
+A worktree with uncommitted changes is kept unless `--force` is given, and
+`--force` then discards those changes. Ignored files are treated as git treats
+them: they leave with the worktree without `--force`, as `git worktree remove`
+does. A listed worktree whose folder is gone is cleaned without `--force`: its
+registration is dropped, and there is nothing to lose. A broken entry, a folder
+that git does not read as a worktree, is kept unless `--force` is given, and
+`--force` never deletes a non-empty folder that is not a worktree.
+
+Without `--force`, a worktree whose HEAD is detached on a commit that no branch
+or tag reaches is kept: the refusal names the abbreviated commit, because
+removing the worktree would leave that commit reachable from nothing.
+
+A session that is being placed on a worktree holds a claim on its path from the
+checkout until the session is recorded, or until the placement is rolled back.
+`worktree delete` takes the same claim around its check and its removal, so it
+refuses with a message that the worktree is occupied while the claim is held,
+with or without `--force`, and leaves the folder in place. The claim is a file
+in `.herrscher-sessions/.claims/` of the repository, so it holds across the
+processes of one machine. A worktree on a remote host is not claimed by this
+machine: its claims live on that host.
+
 ## Inventory and cleanup without a session
 
 `herrscher worktree branches` also answers `remote`, the remote-tracking branches

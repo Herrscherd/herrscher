@@ -102,7 +102,7 @@ When no daemon answers, the approve CLI verbs run locally, since they are not
 daemon-only (`core/host/operator.go`). `approve ask` is the exception: it is
 daemon-only and fails without one. The approval hook never falls back: when it
 cannot reach a daemon, it denies the tool call and says why
-(`core/host/approve_hook.go`, `refuseHook`).
+(`core/internal/approval/approvalhook`, `Hook.Refuse`).
 
 `approve rule --session <name>` binds a rule to one session alone, beside the
 daemon's rules, and a session asking for a rule always gets one of that kind.

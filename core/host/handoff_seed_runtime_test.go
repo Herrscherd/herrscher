@@ -68,7 +68,7 @@ func daemonHandoffHub(t *testing.T, withDesk bool) *hub {
 	h.runtime = isolatedRuntimeDir(t)
 	h.coordinator = &recordingCoord{}
 	if withDesk {
-		h.desk = hubDesk(st, approvalTab, sessionTab)
+		h.asked = consentOver(st, approvalTab)
 	}
 	return h
 }

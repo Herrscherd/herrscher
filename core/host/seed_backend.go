@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -39,6 +38,7 @@ type BackendRequest struct {
 	Person       string
 	SessionToken string
 	SkillRoot    string
+	LibraryRoot  string
 
 	mcpConfig sessionMCPConfig
 	resolver  remoteBackendResolver
@@ -219,6 +219,7 @@ func applyBackendRequest(settings map[string]string, req BackendRequest, route m
 	setIfPresent(settings, "dir", req.Dir)
 	setIfPresent(settings, "resume", req.Resume)
 	setIfPresent(settings, "skill-root", req.SkillRoot)
+	setIfPresent(settings, "library-root", req.LibraryRoot)
 	setIfPresent(settings, "model", route.arg)
 	if env := req.mcpConfig.into(withSessionIdentity(route.env, req.Session, req.SessionToken)); len(env) > 0 {
 		settings["env"] = contracts.EncodeEnvSetting(env)
@@ -231,9 +232,9 @@ func withSessionIdentity(env map[string]string, session, token string) map[strin
 	}
 	identity := make(map[string]string, len(env)+1)
 	maps.Copy(identity, env)
-	identity[control.SessionVar] = session
+	identity[envx.SessionVar] = session
 	if token != "" {
-		identity[control.ApprovalKeyVar] = token
+		identity[envx.SessionTokenVar] = token
 	}
 	return identity
 }
@@ -252,6 +253,7 @@ func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, se
 		Kind:         sess.Backend,
 		Dir:          dir,
 		SkillRoot:    learnedHomeOf(seedRunDir(sess)),
+		LibraryRoot:  EnsureSkillProjectionRoot(Logger(false).With("component", "backend"), DefaultStatePath(), sess.Name),
 		Resume:       sess.ResumeToken,
 		ModelID:      sess.ModelID,
 		Account:      sess.Account,

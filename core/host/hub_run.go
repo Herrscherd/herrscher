@@ -349,14 +349,14 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Compactors:  policy.names,
 		Compactions: func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
 	}))
-	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
+	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()), withResumeClaims(deps.handler.ClaimResumedWorkdir))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
 	runningHub.hosts = newHostPlacer(messages, store, newPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)
 	runningHub.models = options.Models
 	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessions.keeper)
-	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)
+	runningHub.asked = deps.asked
 	runningHub.selfRestarts = newSelfRestarts(store)
 	deps.notices.bind(func(session string, notice contracts.Notice) {
 		runningHub.announce(session, notice)
@@ -405,6 +405,8 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return err
 	}
+	schedules := newHostScheduler(store, runningHub, sessions.Seed, clock, tick, log)
+	deps.schedSlot.sched = schedules
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
 	if err != nil {
 		return err
@@ -417,8 +419,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		<-ctx.Done()
 		runningHub.stopLive()
 	}()
-	schedules := newScheduler(store, store, runningHub, sessions.Seed, clock, tick)
-	deps.schedSlot.sched = schedules
 	background.Go(func() { schedules.Run(ctx) })
 	background.Go(func() { issues.Run(ctx, tick) })
 	checks := newCILoop(sessions.messages, options.languageSource(), store, sessions.notices, sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) })

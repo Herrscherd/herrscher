@@ -14,7 +14,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -156,7 +158,7 @@ func (h *hub) verdict(ctx context.Context, args []string, holder authz.Holder, p
 	subject := h.callSubject(path, input, args)
 	shown := h.displaySubject(path, input, subject)
 	allowed, why := authz.Decide(req, holder)
-	escalable := !allowed && authz.Escalable(req, holder) && h.desk != nil
+	escalable := !allowed && authz.Escalable(req, holder) && h.asked != nil
 	if !allowed && !escalable {
 		return admission{}, h.localized(&accessDeniedError{Refusal: why})
 	}
@@ -211,10 +213,10 @@ func (h *hub) displaySubject(path []string, input contracts.Input, subject strin
 
 func (h *hub) escalate(ctx context.Context, session string, path []string, subject, shown string) (admission, error) {
 	req := approval.Request{Tool: approval.VerbTool, Subject: subject, Shown: shown}
-	decision, cause := h.desk.decideVerb(ctx, session, req)
+	decision, cause := h.asked.DecideVerb(ctx, session, req)
 	if decision != approval.Allow {
-		h.announce(session, selfToolsRefusedNotice(h.desk, cause, strings.Join(path, " ")))
-		return admission{}, &accessDeniedError{Reason: h.desk.denialText(cause, describeRequest(req))}
+		h.announce(session, selfToolsRefusedNotice(h.asked, cause, strings.Join(path, " ")))
+		return admission{}, &accessDeniedError{Reason: h.asked.DenialText(cause, approvalview.Describe(req))}
 	}
 	restarts, err := h.admitRestart(session, path)
 	if err != nil {
@@ -223,8 +225,8 @@ func (h *hub) escalate(ctx context.Context, session string, path []string, subje
 	return admission{session: session, subject: shown, how: admittedAsked, restarts: restarts}, nil
 }
 
-func selfToolsRefusedNotice(desk *approvalDesk, cause approvaldesk.Denial, verb string) contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, verb), contracts.Text(clitext.ParamDetail, withoutHostHead(desk.denialText(cause, verb)))}}
+func selfToolsRefusedNotice(asked *consent.Broker, cause approvaldesk.Denial, verb string) contracts.Notice {
+	return contracts.Notice{Code: contracts.CodeSelfToolsRefused, Args: []contracts.Arg{contracts.Text(clitext.ParamSubject, verb), contracts.Text(clitext.ParamDetail, withoutHostHead(asked.DenialText(cause, verb)))}}
 }
 
 func withoutHostHead(text string) string {
@@ -401,7 +403,7 @@ func (h *hub) answeredApproval(path []string, input contracts.Input) (string, ap
 	case !answers:
 		return "", 0, false, nil
 	case declaresParam(facts, "value"):
-		approvalID, answer, ok := parseApprovalPick(input.Get("value"))
+		approvalID, answer, ok := approvalview.ParsePick(input.Get("value"))
 		return approvalID, answer.Scope, ok, nil
 	case declaresParam(facts, "always"):
 		approvalID, scope, err := approvecmd.AllowOperands(input)

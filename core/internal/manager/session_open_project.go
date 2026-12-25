@@ -111,6 +111,7 @@ func (h *Handler) placeOpenedProject(ctx context.Context, req openProjectRequest
 	if err != nil {
 		return err
 	}
+	defer space.claim.Release()
 	previous, err := h.attachSession(req.name, req.project, req.repo, space, req.actor)
 	if err != nil {
 		h.rollbackWorkspace(ctx, worktrees, repoPath, req.name, space)

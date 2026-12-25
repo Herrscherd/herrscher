@@ -25,7 +25,6 @@ const (
 	nsApprove       = approvecmd.FamilyName
 	verbAllow       = "allow"
 	verbDeny        = "deny"
-	nsSchedule      = "schedule"
 	nsPerson        = organisationcmd.PersonFamily
 	nsOrg           = organisationcmd.OrgFamily
 	nsConnection    = connectioncmd.FamilyName
@@ -34,7 +33,6 @@ const (
 	kindLead        = "lead"
 	kindWorker      = "worker"
 	kindAgent       = "agent"
-	kindSchedule    = "schedule"
 	kindProject     = "project"
 	liveSessionKind = "live session"
 	paramKey        = "key"
@@ -43,7 +41,6 @@ const (
 	roleParent      = "parent"
 	roleWorker      = agent.RoleWorker
 	keySession      = "session"
-	keySchedule     = "schedule"
 	keyStatus       = "status"
 	authorSeed      = "seed"
 	valueTrue       = "true"

@@ -18,7 +18,7 @@ func TestAnAgentsSessionEndOfADelegateWaitsForTheOperator(t *testing.T) {
 		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 		approvalTab := testApprovals(t, servedTo(sessionTab))
 		h := lifecycleHub(t, st, approvalTab)
-		h.desk = hubDesk(st, approvalTab, sessionTab)
+		h.asked = consentOver(st, approvalTab)
 		results := make(chan error, 1)
 		go func() {
 			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "end", "--name", "worker"})

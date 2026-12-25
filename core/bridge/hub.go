@@ -106,7 +106,9 @@ func dialHub(ctx context.Context, path string) (*control.Conn, error) {
 }
 
 func hubSkillSession(opts Options, backend contracts.Backend, cwd string) *skillSession {
-	return newHiddenSkillSession(opts.Log, backend, cwd, opts.SkillsBudget, opts.SkillsHidden)
+	session := newHiddenSkillSession(opts.Log, backend, cwd, opts.SkillsBudget, opts.SkillsHidden)
+	session.projection = opts.SkillsProjection
+	return session
 }
 
 func runHub(parent context.Context, newBackend BackendFactory, orch contracts.Orchestrator, opts Options) error {

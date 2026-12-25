@@ -65,7 +65,7 @@ func TestTheSeedReportsAMalformedSkillBudgetInTheSessionLanguage(t *testing.T) {
 		return func() i18n.Language { return i18n.French }
 	}
 	runtime := oneShotSeedRuntime{
-		desk:            seedDesk(t),
+		asked:           seedDesk(t),
 		persists:        newPersistWrites(),
 		messages:        clitext.NewMessages(),
 		sessionLanguage: french,
@@ -104,7 +104,7 @@ func TestTheSeedReportsAMenuFloorInTheSessionLanguage(t *testing.T) {
 		return func() i18n.Language { return i18n.French }
 	}
 	runtime := oneShotSeedRuntime{
-		desk:            seedDesk(t),
+		asked:           seedDesk(t),
 		persists:        newPersistWrites(),
 		messages:        clitext.NewMessages(),
 		sessionLanguage: french,

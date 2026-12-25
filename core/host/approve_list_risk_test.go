@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 func pendingDeadline(approvals *approvaldesk.Desk, id string) time.Time {
@@ -59,7 +60,7 @@ func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testin
 		t.Fatalf("approve list risk = %v, want %q", rows[0].Risk, approval.RiskHigh.String())
 	}
 
-	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
+	mustAnswerApprovalPick(t, approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Refused))
 	awaitAsk(t, out)
 }
 
@@ -95,7 +96,7 @@ func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 		t.Fatalf("approve list risk = %v, the gateway received %q", rows[0].Risk, gatewayRisk)
 	}
 
-	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
+	mustAnswerApprovalPick(t, approvals, "s1", approvalview.Pick(pending.ID, approvaldesk.Refused))
 	awaitAsk(t, out)
 }
 

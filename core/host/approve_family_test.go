@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -61,8 +62,8 @@ func TestApproveAskIsNeverAnnouncedAndHoldsTheApprovalWait(t *testing.T) {
 	if ask.Announced {
 		t.Error("approve ask must not be announced: its hook asks every tool call")
 	}
-	if ask.Bound != hookDeskBound() {
-		t.Errorf("approve ask bound = %v, want the desk bound %v", ask.Bound, hookDeskBound())
+	if ask.Bound != consent.HookBound {
+		t.Errorf("approve ask bound = %v, want the desk bound %v", ask.Bound, consent.HookBound)
 	}
 	mode, ok := reg.Index().Mounted([]string{nsApprove, "mode"})
 	if !ok {
@@ -157,7 +158,7 @@ func TestApproveAskAtTheCeilingIsRefusedByTheDeskBeforeTheHubCuts(t *testing.T) 
 		ctx, cancel := context.WithTimeout(context.Background(), ask.Bound)
 		defer cancel()
 		started := time.Now()
-		decision, _ := desk.decideFor(ctx, tokenConsumer, "s1", approval.Request{Tool: "Bash", Subject: "git push"})
+		decision, _ := desk.DecideWithin(ctx, consent.HookBound, "s1", approval.Request{Tool: "Bash", Subject: "git push"})
 		elapsed := time.Since(started)
 		if decision != approval.Deny {
 			t.Fatalf("an unanswered question must be refused, got %q", decision)
@@ -232,7 +233,8 @@ func approveErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessi
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), io.Discard, st, nil, testApprovals(t), table, accessOver(t, st, table), nil); err != nil {
+	approvals := testApprovals(t)
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(operator), st, approvals, consentOver(st, approvals), table, accessOver(t, st, table), nil); err != nil {
 		t.Fatal(err)
 	}
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(operator))

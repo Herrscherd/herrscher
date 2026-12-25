@@ -109,7 +109,7 @@ func TestUnjoinedBridgeClosesMemoryOnlyWhenItEnds(t *testing.T) {
 		return seedBackend{reply: "réponse"}, nil
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
-	runtime := oneShotSeedRuntime{desk: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, joinGrace: oneShotTestGrace}
+	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, joinGrace: oneShotTestGrace}
 
 	type outcome struct {
 		reply string
@@ -179,7 +179,7 @@ func TestOneShotSeedClosesMemoryOnlyWhenTheBridgeEnds(t *testing.T) {
 	}
 	opened := registerSeedPlugins(t, mem, orch)
 	runtime := oneShotSeedRuntime{
-		desk:      seedDesk(t),
+		asked:     seedDesk(t),
 		persists:  newPersistWrites(),
 		messages:  clitext.NewMessages(),
 		backend:   backend,
@@ -266,7 +266,7 @@ func TestLocalOneShotReportsAFailedLedgerWrite(t *testing.T) {
 	messages := clitext.NewMessages()
 	runtime := oneShotSeedRuntime{
 		localRun: true,
-		desk:     seedDesk(t),
+		asked:    seedDesk(t),
 		persists: newPersistWrites(),
 		messages: messages,
 		warnings: &warnings,

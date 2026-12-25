@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -81,7 +82,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	} else {
 		sessionTab.register("s1", newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard))
 	}
-	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); approveErr != nil {
+	if approveErr := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvalTab, consentOver(st, approvalTab), sessionTab, accessOver(t, st, sessionTab), nil); approveErr != nil {
 		t.Fatalf("mountApproveFamily: %v", approveErr)
 	}
 	if err := mountSessionFamily(reg, sessionSendLeaf(testSessionLeafNames(), sessionTab), sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {
@@ -89,9 +90,9 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	}
 	notices := &noticeSlot{}
 	mountSettingsAt(t, reg, envFile, notices)
-	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
+	desk := newConsent(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab)
 	events := &eventLog{}
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	socket := testSocketPath(t, "s1.sock")
 	daemontest.ServeWith(t, isolatedRuntimeDir(t), socket, h.sessionServer("s1"))
@@ -188,11 +189,10 @@ func TestASessionPickIsRefusedBeforeEscalation(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rig := newEscalationRig(t)
-			go askDesk(t.Context(), rig.approvals, "s2", tc.request,
-				approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "*"}}, approval.ModeAsk, time.Minute)
+			askAndWait(t, rig.approvals, "s2", tc.request)
 			asked := onlyPending(t, rig.approvals)
 
-			done := rig.dispatchAsync(t, []string{nsSession, "pick", "--name", "s1", "--value", approvalPickPrefix + asked.ID + ":allow"})
+			done := rig.dispatchAsync(t, []string{nsSession, "pick", "--name", "s1", "--value", approvalview.Pick(asked.ID, approvaldesk.Once)})
 			select {
 			case err := <-done:
 				if err == nil {

@@ -1,7 +1,6 @@
 package host
 
 import (
-	"io"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -13,7 +12,8 @@ func mountApproveForTest(t *testing.T, reg *cli.Registry) {
 	t.Helper()
 	st := authzState(t, nil, nil)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, testApprovals(t), sessions, accessOver(t, st, sessions), nil); err != nil {
+	approvals := testApprovals(t)
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvals, consentOver(st, approvals), sessions, accessOver(t, st, sessions), nil); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -17,7 +17,7 @@ import (
 func TestOneShotTapsRecordNothingOnceTheSeedHasReturned(t *testing.T) {
 	var recorded []string
 	runtime := oneShotSeedRuntime{
-		desk:        seedDesk(t),
+		asked:       seedDesk(t),
 		persists:    newPersistWrites(),
 		messages:    clitext.NewMessages(),
 		publish:     func(string, contracts.Event) { recorded = append(recorded, "publish") },

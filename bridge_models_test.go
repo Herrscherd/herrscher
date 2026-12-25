@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"log/slog"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -10,7 +11,7 @@ import (
 
 func TestBridgeKeepsOneModelDiscoveryForItsLifetime(t *testing.T) {
 	flags := declareBackendFlags(flag.NewFlagSet("bridge", flag.ContinueOnError), testMessages().For(i18n.English))
-	requestFor := bridgeRequests(clitext.NewMessages(), flags, "")
+	requestFor := bridgeRequests(slog.New(slog.DiscardHandler), clitext.NewMessages(), flags, "", "")
 	first := requestFor().Models
 	second := requestFor().Models
 	if first != second {

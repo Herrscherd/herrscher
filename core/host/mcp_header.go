@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -36,8 +37,8 @@ func FetchMCPHeaders(ctx context.Context, layout RuntimeLayout, name string, ren
 	if err != nil {
 		return nil, err
 	}
-	argv := mcpcmd.HeaderArgs(strings.TrimSpace(os.Getenv(SessionVar)), name, renew)
-	answer, handled, err := daemonlink.Forward(authz.WithCallerToken(ctx, os.Getenv(TokenVar)), layout, daemonlink.CommandTarget(layout, served), argv)
+	argv := mcpcmd.HeaderArgs(strings.TrimSpace(os.Getenv(envx.SessionVar)), name, renew)
+	answer, handled, err := daemonlink.Forward(authz.WithCallerToken(ctx, os.Getenv(envx.SessionTokenVar)), layout, daemonlink.CommandTarget(layout, served), argv)
 	switch {
 	case !handled:
 		return nil, errMCPHeaderNoDaemon

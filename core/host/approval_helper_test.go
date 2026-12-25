@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -80,7 +81,7 @@ func buildTestRegistry(ctx context.Context, options Options, hostState *state.St
 
 func askDesk(ctx context.Context, approvals *approvaldesk.Desk, session string, req approval.Request, pol approval.Policy, mode approval.Mode, wait time.Duration) (approval.Decision, string) {
 	decision, denial := approvals.Decide(ctx, approvaldesk.Question{Session: session, Request: req, Policy: pol, Mode: mode, Wait: wait})
-	return decision, approvalDenialText(clitext.NewMessages(), testLanguage(), denial, describeRequest(req))
+	return decision, approvalview.DenialText(clitext.NewMessages(), testLanguage()(), denial, approvalview.Describe(req))
 }
 
 type settledRequest struct {
@@ -165,7 +166,7 @@ type listedApprovalRow struct {
 func approveOver(t *testing.T, store *state.State, approvals *approvaldesk.Desk, sessions *sessionTable, access *connection.Access) *cli.Registry {
 	t.Helper()
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, clitext.NewMessages(), testLanguage(), io.Discard, store, nil, approvals, sessions, access, nil); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), testLanguage(), store, approvals, consentOver(store, approvals), sessions, access, nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	return reg

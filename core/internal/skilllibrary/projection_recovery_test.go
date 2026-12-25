@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
 )
 
 func webDigest(t *testing.T, lib *Library) Copy {

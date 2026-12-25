@@ -524,9 +524,31 @@ it can tell its own copies from others. The manifest records the copy it is abou
 the old one is removed, so a sync stopped at any step is recognised on the next turn and is not
 taken for a copy changed by hand.
 
+Before a copy is read, herrscher walks it without opening anything in it. Any entry that is not a
+regular file or a directory (a symbolic link inside or outside the copy, a named pipe, a socket, a
+device) makes the copy modified. So does a copy above the library's own limits: 256 files, 1 MiB
+for one file, 4 MiB in all. A modified copy is kept while its skill is active and set aside when it
+is not, exactly as a copy changed by hand. Such a copy never blocks the sync. A file or directory
+that cannot be read also makes the copy modified: the read error goes to the daemon log, and the
+keep or set-aside decision is taken anyway. The one case where nothing moves is a failure to look at
+the copy's own entry in the session directory, other than its absence: the error goes to the log and
+the copy stays as it is.
+
 A skill whose owner the session cannot see is never projected, and the session is told nothing about
 it. The daemon log names the skill, once per change, with the reason and no skill content or path.
 Unknown names are not logged: a name the library does not hold is normally a skill from the repo.
+Visibility is decided first: a skill the session cannot see loses its copies even when its condition
+cannot be read. A skill whose condition cannot be evaluated, because the session's directory cannot
+be read, is reported with its own reason, distinct from an unmet condition. Its copies, intact or
+modified, stay where they are until the condition can be read, so the session keeps loading them in
+the meantime, and the error goes to the daemon log. A library record that cannot be read is closed
+as before: its owner can no longer be checked, so its copies are removed or set aside.
+
+A session whose name starts with a dot is refused: the projection reserves those names for its own
+entries. Two syncs of the same session at the same time run one after the other under the lock. A
+session relaunched under the same name is projected again from the library, and the manifest is kept.
+If `.kept` or `.kept/<session>` is a symbolic link or a file, the sync that needs it fails with an
+error and moves nothing, so no copy is written outside the projection.
 
 Copies in the session's own roots (repo, `~/.claude/skills`, config roots) are left byte for byte
 intact.

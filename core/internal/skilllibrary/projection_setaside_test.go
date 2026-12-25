@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
-
 )
 
 var errManifestStopped = errors.New("manifest write stopped")

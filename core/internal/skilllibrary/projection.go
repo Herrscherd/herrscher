@@ -33,6 +33,9 @@ var ErrManifestUnreadable = errors.New("skill projection manifest unreadable")
 // ErrPathNotDirectory reports a projection path component that is not a plain directory.
 var ErrPathNotDirectory = errors.New("skill projection path is not a plain directory")
 
+// ErrHiddenSession reports a session name that starts with a dot, a name the projection reserves for its own entries.
+var ErrHiddenSession = errors.New("skill projection session name starts with a dot")
+
 // Projection names where a session's copies go: Base is the directory holding one entry per session, Session the session's own directory in it, and Dirs the skill directories declared by the backends.
 type Projection struct {
 	Base    string
@@ -67,6 +70,7 @@ type sessionCopies struct {
 type copyOutcome struct {
 	diverged bool
 	setAside string
+	released bool
 }
 
 type copyState uint8
@@ -75,12 +79,16 @@ const (
 	copyAbsent copyState = iota + 1
 	copyClean
 	copyDiverged
+	copyUnknown
 )
 
 // Project brings the copies of the session's projection level with the active standings: it writes the missing or outdated copies, removes the clean copies that are no longer wanted, and keeps every copy that was changed by hand, reporting it instead.
 func (l *Library) Project(ctx context.Context, projection Projection, standings []Standing) (ProjectionReport, error) {
 	if err := localname.Check(projection.Session); err != nil {
 		return ProjectionReport{}, err
+	}
+	if strings.HasPrefix(projection.Session, ".") {
+		return ProjectionReport{}, fmt.Errorf("%q: %w", projection.Session, ErrHiddenSession)
 	}
 	base, err := openProjectionBase(projection.Base)
 	if err != nil {
@@ -154,7 +162,8 @@ func resetStaging(sess *os.Root) error {
 func (l *Library) syncSession(copies sessionCopies, dirs []string, standings []Standing) (ProjectionReport, error) {
 	var report ProjectionReport
 	var errs []error
-	wanted := wantedCopies(standings, dirs)
+	wanted := copiesWithReason(standings, dirs, ReasonActive)
+	pending := copiesWithReason(standings, dirs, ReasonConditionUnknown)
 	for _, key := range sortedWanted(wanted) {
 		outcome, err := l.projectOne(copies, key, wanted[key])
 		errs = append(errs, err)
@@ -166,20 +175,23 @@ func (l *Library) syncSession(copies sessionCopies, dirs []string, standings []S
 		}
 	}
 	for _, key := range sortedHeld(copies.held) {
-		if _, ok := wanted[key]; ok {
+		_, isWanted := wanted[key]
+		_, isPending := pending[key]
+		if isWanted || isPending {
 			continue
 		}
-		setAside, err := dropOne(copies, key)
+		outcome, err := dropOne(copies, key)
 		errs = append(errs, err)
-		if err != nil {
-			continue
+		if outcome.setAside != "" {
+			report.SetAside = append(report.SetAside, outcome.setAside)
 		}
-		if setAside != "" {
-			report.SetAside = append(report.SetAside, setAside)
+		if outcome.released {
+			delete(copies.next, key)
 		}
-		delete(copies.next, key)
 	}
-	unmanaged, err := unmanagedCopies(copies.sess, dirs, copies.held, wanted)
+	known := maps.Clone(wanted)
+	maps.Copy(known, pending)
+	unmanaged, err := unmanagedCopies(copies.sess, dirs, copies.held, known)
 	errs = append(errs, err)
 	report.Diverged = append(report.Diverged, unmanaged...)
 	slices.Sort(report.Diverged)
@@ -189,9 +201,9 @@ func (l *Library) syncSession(copies sessionCopies, dirs []string, standings []S
 
 func (l *Library) projectOne(copies sessionCopies, key string, standing Standing) (copyOutcome, error) {
 	want := Copy{Version: standing.Current.Number, Digest: standing.Current.Digest}
-	state, onDisk, err := copyStateOf(copies.sess, key, copies.held[key], want)
-	if err != nil {
-		return copyOutcome{diverged: state == copyDiverged}, err
+	state, onDisk, readErr := copyStateOf(copies.sess, key, copies.held[key], want)
+	if state == copyUnknown {
+		return copyOutcome{}, readErr
 	}
 	if state == copyClean && onDisk.Digest == want.Digest {
 		copies.next[key] = want
@@ -199,7 +211,8 @@ func (l *Library) projectOne(copies sessionCopies, key string, standing Standing
 	}
 	stageErr := l.stageCopy(copies.sess, projectionStaging, standing)
 	if state == copyDiverged {
-		return copies.divergedCopy(key, stageErr)
+		outcome, err := copies.divergedCopy(key, stageErr)
+		return outcome, errors.Join(readErr, err)
 	}
 	if stageErr != nil {
 		if _, corrupt := errors.AsType[*CorruptError](stageErr); corrupt {
@@ -231,18 +244,19 @@ func (c sessionCopies) divergedCopy(key string, stageErr error) (copyOutcome, er
 	return copyOutcome{setAside: setAside}, stageErr
 }
 
-func dropOne(copies sessionCopies, key string) (string, error) {
-	state, _, err := copyStateOf(copies.sess, key, copies.held[key], Copy{})
-	if err != nil {
-		return "", err
+func dropOne(copies sessionCopies, key string) (copyOutcome, error) {
+	state, _, readErr := copyStateOf(copies.sess, key, copies.held[key], Copy{})
+	switch state {
+	case copyUnknown:
+		return copyOutcome{}, readErr
+	case copyAbsent:
+		return copyOutcome{released: true}, nil
+	case copyClean:
+		err := copies.sess.RemoveAll(key)
+		return copyOutcome{released: err == nil}, err
 	}
-	if state == copyAbsent {
-		return "", nil
-	}
-	if state == copyClean {
-		return "", copies.sess.RemoveAll(key)
-	}
-	return copies.setAside(key)
+	setAside, err := copies.setAside(key)
+	return copyOutcome{setAside: setAside, released: err == nil}, errors.Join(readErr, err)
 }
 
 func (c sessionCopies) setAside(key string) (string, error) {
@@ -316,9 +330,13 @@ func copyStateOf(sess *os.Root, key string, prior, want Copy) (copyState, Copy, 
 	case errors.Is(err, fs.ErrNotExist):
 		return copyAbsent, Copy{}, nil
 	case err != nil:
-		return copyDiverged, Copy{}, err
+		return copyUnknown, Copy{}, err
 	case !info.IsDir():
 		return copyDiverged, Copy{}, nil
+	}
+	fits, err := fitsSkillShape(sess.FS(), key)
+	if err != nil || !fits {
+		return copyDiverged, Copy{}, err
 	}
 	digest, err := skills.TreeDigest(sess.FS(), key)
 	if err != nil {
@@ -331,6 +349,36 @@ func copyStateOf(sess *os.Root, key string, prior, want Copy) (copyState, Copy, 
 		return copyClean, recorded, nil
 	}
 	return copyDiverged, Copy{}, nil
+}
+
+func fitsSkillShape(fsys fs.FS, root string) (bool, error) {
+	var files int
+	var total int64
+	fits := true
+	err := fs.WalkDir(fsys, root, func(name string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		if !entry.Type().IsRegular() {
+			fits = false
+			return fs.SkipAll
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		files++
+		total += info.Size()
+		if files > skills.MaxSkillFiles || info.Size() > skills.MaxSkillFileBytes || total > skills.MaxSkillBytes {
+			fits = false
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return fits, err
 }
 
 func (c Copy) recognise(digest string) (Copy, bool) {
@@ -384,17 +432,17 @@ func ensureDir(root *os.Root, dir string) error {
 	return nil
 }
 
-func wantedCopies(standings []Standing, dirs []string) map[string]Standing {
-	wanted := make(map[string]Standing)
+func copiesWithReason(standings []Standing, dirs []string, reason Reason) map[string]Standing {
+	copies := make(map[string]Standing)
 	for index := range standings {
-		if standings[index].Reason != ReasonActive {
+		if standings[index].Reason != reason {
 			continue
 		}
 		for _, dir := range dirs {
-			wanted[path.Join(dir, standings[index].Name)] = standings[index]
+			copies[path.Join(dir, standings[index].Name)] = standings[index]
 		}
 	}
-	return wanted
+	return copies
 }
 
 func readManifest(base *os.Root, name string) (manifest, error) {

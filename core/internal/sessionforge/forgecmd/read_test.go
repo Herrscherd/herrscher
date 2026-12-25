@@ -33,7 +33,7 @@ func inboxState(t *testing.T) *state.State {
 		}
 	}
 	records := map[string]forge.PullRequestRecord{
-		"alpha":   {Number: 11, State: contracts.PullRequestOpen, URL: "https://forge.example.test/acme/widget/pull/11", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed, Author: "shan-bot", LatestReview: "review-2"},
+		"alpha":   {Number: 11, State: contracts.PullRequestOpen, URL: "https://forge.example.test/acme/widget/pull/11", HeadSHA: inboxHeadSHA, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed, Author: "shan-bot", LatestReview: "review-2"},
 		"beta":    {Number: 12, State: contracts.PullRequestOpen, Draft: true, Merge: contracts.MergeStateDraft},
 		"gamma":   {Number: 13, State: contracts.PullRequestClosed, Merge: contracts.MergeStateClean},
 		"epsilon": {Number: 15, State: contracts.PullRequestOpen, Merge: contracts.MergeStateBlocked, Author: "shan-bot"},
@@ -88,6 +88,34 @@ func TestPRInboxListsOpenRecordedPullRequestsAwaitingTheUserFirst(t *testing.T) 
 		if rows[index] != want[index] {
 			t.Fatalf("inbox row %d = %+v, want %+v", index, rows[index], want[index])
 		}
+	}
+}
+
+const inboxHeadSHA = "89abcdef0123456789abcdef0123456789abcdef"
+
+func TestPRInboxGivesTheRecordedHeadSHAOnlyWhenTheRecordHoldsOne(t *testing.T) {
+	st := inboxState(t)
+	reg := prRegistryWithOpener(t, st, refusingOpener(t))
+
+	out, err := runPR(t, reg, "inbox", "--json")
+	if err != nil {
+		t.Fatalf("inbox: %v", err)
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal([]byte(out), &rows); err != nil {
+		t.Fatalf("inbox %q does not decode: %v", out, err)
+	}
+	headOf := map[string]any{}
+	hasHead := map[string]bool{}
+	for _, row := range rows {
+		name := row["session"].(string)
+		headOf[name], hasHead[name] = row["headSha"]
+	}
+	if !hasHead["alpha"] || headOf["alpha"] != inboxHeadSHA {
+		t.Fatalf("alpha headSha = %v (present %t), want %s", headOf["alpha"], hasHead["alpha"], inboxHeadSHA)
+	}
+	if hasHead["beta"] {
+		t.Fatalf("beta has no recorded head but headSha = %v", headOf["beta"])
 	}
 }
 

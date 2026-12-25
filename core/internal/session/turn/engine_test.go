@@ -114,13 +114,23 @@ func TestAStoppedEngineGivesUpTheMessageItTookAndTheOnesThatWait(t *testing.T) {
 		if waiting := fx.backlog.Len(); waiting != 0 {
 			t.Fatalf("%d messages wait, want the first one taken", waiting)
 		}
-		fx.send(t, message("waiting"))
+		fx.send(t, message("first behind"))
+		fx.send(t, message("second behind"))
 		stop()
-		if got := fx.abandoned(); !slices.Equal(got, []string{"taken", "waiting"}) {
-			t.Fatalf("abandoned %q, want the message taken then the one that waits", got)
+		if got := fx.abandoned(); !slices.Equal(got, []string{"taken", "first behind", "second behind"}) {
+			t.Fatalf("abandoned %q, want the message taken then the ones that wait, in order", got)
 		}
 		if waiting := fx.backlog.Len(); waiting != 0 {
 			t.Fatalf("%d messages still wait after the stop", waiting)
+		}
+		left := fx.leftTheQueue()
+		if len(left) != 3 {
+			t.Fatalf("%d messages left the queue, want 3: %v", len(left), left)
+		}
+		for id, ops := range left {
+			if len(ops) != 1 {
+				t.Fatalf("message %s left the queue through %q, want it told once", id, ops)
+			}
 		}
 		fx.hearsNothing(t)
 	})

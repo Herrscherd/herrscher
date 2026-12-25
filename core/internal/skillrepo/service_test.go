@@ -186,3 +186,34 @@ func TestFaultOfMapsTheRefusalsToStableCodes(t *testing.T) {
 		t.Fatal("FaultOf does not map the refusals to their stable codes")
 	}
 }
+
+func TestServiceCheckWaitsBoundedByTheLockAndChangesNothing(t *testing.T) {
+	limits := DefaultLimits()
+	limits.LockWait = 10 * time.Millisecond
+	service, lib, dir := newService(t, limits)
+	repo := newUpstream(t)
+	follow := testFollow(t, lib, repo)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	release, err := filelock.AcquireIn(context.Background(), root, lockName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	if _, err := service.Check(context.Background(), follow.ID, testOptions(t, true)); !errors.Is(err, ErrBusy) {
+		t.Fatalf("Check under a held lock = %v, want ErrBusy", err)
+	}
+	saved, err := lib.Follow(follow.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.Commit != "" || len(saved.Skills) != 0 || !saved.Checked.IsZero() {
+		t.Fatalf("a refused check changed the follow: %+v", saved)
+	}
+}

@@ -15838,6 +15838,11 @@
     "other": "un skill de ce nom existe et n'est pas suivi, il est laissé en place : {{.Names}}"
   },
   {
+    "id": "cli.host.skill_repo.warned",
+    "description": "cli.host.skill_repo.warned",
+    "other": "avertissement sur {{.Name}} : {{.Reason}}"
+  },
+  {
     "id": "cli.host.skill_repo.refused",
     "description": "cli.host.skill_repo.refused",
     "other": "refusé {{.Name}} : {{.Reason}}"

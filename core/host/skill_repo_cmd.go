@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skillrepo"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 const (
@@ -49,6 +50,7 @@ type repoView struct {
 	Unchanged  []string          `json:"unchanged,omitempty"`
 	Collisions []string          `json:"collisions,omitempty"`
 	Refused    []repoRefusalView `json:"refused,omitempty"`
+	Warned     []repoRefusalView `json:"warned,omitempty"`
 	Missing    []string          `json:"missing,omitempty"`
 }
 
@@ -315,7 +317,18 @@ func repoWithReport(view repoView, report skillrepo.Report) repoView {
 	for index := range report.Refused {
 		view.Refused = append(view.Refused, repoRefusalView{Name: report.Refused[index].Name, Reason: refusalReason(report.Refused[index].Err)})
 	}
+	for index := range report.Warnings {
+		view.Warned = append(view.Warned, repoRefusalView{Name: report.Warnings[index].Name, Reason: warningLocations(report.Warnings[index].Findings)})
+	}
 	return view
+}
+
+func warningLocations(findings []skills.Finding) string {
+	locations := make([]string, 0, len(findings))
+	for index := range findings {
+		locations = append(locations, findings[index].File+":"+strconv.Itoa(findings[index].Line))
+	}
+	return strings.Join(locations, ", ")
 }
 
 func refusalReason(err error) string {
@@ -368,6 +381,12 @@ func (v skillLibraryVerbs) repoReportText(lang i18n.Language, header string, vie
 		lines = append(lines, v.printedIn(lang, clitext.HostSkillRepoRefused, clitext.Params{
 			clitext.ParamName:   view.Refused[index].Name,
 			clitext.ParamReason: view.Refused[index].Reason,
+		}))
+	}
+	for index := range view.Warned {
+		lines = append(lines, v.printedIn(lang, clitext.HostSkillRepoWarned, clitext.Params{
+			clitext.ParamName:   view.Warned[index].Name,
+			clitext.ParamReason: view.Warned[index].Reason,
 		}))
 	}
 	return strings.Join(lines, "\n")

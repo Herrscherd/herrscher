@@ -79,6 +79,7 @@ const (
 	HostSkillRepoUnchanged        = "cli.host.skill_repo.unchanged"
 	HostSkillRepoCollision        = "cli.host.skill_repo.collision"
 	HostSkillRepoRefused          = "cli.host.skill_repo.refused"
+	HostSkillRepoWarned           = "cli.host.skill_repo.warned"
 	HostSkillRepoMissing          = "cli.host.skill_repo.missing"
 	HostSkillRepoAdopted          = "cli.host.skill_repo.adopted"
 	HostSkillRepoDefaultRef       = "cli.host.skill_repo.default_ref"
@@ -189,6 +190,7 @@ func skillLibraryKeys() map[Key][]string {
 		HostSkillRepoUnchanged:        {ParamNames},
 		HostSkillRepoCollision:        {ParamNames},
 		HostSkillRepoRefused:          {ParamName, ParamReason},
+		HostSkillRepoWarned:           {ParamName, ParamReason},
 		HostSkillRepoMissing:          {ParamNames},
 		HostFaultSkillRepoOrigin:      nil,
 		HostFaultSkillRepoRef:         nil,

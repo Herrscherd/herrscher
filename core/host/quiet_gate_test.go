@@ -162,7 +162,7 @@ func TestAFailedCompactionDuringTheQuietWindowSendsNoNoticeToTheGateway(t *testi
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	driver.emitTap = func(contracts.Event) {}
-	quiet := driver.quietFailure(contracts.TriggerManual)
+	unheard := driver.quietFailure(contracts.TriggerManual)
 
 	driver.failCompaction(t.Context(), contracts.TriggerManual, queueFullCompaction("s1"))
 
@@ -172,15 +172,15 @@ func TestAFailedCompactionDuringTheQuietWindowSendsNoNoticeToTheGateway(t *testi
 			continue
 		}
 		failures++
-		if event.Value != quiet.Value {
-			t.Fatalf("a compaction failure carries more than the bare failure to the gateway during the quiet window: %q", event.Value)
+		if event.Value != unheard.Value {
+			t.Fatalf("a compaction failure carries more than the bare failure to the gateway during the unheard window: %q", event.Value)
 		}
 	}
 	if failures != 1 {
 		t.Fatalf("%d compaction failures sent to the gateway, want one bare failure", failures)
 	}
 	if held := len(driver.notices); held != 0 {
-		t.Fatalf("%d notices queued during the quiet window, want none", held)
+		t.Fatalf("%d notices queued during the unheard window, want none", held)
 	}
 }
 

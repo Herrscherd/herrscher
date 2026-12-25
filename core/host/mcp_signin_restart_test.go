@@ -4,7 +4,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"testing"
 
@@ -31,18 +30,6 @@ type namedGateway struct {
 func (g *namedGateway) Manifest() contracts.Manifest {
 	return contracts.Manifest{Kind: g.kind}
 }
-
-func timesSaid(lines []string, want string) int {
-	count := 0
-	for _, line := range lines {
-		if line == want {
-			count++
-		}
-	}
-	return count
-}
-
-var errPostRefused = errors.New("the platform refused the post")
 
 func TestTheFifthRefusalOfATurnMessageWarnsTheOperatorOnceAtTheRestart(t *testing.T) {
 	dir := t.TempDir()

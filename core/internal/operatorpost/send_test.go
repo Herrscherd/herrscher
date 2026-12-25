@@ -50,8 +50,8 @@ func TestAPostReturnedWithAnErrorIsUnconfirmedAndStillWithdrawable(t *testing.T)
 func TestAPostReturnedWithAnErrorIsWithdrawnAtTheNextStart(t *testing.T) {
 	dir := t.TempDir()
 	operator := &desk{postError: errRefused}
-	if _, landed, _ := ledgerIn(dir, discard()).SendPrivately(t.Context(), audienceOf(operator), signInNotice(), operatorpost.Wait{}); landed {
-		t.Fatal("a post returned with an error was reported as landed")
+	if _, _, err := ledgerIn(dir, discard()).SendPrivately(t.Context(), audienceOf(operator), signInNotice(), operatorpost.Wait{}); !errors.Is(err, operatorpost.ErrLinkUnconfirmed) {
+		t.Fatalf("SendPrivately = %v, want ErrLinkUnconfirmed", err)
 	}
 	restart(t, dir, operator)
 	if !slices.Equal(operator.withdrawn, []contracts.MessageID{"message-1"}) {

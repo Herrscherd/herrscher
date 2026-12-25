@@ -231,13 +231,16 @@ func TestAGatewayThatCannotWithdrawSettlesItsEntryOnceItsAbandonedMessageIsPoste
 }
 
 func TestTheQuietHoursHoldTheAbandonedTurnButNotTheAbandonedSignIn(t *testing.T) {
-	for code, want := range map[contracts.Code]int{contracts.CodeTurnInterrupted: 0, contracts.CodeMCPSignInRequired: 1} {
+	for _, tt := range []struct {
+		code contracts.Code
+		said int
+	}{{contracts.CodeTurnInterrupted, 0}, {contracts.CodeMCPSignInRequired, 1}} {
 		dir := t.TempDir()
-		note(t, dir, operatorpost.Record{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-1", Abandon: operatorpost.NewWait(i18n.English, code)})
+		note(t, dir, operatorpost.Record{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-1", Abandon: operatorpost.NewWait(i18n.English, tt.code)})
 		operator := &desk{}
 		restartWith(t, ledgerIn(dir, discard()), operatorpost.Restart{Gateways: []contracts.Gateway{operator}, Quiet: alwaysQuiet()})
-		if len(operator.said) != want {
-			t.Fatalf("code %v said %d times during the quiet hours, want %d", code, len(operator.said), want)
+		if len(operator.said) != tt.said {
+			t.Fatalf("code %v said %d times during the quiet hours, want %d", tt.code, len(operator.said), tt.said)
 		}
 		if left := noted(t, dir); len(left) != 0 {
 			t.Fatalf("ledger = %+v, want the post settled", left)

@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -59,7 +60,7 @@ func queuedTexts(d *sessionDriver) []string {
 
 func TestAPolledHumanMessageAddressedToAChildReachesThatChild(t *testing.T) {
 	fx := newRelayFixture(t)
-	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("1", "@reviewer relis le diff")}, "", contracts.Conversation{Gateway: "chat"}, nil); !ok {
+	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("1", "@reviewer relis le diff")}, "", contracts.Conversation{Gateway: "chat"}, &readledger.Ledger{}); !ok {
 		t.Fatal("a routed polled message must not stop the reader")
 	}
 	if got := queuedTexts(fx.worker); len(got) != 1 || got[0] != "relis le diff" {
@@ -75,7 +76,7 @@ func TestAPolledHumanMessageAddressedToAChildReachesThatChild(t *testing.T) {
 
 func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
 	fx := newRelayFixture(t, state.Session{Name: "other", Parent: "lead", Agent: "reviewer"})
-	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("1", "@reviewer relis")}, "", contracts.Conversation{Gateway: "chat"}, nil); !ok {
+	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("1", "@reviewer relis")}, "", contracts.Conversation{Gateway: "chat"}, &readledger.Ledger{}); !ok {
 		t.Fatal("a refused polled message must not stop the reader")
 	}
 	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
@@ -95,7 +96,7 @@ func TestAPolledSenderWhoSeesTheChildButMayNotWriteToItIsRefusedWithoutFallback(
 		{Name: "worker", Parent: "lead", Agent: "reviewer"},
 	}, map[string]string{"chat:2": "viewer"})
 	fx := newRelayFixtureOver(t, st)
-	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("2", "@reviewer relis")}, "", contracts.Conversation{Gateway: "chat"}, nil); !ok {
+	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("2", "@reviewer relis")}, "", contracts.Conversation{Gateway: "chat"}, &readledger.Ledger{}); !ok {
 		t.Fatal("a refused polled message must not stop the reader")
 	}
 	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
@@ -108,7 +109,7 @@ func TestAPolledSenderWhoSeesTheChildButMayNotWriteToItIsRefusedWithoutFallback(
 
 func TestAPolledSenderWhoCannotSeeTheChildKeepsTheMessageWithTheParent(t *testing.T) {
 	fx := newRelayFixture(t)
-	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("9", "@reviewer relis")}, "", contracts.Conversation{Gateway: "chat"}, nil); !ok {
+	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("9", "@reviewer relis")}, "", contracts.Conversation{Gateway: "chat"}, &readledger.Ledger{}); !ok {
 		t.Fatal("an unknown name must be forwarded")
 	}
 	if len(queuedTexts(fx.worker)) != 0 {
@@ -121,7 +122,7 @@ func TestAPolledSenderWhoCannotSeeTheChildKeepsTheMessageWithTheParent(t *testin
 
 func TestAnAgentMessageOnAPolledChannelIsNeverRoutedByAnAtName(t *testing.T) {
 	fx := newRelayFixture(t)
-	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("1", "@reviewer relis")}, "", contracts.Conversation{Gateway: ""}, nil); !ok {
+	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("1", "@reviewer relis")}, "", contracts.Conversation{Gateway: ""}, &readledger.Ledger{}); !ok {
 		t.Fatal("an unrouted polled message must be forwarded")
 	}
 	if len(queuedTexts(fx.worker)) != 0 {
@@ -136,7 +137,7 @@ func TestABotAuthoredPolledMessageIsSkippedBeforeAnyRouting(t *testing.T) {
 	fx := newRelayFixture(t)
 	bot := polledMessage("1", "@reviewer relis")
 	bot.AuthorBot = true
-	fx.lead.forwardPolled(context.Background(), []contracts.Message{bot}, "", contracts.Conversation{Gateway: "chat"}, nil)
+	fx.lead.forwardPolled(context.Background(), []contracts.Message{bot}, "", contracts.Conversation{Gateway: "chat"}, &readledger.Ledger{})
 	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
 		t.Fatalf("a bot message was delivered: worker=%v lead=%v", queuedTexts(fx.worker), queuedTexts(fx.lead))
 	}

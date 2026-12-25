@@ -45,9 +45,9 @@ type Link struct {
 }
 
 // New returns a link that writes to one channel and reads the other once started.
-func New(to chan<- contracts.Event, from <-chan contracts.Event) *Link {
+func New(outgoing chan<- contracts.Event, from <-chan contracts.Event) *Link {
 	return &Link{
-		to:     to,
+		to:     outgoing,
 		from:   from,
 		frames: make(chan contracts.Event),
 		hangUp: make(chan struct{}, 1),
@@ -147,9 +147,7 @@ func (l *Link) read(ctx context.Context) {
 			}
 			if !isAnswer(frame.T) {
 				waiting = append(waiting, frame)
-				continue
-			}
-			if !l.calls.route(ctx, frame) {
+			} else if !l.calls.route(ctx, frame) {
 				return
 			}
 		case out <- next:

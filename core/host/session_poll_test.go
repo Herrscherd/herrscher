@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 )
 
 type salonReader struct {
@@ -124,7 +125,7 @@ func TestPollSubmitsNothingOnceCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	batch := []contracts.Message{{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "a"}, {ID: "m2", AuthorName: "Shan", AuthorID: "u1", Content: "b"}}
-	_, ok := driver.forwardPolled(ctx, batch, "", contracts.Conversation{Gateway: followProbeKind, ID: "S1"}, nil)
+	_, ok := driver.forwardPolled(ctx, batch, "", contracts.Conversation{Gateway: followProbeKind, ID: "S1"}, &readledger.Ledger{})
 	if ok || driver.queue.Len() != 0 {
 		t.Fatalf("a cancelled poll queued %d messages (ok=%v), want none", driver.queue.Len(), ok)
 	}
@@ -135,7 +136,7 @@ func TestPollCursorStaysBehindAMessageCancelledBeforeItIsForwarded(t *testing.T)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	batch := []contracts.Message{{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "a"}}
-	last, ok := driver.forwardPolled(ctx, batch, "seed", contracts.Conversation{Gateway: followProbeKind, ID: "S1"}, nil)
+	last, ok := driver.forwardPolled(ctx, batch, "seed", contracts.Conversation{Gateway: followProbeKind, ID: "S1"}, &readledger.Ledger{})
 	if ok || last != "seed" {
 		t.Fatalf("a cancelled poll moved the cursor to %q (ok=%v), want seed kept", last, ok)
 	}

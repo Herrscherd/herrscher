@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -72,7 +73,7 @@ func gatewayOfSession(gws []Deps, home state.HomeRef, gateways []string) (Deps, 
 type gatewayNotices struct {
 	gateways   []Deps
 	socket     *sessionNotices
-	quiet      noticeGate
+	quiet      quiet.Gate
 	delivering *sync.WaitGroup
 }
 
@@ -80,8 +81,8 @@ func newGatewayNotices(gateways []Deps, socket *sessionNotices) gatewayNotices {
 	return gatewayNotices{gateways: gateways, socket: socket, delivering: &sync.WaitGroup{}}
 }
 
-func (r gatewayNotices) withQuiet(quiet noticeGate) gatewayNotices {
-	r.quiet = quiet
+func (r gatewayNotices) withQuiet(gate quiet.Gate) gatewayNotices {
+	r.quiet = gate
 	return r
 }
 
@@ -91,7 +92,7 @@ func (r gatewayNotices) Wait() {
 
 func (r gatewayNotices) Notify(ctx context.Context, session string, home state.HomeRef, gateways []string, channelID string, lang i18n.Language, notice contracts.Notice) {
 	r.socket.Announce(session, notice)
-	if r.quiet.holds(notice, false) {
+	if r.quiet.Holds(notice, false) {
 		return
 	}
 	gateway, ok := gatewayOfSession(r.gateways, home, gateways)

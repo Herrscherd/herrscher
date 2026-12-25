@@ -13,11 +13,13 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -94,7 +96,7 @@ type sessionDriver struct {
 	outboxRoot     string
 	saidElsewhere  bool
 	notices        chan noticeDelivery
-	quiet          noticeGate
+	quiet          quiet.Gate
 	relays         chan relayedEvent
 	noticeLog      *slog.Logger
 	bindMu         sync.RWMutex
@@ -137,7 +139,7 @@ type sessionDriver struct {
 	sessions    *sessionTable
 
 	participants string
-	persists     *persistWrites
+	persists     *inflight.Writes
 	seenMu       sync.Mutex
 	seen         map[string]bool
 	pendingReply *awaitedReply

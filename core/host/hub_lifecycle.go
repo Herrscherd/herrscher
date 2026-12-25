@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
@@ -87,7 +88,7 @@ func (h *hub) goLiveBridgedDeferred(ctx context.Context, sess state.Session) (re
 	return batch, err
 }
 
-func (h *hub) goLiveBridgedLocked(ctx context.Context, sess state.Session, window teardownWindow) ([]retirement, error) {
+func (h *hub) goLiveBridgedLocked(ctx context.Context, sess state.Session, window inflight.Window) ([]retirement, error) {
 	retired, err := h.goLiveBridgedOnce(ctx, sess, window)
 	if errors.Is(err, supervisor.ErrStillStopping) && h.stoppingBridge(sess.Name) == nil {
 		again, retryErr := h.goLiveBridgedOnce(ctx, sess, window)
@@ -99,7 +100,7 @@ func (h *hub) goLiveBridgedLocked(ctx context.Context, sess state.Session, windo
 	return retired, err
 }
 
-func (h *hub) goLiveBridgedOnce(ctx context.Context, sess state.Session, window teardownWindow) ([]retirement, error) {
+func (h *hub) goLiveBridgedOnce(ctx context.Context, sess state.Session, window inflight.Window) ([]retirement, error) {
 	wasLive := h.isLive(sess.Name)
 	if err := h.goLiveLocked(ctx, sess); err != nil {
 		return nil, err
@@ -111,7 +112,7 @@ func (h *hub) goLiveBridgedOnce(ctx context.Context, sess state.Session, window 
 	return append(retired, h.retireIfArchivedLocked(sess.Name, window)...), nil
 }
 
-func (h *hub) retireIfArchivedLocked(name string, window teardownWindow) []retirement {
+func (h *hub) retireIfArchivedLocked(name string, window inflight.Window) []retirement {
 	sess, ok := h.st.FindSession(name)
 	if !ok || !sess.Archived {
 		return nil
@@ -121,7 +122,7 @@ func (h *hub) retireIfArchivedLocked(name string, window teardownWindow) []retir
 	return retired
 }
 
-func (h *hub) retireLocked(name string, window teardownWindow) []retirement {
+func (h *hub) retireLocked(name string, window inflight.Window) []retirement {
 	live, dropped := h.dropLocked(name, nil)
 	if !dropped {
 		return nil
@@ -253,7 +254,7 @@ func (h *hub) closingDriver(name string) *sessionDriver {
 	return h.sessions.lookup(name)
 }
 
-func (h *hub) reviveLocked(ctx context.Context, name string, window teardownWindow) ([]retirement, error) {
+func (h *hub) reviveLocked(ctx context.Context, name string, window inflight.Window) ([]retirement, error) {
 	sess, ok := h.st.FindSession(name)
 	if _, closing := h.closes.of(sess); !ok || sess.Archived || closing {
 		return nil, nil
@@ -396,7 +397,7 @@ func (h *hub) stopStartups(starts []startupRun) {
 		start.cancel()
 	}
 	for _, start := range starts {
-		if !window.finished(start.done) {
+		if !window.Finished(start.done) {
 			h.warnSessionOverrun(start.name)
 			return
 		}
@@ -423,7 +424,7 @@ func (h *hub) stopLive() {
 	cancel()
 	h.awaitInFlight()
 	h.stopStartups(starts)
-	h.awaitPersists()
+	h.persists.Await(h.warnPersistOverrun)
 }
 
 func (h *hub) noteListened(session string) {
@@ -445,8 +446,8 @@ func (h *hub) closeAndRemoveSockets() error {
 	h.lifecycle.Unlock()
 	h.awaitInFlight()
 	h.stopStartups(starts)
-	h.awaitPersists()
-	h.persists.stop()
+	h.persists.Await(h.warnPersistOverrun)
+	h.persists.Stop()
 	h.closeWarnings()
 	return daemonsocket.RemoveFiles(h.socketPaths(sessions)...)
 }
@@ -474,7 +475,7 @@ func (h *hub) goDead(name string) {
 	batch.await(h)
 }
 
-func (h *hub) goDeadLocked(name string, window teardownWindow) []retirement {
+func (h *hub) goDeadLocked(name string, window inflight.Window) []retirement {
 	live, dropped := h.dropLocked(name, nil)
 	halted := h.haltBridgeWithin(name, window)
 	h.forget(name)
@@ -520,20 +521,20 @@ func (h *hub) haltBridgeWithinGrace(name string) {
 	h.haltBridgeWithin(name, window)
 }
 
-func (h *hub) haltBridgeWithin(name string, window teardownWindow) bool {
+func (h *hub) haltBridgeWithin(name string, window inflight.Window) bool {
 	if h.stopBridge == nil {
 		return true
 	}
 	return h.withinGrace(name, window, func() { h.haltBridge(name) })
 }
 
-func (h *hub) withinGrace(name string, window teardownWindow, step func()) bool {
+func (h *hub) withinGrace(name string, window inflight.Window, step func()) bool {
 	finished := make(chan struct{})
 	go func() {
 		defer close(finished)
 		step()
 	}()
-	if window.finished(finished) {
+	if window.Finished(finished) {
 		return true
 	}
 	h.warnSessionOverrun(name)
@@ -572,12 +573,12 @@ func (h *hub) forget(name string) {
 	}
 }
 
-func (h *hub) awaitTeardown(name string, live liveSession, window teardownWindow) {
+func (h *hub) awaitTeardown(name string, live liveSession, window inflight.Window) {
 	for _, finished := range []<-chan struct{}{live.done, live.released} {
 		if finished == nil {
 			continue
 		}
-		if !window.finished(finished) {
+		if !window.Finished(finished) {
 			h.warnSessionOverrun(name)
 			return
 		}

@@ -35,7 +35,7 @@ func (h *hub) liveSink(ctx context.Context, sess state.Session) sessionSink {
 			h.clearTurnMark(sess.Name, turnID)
 		},
 		Project: func(pinned string) {
-			end := h.persists.begin()
+			end := h.persists.Begin()
 			defer end()
 			if err := h.st.SetProjectPinned(sess.Name, pinned); err != nil {
 				warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(sess.Name), err, clitext.WarnSessionProjectPin, map[string]any{clitext.ParamName: sess.Name})

@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/deadline"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -88,16 +89,16 @@ func pendingSignIns(ctx context.Context, store *state.State, keeper *mcpregistry
 }
 
 type signInNotice interface {
-	post(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context) bool
-	tell(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context)
+	post(ctx context.Context, session string, notice contracts.Notice, abandon operatorpost.Wait) func(context.Context) bool
+	tell(ctx context.Context, session string, notice contracts.Notice, abandon operatorpost.Wait) func(context.Context)
 }
 
 type operatorSignInNotice struct {
 	table  *sessionTable
-	ledger *operatorPostLedger
+	ledger *operatorpost.Ledger
 }
 
-func (n operatorSignInNotice) post(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context) bool {
+func (n operatorSignInNotice) post(ctx context.Context, session string, notice contracts.Notice, abandon operatorpost.Wait) func(context.Context) bool {
 	posted := make(chan func(context.Context) bool, 1)
 	go func() {
 		postCtx, cancel := context.WithTimeout(ctx, noticeTimeout)
@@ -115,7 +116,7 @@ func (n operatorSignInNotice) post(ctx context.Context, session string, notice c
 	}
 }
 
-func (n operatorSignInNotice) tell(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait) func(context.Context) {
+func (n operatorSignInNotice) tell(ctx context.Context, session string, notice contracts.Notice, abandon operatorpost.Wait) func(context.Context) {
 	return n.table.tellGatewaysRecorded(ctx, session, notice, abandon, n.ledger)
 }
 
@@ -190,11 +191,11 @@ func (d *sessionDriver) expireSignIns(ctx context.Context) signInOutcome {
 	}
 	notice := signInExpiredNotice(remaining)
 	d.fanOutNotice(ctx, notice)
-	d.notice.tell(ctx, d.name, notice, abandonedWait{})
+	d.notice.tell(ctx, d.name, notice, operatorpost.Wait{})
 	return signInExpired
 }
 
-func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Notice, abandon abandonedWait) func(context.Context) bool {
+func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Notice, abandon operatorpost.Wait) func(context.Context) bool {
 	d.fanOutNotice(ctx, notice)
 	withdraw := d.notice.post(ctx, d.name, notice, abandon)
 	forget := d.notice.tell(ctx, d.name, notice, abandon)
@@ -204,8 +205,8 @@ func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Not
 	}
 }
 
-func (d *sessionDriver) abandonedSignIn() abandonedWait {
-	return abandonedWait{ID: newRecordToken(), Lang: d.textLanguage()(), Code: contracts.CodeTurnInterrupted}
+func (d *sessionDriver) abandonedSignIn() operatorpost.Wait {
+	return operatorpost.NewWait(d.textLanguage()(), contracts.CodeTurnInterrupted)
 }
 
 func signInRequiredNotice(name string) contracts.Notice {

@@ -213,12 +213,8 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 	name := "persist-" + newTurnID()
 	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
-	h.awaitPersists()
-	select {
-	case <-h.persists.deadline():
-	case <-time.After(5 * time.Second):
-		t.Fatal("the persist deadline never expired")
-	}
+	h.persists.Await(h.warnPersistOverrun)
+	h.persists.Stop()
 	if err := os.MkdirAll(filepath.Dir(state.TranscriptPath(h.partDir, name)), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -241,6 +237,6 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 func awaitPersistWriteInFlight(t *testing.T, h *hub) {
 	t.Helper()
 	awaitSignal(t, pollEvery(t, time.Millisecond), "the write enters the persist group: its caller is wired to the write tracker", func() bool {
-		return h.persists.group.pending() > 0
+		return h.persists.Pending() > 0
 	})
 }

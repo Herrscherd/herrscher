@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -33,7 +34,7 @@ func (h *hub) recordUsage(ctx context.Context, sess state.Session, records []usa
 	h.recordUsageWith(ctx, h.persists, sess, records)
 }
 
-func (h *hub) recordUsageWith(ctx context.Context, persists *persistWrites, sess state.Session, records []usage.Record) {
+func (h *hub) recordUsageWith(ctx context.Context, persists *inflight.Writes, sess state.Session, records []usage.Record) {
 	h.usageLedger().record(ctx, persists, h.sessionLanguageSource(sess.Name), sess, records)
 }
 
@@ -49,8 +50,8 @@ type usageLedger struct {
 	log      *slog.Logger
 }
 
-func (l usageLedger) record(ctx context.Context, persists *persistWrites, lang languageSource, sess state.Session, records []usage.Record) {
-	end := persists.begin()
+func (l usageLedger) record(ctx context.Context, persists *inflight.Writes, lang languageSource, sess state.Session, records []usage.Record) {
+	end := persists.Begin()
 	defer end()
 	ledger := usage.Ledger{Dir: usageDir(l.partDir), Now: time.Now, Log: l.log}
 	if err := ledger.Append(context.WithoutCancel(ctx), stampUsage(records, l.current, sess, func(connID string) bool { return storedTokens().Holds(ctx, connID) })); err != nil {

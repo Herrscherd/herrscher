@@ -185,40 +185,6 @@ func (g *plainGateway) changes() chan struct{} {
 	return g.changed
 }
 
-type ledgerWatch struct {
-	mu      sync.Mutex
-	written string
-	changed chan struct{}
-}
-
-func watchLedgerWrites(rig connRig) *ledgerWatch {
-	ledger := rig.hub.connectors.families["alpha"].operator.ledger
-	watch := &ledgerWatch{changed: make(chan struct{}, 1)}
-	write := ledger.write
-	ledger.write = func(path string, raw []byte, mode os.FileMode) error {
-		if err := write(path, raw, mode); err != nil {
-			return err
-		}
-		watch.mu.Lock()
-		watch.written += string(raw)
-		watch.mu.Unlock()
-		select {
-		case watch.changed <- struct{}{}:
-		default:
-		}
-		return nil
-	}
-	return watch
-}
-
-func (w *ledgerWatch) linkNoted() func() bool {
-	return func() bool {
-		w.mu.Lock()
-		defer w.mu.Unlock()
-		return strings.Contains(w.written, "private-1")
-	}
-}
-
 func (g *operatorGateway) PostNoticeForOperator(_ context.Context, conv contracts.Conversation, _ i18n.Language, notice contracts.Notice) (contracts.MessageID, error) {
 	if g.beforeSend != nil {
 		g.beforeSend()

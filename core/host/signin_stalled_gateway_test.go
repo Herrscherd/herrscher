@@ -5,6 +5,7 @@ package host
 import (
 	"context"
 	"io"
+	"log/slog"
 	"os"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 )
 
 type stalledOperatorGateway struct {
@@ -32,11 +34,10 @@ func (g *stalledOperatorGateway) WithdrawForOperator(context.Context, contracts.
 	return nil
 }
 
-func silentLedger(t *testing.T) *operatorPostLedger {
+func silentLedger(t *testing.T) *operatorpost.Ledger {
 	t.Helper()
-	ledger := newOperatorPostLedger(t.TempDir())
-	ledger.write = func(string, []byte, os.FileMode) error { return nil }
-	return ledger
+	path := ledgerFile(t.TempDir())
+	return operatorpost.NewLedger(operatorpost.Needs{Path: path, Aside: path + ".aside", Write: func(string, []byte, os.FileMode) error { return nil }, Log: slog.New(slog.DiscardHandler)})
 }
 
 func TestAStalledGatewayDoesNotHoldTheSignInTellOfAnAbandonableWait(t *testing.T) {

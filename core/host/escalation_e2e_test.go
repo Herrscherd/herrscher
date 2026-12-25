@@ -189,8 +189,7 @@ func TestASessionPickIsRefusedBeforeEscalation(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			rig := newEscalationRig(t)
-			go askDesk(t.Context(), rig.approvals, "s2", tc.request,
-				approval.Policy{{Decision: approval.Ask, Tool: "Bash", Pattern: "*"}}, approval.ModeAsk, time.Minute)
+			askAndWait(t, rig.approvals, "s2", tc.request)
 			asked := onlyPending(t, rig.approvals)
 
 			done := rig.dispatchAsync(t, []string{nsSession, "pick", "--name", "s1", "--value", approvalview.Pick(asked.ID, approvaldesk.Once)})

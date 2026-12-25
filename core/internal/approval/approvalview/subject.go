@@ -24,7 +24,7 @@ func Hides(request approval.Request) bool {
 	return request.Subject != "" && Subject(request) != request.Subject
 }
 
-// Describe names a request with its subject as it was asked, secrets included: only the people who answer it may read it.
+// Describe names a request with its subject as it was asked, secrets included: only the people who answer it and the session that asked may read it.
 func Describe(request approval.Request) string {
 	return call(request.Tool, request.Subject)
 }

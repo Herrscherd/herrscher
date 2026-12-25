@@ -15,7 +15,7 @@ func TestRetireesGetAFreshWindowAfterTheInFlightWait(t *testing.T) {
 		batch := h.newBatch()
 		t.Cleanup(batch.cancel)
 
-		<-batch.window.ends
+		time.Sleep(h.teardownGrace)
 		done := make(chan struct{})
 		time.AfterFunc(50*time.Millisecond, func() { close(done) })
 		batch.retired = []retirement{{name: "retiree", live: liveSession{done: done}}}

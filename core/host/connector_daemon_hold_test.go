@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -30,7 +31,7 @@ func TestADaemonSignInHoldsItsNameSoATerminalAddOfItIsRefused(t *testing.T) {
 	notices := &noticeSlot{}
 	notices.bindOperator(operatorChannel{
 		reaches: func(string) bool { return true },
-		post: func(context.Context, string, contracts.Notice, *operatorPostLedger) (func(context.Context) bool, bool, error) {
+		post: func(context.Context, string, contracts.Notice, *operatorpost.Ledger) (func(context.Context) bool, bool, error) {
 			return func(context.Context) bool { return true }, true, nil
 		},
 		tell: func(context.Context, string, contracts.Notice) {},

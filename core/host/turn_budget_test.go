@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
@@ -110,4 +111,16 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 			t.Fatalf("abandoned %q, want the interrupted turn once", got)
 		}
 	})
+}
+
+func TestAPickNeverKeepsTheTurnItClaims(t *testing.T) {
+	d, _, _ := newParkingDriver(t, &lockedGate{})
+	forged := backlog.Item{Event: contracts.Event{T: eventwire.EventPick, Value: "yes", TurnID: "turn-of-another", SessionIncarnation: "other", Agent: "other"}}
+	pick, _, ready := d.prepareTurn(t.Context(), forged)
+	if !ready {
+		t.Fatal("the pick is not passed on")
+	}
+	if pick.TurnID == "" || pick.TurnID == forged.Event.TurnID || pick.SessionIncarnation != "" || pick.Agent != "" {
+		t.Fatalf("the pick goes out as turn %q, incarnation %q, agent %q: want a fresh turn and no marks", pick.TurnID, pick.SessionIncarnation, pick.Agent)
+	}
 }

@@ -43,9 +43,9 @@ The mechanism, as read in the host code:
   `boundGateways` (`core/host/serve.go`) filters the built gateways by
   `Session.BoundGateways()` when the session starts. A session with an empty
   stored list reaches no gateway.
-- `gatewayRenderer.handle` (`core/host/renderer.go`) posts each final
+- `postReply` (`core/internal/session/audience/emit.go`) posts each final
   `EventReply` to every gateway the session is bound to, with `Post`, in chunks
-  of `gatewayMaxLen`. Nothing asks for an opt-in.
+  of `postLimit`. Nothing asks for an opt-in.
 
 So a GitHub gateway receives every reply of a session that is bound to it, and
 it becomes bound through the default list as soon as it is built. Excluding it
@@ -83,21 +83,21 @@ prerequisite 2).
   `contracts.Degrade(gateway).Menu`. The approval announcements (deadline,
   risk, subject) go only to the gateway when it implements
   `RoutedEventSink` or `EventSink`, never through `Menu`.
-- **Chunks.** `renderer.go` splits the reply with `chunk`. The split counts
+- **Chunks.** `core/internal/session/audience/emit.go` splits the reply with `chunk`. The split counts
   runes, cuts at the last newline in the second half of the window, and
-  otherwise cuts at the limit. The limit is the constant `gatewayMaxLen`, which
+  otherwise cuts at the limit. The limit is the constant `postLimit`, which
   is 2000. It is not a property of the gateway.
 
 ## Gaps in the contract and the host
 
 - **Automatic attachment.** See the mechanism above. Blocking prerequisite 1.
 - **Channel.** The host gives every gateway the session channel, and
-  `renderChannel` (`core/host/turnloop_emit.go`) returns it
+  `Audience.Conversation` (`core/internal/session/audience/audience.go`) returns it
   before the gateway default channel. Blocking prerequisite 2.
 - **Reaction set.** `React` takes `emoji string`. The port does not say which
   values a gateway accepts. The GitHub adapter must refuse unknown values with
   a sentinel error, or the port must define the set.
-- **Chunk size.** `gatewayMaxLen` is a host constant. A GitHub comment has its
+- **Chunk size.** `postLimit` is a host constant. A GitHub comment has its
   own maximum, which this study does not source (see Not verified), so a reply
   may need a different split for GitHub.
 - **Quota.** The gateway port has no notion of a request budget. Writes count

@@ -5,7 +5,6 @@ package host
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -128,23 +127,4 @@ func awaitPendingApproval(t *testing.T, menus <-chan []contracts.Choice) string 
 		t.Fatal("the hook never reached the operator's menu")
 	}
 	return ""
-}
-
-func assertHookDeniedWithReason(t *testing.T, raw []byte, reason string) {
-	t.Helper()
-	var got struct {
-		HookSpecificOutput struct {
-			PermissionDecision       string `json:"permissionDecision"`
-			PermissionDecisionReason string `json:"permissionDecisionReason"`
-		} `json:"hookSpecificOutput"`
-	}
-	if err := json.Unmarshal(raw, &got); err != nil {
-		t.Fatalf("hook output %q: %v", raw, err)
-	}
-	if got.HookSpecificOutput.PermissionDecision != "deny" {
-		t.Fatalf("got %q, want deny", got.HookSpecificOutput.PermissionDecision)
-	}
-	if !strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, reason) {
-		t.Fatalf("reason %q must carry what the operator typed", got.HookSpecificOutput.PermissionDecisionReason)
-	}
 }

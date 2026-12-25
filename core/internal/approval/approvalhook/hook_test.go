@@ -173,18 +173,21 @@ func TestTheHookTellsAnUnansweredCallFromACancelledOne(t *testing.T) {
 			return "", true, ctx.Err()
 		}
 	}
-	cancelled, cancel := context.WithCancel(t.Context())
-	cancel()
 	for _, tt := range []struct {
-		name string
-		ctx  context.Context
-		want string
+		name      string
+		cancelled bool
+		want      string
 	}{
-		{name: "nobody answered in time", ctx: t.Context(), want: "1ms"},
-		{name: "the call was cancelled", ctx: cancelled, want: "cancelled"},
+		{name: "nobody answered in time", want: "1ms"},
+		{name: "the call was cancelled", cancelled: true, want: "cancelled"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := answerOf(tt.ctx, t, bashPayload, untilCut)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if tt.cancelled {
+				cancel()
+			}
+			got := answerOf(ctx, t, bashPayload, untilCut)
 			if got.decision != "deny" || !strings.Contains(got.warned, tt.want) {
 				t.Fatalf("got %q warned %q, want a refusal saying %q", got.decision, got.warned, tt.want)
 			}

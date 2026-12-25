@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 )
 
@@ -30,7 +29,7 @@ func TestSessionShellEnvDoesNotInheritTheSteeringVariablesOfTheDaemon(t *testing
 func TestSessionShellCommandDoesNotSeeTheGitDirOfTheDaemon(t *testing.T) {
 	st, asked, _ := shellFixture(t, "bypass")
 	t.Setenv("GIT_DIR", t.TempDir())
-	out, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), st, asked, "s1", `echo "git=${GIT_DIR:-unset}"`)
+	out, err := runSessionShell(context.Background(), st, asked, "s1", `echo "git=${GIT_DIR:-unset}"`)
 	if err != nil {
 		t.Fatalf("runSessionShell: %v", err)
 	}

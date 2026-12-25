@@ -26,13 +26,13 @@ func (quietRoom) Close(string, approvaldesk.Outcome)         {}
 
 type forgetfulSessions struct{}
 
-func (forgetfulSessions) Agreed(string, approval.Request) bool                    { return false }
-func (forgetfulSessions) Agree(string, approval.Request) bool                     { return true }
-func (forgetfulSessions) Risk(string, approval.Request) (approval.Risk, bool)     { return 0, false }
-func (forgetfulSessions) RecordRisk(string, approval.Request, approval.Risk)      {}
-func (forgetfulSessions) Audience(string) approvaldesk.Audience                   { return quietRoom{} }
-func (forgetfulSessions) RecordApproval(time.Time) error                          { return nil }
-func (forgetfulSessions) HumanDecides(args []string) (decides bool, matched bool) { return false, true }
+func (forgetfulSessions) Agreed(string, approval.Request) bool                { return false }
+func (forgetfulSessions) Agree(string, approval.Request) bool                 { return true }
+func (forgetfulSessions) Risk(string, approval.Request) (approval.Risk, bool) { return 0, false }
+func (forgetfulSessions) RecordRisk(string, approval.Request, approval.Risk)  {}
+func (forgetfulSessions) Audience(string) approvaldesk.Audience               { return quietRoom{} }
+func (forgetfulSessions) RecordApproval(time.Time) error                      { return nil }
+func (forgetfulSessions) HumanDecides([]string) (bool, bool)                  { return false, true }
 
 type counter struct {
 	*Broker

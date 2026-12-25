@@ -38,13 +38,13 @@ var (
 	errRemoteShellSession  = localized.NewSentinel(clitext.HostFaultRemoteShellSession, "session shell: remote session, command refused")
 )
 
-func sessionShellVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, asked *consent.Broker) contracts.LeafNode {
+func sessionShellVerb(name func(string) contracts.Name, store *state.State, asked *consent.Broker) contracts.LeafNode {
 	return contracts.Leaf(name("shell"), contracts.EffectAdmin, func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-		return cli.Data(runSessionShell(ctx, messages, lang, store, asked, input.Get(paramName), input.Get(paramCommand)))
+		return cli.Data(runSessionShell(ctx, store, asked, input.Get(paramName), input.Get(paramCommand)))
 	}).Bound(approval.MaxWait+shellTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param(paramCommand, clitext.CmdParamSessionShellCmd, true).CommandLine()
 }
 
-func runSessionShell(ctx context.Context, messages *clitext.Messages, lang languageSource, store *state.State, asked *consent.Broker, name, command string) (string, error) {
+func runSessionShell(ctx context.Context, store *state.State, asked *consent.Broker, name, command string) (string, error) {
 	command = strings.TrimSpace(command)
 	if command == "" {
 		return "", errEmptyShellCommand

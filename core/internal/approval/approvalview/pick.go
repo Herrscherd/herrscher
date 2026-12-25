@@ -42,20 +42,20 @@ func scopeNamed(word string) (approvaldesk.Scope, bool) {
 	return 0, false
 }
 
-// Pick is the value that a menu sends back when a person answers the request id with scope.
-func Pick(id string, scope approvaldesk.Scope) string {
-	return pickPrefix + id + ":" + scopeWord(scope)
+// Pick is the value that a menu sends back when a person answers requestID with scope.
+func Pick(requestID string, scope approvaldesk.Scope) string {
+	return pickPrefix + requestID + ":" + scopeWord(scope)
 }
 
 // Choices returns the answers a person is offered for a request. A request that hides its subject can not be allowed for good.
-func Choices(id string, request approval.Request) []contracts.Choice {
+func Choices(requestID string, request approval.Request) []contracts.Choice {
 	scopes := approvaldesk.Scopes()
 	choices := make([]contracts.Choice, 0, len(scopes))
 	for _, scope := range scopes {
 		if scope == approvaldesk.Always && Hides(request) {
 			continue
 		}
-		choices = append(choices, contracts.Choice{Label: scopeLabel(scope, request), Value: Pick(id, scope)})
+		choices = append(choices, contracts.Choice{Label: scopeLabel(scope, request), Value: Pick(requestID, scope)})
 	}
 	return choices
 }
@@ -80,7 +80,7 @@ func IsPick(value string) bool {
 // ParsePick reads the value of a menu. A person may add a reason after the answer.
 func ParsePick(value string) (string, approvaldesk.Answer, bool) {
 	rest, prefixed := strings.CutPrefix(value, pickPrefix)
-	id, verdict, ok := strings.Cut(rest, ":")
+	requestID, verdict, ok := strings.Cut(rest, ":")
 	if !prefixed || !ok {
 		return "", approvaldesk.Answer{}, false
 	}
@@ -89,7 +89,7 @@ func ParsePick(value string) (string, approvaldesk.Answer, bool) {
 	if !known {
 		return "", approvaldesk.Answer{}, false
 	}
-	return id, approvaldesk.Answer{Scope: scope, Reason: strings.TrimSpace(reason)}, true
+	return requestID, approvaldesk.Answer{Scope: scope, Reason: strings.TrimSpace(reason)}, true
 }
 
 // AnswerPick gives desk the answer that a person picked in session. It returns false when the value answers no request.
@@ -97,24 +97,24 @@ func AnswerPick(messages *clitext.Messages, desk *approvaldesk.Desk, session, va
 	if !IsPick(value) {
 		return false, nil
 	}
-	id, answer, ok := ParsePick(value)
+	requestID, answer, ok := ParsePick(value)
 	if !ok {
 		return false, clitext.RefuseNamed(messages, ErrPickMalformed, clitext.ApprovalPickMalformed, contracts.CodeApprovalPickMalformed, session)
 	}
-	if waiting, found := desk.Find(id); found && waiting.Session != session {
+	if waiting, found := desk.Find(requestID); found && waiting.Session != session {
 		return false, clitext.RefuseNamed(messages, ErrPickNotOwned, clitext.ApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, session)
 	}
-	if !desk.Settle(id, answer) {
-		return false, NotWaiting(messages, id)
+	if !desk.Settle(requestID, answer) {
+		return false, NotWaiting(messages, requestID)
 	}
 	return true, nil
 }
 
 // NotWaiting refuses the answer to a request that waits no more.
-func NotWaiting(messages *clitext.Messages, id string) error {
+func NotWaiting(messages *clitext.Messages, requestID string) error {
 	return clitext.Refuse(messages, clitext.Refusal{
 		Key:    clitext.ApprovalRequestNotWaiting,
-		Params: clitext.Params{clitext.ParamRequest: id},
-		Notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text(clitext.ParamRequest, id)}},
+		Params: clitext.Params{clitext.ParamRequest: requestID},
+		Notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text(clitext.ParamRequest, requestID)}},
 	})
 }

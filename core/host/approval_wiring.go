@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval/riskmodel"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
 
 func newApprovals(messages *clitext.Messages, lang languageSource, warn io.Writer, store *state.State, sessions *sessionTable, tree approval.Tree) *approvaldesk.Desk {
@@ -40,7 +41,7 @@ func approvalNeeds(messages *clitext.Messages, lang languageSource, warn io.Writ
 
 func approvalTroubleReporter(messages *clitext.Messages, lang languageSource, warn io.Writer) func(approvaldesk.Trouble) {
 	return func(trouble approvaldesk.Trouble) {
-		obs.LogWriteFailure(fmt.Fprintln(warn, approvalview.TroubleText(messages, lang(), trouble)))
+		obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(warn), approvalview.TroubleText(messages, lang(), trouble)))
 	}
 }
 

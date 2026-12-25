@@ -38,7 +38,7 @@ func shellFixture(t *testing.T, mode string) (*state.State, *consent.Broker, str
 
 func TestSessionShellRunsInTheSessionDirAndReturnsOutput(t *testing.T) {
 	st, asked, dir := shellFixture(t, "bypass")
-	out, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), st, asked, "s1", "pwd; echo bonjour")
+	out, err := runSessionShell(context.Background(), st, asked, "s1", "pwd; echo bonjour")
 	if err != nil {
 		t.Fatalf("runSessionShell: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestSessionShellRunsInTheSessionDirAndReturnsOutput(t *testing.T) {
 
 func TestSessionShellReportsExitCode(t *testing.T) {
 	st, asked, _ := shellFixture(t, "bypass")
-	out, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), st, asked, "s1", "echo oops; exit 3")
+	out, err := runSessionShell(context.Background(), st, asked, "s1", "echo oops; exit 3")
 	if err != nil {
 		t.Fatalf("runSessionShell: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestSessionShellGoesThroughTheApprovalPolicy(t *testing.T) {
 	st, asked, dir := shellFixture(t, "strict")
 	unanswered, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
-	_, err := runSessionShell(unanswered, clitext.NewMessages(), testLanguage(), st, asked, "s1", "touch "+filepath.Join(dir, "x"))
+	_, err := runSessionShell(unanswered, st, asked, "s1", "touch "+filepath.Join(dir, "x"))
 	if !errors.Is(err, errShellRefused) {
 		t.Fatalf("a strict session must refuse an unapproved command, got %v", err)
 	}
@@ -70,10 +70,10 @@ func TestSessionShellGoesThroughTheApprovalPolicy(t *testing.T) {
 
 func TestSessionShellRefusesEmptyAndUnknown(t *testing.T) {
 	st, asked, _ := shellFixture(t, "bypass")
-	if _, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), st, asked, "s1", "   "); err == nil {
+	if _, err := runSessionShell(context.Background(), st, asked, "s1", "   "); err == nil {
 		t.Fatal("an empty command must be refused")
 	}
-	if _, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), st, asked, "nope", "ls"); err == nil {
+	if _, err := runSessionShell(context.Background(), st, asked, "nope", "ls"); err == nil {
 		t.Fatal("an unknown session must be refused")
 	}
 }
@@ -84,7 +84,7 @@ func TestSessionShellRefusesARemoteSessionBeforeAnyApproval(t *testing.T) {
 		t.Fatalf("AddSession: %v", err)
 	}
 	marker := filepath.Join(dir, "touched")
-	_, err := runSessionShell(t.Context(), clitext.NewMessages(), testLanguage(), st, asked, "distante", "touch "+marker)
+	_, err := runSessionShell(t.Context(), st, asked, "distante", "touch "+marker)
 	if !errors.Is(err, errRemoteShellSession) {
 		t.Fatalf("a remote session must be refused, got %v", err)
 	}
@@ -96,7 +96,7 @@ func TestSessionShellRefusesARemoteSessionBeforeAnyApproval(t *testing.T) {
 func TestSessionShellReturnsWhenABackgroundChildHoldsOutput(t *testing.T) {
 	st, asked, _ := shellFixture(t, "bypass")
 	started := time.Now()
-	out, err := runSessionShell(t.Context(), clitext.NewMessages(), testLanguage(), st, asked, "s1", "sleep 6 & echo lance")
+	out, err := runSessionShell(t.Context(), st, asked, "s1", "sleep 6 & echo lance")
 	if err != nil {
 		t.Fatalf("runSessionShell: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestAnOperatorOfAnotherPersonCannotAnswerASessionShellApproval(t *testing.T
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, runErr := runSessionShell(ctx, clitext.NewMessages(), testLanguage(), st, consentOver(st, approvals), "s1", "touch "+filepath.Join(dir, "x"))
+		_, runErr := runSessionShell(ctx, st, consentOver(st, approvals), "s1", "touch "+filepath.Join(dir, "x"))
 		done <- runErr
 	}()
 	pending := onlyPending(t, approvals)

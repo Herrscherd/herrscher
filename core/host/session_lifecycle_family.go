@@ -23,7 +23,7 @@ func sessionLifecycleCommands(hdl *manager.Handler, messages *clitext.Messages, 
 		managed,
 		sessionInterruptVerb(name, messages, lang, sessions),
 		sessionCompactVerb(name, messages, lang, store, sessions),
-		sessionShellVerb(name, messages, lang, store, asked),
+		sessionShellVerb(name, store, asked),
 		sessionMoveCmd(name, messages, lang, store, placer, sessions, sup, partDir, moves),
 	)
 	if len(failures) > 0 {

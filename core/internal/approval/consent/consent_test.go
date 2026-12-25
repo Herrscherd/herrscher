@@ -97,7 +97,7 @@ func TestATrackedFileFollowsItsRule(t *testing.T) {
 }
 
 func TestATrackedFileWithoutARuleIsPutToAPerson(t *testing.T) {
-	for scope, want := range map[approvaldesk.Scope]bool{approvaldesk.Once: true, approvaldesk.Refused: false} {
+	for _, scope := range []approvaldesk.Scope{approvaldesk.Once, approvaldesk.Refused} {
 		synctest.Test(t, func(t *testing.T) {
 			counter := openCounter(asking())
 			allowed := make(chan bool, 1)
@@ -105,7 +105,7 @@ func TestATrackedFileWithoutARuleIsPutToAPerson(t *testing.T) {
 			if waiting := counter.answeredWith(t, approvaldesk.Answer{Scope: scope}); waiting.Request.Shown != "mcp write agents/mcp.json" {
 				t.Errorf("the person reads %q", waiting.Request.Shown)
 			}
-			if got := <-allowed; got != want {
+			if got := <-allowed; got != (scope == approvaldesk.Once) {
 				t.Errorf("AllowsTracked = %v after %v", got, scope)
 			}
 		})

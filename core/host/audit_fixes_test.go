@@ -1,6 +1,7 @@
 package host
 
 import (
+	"errors"
 	"io"
 	"testing"
 	"testing/synctest"
@@ -30,11 +31,11 @@ func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			p := askAndWait(t, approvalTab, tc.owner, approval.Request{Tool: "Bash"})
 			handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvalTab, tc.clicker, approvalview.Pick(p.id, approvaldesk.Once))
-			if err != nil {
-				t.Fatal(err)
+			if errors.Is(err, approvalview.ErrPickNotOwned) == tc.answered {
+				t.Fatalf("err = %v, want a refusal only for a request of another session", err)
 			}
 			if handled != tc.swallowd {
-				t.Fatalf("answerApprovalPick handled = %v, want %v", handled, tc.swallowd)
+				t.Fatalf("AnswerPick handled = %v, want %v", handled, tc.swallowd)
 			}
 			assertSettlement(t, p, tc.answered)
 		})

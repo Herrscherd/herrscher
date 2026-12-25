@@ -13,6 +13,7 @@ import (
 
 // Request is one step asked of the worktree at Dir on this machine. Home is where the backend of the
 // kind Backend keeps its transcripts, Token names the conversation, and Want is the manifest an apply rebuilds.
+// Usable fails when no session can run under a profile of this machine.
 type Request struct {
 	Op      Op
 	Dir     string
@@ -24,6 +25,7 @@ type Request struct {
 	Profile string
 	Target  string
 	Stores  func(profile string) (conversation.Store, error)
+	Usable  func(ctx context.Context, profile string) error
 }
 
 // Serve runs one step of a remote move on this machine. Its streams are the wire of [RemoteWorktree]: capture
@@ -67,8 +69,10 @@ func serve(ctx context.Context, req Request, stdin io.Reader, stdout, stderr io.
 	case OpDeposit:
 		return local.Deposit(ctx, req.Token, stdin)
 	case OpAccount:
-		_, err := req.store(req.Profile)
-		return err
+		if err := req.Usable(ctx, req.Profile); err != nil {
+			return fmt.Errorf("%w: %w", ErrProfileUnavailable, err)
+		}
+		return nil
 	case OpCarry:
 		return req.carry(stdout)
 	case OpUncarry:

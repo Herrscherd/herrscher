@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -135,6 +137,37 @@ func TestSessionCreateOnHostUsesRemoteWorktree(t *testing.T) {
 	}
 	if len(hs.ensured) != 1 || hs.ensured[0] != "app@build1" {
 		t.Fatalf("the project must be ensured on the host, got %v", hs.ensured)
+	}
+}
+
+func TestSessionCreateOnAHostSaysWhereItRunsAndUnderWhichAccount(t *testing.T) {
+	for _, tc := range []struct {
+		account string
+		shown   string
+	}{
+		{"perso", "perso"},
+		{"", clitext.NewMessages().For(i18n.English).Text(clitext.SessionAccountVendorDefault, nil)},
+	} {
+		h, _, _, _ := handlerWithHosts(t)
+		reply, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "host", "build1", "project", "app", "vendor", "banyan", "account", tc.account)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := clitext.NewMessages().For(i18n.English).Text(clitext.SessionHostBanner, clitext.Params{clitext.ParamHost: "build1", clitext.ParamAccount: tc.shown})
+		if !strings.Contains(reply, want) {
+			t.Fatalf("reply %q, want it to say %q", reply, want)
+		}
+	}
+}
+
+func TestSessionCreateHereNamesNoHost(t *testing.T) {
+	h, _, _, _ := handlerWithHosts(t)
+	reply, err := plain(h.sessionCreateRun(localCtx(), args("name", "demo", "host", fleet.Local)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(reply, "host") {
+		t.Fatalf("a session of this machine must name no host: %q", reply)
 	}
 }
 

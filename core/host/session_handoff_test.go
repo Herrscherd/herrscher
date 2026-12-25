@@ -486,6 +486,16 @@ func TestHandoffRefusedInheritedRemoteAccountIsExplained(t *testing.T) {
 	}
 }
 
+func TestHandoffRefusedByTheAccountOfTheHostIsExplained(t *testing.T) {
+	refusal := &hostAccountError{Vendor: "banyan", Name: "work", Host: "box"}
+	err := handoffRefusedFor(t, refusal)
+	for _, want := range []string{`inherited from session "alpha"`, "herrscher account add banyan work --host box"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("err = %q, want it to contain %q", err, want)
+		}
+	}
+}
+
 func TestHandoffRefusalGivesTheExactRetryCommand(t *testing.T) {
 	err := handoffRefusedFor(t, manager.ErrAccountRemote)
 	want := `herrscher session handoff --name alpha --to beta --vendor banyan --account ""`

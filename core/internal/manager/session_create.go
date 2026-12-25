@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/accountlist"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -93,15 +94,28 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if place.home {
 		banner = h.homeBanner(banner)
 	}
+	if req.hostName != "" {
+		banner = h.hostBanner(req, banner)
+	}
 	return contracts.DataResult(h.text(clitext.SessionRunning, clitext.Params{clitext.ParamChannel: channelRef(req.admin, sess.ChannelID), clitext.ParamBanner: banner, clitext.ParamApprovals: approvalsNote})), nil
 }
 
 func (h *Handler) homeBanner(rest string) string {
-	noProject := h.text(clitext.SessionNoProjectBanner, nil)
+	return bannerAbove(h.text(clitext.SessionNoProjectBanner, nil), rest)
+}
+
+func (h *Handler) hostBanner(req createRequest, rest string) string {
+	return bannerAbove(h.text(clitext.SessionHostBanner, clitext.Params{
+		clitext.ParamHost:    req.hostName,
+		clitext.ParamAccount: accountlist.Label(h.messages.For(h.currentLanguage()), req.account),
+	}), rest)
+}
+
+func bannerAbove(line, rest string) string {
 	if rest == "" {
-		return noProject
+		return line
 	}
-	return noProject + "\n" + rest
+	return line + "\n" + rest
 }
 
 func (h *Handler) assignCreateHost(input contracts.Input, req *createRequest) error {

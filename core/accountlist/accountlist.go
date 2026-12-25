@@ -97,3 +97,14 @@ func (a Account) line(text *clitext.Translator) string {
 	}
 	return fmt.Sprintf("%-8s %-10s %s%s", a.Vendor, name, a.State.Text(text), marker)
 }
+
+// Label names the account a session asked for: a profile, the native login, or the default of the vendor when it asked for none.
+func Label(translator *clitext.Translator, chosen string) string {
+	switch chosen {
+	case "":
+		return translator.Text(clitext.SessionAccountVendorDefault, nil)
+	case contracts.NativeProfile:
+		return translator.Text(clitext.SessionAccountNative, nil)
+	}
+	return chosen
+}

@@ -33,11 +33,28 @@ func (d *sessionDriver) textLanguage() languageSource {
 	}
 }
 
+func (d *sessionDriver) tellLanguage() i18n.Language {
+	if lang := d.textLanguage()(); lang != 0 {
+		return lang
+	}
+	return i18n.English
+}
+
+func (d *sessionDriver) notifyBackendNotice(ctx context.Context, event contracts.Event) {
+	code, err := strconv.ParseUint(event.Value, 10, 16)
+	if err != nil {
+		d.noticeLog.Warn("backend notice dropped, its code is not a number", keySession, d.name, "value", event.Value)
+		return
+	}
+	d.delivery.Notify(ctx, contracts.Notice{Code: contracts.Code(code)}, nil)
+	d.tapEvent(d.stamp(event))
+}
+
 func (d *sessionDriver) announceLanguage(ctx context.Context) bool {
 	if d.language == nil {
 		return true
 	}
-	return d.sendToBridge(ctx, contracts.Event{T: eventwire.EventLanguage, Value: languageTag(d.language())})
+	return d.link.Send(ctx, contracts.Event{T: eventwire.EventLanguage, Value: languageTag(d.language())})
 }
 
 func languageTag(lang i18n.Language) string {
@@ -50,68 +67,15 @@ func languageTag(lang i18n.Language) string {
 func (d *sessionDriver) stamp(event contracts.Event) contracts.Event {
 	event.Turn = nil
 	event.SessionIncarnation = d.incarnation
-	if d.activeTurnID != "" {
-		event.TurnID = d.activeTurnID
-		event.Agent = d.agent
-		return event
-	}
-	event.TurnID = d.pickTurnID
+	turnID, active := d.mark.Current()
+	event.TurnID = turnID
 	event.Agent = ""
+	if active {
+		event.Agent = d.agent
+	}
 	return event
 }
 
-func (d *sessionDriver) emitToGateway(ctx context.Context, index int, gateway contracts.GatewaySet, event contracts.Event) {
-	kind := gateway.Gateway.Manifest().Kind
-	if d.releasedKind(kind) {
-		d.noticeLog.Warn("event for a gateway no longer followed not sent", keySession, d.name, "gateway", kind, "event", event.T)
-		d.countReleasedDrop(lostTexts(event))
-		return
-	}
-	channel := d.renderChannel(gateway)
-	if rs, ok := gateway.Gateway.(contracts.RoutedEventSink); ok {
-		rs.EmitTo(contracts.Conversation{Gateway: kind, ID: channel}, event)
-		return
-	}
-	if sink, ok := gateway.Gateway.(contracts.EventSink); ok {
-		sink.Emit(event)
-		return
-	}
-	key := strconv.Itoa(index) + ":" + kind + ":" + channel
-	renderer := d.renderers[key]
-	if renderer == nil {
-		renderer = newGatewayRenderer(gateway.Gateway, channel)
-		d.renderers[key] = renderer
-	}
-	renderer.handle(ctx, event)
-}
-
-func outsideBoundGateways(origin contracts.Conversation, gws []contracts.GatewaySet) bool {
-	if origin.Gateway == "" {
-		return false
-	}
-	for _, g := range gws {
-		if g.Gateway != nil && g.Gateway.Manifest().Kind == origin.Gateway {
-			return false
-		}
-	}
-	return true
-}
-
-func gatewayChannel(gateway contracts.GatewaySet) string {
-	if gateway.Reader != nil {
-		return gateway.Reader.DefaultChannel()
-	}
-	return ""
-}
-
-func (d *sessionDriver) renderChannel(gateway contracts.GatewaySet) string {
-	if gateway.Gateway != nil {
-		if salon := d.salonOf(gateway.Gateway.Manifest().Kind); salon != "" {
-			return salon
-		}
-	}
-	if d.channel != "" {
-		return d.channel
-	}
-	return gatewayChannel(gateway)
+func (d *sessionDriver) outsideAudience(origin contracts.Conversation) bool {
+	return origin.Gateway != "" && !d.audience.Follows(origin.Gateway)
 }

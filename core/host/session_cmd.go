@@ -17,11 +17,13 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
@@ -293,7 +295,7 @@ const verbCompact = "compact"
 func sessionCompactVerb(name func(string) contracts.Name, messages *clitext.Messages, lang languageSource, store *state.State, sessions *sessionTable) contracts.LeafNode {
 	return contracts.Leaf(name(verbCompact), contracts.EffectWrite, func(ctx context.Context, in contracts.Input) (contracts.Result, error) {
 		return cli.Data(compactSession(ctx, messages, lang(), store, sessions, in))
-	}).Bound(historyCallTimeout+compactionCallTimeout).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param("instruction", clitext.CmdParamSessionCompactInstruction, false).Param("origin", clitext.CmdParamSessionSendOrigin, false)
+	}).Bound(bridgecall.HistoryWait+bridgecall.CompactionWait).Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).Access(authz.SessionResource).SessionParam(paramName).Param(paramName, clitext.CmdParamSessionName, true).Param("instruction", clitext.CmdParamSessionCompactInstruction, false).Param("origin", clitext.CmdParamSessionSendOrigin, false)
 }
 
 func compactSession(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, sessions *sessionTable, input contracts.Input) (string, error) {
@@ -305,16 +307,18 @@ func compactSession(ctx context.Context, messages *clitext.Messages, lang i18n.L
 	if driver == nil {
 		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
 	}
-	if !driver.compactSupported() {
-		return "", unsupportedCompaction(name, driver.modelNow().Vendor)
+	if err := driver.compaction.Supported(); err != nil {
+		return "", err
 	}
 	origin, err := messageOrigin(ctx, sessions, input.Get("origin"))
 	if err != nil {
 		return "", err
 	}
-	merged, accepted := driver.requestCompaction(input.Get("instruction"), origin)
-	if !accepted {
-		return "", queueFullCompaction(name)
+	merged, err := driver.compaction.Request(input.Get("instruction"), func() bool {
+		return driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventCompactNow}, origin: origin}) == nil
+	})
+	if err != nil {
+		return "", err
 	}
 	if merged {
 		return mergedCompactNotice(messages, lang, name, input.Get("instruction")), nil
@@ -330,11 +334,19 @@ func sizeSessionContext(ctx context.Context, store *state.State, sessions *sessi
 	if driver == nil {
 		return "", &NotFoundError{Kind: liveSessionKind, Name: name}
 	}
-	sizes, err := driver.sizeContext(ctx)
+	sizes, err := driver.bridge.Sizes(ctx)
 	if err != nil {
 		return "", err
 	}
 	return encodeContextSizes(sizes)
+}
+
+func encodeContextSizes(sizes []contracts.InjectedPart) (string, error) {
+	raw, err := json.Marshal(sizes)
+	if err != nil {
+		return "", err
+	}
+	return string(raw), nil
 }
 
 func mergedCompactNotice(messages *clitext.Messages, lang i18n.Language, name, instruction string) string {

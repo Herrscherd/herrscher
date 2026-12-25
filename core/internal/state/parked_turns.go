@@ -4,20 +4,12 @@ import (
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
-// ParkedTurn is a human turn refused by a budget cap, kept with what is needed to relaunch it as it arrived.
-type ParkedTurn struct {
-	ID            string          `json:"id"`
-	Event         contracts.Event `json:"event"`
-	OriginGateway string          `json:"originGateway"`
-	OriginID      string          `json:"originId"`
-	MessageID     string          `json:"messageId,omitempty"`
-	Refusal       PauseReason     `json:"refusal"`
-}
-
 // ParkedTurns returns the turns kept for name in arrival order.
-func (s *State) ParkedTurns(name string) []ParkedTurn {
+func (s *State) ParkedTurns(name string) []parkedturns.Turn {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	idx, ok := s.sessionIndexLocked(name)
@@ -28,11 +20,11 @@ func (s *State) ParkedTurns(name string) []ParkedTurn {
 }
 
 // HasParkedRefusal reports whether any kept turn was refused for reason.
-func (s *State) HasParkedRefusal(reason PauseReason) bool {
+func (s *State) HasParkedRefusal(reason pause.Reason) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
-		if slices.ContainsFunc(s.Sessions[idx].ParkedTurns, func(turn ParkedTurn) bool { return turn.Refusal == reason }) {
+		if slices.ContainsFunc(s.Sessions[idx].ParkedTurns, func(turn parkedturns.Turn) bool { return turn.Refusal == reason }) {
 			return true
 		}
 	}
@@ -40,7 +32,7 @@ func (s *State) HasParkedRefusal(reason PauseReason) bool {
 }
 
 // AddParkedTurn keeps turn at the end of name's list and reports whether it is kept. A turn already kept under the same ID only has its refusal updated, and a new one is refused once the list holds limit turns.
-func (s *State) AddParkedTurn(name string, turn ParkedTurn, limit int) (bool, error) {
+func (s *State) AddParkedTurn(name string, turn parkedturns.Turn, limit int) (bool, error) {
 	kept := false
 	err := s.commit(func() (func(), bool) {
 		idx, ok := s.sessionIndexLocked(name)
@@ -119,7 +111,7 @@ func (s *State) EditParkedTurn(name, parkID string, event contracts.Event) (bool
 	return edited, nil
 }
 
-func (s *State) restoreParkedTurns(name string, previous []ParkedTurn) func() {
+func (s *State) restoreParkedTurns(name string, previous []parkedturns.Turn) func() {
 	return func() {
 		if idx, ok := s.sessionIndexLocked(name); ok {
 			s.Sessions[idx].ParkedTurns = previous
@@ -127,6 +119,6 @@ func (s *State) restoreParkedTurns(name string, previous []ParkedTurn) func() {
 	}
 }
 
-func sameParkedTurn(id string) func(ParkedTurn) bool {
-	return func(turn ParkedTurn) bool { return turn.ID == id }
+func sameParkedTurn(id string) func(parkedturns.Turn) bool {
+	return func(turn parkedturns.Turn) bool { return turn.ID == id }
 }

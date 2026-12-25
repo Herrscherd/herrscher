@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 type levelRecordingGateway struct {
@@ -40,7 +41,7 @@ func levelEventTypes(events []contracts.Event) []string {
 func TestAgreementsLevelReceivesOnlyEndOfTurnReplies(t *testing.T) {
 	var quiet, loud []contracts.Event
 	d := newSessionDriver(clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud)}, nil, nil, io.Discard)
-	d.levels = map[string]string{"chat": followAgreement}
+	holdChatToAgreements(d)
 
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventThinking, Text: "hmm"})
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "par"})
@@ -57,9 +58,9 @@ func TestAgreementsLevelReceivesOnlyEndOfTurnReplies(t *testing.T) {
 func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 	var quiet, loud []contracts.Event
 	d := newSessionDriver(clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud)}, nil, nil, io.Discard)
-	d.levels = map[string]string{"chat": followAgreement}
+	holdChatToAgreements(d)
 
-	d.askApproval(context.Background(), "ap-level", approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, time.Now().Add(time.Minute))
+	d.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "ap-level", Request: approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, Deadline: time.Now().Add(time.Minute)})
 
 	if !slices.Contains(levelEventTypes(quiet), eventwire.EventApproval) {
 		t.Fatalf("agreements gateway received %v, want the approval announced to it", levelEventTypes(quiet))
@@ -72,7 +73,7 @@ func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 func TestAgreementsLevelHoldsPartialReplies(t *testing.T) {
 	var quiet []contracts.Event
 	d := newSessionDriver(clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet)}, nil, nil, io.Discard)
-	d.levels = map[string]string{"chat": followAgreement}
+	holdChatToAgreements(d)
 
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "half"})
 

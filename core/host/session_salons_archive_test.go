@@ -11,6 +11,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -37,7 +38,7 @@ func TestUnfollowArchivesTheOpenedSalonOfTheGateway(t *testing.T) {
 
 func TestUnfollowKeepsAnAdoptedSalon(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
-	if _, err := st.AdoptSessionGateway("alpha", followProbeKind, followLevelAll, "ADOPTED"); err != nil {
+	if _, err := st.AdoptSessionGateway("alpha", followProbeKind, audience.LevelAll, "ADOPTED"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := sessionLeafFor("unfollow", sessionUnfollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil)); err != nil {
@@ -80,7 +81,7 @@ func TestASalonIsArchivedOnceTheSessionNoLongerWritesToIt(t *testing.T) {
 			driver := table.lookup("alpha")
 			var releasedAtArchive []bool
 			salonsOf(t, table).beforeDiscard = func() {
-				releasedAtArchive = append(releasedAtArchive, driver.releasedKind(followProbeKind))
+				releasedAtArchive = append(releasedAtArchive, driver.audience.Released(followProbeKind))
 			}
 			leaf, input := follow, followArgs(map[string]string{paramGateway: followTargetKind, paramFollowMode: followTransfer})
 			if verb == "unfollow" {

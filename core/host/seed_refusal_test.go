@@ -7,16 +7,17 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 )
 
 func refusingDriver(t *testing.T, tap *socketTap) *sessionDriver {
 	t.Helper()
-	driver := &sessionDriver{name: "alpha", incarnation: "inc-1", queue: newInputQueue(1), enqueueTimeout: time.Millisecond}
+	driver := delivering(&sessionDriver{audience: followedBy(), name: "alpha", incarnation: "inc-1", parked: parkedturns.New("alpha", nil), queue: testQueue(1), enqueueTimeout: time.Millisecond})
 	if tap != nil {
 		driver.emitTap = tap.record
 	}
-	driver.activeTurnID = "turn-of-active"
-	driver.pickTurnID = "turn-of-pick"
+	driver.mark.Pick("turn-of-pick")
+	driver.mark.Open("turn-of-active")
 	mustPush(t, driver.queue, inputFrame("occupant"))
 	return driver
 }

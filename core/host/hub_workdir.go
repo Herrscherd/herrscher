@@ -5,6 +5,7 @@ import (
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -17,14 +18,14 @@ func (h *hub) admitWorkdir(sess state.Session) error {
 		h.holdWorkdirGone(sess.Name)
 		return h.localized(fmt.Errorf("%s: %w (%s)", sess.Name, errSessionWorkdirGone, dir))
 	}
-	if sess.PausedReason == state.PausedWorkdirGone {
-		return h.st.LiftPausedReason(sess.Name, state.PausedWorkdirGone)
+	if sess.PausedReason == pause.WorkdirGone {
+		return h.st.LiftPausedReason(sess.Name, pause.WorkdirGone)
 	}
 	return nil
 }
 
 func (h *hub) holdWorkdirGone(name string) {
-	if err := h.st.HoldPausedReason(name, state.PausedWorkdirGone); err != nil {
+	if err := h.st.HoldPausedReason(name, pause.WorkdirGone); err != nil {
 		slog.Warn("pause of a session whose folder is gone was not saved", "session", name, "err", err)
 	}
 }

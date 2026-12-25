@@ -46,12 +46,12 @@ func reminderRig(t *testing.T, remind time.Duration, window approval.QuietHours)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvals := testApprovals(t, servedTo(sessions), remindedAfter(remind))
 	sessions.store = store
-	sessions.quiet = quietGateOf(store, quietNoon, runAfter)
 	gateway := newNoticeGateway()
 	driver := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go driver.deliverNotices(ctx)
+	driver.deliverThrough(quietGateOf(store, quietNoon, runAfter))
+	driver.delivery.Start(ctx)
 	sessions.register("s1", driver)
 	return approvals, gateway
 }

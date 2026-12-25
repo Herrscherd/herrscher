@@ -2,106 +2,41 @@ package host
 
 import (
 	"context"
-	"time"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalprompt"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
-func (d *sessionDriver) remember(req approval.Request) {
-	d.grantMu.Lock()
-	defer d.grantMu.Unlock()
-	if d.grants == nil {
-		d.grants = make(map[approval.Request]bool)
-	}
-	d.grants[req] = true
-}
-
-func (d *sessionDriver) remembered(req approval.Request) bool {
-	d.grantMu.Lock()
-	defer d.grantMu.Unlock()
-	return d.grants[req]
-}
-
-func (d *sessionDriver) verdict(req approval.Request) (approval.Risk, bool) {
-	d.grantMu.Lock()
-	defer d.grantMu.Unlock()
-	risk, ok := d.verdicts[req]
-	return risk, ok
-}
-
-func (d *sessionDriver) setVerdict(req approval.Request, risk approval.Risk) {
-	d.grantMu.Lock()
-	defer d.grantMu.Unlock()
-	if d.verdicts == nil {
-		d.verdicts = make(map[approval.Request]approval.Risk)
-	}
-	d.verdicts[req] = risk
-}
-
-func (d *sessionDriver) askApproval(ctx context.Context, approvalID string, req approval.Request, deadline time.Time) {
-	asked := approvalview.Asked{ID: approvalID, Request: req, Deadline: deadline}
-	if risk, rated := d.verdict(req); rated {
-		asked.Risk = &risk
-	}
-	choices := approvalview.Choices(approvalID, req)
-	prompt := d.hostText(clitext.ApprovalPrompt, clitext.Params{clitext.ParamRequest: approvalview.Describe(req)})
-	hint := d.hostText(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + approvalID, "Help": "approve allow --help"})
-	d.publishApproval(asked.StreamEvents())
-	announcements := asked.AnswererEvents()
-	d.eachGatewayFor(deliveryAgreement, func(_ int, gateway contracts.GatewaySet) {
-		d.announceApproval(ctx, gateway, announcements, prompt, hint, choices)
+func (d *sessionDriver) prompter() *approvalprompt.Prompter {
+	return approvalprompt.New(approvalprompt.Needs{
+		Session: d.name,
+		Rooms:   d.answeringRooms,
+		Publish: func(event contracts.Event) {
+			if d.emitTap != nil {
+				d.emitTap(event)
+			}
+		},
+		Text: d.hostText,
 	})
 }
 
-func (d *sessionDriver) announceApproval(ctx context.Context, gateway contracts.GatewaySet, announcements []contracts.Event, prompt, hint string, opts []contracts.Choice) {
-	channel := d.renderChannel(gateway)
-	if gateway.Gateway != nil {
-		conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}
-		for idx := range announcements {
-			emitApprovalEvent(gateway.Gateway, conv, announcements[idx])
+func (d *sessionDriver) answeringRooms() []approvalprompt.Room {
+	following := d.audience.Rooms(audience.Agreement)
+	rooms := make([]approvalprompt.Room, 0, len(following))
+	for _, room := range following {
+		answering := approvalprompt.Room{Conversation: d.audience.Conversation(room), Gateway: room.Gateway}
+		if menus, routes := room.Reader.(contracts.MenuRouter); routes {
+			answering.Menus = menus
 		}
+		rooms = append(rooms, answering)
 	}
-	if mr, ok := gateway.Reader.(contracts.MenuRouter); ok && channel != "" {
-		if _, err := mr.RouteMenu(ctx, channel, "", prompt, d.name, opts); err == nil {
-			return
-		}
-	}
-	if gateway.Gateway == nil {
-		return
-	}
-	conv := contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: channel}
-	obs.LogCleanup(contracts.Degrade(gateway.Gateway).Menu(ctx, conv, "", prompt+hint, opts))
-}
-
-func (d *sessionDriver) publishApproval(events []contracts.Event) {
-	if d.emitTap == nil {
-		return
-	}
-	for idx := range events {
-		d.emitTap(events[idx])
-	}
-}
-
-func emitApprovalEvent(gateway contracts.Gateway, conv contracts.Conversation, event contracts.Event) {
-	switch sink := gateway.(type) {
-	case contracts.RoutedEventSink:
-		sink.EmitTo(conv, event)
-	case contracts.EventSink:
-		sink.Emit(event)
-	}
+	return rooms
 }
 
 func (d *sessionDriver) remindApproval(ctx context.Context, approvalID string) {
 	notice := contracts.Notice{Code: contracts.CodeApprovalReminder, Args: []contracts.Arg{contracts.Text(clitext.ParamName, d.name), contracts.Text("Approval", approvalID)}}
-	d.eachGatewayFor(deliveryAgreement, func(index int, gateway contracts.GatewaySet) {
-		if gateway.Gateway != nil {
-			d.enqueueNotice(ctx, index, gateway, notice, true)
-		}
-	})
+	d.delivery.TellAgreement(ctx, notice)
 }

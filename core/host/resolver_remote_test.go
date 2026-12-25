@@ -43,7 +43,8 @@ func TestResolverRemoteMemoryDials(t *testing.T) {
 	t.Cleanup(nc.Close)
 	key := testAnnounceKey(t)
 	ann := transport.Announcement{
-		Manifest:   contracts.Manifest{Kind: "sqlite", Category: contracts.CategoryMemory},
+		Kind:       "sqlite",
+		Category:   contracts.CategoryMemory,
 		GrpcAddr:   lis.Addr().String(),
 		InstanceID: "memory-0",
 	}
@@ -111,7 +112,8 @@ func TestResolverRemoteOrchestratorDials(t *testing.T) {
 	t.Cleanup(nc.Close)
 	key := testAnnounceKey(t)
 	ann := transport.Announcement{
-		Manifest:   contracts.Manifest{Kind: "basic", Category: contracts.CategoryOrchestrator},
+		Kind:       "basic",
+		Category:   contracts.CategoryOrchestrator,
 		GrpcAddr:   lis.Addr().String(),
 		InstanceID: "orchestrator-0",
 	}
@@ -183,7 +185,8 @@ func TestResolverRemoteBackendStreamsTurn(t *testing.T) {
 	t.Cleanup(nc.Close)
 	key := testAnnounceKey(t)
 	ann := transport.Announcement{
-		Manifest:   contracts.Manifest{Kind: "banyan", Category: contracts.CategoryBackend},
+		Kind:       "banyan",
+		Category:   contracts.CategoryBackend,
 		GrpcAddr:   lis.Addr().String(),
 		InstanceID: "backend-0",
 	}

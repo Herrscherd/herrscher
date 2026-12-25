@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
+	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -114,7 +115,7 @@ func (r gatewayNotices) Notify(ctx context.Context, session string, home state.H
 }
 
 func (r gatewayNotices) deliver(ctx context.Context, sink contracts.NoticeSink, conv contracts.Conversation, lang i18n.Language, notice contracts.Notice) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), noticeTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), delivery.NoticeWait)
 	defer cancel()
 	if _, err := sink.Notify(ctx, conv, lang, notice); err != nil && !errors.Is(err, contracts.ErrNoticeFallbackPosted) {
 		slog.Warn("account notice not rendered by the gateway", "code", notice.Code, "err", err)

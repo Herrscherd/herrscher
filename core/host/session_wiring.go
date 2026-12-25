@@ -1,6 +1,10 @@
 package host
 
-import "context"
+import (
+	"context"
+
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
+)
 
 func (t *sessionTable) attachTelemetry(driver *sessionDriver) {
 	if t == nil {
@@ -9,18 +13,17 @@ func (t *sessionTable) attachTelemetry(driver *sessionDriver) {
 	driver.telemetry = t.telemetry
 }
 
-func (t *sessionTable) attachCompaction(driver *sessionDriver, name string) {
-	if t == nil {
-		return
-	}
-	driver.compaction = t.compaction
-	driver.percentOf = func() int { return t.percentOfSession(name) }
-}
-
 func (d *sessionDriver) awaitTurnRelease(ctx context.Context) {
 	select {
 	case d.turn <- struct{}{}:
 		<-d.turn
 	case <-ctx.Done():
 	}
+}
+
+func (d *sessionDriver) modelNow() modelcatalog.Terms {
+	if d.terms == nil {
+		return modelcatalog.Terms{}
+	}
+	return d.terms()
 }

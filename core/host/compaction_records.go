@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 )
 
 const compactionProbeRange = usage.Range7d
@@ -38,44 +39,10 @@ func compactionOf(run usage.LastCompaction) health.Compaction {
 	if run.Note == "" {
 		return entry
 	}
-	key, ok := compactNoteKey(run.Note)
+	key, ok := compaction.NoteKey(run.Note)
 	if !ok {
 		key = clitext.HealthNoteUnknown
 	}
 	entry.Key = key
 	return entry
-}
-
-func compactNoteKey(class string) (clitext.Key, bool) {
-	switch class {
-	case "compaction.bridge_gone":
-		return clitext.HostFaultBridgeGone, true
-	case "compaction.no_compactor_factory":
-		return clitext.HealthNoteNoFactory, true
-	case "compaction.nil_compactor":
-		return clitext.HealthNoteNilCompactor, true
-	case "compaction.no_compactor_plugin":
-		return clitext.HostFaultNoCompactorPlugin, true
-	case "compaction.no_history_port":
-		return clitext.HealthNoteNoHistory, true
-	case "compaction.history_timeout":
-		return clitext.HostFaultHistoryTimeout, true
-	case "compaction.compaction_timeout":
-		return clitext.HostFaultCompactionTimeout, true
-	case "compaction.turn_queue_full":
-		return clitext.HealthNoteCompactFull, true
-	case "compaction.turn_queue_full_after_send":
-		return clitext.HealthNoteCompactSent, true
-	case "compaction.demux_stopped":
-		return clitext.HostFaultDemuxStopped, true
-	case "compaction.history_too_large":
-		return clitext.HealthNoteHistoryBig, true
-	case "compaction.too_many_edits":
-		return clitext.HostFaultTooManyEdits, true
-	case unknownFailureNote:
-		return clitext.HealthNoteUnknown, true
-	case fellBackNote:
-		return clitext.HealthNoteFellBack, true
-	}
-	return "", false
 }

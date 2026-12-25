@@ -49,7 +49,7 @@ func TestTurnSaidOutsideTheBoundChannelsIsNotPostedThere(t *testing.T) {
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
 		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		d.channel = "chan-1"
+		shareChannel(d, "chan-1")
 		tapped, stop := tapping(d)
 		defer stop()
 
@@ -125,7 +125,7 @@ func TestSessionSendCarriesTheOriginItWasTypedIn(t *testing.T) {
 	if _, err := reg.Dispatch(WithLocalOperator(ctx), []string{"session", "send", "--name", "s1", "--text", "reprends ici", "--origin", "terminal"}); err != nil {
 		t.Fatalf("session send: %v", err)
 	}
-	if q, ok := d.queue.take(); ok {
+	if q, ok := d.queue.Take(); ok {
 		if q.origin.Gateway != "terminal" {
 			t.Fatalf("queued origin = %+v, want the terminal it was typed in", q.origin)
 		}
@@ -136,7 +136,7 @@ func TestSessionSendCarriesTheOriginItWasTypedIn(t *testing.T) {
 	if _, err := reg.Dispatch(ctx, []string{"session", "send", "--name", "s1", "--text", "vas-y"}); err != nil {
 		t.Fatalf("session send: %v", err)
 	}
-	if q, ok := d.queue.take(); ok {
+	if q, ok := d.queue.Take(); ok {
 		if q.origin.Gateway != "" {
 			t.Fatalf("queued origin = %+v, want none claimed", q.origin)
 		}

@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -72,7 +73,7 @@ func TestStampTurnWithoutReaderLeavesTheRowAlone(t *testing.T) {
 
 func TestSetBudgetAsksForTheParkedTurnResume(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.Sessions = []state.Session{{Name: "game", CostCap: 5, PausedReason: state.PausedCost}}
+	st.Sessions = []state.Session{{Name: "game", CostCap: 5, PausedReason: pause.Cost}}
 	turns := &fakeTurns{}
 	h.SetTurnReader(turns)
 	if _, err := h.sessionSetBudgetRun(context.Background(), args("name", "game", "cost-cap", "20")); err != nil {
@@ -85,7 +86,7 @@ func TestSetBudgetAsksForTheParkedTurnResume(t *testing.T) {
 
 func TestSetBudgetAsksForTheParkedTurnResumeOnTokenCap(t *testing.T) {
 	h, _, _, _, _, st := newTestHandler(t, "category")
-	st.Sessions = []state.Session{{Name: "game", TokenCap: 1000, PausedReason: state.PausedTokens}}
+	st.Sessions = []state.Session{{Name: "game", TokenCap: 1000, PausedReason: pause.Tokens}}
 	turns := &fakeTurns{}
 	h.SetTurnReader(turns)
 	if _, err := h.sessionSetBudgetRun(context.Background(), args("name", "game", "token-cap", "5000")); err != nil {

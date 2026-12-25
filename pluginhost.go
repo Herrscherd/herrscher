@@ -120,7 +120,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, args []strin
 	lang := clitext.ClientLanguage()
 	translator := messages.For(lang)
 	flags := flag.NewFlagSet("plugin-host", flag.ContinueOnError)
-	category := flags.String("category", "", translator.Text(clitext.PluginHostFlagCategory, clitext.Params{clitext.ParamChoices: clitext.Choices{string(contracts.CategoryMemory), string(contracts.CategoryOrchestrator)}}))
+	category := flags.String("category", "", translator.Text(clitext.PluginHostFlagCategory, clitext.Params{clitext.ParamChoices: clitext.Choices{string(contracts.CategoryMemory), string(contracts.CategoryOrchestrator), string(contracts.CategoryBackend)}}))
 	natsURL := flags.String("nats", "", translator.Text(clitext.PluginHostFlagNATS, nil))
 	instanceID := flags.String("instance", "", translator.Text(clitext.PluginHostFlagInstance, nil))
 	if err := translator.Err(); err != nil {
@@ -174,7 +174,7 @@ func runPluginHost(ctx context.Context, messages *clitext.Messages, args []strin
 		return err
 	}
 	defer conn.Close()
-	ann := transport.Announcement{Manifest: hosted.manifest, GrpcAddr: lis.Addr().String(), InstanceID: *instanceID}
+	ann := transport.Announcement{Kind: hosted.manifest.Kind, Category: hosted.manifest.Category, GrpcAddr: lis.Addr().String(), InstanceID: *instanceID}
 
 	go announceEvery(ctx, conn, ann, announceKey)
 	go func() { <-ctx.Done(); server.GracefulStop() }()

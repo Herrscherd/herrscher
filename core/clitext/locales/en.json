@@ -3902,6 +3902,16 @@
     "other": "the daemon is stopping and announces nothing more"
   },
   {
+    "id": "cli.host.fault.plugin_announce_unusable",
+    "description": "Host command error shown to the operator (plugin announce unusable)",
+    "other": "announcement lacks an instance id, a category or a host:port address"
+  },
+  {
+    "id": "cli.host.fault.plugin_addr_refused",
+    "description": "Host command error shown to the operator (plugin addr refused)",
+    "other": "announced address refused: without mTLS only loopback is dialed"
+  },
+  {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Host command error shown to the operator (risk unreadable)",
     "other": "the model did not answer with {{.Choices}}"

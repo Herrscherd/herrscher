@@ -17,7 +17,7 @@ func TestSocketRefusesASessionAskingForAnotherSession(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	menus := &menuRecorder{menus: make(chan []contracts.Choice, 4)}
-	sock := startApprovalSocket(ctx, t, newApprovalRegistry(t, menus))
+	sock := startApprovalSocket(t, newApprovalRegistry(t, menus))
 	ownToken := os.Getenv(control.ApprovalKeyVar)
 	argv := []string{"approve", "ask", "--session", "other", "--tool", "Bash", "--subject", "git push"}
 	_, err := daemonlink.Dispatch(authz.WithCallerToken(ctx, ownToken), isolatedRuntimeDir(t), sock, argv)

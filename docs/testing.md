@@ -9,12 +9,10 @@ directory nor a resolver, so code outside the package cannot build one.
 file of the module with `go/parser`, hidden directories included (only `.git` and
 `node_modules` are skipped), and fails when:
 
-- a file other than `main.go`, `core/host/runtime_dir.go` and the unix socket wrappers names `ProductionRuntime`;
+- a file other than `main.go` and `core/host/runtime_dir.go` names `ProductionRuntime`;
 - a file other than `core/host/runtime_dir.go` and the runtimedir package names `Production`;
-- a test names `CommandSocketPath` or `EventsSocketPath`, except the one read-only contract test;
-- a production file names `CommandSocketPath` or `EventsSocketPath`, except `main.go` and the two wrapper files;
 - a file that imports runtimedir names `Roots`, `ProductionRoots`, `Resolve` or `DirOf`, even through a dot import;
-- a production file other than `core/host/runtime_dir.go` and the runtimedir package itself refers to `runtimedir.At` or `host.RuntimeAt`, called or not, under whatever local name the file imports them (an alias or a dot import included, the import path decides), or refers to a bare `RuntimeAt` in `core/host` or in a file that dot-imports `core/host`. Production code builds no layout from an arbitrary path: only tests, that one file and the runtimedir package may. The production layout comes from `ProductionRuntime`, which only `main.go` and the socket wrappers call.
+- a production file other than `core/host/runtime_dir.go` and the runtimedir package itself refers to `runtimedir.At` or `host.RuntimeAt`, called or not, under whatever local name the file imports them (an alias or a dot import included, the import path decides), or refers to a bare `RuntimeAt` in `core/host` or in a file that dot-imports `core/host`. Production code builds no layout from an arbitrary path: only tests, that one file and the runtimedir package may. The production layout comes from `ProductionRuntime`, which only `main.go` calls.
 
 What it cannot detect: it matches identifiers by name in the syntax tree, so it does not
 see a socket path built from a string, a call made through reflection, code outside this

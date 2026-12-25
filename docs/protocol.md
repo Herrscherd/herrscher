@@ -13,7 +13,7 @@ Each daemon instance has an operator command socket and an events socket in its 
 - `herrscher-command-<instance>.sock`, the operator command socket;
 - `herrscher-events-<instance>.sock`, the events socket.
 
-Each session also has its own command socket, `herrscher-command-<instance>-s-<session>.sock`, which the daemon opens with the session's hub (`core/host/cmdsocket_unix.go`). It takes the same `CommandRequest` lines and answers with the same `CommandResponse` lines as the operator socket.
+Each session also has its own command socket, `herrscher-command-<instance>-s-<session>.sock`, which the daemon opens with the session's hub (`core/internal/daemonsocket`). It takes the same `CommandRequest` lines and answers with the same `CommandResponse` lines as the operator socket.
 
 When the full path would be longer than a unix socket allows, the name is replaced by `hs-<key>.sock`, where `<key>` is a short digest of the name the socket would have had, so the same instance always maps to the same path. The Go client builds these names with `runtimedir.Name`, and any other client must apply the same rule.
 

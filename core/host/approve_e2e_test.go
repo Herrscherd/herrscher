@@ -30,7 +30,7 @@ func TestHookThroughTheCommandSocket(t *testing.T) {
 	defer cancel()
 	menus := &menuRecorder{menus: make(chan []contracts.Choice, 4)}
 	reg := newApprovalRegistry(t, menus)
-	sock := startApprovalSocket(ctx, t, reg)
+	sock := startApprovalSocket(t, reg)
 
 	t.Setenv(SessionVar, "s1")
 	in := strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"git push origin master"}}`)
@@ -88,7 +88,7 @@ func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 	return reg
 }
 
-func startApprovalSocket(ctx context.Context, t *testing.T, reg *cli.Registry) string {
+func startApprovalSocket(t *testing.T, reg *cli.Registry) string {
 	t.Helper()
 	sock := testSocketPath(t, "cmd.sock")
 	daemontest.Serve(t, isolatedRuntimeDir(t), sock, textDispatch(reg))

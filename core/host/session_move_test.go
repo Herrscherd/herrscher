@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -114,7 +115,7 @@ type moveFixture struct {
 	seeded  []string
 }
 
-func newMoveFixture(t *testing.T, sess state.Session, hosts ...state.Host) *moveFixture {
+func newMoveFixture(t *testing.T, sess state.Session, hosts ...fleet.Host) *moveFixture {
 	t.Helper()
 	st := state.NewState(t.TempDir() + "/s.json")
 	for i := range hosts {
@@ -214,7 +215,7 @@ func TestMoveRefusesTheHostTheSessionAlreadyRunsOn(t *testing.T) {
 
 func TestMoveToThisMachineFromThisMachineIsTheSameHost(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox())
-	if _, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", state.LocalHost)); !errors.Is(err, errMoveSameHost) {
+	if _, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", fleet.Local)); !errors.Is(err, errMoveSameHost) {
 		t.Fatalf("err = %v, want errMoveSameHost", err)
 	}
 }
@@ -240,9 +241,9 @@ func TestMoveRefusesDuringATurnAndReservesNothing(t *testing.T) {
 
 func TestMoveRefusesAFullDestination(t *testing.T) {
 	f := newMoveFixture(t, banyanOnBox(), provisioned("spare"))
-	f.deps.reserve = func(context.Context, string) (*state.HostSlot, error) { return nil, errHostFull }
-	if _, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", "spare")); !errors.Is(err, errHostFull) {
-		t.Fatalf("err = %v, want errHostFull", err)
+	f.deps.reserve = func(context.Context, string) (*state.HostSlot, error) { return nil, fleet.ErrFull }
+	if _, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", "spare")); !errors.Is(err, fleet.ErrFull) {
+		t.Fatalf("err = %v, want fleet.ErrFull", err)
 	}
 	if sess, _ := f.st.FindSession("alpha"); sess.Host != "" {
 		t.Fatalf("a refused move changed the host to %q", sess.Host)
@@ -415,7 +416,7 @@ func TestMoveBackToThisMachineByItsLocalName(t *testing.T) {
 		}
 		return moveTarget{origin: &fakeOrigin{log: f.log}, destination: f.target, worktree: "/wt/origin"}, nil
 	}
-	if _, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", state.LocalHost)); err != nil {
+	if _, err := f.deps.run(WithLocalOperator(t.Context()), moveInput("alpha", fleet.Local)); err != nil {
 		t.Fatalf("move back: %v", err)
 	}
 	back, _ := f.st.FindSession("alpha")

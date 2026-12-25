@@ -21,13 +21,6 @@ type stateFault struct {
 
 func stateFaults() []stateFault {
 	return []stateFault{
-		{state.ErrUnknownFullPolicy, clitext.HostFaultWhenFullInvalid},
-		{state.ErrUnknownHost, clitext.HostFaultUnknownHost},
-		{state.ErrHostReplaced, clitext.HostFaultHostReplaced},
-		{state.ErrHostExists, clitext.HostFaultHostExists},
-		{state.ErrHostFull, clitext.HostFaultHostFull},
-		{state.ErrPriceAmount, clitext.HostFaultPriceAmount},
-		{state.ErrPriceCurrency, clitext.HostFaultPriceCurrency},
 		{connection.ErrUnknown, clitext.StateFaultConnectionUnknown},
 		{connection.ErrInUse, clitext.StateFaultConnectionInUse},
 		{connection.ErrExists, clitext.StateFaultConnectionExists},

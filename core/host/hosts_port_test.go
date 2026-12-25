@@ -3,18 +3,18 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 const testPinnedKey = "SHA256:0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
 
-func pinnedForTest(h state.Host) state.Host {
+func pinnedForTest(h fleet.Host) fleet.Host {
 	if h.HostKey == "" {
 		h.HostKey = testPinnedKey
 	}
@@ -24,29 +24,29 @@ func pinnedForTest(h state.Host) state.Host {
 	return h
 }
 
-func placerWith(t *testing.T, h state.Host, sourceVersion string) hostPlacer {
+func placerWith(t *testing.T, h fleet.Host, sourceVersion string) hostPlacer {
 	t.Helper()
 	return placerWithLayout(t, pinnedForTest(h), sourceVersion, testRuntime(t))
 }
 
-func placerWithLayout(t *testing.T, h state.Host, sourceVersion string, layout RuntimeLayout) hostPlacer {
+func placerWithLayout(t *testing.T, h fleet.Host, sourceVersion string, layout RuntimeLayout) hostPlacer {
 	t.Helper()
 	st := state.NewState(t.TempDir() + "/s.json")
 	if err := st.AddHost(h); err != nil {
 		t.Fatal(err)
 	}
-	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return sourceVersion }, agent.Workspaces{})
+	p := newHostPlacer(clitext.NewMessages(), testLanguage(), st, testHostDialer(layout), "inst", nil, func() string { return sourceVersion }, agent.Workspaces{})
 	p.binaryVerifier = acceptBinary
 	return p
 }
 
-func productionPlacerWithLayout(t *testing.T, h state.Host, layout RuntimeLayout) hostPlacer {
+func productionPlacerWithLayout(t *testing.T, h fleet.Host, layout RuntimeLayout) hostPlacer {
 	t.Helper()
 	st := state.NewState(t.TempDir() + "/s.json")
 	if err := st.AddHost(h); err != nil {
 		t.Fatal(err)
 	}
-	return newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return "" }, agent.Workspaces{})
+	return newHostPlacer(clitext.NewMessages(), testLanguage(), st, testHostDialer(layout), "inst", nil, func() string { return "" }, agent.Workspaces{})
 }
 
 func acceptBinary(context.Context, runner.SSH, string, string) error {
@@ -54,7 +54,7 @@ func acceptBinary(context.Context, runner.SSH, string, string) error {
 }
 
 func TestPlacerLocalNeedsNoRecord(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "")
+	p := placerWith(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "")
 	ws, err := p.Workspace("")
 	if err != nil {
 		t.Fatal(err)
@@ -65,7 +65,7 @@ func TestPlacerLocalNeedsNoRecord(t *testing.T) {
 }
 
 func TestPlacerRefusesAnUnprovisionedHost(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}, "")
+	p := placerWith(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}, "")
 	_, err := p.Workspace("build1")
 	var notProvisioned *hostNotProvisionedError
 	if !errors.As(err, &notProvisioned) || notProvisioned.Name != "build1" {
@@ -74,7 +74,7 @@ func TestPlacerRefusesAnUnprovisionedHost(t *testing.T) {
 }
 
 func TestPlacerRefusesAVersionDrift(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", Version: "abc1234"}, "def5678")
+	p := placerWith(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", Version: "abc1234"}, "def5678")
 	_, err := p.Ready(t.Context(), "build1")
 	var drift *hostVersionMismatchError
 	if !errors.As(err, &drift) {
@@ -92,7 +92,7 @@ func TestPlacerRefusesAVersionDrift(t *testing.T) {
 }
 
 func TestPlacerReadyRefusesAnUnprovisionedHost(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}, "")
+	p := placerWith(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work"}, "")
 	var notProvisioned *hostNotProvisionedError
 	if _, err := p.Ready(t.Context(), "build1"); !errors.As(err, &notProvisioned) {
 		t.Fatalf("a host with no binary must be refused as not provisioned, got %v", err)
@@ -103,7 +103,7 @@ func TestPlacerReadyRefusesAnUnprovisionedHost(t *testing.T) {
 }
 
 func TestPlacerAcceptsWhenTheSourceVersionIsUnknown(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", Version: "abc1234"}, "")
+	p := placerWith(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", Version: "abc1234"}, "")
 	if _, err := p.Ready(t.Context(), "build1"); err != nil {
 		t.Fatalf("nothing to compare against is not a drift, got %v", err)
 	}
@@ -117,9 +117,9 @@ func TestPlacerAcceptsWhenTheSourceVersionIsUnknown(t *testing.T) {
 }
 
 func TestPlacerRefusesAnUnknownHost(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "")
+	p := placerWith(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "")
 	_, err := p.Worktrees("nowhere")
-	var notFound *hostNotFoundError
+	var notFound *fleet.NotFoundError
 	if !errors.As(err, &notFound) {
 		t.Fatalf("an unknown host must be refused as not found, got %v", err)
 	}
@@ -132,7 +132,7 @@ func TestPlacerRefusesAnUnknownHost(t *testing.T) {
 }
 
 func TestPlacerEnsureProjectIgnoresLocal(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "")
+	p := placerWith(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher"}, "")
 	if err := p.EnsureProject(t.Context(), "", "app", "/w/app"); err != nil {
 		t.Fatalf("the daemon's own workspace needs no clone, got %v", err)
 	}

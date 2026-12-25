@@ -42,8 +42,8 @@ const whoamiSetCommand = `git config --global user.name "Your Name" && git confi
 
 func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.Identity) string {
 	if who.Empty() {
-		return textOrError(messages.Text(lang, clitext.WhoamiEmpty, nil)) + "\n" +
-			textOrError(messages.Text(lang, clitext.WhoamiSetHint, clitext.Params{clitext.ParamCommand: whoamiSetCommand}))
+		return messages.For(lang).Text(clitext.WhoamiEmpty, nil) + "\n" +
+			messages.For(lang).Text(clitext.WhoamiSetHint, clitext.Params{clitext.ParamCommand: whoamiSetCommand})
 	}
 	rows := []struct{ label, value, key string }{
 		{paramName, who.Name, "user.name"},
@@ -62,9 +62,9 @@ func whoamiReport(messages *clitext.Messages, lang i18n.Language, who identity.I
 	for _, row := range rows {
 		value, note := row.value, ""
 		if value == "" {
-			value, note = unset, textOrError(messages.Text(lang, clitext.WhoamiUnset, nil))
+			value, note = unset, messages.For(lang).Text(clitext.WhoamiUnset, nil)
 		}
-		detail := textOrError(messages.Text(lang, clitext.WhoamiRow, clitext.Params{clitext.ParamKey: row.key, clitext.ParamNote: note}))
+		detail := messages.For(lang).Text(clitext.WhoamiRow, clitext.Params{clitext.ParamKey: row.key, clitext.ParamNote: note})
 		fmt.Fprintf(&builder, "%-*s %-*s %s\n", labelWidth, row.label, width, value, detail)
 	}
 	return strings.TrimRight(builder.String(), "\n")
@@ -100,13 +100,13 @@ func whoamiDaemonText(messages *clitext.Messages, lang i18n.Language, who identi
 	var builder strings.Builder
 	builder.WriteString(whoamiReport(messages, lang, who))
 	if person != "" {
-		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiPerson, clitext.Params{clitext.ParamID: person, clitext.ParamName: name})))
+		builder.WriteString("\n" + messages.For(lang).Text(clitext.WhoamiPerson, clitext.Params{clitext.ParamID: person, clitext.ParamName: name}))
 	}
-	builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiRole, clitext.Params{clitext.ParamRole: role})))
+	builder.WriteString("\n" + messages.For(lang).Text(clitext.WhoamiRole, clitext.Params{clitext.ParamRole: role}))
 	if len(orgs) == 0 {
-		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiOrgs, nil)))
+		builder.WriteString("\n" + messages.For(lang).Text(clitext.WhoamiOrgs, nil))
 	} else {
-		builder.WriteString("\n" + textOrError(messages.Text(lang, clitext.WhoamiOrgList, clitext.Params{clitext.ParamNames: clitext.Enumeration(orgs)})))
+		builder.WriteString("\n" + messages.For(lang).Text(clitext.WhoamiOrgList, clitext.Params{clitext.ParamNames: clitext.Enumeration(orgs)}))
 	}
 	return builder.String()
 }

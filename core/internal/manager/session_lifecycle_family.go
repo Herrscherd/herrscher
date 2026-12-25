@@ -7,7 +7,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
@@ -20,7 +19,7 @@ func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 			Bound(HostRoomWait+CloneTimeout+supervisorGrace).
 			Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAsks).
 			Access(authz.SessionResource).SessionRefusal(clitext.HostFaultRefusalSessionCreate).
-			HumanDecides(func(args []string) bool { return approval.HasFlag(args, "--approvals") }).
+			HumanDecides(func(args []string) bool { return cli.HasFlag(args, "--approvals") }).
 			Param("name", clitext.CmdParamSessionCreateName, true).
 			Param("channel-id", clitext.CmdParamSessionCreateChannelID, false).
 			Param("under", clitext.CmdParamSessionCreateUnder, false).

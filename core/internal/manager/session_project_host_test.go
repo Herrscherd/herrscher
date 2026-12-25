@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -16,7 +17,7 @@ import (
 func declareProjectHost(t *testing.T, st *state.State) {
 	t.Helper()
 	const host = "build1"
-	if err := st.AddHost(state.Host{Name: host}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: host}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.AddProject(projects.Project{Name: "app", Repos: []string{"app"}}); err != nil {

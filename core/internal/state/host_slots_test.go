@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 )
 
 func TestConcurrentAdmissionsNeverExceedTheHostCap(t *testing.T) {
@@ -18,7 +20,7 @@ func TestConcurrentAdmissionsNeverExceedTheHostCap(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			if _, err := st.ReserveHostSlot("build1", limit); err != nil {
-				if !errors.Is(err, ErrHostFull) {
+				if !errors.Is(err, fleet.ErrFull) {
 					t.Error(err)
 				}
 				return
@@ -40,7 +42,7 @@ func TestAHeldSlotCountsUntilItIsConvertedOrReleased(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, again := st.ReserveHostSlot("build1", 1); !errors.Is(again, ErrHostFull) {
+	if _, again := st.ReserveHostSlot("build1", 1); !errors.Is(again, fleet.ErrFull) {
 		t.Fatalf("a held slot must count against the cap, got %v", err)
 	}
 	slot.Release()
@@ -55,7 +57,7 @@ func TestAHeldSlotCountsUntilItIsConvertedOrReleased(t *testing.T) {
 	if got := st.SessionsOn("build1"); got != 1 {
 		t.Fatalf("the converted slot must now be the session, counted once, got %d", got)
 	}
-	if _, err := st.ReserveHostSlot("build1", 1); !errors.Is(err, ErrHostFull) {
+	if _, err := st.ReserveHostSlot("build1", 1); !errors.Is(err, fleet.ErrFull) {
 		t.Fatalf("the recorded session must keep its place, got %v", err)
 	}
 	again.Release()
@@ -83,17 +85,17 @@ func TestAFailedRecordGivesTheSlotBack(t *testing.T) {
 
 func TestUpdateHostKeepsWritesMadeSinceTheRead(t *testing.T) {
 	st := NewState(t.TempDir() + "/state.json")
-	if err := st.AddHost(Host{Name: "build1", SSH: "me@build1", Workspace: "/srv"}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv"}); err != nil {
 		t.Fatal(err)
 	}
 	stale, _ := st.FindHost("build1")
-	if _, err := st.UpdateHost("build1", func(h *Host) error {
+	if _, err := st.UpdateHost("build1", func(h *fleet.Host) error {
 		h.Projects, h.AllProjects = []string{"api"}, false
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.UpdateHost("build1", func(h *Host) error {
+	if _, err := st.UpdateHost("build1", func(h *fleet.Host) error {
 		h.Bin, h.Version = "/home/me/.herrscher/bin/herrscher", "v1"
 		return nil
 	}); err != nil {
@@ -110,14 +112,14 @@ func TestUpdateHostKeepsWritesMadeSinceTheRead(t *testing.T) {
 
 func TestUpdateHostRefusesAnUnknownHostAndAFailedChange(t *testing.T) {
 	st := NewState(t.TempDir() + "/state.json")
-	if _, err := st.UpdateHost("ghost", func(*Host) error { return nil }); !errors.Is(err, ErrUnknownHost) {
+	if _, err := st.UpdateHost("ghost", func(*fleet.Host) error { return nil }); !errors.Is(err, fleet.ErrUnknown) {
 		t.Fatalf("an unknown host must be refused, got %v", err)
 	}
-	if err := st.AddHost(Host{Name: "build1"}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: "build1"}); err != nil {
 		t.Fatal(err)
 	}
 	failure := errors.New("refused by the change")
-	if _, err := st.UpdateHost("build1", func(h *Host) error {
+	if _, err := st.UpdateHost("build1", func(h *fleet.Host) error {
 		h.MaxSessions = 9
 		return failure
 	}); !errors.Is(err, failure) {
@@ -130,10 +132,10 @@ func TestUpdateHostRefusesAnUnknownHostAndAFailedChange(t *testing.T) {
 
 func TestAddHostRefusesAnExistingName(t *testing.T) {
 	st := NewState(t.TempDir() + "/state.json")
-	if err := st.AddHost(Host{Name: "build1", SSH: "me@one"}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: "build1", SSH: "me@one"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.AddHost(Host{Name: "build1", SSH: "me@two"}); !errors.Is(err, ErrHostExists) {
+	if err := st.AddHost(fleet.Host{Name: "build1", SSH: "me@two"}); !errors.Is(err, fleet.ErrExists) {
 		t.Fatalf("a second add of the same name must be refused, got %v", err)
 	}
 	if got, _ := st.FindHost("build1"); got.SSH != "me@one" {
@@ -156,7 +158,7 @@ func TestResumeSessionInSlotConvertsThePlaceIntoTheSession(t *testing.T) {
 	if got := st.SessionsOn("build1"); got != 1 {
 		t.Fatalf("the resumed session holds its place once, got %d", got)
 	}
-	if _, err := st.ReserveHostSlot("build1", 1); !errors.Is(err, ErrHostFull) {
+	if _, err := st.ReserveHostSlot("build1", 1); !errors.Is(err, fleet.ErrFull) {
 		t.Fatalf("the place must now count as the session's, not as free, got %v", err)
 	}
 }

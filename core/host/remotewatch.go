@@ -2,20 +2,20 @@ package host
 
 import (
 	"context"
-	"errors"
 	"net"
 	"sync"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
 )
 
 var (
-	errUnusableAnnouncement = errors.New("announcement lacks an instance id, a category or a host:port address")
-	errAddrRefused          = errors.New("announced address refused: without mTLS only loopback is dialed")
+	errUnusableAnnouncement = localized.NewSentinel(clitext.HostFaultPluginAnnounceUnusable, "announcement lacks an instance id, a category or a host:port address")
+	errAddrRefused          = localized.NewSentinel(clitext.HostFaultPluginAddrRefused, "announced address refused: without mTLS only loopback is dialed")
 )
 
 type remoteWatch struct {

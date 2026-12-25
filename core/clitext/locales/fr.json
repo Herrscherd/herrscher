@@ -3902,6 +3902,16 @@
     "other": "le daemon s'arrête et n'annonce plus rien"
   },
   {
+    "id": "cli.host.fault.plugin_announce_unusable",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (plugin announce unusable)",
+    "other": "l'annonce n'a pas d'identifiant d'instance, de catégorie ou d'adresse hôte:port"
+  },
+  {
+    "id": "cli.host.fault.plugin_addr_refused",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (plugin addr refused)",
+    "other": "adresse annoncée refusée : sans mTLS, seule l'adresse de bouclage est appelée"
+  },
+  {
     "id": "cli.host.fault.risk_unreadable",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (risk unreadable)",
     "other": "le modèle n'a pas répondu par {{.Choices}}"

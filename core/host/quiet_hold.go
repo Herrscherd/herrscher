@@ -78,7 +78,7 @@ func (d *sessionDriver) releaseDeadline() <-chan time.Time {
 }
 
 func (d *sessionDriver) heldRelay(ctx context.Context, relay relayedEvent) bool {
-	if !d.quiet.holdsEvent(relay.event) && (relay.notice == nil || !d.quiet.holds(*relay.notice, false)) {
+	if !d.quiet.HoldsEvent(relay.event) && (relay.notice == nil || !d.quiet.Holds(*relay.notice, false)) {
 		return false
 	}
 	d.holdAndEmitState(ctx, relay)
@@ -215,7 +215,7 @@ func (d *sessionDriver) armReleaseLocked() {
 		return
 	}
 	d.held.armed = true
-	d.quiet.arm(d.releaseHeld)
+	d.quiet.Arm(d.releaseHeld)
 }
 
 func (d *sessionDriver) stopHeld(ctx context.Context) {

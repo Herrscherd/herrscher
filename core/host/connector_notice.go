@@ -9,6 +9,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
+	"github.com/Herrscherd/herrscher/core/internal/quiet"
 )
 
 const noticeTextParam = "Text"
@@ -16,7 +18,7 @@ const noticeTextParam = "Text"
 type connectorNoticeBoard struct {
 	notices  *noticeSlot
 	sessions []string
-	ledger   *operatorPostLedger
+	ledger   *operatorpost.Ledger
 	text     func(lang i18n.Language) func(key string, params map[string]any) string
 	gateways func() []Deps
 }
@@ -27,11 +29,11 @@ func (m connectorNoticeBoard) Post(ctx context.Context, key connectors.ReminderK
 		return func(context.Context) bool { return true }, false, nil
 	}
 	text := m.text(m.notices.languageOf(session))(notice.Key, notice.Params)
-	return m.notices.postToOperator(ctx, session, contracts.Notice{Code: contracts.CodeConnectorNotice, Args: []contracts.Arg{contracts.Text(noticeTextParam, text)}}, m.ledger.visibleOnly(key))
+	return m.notices.postToOperator(ctx, session, contracts.Notice{Code: contracts.CodeConnectorNotice, Args: []contracts.Arg{contracts.Text(noticeTextParam, text)}}, m.ledger.VisibleOnly(operatorpost.Reminder(key)))
 }
 
 func (m connectorNoticeBoard) Withdrawal(key connectors.ReminderKey) connectors.Withdrawal {
-	return m.ledger.withdrawNoticeRecords(key, m.gateways)
+	return m.ledger.WithdrawReminder(operatorpost.Reminder(key), currentGateways(m.gateways))
 }
 
 func (f *connectorFamily) noticeBoard(notices *noticeSlot, sessions []string, gateways func() []Deps) connectorNoticeBoard {
@@ -56,7 +58,7 @@ func (c *connectorHost) runNotifies(ctx context.Context, log *slog.Logger, notic
 			family.service.RunNotifies(ctx,
 				func(instance string, notice contracts.OperatorNotice) bool {
 					delivered, err := family.reminders.Deliver(ctx, family.noticeBoard(notices, sessions(), gateways), instance, notice)
-					heldByWindow := errors.Is(err, errHeldByQuietWindow)
+					heldByWindow := errors.Is(err, quiet.ErrHeld)
 					if err != nil && !heldByWindow {
 						log.Warn("connector notice post reported an error", "family", family.name, "instance", instance, "key", notice.Key, "err", err)
 					}

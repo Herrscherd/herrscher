@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 )
 
 type withdrawingGateway struct {
@@ -30,14 +31,11 @@ func (g *withdrawingGateway) WithdrawForOperator(_ context.Context, _ contracts.
 	return g.err
 }
 
-func postedNoticeVerbs(t *testing.T, notice connectors.ReminderKey) (*connectorFamily, *operatorPostLedger) {
+func postedNoticeVerbs(t *testing.T, notice connectors.ReminderKey) (*connectorFamily, string) {
 	t.Helper()
-	ledger := newOperatorPostLedger(t.TempDir())
-	record := operatorPostRecord{Gateway: "chat", Conversation: "conv-1", Message: "message-1", Token: "token-1", Instance: notice.Instance, NoticeID: notice.NoticeID}
-	if err := ledger.change(func(records []operatorPostRecord) []operatorPostRecord { return append(records, record) }); err != nil {
-		t.Fatalf("change: %v", err)
-	}
-	return remindingFamily(ledger, nil), ledger
+	dir := t.TempDir()
+	notePosts(t, dir, operatorpost.Record{Gateway: "chat", Conversation: "conv-1", Message: "message-1", Token: "token-1", Instance: notice.Instance, NoticeID: notice.NoticeID})
+	return remindingFamily(operatorLedgerIn(dir), nil), dir
 }
 
 func deliverWithdrawal(t *testing.T, verbs *connectorFamily, gateway *withdrawingGateway, id string) bool {
@@ -52,7 +50,7 @@ func deliverWithdrawal(t *testing.T, verbs *connectorFamily, gateway *withdrawin
 
 func TestAWithdrawalNoticeWithdrawsThePostedMessageUnderItsID(t *testing.T) {
 	key := connectors.ReminderKey{Instance: "charlie", NoticeID: "notice-1"}
-	verbs, ledger := postedNoticeVerbs(t, key)
+	verbs, dir := postedNoticeVerbs(t, key)
 	gateway := &withdrawingGateway{}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-1") {
 		t.Fatal("the withdrawal was not acknowledged")
@@ -60,30 +58,26 @@ func TestAWithdrawalNoticeWithdrawsThePostedMessageUnderItsID(t *testing.T) {
 	if len(gateway.withdrawn) != 1 || gateway.withdrawn[0] != "message-1" {
 		t.Fatalf("withdrawn %v, want [message-1]", gateway.withdrawn)
 	}
-	records, err := ledger.load()
-	if err != nil || len(records) != 0 {
-		t.Fatalf("ledger after withdrawal = %+v, %v, want no record", records, err)
+	if records := notedPosts(t, dir); len(records) != 0 {
+		t.Fatalf("ledger after withdrawal = %+v, want no record", records)
 	}
 }
 
 func TestAWithdrawalNoticeAlreadyAbsentIsAcknowledged(t *testing.T) {
 	key := connectors.ReminderKey{Instance: "charlie", NoticeID: "notice-1"}
-	verbs, ledger := postedNoticeVerbs(t, key)
+	verbs, dir := postedNoticeVerbs(t, key)
 	gateway := &withdrawingGateway{err: contracts.ErrMessageAbsent}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-1") {
 		t.Fatal("a message already absent was not acknowledged as withdrawn")
 	}
-	records, err := ledger.load()
-	if err != nil {
-		t.Fatalf("ledger.load: %v", err)
-	}
+	records := notedPosts(t, dir)
 	if len(records) != 0 {
 		t.Fatalf("ledger kept %+v after an absent message", records)
 	}
 }
 
 func TestAWithdrawalNoticeWithNothingPostedIsAcknowledgedWithoutAGatewayCall(t *testing.T) {
-	verbs := remindingFamily(newOperatorPostLedger(t.TempDir()), nil)
+	verbs := remindingFamily(operatorLedgerIn(t.TempDir()), nil)
 	gateway := &withdrawingGateway{}
 	if !deliverWithdrawal(t, verbs, gateway, "notice-9") {
 		t.Fatal("a withdrawal of an unknown notice was not acknowledged")
@@ -95,7 +89,7 @@ func TestAWithdrawalNoticeWithNothingPostedIsAcknowledgedWithoutAGatewayCall(t *
 
 func TestARefusedWithdrawalNoticeIsKeptPendingAndNotAcknowledged(t *testing.T) {
 	key := connectors.ReminderKey{Instance: "charlie", NoticeID: "notice-1"}
-	verbs, ledger := postedNoticeVerbs(t, key)
+	verbs, dir := postedNoticeVerbs(t, key)
 	gateway := &withdrawingGateway{err: errors.New("the gateway refused the withdrawal")}
 	if deliverWithdrawal(t, verbs, gateway, "notice-1") {
 		t.Fatal("a refused withdrawal was acknowledged")
@@ -103,10 +97,7 @@ func TestARefusedWithdrawalNoticeIsKeptPendingAndNotAcknowledged(t *testing.T) {
 	if !verbs.reminders.Pending(key) {
 		t.Fatal("a refused withdrawal was not kept pending")
 	}
-	records, err := ledger.load()
-	if err != nil {
-		t.Fatalf("ledger.load: %v", err)
-	}
+	records := notedPosts(t, dir)
 	if len(records) != 1 {
 		t.Fatalf("ledger = %+v, want the record kept for the retry", records)
 	}

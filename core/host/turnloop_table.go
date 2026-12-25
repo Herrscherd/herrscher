@@ -2,8 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"sync"
 	"time"
 
@@ -11,19 +9,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
-	"github.com/Herrscherd/herrscher/core/internal/deadline"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
+	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/otelexport"
-)
-
-var (
-	errLinkUnrecorded  = localized.NewSentinel(clitext.HostFaultLinkUnrecorded, "the link was sent to the operator but its ledger entry could not be written")
-	errLinkUnconfirmed = localized.NewSentinel(clitext.HostFaultConnectorSignInUnconfirmed, "a sign in link was posted with an error, so the sign in was cancelled: the link is withdrawn when the gateway allows it, but the operator may still see it")
 )
 
 type sessionTable struct {
@@ -41,10 +34,10 @@ type sessionTable struct {
 	persists      *persistWrites
 	compaction    compactionPolicy
 	store         *state.State
-	quiet         noticeGate
+	quiet         quiet.Gate
 	outboxRoot    string
 	signIns       *signInWaits
-	ledger        *operatorPostLedger
+	ledger        *operatorpost.Ledger
 	recalls       *memory.Recalls
 	keeper        *mcpregistry.Keeper
 	relay         relayHub
@@ -338,69 +331,6 @@ func (t *sessionTable) reachesOperator(session string) bool {
 	return driver != nil && driver.postsForOperator()
 }
 
-func (t *sessionTable) postToOperator(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
-	driver := t.lookup(session)
-	if driver == nil {
-		return func(context.Context) bool { return true }, false, nil
-	}
-	targets := driver.operatorTargets()
-	reserved, err := ledger.reserve(pendingRecordsOf(targets, abandon))
-	if err != nil {
-		slog.Warn("the link for the operator was not posted: its ledger refused the reservation", "err", err)
-		return func(context.Context) bool { return true }, false, nil
-	}
-	posts, landed, held := driver.postForOperator(ctx, notice, abandon, targets)
-	var unrecorded error
-	if err := ledger.settle(reserved, posts); err != nil && len(posts) > 0 {
-		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
-		unrecorded = errLinkUnrecorded
-	} else if err != nil {
-		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
-	}
-	remaining := posts
-	withdraw := func(withdrawCtx context.Context) bool {
-		remaining = withdrawOperatorPosts(withdrawCtx, driver, ledger, remaining)
-		if len(remaining) == 0 {
-			return true
-		}
-		if err := ledger.keepVisible(remaining); err != nil {
-			slog.Warn("the posts for the operator that stay visible were not recorded", "err", err)
-		}
-		if err := ledger.disarm(remaining); err != nil {
-			slog.Warn("the abandon of the posts for the operator left by a resumed wait was not cleared", "err", err)
-		}
-		return false
-	}
-	var unconfirmed error
-	if !landed && len(posts) > 0 {
-		unconfirmed = errLinkUnconfirmed
-	}
-	return withdraw, landed, errors.Join(unrecorded, unconfirmed, held)
-}
-
-func withdrawOperatorPosts(ctx context.Context, driver *sessionDriver, ledger *operatorPostLedger, posts []operatorPost) []operatorPost {
-	var withdrawn, left []operatorPost
-	for _, post := range posts {
-		if len(driver.withdrawForOperator(ctx, []operatorPost{post})) > 0 {
-			withdrawn = append(withdrawn, post)
-		} else {
-			left = append(left, post)
-		}
-	}
-	if err := ledger.forget(withdrawn); err != nil {
-		slog.Warn("the ledger of the posts for the operator was not updated", "err", err)
-	}
-	return left
-}
-
-func pendingRecordsOf(targets []operatorTarget, abandon abandonedWait) []operatorPostRecord {
-	pending := make([]operatorPostRecord, 0, len(targets))
-	for _, target := range targets {
-		pending = append(pending, operatorPostRecord{Gateway: target.conv.Gateway, Conversation: target.conv.ID, Abandon: abandon})
-	}
-	return pending
-}
-
 func (t *sessionTable) remindApproval(ctx context.Context, session, approvalID string) {
 	if driver := t.approvalDriver(session); driver != nil {
 		driver.remindApproval(ctx, approvalID)
@@ -416,43 +346,6 @@ func (t *sessionTable) tellGateways(ctx context.Context, session string, notice 
 func (t *sessionTable) relayToGateways(ctx context.Context, session string, event contracts.Event) {
 	if driver := t.lookup(session); driver != nil {
 		driver.relayToGateways(ctx, event)
-	}
-}
-
-func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string, notice contracts.Notice, abandon abandonedWait, ledger *operatorPostLedger) func(context.Context) {
-	driver := t.lookup(session)
-	if driver == nil {
-		return func(context.Context) {}
-	}
-	if abandon.Code == 0 {
-		driver.tellAllGateways(ctx, notice)
-		return func(context.Context) {}
-	}
-	gateways := driver.noticeGateways()
-	reserved, err := ledger.reserve(driver.gatewayRecords(gateways, abandon))
-	if err != nil {
-		slog.Warn("the notice for the gateways was not recorded: its ledger refused the reservation", "err", err)
-		driver.tellAllGateways(ctx, notice)
-		return func(context.Context) {}
-	}
-	var posts []operatorPost
-	recorded := make(chan struct{})
-	go func() {
-		defer close(recorded)
-		postCtx, cancel := context.WithTimeout(ctx, noticeTimeout)
-		defer cancel()
-		posts = driver.postRecordedToGateways(postCtx, gateways, notice, abandon)
-		if err := ledger.settle(reserved, posts); err != nil {
-			slog.Warn("the ledger of the posts for the gateways was not updated", "err", err)
-		}
-	}()
-	return func(forgetCtx context.Context) {
-		deadline.Within(forgetCtx, func() {
-			<-recorded
-			if err := ledger.forget(posts); err != nil {
-				slog.Warn("the ledger of the posts for the gateways was not cleared", "err", err)
-			}
-		})
 	}
 }
 

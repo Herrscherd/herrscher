@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -54,7 +55,7 @@ func newConnectorHost(messages *clitext.Messages, lang languageSource, store *st
 
 func newConnectorFamily(messages *clitext.Messages, lang languageSource, store *state.State, notices *noticeSlot, service connectors.Service) (*connectorFamily, error) {
 	name := service.Connector().Family()
-	operator := connectorOperator{family: name, notices: notices, ledger: newOperatorPostLedger(service.Catalog().Dir()), messages: messages}
+	operator := connectorOperator{family: name, notices: notices, ledger: operatorLedgerIn(service.Catalog().Dir()), messages: messages}
 	reminders := connectors.NewReminders()
 	commands, err := connectorcmd.New(connectorcmd.Needs{
 		Service:    service,
@@ -162,16 +163,16 @@ func (c *connectorHost) withdrawLeft(ctx context.Context, gateways func() []Deps
 		return
 	}
 	for _, family := range c.families {
-		restored, err := family.operator.ledger.withdrawLeft(ctx, gateways(), func() {
+		restored, err := family.operator.ledger.WithdrawLeft(ctx, operatorpost.Restart{Gateways: gatewaysAmong(gateways()), Undrawn: func() {
 			if undrawn != nil {
 				undrawn(family.name)
 			}
-		})
+		}})
 		if err != nil && unreadable != nil {
 			unreadable(family.name)
 		}
 		for idx := range restored {
-			family.reminders.Retain(connectors.ReminderKey{Instance: restored[idx].Instance, NoticeID: restored[idx].NoticeID}, family.operator.ledger.withdrawRecord(gateways, restored[idx]))
+			family.reminders.Retain(connectors.ReminderKey{Instance: restored[idx].Instance, NoticeID: restored[idx].NoticeID}, family.operator.ledger.WithdrawRecord(currentGateways(gateways), restored[idx]))
 		}
 	}
 }

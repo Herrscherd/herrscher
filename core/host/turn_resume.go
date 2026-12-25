@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"log/slog"
 	"strings"
@@ -57,7 +58,7 @@ func (d *sessionDriver) parkRefused(item queued, reason state.PauseReason) bool 
 func (d *sessionDriver) park(item queued, reason state.PauseReason) bool {
 	parkID := item.parkID
 	if parkID == "" {
-		parkID = newRecordToken()
+		parkID = rand.Text()
 	}
 	turn := state.ParkedTurn{ID: parkID, Event: item.ev, OriginGateway: item.origin.Gateway, OriginID: item.origin.ID, MessageID: item.read.messageID(), Refusal: reason}
 	kept, err := d.recordParked(&turn)

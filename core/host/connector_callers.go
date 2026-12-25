@@ -4,6 +4,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -60,7 +61,7 @@ func connectorCallerOf(store *state.State, principal authz.Principal) (connector
 	if sess, ok := store.FindSession(principal.Session); ok {
 		caller.Agent = sess.Agent
 		caller.Incarnation = sess.Incarnation
-		if sess.Host == "" || sess.Host == state.LocalHost {
+		if sess.Host == "" || sess.Host == fleet.Local {
 			caller.Worktree = sess.Worktree
 		}
 	}

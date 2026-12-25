@@ -221,7 +221,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 		return hostDeps{}, err
 	}
 	lot = append(lot, handoff)
-	placer := newHostPlacer(sessions.messages, options.live.Get, options.Warnings, hostState, options.Runtime, options.sshVersion, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, options.workspaces)
+	placer := newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, options.live.Get, options.Warnings, options.Runtime, options.sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, options.workspaces)
 	moves := newMoveRuns(ctx)
 	mcpServers := newMCPRegistry(
 		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
@@ -295,7 +295,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountScheduleFamily(reg, sessions.messages, options.live.Get, hostState, agents, schedSlot); err != nil {
 		return err
 	}
-	if err := mountHostFamily(reg, hostFamily{messages: sessions.messages, lang: options.live.Get, warn: options.Warnings, store: hostState, layout: options.Runtime, sshVersion: options.sshVersion}); err != nil {
+	if err := mountHosts(reg, sessions.messages, options, hostState); err != nil {
 		return err
 	}
 	if err := mountApproveFamily(reg, sessions.messages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, access, hook); err != nil {
@@ -367,7 +367,7 @@ func wireManagerHandler(ctx context.Context, lang languageSource, warn io.Writer
 	hdl.SetSeeder(sessions.attemptSeeder())
 	hdl.SetSeedRefusal(sessions.refuser())
 	hdl.SetWorkspaces(workspaces)
-	hdl.SetHosts(newHostPlacer(sessions.messages, lang, warn, hostState, layout, sshVersion, instID, worktrees, func() string { return sourceVersionOf(ctx, hostState) }, workspaces))
+	hdl.SetHosts(newHostPlacer(sessions.messages, hostState, newPlacement(hostState, hostDialer(sessions.messages, lang, warn, layout, sshVersion), func() string { return sourceVersionOf(ctx, hostState) }), instID, worktrees, workspaces))
 	hdl.SetVendorInstalled(func(vendor string) bool {
 		_, ok := declaration.Of(vendor)
 		return ok

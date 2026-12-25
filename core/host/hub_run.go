@@ -265,9 +265,10 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	})
 	stopUsageWatch := startUsageWatch(ctx, options.usage)
 	defer stopUsageWatch()
+	dialer := hostDialer(messages, options.languageSource(), options.Warnings, options.Runtime, options.sshVersion)
 	stopFleet := startFleetWatches(
 		ctx,
-		newHostWatch(store, hostReachability(messages, options.languageSource(), options.Warnings, options.Runtime, options.sshVersion), sessions.notices),
+		newHostWatch(store, dialer, sessions.notices),
 		newQuotaWatch(options.usage.Limits, sessions.notices),
 		newSkillWatch(messages, sessions.notices),
 	)
@@ -342,7 +343,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language
 	runningHub.language = options.languageSource()
-	runningHub.hosts = newHostPlacer(messages, options.languageSource(), options.Warnings, store, options.Runtime, options.sshVersion, instID, nil, func() string { return sourceVersionOf(ctx, store) }, options.workspaces)
+	runningHub.hosts = newHostPlacer(messages, store, newPlacement(store, dialer, func() string { return sourceVersionOf(ctx, store) }), instID, nil, options.workspaces)
 	runningHub.models = options.Models
 	runningHub.seedBackend = boundSeedBackend(messages, store, deps.directory, keys, runningHub.models, limits, sessions, deps.access, sessions.keeper)
 	runningHub.desk = newApprovalDesk(messages, options.languageSource(), options.Warnings, store, deps.agents, approvals, sessions)

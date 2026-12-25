@@ -17,6 +17,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
@@ -243,7 +244,7 @@ type State struct {
 	// same reason schedules do: state.json is already rewritten on every turn, so
 	// this changes no write profile and inherits the existing mutex and atomic
 	// write. See hosts.go for the accessors.
-	Hosts           []Host                       `json:"hosts,omitempty"`
+	Hosts           []fleet.Host                 `json:"hosts,omitempty"`
 	Projects        []projects.Project           `json:"projects,omitempty"`
 	MCPServers      []mcp.Record                 `json:"mcpServers,omitempty"`
 	MCPAgentUse     map[string][]string          `json:"mcpAgentUse,omitempty"`

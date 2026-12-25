@@ -1,24 +1,10 @@
 package state
 
 import (
-	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
 )
-
-func TestParseFullPolicyReadsTheTwoSettingsAndDefaultsToRefuse(t *testing.T) {
-	cases := map[string]FullPolicy{"": FullRefuse, "refuse": FullRefuse, "wait": FullWait}
-	for text, want := range cases {
-		got, err := ParseFullPolicy(text)
-		if err != nil || got != want {
-			t.Fatalf("%q: want %q, got %q (%v)", text, want, got, err)
-		}
-	}
-	if _, err := ParseFullPolicy("queue"); !errors.Is(err, ErrUnknownFullPolicy) {
-		t.Fatalf("an unknown policy must be refused, got %v", err)
-	}
-}
 
 func TestKnownHostsFileIsPerHostAndBesideTheState(t *testing.T) {
 	dir := t.TempDir()

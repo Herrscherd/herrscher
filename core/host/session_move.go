@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
@@ -168,7 +169,7 @@ func (p hostPlacer) reserveMoveSlot(ctx context.Context, host string) (*state.Ho
 	if host == "" {
 		return state.NoHostSlot(), nil
 	}
-	return p.admit(ctx, host)
+	return p.takeSlot(func(reserve fleet.Reserve) error { return p.placement.Admit(ctx, host, reserve) })
 }
 
 func (p hostPlacer) moveSidesFor(_ context.Context, sess state.Session, destination string) (moveTarget, error) {
@@ -211,7 +212,7 @@ func (d moveDeps) run(ctx context.Context, input contracts.Input) (string, error
 	if destination == "" {
 		return "", errMoveNoHost
 	}
-	if destination == state.LocalHost {
+	if destination == fleet.Local {
 		destination = ""
 	}
 	sess, ok := d.store.FindSession(name)
@@ -267,14 +268,14 @@ func (d moveDeps) checkDestination(destination string, sess state.Session) error
 	}
 	host, ok := d.store.FindHost(destination)
 	if !ok {
-		return unknownHost(d.store, destination, "")
+		return fleet.NotRegistered(d.store.SnapshotHosts(), destination)
 	}
-	return checkProject(host, sess.Project)
+	return host.CheckProject(sess.Project)
 }
 
 func destinationHostName(destination string) string {
 	if destination == "" {
-		return state.LocalHost
+		return fleet.Local
 	}
 	return destination
 }
@@ -365,7 +366,7 @@ func (d moveDeps) deferredReply(name, destination string) string {
 
 func hostLabel(destination string) string {
 	if destination == "" {
-		return state.LocalHost
+		return fleet.Local
 	}
 	return destination
 }
@@ -594,14 +595,11 @@ func (p hostPlacer) moveEndAt(hostName string, side moveSide) (moveEnd, error) {
 	if hostName == "" {
 		return p.localMoveEnd(side), nil
 	}
-	host, remote, err := p.resolve(hostName)
+	host, transport, err := p.placement.Reach(hostName)
 	if err != nil {
 		return nil, err
 	}
-	transport, err := sshRunner(p.messages, p.lang, p.warn, p.layout, p.sshVersion, host)
-	if err != nil {
-		return nil, err
-	}
+	remote := p.newRemote(transport, host.Bin)
 	repo := projects.RepoDirectory(host.Workspace, side.project)
 	end := sessionmove.RemoteWorktree{
 		Run:      transport,
@@ -648,7 +646,7 @@ func (p hostPlacer) sessionDirOn(hostName, project, name string) (string, error)
 	if hostName == "" {
 		return p.local.Path(projects.RepoDirectory(p.st.WorkspaceRoot(), project), name), nil
 	}
-	host, remote, err := p.resolve(hostName)
+	host, remote, err := p.remoteOn(hostName)
 	if err != nil {
 		return "", err
 	}

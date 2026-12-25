@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/gitenv/gitenvtest"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -65,8 +66,8 @@ func trackedWorktree(t *testing.T, rel, content string) string {
 	if err := os.WriteFile(filepath.Join(wt, rel), []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runGit(t, wt, "init", "-q")
-	runGit(t, wt, "add", rel)
-	runGit(t, wt, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
+	gitenvtest.Git(t, wt, "init", "-q")
+	gitenvtest.Git(t, wt, "add", rel)
+	gitenvtest.Git(t, wt, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
 	return wt
 }

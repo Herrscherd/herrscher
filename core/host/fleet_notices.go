@@ -2,8 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
-	"io"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -14,17 +12,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/runner"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 const (
-	hostWatchEvery      = 5 * time.Minute
-	hostWatchReachLimit = hostCheckReachLimit
-	quotaWatchEvery     = 5 * time.Minute
-	skillWatchEvery     = 5 * time.Minute
-	skillWatchLimit     = 500
+	quotaWatchEvery = 5 * time.Minute
+	skillWatchEvery = 5 * time.Minute
+	skillWatchLimit = 500
 )
 
 type fleetWatch interface {
@@ -58,113 +52,6 @@ func everyUntilDone(ctx context.Context, every time.Duration, step func(context.
 
 func (n *sessionNotices) fleet(notice contracts.Notice) {
 	n.emit("", contracts.Event{T: eventwire.EventNotice, Notice: &notice})
-}
-
-type hostReach func(ctx context.Context, host state.Host) bool
-
-type hostMemory struct {
-	generation uint64
-	seenUp     bool
-	observedAt time.Time
-}
-
-type hostWatch struct {
-	store   *state.State
-	reach   hostReach
-	notices *sessionNotices
-	mu      sync.Mutex
-	hosts   map[string]hostMemory
-}
-
-func newHostWatch(store *state.State, reach hostReach, notices *sessionNotices) *hostWatch {
-	return &hostWatch{store: store, reach: reach, notices: notices, hosts: make(map[string]hostMemory)}
-}
-
-func (w *hostWatch) run(ctx context.Context) {
-	w.round(ctx)
-	everyUntilDone(ctx, hostWatchEvery, w.round)
-}
-
-func (w *hostWatch) round(ctx context.Context) {
-	generations := w.store.HostGenerations()
-	hosts := w.store.SnapshotHosts()
-	w.forgetAbsent(hosts)
-	for index := range hosts {
-		if ctx.Err() != nil {
-			return
-		}
-		w.check(ctx, &hosts[index], generations[hosts[index].Name])
-	}
-}
-
-func (w *hostWatch) forgetAbsent(hosts []state.Host) {
-	listed := make(map[string]struct{}, len(hosts))
-	for index := range hosts {
-		listed[hosts[index].Name] = struct{}{}
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	for name := range w.hosts {
-		if _, ok := listed[name]; !ok {
-			delete(w.hosts, name)
-		}
-	}
-}
-
-func (w *hostWatch) transition(name string, generation uint64, current *state.Host, reachable bool, measuredAt time.Time) bool {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	memory := w.hosts[name]
-	if memory.generation != generation {
-		memory = hostMemory{generation: generation}
-	}
-	seenUp := memory.seenUp || storeSaysUpSince(current, memory.observedAt)
-	w.hosts[name] = hostMemory{generation: generation, seenUp: reachable, observedAt: measuredAt}
-	return !reachable && seenUp
-}
-
-func (w *hostWatch) check(ctx context.Context, host *state.Host, generation uint64) {
-	started := time.Now()
-	probeCtx, cancel := context.WithTimeout(ctx, hostWatchReachLimit)
-	defer cancel()
-	reachable := w.reach(probeCtx, *host)
-	if ctx.Err() != nil {
-		return
-	}
-	var announce bool
-	_, err := w.store.UpdateHostAt(host.Name, generation, func(current *state.Host) error {
-		announce = w.transition(host.Name, generation, current, reachable, started)
-		current.Reachable, current.ReachableAt = &reachable, &started
-		return nil
-	})
-	if errors.Is(err, state.ErrHostReplaced) || errors.Is(err, state.ErrUnknownHost) {
-		return
-	}
-	if err != nil {
-		slog.Warn("host reachability not recorded", "host", host.Name, "err", err)
-	}
-	if announce {
-		w.notices.fleet(hostOfflineNotice(host.Name))
-	}
-}
-
-func hostOfflineNotice(name string) contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeHostOffline, Args: []contracts.Arg{contracts.Text("Host", name)}}
-}
-
-func storeSaysUpSince(host *state.Host, since time.Time) bool {
-	return host.Reachable != nil && *host.Reachable && host.ReachableAt != nil && host.ReachableAt.After(since)
-}
-
-func hostReachability(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion) hostReach {
-	return func(ctx context.Context, host state.Host) bool {
-		run, err := runnerFor(messages, lang, warn, layout, sshVersion, host)
-		if err != nil {
-			return false
-		}
-		_, err = capture(ctx, run, valueTrue)
-		return err == nil
-	}
 }
 
 type quotaWatch struct {

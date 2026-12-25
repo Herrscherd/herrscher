@@ -1,10 +1,14 @@
 package state
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
+)
 
 func seedHosts(s *State) error {
 	for _, name := range []string{"build1", "build2", "build3"} {
-		if err := s.AddHost(Host{Name: name}); err != nil {
+		if err := s.AddHost(fleet.Host{Name: name}); err != nil {
 			return err
 		}
 	}
@@ -17,14 +21,14 @@ func TestHostMutationsRestoreMemoryWhenTheWriteFails(t *testing.T) {
 			name: "AddHost",
 			seed: seedHosts,
 			mutate: func(s *State) error {
-				return s.AddHost(Host{Name: "build4", SSH: "build4.local"})
+				return s.AddHost(fleet.Host{Name: "build4", SSH: "build4.local"})
 			},
 		},
 		{
 			name: "UpdateHost",
 			seed: seedHosts,
 			mutate: func(s *State) error {
-				_, err := s.UpdateHost("build1", func(h *Host) error {
+				_, err := s.UpdateHost("build1", func(h *fleet.Host) error {
 					h.MaxSessions = 3
 					return nil
 				})

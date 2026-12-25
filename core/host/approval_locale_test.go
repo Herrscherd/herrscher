@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 type frenchMenuGateway struct {
@@ -50,7 +51,7 @@ func TestApprovalMenuAndHelpFollowTheSessionLanguage(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			gw := &frenchMenuGateway{eventGateway: eventGateway{menuGatewayFake: &menuGatewayFake{}}}
 			d := delivering(&sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(tt.lang), audience: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
-			d.askApproval(context.Background(), "id1", approval.Request{Tool: "Bash", Subject: "ls"}, time.Now().Add(time.Minute))
+			d.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "id1", Request: approval.Request{Tool: "Bash", Subject: "ls"}, Deadline: time.Now().Add(time.Minute)})
 			gw.mu.Lock()
 			defer gw.mu.Unlock()
 			if len(gw.menus) != 1 || gw.menus[0] != tt.want {

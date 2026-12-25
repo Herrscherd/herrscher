@@ -90,7 +90,7 @@ channel.
   by the host: the only `React` the host calls is `contracts.TurnReactor`, which
   strips memory markers from a reply (`core/bridge/hub.go`). So the free-form
   emoji risk is theoretical today.
-- **Input.** `pollLoop` (`core/host/turnloop_ingress.go`) calls
+- **Input.** `Listener` (`core/internal/session/salon/reading.go`) calls
   `ChannelReader.Read` on the room of the session, from the last message read,
   every `pollInterval` (50 ms), and less often after a failed read. A new message
   becomes an input of the session, unless `AuthorBot` is true, the read ledger of
@@ -98,7 +98,7 @@ channel.
   `relayMention` takes it as a mention of a child session. `relayMention` looks
   only at messages with an `AuthorID`, so the reader must fill it. A gateway
   without a reader gives no input.
-- **Approvals.** `core/host/turnloop_approval.go` first tries
+- **Approvals.** `core/internal/approval/approvalprompt` first tries
   `contracts.MenuRouter.RouteMenu` on the reader. When that fails, when the
   reader is not a router, or when the conversation has no id, it falls back to
   `contracts.Degrade(gateway).Menu`. The approval announcements (deadline,

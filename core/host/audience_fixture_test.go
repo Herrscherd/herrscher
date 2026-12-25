@@ -6,6 +6,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
+	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 )
 
 func followedBy(gateways ...contracts.GatewaySet) *audience.Audience {
@@ -19,6 +21,12 @@ func delivering(driver *sessionDriver) *sessionDriver {
 	driver.deliverThrough(driver.quiet)
 	if driver.salons == nil {
 		driver.salons = driver.salonListener()
+	}
+	if driver.signIns == nil {
+		driver.signIns = signinwait.Open()
+	}
+	if driver.files == nil {
+		driver.files = outfiles.NewBox(outfiles.Needs{Log: discardLogger()})
 	}
 	if driver.compaction == nil {
 		driver.compactWith(&compaction.Policy{}, neverCompacted)

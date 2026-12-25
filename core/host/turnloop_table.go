@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -39,7 +40,7 @@ type sessionTable struct {
 	store         *state.State
 	quiet         quiet.Gate
 	outboxRoot    string
-	signIns       *signInWaits
+	arrivals      *signinwait.Arrivals
 	ledger        *operatorpost.Ledger
 	recalls       *memory.Recalls
 	keeper        *mcpregistry.Keeper
@@ -77,7 +78,7 @@ func (t *sessionTable) percentOfSession(name string) int {
 }
 
 func newSessionTable(messages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, signIns: newSignInWaits(), compaction: &compaction.Policy{}}
+	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, arrivals: signinwait.NewArrivals(), compaction: &compaction.Policy{}}
 	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
 	table.relief = newDayRelief()
 	return table

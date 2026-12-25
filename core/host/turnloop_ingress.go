@@ -55,7 +55,7 @@ func (d *sessionDriver) Interrupt() {
 		d.interrupts.Add(1)
 	}
 	d.parked.Interrupt()
-	d.cancelSuspension()
+	d.signIns.Interrupt()
 	d.discardParkedForInterrupt()
 	d.discardQueuedKept()
 	go d.link.Offer(contracts.Event{T: eventwire.EventInterrupt}, interruptSendTimeout)

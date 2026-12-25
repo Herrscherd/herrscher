@@ -217,8 +217,8 @@ func TestTheMCPRegistryKnowsTheSessionsTheirOwnersAndTheirTokens(t *testing.T) {
 
 func TestASignInWakesOnlyTheTurnsOfItsOwner(t *testing.T) {
 	sessions := mcpSessions{table: newSessionTable(clitext.NewMessages(), nil, nil)}
-	mine := sessions.table.signIns.watch(authz.LocalPersonID)
-	theirs := sessions.table.signIns.watch("sam")
+	mine := sessions.table.arrivals.Next(authz.LocalPersonID)
+	theirs := sessions.table.arrivals.Next("sam")
 	sessions.SignedIn(authz.LocalPersonID)
 	select {
 	case <-mine:

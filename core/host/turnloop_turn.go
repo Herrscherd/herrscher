@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/probewire"
@@ -158,7 +159,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 		d.refuseTurn(ctx, item, verdict.Reason)
 		return event, tokenGuard{}, false
 	}
-	if outcome := d.awaitSignIns(ctx); outcome != signInReady {
+	if outcome := d.signIns.Await(ctx); outcome != signinwait.Ready {
 		d.abandonUnstarted(ctx, item)
 		return event, tokenGuard{}, false
 	}
@@ -225,7 +226,7 @@ func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 	turnStart := time.Now()
 	live := 0
 	var files outbox.Frame
-	defer func() { d.removeTurnFiles(files) }()
+	defer func() { d.files.Drop(files) }()
 	for {
 		select {
 		case <-ctx.Done():
@@ -240,7 +241,7 @@ func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 				return false
 			}
 			if event.T == outbox.EventFiles {
-				files = d.replaceTurnFiles(files, event)
+				files = d.files.Gather(files, event)
 				continue
 			}
 			if event.T == eventwire.EventReply && event.Done {

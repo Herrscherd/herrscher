@@ -119,7 +119,7 @@ func TestEnvValueStaysOffTheEventStreamButNotTheChat(t *testing.T) {
 	var tapped []contracts.Event
 	driver := delivering(&sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), audience: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}), emitTap: func(e contracts.Event) { tapped = append(tapped, e) }})
 	req := approval.Request{Tool: approval.VerbTool, Subject: "env set --key API_HOST --value hunter2", Shown: "env set --key API_HOST --value …"}
-	driver.askApproval(context.Background(), "id1", req, time.Now().Add(time.Minute))
+	driver.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "id1", Request: req, Deadline: time.Now().Add(time.Minute)})
 
 	if !hasSubjectEvent(gw.emitted, "id1", "Herrscher(env set --key API_HOST --value hunter2)") {
 		t.Fatalf("the chat gateway must keep the full subject: %+v", gw.emitted)

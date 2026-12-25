@@ -4,14 +4,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"strings"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -97,11 +95,11 @@ func (d *sessionDriver) fanOutNotice(ctx context.Context, notice contracts.Notic
 
 func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, files outbox.Frame, hostText bool) contracts.Event {
 	if d.saidElsewhere {
-		shown := d.withElsewhereNotice(event, files)
+		shown := outfiles.Under(event, d.fileNotices().Elsewhere(files))
 		d.tapEvent(d.stamp(shown))
 		return shown
 	}
-	shown := d.withUnsentFiles(event, files, d.carriesFiles())
+	shown := outfiles.Under(event, d.fileNotices().Missing(files, d.carriesFiles()))
 	d.tapEvent(d.stamp(shown))
 	for _, room := range d.audience.Rooms(audience.ClassOf(event)) {
 		sender, canSend := d.fileSenders[room.Kind()]
@@ -141,55 +139,13 @@ func (d *sessionDriver) carriesFiles() bool {
 }
 
 func (d *sessionDriver) deliverReply(ctx context.Context, event contracts.Event, files outbox.Frame) contracts.Event {
-	return d.fanOutReply(ctx, event, d.revet(files), false)
-}
-
-func (d *sessionDriver) revet(files outbox.Frame) outbox.Frame {
-	if len(files.Files) == 0 {
-		return files
-	}
-	accepted, refusals := outbox.Vet(files.Dir, files.Files, d.outboundMaxBytes)
-	for _, refusal := range refusals {
-		slog.Warn("outbound file refused at delivery, not sent", "file", refusal.Name, "err", refusal.Cause)
-		files.Refused = append(files.Refused, refusal.Name)
-	}
-	files.Files = accepted
-	return files
+	return d.fanOutReply(ctx, event, d.files.Vet(files), false)
 }
 
 func (d *sessionDriver) gatewayReply(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
-	if d.quiet.Active() && len(d.unsentNotices(files, canSend)) > 0 {
+	missing := d.fileNotices().Missing(files, canSend)
+	if len(missing) > 0 && d.quiet.Active() {
 		return event
 	}
-	return d.withUnsentFiles(event, files, canSend)
-}
-
-func (d *sessionDriver) unsentNotices(files outbox.Frame, canSend bool) []string {
-	var notices []string
-	if len(files.Refused) > 0 {
-		notices = append(notices, d.hostText(clitext.OutboundRefused, map[string]any{clitext.ParamNames: d.noticeNames(files.Refused)}))
-	}
-	if !canSend && len(files.Files) > 0 {
-		notices = append(notices, d.hostText(clitext.OutboundUnsent, map[string]any{clitext.ParamNames: d.noticeNames(fileNames(files.Files))}))
-	}
-	return notices
-}
-
-func (d *sessionDriver) withUnsentFiles(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
-	notices := d.unsentNotices(files, canSend)
-	if len(notices) == 0 {
-		return event
-	}
-	event.Text = strings.TrimSpace(strings.Join(append([]string{event.Text}, notices...), "\n\n"))
-	return event
-}
-
-func (d *sessionDriver) withElsewhereNotice(event contracts.Event, files outbox.Frame) contracts.Event {
-	names := frameNames(files)
-	if len(names) == 0 {
-		return event
-	}
-	notice := d.hostText(clitext.OutboundElsewhere, map[string]any{clitext.ParamNames: d.noticeNames(names)})
-	event.Text = strings.TrimSpace(event.Text + "\n\n" + notice)
-	return event
+	return outfiles.Under(event, missing)
 }

@@ -15,10 +15,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalprompt"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
-	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -71,7 +71,7 @@ func (d accessDesk) Show(ctx context.Context, question *connection.Question) {
 
 func (d accessDesk) Close(question *connection.Question, answer connection.Answer) {
 	if driver := d.sessions.approvalDriver(question.Session); driver != nil {
-		driver.publishApproval([]contracts.Event{{T: eventwire.EventApprovalAnswered, Value: question.ID, Text: answer.String()}})
+		driver.prompter().Publish(contracts.Event{T: eventwire.EventApprovalAnswered, Value: question.ID, Text: answer.String()})
 	}
 }
 
@@ -95,15 +95,12 @@ func (s *sessionTable) lastActivity(name string) time.Time {
 func (d *sessionDriver) askAccess(ctx context.Context, question *connection.Question) {
 	prompt := d.hostText(clitext.AccessPrompt, map[string]any{clitext.ParamPerson: question.Person, clitext.ParamConnection: question.Connection})
 	hint := d.hostText(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + question.ID, "Help": "approve --help"})
-	events := []contracts.Event{
-		{T: eventwire.EventApproval, Value: question.ID, Text: approvalview.DeadlineText(question.Expires)},
-		{T: eventwire.EventApprovalSubject, Value: question.ID, Text: accessSubject(question)},
-	}
-	d.publishApproval(events)
-	opts := accessChoices(question.ID)
-	for _, room := range d.audience.Rooms(audience.Agreement) {
-		d.announceApproval(ctx, room, nil, prompt, hint, opts)
-	}
+	prompter := d.prompter()
+	prompter.Publish(
+		contracts.Event{T: eventwire.EventApproval, Value: question.ID, Text: approvalview.DeadlineText(question.Expires)},
+		contracts.Event{T: eventwire.EventApprovalSubject, Value: question.ID, Text: accessSubject(question)},
+	)
+	prompter.Ask(ctx, approvalprompt.Question{Prompt: prompt, Hint: hint, Choices: accessChoices(question.ID)})
 }
 
 func accessSubject(question *connection.Question) string {

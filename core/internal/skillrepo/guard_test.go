@@ -381,7 +381,6 @@ func TestWatchSizeCancelsOnceTheCheckoutGrowsPastItsLimit(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	defer cancel(nil)
 	stop := watchSize(ctx, cancel, dir, limits)
-	defer stop()
 	if err := os.WriteFile(filepath.Join(dir, "grown"), bytes.Repeat([]byte("x"), 64), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -392,6 +391,9 @@ func TestWatchSizeCancelsOnceTheCheckoutGrowsPastItsLimit(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("the checkout grew past its limit and nothing cancelled the clone")
+	}
+	if err := stop(); !errors.Is(err, ErrRepoTooLarge) {
+		t.Fatalf("stop = %v, want ErrRepoTooLarge once the checkout is too large", err)
 	}
 }
 

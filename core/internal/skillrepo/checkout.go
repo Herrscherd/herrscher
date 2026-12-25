@@ -43,9 +43,12 @@ func Fetch(parent context.Context, limits Limits, origin, ref, dir string) (stri
 	}
 	args = append(args, "--", origin, dir)
 	err := runGit(ctx, gitenv.Command(ctx, args...))
-	stopWatch()
+	sizeErr := stopWatch()
 	if err != nil {
 		return "", err
+	}
+	if sizeErr != nil {
+		return "", sizeErr
 	}
 	commit, err := commitOf(parent, dir)
 	if err != nil {
@@ -62,7 +65,7 @@ func Fetch(parent context.Context, limits Limits, origin, ref, dir string) (stri
 	return commit, nil
 }
 
-func watchSize(ctx context.Context, cancel context.CancelCauseFunc, dir string, limits Limits) func() {
+func watchSize(ctx context.Context, cancel context.CancelCauseFunc, dir string, limits Limits) func() error {
 	stop := make(chan struct{})
 	done := make(chan struct{})
 	go func() {
@@ -84,9 +87,10 @@ func watchSize(ctx context.Context, cancel context.CancelCauseFunc, dir string, 
 		}
 	}()
 	var once sync.Once
-	return func() {
+	return func() error {
 		once.Do(func() { close(stop) })
 		<-done
+		return checkSize(dir, limits)
 	}
 }
 

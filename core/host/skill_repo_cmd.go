@@ -99,8 +99,8 @@ func (v skillLibraryVerbs) repoFollow(ctx context.Context, input contracts.Input
 		return contracts.Result{}, err
 	}
 	lib := skillLibraryOf(v.store)
-	if err = v.repoDuplicate(lib, follow); err != nil {
-		return contracts.Result{}, err
+	if duplicateErr := v.repoDuplicate(lib, follow); duplicateErr != nil {
+		return contracts.Result{}, duplicateErr
 	}
 	_, yes := input.Lookup(skillParamRepoYes)
 	var result contracts.Result

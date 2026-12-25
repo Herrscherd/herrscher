@@ -139,17 +139,17 @@ func (l *Library) Follows() ([]Follow, error) {
 }
 
 // Follow returns the followed repository id, or an error wrapping ErrUnknownFollow.
-func (l *Library) Follow(id int) (Follow, error) {
+func (l *Library) Follow(followID int) (Follow, error) {
 	follows, err := l.Follows()
 	if err != nil {
 		return Follow{}, err
 	}
-	for _, follow := range follows {
-		if follow.ID == id {
-			return follow, nil
+	for index := range follows {
+		if follows[index].ID == followID {
+			return follows[index], nil
 		}
 	}
-	return Follow{}, fmt.Errorf("%d: %w", id, ErrUnknownFollow)
+	return Follow{}, fmt.Errorf("%d: %w", followID, ErrUnknownFollow)
 }
 
 // AddFollow records a new followed repository, numbering it, and refuses one that duplicates a recorded origin, reference and path or that would exceed MaxFollows.
@@ -161,8 +161,8 @@ func (l *Library) AddFollow(ctx context.Context, follow Follow) (Follow, error) 
 		if len(rec.Follows) >= MaxFollows {
 			return fmt.Errorf("%d followed repositories at most: %w", MaxFollows, ErrTooManyFollows)
 		}
-		for _, held := range rec.Follows {
-			if held.Origin == follow.Origin && held.Ref == follow.Ref && held.Path == follow.Path {
+		for index := range rec.Follows {
+			if rec.Follows[index].Origin == follow.Origin && rec.Follows[index].Ref == follow.Ref && rec.Follows[index].Path == follow.Path {
 				return ErrDuplicateFollow
 			}
 		}
@@ -198,14 +198,14 @@ func (l *Library) SaveFollow(ctx context.Context, follow Follow) error {
 }
 
 // RemoveFollow forgets the followed repository id. Its skills, versions and proposals stay in the library.
-func (l *Library) RemoveFollow(ctx context.Context, id int) error {
+func (l *Library) RemoveFollow(ctx context.Context, followID int) error {
 	return l.mutateFollows(ctx, func(rec *followsRecord) error {
 		for index := range rec.Follows {
-			if rec.Follows[index].ID == id {
+			if rec.Follows[index].ID == followID {
 				rec.Follows = append(rec.Follows[:index], rec.Follows[index+1:]...)
 				return nil
 			}
 		}
-		return fmt.Errorf("%d: %w", id, ErrUnknownFollow)
+		return fmt.Errorf("%d: %w", followID, ErrUnknownFollow)
 	})
 }

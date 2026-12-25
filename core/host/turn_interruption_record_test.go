@@ -23,7 +23,7 @@ func interruptionDriver(t *testing.T, partDir string) *sessionDriver {
 			return state.AppendTranscript(discardLogger(), state.TranscriptPath(partDir, "main"), e)
 		}},
 	})
-	d.mark.Open("turn-1")
+	d.signature.Open("turn-1")
 	return d
 }
 

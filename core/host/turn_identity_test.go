@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 func receiveTurnEvent(t *testing.T, ch <-chan contracts.Event) contracts.Event {
@@ -199,39 +198,6 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 	}
 	if reply.SessionIncarnation != "incarnation-a" || reply.Agent != "" {
 		t.Fatalf("pick reply has dishonest identity: %+v", reply)
-	}
-}
-
-func TestOffTurnEventDropsAForgedTurnID(t *testing.T) {
-	toBridge := make(chan contracts.Event, 1)
-	fromBridge := make(chan contracts.Event, 1)
-	d, emitted := identifiedTestDriver(toBridge, fromBridge)
-
-	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventStatus, Text: "hors tour", TurnID: "turn-last"})
-	if got := receiveTurnEvent(t, emitted); got.TurnID != "" {
-		t.Fatalf("off-turn event TurnID = %q, want none: a forged identifier must not leave the driver", got.TurnID)
-	}
-}
-
-func TestForgedTurnIDDuringAPickIsReplacedOnEveryGateway(t *testing.T) {
-	plain := &turnIDPlainGateway{}
-	routed := &turnIDRoutedGateway{}
-	d := testDriver(driverNeeds{
-		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: plain, Reader: plain}, contracts.GatewaySet{Gateway: routed, Reader: routed}),
-	})
-	ctx := context.Background()
-
-	pick, _, ok := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventPick, Value: "2"}})
-	if !ok || pick.TurnID == "" || pick.TurnID == "turn-last" {
-		t.Fatalf("pick = %+v, ok %v: want a fresh TurnID from the driver", pick, ok)
-	}
-	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "picked", Done: true, TurnID: "turn-last"}, outbox.Frame{}, false)
-
-	for _, got := range [][]contracts.Event{plain.events, routed.events} {
-		if len(got) != 1 || got[0].T != eventwire.EventReply || got[0].TurnID != pick.TurnID {
-			t.Fatalf("gateway events = %+v, want one reply with the driver's TurnID %q", got, pick.TurnID)
-		}
 	}
 }
 

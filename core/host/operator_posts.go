@@ -62,7 +62,7 @@ func (t *sessionTable) postToOperator(ctx context.Context, session string, notic
 	if driver == nil {
 		return func(context.Context) bool { return true }, false, nil
 	}
-	return ledger.SendPrivately(ctx, driver.operatorAudience(driver.textLanguage()()), notice, wait)
+	return ledger.SendPrivately(ctx, driver.operatorAudience(driver.tongue.Language()), notice, wait)
 }
 
 func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string, notice contracts.Notice, wait operatorpost.Wait, ledger *operatorpost.Ledger) func(context.Context) {
@@ -75,7 +75,7 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		driver.delivery.Tell(ctx, notice)
 		return forgetNothing
 	}
-	forget, err := ledger.SendRecorded(ctx, driver.operatorAudience(driver.tellLanguage()), notice, wait, delivery.NoticeWait)
+	forget, err := ledger.SendRecorded(ctx, driver.operatorAudience(driver.tongue.Spoken()), notice, wait, delivery.NoticeWait)
 	if err != nil {
 		slog.Warn("the notice for the gateways was not recorded: its ledger refused the reservation", "err", err)
 		driver.delivery.Tell(ctx, notice)

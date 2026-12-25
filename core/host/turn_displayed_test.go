@@ -62,7 +62,7 @@ func TestRefusedFilesShowTheSameTextInTapAndScrollback(t *testing.T) {
 	root := t.TempDir()
 	frame := turnFrame(t, root)
 	frame.Refused = []string{"big.bin"}
-	d, capture := newCapturedDriver([]contracts.Gateway{&textRecordingGateway{}}, root)
+	d, capture := newCapturedDriver([]contracts.Gateway{fakeGateway{}}, root)
 
 	tapped, entry := capture.complete(t, d, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, frame)
 
@@ -70,8 +70,8 @@ func TestRefusedFilesShowTheSameTextInTapAndScrollback(t *testing.T) {
 }
 
 func TestSaidElsewhereShowsTheSameTextInTapAndScrollback(t *testing.T) {
-	d, capture := newCapturedDriver([]contracts.Gateway{&routedFileGateway{}}, t.TempDir())
-	d.saidElsewhere = true
+	d, capture := newCapturedDriver([]contracts.Gateway{&fileTakingGateway{}}, t.TempDir())
+	d.voice.Answer(contracts.Conversation{Gateway: "elsewhere"})
 
 	tapped, entry := capture.complete(t, d, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, outbox.Frame{Refused: []string{"big.bin"}})
 
@@ -91,7 +91,7 @@ func TestNoticeOnlyReplyIsRecordedWithItsNotice(t *testing.T) {
 	root := t.TempDir()
 	frame := turnFrame(t, root)
 	frame.Refused = []string{"big.bin"}
-	d, capture := newCapturedDriver([]contracts.Gateway{&textRecordingGateway{}}, root)
+	d, capture := newCapturedDriver([]contracts.Gateway{fakeGateway{}}, root)
 
 	tapped, entry := capture.complete(t, d, contracts.Event{T: eventwire.EventReply, Done: true}, frame)
 

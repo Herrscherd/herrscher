@@ -64,16 +64,16 @@ func TestOldDriverCannotUnregisterSameNameReplacement(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	name := "registry-" + newTurnID()
 	oldDriver := testDriver(driverNeeds{name: name})
-	newDriver := testDriver(driverNeeds{name: name})
+	replacement := testDriver(driverNeeds{name: name})
 	sessionTab.register(name, oldDriver)
-	t.Cleanup(func() { sessionTab.unregister(name, newDriver) })
+	t.Cleanup(func() { sessionTab.unregister(name, replacement) })
 
-	sessionTab.register(name, newDriver)
+	sessionTab.register(name, replacement)
 	sessionTab.unregister(name, oldDriver)
 
 	got := sessionTab.lookup(name)
-	if got != newDriver {
-		t.Fatalf("old teardown removed replacement driver: got %p want %p", got, newDriver)
+	if got != replacement {
+		t.Fatalf("old teardown removed replacement driver: got %p want %p", got, replacement)
 	}
 }
 

@@ -76,7 +76,7 @@ func TestTurnContextNeverLeavesTheHostInBroadcasts(t *testing.T) {
 		defer stop()
 
 		turn := &contracts.TurnContext{Speaker: contracts.TurnSpeaker{Name: "jane"}}
-		d.fanOut(context.Background(), contracts.Event{T: eventwire.EventReply, Done: true, Text: "ok", Turn: turn})
+		d.voice.Show(context.Background(), contracts.Event{T: eventwire.EventReply, Done: true, Text: "ok", Turn: turn})
 
 		for _, event := range seen() {
 			if event.Turn != nil {

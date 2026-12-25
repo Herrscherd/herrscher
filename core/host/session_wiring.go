@@ -3,9 +3,8 @@ package host
 import (
 	"context"
 
-	"github.com/Herrscherd/herrscher/core/otelexport"
-
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
+	"github.com/Herrscherd/herrscher/core/otelexport"
 )
 
 func (t *sessionTable) telemetryExporter() otelexport.Exporter {

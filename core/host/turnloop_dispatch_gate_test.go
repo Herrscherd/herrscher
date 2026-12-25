@@ -103,7 +103,7 @@ func TestPausedReachesEmitTap(t *testing.T) {
 	defer cancel()
 	startDriver(ctx, t, d)
 
-	awaitSignal(t, tap.changed, "emitTap sees a paused event with reason \"cost\"", func() bool {
+	awaitSignal(t, tap.changed, "the publication shows a paused event with reason \"cost\"", func() bool {
 		return tap.has(func(e contracts.Event) bool { return e.T == eventwire.EventPaused && e.Text == "cost" })
 	})
 }
@@ -185,7 +185,7 @@ func (k *emitRecorder) scanRefusal(t *testing.T) refusalScan {
 
 func awaitRefusalAcknowledged(t *testing.T, tap *emitRecorder) {
 	t.Helper()
-	awaitSignal(t, tap.changed, "emitTap sees both the paused and the refusal status", func() bool {
+	awaitSignal(t, tap.changed, "the publication shows both the paused and the refusal status", func() bool {
 		scan := tap.scanRefusal(t)
 		return scan.paused && scan.refused
 	})

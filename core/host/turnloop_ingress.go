@@ -29,12 +29,9 @@ func (d *sessionDriver) enqueue(item queued) error {
 }
 
 func (d *sessionDriver) announceRefused(item queued) {
-	if item.ev.T != eventwire.EventInput || d.publish == nil {
-		return
+	if item.ev.T == eventwire.EventInput {
+		d.publish(d.signature.Own(abandonedEvent(item)))
 	}
-	event := abandonedEvent(item)
-	event.SessionIncarnation = d.incarnation
-	d.publish(event)
 }
 
 func (d *sessionDriver) RefuseSeed(task string, sender handoffSender) {
@@ -62,7 +59,7 @@ func (d *sessionDriver) Interrupt() {
 }
 
 func (d *sessionDriver) emitPaused(ctx context.Context, reason pause.Reason) {
-	d.fanOutHost(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
+	d.voice.Say(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
 }
 
 type handoffSender struct {

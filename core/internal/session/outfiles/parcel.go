@@ -76,3 +76,14 @@ func inBatches(files []contracts.OutboundFile, sizeOf func(contracts.OutboundFil
 	}
 	return batches
 }
+
+// SendersOf returns, by kind, the gateways that take files.
+func SendersOf(gateways []contracts.Gateway) map[string]contracts.FileSender {
+	senders := make(map[string]contracts.FileSender, len(gateways))
+	for _, gateway := range gateways {
+		if sender, ok := gateway.(contracts.FileSender); ok {
+			senders[gateway.Manifest().Kind] = sender
+		}
+	}
+	return senders
+}

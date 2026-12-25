@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 func quietNoon() time.Time {
@@ -124,7 +123,7 @@ func TestQuietWindowHoldsBackendNoticesOnTheGateway(t *testing.T) {
 	gateway := newNoticeGateway()
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 
-	driver.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: "12"})
+	driver.voice.NotifyFromAgent(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: "12"})
 	requireHeldBack(t, driver, gateway)
 }
 
@@ -136,99 +135,6 @@ type emittingNoticeGateway struct {
 
 func (g *emittingNoticeGateway) Emit(event contracts.Event) {
 	g.events = append(g.events, event)
-}
-
-func TestAFailedCompactionDuringTheQuietWindowSendsNoNoticeToTheGateway(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	failure := unavailableCompaction(t)
-
-	compactionVoice{driver: driver}.Fail(t.Context(), failure)
-
-	failures := 0
-	for _, event := range gateway.events {
-		if event.T != eventwire.EventCompactionFailed {
-			continue
-		}
-		failures++
-		if event.Value != failure.Bare.Value {
-			t.Fatalf("a compaction failure carries more than the bare failure to the gateway during the unheard window: %q", event.Value)
-		}
-	}
-	if failures != 1 {
-		t.Fatalf("%d compaction failures sent to the gateway, want one bare failure", failures)
-	}
-	requireHeldBack(t, driver, gateway.noticeGateway)
-}
-
-func TestQuietWindowHoldsTheUnsentFilesStatusOfAReply(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-
-	driver.noticeUnsentFiles(t.Context(), roomAt(0, gateway), []contracts.OutboundFile{{Name: "notes.md"}})
-
-	if len(gateway.events) != 0 {
-		t.Fatalf("an unsent-files status reached the gateway during the quiet window: %v", gateway.events)
-	}
-}
-
-func TestOutsideTheQuietWindowTheUnsentFilesStatusReachesTheGateway(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAfterNoon(), gateway)
-
-	driver.noticeUnsentFiles(t.Context(), roomAt(0, gateway), []contracts.OutboundFile{{Name: "notes.md"}})
-
-	if len(gateway.events) != 1 || gateway.events[0].T != eventwire.EventStatus {
-		t.Fatalf("outside the quiet window the gateway received %v, want one status", gateway.events)
-	}
-}
-
-func TestQuietWindowHoldsTheRefusedAttachmentTextButNotTheReply(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	reply := contracts.Event{T: eventwire.EventReply, Done: true, Text: "voici la réponse"}
-
-	driver.fanOutReply(t.Context(), reply, outbox.Frame{Refused: []string{"secret.bin"}}, false)
-
-	replies := 0
-	for _, event := range gateway.events {
-		if strings.Contains(event.Text, "secret.bin") {
-			t.Fatalf("the refused attachment's text reached the gateway during the quiet window: %q", event.Text)
-		}
-		if event.T == eventwire.EventReply && event.Text == reply.Text {
-			replies++
-		}
-	}
-	if replies != 1 {
-		t.Fatalf("the reply reached the gateway %d times with its own text, want once", replies)
-	}
-}
-
-func TestOutsideTheQuietWindowTheRefusedAttachmentTextReachesTheGateway(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAfterNoon(), gateway)
-
-	driver.fanOutReply(t.Context(), contracts.Event{T: eventwire.EventReply, Done: true, Text: "voici la réponse"}, outbox.Frame{Refused: []string{"secret.bin"}}, false)
-
-	for _, event := range gateway.events {
-		if strings.Contains(event.Text, "secret.bin") {
-			return
-		}
-	}
-	t.Fatalf("outside the quiet window the refused attachment's text never reached the gateway: %v", gateway.events)
-}
-
-func TestQuietWindowHoldsANoticeFannedOutToTheGateway(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-
-	driver.fanOutNotice(t.Context(), accountNotice())
-
-	for _, event := range gateway.events {
-		if event.Notice != nil {
-			t.Fatalf("a fanned-out notice reached the gateway during the quiet window: %+v", event.Notice)
-		}
-	}
 }
 
 func TestAHeldConnectorNoticeIsLoggedAsDebugNotAsAWarning(t *testing.T) {
@@ -251,121 +157,4 @@ func TestAConnectorNoticeNotHeardOutsideTheWindowIsAWarning(t *testing.T) {
 	if !strings.Contains(out.String(), "level=WARN") {
 		t.Fatalf("a connector notice not heard outside the window logged %q, want a warning", out.String())
 	}
-}
-
-func TestQuietWindowSendsOnlyTheBareCompactionFailureForABridgeGone(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	failure := hungUpCompaction(t)
-
-	compactionVoice{driver: driver}.Fail(t.Context(), failure)
-
-	if len(gateway.events) != 1 || gateway.events[0].Value != failure.Bare.Value {
-		t.Fatalf("a bridge_gone failure during the quiet window sent %v, want only the bare failure", gateway.events)
-	}
-}
-
-func TestOutsideTheQuietWindowABridgeGoneCarriesItsReason(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAfterNoon(), gateway)
-	failure := hungUpCompaction(t)
-
-	compactionVoice{driver: driver}.Fail(t.Context(), failure)
-
-	if len(gateway.events) != 1 || gateway.events[0].Value != failure.Event.Value {
-		t.Fatalf("outside the quiet window the bridge_gone failure sent %v, want the failure with its reason", gateway.events)
-	}
-}
-
-func TestQuietWindowHoldsAHostStatusOfFanOut(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	tap := &socketTap{}
-	driver := testDriver(driverNeeds{
-		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: gateway}),
-		quiet:     quietAtNoon(t, windowAroundNoon()),
-		publish:   tap.record,
-	})
-
-	driver.fanOutHost(t.Context(), contracts.Event{T: eventwire.EventStatus, Text: "budget atteint"})
-
-	for _, event := range gateway.events {
-		if strings.Contains(event.Text, "budget atteint") {
-			t.Fatalf("a host status reached the gateway during the quiet window: %+v", event)
-		}
-	}
-	if tapped := tap.snapshot(); len(tapped) != 1 {
-		t.Fatalf("the host status reached the events socket %d times, want once: the socket is never held", len(tapped))
-	}
-}
-
-func TestOutsideTheQuietWindowAHostStatusReachesTheGateway(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAfterNoon(), gateway)
-
-	driver.fanOutHost(t.Context(), contracts.Event{T: eventwire.EventStatus, Text: "budget atteint"})
-
-	for _, event := range gateway.events {
-		if strings.Contains(event.Text, "budget atteint") {
-			return
-		}
-	}
-	t.Fatalf("outside the quiet window the host status never reached the gateway: %v", gateway.events)
-}
-
-func TestQuietWindowHoldsACompactionProgressDetail(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-
-	compactionVoice{driver: driver}.Say(t.Context(), contracts.Event{T: eventwire.EventStatus, Text: "compactage en cours"})
-
-	for _, event := range gateway.events {
-		if strings.Contains(event.Text, "compactage en cours") {
-			t.Fatalf("a compaction progress detail reached the gateway during the quiet window: %+v", event)
-		}
-	}
-}
-
-func TestQuietWindowLetsTheAgentReplyAndASignInThrough(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-
-	driver.fanOut(t.Context(), contracts.Event{T: eventwire.EventReply, Done: true, Text: "réponse de l'agent"})
-	driver.fanOutNotice(t.Context(), contracts.Notice{Code: contracts.CodeMCPSignInRequired})
-
-	var reply, signIn bool
-	for _, event := range gateway.events {
-		reply = reply || event.Text == "réponse de l'agent"
-		signIn = signIn || (event.Notice != nil && event.Notice.Code == contracts.CodeMCPSignInRequired)
-	}
-	if !reply || !signIn {
-		t.Fatalf("during the quiet window the reply passed %v and the sign-in passed %v, want both", reply, signIn)
-	}
-}
-
-func TestQuietWindowHoldsThePluginNoteOfACompaction(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-
-	compactionVoice{driver: driver}.Say(t.Context(), compactionDoneEvent(t, "note du plugin", 0))
-
-	for _, event := range gateway.events {
-		if strings.Contains(event.Text, "note du plugin") {
-			t.Fatalf("a plugin note reached the gateway during the quiet window: %+v", event)
-		}
-	}
-}
-
-func TestOutsideTheQuietWindowThePluginNoteReachesTheGateway(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAfterNoon(), gateway)
-
-	compactionVoice{driver: driver}.Say(t.Context(), compactionDoneEvent(t, "note du plugin", 0))
-
-	for _, event := range gateway.events {
-		if strings.Contains(event.Text, "note du plugin") {
-			return
-		}
-	}
-	t.Fatalf("outside the quiet window the plugin note never reached the gateway: %v", gateway.events)
 }

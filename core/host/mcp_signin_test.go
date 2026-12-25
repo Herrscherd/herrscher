@@ -360,7 +360,7 @@ func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {
 	if ok {
 		t.Fatal("a turn was prepared while its MCP server was still to sign in")
 	}
-	if turnID, opened := fixture.driver.mark.Current(); opened {
+	if turnID := fixture.driver.signature.TurnID(); turnID != "" {
 		t.Fatalf("a turn %q was opened behind the sign in", turnID)
 	}
 	if !hasAbandonedEvent(*fixture.bus, "hello") {

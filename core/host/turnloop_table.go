@@ -308,7 +308,7 @@ func (t *sessionTable) postponeResume(session string) {
 	if driver == nil {
 		return
 	}
-	driver.tapEvent(driver.stamp(contracts.Event{T: eventwire.EventStatus, Text: driver.hostText(clitext.ResumePostponed, map[string]any{clitext.ParamName: session})}))
+	driver.voice.Publish(contracts.Event{T: eventwire.EventStatus, Text: driver.tongue.Text(clitext.ResumePostponed, map[string]any{clitext.ParamName: session})})
 }
 
 func (t *sessionTable) attemptSeeder() func(name, task string) bool {

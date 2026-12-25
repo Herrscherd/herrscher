@@ -141,8 +141,7 @@ func (d *sessionDriver) recordInterruption() error {
 }
 
 func (d *sessionDriver) currentTurnID() string {
-	turnID, _ := d.mark.Current()
-	return turnID
+	return d.signature.TurnID()
 }
 
 func (d *sessionDriver) enforceTokenGuard(ctx context.Context, guard *tokenGuard, e contracts.Event) {
@@ -151,7 +150,7 @@ func (d *sessionDriver) enforceTokenGuard(ctx context.Context, guard *tokenGuard
 		return
 	}
 	d.Interrupt()
-	d.fanOutNotice(ctx, tokenCeilingNotice(spent, guard.headroom))
+	d.voice.ShowNotice(ctx, tokenCeilingNotice(spent, guard.headroom))
 }
 
 func tokenCeilingNotice(spent, margin uint64) contracts.Notice {

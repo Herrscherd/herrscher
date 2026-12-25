@@ -93,8 +93,8 @@ func (s *sessionTable) lastActivity(name string) time.Time {
 }
 
 func (d *sessionDriver) askAccess(ctx context.Context, question *connection.Question) {
-	prompt := d.hostText(clitext.AccessPrompt, map[string]any{clitext.ParamPerson: question.Person, clitext.ParamConnection: question.Connection})
-	hint := d.hostText(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + question.ID, "Help": "approve --help"})
+	prompt := d.tongue.Text(clitext.AccessPrompt, map[string]any{clitext.ParamPerson: question.Person, clitext.ParamConnection: question.Connection})
+	hint := d.tongue.Text(clitext.ApprovalHint, map[string]any{clitext.ParamCommand: "approve allow|deny " + question.ID, "Help": "approve --help"})
 	prompter := d.prompter()
 	prompter.Publish(
 		contracts.Event{T: eventwire.EventApproval, Value: question.ID, Text: approvalview.DeadlineText(question.Expires)},

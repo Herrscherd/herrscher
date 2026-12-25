@@ -48,7 +48,7 @@ func newSettleOrder(refused string) *settleOrder {
 			TurnSettled: func(string) { order.steps = append(order.steps, stepSettled) },
 		},
 	})
-	d.mark.Open("turn-1")
+	d.signature.Open("turn-1")
 	order.driver = d
 	return order
 }

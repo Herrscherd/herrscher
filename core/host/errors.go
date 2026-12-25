@@ -57,8 +57,6 @@ func (e *NotFoundError) Notice() contracts.Notice {
 		return clitext.NamedNotice(contracts.CodeSessionNotFound, e.Name)
 	case kindAgent:
 		return clitext.NamedNotice(contracts.CodeAgentNotFound, e.Name)
-	case kindSchedule:
-		return clitext.NamedNotice(contracts.CodeScheduleNotFound, e.Name)
 	}
 	return contracts.Notice{Code: contracts.CodeEntityNotFound, Args: []contracts.Arg{contracts.Text("Kind", e.Kind), contracts.Text("Name", e.Name)}}
 }
@@ -375,38 +373,6 @@ func workerModelKey(reason agent.WorkerModelsReason) (clitext.Key, bool) {
 		return clitext.WorkerModelsDuplicateRole, true
 	}
 	return "", false
-}
-
-type scheduleExistsError struct {
-	Name string
-}
-
-func (e *scheduleExistsError) Error() string {
-	return fmt.Sprintf("a schedule named %q already exists", e.Name)
-}
-
-type scheduleBusyError struct {
-	Name string
-}
-
-func (e *scheduleBusyError) Error() string {
-	return fmt.Sprintf("schedule %q already has a turn in flight", e.Name)
-}
-
-type noDaemonToFireError struct {
-	Name string
-}
-
-func (e *noDaemonToFireError) Error() string {
-	return fmt.Sprintf("no running daemon to fire %q: `schedule run` needs `herrscher serve`", e.Name)
-}
-
-type taskNotTakenError struct {
-	Schedule string
-}
-
-func (e *taskNotTakenError) Error() string {
-	return fmt.Sprintf("schedule %q: no session took the task, see the daemon log", e.Schedule)
 }
 
 type invalidDurationError struct {

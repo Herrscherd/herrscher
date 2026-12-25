@@ -58,7 +58,6 @@ func TestNotFoundKindsRouteToTheirDedicatedCodes(t *testing.T) {
 		{kindSession, contracts.CodeSessionNotFound},
 		{liveSessionKind, contracts.CodeSessionNotFound},
 		{kindAgent, contracts.CodeAgentNotFound},
-		{kindSchedule, contracts.CodeScheduleNotFound},
 		{kindLead, contracts.CodeEntityNotFound},
 	}
 	for _, tc := range cases {
@@ -86,7 +85,6 @@ func TestNotFoundAndUnknownNoticesCarryTheirArgsAndEnglishText(t *testing.T) {
 	}{
 		{"session", &NotFoundError{Kind: kindSession, Name: "revue"}, `no session named "revue"`, contracts.CodeSessionNotFound, []string{"Name/1=revue"}},
 		{"agent", &NotFoundError{Kind: kindAgent, Name: "revue"}, `no agent named "revue"`, contracts.CodeAgentNotFound, []string{"Name/1=revue"}},
-		{"schedule", &NotFoundError{Kind: kindSchedule, Name: "nightly"}, `no schedule named "nightly"`, contracts.CodeScheduleNotFound, []string{"Name/1=nightly"}},
 		{"generic", &NotFoundError{Kind: kindLead, Name: "x"}, `no lead named "x"`, contracts.CodeEntityNotFound, []string{"Kind/1=lead", "Name/1=x"}},
 	}
 	for _, tc := range cases {

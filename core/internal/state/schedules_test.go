@@ -119,8 +119,8 @@ func TestAScheduleReachingTwoProjectsIsManagedByWritersOfBoth(t *testing.T) {
 func TestAddScheduleRefusesAnExistingName(t *testing.T) {
 	st := newOrgState(t)
 	must(t, st.AddSchedule(schedule.Schedule{Name: "digest", Task: "old"}))
-	if err := st.AddSchedule(schedule.Schedule{Name: "digest", Task: "new"}); !errors.Is(err, ErrScheduleExists) {
-		t.Fatalf("err = %v, want ErrScheduleExists", err)
+	if err := st.AddSchedule(schedule.Schedule{Name: "digest", Task: "new"}); !isScheduleExists(err) {
+		t.Fatalf("err = %v, want a schedule.ExistsError", err)
 	}
 	if len(st.Schedules) != 1 || st.Schedules[0].Task != "old" {
 		t.Fatalf("a refused add changed the schedules: %+v", st.Schedules)
@@ -147,4 +147,9 @@ func TestConcurrentAddsOfOneNameKeepOneSchedule(t *testing.T) {
 	if len(st.SnapshotSchedules()) != 1 {
 		t.Fatalf("schedules = %d, want 1", len(st.SnapshotSchedules()))
 	}
+}
+
+func isScheduleExists(err error) bool {
+	_, taken := errors.AsType[*schedule.ExistsError](err)
+	return taken
 }

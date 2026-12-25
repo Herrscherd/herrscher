@@ -142,6 +142,10 @@ const (
 	HostScheduleUnknown             = "cli.host.schedule.unknown"
 	HostScheduleLive                = "cli.host.schedule.live"
 	HostScheduleStatusPaused        = "cli.host.schedule.status_paused"
+	HostScheduleExists              = "cli.host.schedule.exists"
+	HostScheduleBusy                = "cli.host.schedule.busy"
+	HostScheduleNotTaken            = "cli.host.schedule.not_taken"
+	HostScheduleNoDaemon            = "cli.host.schedule.no_daemon"
 	HostErrWorktree                 = "cli.host.err.worktree"
 	HostErrWorkspaceTaken           = "cli.host.err.workspace_taken"
 	HostErrWorkspaceShared          = "cli.host.err.workspace_shared"
@@ -363,6 +367,10 @@ func hostKeys() map[Key][]string {
 		HostScheduleUnknown:             nil,
 		HostScheduleLive:                nil,
 		HostScheduleStatusPaused:        nil,
+		HostScheduleExists:              {ParamName},
+		HostScheduleBusy:                {ParamName},
+		HostScheduleNotTaken:            {ParamName},
+		HostScheduleNoDaemon:            {ParamName},
 		HostErrWorktree:                 nil,
 		HostErrWorkspaceTaken:           {ParamName, ParamOwner, ParamPath},
 		HostErrWorkspaceShared:          {ParamName, ParamOwner, ParamPath, ParamFrom, ParamFile},

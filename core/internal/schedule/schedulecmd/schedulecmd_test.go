@@ -1,9 +1,9 @@
-package host
+package schedulecmd
 
 import (
 	"context"
 	"errors"
-	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,39 +11,129 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
-	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/schedule/scheduler"
 )
 
-type fakeScheduleRunner struct {
-	fired []string
-	err   error
+var errUnknownAgent = errors.New("unknown agent")
+
+type book struct {
+	rows []schedule.Schedule
 }
 
-func (f *fakeScheduleRunner) fireNow(_ context.Context, name string) error {
-	if f.err != nil {
-		return f.err
+func (b *book) SnapshotSchedules() []schedule.Schedule { return slices.Clone(b.rows) }
+
+func (b *book) AddSchedule(sched schedule.Schedule) error {
+	if b.find(sched.Name) != nil {
+		return &schedule.ExistsError{Name: sched.Name}
 	}
-	f.fired = append(f.fired, name)
+	b.rows = append(b.rows, sched)
 	return nil
 }
 
-func testScheduleRegistry(t *testing.T, st *state.State, slot *schedulerSlot) *cli.Registry {
+func (b *book) RemoveSchedule(name string, _ authz.Actor) (bool, error) {
+	kept := slices.DeleteFunc(slices.Clone(b.rows), func(row schedule.Schedule) bool { return row.Name == name })
+	removed := len(kept) != len(b.rows)
+	b.rows = kept
+	return removed, nil
+}
+
+func (b *book) SetSchedulePaused(name string, paused bool, _ authz.Actor) (bool, error) {
+	row := b.find(name)
+	if row == nil {
+		return false, nil
+	}
+	row.Paused = paused
+	return true, nil
+}
+
+func (b *book) StampScheduleRun(name, stampedAt string) error {
+	if row := b.find(name); row != nil {
+		row.LastRun = stampedAt
+	}
+	return nil
+}
+
+func (b *book) find(name string) *schedule.Schedule {
+	for idx := range b.rows {
+		if b.rows[idx].Name == name {
+			return &b.rows[idx]
+		}
+	}
+	return nil
+}
+
+type noProjects struct{}
+
+func (noProjects) ProjectNamed(name string) (scheduler.Project, error) {
+	return scheduler.Project{Name: name}, nil
+}
+
+func (noProjects) SessionProjectName(string) string { return "" }
+
+func (noProjects) RequireProjectWriter(string, authz.Actor) error { return nil }
+
+type bench struct {
+	reg       *cli.Registry
+	book      *book
+	fired     []string
+	fireFault error
+}
+
+func (b *bench) fire(_ context.Context, name string) error {
+	if b.fireFault != nil {
+		return b.fireFault
+	}
+	b.fired = append(b.fired, name)
+	return nil
+}
+
+func newBench(t *testing.T) *bench {
 	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if slot == nil {
-		slot = &schedulerSlot{}
+	bench := &bench{reg: cli.NewRegistry(clitext.NewMessages()), book: &book{}}
+	node, err := Family(Needs{
+		Messages: clitext.NewMessages(),
+		Lang:     func() i18n.Language { return i18n.English },
+		Desk: scheduler.NewDesk(scheduler.DeskNeeds{
+			Book:         bench.book,
+			Projects:     noProjects{},
+			ActorOf:      func(string) (authz.Actor, error) { return authz.PersonActor("sam"), nil },
+			RequireAgent: requireScout,
+			SessionLive:  func(string) bool { return false },
+			Fire:         bench.fire,
+		}),
+		Now: func() (time.Time, error) { return time.Now(), nil },
+	})
+	if err != nil {
+		t.Fatalf("Family: %v", err)
 	}
-	if err := mountScheduleFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, fakeAgents{known: map[string]bool{"scout": true}}, slot); err != nil {
-		t.Fatalf("mountScheduleFamily: %v", err)
+	if err := bench.reg.MountNative(node); err != nil {
+		t.Fatalf("MountNative: %v", err)
 	}
-	return reg
+	return bench
+}
+
+func requireScout(name string) error {
+	if name != "scout" {
+		return errUnknownAgent
+	}
+	return nil
+}
+
+func operator(t *testing.T) context.Context {
+	t.Helper()
+	return authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal})
+}
+
+func dispatchText(ctx context.Context, reg *cli.Registry, args []string) (string, error) {
+	res, err := reg.Dispatch(ctx, args)
+	return cli.Render(clitext.NewMessages(), res, err, false, i18n.English)
 }
 
 func TestScheduleAddRefusesWhatCannotRun(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
+	bench := newBench(t)
+	reg, st := bench.reg, bench.book
 	cases := []struct {
 		name string
 		args []string
@@ -57,7 +147,7 @@ func TestScheduleAddRefusesWhatCannotRun(t *testing.T) {
 		{"bad grace", []string{"schedule", "add", "--name", "d", "--agent", "scout", "--every", "30m", "--task", "t", "--grace", "later"}},
 	}
 	for _, tc := range cases {
-		if _, err := reg.Dispatch(WithLocalOperator(context.Background()), tc.args); err == nil {
+		if _, err := reg.Dispatch(operator(t), tc.args); err == nil {
 			t.Errorf("schedule add (%s) accepted, want an error", tc.name)
 		}
 	}
@@ -67,9 +157,9 @@ func TestScheduleAddRefusesWhatCannotRun(t *testing.T) {
 }
 
 func TestScheduleAddStampsCreatedAtSoTheFirstWindowIsCounted(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
-	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), []string{
+	bench := newBench(t)
+	reg, st := bench.reg, bench.book
+	if _, err := reg.Dispatch(operator(t), []string{
 		"schedule", "add", "--name", "digest",
 		"--agent", "scout", "--every", "30m", "--task", "t",
 	}); err != nil {
@@ -85,9 +175,9 @@ func TestScheduleAddStampsCreatedAtSoTheFirstWindowIsCounted(t *testing.T) {
 }
 
 func TestScheduleAddThenListThenRemove(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
-	ctx := WithLocalOperator(context.Background())
+	bench := newBench(t)
+	reg, st := bench.reg, bench.book
+	ctx := operator(t)
 	if _, err := reg.Dispatch(ctx, []string{
 		"schedule", "add", "--name", "digest",
 		"--agent", "scout", "--cron", "0 9 * * 1-5", "--task", "read the PRs",
@@ -130,7 +220,7 @@ func assertDigestListed(ctx context.Context, t *testing.T, reg *cli.Registry) {
 	}
 }
 
-func assertDigestPaused(ctx context.Context, t *testing.T, reg *cli.Registry, st *state.State, verb string, wantPaused bool) {
+func assertDigestPaused(ctx context.Context, t *testing.T, reg *cli.Registry, st *book, verb string, wantPaused bool) {
 	t.Helper()
 	if _, err := reg.Dispatch(ctx, []string{"schedule", verb, "--name", "digest"}); err != nil {
 		t.Fatalf("schedule %s: %v", verb, err)
@@ -151,9 +241,9 @@ func assertUnknownScheduleRejected(ctx context.Context, t *testing.T, reg *cli.R
 }
 
 func TestScheduleResumeRestartsTheCadenceFromNow(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
-	ctx := WithLocalOperator(context.Background())
+	bench := newBench(t)
+	reg, st := bench.reg, bench.book
+	ctx := operator(t)
 	if _, err := reg.Dispatch(ctx, []string{
 		"schedule", "add", "--name", "digest",
 		"--agent", "scout", "--every", "30m", "--task", "t",
@@ -175,9 +265,9 @@ func TestScheduleResumeRestartsTheCadenceFromNow(t *testing.T) {
 }
 
 func TestScheduleAddSaysWhenTheNamedSessionIsNotThere(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
-	out, err := dispatchText(WithLocalOperator(context.Background()), reg, []string{
+	bench := newBench(t)
+	reg, st := bench.reg, bench.book
+	out, err := dispatchText(operator(t), reg, []string{
 		"schedule", "add", "--name", "digest",
 		"--session", "typo", "--every", "30m", "--task", "t",
 	})
@@ -193,16 +283,16 @@ func TestScheduleAddSaysWhenTheNamedSessionIsNotThere(t *testing.T) {
 }
 
 func TestScheduleListCountsTheNextWindowFromTheAnchor(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
+	bench := newBench(t)
+	reg, st := bench.reg, bench.book
 	anchor := time.Now().Add(-8 * time.Hour).UTC().Truncate(time.Second)
-	if err := st.PutSchedule(schedule.Schedule{
+	if err := st.AddSchedule(schedule.Schedule{
 		Name: "digest", Session: "live", Every: "24h", Task: "t",
 		CreatedAt: anchor.Format(time.RFC3339),
 	}); err != nil {
-		t.Fatalf("PutSchedule: %v", err)
+		t.Fatalf("AddSchedule: %v", err)
 	}
-	out, err := dispatchText(WithLocalOperator(context.Background()), reg, []string{"schedule", "list"})
+	out, err := dispatchText(operator(t), reg, []string{"schedule", "list"})
 	if err != nil {
 		t.Fatalf("schedule list: %v", err)
 	}
@@ -213,15 +303,15 @@ func TestScheduleListCountsTheNextWindowFromTheAnchor(t *testing.T) {
 }
 
 func TestScheduleListNamesNoWindowForAPausedSchedule(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
-	if err := st.PutSchedule(schedule.Schedule{
+	bench := newBench(t)
+	reg, st := bench.reg, bench.book
+	if err := st.AddSchedule(schedule.Schedule{
 		Name: "digest", Session: "live", Every: "1h", Task: "t", Paused: true,
 		CreatedAt: time.Now().Add(-8 * time.Hour).UTC().Format(time.RFC3339),
 	}); err != nil {
-		t.Fatalf("PutSchedule: %v", err)
+		t.Fatalf("AddSchedule: %v", err)
 	}
-	out, err := dispatchText(WithLocalOperator(context.Background()), reg, []string{"schedule", "list"})
+	out, err := dispatchText(operator(t), reg, []string{"schedule", "list"})
 	if err != nil {
 		t.Fatalf("schedule list: %v", err)
 	}
@@ -231,9 +321,8 @@ func TestScheduleListNamesNoWindowForAPausedSchedule(t *testing.T) {
 }
 
 func TestScheduleListSaysWhenThereIsNothing(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
-	out, err := dispatchText(WithLocalOperator(context.Background()), reg, []string{"schedule", "list"})
+	reg := newBench(t).reg
+	out, err := dispatchText(operator(t), reg, []string{"schedule", "list"})
 	if err != nil {
 		t.Fatalf("schedule list: %v", err)
 	}
@@ -242,76 +331,31 @@ func TestScheduleListSaysWhenThereIsNothing(t *testing.T) {
 	}
 }
 
-func TestScheduleRunNeedsALiveDaemon(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
-	_, err := reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "run", "--name", "digest"})
-	if err == nil || !strings.Contains(err.Error(), "serve") {
-		t.Fatalf("schedule run without a daemon = %v, want an error pointing at `herrscher serve`", err)
-	}
-}
-
-func TestScheduleVerbsAreInTheRealRegistry(t *testing.T) {
-	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	approvalTab := testApprovals(t, servedTo(sessionTab))
-	ctx, cancel := context.WithCancel(WithLocalOperator(context.Background()))
-	defer cancel()
-	dir := t.TempDir()
-	st := state.NewState(filepath.Join(dir, "s.json"))
-	sup := supervisor.NewSupervisor(ctx, "/nonexistent/herrscher", testRuntime(t), nil)
-	reg, _, err := buildTestRegistry(ctx, Options{Runtime: testRuntime(t), StatePath: filepath.Join(dir, "s.json"), DefaultCmd: "banyan"}, st, sup, nil, approvalTab, sessionTab)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, dispatchErr := reg.Dispatch(ctx, []string{
-		"schedule", "add", "--name", "digest",
-		"--session", "live", "--every", "30m", "--task", "read the PRs",
-	}); dispatchErr != nil {
-		t.Fatalf("schedule add: %v", dispatchErr)
-	}
-	out, err := dispatchText(ctx, reg, []string{"schedule", "list"})
-	if err != nil {
-		t.Fatalf("schedule list: %v", err)
-	}
-	if !strings.Contains(out, "digest") {
-		t.Fatalf("schedule list = %q, want the row just added", out)
-	}
-	for _, verb := range []string{"pause", "resume", "rm"} {
-		if _, err := reg.Dispatch(ctx, []string{"schedule", verb, "--name", "digest"}); err != nil {
-			t.Fatalf("schedule %s: %v", verb, err)
-		}
-	}
-	if _, err := reg.Dispatch(ctx, []string{"schedule", "run", "--name", "digest"}); err == nil {
-		t.Error("schedule run without a daemon accepted, want an error")
-	}
-}
-
-func TestScheduleRunReachesTheLoop(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	runner := &fakeScheduleRunner{}
-	reg := testScheduleRegistry(t, st, &schedulerSlot{sched: runner})
-	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "run", "--name", "digest"}); err != nil {
+func TestScheduleRunFiresTheNamedSchedule(t *testing.T) {
+	bench := newBench(t)
+	if _, err := bench.reg.Dispatch(operator(t), []string{"schedule", "run", "--name", "digest"}); err != nil {
 		t.Fatalf("schedule run: %v", err)
 	}
-	if len(runner.fired) != 1 || runner.fired[0] != "digest" {
-		t.Fatalf("fired = %v, want digest", runner.fired)
+	if len(bench.fired) != 1 || bench.fired[0] != "digest" {
+		t.Fatalf("fired = %v, want digest", bench.fired)
 	}
-	runner.err = errors.New("no schedule named \"ghost\"")
-	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), []string{"schedule", "run", "--name", "ghost"}); err == nil {
-		t.Error("schedule run on an unknown name accepted, want the loop's error surfaced")
+	bench.fireFault = &schedule.NotFoundError{Name: "ghost"}
+	_, err := bench.reg.Dispatch(operator(t), []string{"schedule", "run", "--name", "ghost"})
+	if missing, ok := errors.AsType[*schedule.NotFoundError](err); !ok || missing.Name != "ghost" {
+		t.Errorf("schedule run ghost: err = %v, want the refusal of the scheduler", err)
 	}
 }
 
 func TestScheduleAddRefusesANameAlreadyTaken(t *testing.T) {
-	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	reg := testScheduleRegistry(t, st, nil)
+	bench := newBench(t)
+	reg, st := bench.reg, bench.book
 	add := []string{"schedule", "add", "--name", "d", "--agent", "scout", "--every", "30m", "--task", "t"}
-	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), add); err != nil {
+	if _, err := reg.Dispatch(operator(t), add); err != nil {
 		t.Fatal(err)
 	}
-	var taken *scheduleExistsError
-	if _, err := reg.Dispatch(WithLocalOperator(context.Background()), add); !errors.As(err, &taken) {
-		t.Fatalf("a second schedule named d: err = %v, want scheduleExistsError", err)
+	_, err := reg.Dispatch(operator(t), add)
+	if taken, ok := errors.AsType[*schedule.ExistsError](err); !ok || taken.Name != "d" {
+		t.Fatalf("a second schedule named d: err = %v, want a schedule.ExistsError naming d", err)
 	}
 	if got := st.SnapshotSchedules(); len(got) != 1 {
 		t.Fatalf("SnapshotSchedules = %d, want 1", len(got))

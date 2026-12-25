@@ -3,6 +3,7 @@ package signinwait_test
 import (
 	"context"
 	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -17,6 +18,7 @@ const (
 )
 
 type desk struct {
+	mu        sync.Mutex
 	pending   []string
 	arrivals  *signinwait.Arrivals
 	asked     [][]string
@@ -31,7 +33,7 @@ func newDesk(pending ...string) *desk {
 
 func (d *desk) gate() *signinwait.Gate {
 	return signinwait.NewGate(signinwait.Needs{
-		Pending: func(context.Context) []string { return slices.Clone(d.pending) },
+		Pending: func(context.Context) []string { return d.unsigned() },
 		Arrival: func() <-chan struct{} { return d.arrivals.Next(person) },
 		Ask: func(_ context.Context, servers []string) func(context.Context) {
 			d.asked = append(d.asked, servers)
@@ -46,8 +48,20 @@ func (d *desk) gate() *signinwait.Gate {
 	})
 }
 
-func (d *desk) signIn(server string) {
+func (d *desk) unsigned() []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.Clone(d.pending)
+}
+
+func (d *desk) signInUnannounced(server string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	d.pending = slices.DeleteFunc(d.pending, func(name string) bool { return name == server })
+}
+
+func (d *desk) signIn(server string) {
+	d.signInUnannounced(server)
 	d.arrivals.Signal(person)
 }
 
@@ -179,7 +193,7 @@ func TestAServerSignedInUnannouncedIsSeenAtTheLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDesk("agenda")
 		done := awaitInBackground(t.Context(), d.gate())
-		d.pending = nil
+		d.signInUnannounced("agenda")
 		time.Sleep(waitLimit)
 
 		requireOutcome(t, done, signinwait.Ready)

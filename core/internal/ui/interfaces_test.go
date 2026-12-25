@@ -126,11 +126,11 @@ func rejectedInterfaceCases(t *testing.T) map[string]rejectedInterfaceCase {
 			want:   contracts.CodeHealthInterfaceText,
 		},
 		"catalog unreadable": {
-			plugin: pluginWithCatalog(t, "album", fstest.MapFS{"en.json": {Data: []byte("not json")}}),
+			plugin: albumWithCatalog(t, fstest.MapFS{"en.json": {Data: []byte("not json")}}),
 			want:   contracts.CodeHealthInterfaceCatalog,
 		},
 		"catalog too large": {
-			plugin: pluginWithCatalog(t, "album", fstest.MapFS{"en.json": {Data: []byte(strings.Repeat(" ", catalogMaxBytes+1))}}),
+			plugin: albumWithCatalog(t, fstest.MapFS{"en.json": {Data: []byte(strings.Repeat(" ", catalogMaxBytes+1))}}),
 			want:   contracts.CodeHealthInterfaceCatalog,
 		},
 		"verb not declared": {

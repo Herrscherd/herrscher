@@ -107,9 +107,9 @@ func running(t *testing.T, kind string, verb ...string) contracts.Plugin {
 	})
 }
 
-func pluginWithCatalog(t *testing.T, kind string, catalogs fstest.MapFS) contracts.Plugin {
+func albumWithCatalog(t *testing.T, catalogs fstest.MapFS) contracts.Plugin {
 	t.Helper()
-	plugin := drawingPlugin(t, kind, func(*contracts.UIDeclaration) {})
+	plugin := drawingPlugin(t, "album", func(*contracts.UIDeclaration) {})
 	plugin.Catalog = catalogs
 	return plugin
 }

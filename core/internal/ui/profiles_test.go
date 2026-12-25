@@ -290,7 +290,7 @@ func TestProfilesResetGuardRunsUnderTheLock(t *testing.T) {
 	go func() {
 		done <- profiles.Reset(alex, expecting(current))
 	}()
-	waitUntilParkedIn(t, "(*Profiles).reset", "sync.Mutex.Lock")
+	waitUntilParkedIn(t, "(*Profiles).Reset", "sync.Mutex.Lock")
 	if err = os.WriteFile(path, []byte(rewritten), fileMode); err != nil {
 		t.Fatalf("rewrite under the lock = %v", err)
 	}

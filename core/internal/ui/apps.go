@@ -91,9 +91,10 @@ func (a *Apps) List(ctx context.Context) ([]AppSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	served := make(map[string]bool)
-	for _, app := range a.served(ctx) {
-		served[app.bundle.Kind] = true
+	drawn := a.served(ctx)
+	served := make(map[string]bool, len(drawn))
+	for index := range drawn {
+		served[drawn[index].bundle.Kind] = true
 	}
 	summaries := make([]AppSummary, 0, len(stored))
 	for _, app := range stored {

@@ -134,7 +134,7 @@ func relayedMention(id, text string) contracts.Message {
 
 func relayBatch(t *testing.T, d *sessionDriver, msgs []contracts.Message) {
 	t.Helper()
-	readSalon(t, d, "chat", readChannel, newCursorReader(2, msgs))
+	readSalon(t, d, "chat", newCursorReader(2, msgs))
 }
 
 func relayCursorState(t *testing.T) *state.State {

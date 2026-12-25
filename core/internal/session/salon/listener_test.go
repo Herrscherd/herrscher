@@ -14,6 +14,7 @@ func TestASalonChangeMovesTheReading(t *testing.T) {
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	s.cursors.saved[place{banyan, "S2"}] = "m9"
 	listen(t, s, oneRead, func(t *testing.T, listener *Listener) {
+		t.Helper()
 		s.sources[0] = pinned(banyan, "S2", latter)
 		listener.Reconcile()
 		time.Sleep(time.Second)
@@ -32,6 +33,7 @@ func TestAnUnchangedSalonKeepsItsReading(t *testing.T) {
 	s := newSession(pinned(banyan, "S1", reader))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, oneRead, func(t *testing.T, listener *Listener) {
+		t.Helper()
 		listener.Reconcile()
 		listener.Start(t.Context())
 		synctest.Wait()
@@ -45,6 +47,7 @@ func TestAClosedSalonNoLongerMovesItsCursor(t *testing.T) {
 	s := newSession(pinned(banyan, "S1", newReader([]contracts.Message{human("m6")})))
 	s.cursors.saved[place{banyan, "S1"}] = "m5"
 	listen(t, s, oneRead, func(t *testing.T, listener *Listener) {
+		t.Helper()
 		s.sources = nil
 		listener.Reconcile()
 		s.reads[0].Settle()

@@ -52,7 +52,3 @@ func shareChannel(driver *sessionDriver, channel string) {
 func holdChatToAgreements(driver *sessionDriver) {
 	driver.audience.Bind(audience.Following{Gateways: followersOf(driver), Levels: map[string]string{"chat": audience.LevelAgreements}})
 }
-
-func pinnedSource(kind, channel string, reader contracts.ChannelReader) audience.Source {
-	return audience.Source{Kind: kind, Feed: audience.Feed{Reader: reader, Channel: channel, Pinned: true}}
-}

@@ -20,14 +20,14 @@ type bridge struct {
 	givenUp int
 }
 
-func newBridge(t *testing.T, waits Waits) *bridge {
+func newBridge(t *testing.T) *bridge {
 	t.Helper()
 	b := &bridge{to: make(chan contracts.Event), from: make(chan contracts.Event)}
 	b.link = bridgelink.New(b.to, b.from)
 	if err := b.link.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	b.Calls = New(Needs{Link: b.link, GiveUp: func() { b.givenUp++ }, Waits: waits})
+	b.Calls = New(Needs{Link: b.link, GiveUp: func() { b.givenUp++ }})
 	return b
 }
 

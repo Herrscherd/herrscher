@@ -54,7 +54,7 @@ func TestEachStageThatRanIsRecordedWithItsNote(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			fixture := newRunnerFixture(t, settingsOf(80, stagePlugin("oak", &tc.oak)), &fakeBridge{answers: []compactAnswer{tc.backend}})
+			fixture := newRunnerFixture(t, settingsOf(80, oakPlugin(&tc.oak)), &fakeBridge{answers: []compactAnswer{tc.backend}})
 			fixture.Manual(t.Context())
 			got := notesOf(fixture.runs)
 			if len(got) != len(tc.want) {
@@ -71,7 +71,7 @@ func TestEachStageThatRanIsRecordedWithItsNote(t *testing.T) {
 
 func TestAFailedStageWithoutFiguresLeavesATimedEntry(t *testing.T) {
 	stage := &fakeStage{err: errors.New("boom")}
-	fixture := newRunnerFixture(t, settingsOf(80, stagePlugin("oak", stage)), &fakeBridge{})
+	fixture := newRunnerFixture(t, settingsOf(80, oakPlugin(stage)), &fakeBridge{})
 	stage.takes = func() { fixture.now = fixture.now.Add(3 * time.Second) }
 	fixture.Manual(t.Context())
 	if len(fixture.runs) != 1 {
@@ -85,7 +85,7 @@ func TestAFailedStageWithoutFiguresLeavesATimedEntry(t *testing.T) {
 
 func TestAStageIsRecordedUnderTheNameOfTheStack(t *testing.T) {
 	stage := &fakeStage{result: contracts.CompactResult{Done: true, Stats: statsOf("its own name", contracts.CompactDone)}}
-	fixture := newRunnerFixture(t, settingsOf(80, stagePlugin("oak", stage)), &fakeBridge{})
+	fixture := newRunnerFixture(t, settingsOf(80, oakPlugin(stage)), &fakeBridge{})
 	fixture.Manual(t.Context())
 	if len(fixture.runs) != 1 || fixture.runs[0].Stats.Stage != "oak" {
 		t.Fatalf("runs = %+v, want one named oak", fixture.runs)

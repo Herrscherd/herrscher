@@ -19,7 +19,7 @@ func sizesFrame(tokens int) contracts.Event {
 
 func TestTheSizesAreTheOnesTheBridgeAnswersToThisCall(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := newBridge(t, Waits{})
+		b := newBridge(t)
 		done := b.askSizes(t.Context())
 		request := <-b.to
 		if request.T != probewire.EventProbe {
@@ -49,7 +49,7 @@ func TestAMeasureThatEndsNeverInterruptsTheTurn(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				b := newBridge(t, Waits{})
+				b := newBridge(t)
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
 				done := b.askSizes(ctx)

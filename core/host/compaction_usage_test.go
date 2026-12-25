@@ -156,7 +156,7 @@ func TestCompactionStatsReachTheUsageLedgerThroughTheBridge(t *testing.T) {
 	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
 		d.sink.Usage = capture.add
 	})
-	askCompaction(t, f.driver, "")
+	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	stats := stageStats("backend", contracts.CompactShort)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 30_000, TokensMeasured: true, Note: "compacté", Stats: &stats})
@@ -195,7 +195,7 @@ func TestCompactionStageOutcomeReachesTheUsageLedger(t *testing.T) {
 			f := newConfiguredCompactFixture(t, backendfixture.Kind, policyOf(t, settings), func(d *sessionDriver) {
 				d.sink.Usage = capture.add
 			})
-			askCompaction(t, f.driver, "")
+			askCompaction(t, f.driver)
 			if tc.err == nil {
 				nextFrame(t, f)
 				f.from <- measuredAnswer(t, 30_000)

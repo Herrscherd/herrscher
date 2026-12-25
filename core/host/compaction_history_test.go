@@ -10,7 +10,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
@@ -32,8 +31,8 @@ func (s readingStage) Compact(ctx context.Context, req contracts.CompactRequest,
 func TestHangupDuringAHistoryReadReleasesTheStage(t *testing.T) {
 	stage := readingStage{read: make(chan error, 1)}
 	settings := withStage(compactSettings(92, "oak", contracts.CompactStageBackend), "oak", stage)
-	f := newCompactFixture(t, backendfixture.Kind, policyOf(t, settings))
-	askCompaction(t, f.driver, "")
+	f := newCompactFixture(t, policyOf(t, settings))
+	askCompaction(t, f.driver)
 	if frame := nextFrame(t, f); frame.T != historywire.EventRead {
 		t.Fatalf("frame = %+v, want %s", frame, historywire.EventRead)
 	}

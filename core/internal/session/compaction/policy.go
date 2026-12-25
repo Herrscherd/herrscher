@@ -103,8 +103,8 @@ func (p *Policy) readLimits(settings Settings) {
 func (p *Policy) readBackends(backends []contracts.Plugin) {
 	for index := range backends {
 		manifest := &backends[index].Manifest
-		p.backends[manifest.Kind] = manifest.Capabilities.Compactor
-		p.historyEditors[manifest.Kind] = manifest.Capabilities.HistoryEditor
+		p.backends[manifest.Kind] = p.backends[manifest.Kind] || manifest.Capabilities.Compactor
+		p.historyEditors[manifest.Kind] = p.historyEditors[manifest.Kind] || manifest.Capabilities.HistoryEditor
 	}
 }
 

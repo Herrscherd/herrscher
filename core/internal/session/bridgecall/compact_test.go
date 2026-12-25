@@ -18,7 +18,7 @@ func ignoreProgress(contracts.BackendEvent) {}
 
 func TestALateReplyIsNotTakenByTheNextCompaction(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := newBridge(t, Waits{})
+		b := newBridge(t)
 		started := time.Now()
 		given := b.askCompaction(t.Context(), ignoreProgress)
 		first := <-b.to
@@ -53,7 +53,7 @@ func TestALateReplyIsNotTakenByTheNextCompaction(t *testing.T) {
 
 func TestACompactionReturnsWhileTheTurnIsBehind(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := newBridge(t, Waits{})
+		b := newBridge(t)
 		b.sendTurnFrames(bridgelink.Backlog)
 		done := b.askCompaction(t.Context(), ignoreProgress)
 		request := <-b.to
@@ -67,7 +67,7 @@ func TestACompactionReturnsWhileTheTurnIsBehind(t *testing.T) {
 
 func TestACompactionIsGivenUpWhenTheTurnIsTooFarBehind(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := newBridge(t, Waits{})
+		b := newBridge(t)
 		done := b.askCompaction(t.Context(), ignoreProgress)
 		<-b.to
 		b.sendTurnFrames(bridgelink.Ceiling)
@@ -83,7 +83,7 @@ func TestACompactionIsGivenUpWhenTheTurnIsTooFarBehind(t *testing.T) {
 
 func TestTheFailureOfTheBackendIsTheOneOfTheCompaction(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		b := newBridge(t, Waits{})
+		b := newBridge(t)
 		done := b.askCompaction(t.Context(), ignoreProgress)
 		request := <-b.to
 		b.from <- compactwire.Answer(request, compactwire.NoPort())

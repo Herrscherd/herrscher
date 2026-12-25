@@ -76,17 +76,17 @@ func (v compactionVoice) Notify(ctx context.Context, notice contracts.Notice, fa
 }
 
 func (v compactionVoice) Fail(ctx context.Context, failure compaction.Failure) {
-	d := v.driver
-	d.tapEvent(d.stamp(failure.Event))
-	if d.saidElsewhere {
+	driver := v.driver
+	driver.tapEvent(driver.stamp(failure.Event))
+	if driver.saidElsewhere {
 		return
 	}
-	for _, room := range d.audience.Rooms(audience.Stream) {
-		if d.quiet.Active() || v.offered(ctx, room, failure) {
-			d.delivery.Emit(ctx, room, failure.Bare)
+	for _, room := range driver.audience.Rooms(audience.Stream) {
+		if driver.quiet.Active() || v.offered(ctx, room, failure) {
+			driver.delivery.Emit(ctx, room, failure.Bare)
 			continue
 		}
-		d.delivery.Emit(ctx, room, failure.Event)
+		driver.delivery.Emit(ctx, room, failure.Event)
 	}
 }
 

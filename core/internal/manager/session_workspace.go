@@ -31,6 +31,7 @@ type workspace struct {
 	reused  bool
 	scratch bool
 	hookErr error
+	claim   worktree.Claim
 }
 
 type placement struct {
@@ -67,19 +68,30 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 	if err != nil {
 		return placement{}, err
 	}
-	if req.runtime.agent != "" {
-		selection, provisionErr := h.provisionAgent(ctx, req, worktrees, repo, &space)
-		if provisionErr != nil {
-			return placement{}, provisionErr
-		}
-		return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, home: home, space: space, mcp: selection}, nil
-	}
-	selection, err := h.provisionSessionMCP(ctx, req, &space)
-	if err != nil {
-		h.rollbackWorkspace(ctx, worktrees, repo, req.name, space)
+	place := placement{wt: worktrees, repo: repo, project: project, repoName: repoName, home: home, space: space}
+	if err = h.finishPlacement(ctx, req, &place); err != nil {
+		place.space.claim.Release()
 		return placement{}, err
 	}
-	return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, home: home, space: space, mcp: selection}, nil
+	return place, nil
+}
+
+func (h *Handler) finishPlacement(ctx context.Context, req *createRequest, place *placement) error {
+	if req.runtime.agent != "" {
+		selection, err := h.provisionAgent(ctx, req, place.wt, place.repo, &place.space)
+		if err != nil {
+			return err
+		}
+		place.mcp = selection
+		return nil
+	}
+	selection, err := h.provisionSessionMCP(ctx, req, &place.space)
+	if err != nil {
+		h.rollbackWorkspace(ctx, place.wt, place.repo, req.name, place.space)
+		return err
+	}
+	place.mcp = selection
+	return nil
 }
 
 func (h *Handler) placeWorkspace(ctx context.Context, worktrees Worktrees, repo string, home bool, req createRequest) (workspace, error) {
@@ -149,13 +161,29 @@ func (h *Handler) ensureWorkspace(ctx context.Context, worktrees Worktrees, repo
 	return h.checkoutWorkspace(ctx, worktrees, repo, req.name, req.base)
 }
 
+func (h *Handler) reserveWorktree(worktrees Worktrees, name, path string) (worktree.Claim, error) {
+	claim, err := worktrees.Claim(path)
+	if errors.Is(err, worktree.ErrClaimed) {
+		return worktree.Claim{}, h.failure(clitext.HostErrWorkspaceBusy, clitext.Params{clitext.ParamName: strconv.Quote(name), clitext.ParamPath: strconv.Quote(path)}, ErrWorkspaceTaken)
+	}
+	if err != nil {
+		return worktree.Claim{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
+	}
+	return claim, nil
+}
+
 func (h *Handler) checkoutWorkspace(ctx context.Context, worktrees Worktrees, repo, name, base string) (workspace, error) {
+	claim, err := h.reserveWorktree(worktrees, name, worktrees.Path(repo, name))
+	if err != nil {
+		return workspace{}, err
+	}
 	reused := worktrees.PreExisting(ctx, repo, name)
 	checkout, err := worktrees.Checkout(ctx, repo, name, base)
 	if err != nil {
+		claim.Release()
 		return workspace{}, h.causedBy(clitext.HostErrWorktree, clitext.Params{}, err)
 	}
-	return workspace{path: checkout.Path, base: checkout.Base, reused: reused}, nil
+	return workspace{path: checkout.Path, base: checkout.Base, reused: reused, claim: claim}, nil
 }
 
 func (h *Handler) claimWorkspace(req createRequest, path string) error {

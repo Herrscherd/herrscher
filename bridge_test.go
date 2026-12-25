@@ -135,7 +135,7 @@ func TestBackendFlagsCarryModelID(t *testing.T) {
 	if err := fs.Parse([]string{"--cmd", "banyan", "--vendor", "banyan", "--model", "gw-banyan-opal-5"}); err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	req := f.request(nil, "")
+	req := f.request(nil, "", "")
 	if req.ModelID != "gw-banyan-opal-5" {
 		t.Fatalf("BackendRequest.ModelID = %q, want the --model value", req.ModelID)
 	}
@@ -148,7 +148,7 @@ func TestBackendFlagsCarryModelID(t *testing.T) {
 	if err := fs.Parse([]string{"--cmd", "banyan"}); err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if got := f.request(nil, "").ModelID; got != "" {
+	if got := f.request(nil, "", "").ModelID; got != "" {
 		t.Fatalf("a call with no --model produced ModelID %q", got)
 	}
 }
@@ -206,7 +206,7 @@ func TestBridgeRequestsNameTheLearnedSkillHomeOfTheWorkingDirectory(t *testing.T
 	if err := fs.Parse([]string{"--cmd", "banyan"}); err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	if got, want := f.request(nil, workingSkillRoot()).SkillRoot, skills.LearnedHome(dir); got != want {
+	if got, want := f.request(nil, workingSkillRoot(), "").SkillRoot, skills.LearnedHome(dir); got != want {
 		t.Fatalf("SkillRoot = %q, want %q so the vendor loads the skills the bridge projects there", got, want)
 	}
 }

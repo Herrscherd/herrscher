@@ -93,7 +93,7 @@ func (i *Inventory) holders(worktrees []sessiondiff.Worktree) map[string]string 
 	}
 	holders := make(map[string]string)
 	for _, occupant := range i.workspaces.Occupants() {
-		if occupant.Archived || occupant.Path == "" {
+		if !occupant.holds() {
 			continue
 		}
 		if branch, ok := branchAt[resolvedPath(occupant.Path)]; ok {

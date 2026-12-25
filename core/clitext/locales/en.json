@@ -3667,6 +3667,11 @@
     "other": "session {{.Name}} cannot be created: {{.Path}} is still the folder of session {{.Owner}}, which kept it when it was renamed; pick another name, or close {{.Owner}} first"
   },
   {
+    "id": "cli.host.err.workspace_busy",
+    "description": "Reply of a host command, err workspace busy with another operation on the same folder",
+    "other": "session {{.Name}} cannot be created now: {{.Path}} is in use by another operation (a session being created or a worktree being deleted); nothing was changed, retry in a moment"
+  },
+  {
     "id": "cli.host.err.workspace_shared",
     "description": "Reply of a host command, err the folder of the session to close is also the folder of another session",
     "other": "cannot close session {{.Name}}: sessions {{.Name}} and {{.Owner}} record the same folder: {{.Path}} and {{.From}}, and removing it would delete the folder {{.Owner}} works in; nothing was stopped or removed. Keep the folder with one of them: with herrscher stopped, copy {{.File}} aside, delete the entry of the other session from its sessions list, then start herrscher serve again"
@@ -4424,12 +4429,12 @@
   {
     "id": "cli.worktree.outside_root",
     "description": "Worktree package error shown to the operator (cli.worktree.outside_root)",
-    "other": "refusing to remove {{.Path}}: it is not under {{.Root}}, nothing was removed; it may hold work, so move or delete it yourself, then close the session with force:true"
+    "other": "refusing to remove {{.Path}}: it is not under {{.Root}}, nothing was removed; move or delete it yourself if it holds no work"
   },
   {
     "id": "cli.worktree.outside_root_gone",
     "description": "Worktree package error shown to the operator (cli.worktree.outside_root_gone)",
-    "other": "refusing to remove {{.Path}}: it is not under {{.Root}} and no longer exists, nothing was removed; close the session with force:true to drop it"
+    "other": "refusing to remove {{.Path}}: it is not under {{.Root}} and no longer exists, nothing was removed"
   },
   {
     "id": "cli.worktree.scratch_create",
@@ -6528,6 +6533,46 @@
     "id": "cli.worktree.delete_branch.moved",
     "description": "Error: the branch moved between its check and its deletion, so it is kept",
     "other": "branch {{.Name}} moved while it was checked, so it is kept"
+  },
+  {
+    "id": "cli.help.cmd.worktree.delete",
+    "description": "Help of the command worktree delete",
+    "other": "remove the worktree of a path listed by worktree list, keeping its branch; refused when a session holds it, and when it has uncommitted changes unless force is set; ignored files leave with it without force, as git does"
+  },
+  {
+    "id": "cli.help.param.worktree.delete.path",
+    "description": "Help of the --path param of the command worktree delete",
+    "other": "path of the worktree, exactly as worktree list gives it"
+  },
+  {
+    "id": "cli.help.param.worktree.delete.force",
+    "description": "Help of the --force param of the command worktree delete",
+    "other": "also remove uncommitted changes; a folder git does not read as a worktree is removed only when it is empty"
+  },
+  {
+    "id": "cli.worktree.delete.path_refused",
+    "description": "Worktree package error shown to the operator (cli.worktree.delete.path_refused)",
+    "other": "refusing to delete {{.Path}}: worktree list does not give this path, nothing was removed"
+  },
+  {
+    "id": "cli.worktree.delete.occupied",
+    "description": "Worktree package error shown to the operator (cli.worktree.delete.occupied)",
+    "other": "refusing to delete the worktree of session {{.Name}}: the session holds it, close it with its own command"
+  },
+  {
+    "id": "cli.worktree.delete.broken",
+    "description": "Worktree package error shown to the operator (cli.worktree.delete.broken)",
+    "other": "refusing to delete {{.Path}}: git does not read it as a worktree, nothing was removed"
+  },
+  {
+    "id": "cli.worktree.delete.orphan",
+    "description": "Worktree package error shown to the operator (cli.worktree.delete.orphan)",
+    "other": "refusing to delete the worktree: HEAD is the commit {{.Value}}, which no branch or tag reaches; create a branch on it, or pass force"
+  },
+  {
+    "id": "cli.worktree.delete.reserved",
+    "description": "Worktree package error shown to the operator (cli.worktree.delete.reserved)",
+    "other": "refusing to delete {{.Path}}: the worktree is occupied, a session is being placed on it right now; nothing was removed, retry once it is recorded"
   },
   {
     "id": "cli.help.cmd.session.pr.show",

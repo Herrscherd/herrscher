@@ -38,6 +38,7 @@ type BackendRequest struct {
 	Person       string
 	SessionToken string
 	SkillRoot    string
+	LibraryRoot  string
 
 	mcpConfig sessionMCPConfig
 	resolver  remoteBackendResolver
@@ -218,6 +219,7 @@ func applyBackendRequest(settings map[string]string, req BackendRequest, route m
 	setIfPresent(settings, "dir", req.Dir)
 	setIfPresent(settings, "resume", req.Resume)
 	setIfPresent(settings, "skill-root", req.SkillRoot)
+	setIfPresent(settings, "library-root", req.LibraryRoot)
 	setIfPresent(settings, "model", route.arg)
 	if env := req.mcpConfig.into(withSessionIdentity(route.env, req.Session, req.SessionToken)); len(env) > 0 {
 		settings["env"] = contracts.EncodeEnvSetting(env)
@@ -251,6 +253,7 @@ func newSeedBackendWithToken(ctx context.Context, messages *clitext.Messages, se
 		Kind:         sess.Backend,
 		Dir:          dir,
 		SkillRoot:    learnedHomeOf(seedRunDir(sess)),
+		LibraryRoot:  EnsureSkillProjectionRoot(Logger(false).With("component", "backend"), DefaultStatePath(), sess.Name),
 		Resume:       sess.ResumeToken,
 		ModelID:      sess.ModelID,
 		Account:      sess.Account,

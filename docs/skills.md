@@ -294,8 +294,9 @@ without a native loader, such as codex, cursor and antigravity. On those, a libr
 is not active for a session is hidden from it when some set cites its name, even when a copy
 with the same name sits in one of the skill roots. A name that no set cites masks nothing: a
 learned or installed copy with that name keeps loading. Once the last set that cites a name drops
-it with `--off`, the local copy comes back. A backend that loads skills natively (claude) reads
-its own skill directories and receives nothing from the host, so the sets have no effect on it.
+it with `--off`, the local copy comes back. A backend that loads skills natively (claude) receives
+the active skills through the projection described in "Projection into each session"; it also reads
+its own skill directories, where the sets mask nothing.
 A skill that does not come from the library is not affected by the sets.
 
 The condition of an activation is a relative path inside the session directory, cleaned before
@@ -303,7 +304,10 @@ it is kept, with the wildcards of `path.Match` allowed (`docs/*.md`). The skill 
 while something matches the condition in the session directory. A condition that is absolute,
 leaves the directory, contains a NUL byte or is not a valid pattern is refused when it is set.
 It is evaluated on every turn through a root confined to the session directory, so a link
-pointing outside never matches.
+pointing outside never matches. When nothing matches and a directory the condition goes through
+cannot be read, the condition is unknown rather than unmet: the skill keeps the state it has in the
+session, and the daemon log names the skill and the cause. A path that is missing, or that the file
+system cannot hold, is an unmet condition.
 
 The sets and the library are read on every turn, so a change applies from the next turn on.
 When the state or the library directory cannot be read, the set in force stays and a warning is
@@ -490,6 +494,69 @@ Promoting does not remove the learned skill, and neither copy changes the other.
 is active in a session only once `skill activate` adds it to that session's set (see
 "Activating library skills"), so right after a promotion the learned skill is still the only one
 that loads.
+
+## Projection into each session
+
+Each session gets its own copy of the library skills it may load, in a directory herrscher owns:
+`skill-projection/<session>/` beside the state file. When the session starts, herrscher creates that
+directory and the skill directories the backends declare inside it, and declares the directory to
+the backend as `library-root`. It is the first root of the skill menu, so a projected copy wins over
+a local copy of the same name. If the directory cannot be created, the daemon log gives the cause
+and the session starts without the library.
+
+On each turn, before the backend runs, herrscher brings the directory up to date with the session's
+active skills: a new version replaces the copy, a rollback restores the older one, and a skill that
+is deactivated, removed, unreadable or not visible to the session's person disappears from it. A
+clean copy is removed when its skill stops being active. If the current version of an active skill
+cannot be read or does not match its digest, its clean copy is removed and the error goes to the
+daemon log. Writes go into a staging directory and are renamed into place, never through a symlink.
+A copy whose content is already right is not rewritten. Two processes on one session serialize on a
+lock file beside the directory. A failed sync is logged, once per change, and the turn goes on.
+
+A copy changed by hand, or by the agent, is kept in place while its skill is active and reported as
+diverged in the daemon log. When its skill stops being active (deactivated, condition unmet, not
+visible to the session's person, removed, unreadable, or its current version corrupt), the copy is
+moved, not removed, to `skill-projection/.kept/<session>/<skill>-<n>`, outside the directory the
+provider reads. `<n>` is the first free number, and an existing set-aside copy is never overwritten.
+The log names the skill and the location once per change. The move keeps the copy byte for byte: a
+symlink or a file in place of the copy is moved itself and never followed. A move that fails is
+logged and retried on the next turn. When the skill is active again, the library version is placed
+and the set-aside copy stays where it is. A directory the backend declares that holds an entry
+herrscher did not write and does not want is reported the same way and kept. Herrscher records what
+it wrote in a manifest next to the session directory, outside the directory the provider reads, so
+it can tell its own copies from others. The manifest records the copy it is about to write before
+the old one is removed, so a sync stopped at any step is recognised on the next turn and is not
+taken for a copy changed by hand.
+
+Before a copy is read, herrscher walks it without opening anything in it. Any entry that is not a
+regular file or a directory (a symbolic link inside or outside the copy, a named pipe, a socket, a
+device) makes the copy modified. So does a copy above the library's own limits: 256 files, 1 MiB
+for one file, 4 MiB in all. A modified copy is kept while its skill is active and set aside when it
+is not, exactly as a copy changed by hand. Such a copy never blocks the sync. A file or directory
+that cannot be read also makes the copy modified: the read error goes to the daemon log, and the
+keep or set-aside decision is taken anyway. The one case where nothing moves is a failure to look at
+the copy's own entry in the session directory, other than its absence: the error goes to the log and
+the copy stays as it is.
+
+A skill whose owner the session cannot see is never projected, and the session is told nothing about
+it. The daemon log names the skill, once per change, with the reason and no skill content or path.
+Unknown names are not logged: a name the library does not hold is normally a skill from the repo.
+Visibility is decided first: a skill the session cannot see loses its copies even when its condition
+cannot be read. A skill whose condition cannot be evaluated, because the session's directory or
+one the condition goes through cannot be read, is reported with its own reason, distinct from an unmet condition. Its copies, intact or
+modified, stay where they are until the condition can be read, so the session keeps loading them in
+the meantime, whether its backend loads skills itself or uses the built-in engine, and the error goes
+to the daemon log. A library record that cannot be read is closed as before: its owner can no longer
+be checked, so its copies are removed or set aside.
+
+A session whose name starts with a dot is refused: the projection reserves those names for its own
+entries. Two syncs of the same session at the same time run one after the other under the lock. A
+session relaunched under the same name is projected again from the library, and the manifest is kept.
+If `.kept` or `.kept/<session>` is a symbolic link or a file, the sync that needs it fails with an
+error and moves nothing, so no copy is written outside the projection.
+
+Copies in the session's own roots (repo, `~/.claude/skills`, config roots) are left byte for byte
+intact.
 
 ## Related
 

@@ -20,6 +20,7 @@ const (
 	worktreeBranches     = "branches"
 	worktreeDeleteBranch = "delete-branch"
 	worktreePruneMerged  = "prune-merged"
+	worktreeDelete       = "delete"
 )
 
 func worktreeListArgs() []string {
@@ -28,6 +29,10 @@ func worktreeListArgs() []string {
 
 func worktreeBranchesArgs() []string {
 	return []string{worktreecmd.FamilyName, worktreeBranches, "--project", "work"}
+}
+
+func worktreeDeleteArgs() []string {
+	return []string{worktreecmd.FamilyName, worktreeDelete, "--path", "/srv/herrscher/work/.herrscher-sessions/ab12/feat"}
 }
 
 func worktreeDeleteBranchArgs() []string {
@@ -64,6 +69,42 @@ func TestOnlyAnOperatorDeletesABranchThroughTheMountedWorktree(t *testing.T) {
 	}
 	if routing := mountedRoute(t, reg, []string{worktreecmd.FamilyName, worktreeDeleteBranch}); !routing.writes {
 		t.Fatalf("worktree delete-branch routed as a read: %+v", routing)
+	}
+}
+
+func TestOnlyAnOperatorDeletesAWorktreeThroughTheMountedWorktree(t *testing.T) {
+	reg := productionRegistry(t)
+	h := authzHubOver(t, authzState(t, nil, map[string]string{"chat:1": "member", "chat:2": "viewer", "chat:3": "operator"}), reg)
+	for _, principal := range []string{"chat:1", "chat:2"} {
+		_, err := h.authorize(contracts.WithPrincipal(context.Background(), principal), worktreeDeleteArgs())
+		refusal, typed := errors.AsType[*accessDeniedError](err)
+		if !typed || refusal.Refusal.Kind != authz.RefusalNeedsRole {
+			t.Fatalf("%s deleting a worktree: err = %v, want a needs-role refusal", principal, err)
+		}
+	}
+	if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:3"), worktreeDeleteArgs()); err != nil {
+		t.Fatalf("an operator was refused worktree delete through the hub: %v", err)
+	}
+	if routing := mountedRoute(t, reg, []string{worktreecmd.FamilyName, worktreeDelete}); !routing.writes {
+		t.Fatalf("worktree delete routed as a read: %+v", routing)
+	}
+}
+
+func TestDeleteIsRefusedToStewardsAndSessions(t *testing.T) {
+	reg := realRegistry(t)
+	path := []string{worktreecmd.FamilyName, worktreeDelete}
+	refused := 0
+	for _, holder := range goldenHolders() {
+		if !strings.HasPrefix(holder.name, "agent") && !strings.HasPrefix(holder.name, "steward") {
+			continue
+		}
+		refused++
+		if got := goldenVerdict(reg, path, holder); !strings.HasPrefix(got, "refuse:") {
+			t.Fatalf("delete for %s = %s, want a refusal: a session never deletes a worktree", holder.name, got)
+		}
+	}
+	if refused == 0 {
+		t.Fatal("no session or steward holder was checked")
 	}
 }
 

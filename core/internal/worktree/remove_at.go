@@ -20,8 +20,7 @@ var ErrOutsideRoot = localized.CauseError("the recorded path is outside the inst
 // directory of this instance inside repo. The recorded directory picks the
 // worktree, not the session's current name, so a renamed session still removes
 // the worktree it was created with. A path outside that root is refused, unless
-// force is set and nothing is there any more; without force, the refusal of
-// such a vanished path says to force.
+// force is set and nothing is there any more.
 func (w *Worktreer) RemoveAt(ctx context.Context, repo, path string, force bool) error {
 	root := w.sessionsRoot(repo)
 	if dir, ok := recordedChild(root, path); ok {

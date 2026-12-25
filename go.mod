@@ -8,7 +8,7 @@ require (
 	filippo.io/age v1.4.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.5.0
 	github.com/Herrscherd/herrscher-calendar v0.10.0
-	github.com/Herrscherd/herrscher-claude-backend v0.28.0
+	github.com/Herrscherd/herrscher-claude-backend v0.29.0
 	github.com/Herrscherd/herrscher-codex-backend v0.16.0
 	github.com/Herrscherd/herrscher-contracts v0.129.0
 	github.com/Herrscherd/herrscher-cursor-backend v0.12.0

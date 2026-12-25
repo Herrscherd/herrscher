@@ -93,7 +93,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		return err
 	}
 	defer host.CloseKeyProxy(ctx, log, keys)
-	requestFor := bridgeRequests(messages, backendFlags, *statePath)
+	requestFor := bridgeRequests(log, messages, backendFlags, *statePath, *session)
 	newBackend := func(_ string) (contracts.Backend, error) {
 		req := requestFor()
 		req.Keys = keys
@@ -132,6 +132,7 @@ func runBridge(ctx context.Context, messages *clitext.Messages, args []string) e
 		ApprovalWait:     host.BridgeApprovalWait(),
 		SkillsBudget:     bridge.AgentBudgetReader(rosterRoot, *agent),
 		SkillsHidden:     host.SkillsHiddenReader(*statePath, workDir, *session),
+		SkillsProjection: host.SkillProjectionOf(ctx, *statePath, workDir, *session),
 		MemoryBudget:     bridge.AgentMemoryBudgetReader(log, rosterRoot, *agent),
 	}
 	opts.CanPin = func(project string) bool { return sessionMayPin(*statePath, *session, project, log) }
@@ -171,10 +172,10 @@ func declareBackendFlags(flags *flag.FlagSet, translator *clitext.Translator) ba
 	return parsed
 }
 
-func (f backendFlags) request(models *modelcatalog.Discovery, skillRoot string) host.BackendRequest {
+func (f backendFlags) request(models *modelcatalog.Discovery, skillRoot, libraryRoot string) host.BackendRequest {
 	return host.BackendRequest{
 		Vendor: *f.vendor, Cmd: *f.cmd, Kind: *f.kind, Resume: *f.resume, ModelID: *f.modelID, Account: *f.account,
-		Models: models, SkillRoot: skillRoot,
+		Models: models, SkillRoot: skillRoot, LibraryRoot: libraryRoot,
 	}
 }
 
@@ -195,11 +196,11 @@ func runBridgeWithOutbox(ctx context.Context, newBackend bridge.BackendFactory, 
 	return bridge.Run(ctx, newBackend, orch, opts)
 }
 
-func bridgeRequests(messages *clitext.Messages, flags backendFlags, statePath string) func() host.BackendRequest {
+func bridgeRequests(log *slog.Logger, messages *clitext.Messages, flags backendFlags, statePath, session string) func() host.BackendRequest {
 	models := host.BridgeModelDiscovery(messages, statePath)
 	skillRoot := workingSkillRoot()
 	return func() host.BackendRequest {
-		return flags.request(models, skillRoot)
+		return flags.request(models, skillRoot, host.EnsureSkillProjectionRoot(log, statePath, session))
 	}
 }
 

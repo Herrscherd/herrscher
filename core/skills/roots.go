@@ -20,6 +20,11 @@ func Roots(cwd string, extra []string) []string {
 	return append(roots, extra...)
 }
 
+// ProjectionRoots returns the directories under dir where a backend loads skills, the place a session's projected library is written.
+func ProjectionRoots(dir string) []string {
+	return under(dir, declaration.SkillsDirs())
+}
+
 // Installed returns the skills installed under the user's home directory, the
 // ones a backend loads outside any repository.
 func Installed() []Skill {

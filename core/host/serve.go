@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
@@ -67,16 +68,12 @@ type Options struct {
 	CompactStack   []string
 	ContextLimits  map[string]int
 
-	Instance IDSetting
-
-	InstanceFlag bool
+	Instance instance.Request
 
 	OwnsState bool
 
-	// Declarative config.json defaults. Owner is the per-daemon instance-id
-	// Home, Workspace and Source seed state in-memory only if unset, so a live
+	// Declarative config.json defaults: Home, Workspace and Source seed state in-memory only if unset, so a live
 	// /set always wins (see state.ApplyDefaults).
-	Owner     IDSetting
 	Home      *HomeRef
 	Workspace string
 	Source    string

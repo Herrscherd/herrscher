@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -110,7 +111,7 @@ func TestContributedCommandDoesNotBlockTheHub(t *testing.T) {
 }
 
 func TestSessionSeedRegisteredRequiresNameAndTask(t *testing.T) {
-	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json"})
+	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, StatePath: t.TempDir() + "/s.json"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -518,8 +519,8 @@ func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 func testConnectorHost(t *testing.T, name, secret string) *connectorHost {
 	t.Helper()
 	catalog := connectors.Open(t.TempDir(), sessionforgetest.ForgeKind)
-	instance := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}
-	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": secret}, "secret"); err != nil {
+	added := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}
+	if err := catalog.Add(t.Context(), added, map[string]string{"secret": secret}, "secret"); err != nil {
 		t.Fatalf("Add(%s): %v", name, err)
 	}
 	fake := connectorstest.New(t, sessionforgetest.ForgeKind)

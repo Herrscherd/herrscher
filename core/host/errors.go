@@ -121,6 +121,10 @@ func (e *approvalPersonError) Error() string {
 	return "this approval is addressed to " + e.person + "; only an owner, or an operator or device linked to " + e.person + ", may answer it"
 }
 
+func (e *approvalPersonError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.Line(lang, clitext.HostFaultApprovalPerson, clitext.Params{clitext.ParamPerson: e.person})
+}
+
 type accessDeniedError struct {
 	Reason  string
 	Refusal authz.Refusal

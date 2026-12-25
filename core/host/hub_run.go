@@ -85,9 +85,6 @@ func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers
 }
 
 func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr error) error {
-	if text, ok := storedInstanceText(messages, lang, serveErr); ok {
-		return cli.Phrase(text, serveErr)
-	}
 	if settings, ok := errors.AsType[compactorSettingsError](serveErr); ok {
 		return localizeCompactorSettings(messages, lang, settings)
 	}
@@ -212,13 +209,12 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 
 	options = options.withDefaultGateways(gws)
 	options.sshVersion = runner.NewSSHVersion()
-	announcer := stateAnnouncer{messages: messages, lang: options.operatorLanguage(), log: log, out: options.Warnings}
 	cfg, contextDelta, stablePrefix := settings.cfg, settings.contextDelta, settings.stablePrefix
 	store, err := loadHubState(options, log)
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeLoadState, nil)
 	}
-	instID, releaseInstance, err := serveInstanceID(ctx, messages, announcer, store, options)
+	instID, releaseInstance, err := serveInstanceID(ctx, messages, log, options, store)
 	if err != nil {
 		return err
 	}

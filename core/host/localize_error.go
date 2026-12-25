@@ -123,12 +123,6 @@ func LocalizeError(messages *clitext.Messages, lang i18n.Language, err error) er
 		return nil
 	}
 	resolved := i18n.Resolve(lang)
-	if stateText, ok := storedInstanceText(messages, resolved, err); ok {
-		return cli.Phrase(stateText, err)
-	}
-	if personText, ok := approvalPersonText(messages, resolved, err); ok {
-		return cli.Phrase(personText, err)
-	}
 	if refusedText, ok := authzRefusalText(messages, resolved, err); ok {
 		return cli.Phrase(refusedText, err)
 	}

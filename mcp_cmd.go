@@ -24,7 +24,7 @@ const (
 
 var (
 	errNoDaemon        = errors.New("herrscher: no daemon answers on the command socket of this session")
-	errNoSessionSocket = errors.New("herrscher mcp: no session command socket (" + host.SessionCommandSocketVar + "): the self tools run inside a session, never on the operator's socket")
+	errNoSessionSocket = errors.New("herrscher mcp: no session command socket (" + envx.CommandSocketVar + "): the self tools run inside a session, never on the operator's socket")
 )
 
 type sessionDaemon struct {
@@ -33,7 +33,7 @@ type sessionDaemon struct {
 }
 
 func (d sessionDaemon) Dispatch(ctx context.Context, argv []string) (string, error) {
-	out, handled, err := forwardWithin(ctx, host.SelfToolsCallWait(), d.layout, d.messages, argv)
+	out, handled, err := forwardWithin(ctx, host.SelfToolsCallWait(), d.layout, argv)
 	if !handled {
 		return "", errNoDaemon
 	}
@@ -57,7 +57,7 @@ func runMCP(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Me
 	if len(args) > 0 {
 		return renderError(messages, lang, errUnknownArgument, clitext.FlagUnknown, clitext.Params{clitext.ParamCommand: mcpVerb, clitext.ParamName: args[0]})
 	}
-	if strings.TrimSpace(os.Getenv(host.SessionCommandSocketVar)) == "" {
+	if strings.TrimSpace(os.Getenv(envx.CommandSocketVar)) == "" {
 		return errNoSessionSocket
 	}
 	exposure := chosenExposure()
@@ -71,7 +71,7 @@ func runMCPHeader(ctx context.Context, layout host.RuntimeLayout, messages *clit
 	if len(args) != 1 {
 		return errMCPHeaderName
 	}
-	if err := host.RunMCPHeader(ctx, layout, messages, os.Stdout, args[0]); err != nil {
+	if err := host.RunMCPHeader(ctx, layout, os.Stdout, args[0]); err != nil {
 		return host.LocalizeError(messages, clitext.ClientLanguage(), err)
 	}
 	return nil

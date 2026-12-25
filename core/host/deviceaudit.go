@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -115,10 +116,10 @@ func (h *hub) recordDeviceCall(ctx context.Context, call deviceCall, outcome ote
 	})
 }
 
-func (a asDevice) auditMalformed(ctx context.Context) error {
+func (a asDevice) auditMalformed(ctx context.Context) {
 	call, err := a.hub.beginDeviceCall(a.who, nil)
 	a.hub.recordDeviceCall(ctx, call, otelexport.CommandErrored)
-	return err
+	obs.LogCleanup(err)
 }
 
 func commandOutcomeOf(err error) otelexport.CommandOutcome {

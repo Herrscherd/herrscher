@@ -410,14 +410,14 @@ func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher v
 
 const forwardTimeout = 60 * time.Second
 
-func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, argv []string) (string, bool, error) {
-	return forwardWithin(ctx, forwardTimeout, layout, messages, argv)
+func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, argv []string) (string, bool, error) {
+	return forwardWithin(ctx, forwardTimeout, layout, argv)
 }
 
-func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, messages *clitext.Messages, argv []string) (string, bool, error) {
+func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, argv []string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return host.ForwardToDaemon(ctx, messages, layout, host.DefaultStatePath(), configuredInstanceID(), argv)
+	return host.ForwardToDaemon(ctx, layout, host.DefaultStatePath(), configuredInstanceID(), argv)
 }
 
 func configuredInstanceID() string {

@@ -4102,11 +4102,6 @@
     "other": "command socket: empty response"
   },
   {
-    "id": "cli.host.fault.command_socket_absent",
-    "description": "Host command error shown to the operator (command socket absent)",
-    "other": "no daemon listens on the command socket"
-  },
-  {
     "id": "cli.host.fault.approval_not_owned",
     "description": "Host command error shown to the operator (approval not owned)",
     "other": "approval belongs to another session"

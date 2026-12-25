@@ -40,6 +40,6 @@ func operatorInstanceID(messages *clitext.Messages, options Options, hostState *
 
 func serveInstanceID(ctx context.Context, messages *clitext.Messages, log *slog.Logger, options Options, hostState *state.State) (string, func(), error) {
 	return instanceKeeper(messages, log, options, hostState).Claim(options.Instance, func(id string) (func(), error) {
-		return claimInstance(ctx, messages, options.Runtime, id)
+		return claimInstance(ctx, options.Runtime, id)
 	})
 }

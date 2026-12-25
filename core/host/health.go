@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -41,7 +42,7 @@ func (s *healthSource) check(ctx context.Context, request healthcheck.Request) (
 }
 
 func servedDaemon(layout runtimedir.Layout, instanceID string) health.Daemon {
-	return health.Daemon{PID: os.Getpid(), Started: time.Now(), Socket: CommandSocketPathIn(layout, instanceID), Version: daemonVersion()}
+	return health.Daemon{PID: os.Getpid(), Started: time.Now(), Socket: daemonlink.CommandPath(layout, instanceID), Version: daemonVersion()}
 }
 
 func daemonVersion() string {

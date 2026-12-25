@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonproxy"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
@@ -27,15 +28,15 @@ var errAccountUsage = errors.New("account usage")
 
 func rootTerminalRuns(layout host.RuntimeLayout, messages *clitext.Messages) host.TerminalRuns {
 	runs := host.TerminalRuns{
-		host.TerminalKey("account", "list"):                          accountListRun(messages),
-		host.TerminalKey("account", "add"):                           accountAddRun(messages),
-		host.TerminalKey("account", "remove"):                        accountRemoveRun(messages),
-		host.TerminalKey("account", "default"):                       accountDefaultRun(messages),
-		host.TerminalKey(connectVerb, connectSubStatus):              connectTerminalRun(messages, connectVerb, connectSubStatus),
-		host.TerminalKey(connectVerb, connectSubLogin):               connectTerminalRun(messages, connectVerb, connectSubLogin),
-		host.TerminalKey(connectVerb, connectSubLogout):              connectTerminalRun(messages, connectVerb, connectSubLogout),
-		host.TerminalKey(host.ProxyVerb, host.ProxyCommand.String()): proxyTerminalRun(layout, messages, host.ProxyCommand),
-		host.TerminalKey(host.ProxyVerb, host.ProxyEvents.String()):  proxyTerminalRun(layout, messages, host.ProxyEvents),
+		host.TerminalKey("account", "list"):                              accountListRun(messages),
+		host.TerminalKey("account", "add"):                               accountAddRun(messages),
+		host.TerminalKey("account", "remove"):                            accountRemoveRun(messages),
+		host.TerminalKey("account", "default"):                           accountDefaultRun(messages),
+		host.TerminalKey(connectVerb, connectSubStatus):                  connectTerminalRun(messages, connectVerb, connectSubStatus),
+		host.TerminalKey(connectVerb, connectSubLogin):                   connectTerminalRun(messages, connectVerb, connectSubLogin),
+		host.TerminalKey(connectVerb, connectSubLogout):                  connectTerminalRun(messages, connectVerb, connectSubLogout),
+		host.TerminalKey(daemonproxy.Verb, daemonproxy.Command.String()): proxyTerminalRun(layout, messages, daemonproxy.Command),
+		host.TerminalKey(daemonproxy.Verb, daemonproxy.Events.String()):  proxyTerminalRun(layout, messages, daemonproxy.Events),
 	}
 	maps.Copy(runs, manageTerminalRuns(messages))
 	return runs

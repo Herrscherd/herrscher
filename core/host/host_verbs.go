@@ -13,6 +13,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -124,7 +125,7 @@ func (verb selfExec) child(ctx context.Context, binary string, input contracts.I
 		return nil, err
 	}
 	command := exec.CommandContext(ctx, binary, args...)
-	command.Env = callerLanguageEnv(ctx, withoutVariable(os.Environ(), SessionCommandSocketVar))
+	command.Env = callerLanguageEnv(ctx, withoutVariable(os.Environ(), envx.CommandSocketVar))
 	command.Stdin = bytes.NewReader(nil)
 	return command, nil
 }

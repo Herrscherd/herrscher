@@ -14,7 +14,7 @@ import (
 // session of the daemon instanceID, so two daemons each running a session of one
 // name never share a socket.
 func SocketPath(layout runtimedir.Layout, instanceID, session string) string {
-	return layout.Socket("herrscher-control-" + instancePrefix(instanceID) + SafeSessionName(session))
+	return layout.Socket("herrscher-control-" + instancePrefix(instanceID) + runtimedir.SafeName(session))
 }
 
 const controlSocketMode = 0o600

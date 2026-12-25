@@ -30,9 +30,16 @@ type Limits struct {
 	LockWait     time.Duration
 }
 
+const (
+	defaultCloneTimeout = 2 * time.Minute
+	defaultMaxFiles     = 4096
+	defaultMaxBytes     = 64 << 20
+	defaultLockWait     = 30 * time.Second
+)
+
 // DefaultLimits returns the limits a followed repository is held to in production.
 func DefaultLimits() Limits {
-	return Limits{CloneTimeout: 2 * time.Minute, MaxFiles: 4096, MaxBytes: 64 << 20, LockWait: 30 * time.Second}
+	return Limits{CloneTimeout: defaultCloneTimeout, MaxFiles: defaultMaxFiles, MaxBytes: defaultMaxBytes, LockWait: defaultLockWait}
 }
 
 // Service follows repositories of skills into a library: it clones them in the work directory dir, serialises every change of the followed repositories under one lock, and records what each check saw.
@@ -185,7 +192,14 @@ func (s *Service) locked(ctx context.Context, run func() error) error {
 	if err != nil {
 		return err
 	}
-	defer closeRoot(root)
+	useErr := s.lockedIn(ctx, root, run)
+	if closeErr := root.Close(); useErr == nil && closeErr != nil {
+		return closeErr
+	}
+	return useErr
+}
+
+func (s *Service) lockedIn(ctx context.Context, root *os.Root, run func() error) error {
 	waitCtx, cancel := context.WithTimeout(ctx, s.limits.LockWait)
 	defer cancel()
 	release, err := filelock.AcquireIn(waitCtx, root, lockName)
@@ -235,8 +249,4 @@ func (s *Service) withCheckout(ctx context.Context, follow skilllibrary.Follow, 
 		return err
 	}
 	return use(located, commit)
-}
-
-func closeRoot(root *os.Root) {
-	_ = root.Close()
 }

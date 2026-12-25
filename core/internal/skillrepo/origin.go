@@ -61,12 +61,12 @@ func isASCIILetter(char byte) bool {
 
 func checkScpLike(origin string) error {
 	address := origin
-	if at := strings.LastIndexByte(origin, '@'); at >= 0 {
-		user := origin[:at]
+	if atSign := strings.LastIndexByte(origin, '@'); atSign >= 0 {
+		user := origin[:atSign]
 		if user == "" || strings.ContainsAny(user, ":/") || strings.HasPrefix(user, "-") {
 			return ErrOriginRefused
 		}
-		address = origin[at+1:]
+		address = origin[atSign+1:]
 	}
 	host, _, _ := strings.Cut(address, ":")
 	if host == "" || strings.HasPrefix(host, "-") || strings.Contains(host, "/") {

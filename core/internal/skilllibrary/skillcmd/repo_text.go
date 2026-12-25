@@ -67,6 +67,8 @@ func skillRepoFaultKey(fault skillrepo.Fault) clitext.Key {
 		return clitext.HostFaultSkillRepoUnknown
 	case skillrepo.FaultBusy:
 		return clitext.HostFaultSkillRepoBusy
+	case skillrepo.FaultStorage:
+		return clitext.HostFaultSkillStorage
 	}
 	return clitext.HostFaultSkillStorage
 }

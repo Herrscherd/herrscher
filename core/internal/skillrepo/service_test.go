@@ -12,9 +12,14 @@ import (
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
-var fixedInstant = time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)
+func fixedClock() time.Time { return time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC) }
 
-func fixedClock() time.Time { return fixedInstant }
+func closeTestRoot(t *testing.T, root *os.Root) {
+	t.Helper()
+	if err := root.Close(); err != nil {
+		t.Error(err)
+	}
+}
 
 func newFollowOf(t *testing.T, origin string) skilllibrary.Follow {
 	t.Helper()
@@ -71,7 +76,7 @@ func TestServiceRefusesToWaitForALockForever(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
+	defer closeTestRoot(t, root)
 	release, err := filelock.AcquireIn(context.Background(), root, lockName)
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +113,7 @@ func TestServiceFollowRecordsTheFollowAndItsSkillsAndTheInstantOfTheCheck(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !stored.Checked.Equal(fixedInstant) || stored.Error != "" || !stored.Follows("notes") {
+	if !stored.Checked.Equal(fixedClock()) || stored.Error != "" || !stored.Follows("notes") {
 		t.Fatalf("stored follow = %+v, want notes followed and checked at the fixed instant", stored)
 	}
 }
@@ -120,7 +125,8 @@ func TestServiceKeepsTheReasonOfAFailedCheckInTheRecord(t *testing.T) {
 	if err != nil || outcome.Err != nil {
 		t.Fatalf("Follow = %v, outcome %v", err, outcome.Err)
 	}
-	if err := os.RemoveAll(repo); err != nil {
+	err = os.RemoveAll(repo)
+	if err != nil {
 		t.Fatal(err)
 	}
 	failed, err := service.Check(context.Background(), outcome.Follow.ID, testOptions(t, true))
@@ -158,7 +164,8 @@ func TestServiceUnfollowKeepsSkillsAndVersions(t *testing.T) {
 	if err != nil || outcome.Err != nil {
 		t.Fatalf("Follow = %v, outcome %v", err, outcome.Err)
 	}
-	if err := service.Unfollow(context.Background(), outcome.Follow.ID); err != nil {
+	err = service.Unfollow(context.Background(), outcome.Follow.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
 	skill, err := lib.Get("notes")
@@ -168,7 +175,8 @@ func TestServiceUnfollowKeepsSkillsAndVersions(t *testing.T) {
 	if len(skill.Versions()) != 1 {
 		t.Fatalf("versions after unfollow = %d, want 1", len(skill.Versions()))
 	}
-	if follows, _ := lib.Follows(); len(follows) != 0 {
+	follows, err := lib.Follows()
+	if err != nil || len(follows) != 0 {
 		t.Fatalf("follows after unfollow = %+v, want none", follows)
 	}
 }
@@ -200,13 +208,14 @@ func TestServiceCheckWaitsBoundedByTheLockAndChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
+	defer closeTestRoot(t, root)
 	release, err := filelock.AcquireIn(context.Background(), root, lockName)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer release()
-	if _, err := service.Check(context.Background(), follow.ID, testOptions(t, true)); !errors.Is(err, ErrBusy) {
+	_, err = service.Check(context.Background(), follow.ID, testOptions(t, true))
+	if !errors.Is(err, ErrBusy) {
 		t.Fatalf("Check under a held lock = %v, want ErrBusy", err)
 	}
 	saved, err := lib.Follow(follow.ID)

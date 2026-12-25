@@ -25,17 +25,18 @@ const (
 	paramRepoYes     = "yes"
 )
 
-func repoGroup(c commands, failures *[]error) contracts.GroupNode {
+func repoGroup(deps commands, failures *[]error) contracts.GroupNode {
 	name := func(verb string) contracts.Name { return cli.TreeName(verb, failures) }
-	return contracts.Group(name(repoGroupName),
-		contracts.Leaf(name(repoVerbFollow), contracts.EffectWrite, c.repoFollow).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+	return contracts.Group(
+		name(repoGroupName),
+		contracts.Leaf(name(repoVerbFollow), contracts.EffectWrite, deps.repoFollow).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
 			ValueParam(paramRepoRef, clitext.CmdParamSkillRepoRef, false).
 			ValueParam(paramRepoPath, clitext.CmdParamSkillRepoPath, false).
 			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
 			Param(paramRepoYes, clitext.CmdParamSkillRepoYes, false),
-		contracts.Leaf(name(repoVerbList), contracts.EffectRead, c.repoList).Access(resource).Sessions(contracts.SessionNever),
-		contracts.Leaf(name(repoVerbUnfollow), contracts.EffectWrite, c.repoUnfollow).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever),
-		contracts.Leaf(name(repoVerbCheck), contracts.EffectWrite, c.repoCheck).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+		contracts.Leaf(name(repoVerbList), contracts.EffectRead, deps.repoList).Access(resource).Sessions(contracts.SessionNever),
+		contracts.Leaf(name(repoVerbUnfollow), contracts.EffectWrite, deps.repoUnfollow).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever),
+		contracts.Leaf(name(repoVerbCheck), contracts.EffectWrite, deps.repoCheck).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
 			Param(paramRepoYes, clitext.CmdParamSkillRepoYes, false),
 	)
 }

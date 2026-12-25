@@ -49,10 +49,12 @@ func Fetch(parent context.Context, limits Limits, origin, ref, dir string) (stri
 	if err != nil {
 		return "", err
 	}
-	if err = os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+	err = os.RemoveAll(filepath.Join(dir, ".git"))
+	if err != nil {
 		return "", err
 	}
-	if err = checkSize(dir, limits); err != nil {
+	err = checkSize(dir, limits)
+	if err != nil {
 		return "", err
 	}
 	return commit, nil

@@ -132,7 +132,7 @@ func TestSyncRefusesToGrowPastTheSkillLimitAndWritesNothing(t *testing.T) {
 	checkout, commit := checkoutOf(t, repo)
 	lib := skilllibrary.Open(t.TempDir(), time.Now)
 	follow := testFollow(t, lib, repo)
-	for index := 0; index < skilllibrary.MaxFollowedSkills; index++ {
+	for index := range skilllibrary.MaxFollowedSkills {
 		if err := follow.Remember(fmt.Sprintf("held-%03d", index), "digest"); err != nil {
 			t.Fatal(err)
 		}
@@ -209,7 +209,8 @@ func TestSyncHoldsARefusedProposalWithoutProposingItAgain(t *testing.T) {
 	if err != nil || len(proposals) != 1 {
 		t.Fatalf("proposals = %+v, %v", proposals, err)
 	}
-	if _, err := lib.Refuse(context.Background(), "notes", proposals[0].ID, testAuthor(t), "not wanted", allowAll); err != nil {
+	_, err = lib.Refuse(context.Background(), "notes", proposals[0].ID, testAuthor(t), "not wanted", allowAll)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -338,7 +339,7 @@ func TestSyncKeepsOtherSkillsWhenOneSkillHasTooManyOpenProposals(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for note := 0; note < skilllibrary.MaxOpenPerAuthor; note++ {
+		for note := range skilllibrary.MaxOpenPerAuthor {
 			content := fstest.MapFS{"SKILL.md": &fstest.MapFile{Data: []byte(namedBody("notes", fmt.Sprintf("open %d %d", author, note)))}}
 			if _, _, err := lib.Propose(context.Background(), "notes", name, skilllibrary.OriginPerson, content, "", allowAll); err != nil {
 				t.Fatal(err)

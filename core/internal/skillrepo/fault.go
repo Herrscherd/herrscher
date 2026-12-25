@@ -9,6 +9,7 @@ import (
 // Fault is the stable code of the reason a followed repository could not be checked. It is what the library keeps, so it never changes with the wording of a message.
 type Fault string
 
+// Fault values name each reason a followed repository could not be checked.
 const (
 	FaultOrigin    Fault = "origin"
 	FaultRef       Fault = "ref"

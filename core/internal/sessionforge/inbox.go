@@ -3,6 +3,7 @@ package sessionforge
 import (
 	"cmp"
 	"context"
+	"log/slog"
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -18,27 +19,68 @@ type Waiting struct {
 }
 
 // Inbox lists the open pull requests of the visible sessions, those awaiting the user first.
-func (d *Desk) Inbox(ctx context.Context, visible func(session string) bool) ([]Waiting, error) {
+func (d *Desk) Inbox(ctx context.Context, visible func(session string) bool) []Waiting {
 	waiting := []Waiting{}
+	logins := make(map[contracts.ForgeRepoRef]string)
 	sessions := d.needs.Store.ForgeSessions()
-	known := newViewers(d.needs.Viewer)
 	for index := range sessions {
 		sess := sessions[index]
 		if sess.PullRequest.Number == 0 || sess.PullRequest.State != contracts.PullRequestOpen || !visible(sess.Name) {
 			continue
 		}
-		viewer, err := known.ofPull(ctx, sess.PullRequest.URL)
-		if err != nil {
-			return nil, err
-		}
 		waiting = append(waiting, Waiting{
 			Session:    sess,
 			AwaitsUser: awaitsUser(sess.PullRequest, sess.Reviewers),
-			Mine:       mineOf(sess.PullRequest, viewer),
+			Mine:       mineOf(sess.PullRequest, d.connectedLogin(ctx, sess, logins)),
 		})
 	}
 	slices.SortStableFunc(waiting, compareWaiting)
-	return waiting, nil
+	return waiting
+}
+
+func (d *Desk) connectedLogin(ctx context.Context, sess Session, logins map[contracts.ForgeRepoRef]string) string {
+	if sess.Remote {
+		return ""
+	}
+	tree, err := d.workTree(sess)
+	if err != nil {
+		slog.Warn("connected account not read, mine left absent", "session", sess.Name, "err", err)
+		return ""
+	}
+	repo, err := tree.verifiedOrigin(ctx)
+	if err != nil {
+		slog.Warn("connected account not read, mine left absent", "session", sess.Name, "err", err)
+		return ""
+	}
+	if login, seen := logins[repo]; seen {
+		return login
+	}
+	login := d.readConnectedLogin(ctx, repo)
+	logins[repo] = login
+	return login
+}
+
+func (d *Desk) readConnectedLogin(ctx context.Context, repo contracts.ForgeRepoRef) string {
+	credentials, err := d.needs.Credentials(ctx, repo, contracts.EffectRead)
+	if err != nil {
+		slog.Warn("connected account not read, mine left absent", "repo", repo.String(), "err", err)
+		return ""
+	}
+	client, err := d.needs.Open(ctx, repo.Host(), credentials)
+	if err != nil {
+		slog.Warn("connected account not read, mine left absent", "repo", repo.String(), "err", err)
+		return ""
+	}
+	return connectionLogin(ctx, client)
+}
+
+func connectionLogin(ctx context.Context, client contracts.Forge) string {
+	connection, err := client.Connection(ctx)
+	if err != nil {
+		slog.Warn("connected account not read, mine left absent", "err", err)
+		return ""
+	}
+	return connection.Login
 }
 
 func mineOf(record forge.PullRequestRecord, viewer string) *bool {

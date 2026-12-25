@@ -72,7 +72,6 @@ type Needs struct {
 	Store       Store
 	Credentials func(ctx context.Context, repo contracts.ForgeRepoRef, effect contracts.Effect) (contracts.ForgeCredentials, error)
 	Open        func(ctx context.Context, host contracts.ForgeHost, credentials contracts.ForgeCredentials) (contracts.Forge, error)
-	Viewer      func(ctx context.Context, host contracts.ForgeHost) (string, error)
 	Git         checkout.Runner
 	Clock       prwatch.Clock
 	Limit       time.Duration

@@ -211,9 +211,11 @@ the same token and only for github.com:
   The state of the checks does not enter it: checks that run or fail leave `awaitsUser`
   as it is, and the merge guard of `session pr merge` is unchanged.
   `mine` is true when the author login of the pull request is the login of the forge
-  connection of its host, compared without regard to case. The connected login is read
-  once per forge host for the whole command, never once per row: `mine` is absent when it
-  is unknown. An approval on an older commit is stale:
+  connection that covers the repository of its session, compared without regard to case.
+  That login is read once per repository for the whole command, never once per row. A
+  remote session has no local checkout, so its `mine` is absent; so is `mine` when the
+  connection cannot be read, which is logged as a warning and does not fail the command.
+  An approval on an older commit is stale:
   after a push, `awaitsUser` stays false until a reviewer approves the new head, while
   a pull request that nobody has approved keeps `awaitsUser` true, as before. A reviewer
   whose latest state is `changes_requested` hands the pull request back to the agent, whatever the other reviewers say, and keeps

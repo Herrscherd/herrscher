@@ -16,7 +16,7 @@ const (
 )
 
 type inboxView struct {
-	Host            string      `json:"host"`
+	Host         string      `json:"host"`
 	Session      string      `json:"session"`
 	Number       int         `json:"number"`
 	URL          string      `json:"url"`
@@ -40,10 +40,7 @@ type fileView struct {
 
 func (c commands) inbox(name naming) contracts.LeafNode {
 	return contracts.Leaf(name(verbInbox), contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		waiting, err := c.Desk.Inbox(ctx, func(session string) bool { return c.Listed(ctx, session) })
-		if err != nil {
-			return contracts.Result{}, err
-		}
+		waiting := c.Desk.Inbox(ctx, func(session string) bool { return c.Listed(ctx, session) })
 		views := make([]inboxView, 0, len(waiting))
 		for index := range waiting {
 			views = append(views, viewOfWaiting(waiting[index]))

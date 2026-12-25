@@ -32,8 +32,8 @@ account is one mailbox. The sign-in asks Google for the `gmail.modify` scope.
 | `mail check` | read | Lists what looks wrong in a draft, and corrects nothing. |
 | `mail send` | send | Queues a draft, which leaves 10 seconds later. |
 | `mail schedule` | send | Queues a draft for a date. |
-| `mail cancel` | send | Brings a queued message back to the drafts. |
-| `mail outbox` | read | Lists the messages that are queued, leaving or uncertain. |
+| `mail cancel` | send | Brings a queued or blocked message back to the drafts. |
+| `mail outbox` | read | Lists the messages that are queued, leaving, blocked or uncertain. |
 | `mail resolve` | admin | Settles a message whose departure got no clear answer. |
 | `mail rules` | read | Lists the rules of the mailbox. |
 | `mail rule-test` | read | Shows the messages a rule would match, and writes nothing. |

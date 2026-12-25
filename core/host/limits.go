@@ -7,12 +7,7 @@ import (
 
 const (
 	maxHookInput            = 1 << 20
-	commandDialTimeout      = 500 * time.Millisecond
 	ownerOnlyFileMode       = os.FileMode(0o600)
-	daemonEventBuffer       = 256
-	daemonLineBufferInitial = 64 * 1024
-	daemonLineBufferMax     = 8 * 1024 * 1024
-	pidReadBytes            = 32
 	pingInterval            = 30 * time.Second
 	statusInterval          = 60 * time.Second
 	backoffFactor           = 2

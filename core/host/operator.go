@@ -5,12 +5,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 )
 
-func forwarderFor(messages *clitext.Messages, layout RuntimeLayout) seedCommandForwarder {
+func forwarderFor(layout RuntimeLayout) seedCommandForwarder {
 	return func(ctx context.Context, path string, argv []string) (string, bool, error) {
-		return dispatchToOperatorDaemon(ctx, messages, layout, path, argv)
+		return daemonlink.Forward(ctx, layout, path, argv)
 	}
 }
 
@@ -20,7 +20,7 @@ func forwardDaemonOwnedCommands(reg *cli.Registry, layout RuntimeLayout, instID 
 			return next
 		}
 		return func(ctx context.Context, input contracts.Input) (contracts.Result, error) {
-			target := commandSocketTarget(layout, instID)
+			target := daemonlink.CommandTarget(layout, instID)
 			out, handled, err := forward(ctx, target, argvOf(facts, input))
 			if handled {
 				return contracts.DataResult(out), err

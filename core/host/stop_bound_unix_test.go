@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 type delayedDrainer struct{ hold time.Duration }
@@ -82,7 +84,7 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 		close(liveStopped)
 	}()
 	started := time.Now()
-	stopped := runInBackground(func() {
+	stopped := warntest.Background(func() {
 		obs.LogCleanup(awaitHubStop(ctx, h, delayedDrainer{hold: drainHold}, liveStopped, released, discardLogger()))
 	})
 	cancel()
@@ -99,17 +101,18 @@ func startStuckCommand(ctx context.Context, t *testing.T, h *hub) <-chan struct{
 	stuck := make(chan struct{})
 	t.Cleanup(func() { close(stuck) })
 	entered := make(chan struct{})
-	disp := dispatcherFunc(func(context.Context, []string) (string, error) {
+	disp := daemontest.DispatcherFunc(func(context.Context, []string) (string, error) {
 		close(entered)
 		<-stuck
 		return "late", nil
 	})
 	sockPath := testSocketPath(t, "cmd.sock")
-	listener, err := openSocket(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), sockPath)
+	listener, err := daemonsocket.Listen(ctx, isolatedRuntimeDir(t), sockPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	released := acceptCommands(ctx, listener, disp, defaultCommandReadTimeout, h.teardownGrace, h.warnCommandHandlerOverrun).released
+	server := &daemonsocket.Server{Commands: disp, JoinBudget: h.teardownGrace, OnOverrun: h.warnCommandHandlerOverrun}
+	released := server.Serve(ctx, listener).Released
 	client, err := (&net.Dialer{}).DialContext(ctx, "unix", sockPath)
 	if err != nil {
 		t.Fatalf("dial: %v", err)

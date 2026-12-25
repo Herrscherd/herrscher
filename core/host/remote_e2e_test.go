@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
+	"github.com/Herrscherd/herrscher/core/daemonproxy"
+	"github.com/Herrscherd/herrscher/core/envx"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -30,6 +32,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 	"github.com/Herrscherd/herrscher/core/service"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -333,7 +336,7 @@ func TestE2ERemoteCommandSocketForward(t *testing.T) {
 	const instID = "e2efwd"
 	local := layout.Socket("herrscher-e2e-daemon.sock")
 	remote := control.RemoteCommandSocketPath(remoteSocketDir(ctx, t, target), instID, "e2e-session")
-	serveTestCommandSocket(ctx, t, layout, local, &fakeDispatcher{out: "reached the daemon"}, defaultCommandReadTimeout)
+	daemontest.Serve(t, layout, local, &daemontest.Recorder{Out: "reached the daemon"})
 
 	removeRemoteSocketOnExit(t, target, remote)
 	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
@@ -347,7 +350,7 @@ func TestE2ERemoteCommandSocketForward(t *testing.T) {
 	out, err := captureOn(ctx, run, "env",
 		"HERRSCHER_INSTANCE_ID="+instID,
 		"TMPDIR=/tmp",
-		control.CommandSocketVar+"="+remote,
+		envx.CommandSocketVar+"="+remote,
 		"HERRSCHER_STATE_DIR="+strings.TrimSpace(remoteState),
 		provisioned.Bin, "e2e-ping")
 	if err != nil {
@@ -371,7 +374,7 @@ func TestE2ETwoSessionsReachTheDaemonAtOnce(t *testing.T) {
 	}
 
 	local := layout.Socket("herrscher-e2e-two.sock")
-	serveTestCommandSocket(ctx, t, layout, local, &fakeDispatcher{out: "reached the daemon"}, defaultCommandReadTimeout)
+	daemontest.Serve(t, layout, local, &daemontest.Recorder{Out: "reached the daemon"})
 
 	sessions := []string{"e2e-one", "e2e-two"}
 	dir := remoteSocketDir(ctx, t, target)
@@ -389,7 +392,7 @@ func TestE2ETwoSessionsReachTheDaemonAtOnce(t *testing.T) {
 		remote := control.RemoteCommandSocketPath(dir, "", name)
 		out, err := captureOn(ctx, plain, "env",
 			"TMPDIR=/tmp",
-			control.CommandSocketVar+"="+remote,
+			envx.CommandSocketVar+"="+remote,
 			"HERRSCHER_STATE_DIR="+strings.TrimSpace(remoteState),
 			provisioned.Bin, "e2e-ping")
 		if err != nil {
@@ -410,7 +413,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	provisioned := provisionedE2EHost(ctx, t, target)
 
 	local := layout.Socket("herrscher-e2e-proxy.sock")
-	serveTestCommandSocket(ctx, t, layout, local, &fakeDispatcher{out: "reached the daemon"}, defaultCommandReadTimeout)
+	daemontest.Serve(t, layout, local, &daemontest.Recorder{Out: "reached the daemon"})
 	remote := runtimedir.Name(remoteSocketDir(ctx, t, target), "herrscher-command-"+e2eProxyInstance)
 	removeRemoteSocketOnExit(t, target, remote)
 	run := runner.SSH{Target: target, Forwards: []runner.Forward{{Remote: remote, Local: local}}}
@@ -419,7 +422,7 @@ func TestE2EProxyCommandRoundTripsOverSSH(t *testing.T) {
 	}
 	holdForward(ctx, t, run, remote)
 
-	conn, err := DialProxy(ctx, target, remoteProxyWithInstance(ctx, t, target, provisioned.Bin), ProxyCommand)
+	conn, err := daemonproxy.Dial(ctx, target, remoteProxyWithInstance(ctx, t, target, provisioned.Bin), daemonproxy.Command)
 	if err != nil {
 		t.Fatal(err)
 	}

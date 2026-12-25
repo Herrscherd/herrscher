@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -75,7 +76,7 @@ func TestASecondServeOnATakenInstanceReportsTheInstanceBeforeBindingDevices(t *t
 		t.Fatal(err)
 	}
 	layout := testRuntime(t)
-	release, err := lockInstance(clitext.NewMessages(), layout, "inst")
+	release, err := daemonlock.Instance(layout, "inst")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,8 +92,8 @@ func TestASecondServeOnATakenInstanceReportsTheInstanceBeforeBindingDevices(t *t
 		t.Fatal(writeErr)
 	}
 	err = RunHub(t.Context(), clitext.NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
-	if !errors.Is(err, errInstanceLocked) {
-		t.Fatalf("second serve on a taken instance = %v, want errInstanceLocked", err)
+	if _, held := errors.AsType[*daemonlock.InstanceHeldError](err); !held {
+		t.Fatalf("second serve on a taken instance = %v, want the instance refused", err)
 	}
 }
 
@@ -115,7 +116,7 @@ func TestAStartThatFailsAtItsDeviceListenerReleasesTheInstanceItClaimed(t *testi
 	if err == nil {
 		t.Fatal("start on a device address already in use succeeded")
 	}
-	release, err := lockInstance(clitext.NewMessages(), layout, "inst")
+	release, err := daemonlock.Instance(layout, "inst")
 	if err != nil {
 		t.Fatalf("instance lock after the failed start = %v, want it released", err)
 	}
@@ -128,7 +129,7 @@ func TestASecondServeOnATakenInstanceReadsNoVaultKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	layout := testRuntime(t)
-	release, err := lockInstance(clitext.NewMessages(), layout, "inst")
+	release, err := daemonlock.Instance(layout, "inst")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,8 +138,8 @@ func TestASecondServeOnATakenInstanceReadsNoVaultKey(t *testing.T) {
 	storeVaultKey(t, "arbor-main")
 	configPath := writeVaultKeyConfig(t)
 	err = RunHub(t.Context(), clitext.NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, ConfigPath: configPath, Warnings: io.Discard})
-	if !errors.Is(err, errInstanceLocked) {
-		t.Fatalf("second serve on a taken instance = %v, want errInstanceLocked", err)
+	if _, held := errors.AsType[*daemonlock.InstanceHeldError](err); !held {
+		t.Fatalf("second serve on a taken instance = %v, want the instance refused", err)
 	}
 }
 
@@ -154,7 +155,7 @@ func TestAMissingVaultKeyReleasesTheInstanceItClaimed(t *testing.T) {
 	if !errors.Is(err, vault.ErrNotFound) {
 		t.Fatalf("serve with a missing vault key = %v, want vault.ErrNotFound", err)
 	}
-	release, err := lockInstance(clitext.NewMessages(), layout, "inst")
+	release, err := daemonlock.Instance(layout, "inst")
 	if err != nil {
 		t.Fatalf("instance lock after the failed key command = %v, want it released", err)
 	}

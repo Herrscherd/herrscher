@@ -22,10 +22,11 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -48,7 +49,7 @@ func (r connRig) callAsync(ctx context.Context, t *testing.T, argv ...string) <-
 	t.Helper()
 	done := make(chan connCall, 1)
 	go func() {
-		out, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), r.socket, argv)
+		out, err := daemonlink.Dispatch(ctx, isolatedRuntimeDir(t), r.socket, argv)
 		done <- connCall{out: out, err: err}
 	}()
 	return done
@@ -71,7 +72,7 @@ func (r connRig) settleServer(t *testing.T) {
 	t.Helper()
 	r.stopServing()
 	select {
-	case <-r.served.released:
+	case <-r.served.Released:
 	case <-time.After(serverSettleGuard):
 		t.Fatal("the command socket still runs a handler after it was stopped")
 	}
@@ -181,7 +182,7 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	rig := newAddRig(t)
 	follower, daemonSide := net.Pipe()
 	t.Cleanup(func() { obs.LogCleanup(follower.Close()) })
-	rig.eventSockets.add(daemonSide)
+	rig.eventSockets.Attach(daemonSide, func() {})
 	received := make(chan string, 64)
 	go func() {
 		scanner := bufio.NewScanner(follower)
@@ -211,7 +212,7 @@ func TestTheSignInLinkNeverReachesTheSessionsOwnWatch(t *testing.T) {
 	})
 	obs.LogCleanup(daemonSide.Close())
 	for _, line := range followedLines(received) {
-		var event wireEvent
+		var event protocol.EventFrame
 		if err := json.Unmarshal([]byte(line), &event); err != nil || event.Seq == 0 || strings.Contains(event.Text, connectorstest.Link) {
 			t.Fatalf("the events socket sent %q: every event a follower reads carries its seq and never the link", line)
 		}

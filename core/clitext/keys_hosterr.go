@@ -87,7 +87,6 @@ const (
 	HostFaultMemoryRecallsUnreadable      = "cli.host.fault.memory_recalls_unreadable"
 	HostFaultMemoryRecallsNotCleared      = "cli.host.fault.memory_recalls_not_cleared"
 	HostFaultCommandSocketEmpty           = "cli.host.fault.command_socket_empty"
-	HostFaultCommandSocketAbsent          = "cli.host.fault.command_socket_absent"
 	HostFaultApprovalNotOwned             = "cli.host.fault.approval_not_owned"
 	HostFaultApprovalPickMalformed        = "cli.host.fault.approval_pick_malformed"
 	HostFaultProtocolMismatch             = "cli.host.fault.protocol_mismatch"
@@ -182,7 +181,6 @@ const (
 	HostFaultBackstageLimit               = "cli.host.fault.backstage_limit"
 	HostFaultDelegatePostureEscalation    = "cli.host.fault.delegate_posture_escalation"
 	HostFaultStillStopping                = "cli.host.fault.still_stopping"
-	HostFaultInstanceLocked               = "cli.host.fault.instance_locked"
 	HostFaultSocketTaken                  = "cli.host.fault.socket_taken"
 	HostFaultEmptyShellCommand            = "cli.host.fault.empty_shell_command"
 	HostFaultUnknownShellSession          = "cli.host.fault.unknown_shell_session"
@@ -284,7 +282,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultMemoryRecallsUnreadable:      {ParamPath},
 		HostFaultMemoryRecallsNotCleared:      nil,
 		HostFaultCommandSocketEmpty:           nil,
-		HostFaultCommandSocketAbsent:          nil,
 		HostFaultApprovalNotOwned:             nil,
 		HostFaultApprovalPickMalformed:        nil,
 		HostFaultProtocolMismatch:             nil,
@@ -379,7 +376,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultBackstageLimit:               nil,
 		HostFaultDelegatePostureEscalation:    nil,
 		HostFaultStillStopping:                nil,
-		HostFaultInstanceLocked:               nil,
 		HostFaultSocketTaken:                  nil,
 		HostFaultEmptyShellCommand:            nil,
 		HostFaultUnknownShellSession:          nil,

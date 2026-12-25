@@ -15,6 +15,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -415,7 +416,7 @@ func (s *Supervisor) bridgeCommand(ctx context.Context, sess state.Session) (*ex
 		cmd.Env = append(cmd.Env, control.ApprovalKeyVar+"="+s.sessionToken(sess.Name))
 	}
 	if s.sessionCmdSocket != nil {
-		cmd.Env = append(cmd.Env, control.CommandSocketVar+"="+s.sessionCmdSocket(sess.Name))
+		cmd.Env = append(cmd.Env, envx.CommandSocketVar+"="+s.sessionCmdSocket(sess.Name))
 	}
 	cmd.Env = contracts.MergeEnv(cmd.Env, s.approvalsEnv(sess, s.selfBin))
 	return cmd, nil
@@ -534,7 +535,7 @@ func (s *Supervisor) remoteEnvBlock(sess state.Session, remoteDir string) string
 	env["TMPDIR"] = "/tmp"
 	env[control.SessionVar] = sess.Name
 	if s.sessionCmdSocket != nil {
-		env[control.CommandSocketVar] = control.RemoteCommandSocketPath(remoteDir, s.instanceID, sess.Name)
+		env[envx.CommandSocketVar] = control.RemoteCommandSocketPath(remoteDir, s.instanceID, sess.Name)
 	}
 	if p, err := s.placementFor(sess); err == nil {
 		for k, v := range s.approvalsEnv(sess, p.Bin) {

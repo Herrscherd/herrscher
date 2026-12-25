@@ -319,7 +319,7 @@ func runRootTerminal(ctx context.Context, layout host.RuntimeLayout, messages *c
 func runForwarded(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, cmd string, args []string) error {
 	lang := clitext.ClientLanguage()
 	out, code, derr := dispatchUnknown(ctx, messages, lang, cmd, args, func(ctx context.Context, argv []string) (string, bool, error) {
-		return forwardUnknownVerb(ctx, layout, messages, argv)
+		return forwardUnknownVerb(ctx, layout, argv)
 	})
 	if code != 0 {
 		fmt.Fprintln(os.Stderr, forwardedFailureLine(messages, lang, derr))

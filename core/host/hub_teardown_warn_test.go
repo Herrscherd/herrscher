@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestAStuckTeardownWarnsOnceForItsWindow(t *testing.T) {
@@ -17,7 +18,7 @@ func TestAStuckTeardownWarnsOnceForItsWindow(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "slow", ChannelID: "c1", Incarnation: "slow"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	var warnings lockedBuffer
+	var warnings warntest.Buffer
 	h := newHub(st, nil, nil, t.TempDir(), sessionListRegistry(t), nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(&warnings))
 	h.runtime = isolatedRuntimeDir(t)
 	h.teardownGrace = 30 * time.Millisecond

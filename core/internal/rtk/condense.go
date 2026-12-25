@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
+	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
 const (
@@ -52,7 +52,7 @@ type Job struct {
 
 // CondensedDir is the directory a session's complete outputs are kept in, under the daemon's state directory.
 func CondensedDir(partDir, session string) string {
-	return filepath.Join(partDir, condenseDir, control.SafeSessionName(session))
+	return filepath.Join(partDir, condenseDir, runtimedir.SafeName(session))
 }
 
 // RemoveCondensed deletes the complete outputs a session kept, when the session is removed.
@@ -114,7 +114,7 @@ func openSessionUnder(state *os.Root, session string) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	opened, err := openPrivateDir(condensed, control.SafeSessionName(session))
+	opened, err := openPrivateDir(condensed, runtimedir.SafeName(session))
 	return opened, errors.Join(err, condensed.Close())
 }
 

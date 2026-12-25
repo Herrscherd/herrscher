@@ -14,13 +14,17 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -137,12 +141,12 @@ func (options Options) operatorLanguage() i18n.Language {
 	return options.languageSource()()
 }
 
-func claimInstance(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, instID string) (func(), error) {
-	release, err := lockInstance(messages, layout, instID)
+func claimInstance(ctx context.Context, layout runtimedir.Layout, instID string) (func(), error) {
+	release, err := daemonlock.Instance(layout, instID)
 	if err != nil {
 		return nil, err
 	}
-	if takenErr := refuseTakenInstance(ctx, messages, layout, instID); takenErr != nil {
+	if takenErr := daemonsocket.EnsureFree(ctx, layout, daemonlink.CommandPath(layout, instID), daemonlink.EventsPath(layout, instID)); takenErr != nil {
 		release()
 		return nil, takenErr
 	}
@@ -247,12 +251,12 @@ func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions 
 }
 
 func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID string, hubCore *hub) (<-chan struct{}, error) {
-	events := newJournaledEventSocket(hubCore.eventJournal())
-	eventsListener, err := openSocket(ctx, hubCore.messages, layout, EventsSocketPathIn(layout, instID))
+	events := eventsocket.New(hubCore.eventJournal(), time.Now)
+	eventsListener, err := daemonsocket.Listen(ctx, layout, daemonlink.EventsPath(layout, instID))
 	if err != nil {
 		return nil, err
 	}
-	commandsListener, err := openSocket(ctx, hubCore.messages, layout, CommandSocketPathIn(layout, instID))
+	commandsListener, err := daemonsocket.Listen(ctx, layout, daemonlink.CommandPath(layout, instID))
 	if err != nil {
 		obs.CloseRead(eventsListener)
 		return nil, err
@@ -260,9 +264,9 @@ func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID strin
 	hubCore.eventPublisher = events.Publish
 	hubCore.eventSocket = events
 	hubCore.sessions.notices.bind(events.Publish)
-	eventsReleased := acceptEvents(ctx, eventsListener, events)
-	commandsReleased := acceptCommands(ctx, commandsListener, hubCore.operatorCommands(), defaultCommandReadTimeout, hubCore.teardownGrace, hubCore.warnCommandHandlerOverrun).released
-	return allReleased(eventsReleased, commandsReleased), nil
+	eventsReleased := events.Serve(ctx, eventsListener)
+	server := daemonsocket.Server{Commands: hubCore.operatorCommands(), JoinBudget: hubCore.teardownGrace, OnOverrun: hubCore.warnCommandHandlerOverrun}
+	return allReleased(eventsReleased, server.Serve(ctx, commandsListener).Released), nil
 }
 
 func allReleased(released ...<-chan struct{}) <-chan struct{} {

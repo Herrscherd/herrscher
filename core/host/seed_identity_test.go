@@ -13,25 +13,22 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
-type dispatcherFunc func(context.Context, []string) (string, error)
-
-func textDispatch(reg *cli.Registry) dispatcherFunc {
+func textDispatch(reg *cli.Registry) daemontest.DispatcherFunc {
 	return func(ctx context.Context, argv []string) (string, error) {
 		return dispatchText(ctx, reg, argv)
 	}
-}
-
-func (f dispatcherFunc) Dispatch(ctx context.Context, argv []string) (string, error) {
-	return f(ctx, argv)
 }
 
 func TestResolveTurnIDPreservesSuppliedValueExactly(t *testing.T) {
@@ -132,17 +129,17 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 
 const commandGuard = 30 * time.Second
 
-func dispatchCommandPipe(ctx context.Context, t *testing.T, disp dispatcher, argv []string) cmdResponse {
+func dispatchCommandPipe(ctx context.Context, t *testing.T, disp daemonsocket.Dispatcher, argv []string) protocol.CommandResponse {
 	t.Helper()
 	server, client := net.Pipe()
 	defer obs.CloseRead(client)
 	done := make(chan struct{})
 	go func() {
-		handleCommandConn(ctx, server, disp, defaultCommandReadTimeout)
+		(&daemonsocket.Server{Commands: disp}).Answer(ctx, server)
 		close(done)
 	}()
 
-	request, err := json.Marshal(cmdRequest{Argv: argv})
+	request, err := json.Marshal(protocol.CommandRequest{Argv: argv})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +151,7 @@ func dispatchCommandPipe(ctx context.Context, t *testing.T, disp dispatcher, arg
 	if err != nil {
 		t.Fatalf("read command response: %v", err)
 	}
-	var response cmdResponse
+	var response protocol.CommandResponse
 	if err := json.Unmarshal(line, &response); err != nil {
 		t.Fatalf("unmarshal command response %q: %v", line, err)
 	}

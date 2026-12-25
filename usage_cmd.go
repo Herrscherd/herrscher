@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/termpaint"
 	usagecore "github.com/Herrscherd/herrscher/core/usage"
@@ -44,8 +45,8 @@ func runUsage(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 		return err
 	}
 	served := readServedInstance(host.DefaultStatePath())
-	snapshot, err := fetchUsage(ctx, messages, layout, served.id, opts)
-	if host.IsDaemonNotRunning(err) {
+	snapshot, err := fetchUsage(ctx, layout, served.id, opts)
+	if daemonlink.IsNotRunning(err) {
 		return usageDaemonDown(layout, messages, lang, served)
 	}
 	if err != nil {
@@ -125,7 +126,7 @@ func isUsageView(name string) bool {
 	return slices.Contains(usageViews(), name)
 }
 
-func fetchUsage(ctx context.Context, messages *clitext.Messages, layout host.RuntimeLayout, instance string, opts usageOptions) (usagecore.Snapshot, error) {
+func fetchUsage(ctx context.Context, layout host.RuntimeLayout, instance string, opts usageOptions) (usagecore.Snapshot, error) {
 	argv := []string{usageVerb}
 	if opts.rng != "" {
 		argv = append(argv, cli.FlagArg(usagecmd.ParamRange, opts.rng)...)
@@ -136,7 +137,7 @@ func fetchUsage(ctx context.Context, messages *clitext.Messages, layout host.Run
 	if opts.vendor != "" {
 		argv = append(argv, cli.FlagArg(usagecmd.ParamVendor, opts.vendor)...)
 	}
-	out, err := host.DaemonDispatch(ctx, messages, layout, instance, argv)
+	out, err := daemonlink.Dispatch(ctx, layout, daemonlink.CommandPath(layout, instance), argv)
 	if err != nil {
 		return usagecore.Snapshot{}, err
 	}

@@ -13,8 +13,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 )
 
 func TestForwardDecodeFr(t *testing.T) {
@@ -25,7 +24,7 @@ func TestForwardDecodeFr(t *testing.T) {
 	instance := "fwd" + strconv.FormatInt(time.Now().UnixNano()%1e9, 36)
 	t.Setenv("HERRSCHER_INSTANCE_ID", instance)
 	layout := testRuntime(t)
-	path := host.CommandSocketPathIn(layout, instance)
+	path := daemonlink.CommandPath(layout, instance)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +41,7 @@ func TestForwardDecodeFr(t *testing.T) {
 		}
 	})
 	go answerNotJSON(t, ln)
-	_, _, derr := forwardUnknownVerb(context.Background(), layout, clitext.NewMessages(), []string{"nope"})
+	_, _, derr := forwardUnknownVerb(context.Background(), layout, []string{"nope"})
 	if derr == nil {
 		t.Fatal("want a decode failure from the daemon answer")
 	}

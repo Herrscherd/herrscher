@@ -24,20 +24,6 @@ func (e *gatewayEnvUnsupportedError) Phrase(messages *clitext.Messages, lang i18
 	return messages.For(lang).Text(clitext.RemoteGatewayEnvUnsupported, map[string]any{clitext.ParamModel: e.Model})
 }
 
-type lockHeldError struct {
-	StatePath string
-	Holder    string
-}
-
-func (e *lockHeldError) Error() string {
-	return fmt.Sprintf(
-		"another herrscher is already serving %s%s\n"+
-			"Only one daemon may serve a state file: a second one answers every message a second time.\n"+
-			"Stop the other one, or pass --state to serve a separate world.",
-		e.StatePath, e.Holder,
-	)
-}
-
 type unsafeTarMemberError struct {
 	messages *clitext.Messages
 	Member   string

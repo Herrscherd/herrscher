@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
 
 type instanceStore struct{ state *state.State }
@@ -25,7 +26,7 @@ func instanceKeeper(messages *clitext.Messages, log *slog.Logger, options Option
 	return instance.NewKeeper(instanceStore{hostState}, func(id string) {
 		text := messages.Line(options.operatorLanguage(), clitext.InstanceGenerated, clitext.Params{clitext.ParamValue: id})
 		log.Info("instance id", "key", clitext.InstanceGenerated, "change", text)
-		obs.LogWriteFailure(fmt.Fprintln(warningWriter(options.Warnings), text))
+		obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(options.Warnings), text))
 	})
 }
 
@@ -39,6 +40,6 @@ func operatorInstanceID(messages *clitext.Messages, options Options, hostState *
 
 func serveInstanceID(ctx context.Context, messages *clitext.Messages, log *slog.Logger, options Options, hostState *state.State) (string, func(), error) {
 	return instanceKeeper(messages, log, options, hostState).Claim(options.Instance, func(id string) (func(), error) {
-		return claimInstance(ctx, messages, options.Runtime, id)
+		return claimInstance(ctx, options.Runtime, id)
 	})
 }

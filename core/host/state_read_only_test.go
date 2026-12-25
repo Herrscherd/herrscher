@@ -47,11 +47,6 @@ func (f readOnlyStateFile) requireUntouched(t *testing.T) {
 	}
 }
 
-func readLaunchProject(t *testing.T, path string) {
-	t.Helper()
-	LaunchProject(t.Context(), path, t.TempDir())
-}
-
 func readStoredOperatorLanguage(t *testing.T, path string) {
 	t.Helper()
 	if lang, err := StoredOperatorLanguage(path); err != nil || lang != "fr" {
@@ -98,7 +93,6 @@ func TestReadOnlyClientsLeaveAStateWithAMissingIncarnationUntouched(t *testing.T
 		name string
 		read func(t *testing.T, path string)
 	}{
-		{"launch project", readLaunchProject},
 		{"stored operator language", readStoredOperatorLanguage},
 		{"served instance", readServedInstance},
 		{"stored instance", readStoredInstance},

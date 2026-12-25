@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorcmd"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -48,7 +49,7 @@ func terminalConnector(family string) (*contracts.Connector, bool) {
 }
 
 func runConnector(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, connector *contracts.Connector, args []string) error {
-	inSession := os.Getenv(host.SessionCommandSocketVar) != ""
+	inSession := os.Getenv(envx.CommandSocketVar) != ""
 	if len(args) > 0 && args[0] == connectorSubAdd && !inSession {
 		return runConnectorAdd(ctx, layout, messages, connector, args[1:])
 	}

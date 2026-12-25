@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestNoticeEmittedBeforeBindReachesTheSocketOnBind(t *testing.T) {
@@ -60,9 +61,9 @@ func TestNoticesHeldBeforeBindReplayInEmissionOrder(t *testing.T) {
 	}
 }
 
-func captureLogs(t *testing.T) *lockedBuffer {
+func captureLogs(t *testing.T) *warntest.Buffer {
 	t.Helper()
-	logs := &lockedBuffer{}
+	logs := &warntest.Buffer{}
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })

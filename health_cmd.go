@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
@@ -125,12 +126,12 @@ func daemonDownNotice(messages *clitext.Messages, lang i18n.Language, layout hos
 	if served.id == "" {
 		return messages.Text(lang, clitext.HealthDaemonUnnamed, nil)
 	}
-	return socketText(messages, lang, host.CommandSocketPathIn(layout, served.id))
+	return socketText(messages, lang, daemonlink.CommandPath(layout, served.id))
 }
 
 func checkHealth(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, served servedInstance, opts healthOptions, lang i18n.Language, writer io.Writer) (int, error) {
-	snapshot, err := fetchHealth(ctx, messages, layout, served.id, opts)
-	if host.IsDaemonNotRunning(err) {
+	snapshot, err := fetchHealth(ctx, layout, served.id, opts)
+	if daemonlink.IsNotRunning(err) {
 		text, textErr := daemonDownNotice(messages, lang, layout, served, daemonDownText)
 		if textErr != nil {
 			return 0, textErr
@@ -173,7 +174,7 @@ func writeHealth(writer io.Writer, messages *clitext.Messages, snapshot health.S
 	return snapshot.Table(writer, messages, lang, opts.pal)
 }
 
-func fetchHealth(ctx context.Context, messages *clitext.Messages, layout host.RuntimeLayout, instance string, opts healthOptions) (health.Snapshot, error) {
+func fetchHealth(ctx context.Context, layout host.RuntimeLayout, instance string, opts healthOptions) (health.Snapshot, error) {
 	argv := []string{healthcmd.Name}
 	if opts.deep {
 		argv = append(argv, "--"+healthcmd.ParamDeep)
@@ -184,7 +185,7 @@ func fetchHealth(ctx context.Context, messages *clitext.Messages, layout host.Ru
 	if opts.repo != "" {
 		argv = append(argv, cli.FlagArg(healthcmd.ParamOrigin, opts.repo)...)
 	}
-	out, err := host.DaemonDispatch(ctx, messages, layout, instance, argv)
+	out, err := daemonlink.Dispatch(ctx, layout, daemonlink.CommandPath(layout, instance), argv)
 	if err != nil {
 		return health.Snapshot{}, err
 	}

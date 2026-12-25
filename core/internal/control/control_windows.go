@@ -14,7 +14,7 @@ import (
 // SocketPath returns the named pipe used to control the given session of the
 // daemon instanceID. Named pipes have no directory, so the layout is unused.
 func SocketPath(_ runtimedir.Layout, instanceID, session string) string {
-	return `\\.\pipe\herrscher-control-` + instancePrefix(instanceID) + SafeSessionName(session)
+	return `\\.\pipe\herrscher-control-` + instancePrefix(instanceID) + runtimedir.SafeName(session)
 }
 
 func listenControl(_ context.Context, path string) (net.Listener, error) {

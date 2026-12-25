@@ -12,8 +12,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
 func TestTheSameArgvIsRefusedOnOneSocketAndRunOnTheOther(t *testing.T) {
@@ -36,12 +38,12 @@ func TestTheSameArgvIsRefusedOnOneSocketAndRunOnTheOther(t *testing.T) {
 	sessionSock := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), operatorSock, asOperator{disp: h, lang: h.textLanguage(), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
-	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), sessionSock, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
+	daemontest.Serve(t, isolatedRuntimeDir(t), operatorSock, asOperator{disp: h, lang: h.textLanguage(), messages: clitext.NewMessages()})
+	daemontest.ServeWith(t, isolatedRuntimeDir(t), sessionSock, h.sessionServer("s1"))
 
 	argv := []string{"approve", "rule", "allow Bash(*)"}
 
-	out, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), operatorSock, argv)
+	out, err := daemonlink.Dispatch(ctx, isolatedRuntimeDir(t), operatorSock, argv)
 	if err != nil {
 		t.Fatalf("the operator socket was refused: %v", err)
 	}
@@ -49,7 +51,7 @@ func TestTheSameArgvIsRefusedOnOneSocketAndRunOnTheOther(t *testing.T) {
 		t.Fatal("the operator's call produced nothing")
 	}
 
-	_, _, err = dispatchLiveCommand(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), sessionSock, argv)
+	_, err = daemonlink.Dispatch(ctx, isolatedRuntimeDir(t), sessionSock, argv)
 	if err == nil {
 		t.Fatal("the same argv on the session socket must be refused")
 	}
@@ -77,7 +79,7 @@ func TestServedOperatorSocketFollowsTheLiveLanguage(t *testing.T) {
 		t.Fatalf("serveHubSockets: %v", err)
 	}
 	live.set(i18n.French)
-	_, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), layout, CommandSocketPathIn(layout, "served"), []string{"schedule", "rm", "--name", "fantome"})
+	_, err := daemonlink.Dispatch(ctx, layout, daemonlink.CommandPath(layout, "served"), []string{"schedule", "rm", "--name", "fantome"})
 	if err == nil {
 		t.Fatal("schedule rm of an unknown schedule succeeded")
 	}

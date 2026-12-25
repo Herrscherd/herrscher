@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
@@ -42,7 +43,7 @@ func TestModelsListAllShowsHiddenWhenRequested(t *testing.T) {
 }
 
 func TestHiddenModelFromEnvResolvesWithWarningAndNeverSwitches(t *testing.T) {
-	logs := captureDefaultLog(t)
+	logs := warntest.CaptureDefaultLog(t)
 	t.Setenv("HERRSCHER_MODELS_HIDDEN", "a-visible")
 	models := listedModels(t, pluginsWithRetiredModel())
 

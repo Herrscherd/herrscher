@@ -238,18 +238,18 @@ to its group or others (`chmod 700` on it fixes that) each get their own message
 herrscher never changes a directory it does not own.
 
 The directory is chosen once, at the entry point of the program, and passed down as a
-value. Library code takes a `host.RuntimeLayout` argument (`CommandSocketPathIn`,
-`EventsSocketPathIn`, `ForwardToDaemon`, and so on), so a caller can point the same code
+value. Library code takes a `host.RuntimeLayout` argument (`daemonlink.CommandPath`,
+`daemonlink.EventsPath`, `host.ForwardToDaemon`, and so on), so a caller can point the same code
 at another directory. There is no command line flag for that choice: the hidden
 `--runtime-dir` flag is gone, and the `serve` process that the tests start reads its
 directory from the environment instead.
 
 Neublox, or any other client that follows the events of an instance, must call
-`host.EventsSocketPath(instanceID)` to find that socket rather than rebuild the name.
+`daemonlink.EventsPath(layout, instanceID)`, with the layout of `host.ProductionRuntime()`, to find that socket rather than rebuild the name.
 The instance id is required: take it from `host.ServedInstanceID(statePath, optID)`, which
 reads the id the daemon wrote into its state, and returns an error when that state cannot
 be read or is in a format this build refuses. An empty id names no daemon, and
-`host.EventsSocketPath` then returns an empty path. The function is documented in the `core/host` package godoc.
+`daemonlink.EventsPath` then returns an empty path. `daemonlink.Subscribe` dials it and follows the stream.
 
 A runtime directory accessible to its group or to others is refused with a message that
 tells you to run `chmod 700` on it. A directory owned by another user is refused too: ask

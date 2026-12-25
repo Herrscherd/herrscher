@@ -26,8 +26,8 @@ func shareChannel(driver *sessionDriver, channel string) {
 	driver.audience = audience.New(channel, audience.Following{Gateways: followersOf(driver)})
 }
 
-func holdToAgreements(driver *sessionDriver, kind string) {
-	driver.audience.Bind(audience.Following{Gateways: followersOf(driver), Levels: map[string]string{kind: audience.LevelAgreements}})
+func holdChatToAgreements(driver *sessionDriver) {
+	driver.audience.Bind(audience.Following{Gateways: followersOf(driver), Levels: map[string]string{"chat": audience.LevelAgreements}})
 }
 
 func releaseGateway(driver *sessionDriver, gone contracts.Gateway) {

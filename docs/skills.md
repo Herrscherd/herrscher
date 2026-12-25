@@ -556,15 +556,22 @@ The manifest records the incarnation of the session it was written for, an ident
 rename and changes each time a session is created. A session created again under a name whose
 projection still holds another incarnation's copies first retires those copies under the lock, with
 the same rules as a closed session: clean copies are removed, changed copies are set aside under
-`.kept` and reported, and nothing of the old incarnation is loaded. A sync of an incarnation that is
-no longer the session's touches nothing. If `.kept` or `.kept/<session>` is a symbolic link or a
-file, the sync that needs it fails with an error and moves nothing, so no copy is written outside
-the projection.
+`.kept` and reported, and nothing of the old incarnation is loaded: when that retirement fails, the
+whole session directory is set aside instead, so the next turn reads none of it. A sync of an
+incarnation that is no longer the session's touches nothing, and so does a sync whose session state
+cannot be read. If `.kept` or `.kept/<session>` is a symbolic link or a file, the sync that needs it
+fails with an error and moves nothing, so no copy is written outside the projection.
+
+A manifest that cannot be parsed is set aside with the session directory under `.kept` and reported,
+and nothing is erased. The sync then projects into an empty directory in the same turn. If the
+manifest cannot be set aside, the sync fails and projects nothing.
 
 When a session is closed, its projection is retired in the same way and its directory, manifest and
-lock are removed. The wait for the projection lock is bounded to 5 seconds, both at a close and when
-the daemon starts and sweeps the projections of sessions gone while it was stopped. A projection that
-cannot be retired within the bound is logged and left in place, and the next start retries it.
+lock are removed. The wait for the projection lock is bounded to 5 seconds per session, both at a
+close and when the daemon starts and sweeps the projections of sessions gone while it was stopped. A
+projection that cannot be retired within the bound is logged and left in place, and the next start
+retries it. A lock file that the system refuses to open for more than 2 seconds makes the sync fail
+with that error, instead of waiting for the sync's own deadline.
 
 Copies in the session's own roots (repo, `~/.claude/skills`, config roots) are left byte for byte
 intact.

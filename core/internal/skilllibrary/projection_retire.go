@@ -71,19 +71,24 @@ func retireIn(ctx context.Context, base *os.Root, projection Projection) (Projec
 			return ProjectionReport{}, liveErr
 		}
 	}
-	var report ProjectionReport
 	prior, err := readProjectionRecord(base, projection.Session)
 	if errors.Is(err, ErrManifestUnreadable) {
-		kept, moveErr := moveToKept(base, projection.Session, recordName(projection.Session), recordName(projection.Session))
-		if moveErr != nil {
-			return report, moveErr
-		}
-		report.SetAside = append(report.SetAside, kept)
-		prior = projectionRecord{Copies: make(manifest)}
-	} else if err != nil {
+		return setAsideUnreadable(base, projection.Session, projection.Dirs)
+	}
+	if err != nil {
+		return ProjectionReport{}, err
+	}
+	return retireHeld(base, projection.Session, projection.Dirs, prior.Copies)
+}
+
+func setAsideUnreadable(base *os.Root, session string, dirs []string) (ProjectionReport, error) {
+	var report ProjectionReport
+	kept, err := moveToKept(base, session, recordName(session), recordName(session))
+	if err != nil {
 		return report, err
 	}
-	retired, err := retireHeld(base, projection.Session, projection.Dirs, prior.Copies)
+	report.SetAside = append(report.SetAside, kept)
+	retired, err := retireHeld(base, session, dirs, make(manifest))
 	report.SetAside = append(report.SetAside, retired.SetAside...)
 	report.Diverged = append(report.Diverged, retired.Diverged...)
 	return report, err

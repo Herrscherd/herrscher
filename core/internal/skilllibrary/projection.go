@@ -114,15 +114,24 @@ func (l *Library) projectIn(ctx context.Context, base *os.Root, projection Proje
 			return ProjectionReport{}, liveErr
 		}
 	}
-	prior, err := readProjectionRecord(base, projection.Session)
-	if err != nil {
-		return ProjectionReport{}, err
-	}
 	var report ProjectionReport
+	prior, err := readProjectionRecord(base, projection.Session)
+	if errors.Is(err, ErrManifestUnreadable) {
+		unreadable, setErr := setAsideUnreadable(base, projection.Session, projection.Dirs)
+		report = unreadable
+		if setErr != nil {
+			return report, setErr
+		}
+		prior = projectionRecord{Copies: make(manifest)}
+	} else if err != nil {
+		return report, err
+	}
 	if prior.Incarnation != projection.Incarnation {
-		report, err = retireReplaced(base, projection, prior.Copies)
-		if err != nil {
-			return report, err
+		replaced, replaceErr := retireReplaced(base, projection, prior.Copies)
+		report.SetAside = append(report.SetAside, replaced.SetAside...)
+		report.Diverged = append(report.Diverged, replaced.Diverged...)
+		if replaceErr != nil {
+			return report, replaceErr
 		}
 		prior = projectionRecord{Incarnation: projection.Incarnation, Copies: make(manifest)}
 	}

@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	lockFileMode = os.FileMode(0o600)
-	pollInterval = 20 * time.Millisecond
+	lockFileMode       = os.FileMode(0o600)
+	pollInterval       = 20 * time.Millisecond
+	removalDenialLimit = 2 * time.Second
 )
 
 // ErrNotOwned reports a lock file that another user owns.
@@ -59,22 +60,37 @@ func AcquireSharedIn(ctx context.Context, root *os.Root, name string) (func(), e
 // function that removes the file and then releases the lock, and it stops with the error of ctx when ctx ends first. A
 // holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so
 // two holders never share a removed file. On Windows an open file cannot be removed: the removal then fails and the
-// file stays.
+// file stays. A refusal of access that lasts longer than two seconds is returned as it is, while a lock another holder
+// keeps waits for ctx.
 func AcquireAndRemoveIn(ctx context.Context, root *os.Root, name string) (func(), error) {
 	if err := localname.Check(name); err != nil {
 		return nil, err
 	}
+	attempt := func() (func(), lockState, error) { return attemptRemovableIn(root, name) }
+	return acquireRemovable(ctx, attempt, isPendingDeletion, removalDenialLimit)
+}
+
+func acquireRemovable(ctx context.Context, attempt func() (func(), lockState, error), denied func(error) bool, denialLimit time.Duration) (func(), error) {
+	var deniedSince time.Time
 	for {
-		release, state, err := attemptRemovableIn(root, name)
+		release, state, err := attempt()
+		if err == nil && state == lockHeld {
+			return release, nil
+		}
+		if err == nil && state == lockStale {
+			continue
+		}
 		if err == nil {
-			if state == lockHeld {
-				return release, nil
-			}
-			if state == lockStale {
-				continue
-			}
-		} else if !isPendingDeletion(err) {
+			deniedSince = time.Time{}
+		} else if !denied(err) {
 			return nil, err
+		} else {
+			if deniedSince.IsZero() {
+				deniedSince = time.Now()
+			}
+			if time.Since(deniedSince) >= denialLimit {
+				return nil, err
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -84,7 +100,7 @@ func AcquireAndRemoveIn(ctx context.Context, root *os.Root, name string) (func()
 	}
 }
 
-// TryAcquireAndRemoveIn takes the exclusive lock of the file name inside root without waiting. It returns the function that removes the file and then releases the lock, and true, or false when another holder has the lock. A holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so two holders never share a removed file. On Windows an open file cannot be removed: the removal then fails and the file stays.
+// TryAcquireAndRemoveIn takes the exclusive lock of the file name inside root without waiting. It returns the function that removes the file and then releases the lock, and true, or false when another holder has the lock. An error opening the file is returned. A holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so two holders never share a removed file.
 func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 	if err := localname.Check(name); err != nil {
 		return nil, false, err
@@ -92,9 +108,6 @@ func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 	for {
 		release, state, err := attemptRemovableIn(root, name)
 		if err != nil {
-			if isPendingDeletion(err) {
-				return nil, false, nil
-			}
 			return nil, false, err
 		}
 		if state == lockHeld {

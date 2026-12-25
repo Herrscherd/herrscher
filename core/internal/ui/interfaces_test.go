@@ -219,19 +219,19 @@ func TestACallerSeesItsAppsAfterThePluginsAndASessionDoesNot(t *testing.T) {
 	if err := create(caller("alex"), apps, "chess", chessApp(textBlock)); err != nil {
 		t.Fatalf("set = %v", err)
 	}
-	session := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("revue"))
 	for name, tc := range map[string]struct {
-		ctx  context.Context
-		want []string
+		principal authz.Principal
+		want      []string
 	}{
-		"a person":              {caller("alex"), []string{"album", "chess"}},
-		"a session of a person": {session, []string{"album"}},
+		"a person":              {authz.Principal{ID: "chat:alex"}, []string{"album", "chess"}},
+		"a session of a person": {authz.SessionPrincipal("revue"), []string{"album"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := contributedKinds(interfaces.Contributions(tc.ctx)); !slices.Equal(got, tc.want) {
+			ctx := authz.WithPrincipal(t.Context(), tc.principal)
+			if got := contributedKinds(interfaces.Contributions(ctx)); !slices.Equal(got, tc.want) {
 				t.Fatalf("contributions = %v, want %v", got, tc.want)
 			}
-			if got := translatedKinds(interfaces.Catalog(tc.ctx, i18n.English)); !slices.Equal(got, tc.want) {
+			if got := translatedKinds(interfaces.Catalog(ctx, i18n.English)); !slices.Equal(got, tc.want) {
 				t.Fatalf("catalog = %v, want %v", got, tc.want)
 			}
 		})

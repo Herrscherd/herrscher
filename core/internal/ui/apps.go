@@ -283,9 +283,9 @@ func appsIn(root *os.Root) ([]storedApp, error) {
 		if !named || entry.IsDir() || checkAppID(appID) != nil {
 			continue
 		}
-		raw, err := root.ReadFile(entry.Name())
-		if err != nil {
-			return nil, err
+		raw, readErr := root.ReadFile(entry.Name())
+		if readErr != nil {
+			return nil, readErr
 		}
 		stored = append(stored, storedApp{id: appID, raw: raw})
 	}

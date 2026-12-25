@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -16,7 +17,7 @@ func TestAwaitEntriesWakesWhenAnAnnouncementArrives(t *testing.T) {
 	defer cancel()
 
 	type outcome struct {
-		entries []transport.RemoteEntry
+		entries []transport.Announcement
 		err     error
 	}
 	done := make(chan outcome, 1)
@@ -28,7 +29,8 @@ func TestAwaitEntriesWakesWhenAnAnnouncementArrives(t *testing.T) {
 	watch.record(transport.Announcement{
 		InstanceID: "memory-1",
 		GrpcAddr:   "10.0.0.7:7000",
-		Manifest:   contracts.Manifest{Kind: "memory", Category: contracts.CategoryMemory},
+		Kind:       "memory",
+		Category:   contracts.CategoryMemory,
 	})
 
 	got := <-done
@@ -45,11 +47,48 @@ func TestRecordSignalsTheWaitingResolver(t *testing.T) {
 	watch.record(transport.Announcement{
 		InstanceID: "memory-1",
 		GrpcAddr:   "10.0.0.7:7000",
-		Manifest:   contracts.Manifest{Kind: "memory", Category: contracts.CategoryMemory},
+		Kind:       "memory",
+		Category:   contracts.CategoryMemory,
 	})
 	select {
 	case <-watch.arrived:
 	default:
 		t.Fatal("an accepted announcement must wake a resolver waiting for entries")
+	}
+}
+
+func TestRecordRefusesAnAnnouncementItCannotDial(t *testing.T) {
+	const refusedAddr = "10.0.0.7:7000"
+	usable := transport.Announcement{
+		InstanceID: "memory-1",
+		GrpcAddr:   "127.0.0.1:7000",
+		Kind:       "memory",
+		Category:   contracts.CategoryMemory,
+	}
+	cases := map[string]struct {
+		spoil func(*transport.Announcement)
+		want  error
+	}{
+		"no instance id":  {func(a *transport.Announcement) { a.InstanceID = "" }, errUnusableAnnouncement},
+		"no category":     {func(a *transport.Announcement) { a.Category = "" }, errUnusableAnnouncement},
+		"no address":      {func(a *transport.Announcement) { a.GrpcAddr = "" }, errUnusableAnnouncement},
+		"no host":         {func(a *transport.Announcement) { a.GrpcAddr = ":7000" }, errUnusableAnnouncement},
+		"no port":         {func(a *transport.Announcement) { a.GrpcAddr = "127.0.0.1:" }, errUnusableAnnouncement},
+		"refused address": {func(a *transport.Announcement) { a.GrpcAddr = refusedAddr }, errAddrRefused},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			var rejected error
+			watch := newRemoteWatch(func(addr string) bool { return addr != refusedAddr }, func(err error) { rejected = err })
+			announcement := usable
+			tc.spoil(&announcement)
+			watch.record(announcement)
+			if !errors.Is(rejected, tc.want) {
+				t.Fatalf("rejected with %v, want %v", rejected, tc.want)
+			}
+			if len(watch.entries) != 0 {
+				t.Fatalf("a rejected announcement was kept: %v", watch.entries)
+			}
+		})
 	}
 }

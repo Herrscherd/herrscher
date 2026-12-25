@@ -10,7 +10,6 @@ import (
 
 	"google.golang.org/grpc/credentials/insecure"
 
-	transport "github.com/Herrscherd/herrscher-transport"
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
@@ -21,15 +20,15 @@ func TestRejectedAnnouncementsAreLoggedOncePerReasonWithinTheInterval(t *testing
 	clock := r.now()
 	r.now = func() time.Time { return clock }
 
-	r.warnRejectedAnnouncement(transport.ErrAddrRefused)
-	r.warnRejectedAnnouncement(transport.ErrAddrRefused)
-	r.warnRejectedAnnouncement(transport.ErrUnusableAnnouncement)
+	r.warnRejectedAnnouncement(errAddrRefused)
+	r.warnRejectedAnnouncement(errAddrRefused)
+	r.warnRejectedAnnouncement(errUnusableAnnouncement)
 	if got := strings.Count(logs.String(), "ignoring a rejected announcement"); got != 2 {
 		t.Fatalf("two reasons within the interval must log twice, logged %d times", got)
 	}
 
 	clock = clock.Add(rejectionLogInterval)
-	r.warnRejectedAnnouncement(transport.ErrAddrRefused)
+	r.warnRejectedAnnouncement(errAddrRefused)
 	if got := strings.Count(logs.String(), "ignoring a rejected announcement"); got != 3 {
 		t.Fatalf("a reason must log again once the interval has elapsed, logged %d times", got)
 	}
@@ -66,8 +65,8 @@ func TestRejectionsOfOneClassShareOneLogLine(t *testing.T) {
 	clock := r.now()
 	r.now = func() time.Time { return clock }
 
-	r.warnRejectedAnnouncement(fmt.Errorf("first %w", transport.ErrAddrRefused))
-	r.warnRejectedAnnouncement(fmt.Errorf("second %w", transport.ErrAddrRefused))
+	r.warnRejectedAnnouncement(fmt.Errorf("first %w", errAddrRefused))
+	r.warnRejectedAnnouncement(fmt.Errorf("second %w", errAddrRefused))
 	if got := strings.Count(logs.String(), "ignoring a rejected announcement"); got != 1 {
 		t.Fatalf("one class of rejection must log once within the interval, logged %d times", got)
 	}

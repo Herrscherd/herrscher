@@ -117,9 +117,9 @@ func rejectionClass(err error) string {
 		return "oversized"
 	case errors.Is(err, transport.ErrMalformedAnnouncement):
 		return "malformed"
-	case errors.Is(err, transport.ErrUnusableAnnouncement):
+	case errors.Is(err, errUnusableAnnouncement):
 		return "unusable"
-	case errors.Is(err, transport.ErrAddrRefused):
+	case errors.Is(err, errAddrRefused):
 		return "addr-refused"
 	default:
 		return "other"
@@ -333,7 +333,7 @@ func (r *Resolver) dialRemoteMemoryOnce(ctx context.Context, _ contracts.Plugin)
 	if err != nil {
 		return nil, err
 	}
-	return transport.DialMemory(ctx, mems[0], r.creds)
+	return transport.DialMemory(ctx, mems[0].GrpcAddr, r.creds)
 }
 
 func (r *Resolver) dialRemoteOrchestratorOnce(ctx context.Context, _ contracts.Plugin) (contracts.Orchestrator, error) {
@@ -346,7 +346,7 @@ func (r *Resolver) dialRemoteOrchestratorOnce(ctx context.Context, _ contracts.P
 	if err != nil {
 		return nil, err
 	}
-	return transport.DialOrchestrator(ctx, orchs[0], r.creds)
+	return transport.DialOrchestrator(ctx, orchs[0].GrpcAddr, r.creds)
 }
 
 func (r *Resolver) dialRemoteBackendOnce(ctx context.Context, plugin contracts.Plugin) (contracts.Backend, error) {
@@ -362,13 +362,13 @@ func (r *Resolver) dialRemoteBackendOnce(ctx context.Context, plugin contracts.P
 	return r.dialAnnouncedBackend(ctx, bes, plugin.Manifest.Kind)
 }
 
-func (r *Resolver) dialAnnouncedBackend(ctx context.Context, bes []transport.RemoteEntry, kind string) (contracts.Backend, error) {
+func (r *Resolver) dialAnnouncedBackend(ctx context.Context, bes []transport.Announcement, kind string) (contracts.Backend, error) {
 	if kind == "" {
-		return transport.DialBackend(ctx, bes[0], r.creds)
+		return transport.DialBackend(ctx, bes[0].GrpcAddr, r.creds)
 	}
 	for index := range bes {
-		if bes[index].Manifest.Kind == kind {
-			return transport.DialBackend(ctx, bes[index], r.creds)
+		if bes[index].Kind == kind {
+			return transport.DialBackend(ctx, bes[index].GrpcAddr, r.creds)
 		}
 	}
 	return nil, &noRemoteBackendError{Kind: kind}

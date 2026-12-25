@@ -81,22 +81,19 @@ func TestAWindowStopsAtTheFirstGroupThatDoesNotSettle(t *testing.T) {
 func TestTheGraceOfTheWritesIsSpentOnceAndItsOverrunToldOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var told []time.Duration
-		writes := inflight.NewWrites(grace, func(spent time.Duration) { told = append(told, spent) })
+		tell := func(spent time.Duration) { told = append(told, spent) }
+		writes := inflight.NewWrites(grace)
 		end := writes.Begin()
 		waited := elapsedIn(func() {
 			for range 2 {
-				if writes.Await() {
-					t.Error("a stuck write was reported as ended")
-				}
+				writes.Await(tell)
 			}
 		})
 		end()
 		if waited != grace {
 			t.Fatalf("two waits took %v, want one grace %v", waited, grace)
 		}
-		if !writes.Await() {
-			t.Fatal("the writes had all ended")
-		}
+		writes.Await(tell)
 		if len(told) != 1 || told[0] != grace {
 			t.Fatalf("overruns told = %v, want one of %v", told, grace)
 		}
@@ -105,8 +102,9 @@ func TestTheGraceOfTheWritesIsSpentOnceAndItsOverrunToldOnce(t *testing.T) {
 
 func TestAWriteThatBeginsAfterTheStopIsToldOnceAndStillCounted(t *testing.T) {
 	told := 0
-	writes := inflight.NewWrites(grace, func(time.Duration) { told++ })
-	if !writes.Await() || told != 0 {
+	writes := inflight.NewWrites(grace)
+	writes.Await(func(time.Duration) { told++ })
+	if told != 0 {
 		t.Fatalf("no write is under way, yet %d overruns were told", told)
 	}
 	writes.Stop()
@@ -125,10 +123,10 @@ func TestAWriteThatBeginsAfterTheStopIsToldOnceAndStillCounted(t *testing.T) {
 
 func TestAChildWaitsForItsOwnWritesAndItsParentForBoth(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		parent := inflight.NewWrites(grace, silent)
+		parent := inflight.NewWrites(grace)
 		endParent := parent.Begin()
 		child := parent.Child()
-		if waited := elapsedIn(func() { child.Await() }); waited != 0 {
+		if waited := elapsedIn(func() { child.Await(silent) }); waited != 0 {
 			t.Fatalf("the child waited %v for a write of its parent, want none", waited)
 		}
 		endChild := child.Begin()
@@ -137,8 +135,8 @@ func TestAChildWaitsForItsOwnWritesAndItsParentForBoth(t *testing.T) {
 		}
 		endChild()
 		endParent()
-		if !parent.Await() || child.Grace() != grace {
-			t.Fatalf("the parent is still waiting, or the child grace is %v, want %v", child.Grace(), grace)
+		if waited := elapsedIn(func() { parent.Await(silent) }); waited != 0 {
+			t.Fatalf("the parent waited %v although every write had ended, want none", waited)
 		}
 	})
 }

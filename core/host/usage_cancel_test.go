@@ -43,7 +43,7 @@ func TestUsageRecordIsWrittenWhenTheTurnIsCancelledWhileTheDayIsLocked(t *testin
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		ledger.record(cancelled, newPersistWrites(ignoreOverrun), lang, state.Session{Person: authz.LocalPersonID, Name: "solo"}, []usage.Record{{Time: now, In: 3}})
+		ledger.record(cancelled, newPersistWrites(), lang, state.Session{Person: authz.LocalPersonID, Name: "solo"}, []usage.Record{{Time: now, In: 3}})
 	}()
 	select {
 	case <-done:

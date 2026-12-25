@@ -82,7 +82,7 @@ func (t *sessionTable) percentOfSession(name string) int {
 }
 
 func newSessionTable(messages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(ignoreOverrun), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, signIns: newSignInWaits()}
+	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, signIns: newSignInWaits()}
 	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
 	table.relief = newDayRelief()
 	return table

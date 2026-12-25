@@ -49,12 +49,11 @@ func TestWiredManagerWriteIsAwaitedByTheStopPath(t *testing.T) {
 	sup := supervisor.NewSupervisor(ctx, filepath.Join(t.TempDir(), "no-such-bridge"), layout, nil)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	warnings := &warntest.Buffer{}
+	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, t.TempDir(), st, sup, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
+	wireManagerHandler(ctx, nil, io.Discard, hdl, st, layout, runner.NewSSHVersion(), "wired", nil, sessions, nil, agent.Workspaces{})
 	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), sessions, config.PluginWritesAllow, withWarnings(warnings))
 	h.runtime = layout
 	h.teardownGrace = grace
-
-	hdl := newManagerHandler(t.Context(), clitext.NewMessages(), Deps{}, Options{DefaultCmd: "banyan"}, t.TempDir(), st, sup, stoppingWorktrees{}, agent.NewStore(t.TempDir()), nil, nil)
-	wireManagerHandler(ctx, nil, io.Discard, hdl, st, layout, runner.NewSSHVersion(), "wired", nil, sessions, nil, agent.Workspaces{})
 
 	setLang := mountedSetLeaf(t, hdl, "lang")
 	done := make(chan struct{})

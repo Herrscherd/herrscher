@@ -424,7 +424,7 @@ func (h *hub) stopLive() {
 	cancel()
 	h.awaitInFlight()
 	h.stopStartups(starts)
-	h.persists.Await()
+	h.persists.Await(h.warnPersistOverrun)
 }
 
 func (h *hub) noteListened(session string) {
@@ -446,7 +446,7 @@ func (h *hub) closeAndRemoveSockets() error {
 	h.lifecycle.Unlock()
 	h.awaitInFlight()
 	h.stopStartups(starts)
-	h.persists.Await()
+	h.persists.Await(h.warnPersistOverrun)
 	h.persists.Stop()
 	h.closeWarnings()
 	return daemonsocket.RemoveFiles(h.socketPaths(sessions)...)

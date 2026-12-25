@@ -236,9 +236,9 @@ func seedReplyError(replyErr, bridgeRunErr error) error {
 }
 
 func awaitOneShotWrites(messages *clitext.Messages, persists *inflight.Writes, warnings io.Writer, lang languageSource) {
-	if !persists.Await() {
-		warnLive(messages, warnings, lang, clitext.WarnPersistOverrun, map[string]any{clitext.ParamGrace: persists.Grace().String()})
-	}
+	persists.Await(func(grace time.Duration) {
+		warnLive(messages, warnings, lang, clitext.WarnPersistOverrun, map[string]any{clitext.ParamGrace: grace.String()})
+	})
 }
 
 func oneShotTurnTimeout(runtime oneShotSeedRuntime) time.Duration {

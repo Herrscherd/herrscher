@@ -213,7 +213,7 @@ func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 	name := "persist-" + newTurnID()
 	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
-	h.persists.Await()
+	h.persists.Await(h.warnPersistOverrun)
 	h.persists.Stop()
 	if err := os.MkdirAll(filepath.Dir(state.TranscriptPath(h.partDir, name)), 0o700); err != nil {
 		t.Fatal(err)

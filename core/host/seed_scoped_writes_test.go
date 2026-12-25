@@ -12,7 +12,7 @@ import (
 
 func TestOneShotDoesNotWaitForAnUnrelatedDaemonWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		shared := newPersistWrites(ignoreOverrun)
+		shared := newPersistWrites()
 		end := shared.Begin()
 		t.Cleanup(end)
 
@@ -51,7 +51,7 @@ func TestOneShotPersistsIsAChildOfTheDaemonTracker(t *testing.T) {
 }
 
 func TestContextRuntimeNeverCreatesAOneShotChild(t *testing.T) {
-	daemon := newPersistWrites(ignoreOverrun)
+	daemon := newPersistWrites()
 	fromContext := daemon.Child()
 	created := 0
 	newOneShot := func() *inflight.Writes {

@@ -16,7 +16,7 @@ func TestTheOneShotSeedRunsWithoutASessionTable(t *testing.T) {
 		return seedBackend{reply: "réponse sans table"}, nil
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
-	got, err := runOneShotSeedWithIDRuntime(t.Context(), sess, "tâche", newTurnID(), &consolidateSpy{}, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(ignoreOverrun), messages: clitext.NewMessages(), backend: backend, warnings: io.Discard})
+	got, err := runOneShotSeedWithIDRuntime(t.Context(), sess, "tâche", newTurnID(), &consolidateSpy{}, oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, warnings: io.Discard})
 	if err != nil {
 		t.Fatalf("seed error = %v, want the reply", err)
 	}

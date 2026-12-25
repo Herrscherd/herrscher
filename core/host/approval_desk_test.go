@@ -164,7 +164,7 @@ func TestLocalSeedWithoutADeskStillRunsItsBackend(t *testing.T) {
 	failure := errors.New("stop after the backend was asked for")
 	runtime := oneShotSeedRuntime{
 		localRun: true,
-		persists: newPersistWrites(ignoreOverrun),
+		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
 			built = true
@@ -214,7 +214,7 @@ func TestAOneShotSeedsApprovalIsPublishedUnderItsNameFromAskToAnswer(t *testing.
 		sessions: desk.sessions,
 		messages: clitext.NewMessages(),
 		warnings: io.Discard,
-		persists: newPersistWrites(ignoreOverrun),
+		persists: newPersistWrites(),
 		publish: func(session string, event contracts.Event) {
 			if session == "seed" && strings.HasPrefix(event.T, "approval") {
 				events <- event

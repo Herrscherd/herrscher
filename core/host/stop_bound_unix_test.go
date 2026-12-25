@@ -57,7 +57,7 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 	t.Helper()
 	name := "stop-" + newTurnID()
 	h := newInflightHub(t, name, window, io.Discard)
-	h.persists = inflight.NewWrites(window, h.warnPersistOverrun)
+	h.persists = inflight.NewWrites(window)
 	h.sessions.persists = h.persists
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()

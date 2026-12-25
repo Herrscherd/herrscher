@@ -16,7 +16,7 @@ func TestOneShotSeedForgetsItsApprovalDriverOnReturn(t *testing.T) {
 		return seedBackend{reply: "réponse"}, nil
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
-	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(ignoreOverrun), messages: clitext.NewMessages(), backend: backend, sessions: sessions}
+	runtime := oneShotSeedRuntime{asked: seedDesk(t), persists: newPersistWrites(), messages: clitext.NewMessages(), backend: backend, sessions: sessions}
 
 	if _, err := runOneShotSeedWithIDRuntime(context.Background(), sess, "tâche", newTurnID(), nil, runtime); err != nil {
 		t.Fatalf("runOneShotSeedWithIDRuntime: %v", err)

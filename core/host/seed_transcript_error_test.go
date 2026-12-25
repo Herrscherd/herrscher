@@ -13,7 +13,7 @@ import (
 func TestSeedTranscriptWriteErrorReachesTheTurn(t *testing.T) {
 	driver := newSessionDriver(clitext.NewMessages(), "main", nil, nil, nil, io.Discard)
 	runtime := oneShotSeedRuntime{
-		persists: newPersistWrites(ignoreOverrun),
+		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
 		record:   func(string, state.TranscriptEntry) error { return errTraceRefused },
 	}

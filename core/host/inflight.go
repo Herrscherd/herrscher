@@ -17,11 +17,9 @@ const (
 	teardownLateShare = 3
 )
 
-func newPersistWrites(onOverrun func(grace time.Duration)) *inflight.Writes {
-	return inflight.NewWrites(persistWriteGrace, onOverrun)
+func newPersistWrites() *inflight.Writes {
+	return inflight.NewWrites(persistWriteGrace)
 }
-
-func ignoreOverrun(time.Duration) {}
 
 func (h *hub) teardownBudget() time.Duration {
 	return h.teardownGrace - h.teardownGrace/teardownLateShare

@@ -66,7 +66,7 @@ func TestTheSeedReportsAMalformedSkillBudgetInTheSessionLanguage(t *testing.T) {
 	}
 	runtime := oneShotSeedRuntime{
 		asked:           seedDesk(t),
-		persists:        newPersistWrites(ignoreOverrun),
+		persists:        newPersistWrites(),
 		messages:        clitext.NewMessages(),
 		sessionLanguage: french,
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {
@@ -105,7 +105,7 @@ func TestTheSeedReportsAMenuFloorInTheSessionLanguage(t *testing.T) {
 	}
 	runtime := oneShotSeedRuntime{
 		asked:           seedDesk(t),
-		persists:        newPersistWrites(ignoreOverrun),
+		persists:        newPersistWrites(),
 		messages:        clitext.NewMessages(),
 		sessionLanguage: french,
 		backend: func(context.Context, state.Session) (contracts.Backend, error) {

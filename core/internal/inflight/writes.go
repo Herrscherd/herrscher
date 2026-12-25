@@ -18,14 +18,14 @@ type Writes struct {
 	timer     *time.Timer
 }
 
-// NewWrites counts writes that a stop waits for during grace. The first write that outlives the grace, or begins after it, calls onOverrun, once.
-func NewWrites(grace time.Duration, onOverrun func(grace time.Duration)) *Writes {
-	return &Writes{grace: grace, onOverrun: onOverrun, expired: make(chan struct{})}
+// NewWrites counts writes that a stop waits for during grace.
+func NewWrites(grace time.Duration) *Writes {
+	return &Writes{grace: grace, expired: make(chan struct{})}
 }
 
 // Child counts its own writes, which its parent counts too.
 func (w *Writes) Child() *Writes {
-	child := NewWrites(w.grace, func(time.Duration) {})
+	child := NewWrites(w.grace)
 	child.parent = w
 	return child
 }
@@ -49,17 +49,12 @@ func (w *Writes) Begin() func() {
 // Pending returns how many writes have not ended.
 func (w *Writes) Pending() int { return w.group.Pending() }
 
-// Grace returns how long a stop waits for the writes.
-func (w *Writes) Grace() time.Duration { return w.grace }
-
-// Await waits for the writes until the grace, counted from the first call, is spent, and reports whether they all ended.
-func (w *Writes) Await() bool {
-	w.startGrace()
-	if closedBefore(w.group.Settled(), w.expired) {
-		return true
+// Await waits for the writes until the grace, counted from the first call, is spent. The first write that outlives the grace, or begins after it, is told once to the first waiter, through its onOverrun.
+func (w *Writes) Await(onOverrun func(grace time.Duration)) {
+	w.startGrace(onOverrun)
+	if !closedBefore(w.group.Settled(), w.expired) {
+		w.reportOverrun()
 	}
-	w.reportOverrun()
-	return false
 }
 
 // Stop spends what is left of the grace: a write that begins afterwards is late.
@@ -72,10 +67,11 @@ func (w *Writes) Stop() {
 	w.expireLocked()
 }
 
-func (w *Writes) startGrace() {
+func (w *Writes) startGrace(onOverrun func(grace time.Duration)) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.timer == nil {
+		w.onOverrun = onOverrun
 		w.timer = time.AfterFunc(w.grace, w.expire)
 	}
 }
@@ -93,7 +89,13 @@ func (w *Writes) expireLocked() {
 }
 
 func (w *Writes) reportOverrun() {
-	if w.overran.CompareAndSwap(false, true) {
-		w.onOverrun(w.grace)
+	if tell := w.waiter(); tell != nil && w.overran.CompareAndSwap(false, true) {
+		tell(w.grace)
 	}
+}
+
+func (w *Writes) waiter() func(grace time.Duration) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.onOverrun
 }

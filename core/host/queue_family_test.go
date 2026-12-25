@@ -25,7 +25,7 @@ type queueFixture struct {
 func newQueueFixture(t *testing.T) (*queueFixture, *inputQueue) {
 	t.Helper()
 	queue := newInputQueue(8)
-	driver := &sessionDriver{name: "api", messages: clitext.NewMessages(), persists: newPersistWrites(ignoreOverrun), queue: queue, enqueueTimeout: time.Second}
+	driver := &sessionDriver{name: "api", messages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: time.Second}
 	return newQueueFixtureFor(t, driver), queue
 }
 

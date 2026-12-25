@@ -12,7 +12,7 @@ import (
 
 func TestOneShotSeedAwaitsItsWritesBeforeItReturns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		persists := newPersistWrites(ignoreOverrun)
+		persists := newPersistWrites()
 		end := persists.Begin()
 		release := time.AfterFunc(200*time.Millisecond, end)
 		t.Cleanup(func() { release.Stop() })
@@ -27,7 +27,7 @@ func TestOneShotSeedAwaitsItsWritesBeforeItReturns(t *testing.T) {
 
 func TestOneShotSeedGivesUpOnAStuckWriteAfterItsGrace(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		persists := newPersistWrites(ignoreOverrun)
+		persists := newPersistWrites()
 		end := persists.Begin()
 		t.Cleanup(end)
 		var warnings strings.Builder

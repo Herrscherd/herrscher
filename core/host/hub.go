@@ -158,8 +158,7 @@ func noResumeClaim(state.Session) (worktree.Claim, error) {
 }
 
 func (h *hub) bindSessionState() {
-	h.persists = newPersistWrites(h.warnPersistOverrun)
-	h.sessions.persists = h.persists
+	h.persists = h.sessions.persists
 	h.checkpoints = &h.sessions.checkpoints
 	if h.st != nil {
 		h.st.OnSessionRenamed(func(oldName, newName string) { h.closes.rename(oldName, newName) })

@@ -128,7 +128,7 @@ func seedWithStage(t *testing.T, stage contracts.Compactor, backend contracts.Ba
 	table.compaction = policy
 	runtime := oneShotSeedRuntime{
 		asked:    stubSeedDesk(t),
-		persists: newPersistWrites(ignoreOverrun),
+		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
 		timeout:  budget,
 		sessions: table,

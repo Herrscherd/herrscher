@@ -240,7 +240,7 @@ func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.G
 		drops:        newDropQueue(),
 		noticeLog:    obs.Stderr(false),
 		gate:         noBudgetGate{},
-		persists:     newPersistWrites(ignoreOverrun),
+		persists:     newPersistWrites(),
 
 		enqueueTimeout: defaultEnqueueTimeout,
 		probeWait:      defaultProbeWait,

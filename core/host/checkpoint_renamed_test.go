@@ -29,7 +29,7 @@ func newCheckpointFixture(t *testing.T) *checkpointFixture {
 	st := checkpointState(t, repo)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	var warnings bytes.Buffer
-	h := &hub{st: st, checkpoints: &sessions.checkpoints, persists: newPersistWrites(ignoreOverrun), messages: clitext.NewMessages(), warnings: &warnings}
+	h := &hub{st: st, checkpoints: &sessions.checkpoints, persists: newPersistWrites(), messages: clitext.NewMessages(), warnings: &warnings}
 	return &checkpointFixture{t: t, repo: repo, st: st, hub: h, reg: checkpointRegistry(st, sessions), warnings: &warnings}
 }
 

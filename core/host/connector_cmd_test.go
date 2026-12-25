@@ -25,6 +25,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -38,7 +40,7 @@ type connRig struct {
 	catalog      connectors.Catalog
 	worktree     string
 	hub          *hub
-	eventSockets *eventSocket
+	eventSockets *eventsocket.Socket
 	gateway      *operatorGateway
 	partDir      string
 }
@@ -100,7 +102,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	notices := &noticeSlot{}
 	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), st, notices, []connectors.Service{serve(connectorService(partDir, st, connector).WithPeerFamilies([]*contracts.Connector{connector}))})
 	hosted.register(reg)
-	journal := newEventJournal()
+	journal := eventjournal.New(time.Now())
 	watch, err := sessionWatchNode(clitext.NewMessages(), st, journal)
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +110,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	if err := mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
-	eventSockets := newJournaledEventSocket(journal)
+	eventSockets := eventsocket.New(journal, time.Now)
 	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
 	journaled := func(session string, event contracts.Event) {

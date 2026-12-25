@@ -20,14 +20,18 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
@@ -68,7 +72,7 @@ func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
 		t.Fatal(err)
 	}
 	mountSettingsAt(t, reg, envFile, &noticeSlot{})
-	watch, err := sessionWatchNode(clitext.NewMessages(), st, newEventJournal())
+	watch, err := sessionWatchNode(clitext.NewMessages(), st, eventjournal.New(time.Now()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +80,7 @@ func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
 		t.Fatal(err)
 	}
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, lang: i18n.English, live: make(map[string]liveSession)})
-	h.eventSocket = newJournaledEventSocket(h.eventJournal())
+	h.eventSocket = eventsocket.New(h.eventJournal(), time.Now)
 	return deviceFixture{t: t, st: st, reg: reg, hub: h, clock: clock}
 }
 
@@ -368,9 +372,14 @@ func TestARevokedDeviceEventSubscriberIsReleased(t *testing.T) {
 		t.Fatalf("Dial events: %v", err)
 	}
 	defer obs.CloseRead(conn)
-	waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 1 })
+	awaitLiveEvents(t, rig.hub, conn)
 	rig.revoke(rig.deviceID())
-	waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 0 })
+	if err := conn.SetReadDeadline(time.Now().Add(deviceTestTimeout)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.Copy(io.Discard, conn); errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatal("the daemon kept the events channel of a revoked device open")
+	}
 }
 
 func TestAHungUpDeviceChannelReleasesItsGoroutines(t *testing.T) {
@@ -382,9 +391,8 @@ func TestAHungUpDeviceChannelReleasesItsGoroutines(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Dial events: %v", err)
 		}
-		waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 1 })
+		awaitLiveEvents(t, rig.hub, conn)
 		obs.CloseRead(conn)
-		waitForDevice(t, func() bool { return eventSubscribers(rig.hub) == 0 })
 	}
 	waitForDevice(t, func() bool { return runtime.NumGoroutine() <= baseline })
 }
@@ -437,8 +445,23 @@ func answerHolds(resp cmdResponse, secret string) bool {
 	return false
 }
 
-func eventSubscribers(h *hub) int {
-	h.eventSocket.mu.Lock()
-	defer h.eventSocket.mu.Unlock()
-	return len(h.eventSocket.subs)
+func awaitLiveEvents(t *testing.T, h *hub, conn net.Conn) {
+	t.Helper()
+	arrived := make(chan error, 1)
+	go func() {
+		_, err := bufio.NewReader(conn).ReadBytes('\n')
+		arrived <- err
+	}()
+	waitForDevice(t, func() bool {
+		h.eventSocket.Publish("s1", contracts.Event{T: eventwire.EventStatus, Text: "live"})
+		select {
+		case err := <-arrived:
+			if err != nil {
+				t.Fatalf("read a live event: %v", err)
+			}
+			return true
+		default:
+			return false
+		}
+	})
 }

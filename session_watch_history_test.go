@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
@@ -19,7 +20,7 @@ import (
 func followWithPlan(t *testing.T, asJSON bool, plan replayPlan, replayErr error, live ...host.DaemonEvent) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
-	follow := sessionFollow{view: newWatchView(&out, clitext.NewMessages(), i18n.English, asJSON), cursor: host.EventCursor{Session: "a"}}
+	follow := sessionFollow{view: newWatchView(&out, clitext.NewMessages(), i18n.English, asJSON), cursor: protocol.EventCursor{Session: "a"}}
 	follow.history = func() (replayPlan, error) { return plan, replayErr }
 	daemon := &scriptedDaemon{streams: [][]host.DaemonEvent{live}}
 	err := follow.run(context.Background(), daemon.subscribe)

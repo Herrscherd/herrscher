@@ -2,12 +2,14 @@ package host
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -53,9 +55,7 @@ func serveDaemonEventLines(ln net.Listener) {
 }
 
 func writeDaemonEventLine(w io.Writer, e DaemonEvent) {
-	line, marshalErr := marshalWireEvent(wireEvent{Event: e.Event, Session: e.Session, Seq: e.Seq})
-	obs.LogCleanup(marshalErr)
-	obs.LogWriteFailure(w.Write(line))
+	obs.LogCleanup(json.NewEncoder(w).Encode(protocol.EventFrame{Protocol: protocol.Version, Event: e.Event, Session: e.Session, Seq: e.Seq}))
 }
 
 func collectDaemonEvents(ctx context.Context, t *testing.T, stream <-chan DaemonEvent, n int) []DaemonEvent {

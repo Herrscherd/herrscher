@@ -10,8 +10,10 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -214,11 +216,11 @@ func TestASessionAttachesItselfToAProjectButNotAnother(t *testing.T) {
 
 func TestSessionWatchAndAttachNeedAnIdentity(t *testing.T) {
 	st := authzState(t, []state.Session{{Name: "revue"}}, nil)
-	watch, err := sessionWatchNode(clitext.NewMessages(), st, newEventJournal())
+	watch, err := sessionWatchNode(clitext.NewMessages(), st, eventjournal.New(time.Now()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	attach, err := attachNode(clitext.NewMessages(), st, newEventJournal())
+	attach, err := attachNode(clitext.NewMessages(), st, eventjournal.New(time.Now()))
 	if err != nil {
 		t.Fatal(err)
 	}

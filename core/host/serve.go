@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -248,7 +249,7 @@ func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions 
 }
 
 func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID string, hubCore *hub) (<-chan struct{}, error) {
-	events := newJournaledEventSocket(hubCore.eventJournal())
+	events := eventsocket.New(hubCore.eventJournal(), time.Now)
 	eventsListener, err := openSocket(ctx, hubCore.messages, layout, EventsSocketPathIn(layout, instID))
 	if err != nil {
 		return nil, err
@@ -261,7 +262,7 @@ func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID strin
 	hubCore.eventPublisher = events.Publish
 	hubCore.eventSocket = events
 	hubCore.sessions.notices.bind(events.Publish)
-	eventsReleased := acceptEvents(ctx, eventsListener, events)
+	eventsReleased := events.Serve(ctx, eventsListener)
 	commandsReleased := acceptCommands(ctx, commandsListener, hubCore.operatorCommands(), defaultCommandReadTimeout, hubCore.teardownGrace, hubCore.warnCommandHandlerOverrun).released
 	return allReleased(eventsReleased, commandsReleased), nil
 }

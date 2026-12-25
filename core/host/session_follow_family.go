@@ -8,6 +8,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,7 +17,7 @@ const (
 	verbAttach = "attach"
 )
 
-func sessionWatchNode(messages *clitext.Messages, store *state.State, journal *eventJournal) (contracts.LeafNode, error) {
+func sessionWatchNode(messages *clitext.Messages, store *state.State, journal *eventjournal.Journal) (contracts.LeafNode, error) {
 	var failures []error
 	leaf := sessionWatchLeaf(cli.TreeName(verbWatch, &failures), sessionWatchRun(messages, store, journal))
 	if len(failures) > 0 {
@@ -29,7 +30,7 @@ func sessionWatchLeaf(path contracts.Name, run func(context.Context, contracts.I
 	return watchLeaf(path, run).Role(contracts.RoleViewer).Sessions(contracts.SessionAll)
 }
 
-func attachNode(messages *clitext.Messages, store *state.State, journal *eventJournal) (contracts.LeafNode, error) {
+func attachNode(messages *clitext.Messages, store *state.State, journal *eventjournal.Journal) (contracts.LeafNode, error) {
 	var failures []error
 	leaf := watchLeaf(cli.TreeName(verbAttach, &failures), sessionWatchRun(messages, store, journal)).Role(contracts.RoleOperator)
 	if len(failures) > 0 {

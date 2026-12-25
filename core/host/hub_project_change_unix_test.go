@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -71,7 +72,7 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 	}()
 	socket := CommandSocketPathIn(layout, "inst")
 	awaitSocket(t, socket, ended)
-	events, err := SubscribeSessionEvents(ctx, clitext.NewMessages(), layout, "inst", EventCursor{Session: "s1"})
+	events, err := SubscribeSessionEvents(ctx, clitext.NewMessages(), layout, "inst", protocol.EventCursor{Session: "s1"})
 	if err != nil {
 		t.Fatal(err)
 	}

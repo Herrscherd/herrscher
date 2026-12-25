@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -40,7 +41,7 @@ type watchOptions struct {
 	asJSON    bool
 }
 
-type eventSubscriber func(ctx context.Context, cursor host.EventCursor) (<-chan host.DaemonEvent, error)
+type eventSubscriber func(ctx context.Context, cursor protocol.EventCursor) (<-chan host.DaemonEvent, error)
 
 func runAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	return runSessionWatch(ctx, layout, messages, watchVerb, args)
@@ -80,7 +81,7 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return host.LocalizeError(messages, lang, err)
 	}
-	subscribe := func(ctx context.Context, cursor host.EventCursor) (<-chan host.DaemonEvent, error) {
+	subscribe := func(ctx context.Context, cursor protocol.EventCursor) (<-chan host.DaemonEvent, error) {
 		return host.SubscribeSessionEvents(ctx, messages, layout, instance, cursor)
 	}
 	follow := sessionFollow{view: newWatchView(os.Stdout, messages, lang, opts.asJSON), cursor: cursor}
@@ -117,8 +118,8 @@ func blankWatchFlag(input contracts.Input) string {
 	return ""
 }
 
-func (o *watchOptions) cursor() (host.EventCursor, error) {
-	cursor := host.EventCursor{Session: host.SessionSlug(o.name)}
+func (o *watchOptions) cursor() (protocol.EventCursor, error) {
+	cursor := protocol.EventCursor{Session: host.SessionSlug(o.name)}
 	if o.since == nil {
 		return cursor, nil
 	}
@@ -142,7 +143,7 @@ const (
 
 type sessionFollow struct {
 	view         *watchView
-	cursor       host.EventCursor
+	cursor       protocol.EventCursor
 	seen         uint64
 	overtaken    map[uint64]bool
 	history      func() (replayPlan, error)
@@ -194,12 +195,12 @@ func (f *sessionFollow) follow(ctx context.Context, stream <-chan host.DaemonEve
 	}
 }
 
-func (f *sessionFollow) resumeCursor() host.EventCursor {
+func (f *sessionFollow) resumeCursor() protocol.EventCursor {
 	if f.seen == 0 {
 		return f.cursor
 	}
 	seen := f.seen
-	return host.EventCursor{Session: f.cursor.Session, Since: &seen}
+	return protocol.EventCursor{Session: f.cursor.Session, Since: &seen}
 }
 
 func (f *sessionFollow) takeOvertaking(event *host.DaemonEvent) error {

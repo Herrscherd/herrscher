@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
-func TestRemoveAtTellsToForceWhenTheRecordedPathOutsideTheRootIsGone(t *testing.T) {
+func TestRemoveAtNamesThePathOutsideTheRootWhenItIsGone(t *testing.T) {
 	repo := initRepo(t)
 	gone := filepath.Join(repo, sessionsDir, "alpha")
 	w := NewWorktreer(clitext.NewMessages(), "inst")
@@ -26,8 +26,8 @@ func TestRemoveAtTellsToForceWhenTheRecordedPathOutsideTheRootIsGone(t *testing.
 		t.Fatalf("err = %v, want a %s refusal", err, clitext.WorktreeOutsideRootGone)
 	}
 	for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-		if text := failure.Text(lang); !strings.Contains(text, "force:true") {
-			t.Errorf("refusal in %v is %q, want it to say to close with force:true", lang, text)
+		if text := failure.Text(lang); !strings.Contains(text, gone) || strings.Contains(text, "force") {
+			t.Errorf("refusal in %v is %q, want it to name the path and not to suggest force", lang, text)
 		}
 	}
 	if err := w.RemoveAt(t.Context(), repo, gone, true); err != nil {
@@ -35,7 +35,7 @@ func TestRemoveAtTellsToForceWhenTheRecordedPathOutsideTheRootIsGone(t *testing.
 	}
 }
 
-func TestRemoveAtSaysHowToCloseASessionWhoseFolderOutsideTheRootStillExists(t *testing.T) {
+func TestRemoveAtNamesTheFolderOutsideTheRootThatStillExists(t *testing.T) {
 	repo := initRepo(t)
 	kept := filepath.Join(repo, sessionsDir, "alpha")
 	if err := os.MkdirAll(kept, 0o750); err != nil {
@@ -50,8 +50,8 @@ func TestRemoveAtSaysHowToCloseASessionWhoseFolderOutsideTheRootStillExists(t *t
 			t.Fatalf("RemoveAt(force=%v) = %v, want a %s refusal", force, err, clitext.WorktreeOutsideRoot)
 		}
 		for _, lang := range []i18n.Language{i18n.English, i18n.French} {
-			if text := failure.Text(lang); !strings.Contains(text, kept) || !strings.Contains(text, "force:true") {
-				t.Errorf("refusal in %v is %q, want it to name the folder and say to close with force:true once it is moved", lang, text)
+			if text := failure.Text(lang); !strings.Contains(text, kept) || strings.Contains(text, "force") {
+				t.Errorf("refusal in %v is %q, want it to name the folder and not to suggest force", lang, text)
 			}
 		}
 	}

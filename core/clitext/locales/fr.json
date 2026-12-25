@@ -3647,6 +3647,11 @@
     "other": "impossible de créer la session {{.Name}} : {{.Path}} est encore le dossier de la session {{.Owner}}, qui l'a gardé en étant renommée ; choisissez un autre nom, ou fermez d'abord {{.Owner}}"
   },
   {
+    "id": "cli.host.err.workspace_busy",
+    "description": "Reply of a host command, err workspace busy with another operation on the same folder",
+    "other": "impossible de créer la session {{.Name}} pour l'instant : {{.Path}} est utilisé par une autre opération (une session en création ou un worktree en suppression) ; rien n'a été modifié, réessayez dans un instant"
+  },
+  {
     "id": "cli.host.err.workspace_shared",
     "description": "Reply of a host command, err the folder of the session to close is also the folder of another session",
     "other": "impossible de fermer la session {{.Name}} : les sessions {{.Name}} et {{.Owner}} enregistrent le même dossier : {{.Path}} et {{.From}}, et le supprimer effacerait le dossier où {{.Owner}} travaille ; rien n'a été arrêté ni supprimé. Gardez le dossier à l'une des deux : arrêtez herrscher, copiez {{.File}} de côté, retirez l'entrée de l'autre session de sa liste sessions, puis relancez herrscher serve"
@@ -4404,12 +4409,12 @@
   {
     "id": "cli.worktree.outside_root",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.outside_root)",
-    "other": "refus de supprimer {{.Path}} : ce dossier n'est pas sous {{.Root}}, rien n'a été supprimé ; il peut contenir du travail, déplacez-le ou supprimez-le vous-même, puis fermez la session avec force:true"
+    "other": "refus de supprimer {{.Path}} : ce dossier n'est pas sous {{.Root}}, rien n'a été supprimé ; déplacez-le ou supprimez-le vous-même s'il ne contient pas de travail"
   },
   {
     "id": "cli.worktree.outside_root_gone",
     "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.outside_root_gone)",
-    "other": "refus de supprimer {{.Path}} : ce dossier n'est pas sous {{.Root}} et n'existe plus, rien n'a été supprimé ; fermez la session avec force:true pour l'oublier"
+    "other": "refus de supprimer {{.Path}} : ce dossier n'est pas sous {{.Root}} et n'existe plus, rien n'a été supprimé"
   },
   {
     "id": "cli.worktree.scratch_create",
@@ -6493,6 +6498,46 @@
     "id": "cli.worktree.delete_branch.moved",
     "description": "Erreur : la branche a bougé entre sa vérification et sa suppression, elle est donc conservée",
     "other": "la branche {{.Name}} a bougé pendant la vérification, elle est donc conservée"
+  },
+  {
+    "id": "cli.help.cmd.worktree.delete",
+    "description": "Aide de la commande worktree delete",
+    "other": "retirer le worktree d'un chemin listé par worktree list, en gardant sa branche ; refusé quand une session le tient, et quand il a des modifications non validées sauf avec force ; les fichiers ignorés partent avec lui sans force, comme le fait git"
+  },
+  {
+    "id": "cli.help.param.worktree.delete.path",
+    "description": "Aide du paramètre --path de la commande worktree delete",
+    "other": "chemin du worktree, tel que le donne worktree list"
+  },
+  {
+    "id": "cli.help.param.worktree.delete.force",
+    "description": "Aide du paramètre --force de la commande worktree delete",
+    "other": "supprimer aussi les modifications non validées ; un dossier que git ne lit pas comme worktree n'est supprimé que s'il est vide"
+  },
+  {
+    "id": "cli.worktree.delete.path_refused",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.path_refused)",
+    "other": "refus de supprimer {{.Path}} : worktree list ne donne pas ce chemin, rien n'a été supprimé"
+  },
+  {
+    "id": "cli.worktree.delete.occupied",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.occupied)",
+    "other": "refus de supprimer le worktree de la session {{.Name}} : la session le tient, fermez-la par sa propre commande"
+  },
+  {
+    "id": "cli.worktree.delete.broken",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.broken)",
+    "other": "refus de supprimer {{.Path}} : git ne le lit pas comme worktree, rien n'a été supprimé"
+  },
+  {
+    "id": "cli.worktree.delete.orphan",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.orphan)",
+    "other": "refus de supprimer le worktree : HEAD est le commit {{.Value}}, qu'aucune branche ni aucun tag n'atteint ; créez une branche dessus, ou passez force"
+  },
+  {
+    "id": "cli.worktree.delete.reserved",
+    "description": "Erreur du paquet worktree rendue à l'opérateur (cli.worktree.delete.reserved)",
+    "other": "refus de supprimer {{.Path}} : le worktree est occupé, une session s'y installe à l'instant ; rien n'a été supprimé, réessayez une fois qu'elle est enregistrée"
   },
   {
     "id": "cli.help.cmd.session.pr.show",

@@ -67,9 +67,10 @@ type hub struct {
 	messages    *clitext.Messages
 	log         *slog.Logger
 
-	sink    *warnsink.Sink
-	hosts   manager.Hosts
-	stopped <-chan struct{}
+	sink        *warnsink.Sink
+	hosts       manager.Hosts
+	stopped     <-chan struct{}
+	resumeClaim func(state.Session) (worktree.Claim, error)
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
@@ -147,6 +148,14 @@ func withTranscripts(folds *transcripts.Cache) hubOption {
 	return func(h *hub) { h.folds = folds }
 }
 
+func withResumeClaims(claim func(state.Session) (worktree.Claim, error)) hubOption {
+	return func(h *hub) { h.resumeClaim = claim }
+}
+
+func noResumeClaim(state.Session) (worktree.Claim, error) {
+	return worktree.Claim{}, nil
+}
+
 func (h *hub) bindSessionState() {
 	h.persists = h.sessions.persists
 	h.checkpoints = &h.sessions.checkpoints
@@ -156,7 +165,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
+	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes, resumeClaim: noResumeClaim}
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
@@ -609,7 +618,13 @@ func (h *hub) Resume(name string) error {
 	if err := h.refuseClosingSession(sess); err != nil {
 		return err
 	}
-	if err := h.admitWorkdir(sess); err != nil {
+	claim, err := h.resumeClaim(sess)
+	if err != nil {
+		return err
+	}
+	defer claim.Release()
+	err = h.admitWorkdir(sess)
+	if err != nil {
 		return err
 	}
 	waiting, stopWaiting := h.untilStopped()

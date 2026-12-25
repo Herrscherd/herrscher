@@ -59,6 +59,7 @@ func (h *Handler) sessionCreateRun(ctx context.Context, input contracts.Input) (
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	defer place.space.claim.Release()
 	approvalsNote := h.approvalsNote(req, place.space)
 	runDir := place.space.path
 	if runDir == "" {

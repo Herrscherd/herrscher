@@ -109,7 +109,7 @@ func TestAMemberTakingAnInstalledNameDoesNotRemoveTheInstalledSkill(t *testing.T
 		t.Run(verb, func(t *testing.T) {
 			st := skillTestStore(t)
 			h := skillTestHub(t, st)
-			skillPromoteMemory(t)
+			skillTestLearned(t)
 			installed := t.TempDir()
 			writeHostLearnedSkill(t, installed, "deploy")
 			skillTestMustRun(t, h, skillTestAlice, args...)

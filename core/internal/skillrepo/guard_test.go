@@ -351,9 +351,11 @@ func TestFailKeepsTheReasonWhenItsContextIsCancelledAndTheLibraryIsBusy(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
 	release, err := filelock.AcquireIn(context.Background(), root, libraryLockName)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err = root.Close(); err != nil {
 		t.Fatal(err)
 	}
 	time.AfterFunc(200*time.Millisecond, release)

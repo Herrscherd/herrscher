@@ -138,6 +138,16 @@ func (s SSH) Command(ctx context.Context, dir string, argv ...string) *exec.Cmd 
 	return s.command(ctx, "ssh", append(args, "--", s.Target, script(dir, argv))...)
 }
 
+// Terminal builds the ssh command that runs argv on a terminal of the target, for a person to answer it. It opens its own connection and carries no forward.
+func (s SSH) Terminal(ctx context.Context, argv ...string) *exec.Cmd {
+	s.ControlPath = ""
+	args, err := s.options(ctx)
+	if err != nil {
+		return refused(ctx, err)
+	}
+	return s.command(ctx, "ssh", append(args, "-t", "--", s.Target, script("", argv))...)
+}
+
 func (s SSH) command(ctx context.Context, name string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, name, args...)
 	if err := CheckTarget(s.Target); err != nil {

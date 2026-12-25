@@ -230,6 +230,31 @@ Limits:
 - The end-to-end tests need `HERRSCHER_E2E_SSH`. They run in the `e2e-ssh` CI job against another
   account, and refuse to run against the account that runs them.
 
+## Using an account connected on the host
+
+An account belongs to the machine where it was connected, and a session uses the accounts of the
+machine it runs on. A session on a host runs over there, with the files of the host and an account
+connected on the host, subscription included. The accounts of this machine never serve a session of a
+host, and no credential crosses the network in either direction.
+
+```bash
+herrscher host add build1 --ssh me@build1 --workspace /srv/work
+herrscher account add claude perso --host build1
+herrscher host accounts --name build1
+herrscher session create --name x --host build1 --account perso
+```
+
+- `account add <vendor> <name> --host <host>` opens the login of the vendor on the host, in this
+  terminal, over an ssh connection of its own. The vendor CLI installed on the host does the login and
+  keeps the credential there. Herrscher neither reads nor stores the code or the token. The same command
+  run again connects an account of the host that is disconnected.
+- `host accounts` lists the accounts of every registered host with their state, `connected`,
+  `disconnected` or `unknown`. `--name` reads one host, `--json` gives the same data. The hosts are read
+  at the same time, 20 seconds at most each, and a host that does not answer is reported on its own line.
+  `account list` only reads this machine, so an unreachable host does not slow it down.
+- Without `--account`, a session of a host uses the account that the vendor CLI has by default there.
+- The vendor CLI is looked up in the `PATH` of a non-interactive ssh login, then in `~/.local/bin`.
+
 ## Changing the account of a remote session
 
 A session on an SSH placement changes account with the same command as a local one. The daemon

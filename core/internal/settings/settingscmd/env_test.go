@@ -1,42 +1,19 @@
-package host
+package settingscmd
 
 import (
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/envfile"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/settings"
 	"github.com/Herrscherd/herrscher/core/vault"
 )
-
-const envSecretValue = "sk-env-secret-sentinel-5e1d"
-
-func runEnvVerb(t *testing.T, path, verb string, args map[string]string) (string, error) {
-	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
-	mountEnvFamily(t, reg, path, nil)
-	result, err := mountedLeaf(t, reg, []string{nsEnv, verb}).Run(t.Context(), contracts.Input{Args: args})
-	if err != nil {
-		return "", err
-	}
-	text, ok := renderedOK(result, false)
-	if !ok {
-		t.Fatalf("env %s replied %T, want a string", verb, result.Data())
-	}
-	return text, nil
-}
-
-func useEnvState(t *testing.T) (string, string) {
-	t.Helper()
-	stateDir := t.TempDir()
-	t.Setenv("HERRSCHER_STATE_DIR", stateDir)
-	return stateDir, filepath.Join(stateDir, "herrscher.env")
-}
 
 func TestEnvSetOfASecretGoesToTheVault(t *testing.T) {
 	_, envFile := useEnvState(t)
@@ -80,7 +57,7 @@ func TestEnvGetShowsASecretHidden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("env get of a secret: %v", err)
 	}
-	if got != "GATEWAY_BOT_TOKEN="+hiddenEnvValue {
+	if got != "GATEWAY_BOT_TOKEN="+hiddenValue {
 		t.Fatalf("env get = %q, want the secret hidden", got)
 	}
 	all, err := runEnvVerb(t, envFile, "get", nil)
@@ -104,8 +81,8 @@ func TestEnvUnsetRemovesTheVaultSecret(t *testing.T) {
 	if _, err := opened.Value(vault.EnvName("GATEWAY_BOT_TOKEN")); !errors.Is(err, vault.ErrNotFound) {
 		t.Fatalf("Value after unset = %v, want vault.ErrNotFound", err)
 	}
-	if _, err := runEnvVerb(t, envFile, "unset", map[string]string{paramKey: "GATEWAY_BOT_TOKEN"}); !errors.Is(err, errEnvNoSuchSecret) {
-		t.Fatalf("second env unset = %v, want errEnvNoSuchSecret", err)
+	if _, err := runEnvVerb(t, envFile, "unset", map[string]string{paramKey: "GATEWAY_BOT_TOKEN"}); !errors.Is(err, settings.ErrNoSuchSecret) {
+		t.Fatalf("second env unset = %v, want settings.ErrNoSuchSecret", err)
 	}
 }
 
@@ -142,33 +119,21 @@ func TestNoPlaintextSecretIsWrittenToTheStateDirectory(t *testing.T) {
 
 func TestEnvSetOfASecretAcceptsALongValueButNotANul(t *testing.T) {
 	_, envFile := useEnvState(t)
-	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "GATEWAY_BOT_TOKEN", paramValue: strings.Repeat("x", EnvFileLineMax)}); err != nil {
+	if _, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "GATEWAY_BOT_TOKEN", paramValue: strings.Repeat("x", envfile.LineMax)}); err != nil {
 		t.Fatalf("env set of a long secret = %v, want it stored in the vault", err)
 	}
 	_, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "GATEWAY_BOT_TOKEN", paramValue: "a\x00b"})
-	if !errors.Is(err, errEnvValue) {
-		t.Fatalf("env set of a secret with a NUL = %v, want errEnvValue", err)
-	}
-}
-
-func TestCheckEnvFileValueStopsAtTheLineLimit(t *testing.T) {
-	const key = "HERRSCHER_OWNER_ID"
-	const framing = 3
-	longest := strings.Repeat("x", EnvFileLineMax-len(key)-framing-1)
-	if err := checkEnvFileValue(key, longest); err != nil {
-		t.Fatalf("the longest value that fits = %v, want nil", err)
-	}
-	if err := checkEnvFileValue(key, longest+"x"); !errors.Is(err, errEnvValueTooLong) {
-		t.Fatalf("one byte over the line limit = %v, want errEnvValueTooLong", err)
+	if !errors.Is(err, envfile.ErrValue) {
+		t.Fatalf("env set of a secret with a NUL = %v, want envfile.ErrValue", err)
 	}
 }
 
 func TestEnvSetRefusesALineBreakNulOrOverlongValue(t *testing.T) {
 	_, envFile := useEnvState(t)
 	cases := map[string]error{
-		"first\nsecond":                     errEnvValue,
-		"a\x00b":                            errEnvValue,
-		strings.Repeat("x", EnvFileLineMax): errEnvValueTooLong,
+		"first\nsecond":                      envfile.ErrValue,
+		"a\x00b":                             envfile.ErrValue,
+		strings.Repeat("x", envfile.LineMax): envfile.ErrValueTooLong,
 	}
 	for value, want := range cases {
 		_, err := runEnvVerb(t, envFile, "set", map[string]string{paramKey: "HERRSCHER_OWNER_ID", paramValue: value})
@@ -178,5 +143,47 @@ func TestEnvSetRefusesALineBreakNulOrOverlongValue(t *testing.T) {
 	}
 	if _, statErr := os.Stat(envFile); !errors.Is(statErr, fs.ErrNotExist) {
 		t.Fatalf("a refused value wrote the env file: %v", statErr)
+	}
+}
+
+func TestASessionNeverWritesASecretButWritesASetting(t *testing.T) {
+	_, envFile := useEnvState(t)
+	built := newRig(t, envFile, nil)
+	session := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("revue"))
+	for _, argv := range [][]string{{"set", "--key", "GATEWAY_BOT_TOKEN", "--value", envSecretValue}, {"unset", "--key", "GATEWAY_BOT_TOKEN"}} {
+		if _, err := built.run(session, append([]string{familyEnv}, argv...)...); !errors.Is(err, settings.ErrSecretFromSession) {
+			t.Fatalf("a session running env %s of a secret = %v, want ErrSecretFromSession", argv[0], err)
+		}
+	}
+	if _, err := built.run(session, familyEnv, verbSet, "--key", "HERRSCHER_OWNER_ID", "--value", "owner-7"); err != nil {
+		t.Fatalf("a session setting a plain variable: %v", err)
+	}
+}
+
+func TestEnvRequestCarriesTheVariableAndTheReasonToTheOperator(t *testing.T) {
+	_, envFile := useEnvState(t)
+	built := newRig(t, envFile, nil)
+	session := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("revue"))
+	if _, err := built.run(session, familyEnv, verbRequest, "--key", "GATEWAY_BOT_TOKEN", "--reason", " to reach the desk "); err != nil {
+		t.Fatalf("env request: %v", err)
+	}
+	if want := []string{"revue", "GATEWAY_BOT_TOKEN", "to reach the desk"}; !slices.Equal(built.asked, want) {
+		t.Fatalf("the operator was asked %q, want %q", built.asked, want)
+	}
+}
+
+func TestEnvRequestRefusesATerminalABadNameAndAnUnheardRequest(t *testing.T) {
+	_, envFile := useEnvState(t)
+	built := newRig(t, envFile, nil)
+	session := authz.WithPrincipal(t.Context(), authz.SessionPrincipal("revue"))
+	if _, err := built.run(t.Context(), familyEnv, verbRequest, "--key", "GATEWAY_BOT_TOKEN"); !errors.Is(err, errRequestOutside) {
+		t.Fatalf("env request from a terminal = %v, want errRequestOutside", err)
+	}
+	if _, err := built.run(session, familyEnv, verbRequest, "--key", "4-NOT A NAME"); !errors.Is(err, envfile.ErrKey) {
+		t.Fatalf("env request of a bad name = %v, want ErrKey", err)
+	}
+	built.unheard = errUnheard
+	if _, err := built.run(session, familyEnv, verbRequest, "--key", "GATEWAY_BOT_TOKEN"); !errors.Is(err, errUnheard) {
+		t.Fatalf("env request nobody reads = %v, want errUnheard", err)
 	}
 }

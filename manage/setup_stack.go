@@ -2,16 +2,17 @@ package manage
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/envfile"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/internal/errwriter"
@@ -197,41 +198,19 @@ func writeSecretsTo(path string, secrets map[string]string) error {
 			return err
 		}
 	}
-	var lines []string
-	if b, err := os.ReadFile(path); err == nil {
-		lines = strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	doc, err := envfile.Read(path)
+	if err != nil {
+		return err
 	}
-	lines = mergeSecrets(lines, secrets)
-	out := strings.Join(lines, "\n") + "\n"
-	if err := atomicfile.Write(path, []byte(out), modeSecret); err != nil {
+	for _, key := range slices.Sorted(maps.Keys(secrets)) {
+		if err := doc.Set(key, secrets[key]); err != nil {
+			return err
+		}
+	}
+	if err := doc.Write(path); err != nil {
 		return err
 	}
 	return os.Chmod(path, modeSecret)
-}
-
-func mergeSecrets(lines []string, secrets map[string]string) []string {
-	done := make(map[string]bool)
-	for idx, line := range lines {
-		key := line
-		if eq := strings.IndexByte(line, '='); eq >= 0 {
-			key = strings.TrimSpace(strings.TrimPrefix(line[:eq], "export "))
-		}
-		if v, ok := secrets[key]; ok {
-			lines[idx] = key + "=" + v
-			done[key] = true
-		}
-	}
-	keys := make([]string, 0, len(secrets))
-	for name := range secrets {
-		if !done[name] {
-			keys = append(keys, name)
-		}
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		lines = append(lines, k+"="+secrets[k])
-	}
-	return lines
 }
 
 func seedEnv(messages *clitext.Messages, out, errOut *errwriter.Writer, dir string) {

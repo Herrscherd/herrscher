@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 const guardSecret = "xo" + "xb-1234567890abcdefghij"
@@ -315,3 +317,203 @@ func TestCheckAllKeepsTheReasonOfAFollowThatFailsAndChecksTheOthers(t *testing.T
 		t.Fatalf("stored reason = %q, want %q", stored.Error, FaultCheckout)
 	}
 }
+
+func TestFollowRecordsNothingWhenTheRepositoryHasTooManySkills(t *testing.T) {
+	repo := newUpstream(t)
+	for index := range skilllibrary.MaxFollowedSkills {
+		name := fmt.Sprintf("skill-%03d", index)
+		writeUpstream(t, repo, name, namedBody(name, "many"))
+	}
+	commitUpstream(t, repo, "add many skills")
+	service, lib, _ := newService(t, DefaultLimits())
+
+	_, err := service.Follow(context.Background(), newFollowOf(t, repo), testOptions(t, true))
+	if !errors.Is(err, skilllibrary.ErrTooManyFollowedSkills) {
+		t.Fatalf("Follow = %v, want ErrTooManyFollowedSkills", err)
+	}
+	follows, err := lib.Follows()
+	if err != nil || len(follows) != 0 {
+		t.Fatalf("follows = %+v, %v, want none recorded", follows, err)
+	}
+}
+
+func TestFailKeepsTheReasonWhenItsContextIsCancelledAndTheLibraryIsBusy(t *testing.T) {
+	repo := newUpstream(t)
+	libDir := t.TempDir()
+	lib := skilllibrary.Open(libDir, fixedClock)
+	service := NewService(lib, filepath.Join(t.TempDir(), "skill-repos"), DefaultLimits(), fixedClock)
+	first, err := service.Follow(context.Background(), newFollowOf(t, repo), testOptions(t, true))
+	if err != nil || first.Err != nil {
+		t.Fatalf("Follow = %v, outcome %v", err, first.Err)
+	}
+
+	root, err := os.OpenRoot(libDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	release, err := filelock.AcquireIn(context.Background(), root, libraryLockName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(200*time.Millisecond, release)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	service.fail(ctx, first.Follow, ErrCheckout)
+	stored, err := lib.Follow(first.Follow.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := string(FaultCheckout); stored.Error != want {
+		t.Fatalf("stored error = %q, want %q kept although the context ended", stored.Error, want)
+	}
+}
+
+const libraryLockName = ".library.lock"
+
+func TestWatchSizeCancelsOnceTheCheckoutGrowsPastItsLimit(t *testing.T) {
+	dir := t.TempDir()
+	limits := DefaultLimits()
+	limits.MaxBytes = 16
+	ctx, cancel := context.WithCancelCause(context.Background())
+	defer cancel(nil)
+	stop := watchSize(ctx, cancel, dir, limits)
+	defer stop()
+	if err := os.WriteFile(filepath.Join(dir, "grown"), bytes.Repeat([]byte("x"), 64), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-ctx.Done():
+		if !errors.Is(context.Cause(ctx), ErrRepoTooLarge) {
+			t.Fatalf("cause = %v, want ErrRepoTooLarge", context.Cause(ctx))
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the checkout grew past its limit and nothing cancelled the clone")
+	}
+}
+
+func refuseOpenNotes(t *testing.T, lib *skilllibrary.Library) {
+	t.Helper()
+	proposals, err := lib.Proposals("notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for index := range proposals {
+		if proposals[index].Status == skilllibrary.StatusOpen {
+			if _, err := lib.Refuse(context.Background(), "notes", proposals[index].ID, testAuthor(t), "not wanted", allowAll); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
+func TestSyncDoesNotReproposeAVersionAfterItsProposalWasRefused(t *testing.T) {
+	repo := newUpstream(t)
+	lib := skilllibrary.Open(t.TempDir(), time.Now)
+	follow, _ := syncOnce(t, lib, testFollow(t, lib, repo), repo, testOptions(t, true))
+	writeUpstream(t, repo, "notes", skillBody("second wording"))
+	commitUpstream(t, repo, "edit notes")
+	follow, report := syncOnce(t, lib, follow, repo, testOptions(t, true))
+	if len(report.Proposed) != 1 {
+		t.Fatalf("report = %+v, want one proposal", report)
+	}
+	refuseOpenNotes(t, lib)
+
+	_, report = syncOnce(t, lib, follow, repo, testOptions(t, true))
+	if len(report.Proposed) != 0 || len(report.Unchanged) != 1 {
+		t.Fatalf("report after the refusal and no upstream change = %+v, want notes unchanged", report)
+	}
+	if n := openedNotesProposals(t, lib); n != 0 {
+		t.Fatalf("open proposals = %d, want none", n)
+	}
+}
+
+func TestSyncDoesNotReproposeAnAcceptedVersionAfterALocalEdit(t *testing.T) {
+	repo := newUpstream(t)
+	lib := skilllibrary.Open(t.TempDir(), time.Now)
+	follow, _ := syncOnce(t, lib, testFollow(t, lib, repo), repo, testOptions(t, true))
+	writeUpstream(t, repo, "notes", skillBody("accepted wording"))
+	commitUpstream(t, repo, "edit notes")
+	follow, _ = syncOnce(t, lib, follow, repo, testOptions(t, true))
+	proposals, err := lib.Proposals("notes")
+	if err != nil || len(proposals) != 1 {
+		t.Fatalf("proposals = %+v, %v", proposals, err)
+	}
+	before, err := lib.Get("notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := lib.Accept(context.Background(), "notes", proposals[0].ID, before.Current().Number, testAuthor(t), allowAll); err != nil {
+		t.Fatal(err)
+	}
+	edited := fstest.MapFS{"SKILL.md": {Data: []byte(skillBody("edited here"))}}
+	if _, _, err := lib.AddVersion(context.Background(), "notes", before.Current().Number+1, testAuthor(t), edited, "local", allowAll); err != nil {
+		t.Fatal(err)
+	}
+
+	_, report := syncOnce(t, lib, follow, repo, testOptions(t, true))
+	if len(report.Proposed) != 0 {
+		t.Fatalf("report = %+v, want the accepted version not proposed again", report)
+	}
+	if n := openedNotesProposals(t, lib); n != 0 {
+		t.Fatalf("open proposals = %d, want none", n)
+	}
+}
+
+func TestSyncProposesANewUpstreamVersionAfterARefusal(t *testing.T) {
+	repo := newUpstream(t)
+	lib := skilllibrary.Open(t.TempDir(), time.Now)
+	follow, _ := syncOnce(t, lib, testFollow(t, lib, repo), repo, testOptions(t, true))
+	writeUpstream(t, repo, "notes", skillBody("second wording"))
+	commitUpstream(t, repo, "edit notes")
+	follow, _ = syncOnce(t, lib, follow, repo, testOptions(t, true))
+	refuseOpenNotes(t, lib)
+	writeUpstream(t, repo, "notes", skillBody("third wording"))
+	commitUpstream(t, repo, "edit notes again")
+
+	_, report := syncOnce(t, lib, follow, repo, testOptions(t, true))
+	if len(report.Proposed) != 1 {
+		t.Fatalf("report = %+v, want the new version proposed", report)
+	}
+}
+
+func TestSyncRefusesEverythingWhenTheOwnerIsGoneAndWritesNothing(t *testing.T) {
+	repo := newUpstream(t)
+	lib := skilllibrary.Open(t.TempDir(), time.Now)
+	owner, err := skilllibrary.NewOwner(skilllibrary.OwnerOrg, "gone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow, err := lib.AddFollow(context.Background(), skilllibrary.Follow{Origin: repo, Owner: owner, By: testAuthor(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow, _ = syncOnce(t, lib, follow, repo, testOptions(t, true))
+	writeUpstream(t, repo, "notes", skillBody("after the org was deleted"))
+	writeUpstream(t, repo, "other", namedBody("other", "a new skill"))
+	commitUpstream(t, repo, "edit and add")
+
+	denied := Options{Author: testAuthor(t), Create: true, CreatePermit: denies, Permit: denies}
+	_, report := syncOnce(t, lib, follow, repo, denied)
+	if len(report.Proposed) != 0 || len(report.Created) != 0 {
+		t.Fatalf("report = %+v, want nothing proposed or created", report)
+	}
+	if len(report.Refused) != 2 {
+		t.Fatalf("refused = %+v, want notes and other refused", report.Refused)
+	}
+	for _, refusal := range report.Refused {
+		if !errors.Is(refusal.Err, skilllibrary.ErrDenied) {
+			t.Fatalf("refusal of %s = %v, want ErrDenied", refusal.Name, refusal.Err)
+		}
+	}
+	if n := openedNotesProposals(t, lib); n != 0 {
+		t.Fatalf("open proposals = %d, want none", n)
+	}
+	follows, err := lib.Follows()
+	if err != nil || len(follows) != 1 || follows[0].Owner.ID() != "gone" {
+		t.Fatalf("follows = %+v, %v, want the follow kept under its gone owner", follows, err)
+	}
+}
+
+func denies(skilllibrary.Skill) error { return skilllibrary.ErrDenied }

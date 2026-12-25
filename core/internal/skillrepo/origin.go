@@ -57,7 +57,7 @@ func checkScpLike(origin string) error {
 	address := origin
 	if atSign := strings.LastIndexByte(origin, '@'); atSign >= 0 {
 		user := origin[:atSign]
-		if user == "" || strings.ContainsAny(user, ":/") || strings.HasPrefix(user, "-") {
+		if user == "" || refusedUser(user) {
 			return ErrOriginRefused
 		}
 		address = origin[atSign+1:]
@@ -67,6 +67,10 @@ func checkScpLike(origin string) error {
 		return ErrOriginRefused
 	}
 	return nil
+}
+
+func refusedUser(user string) bool {
+	return strings.HasPrefix(user, "-") || strings.ContainsAny(user, ":/")
 }
 
 func checkURL(origin string) error {
@@ -81,6 +85,9 @@ func checkURL(origin string) error {
 		return nil
 	}
 	if !allowedScheme(parsed.Scheme) || parsed.Host == "" || strings.HasPrefix(parsed.Hostname(), "-") {
+		return ErrOriginRefused
+	}
+	if parsed.User != nil && refusedUser(parsed.User.Username()) {
 		return ErrOriginRefused
 	}
 	return nil

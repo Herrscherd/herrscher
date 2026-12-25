@@ -104,6 +104,7 @@ func TestCheckOriginRefusesAddressesThatCouldRunOrLeakCredentials(t *testing.T) 
 		"git:secret@example.test:r.git",
 		"git@-example.test:r.git",
 		"ssh://git@-example.test/r.git",
+		"ssh://-oProxyCommand=touch@example.test/r.git",
 	}
 	for _, origin := range refused {
 		if err := CheckOrigin(origin); !errors.Is(err, ErrOriginRefused) {

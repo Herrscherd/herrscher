@@ -1,6 +1,7 @@
 package daemonlink_test
 
 import (
+	"bufio"
 	"encoding/json"
 	"io"
 	"net"
@@ -62,7 +63,10 @@ func TestSubscribeStreamsTaggedEventsAcrossAnUnreadableLine(t *testing.T) {
 }
 
 func TestTheStreamClosesWhenTheDaemonGoesAway(t *testing.T) {
-	stream := subscribed(t, func(net.Conn) {})
+	stream := subscribed(t, func(conn net.Conn) {
+		_, err := bufio.NewReader(conn).ReadBytes('\n')
+		obs.LogCleanup(err)
+	})
 	if event, open := nextEvent(t, stream); open {
 		t.Fatalf("expected a closed stream, got %+v", event)
 	}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/vault"
@@ -52,7 +53,7 @@ func requireRefusedBeforeAnyWrite(t *testing.T, options Options, configJSON stri
 		}
 	}
 	var warnings bytes.Buffer
-	options.StatePath, options.Runtime, options.Instance, options.Warnings = path, testRuntime(t), IDSetting{Value: "inst"}, &warnings
+	options.StatePath, options.Runtime, options.Instance, options.Warnings = path, testRuntime(t), instance.Request{Instance: instance.Setting{Value: "inst"}}, &warnings
 	if startErr := startServe(t, options); startErr == nil {
 		t.Fatal("start with a bad setting succeeded")
 	}
@@ -110,7 +111,7 @@ func TestAStartThatFailsAtItsDeviceListenerReleasesTheInstanceItClaimed(t *testi
 	}
 	layout := testRuntime(t)
 	var warnings bytes.Buffer
-	err = RunHub(t.Context(), clitext.NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, Instance: IDSetting{Value: "inst"}, ConfigPath: configPath, Warnings: &warnings})
+	err = RunHub(t.Context(), clitext.NewMessages(), nil, nil, Options{StatePath: path, Runtime: layout, Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, ConfigPath: configPath, Warnings: &warnings})
 	if err == nil {
 		t.Fatal("start on a device address already in use succeeded")
 	}

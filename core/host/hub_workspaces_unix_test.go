@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -96,7 +97,7 @@ func requireCommandHooks(t *testing.T, command string) {
 	t.Helper()
 	t.Setenv(EnvSelfTools, "off")
 	statePath, worktree := archivedSessionState(t)
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Instance: IDSetting{Value: "inst"}, OwnsState: true, Warnings: io.Discard})
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, OwnsState: true, Warnings: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}

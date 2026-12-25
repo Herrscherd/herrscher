@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/health/healthcmd"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
@@ -450,7 +451,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	lang := options.operatorLanguage()
 	hostState, err := loadOperatorState(options)
 	if err != nil {
-		return nil, localizeStoredInstanceError(messages, lang, err)
+		return nil, LocalizeError(messages, lang, err)
 	}
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = kindsOf(gws)
@@ -461,12 +462,8 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	}
 	hostState.ApplyDefaults(home, options.Workspace, options.Source)
 
-	announcer := stateAnnouncer{messages: messages, lang: lang, log: obs.Stderr(false), out: options.Warnings}
-	instID, err := operatorInstanceID(messages, announcer, hostState, options)
-	if _, invalid := errors.AsType[*storedInstanceInvalidError](err); invalid {
-		return nil, localizeStoredInstanceError(messages, lang, err)
-	}
-	unset, instanceUnset := errors.AsType[*instanceUnsetError](err)
+	instID, err := operatorInstanceID(messages, options, hostState)
+	unset, instanceUnset := errors.AsType[*instance.UnsetError](err)
 	if err != nil && !instanceUnset {
 		return nil, LocalizeError(messages, lang, err)
 	}
@@ -504,7 +501,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	}
 	wireGatewayHandler(deps.handler, gws, terminal)
 	if instanceUnset {
-		refuseSessionWritesWithoutInstance(reg, cli.Phrase(messages.Line(lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), unset))
+		refuseSessionWritesWithoutInstance(reg, LocalizeError(messages, lang, unset))
 	}
 	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime), options.OwnsState)
 	return reg, nil

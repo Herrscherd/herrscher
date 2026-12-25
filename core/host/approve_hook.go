@@ -149,7 +149,7 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *clitext.M
 	lang := language.Client(slog.Default(), "")
 	served, err := ServedInstanceID(DefaultStatePath(), "")
 	if err != nil {
-		return refuseHookWithText(owner, out, errOut, lang, stateRefusalText(owner, lang, err))
+		return refuseHookWithText(owner, out, errOut, lang, errorText(owner, lang, err))
 	}
 	target := func() string {
 		return commandSocketTargetFrom(layout, func() string { return served })
@@ -216,11 +216,4 @@ func writeHookDecision(messages *clitext.Messages, out, errOut io.Writer, lang i
 
 func isDecision(decision string) bool {
 	return decision == verbAllow || decision == verbDeny
-}
-
-func stateRefusalText(messages *clitext.Messages, lang i18n.Language, err error) string {
-	if text, ok := storedInstanceText(messages, lang, err); ok {
-		return text
-	}
-	return errorText(messages, lang, err)
 }

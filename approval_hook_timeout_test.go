@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/instance"
 )
 
 type hookSettings struct {
@@ -48,7 +49,7 @@ func checkApprovalHooks(t *testing.T, kind string) int {
 	if writeErr := os.WriteFile(statePath, raw, 0o600); writeErr != nil {
 		t.Fatal(writeErr)
 	}
-	reg, err := host.NewRegistry(t.Context(), clitext.NewMessages(), nil, host.Options{Runtime: testRuntime(t), Instance: host.IDSetting{Value: "inst"}, StatePath: statePath, OwnsState: true})
+	reg, err := host.NewRegistry(t.Context(), clitext.NewMessages(), nil, host.Options{Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, StatePath: statePath, OwnsState: true})
 	if err != nil {
 		t.Fatal(err)
 	}

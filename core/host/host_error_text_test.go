@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 )
 
@@ -56,7 +57,7 @@ func TestHostErrorsOutsideTheTableAreUnchanged(t *testing.T) {
 }
 
 func TestRegistryCommandErrorsAreWrittenInTheHostLanguage(t *testing.T) {
-	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json", Language: i18n.French})
+	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, StatePath: t.TempDir() + "/s.json", Language: i18n.French})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestRegistryCommandErrorsAreWrittenInTheHostLanguage(t *testing.T) {
 
 func TestRegistryErrorsFollowTheLiveOperatorLanguage(t *testing.T) {
 	live := newOperatorLanguage(i18n.English)
-	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: IDSetting{Value: "inst"}, StatePath: t.TempDir() + "/s.json", Language: i18n.English, live: live})
+	reg, err := NewRegistry(context.Background(), clitext.NewMessages(), nil, Options{Runtime: testRuntime(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, StatePath: t.TempDir() + "/s.json", Language: i18n.English, live: live})
 	if err != nil {
 		t.Fatal(err)
 	}

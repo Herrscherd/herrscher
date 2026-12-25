@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,20 +52,36 @@ type fakeSessions struct {
 	opened []string
 	refuse error
 	handed []string
+
+	mu sync.Mutex
 }
 
-func (f *fakeSessions) Live(name string) bool { return slices.Contains(f.live, name) }
+func (f *fakeSessions) Live(name string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Contains(f.live, name)
+}
+
+func (f *fakeSessions) delivered() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.handed)
+}
 
 func (f *fakeSessions) Open(_ context.Context, name string, _ schedule.Schedule) error {
 	if f.refuse != nil {
 		return f.refuse
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.opened = append(f.opened, name)
 	f.live = append(f.live, name)
 	return nil
 }
 
 func (f *fakeSessions) Hand(session, task string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.handed = append(f.handed, session+"|"+task)
 	return true
 }

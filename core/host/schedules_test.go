@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/schedule/schedulecmd"
 	"github.com/Herrscherd/herrscher/core/internal/schedule/scheduler"
@@ -41,10 +42,10 @@ func addNightlyAs(t *testing.T, st *state.State, principal string) error {
 	return scheduleAs(t, st, principal, "add", "--name", "nightly", "--session", "lead", "--task", "build", "--every", "1h")
 }
 
-func scheduleStored(st *state.State, name string) (schedule.Schedule, bool) {
+func storedNightly(st *state.State) (schedule.Schedule, bool) {
 	schedules := st.SnapshotSchedules()
 	for idx := range schedules {
-		if schedules[idx].Name == name {
+		if schedules[idx].Name == "nightly" {
 			return schedules[idx], true
 		}
 	}
@@ -72,6 +73,9 @@ func TestScheduleRunNeedsALiveDaemon(t *testing.T) {
 
 func TestScheduleRunReachesTheSchedulerOfTheDaemon(t *testing.T) {
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	if err := st.AddProject(projects.Project{Name: "shop", Repos: []string{"api"}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := st.PutSchedule(schedule.Schedule{Name: "digest", Agent: "scout", Project: "shop", Every: "30m", Task: "read"}); err != nil {
 		t.Fatal(err)
 	}

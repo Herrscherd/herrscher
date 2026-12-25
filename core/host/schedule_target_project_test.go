@@ -11,7 +11,7 @@ func TestAnAgentScheduleNamingAnUnknownProjectIsRefused(t *testing.T) {
 	if missing, ok := errors.AsType[*NotFoundError](err); !ok || missing.Kind != kindProject || missing.Name != "ghost" {
 		t.Fatalf("a schedule naming an unknown project: err = %v, want ghost not found", err)
 	}
-	if _, stored := scheduleStored(st, "nightly"); stored {
+	if _, stored := storedNightly(st); stored {
 		t.Fatal("the refused schedule was stored")
 	}
 }
@@ -22,7 +22,7 @@ func TestAReadOnlyMemberCannotScheduleAnAgentInAGovernedProject(t *testing.T) {
 	if !errors.Is(err, errProjectRoleTooLow) {
 		t.Fatalf("a lire member schedules an agent: err = %v, want errProjectRoleTooLow", err)
 	}
-	if _, stored := scheduleStored(st, "nightly"); stored {
+	if _, stored := storedNightly(st); stored {
 		t.Fatal("the refused schedule was stored")
 	}
 }

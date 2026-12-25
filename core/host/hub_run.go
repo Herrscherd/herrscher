@@ -24,6 +24,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/health"
+	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -329,16 +330,27 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)
 	}
-	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forges, log)
-	inputs.selfTools = selfTools
-	inputs.models = options.Models
-	inputs.configIgnored = ignoredConfigFacts(settings.ignored)
-	inputs.connectors = deps.connectors
-	inputs.rtk = reusedFor(rtkReuse, time.Now, measuredRTK)
-	inputs.ledger = options.ledger
-	inputs.selfToolsAnswer = askSelfToolsServer
-	inputs.interfaces = deps.uiRejected
-	options.health.bind(inputs)
+	options.health.bind(healthcheck.New(healthcheck.Needs{
+		Now:           time.Now,
+		Daemon:        servedDaemon(options.Runtime, instID),
+		ConfigIgnored: ignoredConfigFacts(settings.ignored),
+		Keys:          checkedKeys(keys),
+		LiveGateways:  kindsOf(gws),
+		Accounts:      accountsToCheck(messages),
+		Models: func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
+			return options.Models.ProbeAccess(contracts.Default.Backends(), vendor, access)
+		},
+		Forges:    checkedForges(forges),
+		SelfTools: selfTools,
+		AskSelfTools: func(ctx context.Context) (int, error) {
+			return askSelfToolsServer(ctx, CommandSocketPathIn(options.Runtime, instID))
+		},
+		Interfaces:  deps.uiRejected,
+		RTK:         measuredRTK,
+		Connectors:  deps.connectors.checked(),
+		Compactors:  policy.names,
+		Compactions: func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
+	}))
 	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language

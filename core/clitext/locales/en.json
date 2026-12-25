@@ -3170,6 +3170,11 @@
     "other": "rebuilt \"{{.Version}}\", restarting the daemon…"
   },
   {
+    "id": "cli.host.service.rebuilt_unversioned",
+    "description": "Reply of a host command, service rebuilt and its new version could not be read",
+    "other": "rebuilt, restarting the daemon…"
+  },
+  {
     "id": "cli.host.session.budget_persist",
     "description": "Error of a host command, the budget of a session could not be saved",
     "other": "persist budget for {{.Name}}"
@@ -3178,6 +3183,11 @@
     "id": "cli.host.service.rebuilt_restart_failed",
     "description": "Error of a host command, the daemon was rebuilt but its restart failed",
     "other": "rebuilt {{.Version}} but restart failed"
+  },
+  {
+    "id": "cli.host.service.rebuilt_unversioned_restart_failed",
+    "description": "Error of a host command, the daemon was rebuilt, its new version could not be read and its restart failed",
+    "other": "rebuilt but restart failed"
   },
   {
     "id": "cli.host.service.update_failed",

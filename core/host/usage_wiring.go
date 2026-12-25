@@ -244,3 +244,7 @@ func limitReader(plugin contracts.Plugin, getenv func(string) string, models *mo
 		return plugin.Limits(ctx, models.ProbeAccess(backends, plugin.Manifest.Kind, access))
 	}
 }
+
+func envGetter(env map[string]string) func(string) string {
+	return envx.Over(env, os.Getenv)
+}

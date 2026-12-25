@@ -86,6 +86,17 @@ func TestUpdatePullsUnlessToldNotTo(t *testing.T) {
 	}
 }
 
+func TestAnUpdateWhoseVersionIsUnreadableStillTellsItWasRebuilt(t *testing.T) {
+	out, err := run(t, &fakeDaemon{}, "update")
+	if err != nil || !strings.HasPrefix(out, "rebuilt, restarting the daemon") {
+		t.Fatalf("reply = %q, %v, want the rebuild told without a version", out, err)
+	}
+	stuck := errors.New("no service manager")
+	if _, err = run(t, &fakeDaemon{restartErr: stuck}, "update"); !errors.Is(err, stuck) || !strings.Contains(err.Error(), "rebuilt but restart failed") {
+		t.Fatalf("err = %v, want the failed restart told without a version", err)
+	}
+}
+
 func TestAnUpdateSaysWhichStepFailed(t *testing.T) {
 	broken := errors.New("compile boom")
 	stuck := errors.New("no service manager")

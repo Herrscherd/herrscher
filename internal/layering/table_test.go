@@ -123,8 +123,8 @@ func table() []shelf {
 		{placement{layer: commands, context: "device"}, []string{"core/internal/devices/devicescmd", "core/internal/fleet/fleetcmd"}},
 		{placement{layer: domain, context: "connection"}, []string{"core/accounts", "core/connectors", "core/internal/connection", "core/internal/connlog", "core/keyproxy"}},
 		{placement{layer: commands, context: "connection"}, []string{"core/connectors/connectorcmd", "core/internal/connection/connectioncmd"}},
-		{placement{layer: domain, context: "daemon"}, []string{"core/health", "core/internal/health", "core/otelexport", "core/service"}},
-		{placement{layer: commands, context: "daemon"}, []string{"core/service/servicecmd"}},
+		{placement{layer: domain, context: "daemon"}, []string{"core/health", "core/internal/health", "core/internal/healthcheck", "core/otelexport", "core/service"}},
+		{placement{layer: commands, context: "daemon"}, []string{"core/health/healthcmd", "core/service/servicecmd"}},
 		{placement{layer: domain, context: "device"}, []string{"core/discovery", "core/internal/devicelink", "core/internal/devices", "core/internal/fleet", "core/internal/tailscale"}},
 		{placement{layer: domain, context: "forge"}, []string{
 			"core/internal/ciloop",

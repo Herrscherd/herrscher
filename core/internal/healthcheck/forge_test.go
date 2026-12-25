@@ -1,4 +1,4 @@
-package host
+package healthcheck
 
 import (
 	"context"
@@ -10,11 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/health"
-	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
-	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 )
 
 type fakeForge struct {
@@ -52,9 +48,9 @@ func openingWith(forge contracts.Forge, err error) forgeOpener {
 	}
 }
 
-func probeOnce(t *testing.T, open forgeOpener, origin string) (contracts.ProbeReport, health.Facts) {
+func probeOnce(t *testing.T, open forgeOpener, origin string) (contracts.ProbeReport, health.Measured) {
 	t.Helper()
-	return forgeRun(open, testForgeHost(), origin, sessionRepoAccess)(context.Background(), false)
+	return forgeRun(open, testForgeHost(), origin, checkoutAccess)(context.Background(), false)
 }
 
 func testForgeHost() contracts.ForgeHost {
@@ -249,7 +245,7 @@ func TestFailedForgeProbeIsReprobedOnTheNextTick(t *testing.T) {
 				return forge, nil
 			}
 			origin := "https://forge.example.test/octo/herrscher"
-			run := newForgeCache(clock.Now).memo(forgeRun(open, testForgeHost(), origin, sessionRepoAccess), origin)
+			run := newForgeWatch(clock.Now).memo(forgeRun(open, testForgeHost(), origin, checkoutAccess), origin)
 			if report, _ := run(context.Background(), false); report.State == contracts.HealthOK {
 				t.Fatalf("first tick = %+v, want a failure", report)
 			}
@@ -269,8 +265,8 @@ func TestFailedRepoReadIsRetriedOncePerMinute(t *testing.T) {
 	forge := connectedAs(4000)
 	forge.accessErr = contracts.ErrForgeNotFound
 	origin := "https://forge.example.test/octo/herrscher"
-	cache := newForgeCache(clock.Now)
-	run := cache.memo(forgeRun(openingWith(forge, nil), testForgeHost(), origin, cache.repoAccess(sessionRepoAccess)), origin)
+	watch := newForgeWatch(clock.Now)
+	run := watch.memo(forgeRun(openingWith(forge, nil), testForgeHost(), origin, watch.repoAccess(checkoutAccess)), origin)
 	for elapsed := time.Duration(0); elapsed <= 3*time.Minute; elapsed += 15 * time.Second {
 		clock.now = start.Add(elapsed)
 		run(context.Background(), false)
@@ -291,35 +287,11 @@ func TestFailedRepoReadIsRetriedOncePerMinute(t *testing.T) {
 	}
 }
 
-func TestForgeCredentialsReachTheProbe(t *testing.T) {
-	saved := contracts.Default
-	t.Cleanup(func() { contracts.Default = saved })
-	contracts.Default = contracts.Registry{}
-	var opened contracts.ForgeCredentials
-	creds := stubConnectionCredentials{}
-	contracts.Default.Register(contracts.Plugin{
-		Manifest: contracts.Manifest{Kind: sessionforgetest.ForgeKind, Category: contracts.CategoryForge},
-		Forge: func(_ context.Context, _ contracts.PluginConfig, _ contracts.ForgeHost, creds contracts.ForgeCredentials) (contracts.Forge, error) {
-			opened = creds
-			return connectedAs(4000), nil
-		},
-	})
-	inputs := newHealthInputs(clitext.NewMessages(), runtimedir.Layout{}, "test", nil, nil, compactionPolicy{}, t.TempDir(), []connectors.ForgeConnection{{Name: "octo", Host: testForgeHost(), Credentials: creds}}, discardLogger())
-	probes := forgeProbes(inputs)
-	if len(probes) != 1 {
-		t.Fatalf("forge probes = %d, want the forge probe", len(probes))
-	}
-	probes[0].Run(context.Background(), false)
-	if opened != creds {
-		t.Errorf("forge opened with %v, want the connection's own credentials", opened)
-	}
-}
-
 func TestWatchedForgeFactsAreRefreshedEveryFiveMinutes(t *testing.T) {
 	clock := &manualClock{now: time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)}
 	forge := connectedAs(4000)
-	cache := newForgeCache(clock.Now)
-	run := cache.memo(forgeRun(openingWith(forge, nil), testForgeHost(), "https://forge.example.test/octo/herrscher", sessionRepoAccess), "https://forge.example.test/octo/herrscher")
+	watch := newForgeWatch(clock.Now)
+	run := watch.memo(forgeRun(openingWith(forge, nil), testForgeHost(), "https://forge.example.test/octo/herrscher", checkoutAccess), "https://forge.example.test/octo/herrscher")
 	for _, step := range []struct {
 		advance time.Duration
 		want    int
@@ -340,10 +312,10 @@ func TestWatchedForgeFactsAreRefreshedEveryFiveMinutes(t *testing.T) {
 func TestWatchedForgeFactsAreNotCachedForAnotherCheckout(t *testing.T) {
 	clock := &manualClock{now: time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)}
 	forge := connectedAs(4000)
-	cache := newForgeCache(clock.Now)
+	watch := newForgeWatch(clock.Now)
 	open := openingWith(forge, nil)
-	cache.memo(forgeRun(open, testForgeHost(), "https://forge.example.test/octo/herrscher", sessionRepoAccess), "https://forge.example.test/octo/herrscher")(context.Background(), false)
-	cache.memo(forgeRun(open, testForgeHost(), "https://forge.example.test/octo/other", sessionRepoAccess), "https://forge.example.test/octo/other")(context.Background(), false)
+	watch.memo(forgeRun(open, testForgeHost(), "https://forge.example.test/octo/herrscher", checkoutAccess), "https://forge.example.test/octo/herrscher")(context.Background(), false)
+	watch.memo(forgeRun(open, testForgeHost(), "https://forge.example.test/octo/other", checkoutAccess), "https://forge.example.test/octo/other")(context.Background(), false)
 	if forge.connects != 2 {
 		t.Errorf("forge asked %d times, want 2 for two checkouts", forge.connects)
 	}
@@ -356,29 +328,18 @@ func TestOpenerFailureIsUnreachable(t *testing.T) {
 	}
 }
 
-func TestForgeProbesNeedCredentials(t *testing.T) {
-	if probes := forgeProbes(healthInputs{}); probes != nil {
-		t.Errorf("probes without credentials = %d, want none", len(probes))
-	}
-	if probes := forgeProbes(healthInputs{forges: []connectors.ForgeConnection{}}); probes != nil {
-		t.Errorf("probes without connections = %d, want none", len(probes))
-	}
-}
-
-func TestCheckoutOriginIsEmptyOutsideACheckout(t *testing.T) {
-	if origin := CheckoutOrigin(context.Background(), t.TempDir()); origin != "" {
-		t.Errorf("CheckoutOrigin() = %q, want empty outside a checkout", origin)
-	}
+func resetOf(measured health.Measured) time.Time {
+	return health.Facts{}.With(measured).RateLimitReset()
 }
 
 func TestForgeProbeKeepsTheRateLimitResetOnBothStates(t *testing.T) {
 	reset := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
 	limited := &fakeForge{connErr: &contracts.ForgeRateLimitedError{Reset: reset}}
-	if _, facts := probeOnce(t, openingWith(limited, nil), ""); !facts.RateLimitReset().Equal(reset) {
-		t.Errorf("down: RateLimitReset = %v, want %v", facts.RateLimitReset(), reset)
+	if _, measured := probeOnce(t, openingWith(limited, nil), ""); !resetOf(measured).Equal(reset) {
+		t.Errorf("down: RateLimitReset = %v, want %v", resetOf(measured), reset)
 	}
 	degraded := connectedAs(40)
-	if _, facts := probeOnce(t, openingWith(degraded, nil), ""); !facts.RateLimitReset().Equal(degraded.connection.RateLimit.Reset) {
-		t.Errorf("degraded: RateLimitReset = %v, want %v", facts.RateLimitReset(), degraded.connection.RateLimit.Reset)
+	if _, measured := probeOnce(t, openingWith(degraded, nil), ""); !resetOf(measured).Equal(degraded.connection.RateLimit.Reset) {
+		t.Errorf("degraded: RateLimitReset = %v, want %v", resetOf(measured), degraded.connection.RateLimit.Reset)
 	}
 }

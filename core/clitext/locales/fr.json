@@ -3170,6 +3170,11 @@
     "other": "\"{{.Version}}\" recompilé, redémarrage du démon…"
   },
   {
+    "id": "cli.host.service.rebuilt_unversioned",
+    "description": "Réponse d'une commande hôte, service recompilé sans que sa nouvelle version soit lisible",
+    "other": "recompilé, redémarrage du démon…"
+  },
+  {
     "id": "cli.host.session.budget_persist",
     "description": "Erreur d'une commande hôte, le budget d'une session n'a pas pu être enregistré",
     "other": "impossible d'enregistrer le budget de {{.Name}}"
@@ -3178,6 +3183,11 @@
     "id": "cli.host.service.rebuilt_restart_failed",
     "description": "Erreur d'une commande hôte, le démon est reconstruit mais son redémarrage a échoué",
     "other": "{{.Version}} reconstruit, mais le redémarrage a échoué"
+  },
+  {
+    "id": "cli.host.service.rebuilt_unversioned_restart_failed",
+    "description": "Erreur d'une commande hôte, le démon est reconstruit sans version lisible et son redémarrage a échoué",
+    "other": "reconstruit, mais le redémarrage a échoué"
   },
   {
     "id": "cli.host.service.update_failed",

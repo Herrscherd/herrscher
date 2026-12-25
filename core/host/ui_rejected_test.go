@@ -1,36 +1,23 @@
 package host
 
 import (
-	"context"
 	"log/slog"
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/health"
+	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 )
 
-func TestARejectedInterfaceReachesTheHealthReportWithItsReason(t *testing.T) {
+func TestARejectedInterfaceIsToldWithItsReason(t *testing.T) {
 	for name, tc := range rejectedInterfaceCases(t) {
 		t.Run(name, func(t *testing.T) {
-			check := rejectedInterfaceCheck(t, tc.leaves, tc.plugin)
-			if check.Group != health.GroupInterfaces || check.Name != "album" || check.Report.State != contracts.HealthDegraded {
-				t.Fatalf("check = %+v, want a degraded interfaces check named album", check)
-			}
-			if check.Report.Detail.Code != tc.want {
-				t.Fatalf("detail = %+v, want code %v", check.Report.Detail, tc.want)
-			}
-			view, err := health.Snapshot{Checks: []health.Check{check}}.View(clitext.NewMessages(), i18n.English)
-			if err != nil {
-				t.Fatalf("View: %v", err)
-			}
-			if len(view.Sections) != 1 || view.Sections[0].Group != health.GroupInterfaces {
-				t.Fatalf("view = %+v, want an interfaces section", view.Sections)
+			plugins := []contracts.Plugin{tc.plugin}
+			_, rejected := uiServedBy(uiVerbs(tc.leaves, nil, plugins), plugins, slog.New(slog.DiscardHandler))
+			want := healthcheck.RejectedInterface{Kind: "album", Code: tc.want}
+			if len(rejected) != 1 || rejected[0] != want {
+				t.Fatalf("rejected = %+v, want %+v", rejected, want)
 			}
 		})
 	}
@@ -73,25 +60,10 @@ func rejectedInterfaceCases(t *testing.T) map[string]rejectedInterfaceCase {
 	}
 }
 
-func rejectedInterfaceCheck(t *testing.T, leaves []contracts.Facts, plugin contracts.Plugin) health.Check {
-	t.Helper()
-	_, rejected := uiServedBy(uiVerbs(leaves, nil, []contracts.Plugin{plugin}), []contracts.Plugin{plugin}, slog.New(slog.DiscardHandler))
-	inputs := healthInputs{now: time.Now, interfaces: func() []uiRejection { return rejected }}
-	checks, _ := health.Runner{Now: time.Now}.Run(context.Background(), uiInterfaceProbes(inputs), false)
-	if len(checks) != 1 {
-		t.Fatalf("checks = %+v, want the one rejected interface", checks)
-	}
-	return checks[0]
-}
-
-func TestAnInterfaceThatIsServedLeavesNoHealthCheck(t *testing.T) {
+func TestAServedInterfaceIsNotRejected(t *testing.T) {
 	_, rejected := uiServedBy(nil, []contracts.Plugin{uiTestPlugin(t, "album", func(*contracts.UIDeclaration) {})}, slog.New(slog.DiscardHandler))
 	if len(rejected) != 0 {
 		t.Fatalf("rejected = %+v, want none", rejected)
-	}
-	inputs := healthInputs{now: time.Now, interfaces: func() []uiRejection { return rejected }}
-	if probes := uiInterfaceProbes(inputs); len(probes) != 0 {
-		t.Fatalf("probes = %d, want none", len(probes))
 	}
 }
 

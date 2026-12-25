@@ -1,4 +1,4 @@
-package host
+package health_test
 
 import (
 	"bytes"

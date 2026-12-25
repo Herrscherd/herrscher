@@ -1,25 +1,12 @@
 package host
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
 )
-
-func TestHealthKeepsTheServiceThatFollowsASwitch(t *testing.T) {
-	for _, name := range []string{HealthParamDeep, HealthParamWatch, HealthParamQuiet} {
-		input, err := ParseHealth(clitext.NewMessages(), []string{"--" + name, "web"})
-		if err != nil {
-			t.Fatalf("ParseHealth(--%s web): %v", name, err)
-		}
-		if !input.Bool(name) || !slices.Equal(input.Rest, []string{"web"}) {
-			t.Errorf("--%s web = %v, rest %q, want the switch on and the service web", name, input.Args, input.Rest)
-		}
-	}
-}
 
 func TestWorktreeRemoveKeepsForceBeforeAnotherArgument(t *testing.T) {
 	input, err := parseWorktree(clitext.NewMessages(), worktreeSubRemove, []string{"--force", "extra"})

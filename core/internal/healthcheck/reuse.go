@@ -1,4 +1,4 @@
-package host
+package healthcheck
 
 import (
 	"context"
@@ -13,7 +13,6 @@ import (
 const (
 	probeReuseHealthy = 30 * time.Second
 	probeReuseFailing = 5 * time.Second
-	rtkReuse          = 5 * time.Minute
 )
 
 type probeCache struct {
@@ -23,24 +22,21 @@ type probeCache struct {
 }
 
 type probeEntry struct {
-	slot   chan struct{}
-	mu     sync.Mutex
-	at     time.Time
-	report contracts.ProbeReport
-	facts  health.Facts
-	filled bool
+	slot     chan struct{}
+	mu       sync.Mutex
+	at       time.Time
+	report   contracts.ProbeReport
+	measured health.Measured
+	filled   bool
 }
 
 func newProbeCache(now func() time.Time) *probeCache {
-	return &probeCache{now: now}
+	return &probeCache{now: now, entries: make(map[string]*probeEntry)}
 }
 
 func (c *probeCache) entry(key string) *probeEntry {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.entries == nil {
-		c.entries = make(map[string]*probeEntry)
-	}
 	entry, ok := c.entries[key]
 	if !ok {
 		entry = &probeEntry{slot: make(chan struct{}, 1)}
@@ -50,9 +46,6 @@ func (c *probeCache) entry(key string) *probeEntry {
 }
 
 func (c *probeCache) memoAll(probes []health.Probe) []health.Probe {
-	if c == nil {
-		return probes
-	}
 	for index := range probes {
 		probes[index].Run = c.memo(probeKey(probes[index].Check), probes[index].Run)
 	}
@@ -63,42 +56,42 @@ func probeKey(check health.Check) string {
 	return check.Group.String() + "/" + check.Service()
 }
 
-func (c *probeCache) memo(key string, run runFunc) runFunc {
-	return func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Facts) {
+func (c *probeCache) memo(key string, run probeRun) probeRun {
+	return func(ctx context.Context, deep bool) (contracts.ProbeReport, health.Measured) {
 		entry := c.entry(key)
-		if report, facts, ok := entry.reused(c.now(), deep); ok {
-			return report, facts
+		if report, measured, ok := entry.reused(c.now(), deep); ok {
+			return report, measured
 		}
 		select {
 		case entry.slot <- struct{}{}:
 		case <-ctx.Done():
-			return contracts.ProbeReport{}, health.Facts{}
+			return contracts.ProbeReport{}, health.Measured{}
 		}
 		defer func() { <-entry.slot }()
-		if report, facts, ok := entry.reused(c.now(), deep); ok {
-			return report, facts
+		if report, measured, ok := entry.reused(c.now(), deep); ok {
+			return report, measured
 		}
-		report, facts := run(ctx, deep)
+		report, measured := run(ctx, deep)
 		if ctx.Err() == nil {
-			entry.store(c.now(), report, facts)
+			entry.store(c.now(), report, measured)
 		}
-		return report, facts
+		return report, measured
 	}
 }
 
-func (e *probeEntry) reused(now time.Time, deep bool) (contracts.ProbeReport, health.Facts, bool) {
+func (e *probeEntry) reused(now time.Time, deep bool) (contracts.ProbeReport, health.Measured, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if deep || !e.fresh(now) {
-		return contracts.ProbeReport{}, health.Facts{}, false
+		return contracts.ProbeReport{}, health.Measured{}, false
 	}
-	return e.report, e.facts, true
+	return e.report, e.measured, true
 }
 
-func (e *probeEntry) store(readAt time.Time, report contracts.ProbeReport, facts health.Facts) {
+func (e *probeEntry) store(readAt time.Time, report contracts.ProbeReport, measured health.Measured) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.at, e.report, e.facts, e.filled = readAt, report, facts, true
+	e.at, e.report, e.measured, e.filled = readAt, report, measured, true
 }
 
 func (e *probeEntry) fresh(now time.Time) bool {

@@ -38,6 +38,7 @@ const (
 	HostErrSetVoice                 = "cli.host.err.set_voice"
 	HostServiceRestarting           = "cli.host.service.restarting"
 	HostServiceRebuilt              = "cli.host.service.rebuilt"
+	HostServiceRebuiltUnnamed       = "cli.host.service.rebuilt_unversioned"
 	HostSessionStartedPost          = "cli.host.session.started_post"
 	HostCheckpointNone              = "cli.host.checkpoint.none"
 	HostCheckpointUndone            = "cli.host.checkpoint.undone"
@@ -107,6 +108,7 @@ const (
 	HostServiceRestartFailed        = "cli.host.service.restart_failed"
 	HostServiceUpdateFailed         = "cli.host.service.update_failed"
 	HostServiceRebuildFailed        = "cli.host.service.rebuilt_restart_failed"
+	HostServiceRebuildUnnamedFailed = "cli.host.service.rebuilt_unversioned_restart_failed"
 	HostSessionBudgetPersist        = "cli.host.session.budget_persist"
 	HostErrMissingSoul              = "cli.host.err.missing_soul"
 	HostErrAgentValue               = "cli.host.err.agent_value"
@@ -217,6 +219,7 @@ func hostKeys() map[Key][]string {
 		HostErrSessionLimit:             {ParamCount},
 		HostServiceRestartFailed:        nil,
 		HostServiceUpdateFailed:         nil,
+		HostServiceRebuildUnnamedFailed: nil,
 		HostServiceRebuildFailed:        {ParamVersion},
 		HostSessionBudgetPersist:        {ParamName},
 		HostAgentCreated:                {ParamName, ParamHome},
@@ -246,6 +249,7 @@ func hostKeys() map[Key][]string {
 		HostErrReadVoice:                nil,
 		HostErrSetVoice:                 nil,
 		HostServiceRestarting:           nil,
+		HostServiceRebuiltUnnamed:       nil,
 		HostServiceRebuilt:              {ParamVersion},
 		HostSessionStartedPost:          {ParamName},
 		HostCheckpointNone:              nil,

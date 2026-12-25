@@ -442,9 +442,9 @@ func buildGateways(ctx context.Context) builtGateways {
 	return builtGateways{sets: hubGateways(hub)}
 }
 
-func servedInstanceRequest(flag string, cfg config.Config) instance.Request {
+func servedInstanceRequest(fromFlag string, cfg config.Config) instance.Request {
 	request := instanceRequest(cfg)
-	request.Instance = instance.FirstSetting(instance.Setting{Value: flag, From: instance.FromFlag}, request.Instance)
+	request.Instance = instance.FirstSetting(instance.Setting{Value: fromFlag, From: instance.FromFlag}, request.Instance)
 	request.ByFlag = true
 	return request
 }

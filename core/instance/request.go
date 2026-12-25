@@ -49,11 +49,11 @@ type Request struct {
 }
 
 func (r Request) resolve() (string, error) {
-	if id := r.Instance.Value; id != "" {
-		if !ValidID(id) {
-			return "", &InvalidRequestError{Value: id, source: r.sourceKey()}
+	if asked := r.Instance.Value; asked != "" {
+		if !ValidID(asked) {
+			return "", &InvalidRequestError{Value: asked, source: r.sourceKey()}
 		}
-		return id, nil
+		return asked, nil
 	}
 	owner := r.Owner.Value
 	if owner == "" {

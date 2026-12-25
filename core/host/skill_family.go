@@ -87,7 +87,7 @@ func skillListingResult(ctx context.Context, messages *clitext.Messages, lang i1
 	limit := cli.Limit(input, skillParamLimit, cli.ListLimit)
 	library, err := librarySkillsFor(ctx, store)
 	if err != nil {
-		return contracts.Result{}, err
+		return contracts.Result{}, skillStorageError(messages, "", err)
 	}
 	rows := append(skillRowsFrom(hits, cfg, limit), library.rows...)
 	rows = append(rows, library.unreadableRows()...)

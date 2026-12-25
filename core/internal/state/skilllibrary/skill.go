@@ -9,12 +9,14 @@ import (
 
 // Version is one numbered state of a skill's content, written once and never changed.
 type Version struct {
-	Number int       `json:"number"`
-	Author Author    `json:"author"`
-	At     time.Time `json:"at"`
-	Digest string    `json:"digest"`
-	Note   string    `json:"note,omitempty"`
-	Origin int       `json:"origin,omitempty"`
+	Number     int       `json:"number"`
+	Author     Author    `json:"author"`
+	At         time.Time `json:"at"`
+	Digest     string    `json:"digest"`
+	Note       string    `json:"note,omitempty"`
+	Origin     int       `json:"origin,omitempty"`
+	Proposal   int       `json:"proposal,omitempty"`
+	AcceptedBy *Author   `json:"accepted_by,omitempty"`
 }
 
 // Skill is a skill of the library as recorded in its skill.json.

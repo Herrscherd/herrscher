@@ -324,3 +324,17 @@ func TestImportListingShowsAnUnreadableInstalledRootAndNothingForAMissingOne(t *
 		t.Fatalf("listing = %q, want the unreadable installed root named", text)
 	}
 }
+
+func TestImportListingEscapesTheNamesFoundOnDisk(t *testing.T) {
+	skillImportHome(t)
+	h := skillTestHub(t, skillTestStore(t))
+	from, folder := t.TempDir(), "demo\x1b[2J"
+	if err := os.Symlink(t.TempDir(), filepath.Join(from, folder)); err != nil {
+		t.Fatal(err)
+	}
+
+	text := skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "import", "--from="+from)
+	if strings.Contains(text, "\x1b") || !strings.Contains(text, "demo") {
+		t.Fatalf("listing = %q, want the folder named without its control characters", text)
+	}
+}

@@ -33,7 +33,7 @@ type notifyLoop struct {
 	warn    func(instance string, err error)
 }
 
-func (l notifyLoop) start(t *testing.T) (stop func()) {
+func (l notifyLoop) start(t *testing.T) func() {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
@@ -41,7 +41,7 @@ func (l notifyLoop) start(t *testing.T) (stop func()) {
 		defer close(done)
 		l.service.RunNotifies(ctx, l.deliver, l.warn)
 	}()
-	stop = func() {
+	stop := func() {
 		cancel()
 		waitStopped(t, done)
 	}

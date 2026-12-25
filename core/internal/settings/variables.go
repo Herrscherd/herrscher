@@ -148,13 +148,19 @@ func (v *Variables) Clear(ctx context.Context, key string) (Kept, error) {
 }
 
 func (v *Variables) read(ctx context.Context) (envfile.Document, []string, error) {
-	path := v.places.File()
-	if path == "" {
+	if v.places.File() == "" {
 		return envfile.Document{}, nil, ErrNoFile
 	}
-	doc, err := envfile.Read(path)
-	if err != nil {
-		return envfile.Document{}, nil, err
+	return v.held(ctx)
+}
+
+func (v *Variables) held(ctx context.Context) (envfile.Document, []string, error) {
+	var doc envfile.Document
+	if path := v.places.File(); path != "" {
+		var err error
+		if doc, err = envfile.Read(path); err != nil {
+			return envfile.Document{}, nil, err
+		}
 	}
 	secrets, err := vault.EnvNames(ctx, v.places.Vault())
 	return doc, secrets, err

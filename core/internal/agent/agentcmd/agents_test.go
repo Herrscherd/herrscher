@@ -137,6 +137,23 @@ func TestAgentSetDefaultReviewerHoldsOneReviewerAtATime(t *testing.T) {
 	}
 }
 
+func TestDefaultReviewerFollowsTheAgentThroughRenameAndDelete(t *testing.T) {
+	opened := deskWithRin(t)
+	opened.must(t, "agent", "set-default-reviewer", "--name", rin)
+	opened.must(t, "agent", "rename", "--name", rin, "--new-name", "ren")
+	if got := reviewersOf(opened.listed(t)); strings.Join(got, " ") != "ren" {
+		t.Fatalf("default reviewers after the rename = %v, want ren", got)
+	}
+	opened.must(t, "agent", "delete", "--name", "ren")
+	if got := reviewersOf(opened.listed(t)); len(got) != 0 {
+		t.Fatalf("default reviewers after the delete = %v, want none", got)
+	}
+	opened.must(t, "agent", "create", "--name", "ren", "--soul", "persona")
+	if got := reviewersOf(opened.listed(t)); len(got) != 0 {
+		t.Fatalf("an agent created under the deleted reviewer's name = default reviewers %v, want none", got)
+	}
+}
+
 func TestAgentSetDefaultReviewerRefusesAnUnknownAgent(t *testing.T) {
 	requireCode(t, newDesk(t).refused(t, "agent", "set-default-reviewer", "--name", "ghost"), contracts.CodeAgentNotFound)
 }

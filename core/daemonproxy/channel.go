@@ -4,8 +4,6 @@ package daemonproxy
 
 import (
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/daemonlink"
-	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -44,14 +42,4 @@ func (c Channel) String() string {
 		return "events"
 	}
 	return ""
-}
-
-func (c Channel) socket(layout runtimedir.Layout, instanceID string) (string, error) {
-	switch c {
-	case Command:
-		return daemonlink.CommandPath(layout, instanceID), nil
-	case Events:
-		return daemonlink.EventsPath(layout, instanceID), nil
-	}
-	return "", errUnknownChannel
 }

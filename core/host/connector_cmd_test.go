@@ -108,7 +108,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := mountSessionFamily(reg, watch); err != nil {
+	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
 	eventSockets := eventsocket.New(journal, time.Now)

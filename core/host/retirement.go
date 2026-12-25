@@ -1,6 +1,10 @@
 package host
 
-import "context"
+import (
+	"context"
+
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
+)
 
 type retirement struct {
 	name        string
@@ -9,7 +13,7 @@ type retirement struct {
 }
 
 type retiredBatch struct {
-	window  teardownWindow
+	window  inflight.Window
 	cancel  context.CancelFunc
 	retired []retirement
 }
@@ -21,7 +25,7 @@ func (h *hub) newBatch() retiredBatch {
 
 func (b retiredBatch) await(owner *hub) {
 	defer b.cancel()
-	settled := owner.awaitInFlightWithin(b.window, &owner.acceptFails)
+	settled := b.window.Settled(&owner.acceptFails)
 	if !settled {
 		owner.warnHubOverrun()
 	}
@@ -33,7 +37,7 @@ func (b retiredBatch) await(owner *hub) {
 	}
 }
 
-func (h *hub) awaitRetired(window teardownWindow, retired []retirement) {
+func (h *hub) awaitRetired(window inflight.Window, retired []retirement) {
 	for _, retiree := range retired {
 		if retiree.haltOverran {
 			continue

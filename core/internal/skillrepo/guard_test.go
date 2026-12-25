@@ -42,9 +42,9 @@ func assertNoFileHolds(t *testing.T, root, secret string) {
 	}
 }
 
-func openedProposalsOf(t *testing.T, lib *skilllibrary.Library, name string) int {
+func openedNotesProposals(t *testing.T, lib *skilllibrary.Library) int {
 	t.Helper()
-	proposals, err := lib.Proposals(name)
+	proposals, err := lib.Proposals("notes")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestLimitsBoundsCoverTheirVerbs(t *testing.T) {
 
 func sshCommandSeenBy(t *testing.T, env []string) string {
 	t.Helper()
-	cmd := exec.Command("sh", "-c", `printf %s "$GIT_SSH_COMMAND"`)
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", `printf %s "$GIT_SSH_COMMAND"`)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Env = env
@@ -178,7 +178,7 @@ func TestSyncDoesNotProposeOnASkillAPersonCreatedAgain(t *testing.T) {
 	if len(report.Collisions) != 1 || len(report.Proposed) != 0 {
 		t.Fatalf("report = %+v, want a collision and no proposal", report)
 	}
-	if n := openedProposalsOf(t, lib, "notes"); n != 0 {
+	if n := openedNotesProposals(t, lib); n != 0 {
 		t.Fatalf("open proposals = %d on a skill the repository does not own", n)
 	}
 }
@@ -199,7 +199,7 @@ func TestSyncWithdrawsAProposalTheUpstreamTookBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := openedProposalsOf(t, lib, "notes"); n != 1 {
+	if n := openedNotesProposals(t, lib); n != 1 {
 		t.Fatalf("open proposals after the edit = %d, want 1", n)
 	}
 
@@ -213,7 +213,7 @@ func TestSyncWithdrawsAProposalTheUpstreamTookBack(t *testing.T) {
 	if len(report.Unchanged) != 1 {
 		t.Fatalf("report = %+v, want the reverted skill unchanged", report)
 	}
-	if n := openedProposalsOf(t, lib, "notes"); n != 0 {
+	if n := openedNotesProposals(t, lib); n != 0 {
 		t.Fatalf("open proposals after the revert = %d, want 0", n)
 	}
 }
@@ -241,7 +241,7 @@ func TestSyncReplacesTheOpenProposalAcrossAFollowAgain(t *testing.T) {
 	if _, _, err := Sync(context.Background(), lib, again, checkout, commit, testOptions(t, true)); err != nil {
 		t.Fatal(err)
 	}
-	if n := openedProposalsOf(t, lib, "notes"); n != 1 {
+	if n := openedNotesProposals(t, lib); n != 1 {
 		t.Fatalf("open proposals after following again = %d, want the one open proposal replaced", n)
 	}
 }
@@ -287,10 +287,10 @@ func TestCheckAllKeepsTheReasonOfAFollowThatFailsAndChecksTheOthers(t *testing.T
 	if err != nil || first.Err != nil {
 		t.Fatalf("Follow = %v, outcome %v", err, first.Err)
 	}
-	if _, err := service.Follow(context.Background(), newFollowOf(t, kept), testOptions(t, true)); err != nil {
+	if _, err = service.Follow(context.Background(), newFollowOf(t, kept), testOptions(t, true)); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.RemoveAll(vanished); err != nil {
+	if err = os.RemoveAll(vanished); err != nil {
 		t.Fatal(err)
 	}
 	outcomes, err := service.CheckAll(context.Background(), testOptions(t, true))

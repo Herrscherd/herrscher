@@ -29,6 +29,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
@@ -194,6 +195,10 @@ func (h *hub) operatorCommands() asOperator {
 
 func (h *hub) sessionCommands(name string) asSession {
 	return asSession{disp: h, session: name, lang: h.sessionLanguageSource(name), messages: h.messages}
+}
+
+func (h *hub) sessionServer(name string) daemonsocket.Server {
+	return daemonsocket.Server{Commands: h.sessionCommands(name), CancelOnHangUp: true, JoinBudget: h.teardownGrace / teardownLateShare, OnOverrun: h.warnCommandHandlerOverrun}
 }
 
 func (h *hub) reportSessionFailure(sess state.Session, stage supervisor.Stage, cause error) {

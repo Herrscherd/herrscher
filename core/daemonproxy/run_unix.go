@@ -38,6 +38,16 @@ func Run(ctx context.Context, layout runtimedir.Layout, instanceID string, chann
 	return relay(ctx, conn, stdin, stdout)
 }
 
+func (c Channel) socket(layout runtimedir.Layout, instanceID string) (string, error) {
+	switch c {
+	case Command:
+		return daemonlink.CommandPath(layout, instanceID), nil
+	case Events:
+		return daemonlink.EventsPath(layout, instanceID), nil
+	}
+	return "", errUnknownChannel
+}
+
 func dialFailure(err error) error {
 	if daemonlink.IsNotRunning(err) {
 		return errDaemonAbsent

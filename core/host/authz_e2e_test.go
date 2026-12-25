@@ -39,7 +39,7 @@ func TestTheSameArgvIsRefusedOnOneSocketAndRunOnTheOther(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	daemontest.Serve(t, isolatedRuntimeDir(t), operatorSock, asOperator{disp: h, lang: h.textLanguage(), messages: clitext.NewMessages()})
-	daemontest.Serve(t, isolatedRuntimeDir(t), sessionSock, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()})
+	daemontest.ServeWith(t, isolatedRuntimeDir(t), sessionSock, h.sessionServer("s1"))
 
 	argv := []string{"approve", "rule", "allow Bash(*)"}
 

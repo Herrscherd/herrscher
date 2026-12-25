@@ -94,7 +94,7 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	socket := testSocketPath(t, "s1.sock")
-	daemontest.Serve(t, isolatedRuntimeDir(t), socket, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()})
+	daemontest.ServeWith(t, isolatedRuntimeDir(t), socket, h.sessionServer("s1"))
 	return escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, envFile: envFile, events: events}
 }
 

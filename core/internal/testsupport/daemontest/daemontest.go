@@ -43,15 +43,22 @@ func (r *Recorder) Dispatch(_ context.Context, argv []string) (string, error) {
 // Serve answers the commands that arrive at path until the test ends, and fails the test when one is still running then.
 func Serve(tb testing.TB, layout runtimedir.Layout, path string, commands daemonsocket.Dispatcher) {
 	tb.Helper()
+	ServeWith(tb, layout, path, daemonsocket.Server{Commands: commands})
+}
+
+// ServeWith is Serve for a server with its own settings. It sets the join budget itself.
+func ServeWith(tb testing.TB, layout runtimedir.Layout, path string, server daemonsocket.Server) {
+	tb.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	listener, err := daemonsocket.Listen(ctx, layout, path)
 	if err != nil {
 		cancel()
 		tb.Fatalf("open the command socket: %v", err)
 	}
-	server := &daemonsocket.Server{Commands: commands, JoinBudget: joinBudget, OnOverrun: func(budget time.Duration) {
+	server.JoinBudget = joinBudget
+	server.OnOverrun = func(budget time.Duration) {
 		tb.Errorf("a command was still running %v after the end of the test", budget)
-	}}
+	}
 	serving := server.Serve(ctx, listener)
 	tb.Cleanup(func() {
 		cancel()

@@ -346,7 +346,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		}
 	}()
 
-	server := daemonsocket.Server{Commands: h.sessionCommands(sess.Name), CancelOnHangUp: true, JoinBudget: h.teardownGrace / teardownLateShare, OnOverrun: h.warnCommandHandlerOverrun}
+	server := h.sessionServer(sess.Name)
 	serving := server.Serve(sctx, commands)
 	releaseSockets := sync.OnceFunc(func() {
 		releaseCommandSockets(acc, commands, cancel, serving.Stopped)

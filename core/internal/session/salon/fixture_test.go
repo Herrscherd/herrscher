@@ -121,7 +121,7 @@ func (s *session) listener() *Listener {
 		Cursors: s.cursors,
 		Held:    func(string, string) []string { return s.held },
 		Take:    s.take,
-		Behind:  func(channel string) { s.behind = append(s.behind, channel) },
+		Behind:  s.warnBehind,
 		After:   time.After,
 		Log:     slog.New(slog.DiscardHandler),
 	})
@@ -139,6 +139,12 @@ func (s *session) take(_ context.Context, inbound contracts.Inbound, read *readl
 		s.onTake()
 	}
 	return nil
+}
+
+func (s *session) warnBehind(channel string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.behind = append(s.behind, channel)
 }
 
 func (s *session) texts() []string {

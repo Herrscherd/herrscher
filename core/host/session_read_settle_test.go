@@ -104,7 +104,7 @@ func TestAHardStopLeavesQueuedMessagesToBeReReadAtRestart(t *testing.T) {
 	}
 }
 
-func TestAMessageRefusedByAStoppingQueueIsNeitherAbandonedNorSaved(t *testing.T) {
+func TestAMessageRefusedByAStoppingQueueIsNeitherAbandonedNorSettled(t *testing.T) {
 	st := cursorState(t, nil)
 	driver := cursorDriver(st, &bytes.Buffer{})
 	tap := &socketTap{}

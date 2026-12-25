@@ -40,19 +40,29 @@ type cursorReader struct {
 	stopped chan struct{}
 }
 
-func (r *cursorReader) Read(_ context.Context, channel string, _ int, after string) ([]contracts.Message, error) {
+func (r *cursorReader) Read(ctx context.Context, channel string, _ int, after string) ([]contracts.Message, error) {
+	batch, last := r.next(channel, after)
+	if last {
+		close(r.stopped)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return batch, nil
+}
+
+func (r *cursorReader) next(channel, after string) ([]contracts.Message, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls = append(r.calls, readCall{channel: channel, after: after})
 	if len(r.calls) == r.stopAt {
-		close(r.stopped)
+		return nil, true
 	}
 	if len(r.batches) == 0 {
-		return nil, nil
+		return nil, false
 	}
 	batch := r.batches[0]
 	r.batches = r.batches[1:]
-	return batch, nil
+	return batch, false
 }
 
 func (r *cursorReader) DefaultChannel() string { return "HOME" }

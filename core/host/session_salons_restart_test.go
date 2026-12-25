@@ -3,7 +3,6 @@ package host
 import (
 	"path/filepath"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -26,7 +25,7 @@ func TestASessionBroughtBackListensInTheSalonOfItsGateway(t *testing.T) {
 	if err := store.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatal(err)
 	}
-	reader := &salonReader{home: "HOME"}
+	reader := newCursorReader(1)
 	gateways := []Deps{{Gateway: kindedGateway{kind: followProbeKind}, Reader: reader}}
 	h := newHub(store, nil, gateways, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = isolatedRuntimeDir(t)
@@ -35,9 +34,9 @@ func TestASessionBroughtBackListensInTheSalonOfItsGateway(t *testing.T) {
 	if err := h.goLive(t.Context(), sess); err != nil {
 		t.Fatal(err)
 	}
-	awaitSignal(t, pollEvery(t, time.Millisecond), "the session reads its gateway", func() bool { return len(reader.readChannels()) > 0 })
+	awaitStopped(t, reader)
 
-	if got := reader.readChannels()[0]; got != salon {
+	if got := reader.readCalls()[0].channel; got != salon {
 		t.Fatalf("a session brought back reads channel %q, want %q the salon it was followed in", got, salon)
 	}
 	driver := h.sessions.lookup(name)

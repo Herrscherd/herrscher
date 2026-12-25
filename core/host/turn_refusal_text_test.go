@@ -6,7 +6,6 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
@@ -29,8 +28,7 @@ func TestRefusedTurnReadsTheSentenceOfItsRefusal(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			st := openParkingState(t, filepath.Join(t.TempDir(), "state.json"), "s1")
-			d, _ := recordedParkingDriver(st, &lockedGate{reason: refusal.reason})
-			d.parked = parkedturns.New(d.name, &dropFailingStore{State: st, fail: true})
+			d, _ := recordedParkingDriver(&dropFailingStore{State: st, fail: true}, &lockedGate{reason: refusal.reason})
 			want, err := messages.Text(i18n.English, refusal.key, refusal.params)
 			if err != nil {
 				t.Fatalf("the refusal has no sentence: %v", err)

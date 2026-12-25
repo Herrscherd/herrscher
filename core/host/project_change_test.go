@@ -2,12 +2,10 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
@@ -78,18 +76,18 @@ func (g *projectRoutedGateway) EmitTo(_ contracts.Conversation, event contracts.
 
 func drainRelays(d *sessionDriver) {
 	for len(d.delivery.Relays()) > 0 {
-		d.delivery.Show(context.Background(), <-d.delivery.Relays(), d.saidElsewhere)
+		d.delivery.Show(context.Background(), <-d.delivery.Relays(), d.voice.Elsewhere())
 	}
 }
 
 func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *testing.T) {
 	first := &projectRoutedGateway{}
 	second := &projectRoutedGateway{}
-	d := newSessionDriver(clitext.NewMessages(), "demo", []contracts.GatewaySet{
-		{Gateway: first, Reader: first},
-		{Gateway: second, Reader: second},
-	}, nil, nil, io.Discard)
-	d.incarnation = "inc-7"
+	d := testDriver(driverNeeds{
+		name:        "demo",
+		incarnation: "inc-7",
+		following:   followedBy(contracts.GatewaySet{Gateway: first, Reader: first}, contracts.GatewaySet{Gateway: second, Reader: second}),
+	})
 	table := &sessionTable{m: map[string]*sessionDriver{"demo": d}}
 	notice := contracts.Notice{Code: contracts.CodeSessionProjectSet}
 
@@ -115,10 +113,8 @@ func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *test
 
 func TestProjectEventStillReachesTheGatewaysWhenTheTurnSaidElsewhere(t *testing.T) {
 	gateway := &projectRoutedGateway{}
-	d := newSessionDriver(clitext.NewMessages(), "demo", []contracts.GatewaySet{
-		{Gateway: gateway, Reader: gateway},
-	}, nil, nil, io.Discard)
-	d.saidElsewhere = true
+	d := testDriver(driverNeeds{name: "demo", following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway})})
+	d.voice.Answer(contracts.Conversation{Gateway: "elsewhere"})
 
 	d.delivery.Relay(t.Context(), contracts.Event{T: eventwire.EventProject, Project: "lib"})
 	drainRelays(d)

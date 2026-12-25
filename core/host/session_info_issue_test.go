@@ -23,7 +23,7 @@ func TestSessionInfoShowsTheIssueOnlyOnceItIsRead(t *testing.T) {
 	}
 	sessionInfo := func() contracts.SessionIssue {
 		t.Helper()
-		infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil))
+		infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(t, 0), knownTermsOfSessions(nil))
 		if len(infos) != 1 {
 			t.Fatalf("session infos = %+v, want alpha alone", infos)
 		}
@@ -61,7 +61,7 @@ func TestSessionInfoCarriesTheStoredTaskCountsOfItsIssue(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil))
+	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(t, 0), knownTermsOfSessions(nil))
 	byName := make(map[string]contracts.SessionInfo, len(infos))
 	for _, info := range infos {
 		byName[info.Name] = info
@@ -83,7 +83,7 @@ func TestSessionInfoCarriesTheChecksOfAKnownPullRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil))
+	infos := sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(t, 0), knownTermsOfSessions(nil))
 	if len(infos) != 1 || infos[0].PullRequest.Checks != contracts.ChecksFailed {
 		t.Fatalf("session info pull request = %+v, want checks failed", infos)
 	}

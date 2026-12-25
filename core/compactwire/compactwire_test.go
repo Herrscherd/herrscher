@@ -440,6 +440,12 @@ func TestNoPortCarriesCode(t *testing.T) {
 	}
 }
 
+func TestNoPortDecodesAsAMissingCompactor(t *testing.T) {
+	if err := DecodeFailure(NoPort()); !errors.Is(err, ErrNoCompactor) {
+		t.Fatalf("DecodeFailure(NoPort) = %v, want ErrNoCompactor", err)
+	}
+}
+
 func TestFailureDecodesMessage(t *testing.T) {
 	if err := DecodeFailure(Failure(errors.New("boom"))); err == nil || err.Error() != "boom" {
 		t.Fatalf("DecodeFailure = %v, want boom", err)

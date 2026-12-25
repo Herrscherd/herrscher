@@ -2,13 +2,12 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -18,9 +17,13 @@ func recordedTurn(t *testing.T, events ...contracts.Event) state.TranscriptEntry
 	a.feed("vas-y")
 	toBridge := make(chan contracts.Event, 8)
 	fromBridge := make(chan contracts.Event, 8)
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 	entries := make(chan state.TranscriptEntry, 8)
-	d.sink.Transcript = func(e state.TranscriptEntry) error { entries <- e; return nil }
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		sink:      sessionSink{Transcript: func(e state.TranscriptEntry) error { entries <- e; return nil }},
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	startDriver(ctx, t, d)

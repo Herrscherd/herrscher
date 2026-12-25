@@ -2,34 +2,36 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func TestTerminalReplyIsPublishedBeforeSeedRelease(t *testing.T) {
 	from := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), "orchestrator", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartLink(t.Context(), t, d)
-	d.agent = "orchestrator"
-	d.mark.Open("turn-user")
 	replyCh := make(chan string, 1)
-	d.pendingReply = &awaitedReply{turnID: "turn-user", reply: replyCh}
 	releasedBeforeTerminal := false
 	terminalPublished := false
-	d.emitTap = func(e contracts.Event) {
-		if e.T == eventwire.EventReply && e.Done {
-			terminalPublished = true
-			select {
-			case <-replyCh:
-				releasedBeforeTerminal = true
-			default:
+	d := testDriver(driverNeeds{
+		name:  "orchestrator",
+		agent: "orchestrator",
+		link:  bridgelink.New(make(chan contracts.Event, 1), from),
+		publish: func(e contracts.Event) {
+			if e.T == eventwire.EventReply && e.Done {
+				terminalPublished = true
+				select {
+				case <-replyCh:
+					releasedBeforeTerminal = true
+				default:
+				}
 			}
-		}
-	}
+		},
+	})
+	mustStartLink(t.Context(), t, d)
+	d.signature.Open("turn-user")
+	d.pendingReply = &awaitedReply{turnID: "turn-user", reply: replyCh}
 
 	from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "Bonjour."}
 	if !d.awaitTurn(context.Background(), tokenGuard{}) {

@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
+	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -69,14 +69,20 @@ func (n *recordedSignInNotice) tell(_ context.Context, _ string, notice contract
 }
 
 type signInFixture struct {
-	store  *state.State
-	waits  *signInWaits
-	notice *recordedSignInNotice
-	driver *sessionDriver
-	bus    *[]contracts.Event
+	store    *state.State
+	keeper   *mcpregistry.Keeper
+	arrivals *signinwait.Arrivals
+	notice   *recordedSignInNotice
+	driver   *sessionDriver
+	bus      *[]contracts.Event
 }
 
 func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) signInFixture {
+	t.Helper()
+	return newSpokenSignInFixture(t, owner, person, wait, 0)
+}
+
+func newSpokenSignInFixture(t *testing.T, owner, person string, wait time.Duration, spoken i18n.Language) signInFixture {
 	t.Helper()
 	store := state.NewState(t.TempDir() + "/state.json")
 	if err := store.AddMCPServers([]mcp.Record{{Name: signInTestServer, Transport: "http", URL: signInTestURL, Status: mcp.StatusPending, Owner: owner, Cause: mcpregistry.CauseOAuthExpired, OAuth: &mcp.OAuth{ClientID: "client"}}}); err != nil {
@@ -89,15 +95,15 @@ func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) si
 		t.Fatalf("AddSession: %v", err)
 	}
 	notice := &recordedSignInNotice{announced: make(chan string, 8)}
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", []contracts.GatewaySet{}, nil, nil, io.Discard)
-	driver.signIns = newSignInWaits()
-	driver.signInStore = store
-	driver.signInKeeper = testKeeper(t)
-	driver.notice = notice
-	driver.signInWait = wait
+	keeper, arrivals := testKeeper(t), signinwait.NewArrivals()
 	bus := &[]contracts.Event{}
-	driver.emitTap = func(event contracts.Event) { *bus = append(*bus, event) }
-	return signInFixture{store: store, waits: driver.signIns, notice: notice, driver: driver, bus: bus}
+	driver := testDriver(driverNeeds{
+		name:       "alpha",
+		language:   func() i18n.Language { return spoken },
+		publish:    func(event contracts.Event) { *bus = append(*bus, event) },
+		signInDesk: &signInDesk{store: store, keeper: keeper, arrivals: arrivals, notice: notice, limit: wait},
+	})
+	return signInFixture{store: store, keeper: keeper, arrivals: arrivals, notice: notice, driver: driver, bus: bus}
 }
 
 func noticeEvents(bus *[]contracts.Event, code contracts.Code) []contracts.Event {
@@ -120,20 +126,20 @@ func sameRendering(got, want contracts.Notice) bool {
 	return got.Code == want.Code
 }
 
-func runAwaitSignIns(ctx context.Context, driver *sessionDriver) <-chan signInOutcome {
-	done := make(chan signInOutcome, 1)
-	go func() { done <- driver.awaitSignIns(ctx) }()
+func runAwaitSignIns(ctx context.Context, driver *sessionDriver) <-chan signinwait.Outcome {
+	done := make(chan signinwait.Outcome, 1)
+	go func() { done <- driver.signIns.Await(ctx) }()
 	return done
 }
 
-func awaitOutcome(t *testing.T, done <-chan signInOutcome) signInOutcome {
+func awaitOutcome(t *testing.T, done <-chan signinwait.Outcome) signinwait.Outcome {
 	t.Helper()
 	select {
 	case outcome := <-done:
 		return outcome
 	case <-time.After(signInWatchdog):
 		t.Fatal("the turn was still waiting after the watchdog")
-		return signInReady
+		return signinwait.Ready
 	}
 }
 
@@ -149,7 +155,7 @@ func awaitAnnouncement(t *testing.T, notice *recordedSignInNotice) {
 func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
 
-	if outcome := fixture.driver.awaitSignIns(context.Background()); outcome == signInReady {
+	if outcome := fixture.driver.signIns.Await(context.Background()); outcome == signinwait.Ready {
 		t.Fatal("the turn resumed although the server is still to sign in")
 	}
 	if len(fixture.notice.posted) != 1 {
@@ -184,11 +190,10 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 }
 
 func TestSignInNoticeFollowsTheConversationLanguage(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
-	fixture.driver.language = func() i18n.Language { return i18n.French }
+	fixture := newSpokenSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait, i18n.French)
 	fixture.notice.lang = i18n.French
 
-	fixture.driver.awaitSignIns(context.Background())
+	fixture.driver.signIns.Await(context.Background())
 	if len(fixture.notice.posted) != 1 {
 		t.Fatalf("posted %d notices, want 1", len(fixture.notice.posted))
 	}
@@ -200,14 +205,14 @@ func TestSignInNoticeFollowsTheConversationLanguage(t *testing.T) {
 func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
 	const second = "calendrier"
-	if err := fixture.driver.signInStore.AddMCPServers([]mcp.Record{{Name: second, Transport: "http", URL: "https://cal.example/mcp", Status: mcp.StatusPending, Owner: signInTestPerson, Cause: mcpregistry.CauseOAuthExpired, OAuth: &mcp.OAuth{ClientID: "client"}}}); err != nil {
+	if err := fixture.store.AddMCPServers([]mcp.Record{{Name: second, Transport: "http", URL: "https://cal.example/mcp", Status: mcp.StatusPending, Owner: signInTestPerson, Cause: mcpregistry.CauseOAuthExpired, OAuth: &mcp.OAuth{ClientID: "client"}}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
 	}
-	if err := fixture.driver.signInStore.SetMCPDefaultUse(second, true); err != nil {
+	if err := fixture.store.SetMCPDefaultUse(second, true); err != nil {
 		t.Fatalf("SetMCPDefaultUse: %v", err)
 	}
 
-	if outcome := fixture.driver.awaitSignIns(context.Background()); outcome != signInExpired {
+	if outcome := fixture.driver.signIns.Await(context.Background()); outcome != signinwait.Expired {
 		t.Fatalf("outcome = %v, want the wait to expire", outcome)
 	}
 	expired := fixture.notice.told[len(fixture.notice.told)-1]
@@ -226,30 +231,12 @@ func TestSignInExpiryNamesEveryServerStillWaiting(t *testing.T) {
 	}
 }
 
-func TestSignInSuspendsTheTurnUntilTheServerIsSignedIn(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInHoldWait)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	done := runAwaitSignIns(ctx, fixture.driver)
-	awaitAnnouncement(t, fixture.notice)
-	select {
-	case outcome := <-done:
-		t.Fatalf("the turn returned %v before the server was signed in, want it suspended", outcome)
-	case <-time.After(signInTestWait):
-	}
-	cancel()
-	if outcome := awaitOutcome(t, done); outcome != signInStopped {
-		t.Fatalf("outcome after cancellation = %v, want stopped", outcome)
-	}
-}
-
 func TestSignInResumesTheTurnOnceTheServerIsConnected(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInHoldWait)
 
 	done := runAwaitSignIns(context.Background(), fixture.driver)
 	awaitAnnouncement(t, fixture.notice)
-	if err := fixture.driver.signInKeeper.SaveTokens(context.Background(), signInTestServer, oauthflow.Tokens{AccessToken: "access", RefreshToken: "refresh", Expiry: time.Now().Add(time.Hour)}); err != nil {
+	if err := fixture.keeper.SaveTokens(context.Background(), signInTestServer, oauthflow.Tokens{AccessToken: "access", RefreshToken: "refresh", Expiry: time.Now().Add(time.Hour)}); err != nil {
 		t.Fatalf("SaveTokens: %v", err)
 	}
 	if _, err := fixture.store.UpdateMCPServer(signInTestServer, func(server *mcp.Record) {
@@ -259,26 +246,10 @@ func TestSignInResumesTheTurnOnceTheServerIsConnected(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("UpdateMCPServer: %v", err)
 	}
-	fixture.waits.signalConnected(signInTestPerson)
+	fixture.arrivals.Signal(signInTestPerson)
 
-	if outcome := awaitOutcome(t, done); outcome != signInReady {
+	if outcome := awaitOutcome(t, done); outcome != signinwait.Ready {
 		t.Fatalf("outcome after the server was connected = %v, want ready", outcome)
-	}
-	if fixture.notice.withdrawn != 1 {
-		t.Fatalf("withdrew the notice %d times, want 1", fixture.notice.withdrawn)
-	}
-}
-
-func TestSignInCancellationEndsTheTurnCleanly(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInHoldWait)
-	ctx, cancel := context.WithCancel(context.Background())
-
-	done := runAwaitSignIns(ctx, fixture.driver)
-	awaitAnnouncement(t, fixture.notice)
-	cancel()
-
-	if outcome := awaitOutcome(t, done); outcome != signInStopped {
-		t.Fatalf("outcome of a cancelled turn = %v, want stopped", outcome)
 	}
 	if fixture.notice.withdrawn != 1 {
 		t.Fatalf("withdrew the notice %d times, want 1", fixture.notice.withdrawn)
@@ -292,7 +263,7 @@ func TestUserInterruptEndsTheSuspendedTurn(t *testing.T) {
 	awaitAnnouncement(t, fixture.notice)
 	fixture.driver.Interrupt()
 
-	if outcome := awaitOutcome(t, done); outcome != signInInterrupted {
+	if outcome := awaitOutcome(t, done); outcome != signinwait.Interrupted {
 		t.Fatalf("outcome of an interrupted turn = %v, want interrupted", outcome)
 	}
 	if fixture.notice.withdrawn != 1 {
@@ -300,24 +271,10 @@ func TestUserInterruptEndsTheSuspendedTurn(t *testing.T) {
 	}
 }
 
-func TestSignInBoundedDelayEndsTheTurnCleanly(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
-
-	if outcome := awaitOutcome(t, runAwaitSignIns(context.Background(), fixture.driver)); outcome != signInExpired {
-		t.Fatalf("outcome of a turn still waiting after its delay = %v, want expired", outcome)
-	}
-	if fixture.notice.withdrawn != 1 {
-		t.Fatalf("withdrew the notice %d times, want 1", fixture.notice.withdrawn)
-	}
-	if last := fixture.notice.told[len(fixture.notice.told)-1]; !strings.Contains(last, signInTestServer) {
-		t.Fatalf("expiry notice %q does not name the server", last)
-	}
-}
-
 func TestSignInIgnoresAnotherPersonsServer(t *testing.T) {
 	fixture := newSignInFixture(t, "sam", signInTestPerson, signInTestWait)
 
-	if outcome := awaitOutcome(t, runAwaitSignIns(context.Background(), fixture.driver)); outcome != signInReady {
+	if outcome := awaitOutcome(t, runAwaitSignIns(context.Background(), fixture.driver)); outcome != signinwait.Ready {
 		t.Fatalf("outcome = %v, want the turn to run: the server belongs to another person", outcome)
 	}
 	if len(fixture.notice.posted) != 0 {
@@ -334,7 +291,7 @@ func setSignInServer(t *testing.T, fixture signInFixture, change func(*mcp.Recor
 
 func requireReadyWithoutNotice(t *testing.T, fixture signInFixture, why string) {
 	t.Helper()
-	if outcome := awaitOutcome(t, runAwaitSignIns(context.Background(), fixture.driver)); outcome != signInReady {
+	if outcome := awaitOutcome(t, runAwaitSignIns(context.Background(), fixture.driver)); outcome != signinwait.Ready {
 		t.Fatalf("outcome = %v, want the turn to run: %s", outcome, why)
 	}
 	if len(fixture.notice.posted) != 0 {
@@ -383,8 +340,6 @@ func TestAnOAuthServerWithoutTokenHoldsTheFirstTurn(t *testing.T) {
 	setSignInServer(t, fixture, func(server *mcp.Record) {
 		server.Cause, server.Status = "", mcp.StatusPending
 	})
-	var emitted []contracts.Event
-	fixture.driver.emitTap = func(event contracts.Event) { emitted = append(emitted, event) }
 
 	_, _, ok := fixture.driver.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}})
 	if ok {
@@ -393,40 +348,36 @@ func TestAnOAuthServerWithoutTokenHoldsTheFirstTurn(t *testing.T) {
 	if len(fixture.notice.posted) != 1 {
 		t.Fatalf("posted %d sign in notices on the first turn, want 1", len(fixture.notice.posted))
 	}
-	if !hasAbandonedEvent(emitted, "hello") {
-		t.Fatalf("the first message was not reported abandoned: %+v", emitted)
+	if !hasAbandonedEvent(*fixture.bus, "hello") {
+		t.Fatalf("the first message was not reported abandoned: %+v", *fixture.bus)
 	}
 }
 
 func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
-	var emitted []contracts.Event
-	fixture.driver.emitTap = func(event contracts.Event) { emitted = append(emitted, event) }
 
 	_, _, ok := fixture.driver.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}})
 	if ok {
 		t.Fatal("a turn was prepared while its MCP server was still to sign in")
 	}
-	if turnID, opened := fixture.driver.mark.Current(); opened {
+	if turnID := fixture.driver.signature.TurnID(); turnID != "" {
 		t.Fatalf("a turn %q was opened behind the sign in", turnID)
 	}
-	if !hasAbandonedEvent(emitted, "hello") {
-		t.Fatalf("the queued message was not reported abandoned: %+v", emitted)
+	if !hasAbandonedEvent(*fixture.bus, "hello") {
+		t.Fatalf("the queued message was not reported abandoned: %+v", *fixture.bus)
 	}
 }
 
 func TestShutdownAbandonsTheSuspendedMessageExplicitly(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInHoldWait)
-	var emitted []contracts.Event
-	fixture.driver.emitTap = func(event contracts.Event) { emitted = append(emitted, event) }
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
 	if _, _, ok := fixture.driver.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}}); ok {
 		t.Fatal("a turn was prepared after the daemon stopped")
 	}
-	if !hasAbandonedEvent(emitted, "hello") {
-		t.Fatalf("the message was not reported abandoned on shutdown: %+v", emitted)
+	if !hasAbandonedEvent(*fixture.bus, "hello") {
+		t.Fatalf("the message was not reported abandoned on shutdown: %+v", *fixture.bus)
 	}
 	if fixture.notice.withdrawn != 1 {
 		t.Fatalf("withdrew the notice %d times, want 1", fixture.notice.withdrawn)

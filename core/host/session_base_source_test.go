@@ -83,7 +83,7 @@ func TestSessionInfosExposeRecordedBase(t *testing.T) {
 	}
 
 	bases := make(map[string]string)
-	for _, info := range sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil)) {
+	for _, info := range sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(t, 0), knownTermsOfSessions(nil)) {
 		bases[info.Name] = info.Base
 	}
 	if bases["gamma"] != "develop" || bases["alpha"] != "" {
@@ -98,7 +98,7 @@ func TestSessionInfosCarryTheTitle(t *testing.T) {
 	}
 
 	titles := make(map[string]string)
-	for _, info := range sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(0), knownTermsOfSessions(nil)) {
+	for _, info := range sessionInfos(t.Context(), st, t.TempDir(), transcripts.NewCache(discardLogger()), nil, compactPolicy(t, 0), knownTermsOfSessions(nil)) {
 		titles[info.Name] = info.Title
 	}
 	if titles["gamma"] != "Inventaire du protocole" || titles["alpha"] != "" {

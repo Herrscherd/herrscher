@@ -2,9 +2,7 @@ package host
 
 import (
 	"context"
-	"io"
 	"path/filepath"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -12,25 +10,18 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func tapping(d *sessionDriver) (func() []contracts.Event, context.CancelFunc) {
-	var mu sync.Mutex
-	var seen []contracts.Event
-	d.emitTap = func(e contracts.Event) {
-		mu.Lock()
-		seen = append(seen, e)
-		mu.Unlock()
-	}
+func startTapped(needs driverNeeds) (*sessionDriver, func() []contracts.Event, context.CancelFunc) {
+	tap := &socketTap{}
+	needs.publish = tap.record
+	driver := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
-	go d.pump(ctx)
-	return func() []contracts.Event {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]contracts.Event(nil), seen...)
-	}, cancel
+	go driver.pump(ctx)
+	return driver, tap.snapshot, cancel
 }
 
 func sawReply(events []contracts.Event, text string) bool {
@@ -48,9 +39,12 @@ func TestTurnSaidOutsideTheBoundChannelsIsNotPostedThere(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		shareChannel(d, "chan-1")
-		tapped, stop := tapping(d)
+		d, tapped, stop := startTapped(driverNeeds{
+			name:      "s1",
+			channel:   "chan-1",
+			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+			link:      bridgelink.New(toBridge, fromBridge),
+		})
 		defer stop()
 
 		if err := d.submit(context.Background(), contracts.Inbound{
@@ -84,8 +78,7 @@ func TestTurnSaidInABoundChannelIsPostedThere(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		_, stop := tapping(d)
+		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
 		if err := d.submit(context.Background(), contracts.Inbound{
@@ -118,7 +111,7 @@ func TestSessionSendCarriesTheOriginItWasTypedIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+	d := testDriver(driverNeeds{name: "s1"})
 	sessionTab.register("s1", d)
 	defer sessionTab.unregister("s1", d)
 
@@ -150,8 +143,7 @@ func TestTurnWithNoOriginIsPostedToTheBoundChannels(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		_, stop := tapping(d)
+		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
 		if err := d.submit(context.Background(), contracts.Inbound{Author: "script", Text: "vas-y"}, exchange{}); err != nil {

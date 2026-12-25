@@ -59,7 +59,7 @@ func readStreamedEvents(t *testing.T, conn net.Conn, want int) []streamedEvent {
 }
 
 func newApprovalStreamDriver(publish func(string, contracts.Event)) *sessionDriver {
-	return delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), emitTap: eventTap(publish, "s1")})
+	return testDriver(driverNeeds{name: "s1", operator: fixedLanguageSource(i18n.English), publish: eventTap(publish, "s1")})
 }
 
 func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
@@ -117,9 +117,14 @@ func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
 func TestEnvValueStaysOffTheEventStreamButNotTheChat(t *testing.T) {
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{}}
 	var tapped []contracts.Event
-	driver := delivering(&sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), audience: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}), emitTap: func(e contracts.Event) { tapped = append(tapped, e) }})
+	driver := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}),
+		operator:  fixedLanguageSource(i18n.English),
+		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
+	})
 	req := approval.Request{Tool: approval.VerbTool, Subject: "env set --key API_HOST --value hunter2", Shown: "env set --key API_HOST --value …"}
-	driver.askApproval(context.Background(), "id1", req, time.Now().Add(time.Minute))
+	driver.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "id1", Request: req, Deadline: time.Now().Add(time.Minute)})
 
 	if !hasSubjectEvent(gw.emitted, "id1", "Herrscher(env set --key API_HOST --value hunter2)") {
 		t.Fatalf("the chat gateway must keep the full subject: %+v", gw.emitted)
@@ -237,7 +242,7 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 	es.Attach(server, func() {})
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "seed", operator: fixedLanguageSource(i18n.English), emitTap: eventTap(es.Publish, "seed")})
+	driver := testDriver(driverNeeds{name: "seed", operator: fixedLanguageSource(i18n.English), publish: eventTap(es.Publish, "seed")})
 	sessions.observe("seed", driver)
 	approvals := testApprovals(t, servedTo(sessions))
 	out := askInBackground(approvals, "seed", approval.Request{Tool: "Bash", Subject: "make test"}, askPolicy(), approval.ModeAsk, time.Minute)
@@ -265,8 +270,7 @@ func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing
 	es.Attach(server, func() {})
 
 	runtime := oneShotSeedRuntime{messages: clitext.NewMessages(), warnings: io.Discard, publish: es.Publish}
-	driver := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "seed", operator: fixedLanguageSource(i18n.English)})
-	gate := attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed"}, runtime)
+	driver, gate := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed"}, runtime)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.observe("seed", driver)
 	approvals := testApprovals(t, servedTo(sessions))

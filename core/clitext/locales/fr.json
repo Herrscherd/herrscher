@@ -1413,6 +1413,12 @@
     "other": "⚠️ la transcription est restée sous {{.Name}}"
   },
   {
+    "id": "cli.session.projection.set_aside",
+    "description": "Note après une fermeture ou un renommage où des copies de skills modifiées par une personne ont été mises à l'écart",
+    "one": "ℹ️ 1 copie de skill modifiée de la session {{.Name}} mise à l'écart, conservée pour relecture",
+    "other": "ℹ️ {{.Count}} copie(s) de skill modifiée(s) de la session {{.Name}} mise(s) à l'écart, conservée(s) pour relecture"
+  },
+  {
     "id": "cli.session.rename.participants_left",
     "description": "Note après un renommage dont le journal des participants n'a pas pu être déplacé",
     "other": "⚠️ le journal des participants est resté sous {{.Name}}"
@@ -3900,6 +3906,16 @@
     "id": "cli.host.fault.announce_stopped",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (announce stopped)",
     "other": "le daemon s'arrête et n'annonce plus rien"
+  },
+  {
+    "id": "cli.host.fault.plugin_announce_unusable",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (plugin announce unusable)",
+    "other": "l'annonce n'a pas d'identifiant d'instance, de catégorie ou d'adresse hôte:port"
+  },
+  {
+    "id": "cli.host.fault.plugin_addr_refused",
+    "description": "Erreur d'une commande hôte rendue à l'opérateur (plugin addr refused)",
+    "other": "adresse annoncée refusée : sans mTLS, seule l'adresse de bouclage est jointe"
   },
   {
     "id": "cli.host.fault.risk_unreadable",

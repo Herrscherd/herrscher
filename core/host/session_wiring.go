@@ -1,20 +1,17 @@
 package host
 
-import "context"
+import (
+	"context"
 
-func (t *sessionTable) attachTelemetry(driver *sessionDriver) {
-	if t == nil {
-		return
-	}
-	driver.telemetry = t.telemetry
-}
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
+	"github.com/Herrscherd/herrscher/core/otelexport"
+)
 
-func (t *sessionTable) attachCompaction(driver *sessionDriver, name string) {
+func (t *sessionTable) telemetryExporter() otelexport.Exporter {
 	if t == nil {
-		return
+		return otelexport.Exporter{}
 	}
-	driver.compaction = t.compaction
-	driver.percentOf = func() int { return t.percentOfSession(name) }
+	return t.telemetry
 }
 
 func (d *sessionDriver) awaitTurnRelease(ctx context.Context) {
@@ -23,4 +20,11 @@ func (d *sessionDriver) awaitTurnRelease(ctx context.Context) {
 		<-d.turn
 	case <-ctx.Done():
 	}
+}
+
+func (d *sessionDriver) modelNow() modelcatalog.Terms {
+	if d.terms == nil {
+		return modelcatalog.Terms{}
+	}
+	return d.terms()
 }

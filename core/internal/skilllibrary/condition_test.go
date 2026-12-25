@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -97,5 +98,56 @@ func TestStandingsReadsAMissingSessionDirectoryAsUnmet(t *testing.T) {
 		if got := standingNamed(t, standings, name).Reason; got != ReasonConditionUnmet {
 			t.Errorf("reason of %s = %v, want ReasonConditionUnmet", name, got)
 		}
+	}
+}
+
+func TestHidesAMatchClassifiesReadErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"EIO hides a match", syscall.EIO, true},
+		{"EMFILE hides a match", syscall.EMFILE, true},
+		{"EACCES hides a match", syscall.EACCES, true},
+		{"ENOTDIR names nothing", syscall.ENOTDIR, false},
+		{"ELOOP names nothing", syscall.ELOOP, false},
+		{"ENAMETOOLONG names nothing", syscall.ENAMETOOLONG, false},
+		{"ENOENT names nothing", syscall.ENOENT, false},
+		{"a non system error hides nothing", errors.New("boom"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := hidesAMatch(tc.err); got != tc.want {
+				t.Fatalf("hidesAMatch(%v) = %v, want %v", tc.err, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestNamesNothingOnWindowsIncludesTheFilenameTooLongCode(t *testing.T) {
+	for _, tc := range []struct {
+		goos  string
+		errno syscall.Errno
+		want  bool
+	}{
+		{"windows", errWindowsInvalidName, true},
+		{"windows", errWindowsFilenameTooLong, true},
+		{"linux", errWindowsFilenameTooLong, false},
+		{"linux", syscall.ENAMETOOLONG, true},
+	} {
+		if got := namesNothingOn(tc.goos, tc.errno); got != tc.want {
+			t.Errorf("namesNothingOn(%s, %d) = %v, want %v", tc.goos, tc.errno, got, tc.want)
+		}
+	}
+}
+
+func TestStandingsReportsASessionDirectoryTheFileSystemCannotHoldAsUnknown(t *testing.T) {
+	session := filepath.Join(t.TempDir(), strings.Repeat("n", 300))
+	standings, err := standingsWhen(t, session, "*.md", "web")
+	if err == nil {
+		t.Fatal("err = nil, want the session directory reported")
+	}
+	if got := standings[0].Reason; got != ReasonConditionUnknown {
+		t.Fatalf("reason = %v, want ReasonConditionUnknown", got)
 	}
 }

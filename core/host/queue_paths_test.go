@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -20,11 +21,8 @@ import (
 
 func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver, *socketTap) {
 	t.Helper()
-	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
-	driver.emitTap = tap.record
-	driver.queue = turnqueue.New[queued](1, time.Now, driver.announceQueue)
-	driver.enqueueTimeout = enqueueTimeout
+	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record, queueCapacity: 1, enqueueTimeout: enqueueTimeout})
 	mustPush(t, driver.queue, inputFrame("occupe"))
 	return driver, tap
 }
@@ -118,13 +116,12 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 			record:      func(string, state.TranscriptEntry) error { return nil },
 			recordUsage: func(context.Context, state.Session, []usage.Record) {},
 		}
-		driver := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites()})
-		gate := attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-q"}, runtime)
+		driver, gate := seedDriver(state.Session{Person: authz.LocalPersonID, Name: "seed-q"}, runtime)
 		gate.deliverMu.Lock()
 		defer gate.deliverMu.Unlock()
 		done := make(chan struct{})
 		go func() {
-			driver.emitTap(contracts.Event{T: eventwire.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
+			driver.publish(contracts.Event{T: eventwire.EventQueue, Value: "q1", Queue: &contracts.QueueChange{Op: contracts.QueueAdded}})
 			close(done)
 		}()
 		<-done

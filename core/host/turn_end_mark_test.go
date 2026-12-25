@@ -2,14 +2,13 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -21,10 +20,13 @@ func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, strin
 	h.openTurnMark("main", "turn-1")
 	sink := h.liveSink(context.Background(), state.Session{Person: authz.LocalPersonID, Name: "main"})
 	sink.TurnSettled = nil
-	d := newSessionDriver(clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
-	d.gate = noBudgetGate{}
-	d.mark.Open("turn-1")
-	d.sink = sink
+	d := testDriver(driverNeeds{
+		name: "main",
+		link: bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
+		gate: noBudgetGate{},
+		sink: sink,
+	})
+	d.signature.Open("turn-1")
 	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: text, Done: true, TurnID: "turn-1"}, time.Now(), 0, outbox.Frame{})
 	return h, st, partDir
 }

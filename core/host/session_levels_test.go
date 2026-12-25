@@ -2,16 +2,15 @@ package host
 
 import (
 	"context"
-	"io"
 	"slices"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 type levelRecordingGateway struct {
@@ -37,46 +36,16 @@ func levelEventTypes(events []contracts.Event) []string {
 	return types
 }
 
-func TestAgreementsLevelReceivesOnlyEndOfTurnReplies(t *testing.T) {
-	var quiet, loud []contracts.Event
-	d := newSessionDriver(clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud)}, nil, nil, io.Discard)
-	holdChatToAgreements(d)
-
-	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventThinking, Text: "hmm"})
-	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "par"})
-	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "done", Done: true})
-
-	if got := levelEventTypes(quiet); !slices.Equal(got, []string{eventwire.EventReply}) {
-		t.Fatalf("agreements gateway received %v, want only the end-of-turn reply", got)
-	}
-	if got := levelEventTypes(loud); !slices.Equal(got, []string{eventwire.EventThinking, eventwire.EventChunk, eventwire.EventReply}) {
-		t.Fatalf("all-level gateway received %v, want every event", got)
-	}
-}
-
 func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 	var quiet, loud []contracts.Event
-	d := newSessionDriver(clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud)}, nil, nil, io.Discard)
-	holdChatToAgreements(d)
+	d := testDriver(driverNeeds{name: "alpha", following: chatHeldToAgreements(levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud))})
 
-	d.askApproval(context.Background(), "ap-level", approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, time.Now().Add(time.Minute))
+	d.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "ap-level", Request: approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, Deadline: time.Now().Add(time.Minute)})
 
 	if !slices.Contains(levelEventTypes(quiet), eventwire.EventApproval) {
 		t.Fatalf("agreements gateway received %v, want the approval announced to it", levelEventTypes(quiet))
 	}
 	if !slices.Contains(levelEventTypes(loud), eventwire.EventApproval) {
 		t.Fatalf("all-level gateway received %v, want the approval announced to it", levelEventTypes(loud))
-	}
-}
-
-func TestAgreementsLevelHoldsPartialReplies(t *testing.T) {
-	var quiet []contracts.Event
-	d := newSessionDriver(clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet)}, nil, nil, io.Discard)
-	holdChatToAgreements(d)
-
-	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "half"})
-
-	if got := levelEventTypes(quiet); len(got) != 0 {
-		t.Fatalf("agreements gateway received a partial reply: %v", got)
 	}
 }

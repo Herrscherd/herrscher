@@ -13,7 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -156,29 +155,5 @@ func TestTransferFailureKeepsTheGatewaysAndArchivesTheNewSalon(t *testing.T) {
 	}
 	if got := sessionOf(t, st).Gateways; len(got) != 1 || got[0] != "chat" {
 		t.Fatalf("a failed transfer left gateways %v, want the initial chat", got)
-	}
-}
-
-type stubChannelReader struct {
-	contracts.ChannelReader
-}
-
-func (*stubChannelReader) DefaultChannel() string { return "HOME" }
-
-func TestUnfollowStopsThePollerOfTheReleasedGateway(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
-	cancelled := 0
-	driver.listeners.Listen(driver.audience.Sources, func(audience.Source) context.CancelFunc {
-		return func() { cancelled++ }
-	})
-	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}, Reader: &stubChannelReader{}}
-
-	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}})
-	if len(driver.listeners.running) != 1 || cancelled != 0 {
-		t.Fatalf("a followed gateway has %d pollers and %d cancels, want 1 and 0", len(driver.listeners.running), cancelled)
-	}
-	driver.bind(audience.Following{})
-	if cancelled != 1 || len(driver.listeners.running) != 0 {
-		t.Fatalf("after unfollow: %d cancels and %d pollers left, want 1 and 0", cancelled, len(driver.listeners.running))
 	}
 }

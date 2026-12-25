@@ -1,19 +1,21 @@
 package host
 
 import (
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestDriverRecordsTranscript(t *testing.T) {
 	var got []state.TranscriptEntry
-	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
-	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
+	d := testDriver(driverNeeds{
+		name: "s",
+		link: bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
+		sink: sessionSink{Transcript: func(e state.TranscriptEntry) error { got = append(got, e); return nil }},
+	})
 
 	obs.LogCleanup(d.recordEntry("user", "", exchange{}, "hello", "hello", 0, turnUsage{}))
 	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "hi there", "hi there", 0.02, turnUsage{}))
@@ -35,8 +37,11 @@ func TestDriverRecordsTranscript(t *testing.T) {
 
 func TestDriverRecordsUserOriginOnTheUserEntry(t *testing.T) {
 	var got []state.TranscriptEntry
-	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
-	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
+	d := testDriver(driverNeeds{
+		name: "s",
+		link: bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
+		sink: sessionSink{Transcript: func(e state.TranscriptEntry) error { got = append(got, e); return nil }},
+	})
 
 	obs.LogCleanup(d.recordEntry("user", "passerelle", exchange{}, "bonjour", "bonjour", 0, turnUsage{}))
 	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "salut", "salut", 0, turnUsage{}))

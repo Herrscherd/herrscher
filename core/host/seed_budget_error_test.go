@@ -30,7 +30,7 @@ func writeSeedAgentBudget(t *testing.T, stateDir, content string) {
 func runSeedOneTurn(t *testing.T, sess state.Session, runtime oneShotSeedRuntime) []contracts.Event {
 	t.Helper()
 	in := make(chan contracts.Event, 2)
-	in <- contracts.Event{T: eventwire.EventLanguage, Value: languageTag(i18n.French)}
+	in <- contracts.Event{T: eventwire.EventLanguage, Value: i18n.French.String()}
 	in <- contracts.Event{T: eventwire.EventInput, Text: "hello"}
 	close(in)
 	out := make(chan contracts.Event, 8)

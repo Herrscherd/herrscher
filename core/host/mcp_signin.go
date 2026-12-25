@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"strings"
-	"sync"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -16,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
+	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -23,48 +23,6 @@ const (
 	signInNamesSeparator   = ", "
 	signInCommandSeparator = " "
 )
-
-type signInOutcome uint8
-
-const (
-	signInReady signInOutcome = iota
-	signInInterrupted
-	signInExpired
-	signInStopped
-)
-
-type signInWaits struct {
-	mu      sync.Mutex
-	changed map[string]chan struct{}
-}
-
-func newSignInWaits() *signInWaits {
-	return &signInWaits{changed: make(map[string]chan struct{})}
-}
-
-func (w *signInWaits) watch(owner string) <-chan struct{} {
-	if w == nil {
-		return nil
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if w.changed[owner] == nil {
-		w.changed[owner] = make(chan struct{})
-	}
-	return w.changed[owner]
-}
-
-func (w *signInWaits) signalConnected(owner string) {
-	if w == nil {
-		return
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if waiting := w.changed[owner]; waiting != nil {
-		close(waiting)
-		delete(w.changed, owner)
-	}
-}
 
 func sessionPerson(store *state.State, session string) string {
 	sess, found := store.FindSession(session)
@@ -121,93 +79,80 @@ func (n operatorSignInNotice) tell(ctx context.Context, session string, notice c
 	return n.table.tellGatewaysRecorded(ctx, session, notice, abandon, n.ledger)
 }
 
-func (d *sessionDriver) suspend() <-chan struct{} {
-	d.suspendMu.Lock()
-	defer d.suspendMu.Unlock()
-	d.suspended = make(chan struct{})
-	return d.suspended
+type signInDesk struct {
+	store    *state.State
+	keeper   *mcpregistry.Keeper
+	arrivals *signinwait.Arrivals
+	notice   signInNotice
+	limit    time.Duration
 }
 
-func (d *sessionDriver) resume() {
-	d.suspendMu.Lock()
-	defer d.suspendMu.Unlock()
-	d.suspended = nil
-}
-
-func (d *sessionDriver) cancelSuspension() {
-	d.suspendMu.Lock()
-	defer d.suspendMu.Unlock()
-	if d.suspended != nil {
-		close(d.suspended)
-		d.suspended = nil
+func (t *sessionTable) signIns() *signInDesk {
+	if t.store == nil {
+		return nil
+	}
+	return &signInDesk{
+		store:    t.store,
+		keeper:   t.keeper,
+		arrivals: t.arrivals,
+		notice:   operatorSignInNotice{table: t, ledger: t.ledger},
+		limit:    mcpregistry.SignInWait,
 	}
 }
 
-func (d *sessionDriver) awaitSignIns(ctx context.Context) signInOutcome {
-	if d.signInStore == nil || d.notice == nil {
-		return signInReady
+func (s *signInDesk) gateOf(driver *sessionDriver) *signinwait.Gate {
+	if s == nil {
+		return signinwait.Open()
 	}
-	interrupted := d.suspend()
-	defer d.resume()
-	pending := pendingSignIns(ctx, d.signInStore, d.signInKeeper, d.name)
-	if len(pending) == 0 {
-		return signInReady
+	return signInWatch{signInDesk: s, driver: driver}.gate()
+}
+
+type signInWatch struct {
+	*signInDesk
+
+	driver *sessionDriver
+}
+
+func (w signInWatch) gate() *signinwait.Gate {
+	return signinwait.NewGate(signinwait.Needs{
+		Pending: func(ctx context.Context) []string {
+			return pendingSignIns(ctx, w.store, w.keeper, w.driver.name)
+		},
+		Arrival:      func() <-chan struct{} { return w.arrivals.Next(sessionPerson(w.store, w.driver.name)) },
+		Ask:          w.ask,
+		GiveUp:       w.giveUp,
+		Limit:        w.limit,
+		WithdrawWait: connectors.WithdrawWait,
+	})
+}
+
+func (w signInWatch) ask(ctx context.Context, servers []string) func(context.Context) {
+	abandon := operatorpost.NewWait(w.driver.tongue.Language(), contracts.CodeTurnInterrupted)
+	withdrawals := make([]func(context.Context), 0, len(servers))
+	for _, server := range servers {
+		withdrawals = append(withdrawals, w.announce(ctx, signInRequiredNotice(server), abandon))
 	}
-	owner := sessionPerson(d.signInStore, d.name)
-	var withdrawals []func(context.Context) bool
-	defer func() {
-		withdrawCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), connectors.WithdrawWait)
-		defer cancel()
+	return func(withdrawCtx context.Context) {
 		for _, withdraw := range withdrawals {
 			withdraw(withdrawCtx)
 		}
-	}()
-	wait := d.abandonedSignIn()
-	for _, name := range pending {
-		withdrawals = append(withdrawals, d.announceSignIn(ctx, signInRequiredNotice(name), wait))
-	}
-	timer := time.NewTimer(d.signInWait)
-	defer timer.Stop()
-	for {
-		changed := d.signIns.watch(owner)
-		if len(pendingSignIns(ctx, d.signInStore, d.signInKeeper, d.name)) == 0 {
-			return signInReady
-		}
-		select {
-		case <-ctx.Done():
-			return signInStopped
-		case <-interrupted:
-			return signInInterrupted
-		case <-timer.C:
-			return d.expireSignIns(ctx)
-		case <-changed:
-		}
 	}
 }
 
-func (d *sessionDriver) expireSignIns(ctx context.Context) signInOutcome {
-	remaining := pendingSignIns(ctx, d.signInStore, d.signInKeeper, d.name)
-	if len(remaining) == 0 {
-		return signInReady
-	}
-	notice := signInExpiredNotice(remaining)
-	d.fanOutNotice(ctx, notice)
-	d.notice.tell(ctx, d.name, notice, operatorpost.Wait{})
-	return signInExpired
-}
-
-func (d *sessionDriver) announceSignIn(ctx context.Context, notice contracts.Notice, abandon operatorpost.Wait) func(context.Context) bool {
-	d.fanOutNotice(ctx, notice)
-	withdraw := d.notice.post(ctx, d.name, notice, abandon)
-	forget := d.notice.tell(ctx, d.name, notice, abandon)
-	return func(withdrawCtx context.Context) bool {
+func (w signInWatch) announce(ctx context.Context, notice contracts.Notice, abandon operatorpost.Wait) func(context.Context) {
+	w.driver.voice.ShowNotice(ctx, notice)
+	withdraw := w.notice.post(ctx, w.driver.name, notice, abandon)
+	forget := w.notice.tell(ctx, w.driver.name, notice, abandon)
+	return func(withdrawCtx context.Context) {
 		forget(withdrawCtx)
-		return withdraw(withdrawCtx)
+		withdraw(withdrawCtx)
 	}
 }
 
-func (d *sessionDriver) abandonedSignIn() operatorpost.Wait {
-	return operatorpost.NewWait(d.textLanguage()(), contracts.CodeTurnInterrupted)
+func (w signInWatch) giveUp(ctx context.Context, servers []string) {
+	notice := signInExpiredNotice(servers)
+	w.driver.voice.ShowNotice(ctx, notice)
+	w.notice.tell(ctx, w.driver.name, notice, operatorpost.Wait{})
 }
 
 func signInRequiredNotice(name string) contracts.Notice {

@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -9,39 +8,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/historywire"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
-
-func TestKnownCompactFailureNamesEachCause(t *testing.T) {
-	tests := []struct {
-		name   string
-		err    error
-		reason string
-	}{
-		{name: "bridge closed", err: fmt.Errorf("stage: %w", bridgelink.ErrGone), reason: eventwire.CompactReasonBridgeGone},
-		{name: "no compactor factory", err: errNoCompactorFactory, reason: eventwire.CompactReasonNoCompactorFactory},
-		{name: "factory returned no stage", err: errNilCompactor, reason: eventwire.CompactReasonNilCompactor},
-		{name: "no compactor plugin", err: errNoCompactorPlugin, reason: eventwire.CompactReasonNoCompactorPlugin},
-		{name: "history port not implemented", err: fmt.Errorf("stage: %w", historywire.ErrNoHistoryEditor), reason: eventwire.CompactReasonNoHistoryPort},
-		{name: "history call timed out", err: fmt.Errorf("%w: %w", errHistoryTimeout, context.DeadlineExceeded), reason: eventwire.CompactReasonHistoryTimeout},
-		{name: "history too large", err: fmt.Errorf("stage: %w", historywire.ErrHistoryTooLarge), reason: eventwire.CompactReasonHistoryTooLarge},
-		{name: "too many edits", err: fmt.Errorf("stage: %w", errTooManyEdits), reason: eventwire.CompactReasonTooManyEdits},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			reason, known := knownCompactFailure(tt.err)
-			if !known || reason != tt.reason {
-				t.Fatalf("knownCompactFailure = %q, %t, want %q", reason, known, tt.reason)
-			}
-		})
-	}
-	if _, known := knownCompactFailure(errors.New("unclassified")); known {
-		t.Fatal("an unclassified failure must not name a cause")
-	}
-}
 
 func TestErrorsIsSurvivesATypedNilRemoteResolveError(t *testing.T) {
 	var nilRemote *RemoteResolveError

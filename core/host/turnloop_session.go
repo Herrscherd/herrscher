@@ -3,11 +3,9 @@ package host
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/modelcatalog"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -15,31 +13,36 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
-	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
-	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/session/audience"
-	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 )
 
-type sessionIdentity struct {
-	incarnation string
-	agent       string
-	terms       func() modelcatalog.Terms
-	language    func() i18n.Language
-	operator    languageSource
-	levels      map[string]string
-	salons      map[string]string
+func (t *sessionTable) equip(needs driverNeeds) driverNeeds {
+	needs.messages = t.messages
+	needs.log = obs.Stderr(false)
+	needs.quiet = t.quiet
+	needs.files = outfiles.NewBox(outfiles.Needs{Root: t.outboxRoot, MaxBytes: t.outboundMaxBytes, Log: slog.Default()})
+	needs.fileSenders = t.fileSenders
+	needs.keepsAccess = sessionKeepsAccess(t.store, needs.name)
+	needs.signInDesk = t.signIns()
+	needs.policy, needs.percent = t.compactionOf(needs.name)
+	needs.persists = t.persists
+	needs.recalls = t.recalls
+	needs.telemetry = t.telemetry
+	needs.sessions = t
+	needs.renewLease = t.renewLease
+	needs.onDayCapParked = t.wakeDayRelief
+	if t.store != nil {
+		needs.cursors, needs.kept = t.store, t.store
+	}
+	return needs
 }
 
-// RunSession drives a session without a declared identity until ctx is done.
-func RunSession(ctx context.Context, sessions *sessionTable, name, channel string, gws []contracts.GatewaySet, acc *control.Acceptor, participants string, m *metrics.Registry, sink sessionSink, gate budgetGate, warnings io.Writer) {
-	runSessionIdentified(ctx, sessions, name, channel, gws, acc, participants, m, sink, nil, sessionIdentity{}, nil, gate, warnings)
-}
-
-func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, channel string, gws []contracts.GatewaySet, acc *control.Acceptor, participants string, registry *metrics.Registry, sink sessionSink, emit func(contracts.Event), identity sessionIdentity, asked *consent.Broker, gate budgetGate, warnings io.Writer) {
+func runSession(ctx context.Context, sessions *sessionTable, acc *control.Acceptor, asked *consent.Broker, needs driverNeeds) {
 	defer obs.CloseRead(acc)
-	approvals := bridgeApprovals{messages: sessions.messages, lang: identity.operator}
+	name := needs.name
+	approvals := bridgeApprovals{messages: sessions.messages, lang: needs.operator}
 	if asked != nil {
 		approvals.asker = asked.Asker(name, consent.BridgeBound)
 	}
@@ -48,41 +51,8 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	}
 	toBridge := make(chan contracts.Event)
 	fromBridge := make(chan contracts.Event)
-	driver := newSessionDriver(sessions.messages, name, gws, toBridge, fromBridge, warnings)
-	driver.renewLease = sessions.renewLease
-	driver.sessions = sessions
-	driver.persists = sessions.persists
-	driver.recalls = sessions.recalls
-	driver.incarnation = identity.incarnation
-	driver.agent = identity.agent
-	driver.audience = audience.New(channel, audience.Following{Gateways: gws, Levels: identity.levels, Salons: identity.salons})
-	driver.outboxRoot = sessions.outboxRoot
-	driver.outboundMaxBytes = sessions.outboundMaxBytes
-	driver.telemetry = sessions.telemetry
-	driver.fileSenders = sessions.fileSenders
-	driver.participants = participants
-	driver.metrics = registry
-	driver.sink = sink
-	driver.emitTap = emit
-	driver.terms = identity.terms
-	driver.language = identity.language
-	driver.operator = identity.operator
-	driver.deliverThrough(sessions.quiet)
-	sessions.attachCompaction(driver, name)
-	if gate != nil {
-		driver.gate = gate
-	}
-	driver.keepsAccess = sessionKeepsAccess(sessions.store, name)
-	driver.signIns = sessions.signIns
-	driver.signInStore = sessions.store
-	driver.cursorStore = sessions.store
-	driver.signInKeeper = sessions.keeper
-	driver.notice = operatorSignInNotice{table: sessions, ledger: sessions.ledger}
-	driver.signInWait = mcpregistry.SignInWait
-	if sessions.store != nil {
-		driver.parked = parkedturns.New(name, sessions.store)
-	}
-	driver.onDayCapParked = sessions.wakeDayRelief
+	needs.link = bridgelink.New(toBridge, fromBridge)
+	driver := newDriver(sessions.equip(needs))
 	sessions.register(name, driver)
 	driver.resumeParked()
 	driverCtx, stopDriver := context.WithCancel(ctx)

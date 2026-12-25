@@ -14,24 +14,31 @@ import (
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
-func completeTurnCapturing(t *testing.T, d *sessionDriver, reply contracts.Event, frame outbox.Frame) (contracts.Event, state.TranscriptEntry) {
-	t.Helper()
-	var entries []state.TranscriptEntry
-	var replies []contracts.Event
-	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
-	d.emitTap = func(e contracts.Event) {
+type turnCapture struct {
+	entries []state.TranscriptEntry
+	replies []contracts.Event
+}
+
+func newCapturedDriver(gateways []contracts.Gateway, root string) (*sessionDriver, *turnCapture) {
+	capture := &turnCapture{}
+	needs := outboundNeeds(gateways, root)
+	needs.sink.Transcript = func(e state.TranscriptEntry) error { capture.entries = append(capture.entries, e); return nil }
+	needs.publish = func(e contracts.Event) {
 		if e.T == eventwire.EventReply {
-			replies = append(replies, e)
+			capture.replies = append(capture.replies, e)
 		}
 	}
-	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
+	needs.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
+	return testDriver(needs), capture
+}
 
+func (c *turnCapture) complete(t *testing.T, d *sessionDriver, reply contracts.Event, frame outbox.Frame) (contracts.Event, state.TranscriptEntry) {
+	t.Helper()
 	d.completeTurn(context.Background(), reply, time.Now(), 0, frame)
-
-	if len(replies) != 1 || len(entries) != 1 {
-		t.Fatalf("tapped replies = %d, transcript entries = %d, want one each", len(replies), len(entries))
+	if len(c.replies) != 1 || len(c.entries) != 1 {
+		t.Fatalf("tapped replies = %d, transcript entries = %d, want one each", len(c.replies), len(c.entries))
 	}
-	return replies[0], entries[0]
+	return c.replies[0], c.entries[0]
 }
 
 func assertSameShownText(t *testing.T, tapped contracts.Event, entry state.TranscriptEntry) {
@@ -55,18 +62,18 @@ func TestRefusedFilesShowTheSameTextInTapAndScrollback(t *testing.T) {
 	root := t.TempDir()
 	frame := turnFrame(t, root)
 	frame.Refused = []string{"big.bin"}
-	d := newOutboundDriver([]contracts.Gateway{&textRecordingGateway{}}, root)
+	d, capture := newCapturedDriver([]contracts.Gateway{fakeGateway{}}, root)
 
-	tapped, entry := completeTurnCapturing(t, d, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, frame)
+	tapped, entry := capture.complete(t, d, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, frame)
 
 	assertSameShownText(t, tapped, entry)
 }
 
 func TestSaidElsewhereShowsTheSameTextInTapAndScrollback(t *testing.T) {
-	d := newOutboundDriver([]contracts.Gateway{&routedFileGateway{}}, t.TempDir())
-	d.saidElsewhere = true
+	d, capture := newCapturedDriver([]contracts.Gateway{&fileTakingGateway{}}, t.TempDir())
+	d.voice.Answer(contracts.Conversation{Gateway: "elsewhere"})
 
-	tapped, entry := completeTurnCapturing(t, d, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, outbox.Frame{Refused: []string{"big.bin"}})
+	tapped, entry := capture.complete(t, d, contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true}, outbox.Frame{Refused: []string{"big.bin"}})
 
 	assertSameShownText(t, tapped, entry)
 }
@@ -84,9 +91,9 @@ func TestNoticeOnlyReplyIsRecordedWithItsNotice(t *testing.T) {
 	root := t.TempDir()
 	frame := turnFrame(t, root)
 	frame.Refused = []string{"big.bin"}
-	d := newOutboundDriver([]contracts.Gateway{&textRecordingGateway{}}, root)
+	d, capture := newCapturedDriver([]contracts.Gateway{fakeGateway{}}, root)
 
-	tapped, entry := completeTurnCapturing(t, d, contracts.Event{T: eventwire.EventReply, Done: true}, frame)
+	tapped, entry := capture.complete(t, d, contracts.Event{T: eventwire.EventReply, Done: true}, frame)
 
 	if entry.Text != "" {
 		t.Fatalf("transcript Text = %q, want the empty model text", entry.Text)

@@ -24,7 +24,7 @@ func (d *sessionDriver) journal(authorID string) {
 	if first {
 		end := d.persists.Begin()
 		defer end()
-		_, appendErr := state.AppendParticipant(d.noticeLog, d.participants, authorID)
+		_, appendErr := state.AppendParticipant(d.log, d.participants, authorID)
 		obs.LogCleanup(appendErr)
 	}
 }
@@ -49,7 +49,7 @@ func (d *sessionDriver) recordUsage(ctx context.Context, event contracts.Event) 
 	}
 	records, err := withToolOutputs(usageRecords(d.name, time.Now().UTC(), d.modelNow().Model, event), d.calls.Calls())
 	if err != nil {
-		d.noticeLog.Warn("usage tool outputs not recorded", "err", err)
+		d.log.Warn("usage tool outputs not recorded", "err", err)
 	}
 	if len(records) == 0 {
 		return
@@ -141,8 +141,7 @@ func (d *sessionDriver) recordInterruption() error {
 }
 
 func (d *sessionDriver) currentTurnID() string {
-	turnID, _ := d.mark.Current()
-	return turnID
+	return d.signature.TurnID()
 }
 
 func (d *sessionDriver) enforceTokenGuard(ctx context.Context, guard *tokenGuard, e contracts.Event) {
@@ -151,7 +150,7 @@ func (d *sessionDriver) enforceTokenGuard(ctx context.Context, guard *tokenGuard
 		return
 	}
 	d.Interrupt()
-	d.fanOutNotice(ctx, tokenCeilingNotice(spent, guard.headroom))
+	d.voice.ShowNotice(ctx, tokenCeilingNotice(spent, guard.headroom))
 }
 
 func tokenCeilingNotice(spent, margin uint64) contracts.Notice {

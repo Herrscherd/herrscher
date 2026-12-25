@@ -17,6 +17,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -34,11 +36,11 @@ type sessionTable struct {
 
 	checkpoints   checkpoint.Store
 	persists      *inflight.Writes
-	compaction    compactionPolicy
+	compaction    *compaction.Policy
 	store         *state.State
 	quiet         quiet.Gate
 	outboxRoot    string
-	signIns       *signInWaits
+	arrivals      *signinwait.Arrivals
 	ledger        *operatorpost.Ledger
 	recalls       *memory.Recalls
 	keeper        *mcpregistry.Keeper
@@ -69,14 +71,14 @@ type sessionTable struct {
 func (t *sessionTable) percentOfSession(name string) int {
 	if t.store != nil {
 		if sess, ok := t.store.FindSession(name); ok {
-			return t.compaction.percentFor(sess)
+			return t.compaction.PercentFor(sess.CompactPercent)
 		}
 	}
-	return t.compaction.percent
+	return t.compaction.PercentFor(nil)
 }
 
 func newSessionTable(messages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, signIns: newSignInWaits()}
+	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, arrivals: signinwait.NewArrivals(), compaction: &compaction.Policy{}}
 	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
 	table.relief = newDayRelief()
 	return table
@@ -306,7 +308,7 @@ func (t *sessionTable) postponeResume(session string) {
 	if driver == nil {
 		return
 	}
-	driver.tapEvent(driver.stamp(contracts.Event{T: eventwire.EventStatus, Text: driver.hostText(clitext.ResumePostponed, map[string]any{clitext.ParamName: session})}))
+	driver.voice.Publish(contracts.Event{T: eventwire.EventStatus, Text: driver.tongue.Text(clitext.ResumePostponed, map[string]any{clitext.ParamName: session})})
 }
 
 func (t *sessionTable) attemptSeeder() func(name, task string) bool {

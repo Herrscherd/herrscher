@@ -66,7 +66,7 @@ func TestApproveListJSONCarriesTheDeadlineAndRiskOfEachPendingApproval(t *testin
 
 func TestApproveListShowsTheSameDeadlineAndRiskAsTheGateway(t *testing.T) {
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{}}
-	driver := delivering(&sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), audience: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw}), operator: fixedLanguageSource(i18n.English)})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", driver)
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
@@ -108,7 +108,11 @@ func TestApproveListShowsTheAccessQuestionDeadlineAsTheGateway(t *testing.T) {
 	rig := newAccessRigOver(fx.store, fx.catalog)
 	rig.now = clock
 	var tapped []contracts.Event
-	driver := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", operator: fixedLanguageSource(i18n.English), emitTap: func(event contracts.Event) { tapped = append(tapped, event) }})
+	driver := testDriver(driverNeeds{
+		name:     "s1",
+		operator: fixedLanguageSource(i18n.English),
+		publish:  func(event contracts.Event) { tapped = append(tapped, event) },
+	})
 	question := rig.ask(t, contracts.LevelRead)
 	driver.askAccess(context.Background(), question)
 	gatewayDeadline, ok := gatewayText(tapped, eventwire.EventApproval, question.ID)

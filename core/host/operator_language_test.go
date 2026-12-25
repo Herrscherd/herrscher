@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
@@ -20,8 +21,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
+	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
 func fixedLanguage(lang i18n.Language) languageSource {
@@ -221,11 +224,12 @@ func compactNoticeLine(t *testing.T, lang i18n.Language) string {
 	return clitext.NewMessages().For(lang).Text(clitext.WarnSessionCompactionNotice, map[string]any{clitext.ParamName: "s1"}) + clitext.NewMessages().CauseDetail(lang, err) + "\n"
 }
 
-func decodeMalformedCompactFrame(t *testing.T, d *sessionDriver) {
+func compactWithAMalformedNotice(t *testing.T, d *sessionDriver, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event) {
 	t.Helper()
-	if _, err := d.decodeCompactResult(malformedCompactFrame()); err != nil {
-		t.Fatalf("decodeCompactResult: %v", err)
-	}
+	go func() {
+		fromBridge <- compactwire.Answer(<-toBridge, malformedCompactFrame())
+	}()
+	d.compaction.Manual(t.Context())
 }
 
 func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
@@ -236,11 +240,20 @@ func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 	live := newOperatorLanguage(i18n.English)
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
 	var printed bytes.Buffer
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, &printed)
-	d.language = liveSessionLanguage(st, "s1")
-	d.operator = h.textLanguage()
+	toBridge := make(chan contracts.Event, 1)
+	fromBridge := make(chan contracts.Event, 1)
+	d := testDriver(driverNeeds{
+		name:     "s1",
+		link:     bridgelink.New(toBridge, fromBridge),
+		warnings: &printed,
+		language: liveSessionLanguage(st, "s1"),
+		operator: h.textLanguage(),
+		terms:    func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind} },
+		policy:   compactPolicy(t, 92),
+	})
+	mustStartLink(t.Context(), t, d)
 
-	decodeMalformedCompactFrame(t, d)
+	compactWithAMalformedNotice(t, d, toBridge, fromBridge)
 	if got, want := printed.String(), compactNoticeLine(t, i18n.English); got != want {
 		t.Fatalf("before the session switched, the notice printed %q, want %q", got, want)
 	}
@@ -248,7 +261,7 @@ func TestCompactionNoticeFollowsTheLiveSessionLanguage(t *testing.T) {
 	if _, err := st.SetSessionLanguage("s1", "fr"); err != nil {
 		t.Fatalf("SetSessionLanguage: %v", err)
 	}
-	decodeMalformedCompactFrame(t, d)
+	compactWithAMalformedNotice(t, d, toBridge, fromBridge)
 	if got, want := printed.String(), compactNoticeLine(t, i18n.French); got != want {
 		t.Fatalf("after the session switched to french, the notice printed %q, want %q", got, want)
 	}
@@ -262,17 +275,26 @@ func TestCompactionNoticeFollowsTheOperatorWithoutASessionLanguage(t *testing.T)
 	live := newOperatorLanguage(i18n.English)
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, lang: i18n.English, language: live.Get, live: make(map[string]liveSession)})
 	var printed bytes.Buffer
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, &printed)
-	d.language = liveSessionLanguage(st, "s1")
-	d.operator = h.textLanguage()
+	toBridge := make(chan contracts.Event, 1)
+	fromBridge := make(chan contracts.Event, 1)
+	d := testDriver(driverNeeds{
+		name:     "s1",
+		link:     bridgelink.New(toBridge, fromBridge),
+		warnings: &printed,
+		language: liveSessionLanguage(st, "s1"),
+		operator: h.textLanguage(),
+		terms:    func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind} },
+		policy:   compactPolicy(t, 92),
+	})
+	mustStartLink(t.Context(), t, d)
 
-	decodeMalformedCompactFrame(t, d)
+	compactWithAMalformedNotice(t, d, toBridge, fromBridge)
 	if got, want := printed.String(), compactNoticeLine(t, i18n.English); got != want {
 		t.Fatalf("before the operator switched, the notice printed %q, want %q", got, want)
 	}
 	printed.Reset()
 	live.set(i18n.French)
-	decodeMalformedCompactFrame(t, d)
+	compactWithAMalformedNotice(t, d, toBridge, fromBridge)
 	if got, want := printed.String(), compactNoticeLine(t, i18n.French); got != want {
 		t.Fatalf("after the operator switched to french, the notice printed %q, want %q", got, want)
 	}

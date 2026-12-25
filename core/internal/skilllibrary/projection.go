@@ -38,9 +38,11 @@ var ErrHiddenSession = errors.New("skill projection session name starts with a d
 
 // Projection names where a session's copies go: Base is the directory holding one entry per session, Session the session's own directory in it, and Dirs the skill directories declared by the backends.
 type Projection struct {
-	Base    string
-	Session string
-	Dirs    []string
+	Base        string
+	Session     string
+	Incarnation string
+	Dirs        []string
+	Live        func() (bool, error)
 }
 
 // Copy records the version and digest of a copy herrscher wrote into a session. Pending is the copy herrscher is about to write in its place, recorded before the old copy is removed, so that a copy stopped at any step is still recognised as herrscher's.
@@ -51,6 +53,11 @@ type Copy struct {
 }
 
 type manifest map[string]Copy
+
+type projectionRecord struct {
+	Incarnation string   `json:"incarnation"`
+	Copies      manifest `json:"copies"`
+}
 
 // ProjectionReport lists the copies left in place because a person changed them by hand, or because herrscher does not manage them, and the copies set aside, moved out of the session's directory to the paths relative to Base, because their skill is no longer active for the session.
 type ProjectionReport struct {
@@ -84,11 +91,8 @@ const (
 
 // Project brings the copies of the session's projection level with the active standings: it writes the missing or outdated copies, removes the clean copies of the skills that are not active, and never erases a copy that was changed by hand: it keeps it and reports it while its skill is active, and sets it aside otherwise. The copies of a skill whose condition is unknown stay as they are.
 func (l *Library) Project(ctx context.Context, projection Projection, standings []Standing) (ProjectionReport, error) {
-	if err := localname.Check(projection.Session); err != nil {
+	if err := CheckProjectionSession(projection.Session); err != nil {
 		return ProjectionReport{}, err
-	}
-	if strings.HasPrefix(projection.Session, ".") {
-		return ProjectionReport{}, fmt.Errorf("%q: %w", projection.Session, ErrHiddenSession)
 	}
 	base, err := openProjectionBase(projection.Base)
 	if err != nil {
@@ -99,32 +103,67 @@ func (l *Library) Project(ctx context.Context, projection Projection, standings 
 }
 
 func (l *Library) projectIn(ctx context.Context, base *os.Root, projection Projection, standings []Standing) (ProjectionReport, error) {
-	unlock, err := filelock.AcquireIn(ctx, base, projectionLockFile+projection.Session)
+	unlock, err := filelock.AcquireAndRemoveIn(ctx, base, projectionLockFile+projection.Session)
 	if err != nil {
 		return ProjectionReport{}, err
 	}
 	defer unlock()
-	manifestName := fmt.Sprintf(projectionRecordFmt, projection.Session)
-	held, err := readManifest(base, manifestName)
-	if err != nil {
-		return ProjectionReport{}, err
+	if projection.Live != nil {
+		live, liveErr := projection.Live()
+		if liveErr != nil || !live {
+			return ProjectionReport{}, liveErr
+		}
+	}
+	var report ProjectionReport
+	prior, err := readProjectionRecord(base, projection.Session)
+	if errors.Is(err, ErrManifestUnreadable) {
+		unreadable, setErr := setAsideUnreadable(base, projection.Session, projection.Dirs)
+		report = unreadable
+		if setErr != nil {
+			return report, setErr
+		}
+		prior = projectionRecord{Copies: make(manifest)}
+	} else if err != nil {
+		return report, err
+	}
+	if prior.Incarnation != projection.Incarnation {
+		replaced, replaceErr := retireReplaced(base, projection, prior.Copies)
+		report.SetAside = append(report.SetAside, replaced.SetAside...)
+		report.Diverged = append(report.Diverged, replaced.Diverged...)
+		if replaceErr != nil {
+			return report, replaceErr
+		}
+		prior = projectionRecord{Incarnation: projection.Incarnation, Copies: make(manifest)}
 	}
 	sess, err := openSession(base, projection.Session)
 	if err != nil {
-		return ProjectionReport{}, err
+		return report, err
 	}
 	copies := sessionCopies{
 		base: base,
 		sess: sess,
 		name: projection.Session,
-		held: held,
-		next: maps.Clone(held),
+		held: prior.Copies,
+		next: maps.Clone(prior.Copies),
 		record: func(current manifest) error {
-			return writeManifest(base, manifestName, current)
+			return writeProjectionRecord(base, projection.Session, projectionRecord{Incarnation: projection.Incarnation, Copies: current})
 		},
 	}
-	report, err := l.syncSession(copies, projection.Dirs, standings)
+	synced, err := l.syncSession(copies, projection.Dirs, standings)
+	report.Diverged = append(report.Diverged, synced.Diverged...)
+	report.SetAside = append(report.SetAside, synced.SetAside...)
 	return report, errors.Join(err, finishSession(sess), copies.record(copies.next))
+}
+
+// CheckProjectionSession refuses a session name that cannot name a projection: one that is not a plain local name, and one that starts with a dot, which the projection reserves for its own entries.
+func CheckProjectionSession(session string) error {
+	if err := localname.Check(session); err != nil {
+		return err
+	}
+	if strings.HasPrefix(session, ".") {
+		return fmt.Errorf("%q: %w", session, ErrHiddenSession)
+	}
+	return nil
 }
 
 func openProjectionBase(dir string) (*os.Root, error) {
@@ -261,15 +300,19 @@ func dropOne(copies sessionCopies, key string) (copyOutcome, error) {
 }
 
 func (c sessionCopies) setAside(key string) (string, error) {
-	keptDir := path.Join(projectionKeptDir, c.name)
-	if err := ensureDir(c.base, keptDir); err != nil {
+	return moveToKept(c.base, c.name, path.Join(c.name, key), path.Base(key))
+}
+
+func moveToKept(base *os.Root, session, from, label string) (string, error) {
+	keptDir := path.Join(projectionKeptDir, session)
+	if err := ensureDir(base, keptDir); err != nil {
 		return "", err
 	}
-	dest, err := freeKeptName(c.base, keptDir, path.Base(key))
+	dest, err := freeKeptName(base, keptDir, label)
 	if err != nil {
 		return "", err
 	}
-	if err := c.base.Rename(path.Join(c.name, key), dest); err != nil {
+	if err := base.Rename(from, dest); err != nil {
 		return "", err
 	}
 	return dest, nil
@@ -446,30 +489,34 @@ func copiesWithReason(standings []Standing, dirs []string, reason Reason) map[st
 	return copies
 }
 
-func readManifest(base *os.Root, name string) (manifest, error) {
-	data, err := base.ReadFile(name)
-	if errors.Is(err, fs.ErrNotExist) {
-		return make(manifest), nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var held manifest
-	if err := json.Unmarshal(data, &held); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrManifestUnreadable, err)
-	}
-	if held == nil {
-		held = make(manifest)
-	}
-	return held, nil
+func recordName(session string) string {
+	return fmt.Sprintf(projectionRecordFmt, session)
 }
 
-func writeManifest(base *os.Root, name string, held manifest) error {
-	data, err := json.MarshalIndent(held, "", "  ")
+func readProjectionRecord(base *os.Root, session string) (projectionRecord, error) {
+	data, err := base.ReadFile(recordName(session))
+	if errors.Is(err, fs.ErrNotExist) {
+		return projectionRecord{Copies: make(manifest)}, nil
+	}
+	if err != nil {
+		return projectionRecord{}, err
+	}
+	var rec projectionRecord
+	if err := json.Unmarshal(data, &rec); err != nil {
+		return projectionRecord{}, fmt.Errorf("%w: %w", ErrManifestUnreadable, err)
+	}
+	if rec.Copies == nil {
+		rec.Copies = make(manifest)
+	}
+	return rec, nil
+}
+
+func writeProjectionRecord(base *os.Root, session string, rec projectionRecord) error {
+	data, err := json.MarshalIndent(rec, "", "  ")
 	if err != nil {
 		return err
 	}
-	return atomicfile.WriteIn(base, name, data, projectionFilePerm)
+	return atomicfile.WriteIn(base, recordName(session), data, projectionFilePerm)
 }
 
 func sortedWanted(wanted map[string]Standing) []string {

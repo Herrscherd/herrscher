@@ -30,7 +30,7 @@ func kindedDep(kind string) Deps {
 
 func boundKinds(driver *sessionDriver) []string {
 	var kinds []string
-	for _, gw := range followersOf(driver) {
+	for _, gw := range roomsOf(driver) {
 		kinds = append(kinds, gw.Gateway.Manifest().Kind)
 	}
 	return kinds
@@ -41,7 +41,7 @@ func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "alpha", Gateways: []string{"chat"}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", boundGateways([]Deps{kindedDep("chat"), kindedDep("relay")}, []string{"chat"}), nil, nil, nil)
+	driver := testDriver(driverNeeds{name: "alpha", following: followedBy(boundGateways([]Deps{kindedDep("chat"), kindedDep("relay")}, []string{"chat"})...)})
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{kindedDep("chat"), kindedDep("relay")}
 	table.register("alpha", driver)
@@ -78,6 +78,8 @@ func TestRebindReportsNoLiveSession(t *testing.T) {
 	}
 }
 
+const releasedPollerSilence = 150 * time.Millisecond
+
 type countingReader struct {
 	reads atomic.Int64
 }
@@ -111,8 +113,7 @@ func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 	chat, relay := &countingReader{}, &countingReader{}
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{readingDep("chat", chat), readingDep("relay", relay)}
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
-	shareChannel(driver, "chan")
+	driver := testDriver(driverNeeds{name: "alpha", channel: "chan", following: followedBy(boundGateways(table.gateways, []string{"chat"})...)})
 	table.register("alpha", driver)
 
 	ctx, stop := context.WithCancel(context.Background())
@@ -131,7 +132,7 @@ func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 	}
 	table.Rebind(st, "alpha")
 	stalled := chat.reads.Load()
-	time.Sleep(3 * pollInterval)
+	time.Sleep(releasedPollerSilence)
 	if chat.reads.Load() != stalled {
 		t.Fatal("the poller of a gateway released by the transfer kept reading")
 	}
@@ -178,8 +179,7 @@ func (s *scriptedStore) FindSession(string) (state.Session, bool) {
 func TestRebindsAreSerializedSoTheLastStoreReadWins(t *testing.T) {
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.gateways = []Deps{readingDep("chat", &countingReader{}), readingDep("relay", &countingReader{})}
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", boundGateways(table.gateways, []string{"chat"}), nil, nil, nil)
-	shareChannel(driver, "chan")
+	driver := testDriver(driverNeeds{name: "alpha", channel: "chan", following: followedBy(boundGateways(table.gateways, []string{"chat"})...)})
 	table.register("alpha", driver)
 
 	ctx, stop := context.WithCancel(context.Background())

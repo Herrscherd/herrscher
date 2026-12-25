@@ -1,34 +1,49 @@
 package host
 
 import (
-	"log/slog"
+	"cmp"
+	"io"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func followedBy(gateways ...contracts.GatewaySet) *audience.Audience {
-	return audience.New("", audience.Following{Gateways: gateways})
-}
-
-func delivering(driver *sessionDriver) *sessionDriver {
-	if driver.noticeLog == nil {
-		driver.noticeLog = slog.New(slog.DiscardHandler)
+func testDriver(needs driverNeeds) *sessionDriver {
+	needs.link = cmp.Or(needs.link, bridgelink.New(nil, nil))
+	needs.messages = cmp.Or(needs.messages, clitext.NewMessages())
+	needs.log = cmp.Or(needs.log, discardLogger())
+	needs.files = cmp.Or(needs.files, outfiles.NewBox(outfiles.Needs{Log: discardLogger()}))
+	needs.policy = cmp.Or(needs.policy, &compaction.Policy{})
+	needs.persists = cmp.Or(needs.persists, newPersistWrites())
+	if needs.warnings == nil {
+		needs.warnings = io.Discard
 	}
-	driver.deliverThrough(driver.quiet)
-	return driver
+	if needs.percent == nil {
+		needs.percent = neverCompacted
+	}
+	return newDriver(needs)
 }
 
-func listenTo(driver *sessionDriver, gateways ...contracts.GatewaySet) {
-	driver.audience = followedBy(gateways...)
-	driver.deliverThrough(driver.quiet)
+func followedBy(gateways ...contracts.GatewaySet) audience.Following {
+	return audience.Following{Gateways: gateways}
+}
+
+func chatHeldToAgreements(gateways ...contracts.GatewaySet) audience.Following {
+	return audience.Following{Gateways: gateways, Levels: map[string]string{"chat": audience.LevelAgreements}}
 }
 
 func roomAt(place int, gateway contracts.Gateway) audience.Room {
 	return audience.Room{GatewaySet: contracts.GatewaySet{Gateway: gateway}, Place: place}
 }
 
-func followersOf(driver *sessionDriver) []contracts.GatewaySet {
+func roomsOf(driver *sessionDriver) []contracts.GatewaySet {
 	rooms := driver.audience.Rooms(audience.Agreement)
 	sets := make([]contracts.GatewaySet, 0, len(rooms))
 	for _, room := range rooms {
@@ -37,15 +52,14 @@ func followersOf(driver *sessionDriver) []contracts.GatewaySet {
 	return sets
 }
 
-func shareChannel(driver *sessionDriver, channel string) {
-	driver.audience = audience.New(channel, audience.Following{Gateways: followersOf(driver)})
-	driver.deliverThrough(driver.quiet)
-}
-
-func holdChatToAgreements(driver *sessionDriver) {
-	driver.audience.Bind(audience.Following{Gateways: followersOf(driver), Levels: map[string]string{"chat": audience.LevelAgreements}})
-}
-
-func pinnedSource(kind, channel string, reader contracts.ChannelReader) audience.Source {
-	return audience.Source{Kind: kind, Feed: audience.Feed{Reader: reader, Channel: channel, Pinned: true}}
+func seedDriver(sess state.Session, runtime oneShotSeedRuntime) (*sessionDriver, *seedGate) {
+	gate := newSeedGate(runtime.messages, sess.Name, runtime.warnings, runtime.languageOf(sess))
+	return testDriver(driverNeeds{
+		name:     sess.Name,
+		operator: fixedLanguageSource(i18n.English),
+		messages: runtime.messages,
+		persists: runtime.persists,
+		publish:  runtime.publisherThrough(gate, sess),
+		sink:     runtime.sinkThrough(gate, sess),
+	}), gate
 }

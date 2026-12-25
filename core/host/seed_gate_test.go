@@ -20,12 +20,11 @@ func TestATapIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 		published = append(published, event.T)
 	}}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "window"}
-	driver := newSessionDriver(clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
-	gate := attachOneShotTaps(driver, sess, runtime)
+	driver, gate := seedDriver(sess, runtime)
 
-	driver.tapEvent(contracts.Event{T: "before"})
+	driver.voice.Publish(contracts.Event{T: "before"})
 	gate.shut()
-	driver.tapEvent(contracts.Event{T: "during consolidation"})
+	driver.voice.Publish(contracts.Event{T: "during consolidation"})
 
 	if len(published) != 1 || published[0] != "before" {
 		t.Fatalf("published = %v, want only the tap admitted before the gate shut", published)
@@ -38,8 +37,7 @@ func TestAResumeTokenIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 		resumed = append(resumed, token)
 	}}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "window"}
-	driver := newSessionDriver(clitext.NewMessages(), sess.Name, nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
-	gate := attachOneShotTaps(driver, sess, runtime)
+	driver, gate := seedDriver(sess, runtime)
 
 	driver.sink.Resume("before")
 	gate.shut()

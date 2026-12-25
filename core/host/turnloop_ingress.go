@@ -2,15 +2,10 @@ package host
 
 import (
 	"context"
-	"log/slog"
 	"time"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
-	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -34,12 +29,9 @@ func (d *sessionDriver) enqueue(item queued) error {
 }
 
 func (d *sessionDriver) announceRefused(item queued) {
-	if item.ev.T != eventwire.EventInput || d.emitTap == nil {
-		return
+	if item.ev.T == eventwire.EventInput {
+		d.publish(d.signature.Own(abandonedEvent(item)))
 	}
-	event := abandonedEvent(item)
-	event.SessionIncarnation = d.incarnation
-	d.emitTap(event)
 }
 
 func (d *sessionDriver) RefuseSeed(task string, sender handoffSender) {
@@ -56,18 +48,18 @@ func isOrchestratedTurn(ev contracts.Event) bool {
 }
 
 func (d *sessionDriver) Interrupt() {
-	if d.compacting.Load() {
+	if d.compaction.Running() {
 		d.interrupts.Add(1)
 	}
 	d.parked.Interrupt()
-	d.cancelSuspension()
+	d.signIns.Interrupt()
 	d.discardParkedForInterrupt()
 	d.discardQueuedKept()
 	go d.link.Offer(contracts.Event{T: eventwire.EventInterrupt}, interruptSendTimeout)
 }
 
 func (d *sessionDriver) emitPaused(ctx context.Context, reason pause.Reason) {
-	d.fanOutHost(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
+	d.voice.Say(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
 }
 
 type handoffSender struct {
@@ -160,186 +152,9 @@ func (d *sessionDriver) run(parent context.Context) {
 	ctx, cancel := context.WithCancel(parent)
 	defer d.delivery.Stop(ctx)
 	defer cancel()
-	d.listeners.Listen(d.audience.Sources, func(source audience.Source) context.CancelFunc { return d.startPoll(ctx, source) })
+	d.salons.Start(ctx)
 	d.delivery.Start(ctx)
 	d.pump(ctx)
-}
-
-func stopPolling(ledger *readledger.Ledger, cancel context.CancelFunc) context.CancelFunc {
-	return func() {
-		ledger.Retire()
-		cancel()
-	}
-}
-
-func (d *sessionDriver) startPoll(ctx context.Context, source audience.Source) context.CancelFunc {
-	pollCtx, cancel := context.WithCancel(ctx)
-	ledger := d.newReadLedger(source)
-	go d.poll(pollCtx, source, ledger)
-	return stopPolling(ledger, cancel)
-}
-
-func (d *sessionDriver) newReadLedger(source audience.Source) *readledger.Ledger {
-	if !source.Pinned {
-		return &readledger.Ledger{}
-	}
-	return readledger.New(d.savedSettledReads(source.Kind, source.Channel), d.parked.Messages(source.Kind, source.Channel), func(cursor string, settled []string) {
-		d.keepReadCursor(source.Kind, source.Channel, cursor, settled)
-	})
-}
-
-func (d *sessionDriver) poll(ctx context.Context, source audience.Source, ledger *readledger.Ledger) {
-	log := obs.Stderr(false).With("component", "poll", keySession, d.name, "channel", source.Channel)
-	var last string
-	emptyRestore := false
-	if source.Pinned {
-		cursor, restored, ok := d.resumePollCursor(ctx, source, log)
-		if !ok {
-			return
-		}
-		last = cursor
-		emptyRestore = restored && cursor == ""
-	}
-	ledger.Begin(last)
-	d.pollLoop(ctx, source, last, ledger, emptyRestore, log)
-}
-
-func (d *sessionDriver) resumePollCursor(ctx context.Context, source audience.Source, log *slog.Logger) (string, bool, bool) {
-	if saved, ok := d.savedReadCursor(source.Kind, source.Channel); ok {
-		return saved, true, true
-	}
-	cursor, ok := initPollCursor(ctx, source.Reader, source.Channel, log)
-	if !ok {
-		return "", false, false
-	}
-	d.keepReadCursor(source.Kind, source.Channel, cursor, nil)
-	return cursor, false, true
-}
-
-func (d *sessionDriver) savedReadCursor(kind, channel string) (string, bool) {
-	if d.cursorStore == nil {
-		return "", false
-	}
-	return d.cursorStore.ReadCursor(d.name, kind, channel)
-}
-
-func (d *sessionDriver) savedSettledReads(kind, channel string) []string {
-	if d.cursorStore == nil {
-		return nil
-	}
-	return d.cursorStore.SettledReads(d.name, kind, channel)
-}
-
-func (d *sessionDriver) keepReadCursor(kind, channel, message string, settled []string) {
-	if d.cursorStore == nil {
-		return
-	}
-	end := d.persists.Begin()
-	defer end()
-	if _, err := d.cursorStore.SetReadCursor(d.name, kind, channel, message, settled...); err != nil {
-		warnToCaused(d.messages, d.warnings, d.textLanguage()(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: d.name})
-	}
-}
-
-func (d *sessionDriver) warnEmptyReadCursor(channel string) {
-	warnTo(d.messages, d.warnings, d.textLanguage()(), clitext.WarnSessionReadEmpty, map[string]any{clitext.ParamName: d.name, clitext.ParamChannel: channel})
-}
-
-func initPollCursor(ctx context.Context, reader contracts.ChannelReader, channel string, log *slog.Logger) (string, bool) {
-	for delay := time.Second; ; delay = min(backoffFactor*delay, maxPollBackoff) {
-		msgs, err := reader.Read(ctx, channel, 1, "")
-		if err == nil {
-			return lastMessageID(msgs), true
-		}
-		log.Warn("cursor init failed; retrying rather than replaying history", "err", err, "retry_in", delay)
-		if !sleepOrDone(ctx, delay) {
-			return "", false
-		}
-	}
-}
-
-func lastMessageID(msgs []contracts.Message) string {
-	if len(msgs) == 0 {
-		return ""
-	}
-	return msgs[len(msgs)-1].ID
-}
-
-func sleepOrDone(ctx context.Context, delay time.Duration) bool {
-	select {
-	case <-ctx.Done():
-		return false
-	case <-time.After(delay):
-		return true
-	}
-}
-
-func (d *sessionDriver) pollLoop(ctx context.Context, source audience.Source, last string, ledger *readledger.Ledger, emptyRestore bool, log *slog.Logger) {
-	origin := contracts.Conversation{Gateway: source.Kind, ID: source.Channel}
-	delay := pollInterval
-	for ctx.Err() == nil {
-		msgs, err := source.Reader.Read(ctx, source.Channel, pollBatchSize, last)
-		if err != nil {
-			delay = min(backoffFactor*delay, maxPollBackoff)
-			log.Warn("poll read failed", "err", err, "retry_in", delay)
-		} else {
-			delay = pollInterval
-			if emptyRestore {
-				emptyRestore = false
-				d.warnFullFirstBatch(source.Channel, msgs)
-			}
-			var ok bool
-			last, ok = d.forwardPolled(ctx, msgs, last, origin, ledger)
-			if !ok {
-				return
-			}
-		}
-		if !sleepOrDone(ctx, delay) {
-			return
-		}
-	}
-}
-
-func (d *sessionDriver) warnFullFirstBatch(channel string, msgs []contracts.Message) {
-	if len(msgs) == pollBatchSize {
-		d.warnEmptyReadCursor(channel)
-	}
-}
-
-func (d *sessionDriver) forwardPolled(ctx context.Context, msgs []contracts.Message, last string, origin contracts.Conversation, ledger *readledger.Ledger) (string, bool) {
-	for _, msg := range msgs {
-		if ctx.Err() != nil {
-			return last, false
-		}
-		last = msg.ID
-		if msg.AuthorBot {
-			ledger.SettleBot(msg.ID)
-			continue
-		}
-		read := ledger.Read(msg.ID)
-		if read.Settled() {
-			continue
-		}
-		inbound := contracts.Inbound{
-			Author:       msg.AuthorName,
-			AuthorID:     msg.AuthorID,
-			Text:         msg.Content,
-			Attachments:  msg.Attachments,
-			MessageID:    contracts.MessageID(msg.ID),
-			Conversation: origin,
-		}
-		if d.relayMention(ctx, origin.Gateway, inbound) {
-			read.Settle()
-			continue
-		}
-		if err := d.submitRead(ctx, inbound, exchange{}, read); err != nil {
-			return last, false
-		}
-	}
-	if len(msgs) < pollBatchSize {
-		ledger.CaughtUp()
-	}
-	return last, true
 }
 
 func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound, sent exchange) error {

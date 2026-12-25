@@ -16,7 +16,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -145,9 +144,9 @@ func TestAFailedCompactionDuringTheQuietWindowSendsNoNoticeToTheGateway(t *testi
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	driver.emitTap = func(contracts.Event) {}
-	unheard := driver.quietFailure(contracts.TriggerManual)
+	failure := unavailableCompaction(t)
 
-	driver.failCompaction(t.Context(), contracts.TriggerManual, queueFullCompaction("s1"))
+	compactionVoice{driver: driver}.Fail(t.Context(), failure)
 
 	failures := 0
 	for _, event := range gateway.events {
@@ -155,7 +154,7 @@ func TestAFailedCompactionDuringTheQuietWindowSendsNoNoticeToTheGateway(t *testi
 			continue
 		}
 		failures++
-		if event.Value != unheard.Value {
+		if event.Value != failure.Bare.Value {
 			t.Fatalf("a compaction failure carries more than the bare failure to the gateway during the unheard window: %q", event.Value)
 		}
 	}
@@ -264,11 +263,11 @@ func TestQuietWindowSendsOnlyTheBareCompactionFailureForABridgeGone(t *testing.T
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	driver.emitTap = func(contracts.Event) {}
-	bare := driver.quietFailure(contracts.TriggerManual)
+	failure := hungUpCompaction(t)
 
-	driver.failCompaction(t.Context(), contracts.TriggerManual, bridgelink.ErrGone)
+	compactionVoice{driver: driver}.Fail(t.Context(), failure)
 
-	if len(gateway.events) != 1 || gateway.events[0].Value != bare.Value {
+	if len(gateway.events) != 1 || gateway.events[0].Value != failure.Bare.Value {
 		t.Fatalf("a bridge_gone failure during the quiet window sent %v, want only the bare failure", gateway.events)
 	}
 }
@@ -277,11 +276,11 @@ func TestOutsideTheQuietWindowABridgeGoneCarriesItsReason(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAfterNoon(), gateway)
 	driver.emitTap = func(contracts.Event) {}
-	bare := driver.quietFailure(contracts.TriggerManual)
+	failure := hungUpCompaction(t)
 
-	driver.failCompaction(t.Context(), contracts.TriggerManual, bridgelink.ErrGone)
+	compactionVoice{driver: driver}.Fail(t.Context(), failure)
 
-	if len(gateway.events) != 1 || gateway.events[0].Value == bare.Value {
+	if len(gateway.events) != 1 || gateway.events[0].Value != failure.Event.Value {
 		t.Fatalf("outside the quiet window the bridge_gone failure sent %v, want the failure with its reason", gateway.events)
 	}
 }
@@ -324,7 +323,7 @@ func TestQuietWindowHoldsACompactionProgressDetail(t *testing.T) {
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	driver.emitTap = func(contracts.Event) {}
 
-	driver.compactionProgress(t.Context())(contracts.BackendEvent{Detail: "compactage en cours"})
+	compactionVoice{driver: driver}.Say(t.Context(), contracts.Event{T: eventwire.EventStatus, Text: "compactage en cours"})
 
 	for _, event := range gateway.events {
 		if strings.Contains(event.Text, "compactage en cours") {
@@ -356,7 +355,7 @@ func TestQuietWindowHoldsThePluginNoteOfACompaction(t *testing.T) {
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
 	driver.emitTap = func(contracts.Event) {}
 
-	driver.announceCompaction(t.Context(), contracts.TriggerManual, contracts.CompactResult{Note: "note du plugin"})
+	compactionVoice{driver: driver}.Say(t.Context(), compactionDoneEvent(t, "note du plugin", 0))
 
 	for _, event := range gateway.events {
 		if strings.Contains(event.Text, "note du plugin") {
@@ -370,7 +369,7 @@ func TestOutsideTheQuietWindowThePluginNoteReachesTheGateway(t *testing.T) {
 	_, driver := quietDriver(t, windowAfterNoon(), gateway)
 	driver.emitTap = func(contracts.Event) {}
 
-	driver.announceCompaction(t.Context(), contracts.TriggerManual, contracts.CompactResult{Note: "note du plugin"})
+	compactionVoice{driver: driver}.Say(t.Context(), compactionDoneEvent(t, "note du plugin", 0))
 
 	for _, event := range gateway.events {
 		if strings.Contains(event.Text, "note du plugin") {

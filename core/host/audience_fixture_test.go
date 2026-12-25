@@ -5,6 +5,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 )
 
 func followedBy(gateways ...contracts.GatewaySet) *audience.Audience {
@@ -16,6 +17,9 @@ func delivering(driver *sessionDriver) *sessionDriver {
 		driver.noticeLog = slog.New(slog.DiscardHandler)
 	}
 	driver.deliverThrough(driver.quiet)
+	if driver.compaction == nil {
+		driver.compactWith(&compaction.Policy{}, neverCompacted)
+	}
 	return driver
 }
 

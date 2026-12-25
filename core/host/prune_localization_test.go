@@ -1,21 +1,17 @@
 package host
 
 import (
-	"context"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 )
 
 func TestTooManyEditsReachesTheOperatorInFrenchWithoutTheEnglishText(t *testing.T) {
-	f, _, _ := historyFixture(t, true)
-	_, err := bridgeHistory{driver: f.driver}.PruneHistory(context.Background(), numberedEdits(historywire.MaxPruneEdits+1))
-	if err == nil {
-		t.Fatal("PruneHistory accepted more edits than one frame carries")
-	}
+	err := fmt.Errorf("stage: %w", bridgecall.ErrTooManyEdits)
 	localized := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
 	want, textErr := clitext.Text(i18n.French, clitext.Key("cli.host.fault.too_many_edits"), nil)
 	if textErr != nil {
@@ -24,7 +20,7 @@ func TestTooManyEditsReachesTheOperatorInFrenchWithoutTheEnglishText(t *testing.
 	if localized != want {
 		t.Fatalf("localized error = %q, want the French phrase %q", localized, want)
 	}
-	if strings.Contains(localized, errTooManyEdits.Error()) {
-		t.Fatalf("localized error = %q, still carries the English text %q", localized, errTooManyEdits.Error())
+	if strings.Contains(localized, bridgecall.ErrTooManyEdits.Error()) {
+		t.Fatalf("localized error = %q, still carries the English text %q", localized, bridgecall.ErrTooManyEdits.Error())
 	}
 }

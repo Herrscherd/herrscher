@@ -9,7 +9,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -46,9 +45,9 @@ func (b countingCompactBackend) Compact(context.Context, contracts.CompactReques
 func seedWithAutomaticCompactionAndPublish(t *testing.T, backend contracts.Backend, timeout time.Duration, publish func(string, contracts.Event)) (string, error) {
 	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	policy := compactPolicy(50, contracts.CompactStageBackend)
-	policy.limits = contextwindow.NewLimits("1000", nil)
-	table.compaction = policy
+	settings := compactSettings(50)
+	settings.ContextLimits = map[string]int{backendfixture.Kind: 1000}
+	table.compaction = policyOf(t, settings)
 	runtime := oneShotSeedRuntime{
 		asked:    stubSeedDesk(t),
 		persists: newPersistWrites(),

@@ -20,7 +20,7 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 	driver.deliverThrough(gate)
 
 	const note = "plugin note held by the window"
-	driver.fanOutHost(context.Background(), driver.compactionDone(contracts.TriggerManual, nil, note, 3))
+	driver.fanOutHost(context.Background(), compactionDoneEvent(t, note, 3))
 
 	if len(gateway.events) != 1 || gateway.events[0].T != eventwire.EventCompactionDone || gateway.events[0].Text != "" {
 		t.Fatalf("during the quiet window the gateway got %+v, want the compaction state without its text", gateway.events)

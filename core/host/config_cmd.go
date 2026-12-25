@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
 )
 
 const (
@@ -21,7 +20,7 @@ const (
 )
 
 func approvalsSetArgument(args []string) bool {
-	return approval.HasPrefixWord(args, "approvals.")
+	return cli.HasPrefixWord(args, "approvals.")
 }
 
 type editLock struct {

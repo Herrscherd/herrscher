@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 )
 
 func cloneOriginFixture(t *testing.T, origin string) (hostPlacer, string, string) {
@@ -18,7 +18,7 @@ func cloneOriginFixture(t *testing.T, origin string) (hostPlacer, string, string
 	workspace := t.TempDir()
 	logPath := filepath.Join(t.TempDir(), "ssh.log")
 	fakeSSH(t, "echo \"$@\" >> '"+logPath+"'\nexit 1")
-	p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", Projects: []string{"herrscher"}}, "")
+	p := placerWith(t, fleet.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", Projects: []string{"herrscher"}}, "")
 	if err := p.st.SetWorkspace(workspace); err != nil {
 		t.Fatal(err)
 	}

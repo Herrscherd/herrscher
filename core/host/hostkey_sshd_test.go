@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -16,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -264,6 +263,16 @@ func (s *testSSHD) publicKeyBody(t *testing.T) string {
 	return strings.Fields(string(raw))[1]
 }
 
+func matchingTarget(t *testing.T, server *testSSHD) (string, string) {
+	t.Helper()
+	target := server.target(t)
+	key, err := runner.ScanHostKey(t.Context(), target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return target, key.Fingerprint
+}
+
 func pinFor(t *testing.T, target string) (runner.HostKey, string) {
 	t.Helper()
 	key, err := runner.ScanHostKey(t.Context(), target, nil)
@@ -322,23 +331,18 @@ func TestE2EChangedHostKeyBlocksThePinnedHost(t *testing.T) {
 	if seen.Fingerprint == confirmed.Fingerprint {
 		t.Fatal("the restarted host must present a new key for the test to mean anything")
 	}
-	host := state.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned}
-	run, err := runnerFor(clitext.NewMessages(), testLanguage(), io.Discard, noMultiplexingLayout(), runner.NewSSHVersion(), host)
+	layout := noMultiplexingLayout()
+	p := placerWithLayout(t, fleet.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned}, "", layout)
+	said, err := runHostVerb(t, hostRegistryAt(t, p.st, layout), "check", map[string]string{"name": "build1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	probe := probeHost(t.Context(), clitext.NewMessages(), testLanguage()(), runner.NewSSHVersion(), host, run, true, 0)
-	checked := host
-	if err := probe.apply(&checked); err != nil {
-		t.Fatal(err)
-	}
-	if checked.KeyChanged != seen.Fingerprint {
+	if checked, _ := p.st.FindHost("build1"); checked.KeyChanged != seen.Fingerprint {
 		t.Fatalf("host check must record the key it saw, got %q", checked.KeyChanged)
 	}
-	if !strings.Contains(strings.Join(probe.notes, "\n"), seen.Fingerprint) {
-		t.Fatalf("host check must say which key replaced the pinned one, notes %q", probe.notes)
+	if !strings.Contains(said, seen.Fingerprint) {
+		t.Fatalf("host check must say which key replaced the pinned one, got %q", said)
 	}
-	p := placerWithLayout(t, checked, "", noMultiplexingLayout())
 	if _, err := p.Ready(t.Context(), "build1"); !errors.Is(err, errHostKeyChanged) {
 		t.Fatalf("a blocked host must take no new session, got %v", err)
 	}
@@ -357,7 +361,7 @@ func TestE2EChangedBinaryRefusesANewSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := state.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: bin, HostKey: server.fingerprintOnDisk(t), KnownHosts: pinned, BinSHA256: digest}
+	host := fleet.Host{AllProjects: true, Name: "build1", SSH: target, Workspace: "/srv/work", Bin: bin, HostKey: server.fingerprintOnDisk(t), KnownHosts: pinned, BinSHA256: digest}
 	p := productionPlacerWithLayout(t, host, layout)
 	slot, err := p.Ready(t.Context(), "build1")
 	if err != nil {
@@ -415,7 +419,7 @@ func TestE2EHostAddProvisionsOverAnSSHURITarget(t *testing.T) {
 	if err := st.SetSource(sourceRoot(t)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := addHost(t.Context(), clitext.NewMessages(), testLanguage(), io.Discard, testRuntime(t), runner.NewSSHVersion(), st, addArgs(target, hostKey)); err != nil {
+	if _, err := runHostVerb(t, hostRegistryAt(t, st, testRuntime(t)), "add", addArgs(target, hostKey)); err != nil {
 		t.Fatalf("a host that presents the given key must provision: %v", err)
 	}
 	added, ok := st.FindHost("build1")

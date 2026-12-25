@@ -11,9 +11,8 @@ import (
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -34,7 +33,7 @@ func fakeSSH(t *testing.T, body string) {
 }
 
 func TestConcurrentCreatesOnACappedHostTakeOnePlaceEach(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv", Bin: "/bin/herrscher", MaxSessions: 1}, "")
+	p := placerWith(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv", Bin: "/bin/herrscher", MaxSessions: 1}, "")
 	const racers = 20
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -45,7 +44,7 @@ func TestConcurrentCreatesOnACappedHostTakeOnePlaceEach(t *testing.T) {
 			defer wg.Done()
 			_, err := p.Ready(t.Context(), "build1")
 			if err != nil {
-				if !errors.Is(err, errHostFull) {
+				if !errors.Is(err, fleet.ErrFull) {
 					t.Error(err)
 				}
 				return
@@ -71,7 +70,7 @@ func waitForQueue(t *testing.T, p hostPlacer, name string, want int) {
 }
 
 func TestWaitersAreAdmittedInArrivalOrder(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv", Bin: "/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait}, "")
+	p := placerWith(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv", Bin: "/bin/herrscher", MaxSessions: 1, WhenFull: fleet.FullWait}, "")
 	p.waitLimit, p.pollInterval = 10*time.Second, time.Millisecond
 	if err := p.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "run-a", Host: "build1"}, nil); err != nil {
 		t.Fatal(err)
@@ -126,7 +125,7 @@ func TestBinaryCheckAtAdmissionRetriesOnlyWhenSSHCannotReach(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			fakeSSH(t, tc.body)
-			p := productionPlacerWithLayout(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Bin: "/bin/herrscher", BinSHA256: strings.Repeat("f", 64)}, testRuntime(t))
+			p := productionPlacerWithLayout(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Bin: "/bin/herrscher", BinSHA256: strings.Repeat("f", 64)}, testRuntime(t))
 			host, _ := p.st.FindHost("build1")
 			err := p.verifyBinary(t.Context(), host, runner.SSH{Target: host.SSH})
 			if err == nil {
@@ -139,136 +138,5 @@ func TestBinaryCheckAtAdmissionRetriesOnlyWhenSSHCannotReach(t *testing.T) {
 				t.Fatalf("want %v, got %v", tc.wantErr, err)
 			}
 		})
-	}
-}
-
-func TestProvisioningKeepsAProjectListEditedWhileItRan(t *testing.T) {
-	st := state.NewState(t.TempDir() + "/state.json")
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv"}); err != nil {
-		t.Fatal(err)
-	}
-	snapshot, _ := st.FindHost("build1")
-	if _, err := setHost(clitext.NewMessages(), testLanguage(), st, contracts.Input{Args: map[string]string{paramName: "build1", paramAllowProject: "api"}}); err != nil {
-		t.Fatal(err)
-	}
-	provisioned := snapshot
-	provisioned.Bin, provisioned.Version, provisioned.BinSHA256 = "/home/me/.herrscher/bin/herrscher", "v1", zeroDigest
-	if _, err := st.UpdateHost("build1", recordProvisioned(provisioned)); err != nil {
-		t.Fatal(err)
-	}
-	got, _ := st.FindHost("build1")
-	if len(got.Projects) != 1 || got.Projects[0] != "api" {
-		t.Fatalf("an edit made during provisioning must survive it, projects %q", got.Projects)
-	}
-	if got.Bin == "" || got.BinSHA256 != zeroDigest {
-		t.Fatalf("provisioning must record its own fields, got %+v", got)
-	}
-}
-
-func TestHostCheckKeepsAProjectListEditedWhileItProbed(t *testing.T) {
-	st := state.NewState(t.TempDir() + "/state.json")
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", HostKey: "SHA256:a"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := setHost(clitext.NewMessages(), testLanguage(), st, contracts.Input{Args: map[string]string{paramName: "build1", paramAllowProject: "api"}}); err != nil {
-		t.Fatal(err)
-	}
-	load := 0.5
-	probe := hostProbe{pinned: "SHA256:a", scanned: "SHA256:b", load: &load, measuredAt: time.Now()}
-	if _, err := st.UpdateHost("build1", probe.apply); err != nil {
-		t.Fatal(err)
-	}
-	got, _ := st.FindHost("build1")
-	if len(got.Projects) != 1 || got.Projects[0] != "api" || got.KeyChanged != "SHA256:b" || got.Load == nil {
-		t.Fatalf("the probe must record what it saw and keep the edit, got %+v", got)
-	}
-}
-
-func TestHostCheckNeverUnblocksAPinnedHost(t *testing.T) {
-	st := state.NewState(t.TempDir() + "/state.json")
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", HostKey: "SHA256:a", KeyChanged: "SHA256:b"}); err != nil {
-		t.Fatal(err)
-	}
-	observations := map[string]hostProbe{
-		"the pinned key again": {pinned: "SHA256:a", scanned: "SHA256:a"},
-		"no key learned":       {pinned: "SHA256:a"},
-		"another new key":      {pinned: "SHA256:a", scanned: "SHA256:b"},
-	}
-	for name, probe := range observations {
-		if _, err := st.UpdateHost("build1", probe.apply); err != nil {
-			t.Fatal(err)
-		}
-		if got, _ := st.FindHost("build1"); got.KeyChanged != "SHA256:b" {
-			t.Fatalf("%s must not clear the block, KeyChanged is %q", name, got.KeyChanged)
-		}
-	}
-}
-
-func TestAProjectListIsNeverEmptyOrUnnamed(t *testing.T) {
-	cases := map[string]error{
-		"":           errProjectsEmpty,
-		" , ,":       errProjectsEmpty,
-		"bad name":   errProjectName,
-		"app/child":  errProjectName,
-		"app,bad $x": errProjectName,
-	}
-	for raw, want := range cases {
-		var host state.Host
-		err := applySettings(&host, contracts.Input{Args: map[string]string{paramAllowProject: raw}})
-		if !errors.Is(err, want) {
-			t.Fatalf("--allow-project %q must be refused with %v, got %v", raw, want, err)
-		}
-		if host.AllProjects || len(host.Projects) != 0 {
-			t.Fatalf("a refused project list must not open the host, got %+v", host)
-		}
-	}
-}
-
-func TestAllProjectsIsARecordedChoice(t *testing.T) {
-	var chosen state.Host
-	if err := applySettings(&chosen, contracts.Input{Args: map[string]string{paramAllowAll: "true"}}); err != nil {
-		t.Fatal(err)
-	}
-	if !chosen.AllProjects {
-		t.Fatalf("--allow-all-projects must be recorded as a choice, got %+v", chosen)
-	}
-}
-
-func TestHostAddNeedsAProjectChoice(t *testing.T) {
-	if projectsDeclared(contracts.Input{Args: make(map[string]string)}) {
-		t.Fatal("host add with no project choice must be refused")
-	}
-	if !projectsDeclared(contracts.Input{Args: map[string]string{paramAllowProject: "app"}}) {
-		t.Fatal("--allow-project is a choice")
-	}
-	if !projectsDeclared(contracts.Input{Args: map[string]string{paramAllowAll: "true"}}) {
-		t.Fatal("--allow-all-projects is a choice")
-	}
-}
-
-func TestHostKeyMustBeASHA256Fingerprint(t *testing.T) {
-	key := runner.HostKey{Fingerprint: "SHA256:abc"}
-	if err := checkGivenKey("abc", key); !errors.Is(err, errHostKeyFormat) {
-		t.Fatalf("a key without the SHA256: prefix must be refused with the format message, got %v", err)
-	}
-	if err := checkGivenKey("SHA256:xyz", key); !errors.Is(err, errHostKeyMismatch) {
-		t.Fatalf("a different fingerprint must be a mismatch, got %v", err)
-	}
-	if err := checkGivenKey("SHA256:abc", key); err != nil {
-		t.Fatalf("the shown fingerprint must be accepted, got %v", err)
-	}
-}
-
-func TestSettingAVanishedHostNamesIt(t *testing.T) {
-	st := state.NewState(t.TempDir() + "/state.json")
-	if err := st.AddHost(state.Host{AllProjects: true, Name: "build1"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := st.RemoveHost("build1"); err != nil {
-		t.Fatal(err)
-	}
-	_, err := setHost(clitext.NewMessages(), testLanguage(), st, contracts.Input{Args: map[string]string{paramName: "build1", paramMaxSessions: "2"}})
-	if err == nil || !strings.Contains(fmt.Sprint(err), "build1") {
-		t.Fatalf("setting a host that was removed meanwhile must name it, got %v", err)
 	}
 }

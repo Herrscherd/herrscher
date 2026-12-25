@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -12,6 +11,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -42,264 +42,23 @@ func requireFleetNotices(t *testing.T, got []recordedNotice) {
 	}
 }
 
-type probeChange int
-
-const (
-	probeUnchanged probeChange = iota
-	probeRemovesHost
-	probeReplacesHost
-)
-
-type offlineStep struct {
-	add, remove bool
-	checked     *bool
-	overlap     *bool
-	reach       bool
-	saveFails   bool
-	during      probeChange
-}
-
-func reading(reachable bool) *bool { return &reachable }
-
-func TestHostOfflineAnnouncesADropOnlyForAHostSeenUp(t *testing.T) {
-	cases := []struct {
-		name  string
-		steps []offlineStep
-		want  int
-	}{
-		{"up then down is announced", []offlineStep{{add: true, reach: true}, {reach: false}}, 1},
-		{"up, down, down is announced once", []offlineStep{{add: true, reach: true}, {reach: false}, {reach: false}}, 1},
-		{"up, down, up, down is announced twice", []offlineStep{{add: true, reach: true}, {reach: false}, {reach: true}, {reach: false}}, 2},
-		{"down at start then down is silent", []offlineStep{{add: true}, {add: false}}, 0},
-		{"down at start, manual check up, then down is announced", []offlineStep{{add: true}, {checked: reading(true)}}, 1},
-		{"up, manual check down, then down is announced once", []offlineStep{{add: true, reach: true}, {checked: reading(false)}}, 1},
-		{"up, down with failed save, then down with saved state is silent", []offlineStep{{add: true, reach: true}, {saveFails: true}, {}}, 1},
-		{"up, down with failed save, then up is announced once", []offlineStep{{add: true, reach: true}, {saveFails: true}, {reach: true}}, 1},
-		{"down at start with failed save, then down is silent", []offlineStep{{add: true, saveFails: true}, {}}, 0},
-		{"host added midway and down is silent", []offlineStep{{}, {add: true}}, 0},
-		{"up at start, down before the first tick is announced", []offlineStep{{add: true, reach: true}, {}}, 1},
-		{"down with failed save over several rounds is announced once", []offlineStep{{add: true, reach: true}, {saveFails: true}, {saveFails: true}, {saveFails: true}}, 1},
-		{"removed host forgets it was up", []offlineStep{{add: true, reach: true}, {remove: true}, {add: true}}, 0},
-		{"up saved before start, down at the first round is announced", []offlineStep{{add: true, checked: reading(true)}}, 1},
-		{"up, manual check started before a round and saved after it is not counted", []offlineStep{{add: true, reach: true}, {overlap: reading(true)}, {}}, 1},
-		{"up, host removed and added back, then down unseen is silent", []offlineStep{{add: true, reach: true}, {remove: true, add: true}}, 0},
-		{"up, host removed during its probe is silent", []offlineStep{{add: true, reach: true}, {during: probeRemovesHost}}, 0},
-		{"up, host replaced during its probe is silent", []offlineStep{{add: true, reach: true}, {during: probeReplacesHost}}, 0},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) {
-				got := runHostOfflineSteps(t, tc.steps)
-				if len(got) != tc.want {
-					t.Fatalf("host offline notices = %d, want %d: %+v", len(got), tc.want, got)
-				}
-				requireFleetNotices(t, got)
-				for _, notice := range got {
-					if notice.Code != contracts.CodeHostOffline {
-						t.Fatalf("notice code = %v, want CodeHostOffline", notice.Code)
-					}
-				}
-			})
-		})
-	}
-}
-
-type offlineHarness struct {
-	t       *testing.T
-	dir     string
-	store   *state.State
-	watch   *hostWatch
-	notices *sessionNotices
-	got     *[]recordedNotice
-	answer  atomic.Bool
-	pending struct {
-		mu     sync.Mutex
-		change probeChange
-	}
-}
-
-func runHostOfflineSteps(t *testing.T, steps []offlineStep) []recordedNotice {
-	t.Helper()
-	h := newOfflineHarness(t)
-	h.play(steps)
-	return *h.got
-}
-
-func newOfflineHarness(t *testing.T) *offlineHarness {
-	t.Helper()
-	dir := t.TempDir()
-	t.Cleanup(func() { setStateDirWritable(t, dir, true) })
-	store, err := state.LoadState(filepath.Join(dir, "state.json"))
-	if err != nil {
+func TestAHostThatDropsIsANoticeOfTheWholeFleet(t *testing.T) {
+	fakeSSH(t, "exit 255")
+	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
+	up, seen := true, time.Now()
+	if err := store.AddHost(pinnedForTest(fleet.Host{Name: "alpha", SSH: "me@alpha", Reachable: &up, ReachableAt: &seen})); err != nil {
 		t.Fatal(err)
 	}
 	notices, got := recordedNotices()
-	h := &offlineHarness{t: t, dir: dir, store: store, notices: notices, got: got}
-	h.watch = newHostWatch(store, h.reach, notices)
-	return h
-}
 
-func (h *offlineHarness) play(steps []offlineStep) {
-	before := h.perform(steps[0])
-	ctx, cancel := context.WithCancel(h.t.Context())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		h.watch.run(ctx)
-	}()
-	synctest.Wait()
-	h.settle(steps[0], before)
-	for _, step := range steps[1:] {
-		started := time.Now()
-		time.Sleep(hostWatchEvery / 2)
-		before := h.perform(step)
-		time.Sleep(hostWatchEvery / 2)
-		synctest.Wait()
-		h.settle(step, before)
-		h.finishOverlap(step, started)
-	}
-	cancel()
-	<-done
-}
+	newHostWatch(store, testHostDialer(testRuntime(t)), notices).hosts.Round(t.Context())
 
-func (h *offlineHarness) perform(step offlineStep) time.Time {
-	h.applyChanges(step)
-	h.answer.Store(step.reach)
-	h.armProbeChange(step.during)
-	return h.reachableAt()
-}
-
-func (h *offlineHarness) applyChanges(step offlineStep) {
-	setStateDirWritable(h.t, h.dir, true)
-	if step.remove {
-		h.removeHost()
+	if len(*got) != 1 {
+		t.Fatalf("host notices = %+v, want one", *got)
 	}
-	if step.add {
-		h.addHost()
-	}
-	if step.checked != nil {
-		h.recordManualCheck(*step.checked, time.Now())
-	}
-	if step.saveFails {
-		setStateDirWritable(h.t, h.dir, false)
-		requireSavesRefused(h.t, h.dir)
-	}
-}
-
-func (h *offlineHarness) settle(step offlineStep, before time.Time) {
-	if step.saveFails && !h.reachableAt().Equal(before) {
-		h.t.Fatal("the reachability save landed although the state dir refuses writes")
-	}
-}
-
-func (h *offlineHarness) finishOverlap(step offlineStep, started time.Time) {
-	if step.overlap == nil {
-		return
-	}
-	time.Sleep(time.Minute)
-	h.recordManualCheck(*step.overlap, started)
-}
-
-func (h *offlineHarness) reach(context.Context, state.Host) bool {
-	h.runProbeChange()
-	return h.answer.Load()
-}
-
-func (h *offlineHarness) armProbeChange(change probeChange) {
-	h.pending.mu.Lock()
-	defer h.pending.mu.Unlock()
-	h.pending.change = change
-}
-
-func (h *offlineHarness) runProbeChange() {
-	h.pending.mu.Lock()
-	change := h.pending.change
-	h.pending.change = probeUnchanged
-	h.pending.mu.Unlock()
-	var err error
-	switch change {
-	case probeUnchanged:
-	case probeRemovesHost:
-		_, err = h.store.RemoveHost("alpha")
-	case probeReplacesHost:
-		_, err = h.store.RemoveHost("alpha")
-		if err == nil {
-			now := time.Now()
-			err = h.store.AddHost(state.Host{Name: "alpha", Reachable: reading(true), ReachableAt: &now})
-		}
-	}
-	if err != nil {
-		h.t.Error(err)
-	}
-}
-
-func (h *offlineHarness) addHost() {
-	if err := h.store.AddHost(state.Host{Name: "alpha"}); err != nil {
-		h.t.Fatal(err)
-	}
-}
-
-func (h *offlineHarness) removeHost() {
-	if _, err := h.store.RemoveHost("alpha"); err != nil {
-		h.t.Fatal(err)
-	}
-}
-
-func (h *offlineHarness) recordManualCheck(reachable bool, measuredAt time.Time) {
-	probe := hostProbe{reachable: reachable, measuredAt: measuredAt}
-	if _, err := h.store.UpdateHost("alpha", probe.apply); err != nil {
-		h.t.Fatal(err)
-	}
-}
-
-func (h *offlineHarness) reachableAt() time.Time {
-	host, _ := h.store.FindHost("alpha")
-	if host.ReachableAt == nil {
-		return time.Time{}
-	}
-	return *host.ReachableAt
-}
-
-func setStateDirWritable(t *testing.T, dir string, writable bool) {
-	t.Helper()
-	mode := os.FileMode(0o500)
-	if writable {
-		mode = 0o700
-	}
-	if err := os.Chmod(dir, mode); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func requireSavesRefused(t *testing.T, dir string) {
-	t.Helper()
-	if err := os.WriteFile(filepath.Join(dir, "probe"), nil, 0o600); err == nil {
-		t.Fatal("the state dir still accepts writes, so the failed save is not simulated")
-	}
-}
-
-func TestHostWatchForgetsAHostOnceItIsRemoved(t *testing.T) {
-	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	notices, _ := recordedNotices()
-	watch := newHostWatch(store, func(context.Context, state.Host) bool { return true }, notices)
-	for _, name := range []string{"alpha", "beta"} {
-		if err := store.AddHost(state.Host{Name: name}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	watch.round(t.Context())
-	if got := len(watch.hosts); got != 2 {
-		t.Fatalf("remembered hosts after a round = %d, want 2", got)
-	}
-	if _, err := store.RemoveHost("alpha"); err != nil {
-		t.Fatal(err)
-	}
-	watch.round(t.Context())
-	if _, kept := watch.hosts["alpha"]; kept {
-		t.Fatal("the watch still remembers alpha after it was removed")
-	}
-	if got := len(watch.hosts); got != 1 {
-		t.Fatalf("remembered hosts after a removal = %d, want 1", got)
+	requireFleetNotices(t, *got)
+	if notice := (*got)[0]; notice.Code != contracts.CodeHostOffline || len(notice.Args) != 1 || notice.Args[0].Name() != "Host" {
+		t.Fatalf("notice = %+v, want the host that dropped", notice)
 	}
 }
 

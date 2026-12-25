@@ -1,6 +1,10 @@
 package state
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
+)
 
 // HostSlot is one place on a host, held from the moment a session is admitted to it until that session is recorded
 // or the admission is abandoned. It is what makes a session cap hold between concurrent creates: the count of live
@@ -19,7 +23,7 @@ func (s *State) ReserveHostSlot(name string, limit int) (*HostSlot, error) {
 	defer s.mu.Unlock()
 	taken := s.hostTakenLocked(name)
 	if limit > 0 && taken >= limit {
-		return nil, fmt.Errorf("%w: host %q holds %d of %d sessions", ErrHostFull, name, taken, limit)
+		return nil, fmt.Errorf("%w: host %q holds %d of %d sessions", fleet.ErrFull, name, taken, limit)
 	}
 	if s.hostSlots == nil {
 		s.hostSlots = make(map[string]int)

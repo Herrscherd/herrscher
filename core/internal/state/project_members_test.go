@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 )
@@ -126,7 +127,7 @@ func TestAFailedChangeLeavesTheProjectUntouched(t *testing.T) {
 func TestAProjectRunsOnlyOnItsDeclaredHosts(t *testing.T) {
 	st := newGovernedProjectState(t)
 	for _, name := range []string{"h1", "h2"} {
-		if err := st.AddHost(Host{Name: name}); err != nil {
+		if err := st.AddHost(fleet.Host{Name: name}); err != nil {
 			t.Fatal(err)
 		}
 	}

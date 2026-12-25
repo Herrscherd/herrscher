@@ -13,9 +13,9 @@ import (
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
-func projectAs(t *testing.T, lib *Library, base, session, incarnation string, live func() (bool, error)) ProjectionReport {
+func projectAs(t *testing.T, lib *Library, base, incarnation string, live func() (bool, error)) ProjectionReport {
 	t.Helper()
-	report, err := lib.Project(context.Background(), Projection{Base: base, Session: session, Incarnation: incarnation, Dirs: projectionDirs(), Live: live}, activeWeb(t, lib))
+	report, err := lib.Project(context.Background(), Projection{Base: base, Session: "alpha", Incarnation: incarnation, Dirs: projectionDirs(), Live: live}, activeWeb(t, lib))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,9 +25,9 @@ func projectAs(t *testing.T, lib *Library, base, session, incarnation string, li
 func TestANewIncarnationSetsAsideTheChangedCopyOfTheOldOne(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
-	projectAs(t, lib, base, "alpha", "inc_old", nil)
+	projectAs(t, lib, base, "inc_old", nil)
 	writeText(t, copyPath(base, "alpha", testSkillsDir(), "web"), "hand edited")
-	report := projectAs(t, lib, base, "alpha", "inc_new", nil)
+	report := projectAs(t, lib, base, "inc_new", nil)
 	if got := readText(t, copyPath(base, "alpha", testSkillsDir(), "web")); got == "hand edited" {
 		t.Fatal("the old incarnation's changed copy is loaded by the new session")
 	}
@@ -42,7 +42,7 @@ func TestANewIncarnationSetsAsideTheChangedCopyOfTheOldOne(t *testing.T) {
 func TestANewIncarnationKeepsTheChangedCopyOfTheOldOneWhenItsRetirementFailedEarlier(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
-	projectAs(t, lib, base, "alpha", "inc_old", nil)
+	projectAs(t, lib, base, "inc_old", nil)
 	writeText(t, copyPath(base, "alpha", testSkillsDir(), "web"), "hand edited")
 	writeText(t, filepath.Join(base, ".kept"), "blocks the kept directory")
 	if _, err := RetireProjection(context.Background(), Projection{Base: base, Session: "alpha", Dirs: projectionDirs()}); !errors.Is(err, ErrPathNotDirectory) {
@@ -51,7 +51,7 @@ func TestANewIncarnationKeepsTheChangedCopyOfTheOldOneWhenItsRetirementFailedEar
 	if err := os.Remove(filepath.Join(base, ".kept")); err != nil {
 		t.Fatal(err)
 	}
-	report := projectAs(t, lib, base, "alpha", "inc_new", nil)
+	report := projectAs(t, lib, base, "inc_new", nil)
 	if got := readText(t, copyPath(base, "alpha", testSkillsDir(), "web")); got == "hand edited" {
 		t.Fatal("the failed retirement's changed copy is loaded by the new session")
 	}
@@ -66,8 +66,8 @@ func TestANewIncarnationKeepsTheChangedCopyOfTheOldOneWhenItsRetirementFailedEar
 func TestALateRetirementOfAnIncarnationReplacedBeforeItTouchesNothing(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
-	projectAs(t, lib, base, "alpha", "inc_old", nil)
-	projectAs(t, lib, base, "alpha", "inc_new", nil)
+	projectAs(t, lib, base, "inc_old", nil)
+	projectAs(t, lib, base, "inc_new", nil)
 	before := readText(t, copyPath(base, "alpha", testSkillsDir(), "web"))
 	live := Projection{Base: base, Session: "alpha", Dirs: projectionDirs(), Live: func() (bool, error) { return true, nil }}
 	report, err := RetireProjection(context.Background(), live)
@@ -88,9 +88,9 @@ func TestALateRetirementOfAnIncarnationReplacedBeforeItTouchesNothing(t *testing
 func TestTheSameIncarnationKeepsAChangedCopyInPlace(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)
-	projectAs(t, lib, base, "alpha", "inc_same", nil)
+	projectAs(t, lib, base, "inc_same", nil)
 	writeText(t, copyPath(base, "alpha", testSkillsDir(), "web"), "hand edited")
-	report := projectAs(t, lib, base, "alpha", "inc_same", nil)
+	report := projectAs(t, lib, base, "inc_same", nil)
 	if got := readText(t, copyPath(base, "alpha", testSkillsDir(), "web")); got != "hand edited" {
 		t.Fatalf("the same incarnation's changed copy = %q, want it kept in place", got)
 	}

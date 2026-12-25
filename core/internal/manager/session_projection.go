@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
+// SkillProjectionRetireBound bounds the wait for the projection lock of a session whose skill projection is retired.
 const SkillProjectionRetireBound = 5 * time.Second
 
 // SetProjectionRetire wires the retirement of the skill projection of a session that is gone: it returns the copies it set aside, and it is given a bound on the time it may wait. nil skips the retirement.

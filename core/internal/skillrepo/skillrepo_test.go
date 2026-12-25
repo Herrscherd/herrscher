@@ -13,8 +13,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
-func skillBody(name, text string) string {
-	return "---\nname: " + name + "\ndescription: a test skill\n---\n" + text
+func skillBody(text string) string {
+	return "---\nname: notes\ndescription: a test skill\n---\n" + text
 }
 
 func writeUpstream(t *testing.T, repo, folder, body string) {
@@ -37,7 +37,7 @@ func commitUpstream(t *testing.T, repo, message string) {
 func newUpstream(t *testing.T) string {
 	t.Helper()
 	repo := gitenvtest.NewRepo(t, "main")
-	writeUpstream(t, repo, "notes", skillBody("notes", "write things down"))
+	writeUpstream(t, repo, "notes", skillBody("write things down"))
 	commitUpstream(t, repo, "add notes")
 	return repo
 }
@@ -193,7 +193,7 @@ func TestSyncProposesUpstreamChangesWithoutMovingTheCurrentVersionAndNeverStacks
 		t.Fatal(err)
 	}
 
-	writeUpstream(t, repo, "notes", skillBody("notes", "write things down, twice"))
+	writeUpstream(t, repo, "notes", skillBody("write things down, twice"))
 	commitUpstream(t, repo, "edit notes")
 	checkout, commit = checkoutOf(t, repo)
 	follow, report, err := Sync(context.Background(), lib, follow, checkout, commit, testOptions(t, true))
@@ -211,7 +211,7 @@ func TestSyncProposesUpstreamChangesWithoutMovingTheCurrentVersionAndNeverStacks
 		t.Fatal("an upstream change moved the current version")
 	}
 
-	writeUpstream(t, repo, "notes", skillBody("notes", "a third wording"))
+	writeUpstream(t, repo, "notes", skillBody("a third wording"))
 	commitUpstream(t, repo, "edit notes again")
 	checkout, commit = checkoutOf(t, repo)
 	follow, _, err = Sync(context.Background(), lib, follow, checkout, commit, testOptions(t, true))
@@ -239,7 +239,7 @@ func TestSyncReportsACollisionWithALocalSkillAndWritesNothing(t *testing.T) {
 	repo := newUpstream(t)
 	checkout, commit := checkoutOf(t, repo)
 	lib := skilllibrary.Open(t.TempDir(), time.Now)
-	local := fstest.MapFS{"SKILL.md": &fstest.MapFile{Data: []byte(skillBody("notes", "my own"))}}
+	local := fstest.MapFS{"SKILL.md": &fstest.MapFile{Data: []byte(skillBody("my own"))}}
 	if _, _, err := lib.Create(context.Background(), skilllibrary.Spec{Name: "notes", Owner: testOwner(t), Source: skilllibrary.SourceCreated}, testAuthor(t), local, "", allowAll); err != nil {
 		t.Fatal(err)
 	}

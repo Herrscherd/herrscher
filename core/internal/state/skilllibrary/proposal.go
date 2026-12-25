@@ -76,12 +76,21 @@ func (p Proposal) check(proposalID int) error {
 	if p.ID != proposalID || p.Base < 1 || p.Digest == "" || !p.Origin.valid() || !p.Status.valid() || p.Author.check() != nil {
 		return errProposalShape
 	}
-	if (p.Origin == OriginRepo) != (p.Follow > 0 && p.Commit != "") {
+	if err := p.checkFollowLink(); err != nil {
+		return err
+	}
+	return p.checkDecision()
+}
+
+func (p Proposal) checkFollowLink() error {
+	repoLinked := p.Follow > 0 && p.Commit != ""
+	if p.Origin == OriginRepo && !repoLinked || p.Origin != OriginRepo && (p.Follow != 0 || p.Commit != "") {
 		return errProposalShape
 	}
-	if p.Origin != OriginRepo && (p.Follow != 0 || p.Commit != "") {
-		return errProposalShape
-	}
+	return nil
+}
+
+func (p Proposal) checkDecision() error {
 	switch p.Status {
 	case StatusOpen:
 		if p.Decider != nil {
@@ -305,28 +314,32 @@ func (l *Library) proposeChange(ctx context.Context, name string, author Author,
 		if err != nil {
 			return err
 		}
-		scratch, cleanup, err := atomicfile.MakeScratchInContext(ctx, root, proposalsOf(name), scratchPrefix)
-		if err != nil {
-			return err
-		}
-		defer cleanup()
-		dir := path.Join(proposalsOf(name), filepath.Base(scratch))
-		ins, err := stageProposal(root, dir, name, content, rec.current())
-		if err != nil {
-			return err
-		}
-		out.proposal = Proposal{ID: proposalID, Base: rec.current().Number, Author: author, At: l.now().UTC(), Digest: ins.digest, Note: note, Origin: link.Origin, Follow: link.Follow, Commit: link.Commit, Status: StatusOpen}
-		out.notices = ins.notices
-		if link.Origin == OriginRepo {
-			if err := withdrawReplaced(root, name, link); err != nil {
-				return err
-			}
-		}
-		return commitProposal(root, dir, name, proposalID, out.proposal)
+		return l.stageAndCommit(ctx, root, name, rec, proposalID, author, link, content, note, out)
 	}
 }
 
-func replacedBy(prop Proposal, link Proposal) bool {
+func (l *Library) stageAndCommit(ctx context.Context, root *os.Root, name string, rec record, proposalID int, author Author, link Proposal, content fs.FS, note string, out *proposalOutcome) error {
+	scratch, cleanup, err := atomicfile.MakeScratchInContext(ctx, root, proposalsOf(name), scratchPrefix)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	dir := path.Join(proposalsOf(name), filepath.Base(scratch))
+	ins, err := stageProposal(root, dir, name, content, rec.current())
+	if err != nil {
+		return err
+	}
+	out.proposal = Proposal{ID: proposalID, Base: rec.current().Number, Author: author, At: l.now().UTC(), Digest: ins.digest, Note: note, Origin: link.Origin, Follow: link.Follow, Commit: link.Commit, Status: StatusOpen}
+	out.notices = ins.notices
+	if link.Origin == OriginRepo {
+		if err := withdrawReplaced(root, name, link); err != nil {
+			return err
+		}
+	}
+	return commitProposal(root, dir, name, proposalID, out.proposal)
+}
+
+func replacedBy(prop, link Proposal) bool {
 	return link.Origin == OriginRepo && prop.Origin == OriginRepo && prop.Follow == link.Follow && prop.Status == StatusOpen
 }
 
@@ -335,9 +348,9 @@ func withdrawReplaced(root *os.Root, name string, link Proposal) error {
 	if len(unreadable) > 0 {
 		return errors.Join(unreadable...)
 	}
-	for _, prop := range existing {
-		if replacedBy(prop, link) {
-			if err := root.RemoveAll(proposalPath(name, prop.ID)); err != nil {
+	for index := range existing {
+		if replacedBy(existing[index], link) {
+			if err := root.RemoveAll(proposalPath(name, existing[index].ID)); err != nil {
 				return err
 			}
 		}

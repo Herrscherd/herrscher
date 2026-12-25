@@ -15,13 +15,12 @@ const (
 	maxRefBytes    = 200
 )
 
+// The errors name what was refused, never why git would refuse it.
 var (
 	ErrOriginRefused = errors.New("the repository address is refused")
 	ErrRefRefused    = errors.New("the branch or tag is refused")
 	ErrPathRefused   = errors.New("the folder inside the repository is refused")
 )
-
-var remoteSchemes = []string{"https", "ssh", "git"}
 
 // CheckOrigin refuses a repository address that carries credentials, starts an option or uses a transport a followed repository may not use.
 func CheckOrigin(origin string) error {
@@ -66,10 +65,9 @@ func hasCredentials(parsed *url.URL) bool {
 }
 
 func allowedScheme(scheme string) bool {
-	for _, allowed := range remoteSchemes {
-		if scheme == allowed {
-			return true
-		}
+	switch scheme {
+	case "https", "ssh", "git":
+		return true
 	}
 	return false
 }

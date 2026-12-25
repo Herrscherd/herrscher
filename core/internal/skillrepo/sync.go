@@ -42,7 +42,7 @@ func Sync(ctx context.Context, lib *skilllibrary.Library, follow skilllibrary.Fo
 	if err != nil {
 		return follow, report, err
 	}
-	seen := map[string]bool{}
+	seen := make(map[string]bool)
 	for _, candidate := range candidates {
 		seen[candidate.Name] = true
 		if candidate.Refused != nil {
@@ -66,16 +66,14 @@ func syncOne(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrar
 	content := os.DirFS(candidate.Dir)
 	inspection, err := skilllibrary.Inspect(candidate.Name, content)
 	if err != nil {
-		report.Refused = append(report.Refused, Refusal{Name: candidate.Name, Err: err})
-		return nil
+		return refuse(report, candidate.Name, err)
 	}
 	skill, err := lib.Get(candidate.Name)
 	switch {
 	case errors.Is(err, skilllibrary.ErrUnknownSkill):
 		return syncNew(ctx, lib, follow, candidate, content, inspection.Digest, opts, report)
 	case err != nil:
-		report.Refused = append(report.Refused, Refusal{Name: candidate.Name, Err: err})
-		return nil
+		return refuse(report, candidate.Name, err)
 	case !follow.Follows(candidate.Name):
 		report.Collisions = append(report.Collisions, candidate.Name)
 		return nil
@@ -91,8 +89,7 @@ func syncNew(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrar
 	spec := skilllibrary.Spec{Name: candidate.Name, Owner: follow.Owner, Source: skilllibrary.SourceRepo}
 	_, _, err := lib.Create(ctx, spec, opts.Author, content, "", opts.CreatePermit)
 	if err != nil {
-		report.Refused = append(report.Refused, Refusal{Name: candidate.Name, Err: err})
-		return nil
+		return refuse(report, candidate.Name, err)
 	}
 	report.Created = append(report.Created, candidate.Name)
 	return follow.Remember(candidate.Name, digest)
@@ -109,10 +106,14 @@ func syncKnown(ctx context.Context, lib *skilllibrary.Library, follow *skilllibr
 	case errors.Is(err, skilllibrary.ErrSameContent):
 		report.Unchanged = append(report.Unchanged, candidate.Name)
 	case err != nil:
-		report.Refused = append(report.Refused, Refusal{Name: candidate.Name, Err: err})
-		return nil
+		return refuse(report, candidate.Name, err)
 	default:
 		report.Proposed = append(report.Proposed, candidate.Name)
 	}
 	return follow.Remember(candidate.Name, digest)
+}
+
+func refuse(report *Report, name string, cause error) error {
+	report.Refused = append(report.Refused, Refusal{Name: name, Err: cause})
+	return nil
 }

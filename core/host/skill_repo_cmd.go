@@ -38,16 +38,18 @@ type repoFaultMapping struct {
 	key   clitext.Key
 }
 
-var skillRepoFaults = []repoFaultMapping{
-	{skillrepo.ErrOriginRefused, clitext.HostFaultSkillRepoOrigin},
-	{skillrepo.ErrRefRefused, clitext.HostFaultSkillRepoRef},
-	{skillrepo.ErrPathRefused, clitext.HostFaultSkillRepoPath},
-	{skillrepo.ErrRepoTooLarge, clitext.HostFaultSkillRepoLarge},
-	{skillrepo.ErrCheckout, clitext.HostFaultSkillRepoCheckout},
-	{skilllibrary.ErrDuplicateFollow, clitext.HostFaultSkillRepoDuplicate},
-	{skilllibrary.ErrTooManyFollows, clitext.HostFaultSkillRepoLimit},
-	{skilllibrary.ErrTooManyFollowedSkills, clitext.HostFaultSkillRepoLimit},
-	{skilllibrary.ErrUnknownFollow, clitext.HostFaultSkillRepoUnknown},
+func skillRepoFaultMappings() []repoFaultMapping {
+	return []repoFaultMapping{
+		{skillrepo.ErrOriginRefused, clitext.HostFaultSkillRepoOrigin},
+		{skillrepo.ErrRefRefused, clitext.HostFaultSkillRepoRef},
+		{skillrepo.ErrPathRefused, clitext.HostFaultSkillRepoPath},
+		{skillrepo.ErrRepoTooLarge, clitext.HostFaultSkillRepoLarge},
+		{skillrepo.ErrCheckout, clitext.HostFaultSkillRepoCheckout},
+		{skilllibrary.ErrDuplicateFollow, clitext.HostFaultSkillRepoDuplicate},
+		{skilllibrary.ErrTooManyFollows, clitext.HostFaultSkillRepoLimit},
+		{skilllibrary.ErrTooManyFollowedSkills, clitext.HostFaultSkillRepoLimit},
+		{skilllibrary.ErrUnknownFollow, clitext.HostFaultSkillRepoUnknown},
+	}
 }
 
 type repoReportView struct {
@@ -92,70 +94,89 @@ func (v skillLibraryVerbs) repoFollow(ctx context.Context, input contracts.Input
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	origin := cli.FirstOperand("", input.Rest)
-	ref := strings.TrimSpace(input.Get(skillParamRepoRef))
-	folder := strings.TrimSpace(input.Get(skillParamRepoPath))
-	owner, err := skillOwnerOf(v.messages, v.store, actor, input.Get(skillParamOwner))
+	follow, err := v.repoFollowOf(actor, input)
 	if err != nil {
+		return contracts.Result{}, err
+	}
+	lib := skillLibraryOf(v.store)
+	if err = v.repoDuplicate(lib, follow); err != nil {
 		return contracts.Result{}, err
 	}
 	_, yes := input.Lookup(skillParamRepoYes)
-	lib := skillLibraryOf(v.store)
-	if err := v.repoDuplicate(lib, origin, ref, folder); err != nil {
-		return contracts.Result{}, err
-	}
-	author, err := skilllibrary.NewAuthor(actor.Person)
-	if err != nil {
-		return contracts.Result{}, skillLibraryError(v.messages, true, "", 0, err)
-	}
-	proposal := skilllibrary.Follow{Origin: origin, Ref: ref, Path: folder, Owner: owner, By: author}
-	lang := v.lang()
 	var result contracts.Result
-	err = v.withCheckout(ctx, origin, ref, folder, func(checkout, commit string) error {
-		if !yes {
-			opts, err := v.repoOptions(actor, false)
-			if err != nil {
-				return err
-			}
-			_, report, err := skillrepo.Sync(ctx, lib, proposal, checkout, commit, opts)
-			if err != nil {
-				return err
-			}
-			view := repoReportOf(0, report)
-			result = cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
-				return v.repoReportText(lang, v.textIn(lang, clitext.HostSkillRepoDryRun, nil), view), nil
-			})
-			return nil
-		}
-		opts, err := v.repoOptions(actor, true)
-		if err != nil {
-			return err
-		}
-		added, err := lib.AddFollow(ctx, proposal)
-		if err != nil {
-			return err
-		}
-		next, report, err := skillrepo.Sync(ctx, lib, added, checkout, commit, opts)
-		if err != nil {
-			if saveErr := markRepoFailure(ctx, lib, added, err); saveErr != nil {
-				return saveErr
-			}
-			return v.repoFault(err, added.ID)
-		}
-		next.Checked, next.Error = time.Now(), ""
-		if err := lib.SaveFollow(ctx, next); err != nil {
-			return err
-		}
-		view := repoReportOf(next.ID, report)
-		result = cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
-			return v.repoReportText(lang, v.textIn(lang, clitext.HostSkillRepoFollowed, clitext.Params{clitext.ParamID: next.ID, clitext.ParamCommit: commit}), view), nil
-		})
-		return nil
+	err = v.withCheckout(ctx, follow.Origin, follow.Ref, follow.Path, func(checkout, commit string) error {
+		var checkoutErr error
+		result, checkoutErr = v.followCheckout(ctx, actor, lib, follow, checkout, commit, yes)
+		return checkoutErr
 	})
 	return result, err
 }
 
-func (v skillLibraryVerbs) repoList(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+func (v skillLibraryVerbs) repoFollowOf(actor authz.Actor, input contracts.Input) (skilllibrary.Follow, error) {
+	owner, err := skillOwnerOf(v.messages, v.store, actor, input.Get(skillParamOwner))
+	if err != nil {
+		return skilllibrary.Follow{}, err
+	}
+	author, err := skilllibrary.NewAuthor(actor.Person)
+	if err != nil {
+		return skilllibrary.Follow{}, skillLibraryError(v.messages, true, "", 0, err)
+	}
+	return skilllibrary.Follow{
+		Origin: cli.FirstOperand("", input.Rest),
+		Ref:    strings.TrimSpace(input.Get(skillParamRepoRef)),
+		Path:   strings.TrimSpace(input.Get(skillParamRepoPath)),
+		Owner:  owner,
+		By:     author,
+	}, nil
+}
+
+func (v skillLibraryVerbs) followCheckout(ctx context.Context, actor authz.Actor, lib *skilllibrary.Library, follow skilllibrary.Follow, checkout, commit string, yes bool) (contracts.Result, error) {
+	opts, err := v.repoOptions(actor, yes)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	if !yes {
+		return v.dryRunResult(ctx, lib, follow, checkout, commit, opts)
+	}
+	return v.recordFollow(ctx, lib, follow, checkout, commit, opts)
+}
+
+func (v skillLibraryVerbs) dryRunResult(ctx context.Context, lib *skilllibrary.Library, follow skilllibrary.Follow, checkout, commit string, opts skillrepo.Options) (contracts.Result, error) {
+	_, report, err := skillrepo.Sync(ctx, lib, follow, checkout, commit, opts)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	return v.reportResult(clitext.HostSkillRepoDryRun, nil, repoReportOf(0, report)), nil
+}
+
+func (v skillLibraryVerbs) recordFollow(ctx context.Context, lib *skilllibrary.Library, follow skilllibrary.Follow, checkout, commit string, opts skillrepo.Options) (contracts.Result, error) {
+	added, err := lib.AddFollow(ctx, follow)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	next, report, err := skillrepo.Sync(ctx, lib, added, checkout, commit, opts)
+	if err != nil {
+		if saveErr := markRepoFailure(ctx, lib, added, err); saveErr != nil {
+			return contracts.Result{}, saveErr
+		}
+		return contracts.Result{}, v.repoFault(err, added.ID)
+	}
+	next.Checked, next.Error = time.Now(), ""
+	if saveErr := lib.SaveFollow(ctx, next); saveErr != nil {
+		return contracts.Result{}, saveErr
+	}
+	params := clitext.Params{clitext.ParamID: next.ID, clitext.ParamCommit: commit}
+	return v.reportResult(clitext.HostSkillRepoFollowed, params, repoReportOf(next.ID, report)), nil
+}
+
+func (v skillLibraryVerbs) reportResult(header clitext.Key, params clitext.Params, view repoReportView) contracts.Result {
+	lang := v.lang()
+	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
+		return v.repoReportText(lang, v.textIn(lang, header, params), view), nil
+	})
+}
+
+func (v skillLibraryVerbs) repoList(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	if !skillActorOf(ctx, v.store).IsLocal() {
 		return contracts.Result{}, skillFailure(v.messages, nil, clitext.HostFaultSkillRepoLocal, nil)
 	}
@@ -164,8 +185,8 @@ func (v skillLibraryVerbs) repoList(ctx context.Context, input contracts.Input) 
 		return contracts.Result{}, skillLibraryError(v.messages, true, "", 0, err)
 	}
 	views := make([]repoFollowView, 0, len(follows))
-	for _, follow := range follows {
-		views = append(views, repoFollowViewOf(follow))
+	for index := range follows {
+		views = append(views, repoFollowViewOf(follows[index]))
 	}
 	lang := v.lang()
 	return cli.Rendered(cli.Rows(views), func(*clitext.Messages, i18n.Language) (string, error) {
@@ -177,16 +198,16 @@ func (v skillLibraryVerbs) repoUnfollow(ctx context.Context, input contracts.Inp
 	if _, err := v.repoWriter(ctx); err != nil {
 		return contracts.Result{}, err
 	}
-	id, err := v.repoIDOf(input)
+	followID, err := v.repoIDOf(input)
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	if err := skillLibraryOf(v.store).RemoveFollow(ctx, id); err != nil {
-		return contracts.Result{}, v.repoFault(err, id)
+	if err := skillLibraryOf(v.store).RemoveFollow(ctx, followID); err != nil {
+		return contracts.Result{}, v.repoFault(err, followID)
 	}
 	lang := v.lang()
-	return cli.Rendered(repoFollowView{ID: id}, func(*clitext.Messages, i18n.Language) (string, error) {
-		return v.textIn(lang, clitext.HostSkillRepoUnfollowed, clitext.Params{clitext.ParamID: id}), nil
+	return cli.Rendered(repoFollowView{ID: followID}, func(*clitext.Messages, i18n.Language) (string, error) {
+		return v.textIn(lang, clitext.HostSkillRepoUnfollowed, clitext.Params{clitext.ParamID: followID}), nil
 	}), nil
 }
 
@@ -196,7 +217,7 @@ func (v skillLibraryVerbs) repoCheck(ctx context.Context, input contracts.Input)
 		return contracts.Result{}, err
 	}
 	lib := skillLibraryOf(v.store)
-	follows, single, err := v.repoTargets(ctx, input, lib)
+	follows, single, err := v.repoTargets(input, lib)
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -208,13 +229,13 @@ func (v skillLibraryVerbs) repoCheck(ctx context.Context, input contracts.Input)
 	lang := v.lang()
 	views := make([]repoReportView, 0, len(follows))
 	texts := make([]string, 0, len(follows))
-	for _, follow := range follows {
-		next, report, err := v.refreshRepo(ctx, lib, follow, opts)
-		if err != nil {
+	for index := range follows {
+		next, report, refreshErr := v.refreshRepo(ctx, lib, follows[index], opts)
+		if refreshErr != nil {
 			if single {
-				return contracts.Result{}, v.repoFault(err, follow.ID)
+				return contracts.Result{}, v.repoFault(refreshErr, follows[index].ID)
 			}
-			texts = append(texts, v.repoFailureText(lang, follow, err))
+			texts = append(texts, v.repoFailureText(lang, follows[index], refreshErr))
 			continue
 		}
 		view := repoReportOf(next.ID, report)
@@ -229,7 +250,7 @@ func (v skillLibraryVerbs) repoCheck(ctx context.Context, input contracts.Input)
 	}), nil
 }
 
-func (v skillLibraryVerbs) repoTargets(ctx context.Context, input contracts.Input, lib *skilllibrary.Library) ([]skilllibrary.Follow, bool, error) {
+func (v skillLibraryVerbs) repoTargets(input contracts.Input, lib *skilllibrary.Library) ([]skilllibrary.Follow, bool, error) {
 	if strings.TrimSpace(cli.FirstOperand("", input.Rest)) == "" {
 		follows, err := lib.Follows()
 		if err != nil {
@@ -237,13 +258,13 @@ func (v skillLibraryVerbs) repoTargets(ctx context.Context, input contracts.Inpu
 		}
 		return follows, false, nil
 	}
-	id, err := v.repoIDOf(input)
+	followID, err := v.repoIDOf(input)
 	if err != nil {
 		return nil, true, err
 	}
-	follow, err := lib.Follow(id)
+	follow, err := lib.Follow(followID)
 	if err != nil {
-		return nil, true, v.repoFault(err, id)
+		return nil, true, v.repoFault(err, followID)
 	}
 	return []skilllibrary.Follow{follow}, true, nil
 }
@@ -252,9 +273,9 @@ func (v skillLibraryVerbs) refreshRepo(ctx context.Context, lib *skilllibrary.Li
 	var next skilllibrary.Follow
 	var report skillrepo.Report
 	err := v.withCheckout(ctx, follow.Origin, follow.Ref, follow.Path, func(checkout, commit string) error {
-		synced, rep, err := skillrepo.Sync(ctx, lib, follow, checkout, commit, opts)
-		if err != nil {
-			return err
+		synced, rep, syncErr := skillrepo.Sync(ctx, lib, follow, checkout, commit, opts)
+		if syncErr != nil {
+			return syncErr
 		}
 		next, report = synced, rep
 		return nil
@@ -266,22 +287,26 @@ func (v skillLibraryVerbs) refreshRepo(ctx context.Context, lib *skilllibrary.Li
 		return follow, skillrepo.Report{}, err
 	}
 	next.Checked, next.Error = time.Now(), ""
-	if err := lib.SaveFollow(ctx, next); err != nil {
-		return follow, skillrepo.Report{}, err
+	if saveErr := lib.SaveFollow(ctx, next); saveErr != nil {
+		return follow, skillrepo.Report{}, saveErr
 	}
 	return next, report, nil
 }
 
-func (v skillLibraryVerbs) withCheckout(ctx context.Context, origin, ref, folder string, use func(checkout, commit string) error) error {
+func (v skillLibraryVerbs) withCheckout(ctx context.Context, origin, ref, folder string, use func(checkout, commit string) error) (err error) {
 	base := filepath.Join(filepath.Dir(statePathOf(v.store)), skillRepoWorkDir)
-	if err := os.MkdirAll(base, skillRepoDirMode); err != nil {
-		return skillStorageError(v.messages, "", err)
+	if mkErr := os.MkdirAll(base, skillRepoDirMode); mkErr != nil {
+		return skillStorageError(v.messages, "", mkErr)
 	}
 	work, err := os.MkdirTemp(base, skillRepoCheckoutPre)
 	if err != nil {
 		return skillStorageError(v.messages, "", err)
 	}
-	defer func() { _ = os.RemoveAll(work) }()
+	defer func() {
+		if removeErr := os.RemoveAll(work); removeErr != nil && err == nil {
+			err = skillStorageError(v.messages, "", removeErr)
+		}
+	}()
 	checkout := filepath.Join(work, skillRepoCheckout)
 	commit, err := skillrepo.Fetch(ctx, origin, ref, checkout)
 	if err != nil {
@@ -318,13 +343,13 @@ func (v skillLibraryVerbs) repoOptions(actor authz.Actor, create bool) (skillrep
 	}, nil
 }
 
-func (v skillLibraryVerbs) repoDuplicate(lib *skilllibrary.Library, origin, ref, folder string) error {
+func (v skillLibraryVerbs) repoDuplicate(lib *skilllibrary.Library, candidate skilllibrary.Follow) error {
 	held, err := lib.Follows()
 	if err != nil {
 		return skillLibraryError(v.messages, true, "", 0, err)
 	}
-	for _, follow := range held {
-		if follow.Origin == origin && follow.Ref == ref && follow.Path == folder {
+	for index := range held {
+		if held[index].Origin == candidate.Origin && held[index].Ref == candidate.Ref && held[index].Path == candidate.Path {
 			return v.repoFault(skilllibrary.ErrDuplicateFollow, 0)
 		}
 	}
@@ -333,31 +358,31 @@ func (v skillLibraryVerbs) repoDuplicate(lib *skilllibrary.Library, origin, ref,
 
 func (v skillLibraryVerbs) repoIDOf(input contracts.Input) (int, error) {
 	raw := cli.FirstOperand("", input.Rest)
-	id, err := strconv.Atoi(raw)
-	if err != nil || id <= 0 {
+	followID, err := strconv.Atoi(raw)
+	if err != nil || followID <= 0 {
 		return 0, skillFailure(v.messages, err, clitext.HostFaultSkillRepoID, nil)
 	}
-	return id, nil
+	return followID, nil
 }
 
-func (v skillLibraryVerbs) repoFault(err error, id int) error {
-	for _, mapping := range skillRepoFaults {
+func (v skillLibraryVerbs) repoFault(err error, followID int) error {
+	for _, mapping := range skillRepoFaultMappings() {
 		if errors.Is(err, mapping.cause) {
-			return skillFailure(v.messages, err, mapping.key, repoFaultParams(mapping.key, id))
+			return skillFailure(v.messages, err, mapping.key, repoFaultParams(mapping.key, followID))
 		}
 	}
 	return skillLibraryError(v.messages, true, "", 0, err)
 }
 
-func repoFaultParams(key clitext.Key, id int) clitext.Params {
+func repoFaultParams(key clitext.Key, followID int) clitext.Params {
 	if key == clitext.HostFaultSkillRepoUnknown {
-		return clitext.Params{clitext.ParamID: id}
+		return clitext.Params{clitext.ParamID: followID}
 	}
 	return nil
 }
 
 func repoFaultKey(err error) clitext.Key {
-	for _, mapping := range skillRepoFaults {
+	for _, mapping := range skillRepoFaultMappings() {
 		if errors.Is(err, mapping.cause) {
 			return mapping.key
 		}
@@ -370,9 +395,9 @@ func markRepoFailure(ctx context.Context, lib *skilllibrary.Library, follow skil
 	return lib.SaveFollow(ctx, follow)
 }
 
-func repoReportOf(id int, report skillrepo.Report) repoReportView {
+func repoReportOf(followID int, report skillrepo.Report) repoReportView {
 	view := repoReportView{
-		ID:         id,
+		ID:         followID,
 		Commit:     report.Commit,
 		Created:    report.Created,
 		Announced:  report.Announced,
@@ -381,8 +406,8 @@ func repoReportOf(id int, report skillrepo.Report) repoReportView {
 		Collisions: report.Collisions,
 		Missing:    report.Missing,
 	}
-	for _, refusal := range report.Refused {
-		view.Refused = append(view.Refused, refusal.Name)
+	for index := range report.Refused {
+		view.Refused = append(view.Refused, report.Refused[index].Name)
 	}
 	return view
 }
@@ -405,9 +430,9 @@ func (v skillLibraryVerbs) repoReportText(lang i18n.Language, header string, vie
 		{clitext.HostSkillRepoRefused, view.Refused},
 		{clitext.HostSkillRepoMissing, view.Missing},
 	}
-	for _, part := range parts {
-		if len(part.names) > 0 {
-			lines = append(lines, v.printedIn(lang, part.key, clitext.Params{clitext.ParamNames: strings.Join(part.names, ", ")}))
+	for index := range parts {
+		if len(parts[index].names) > 0 {
+			lines = append(lines, v.printedIn(lang, parts[index].key, clitext.Params{clitext.ParamNames: strings.Join(parts[index].names, ", ")}))
 		}
 	}
 	return strings.Join(lines, "\n")
@@ -420,7 +445,8 @@ func (v skillLibraryVerbs) repoFailureText(lang i18n.Language, follow skilllibra
 		clitext.ParamRef:    follow.Ref,
 		clitext.ParamCommit: follow.Commit,
 	})
-	return row + " " + v.textIn(lang, repoFaultKey(cause), repoFaultParams(repoFaultKey(cause), follow.ID))
+	key := repoFaultKey(cause)
+	return row + " " + v.textIn(lang, key, repoFaultParams(key, follow.ID))
 }
 
 func (v skillLibraryVerbs) repoListText(lang i18n.Language, views []repoFollowView) string {
@@ -428,12 +454,12 @@ func (v skillLibraryVerbs) repoListText(lang i18n.Language, views []repoFollowVi
 		return v.textIn(lang, clitext.HostSkillRepoNone, nil)
 	}
 	lines := make([]string, 0, len(views))
-	for _, view := range views {
+	for index := range views {
 		lines = append(lines, v.printedIn(lang, clitext.HostSkillRepoRow, clitext.Params{
-			clitext.ParamID:     view.ID,
-			clitext.ParamOrigin: view.Origin,
-			clitext.ParamRef:    view.Ref,
-			clitext.ParamCommit: view.Commit,
+			clitext.ParamID:     views[index].ID,
+			clitext.ParamOrigin: views[index].Origin,
+			clitext.ParamRef:    views[index].Ref,
+			clitext.ParamCommit: views[index].Commit,
 		}))
 	}
 	return strings.Join(lines, "\n")

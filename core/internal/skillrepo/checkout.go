@@ -13,12 +13,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
+// The limits of one checkout: the time a clone may take, and how many files and bytes its working tree may hold.
 const (
 	CloneTimeout = 2 * time.Minute
 	MaxRepoFiles = 4096
 	MaxRepoBytes = 64 << 20
 )
 
+// ErrCheckout and ErrRepoTooLarge are the reasons a checkout is refused, without the output of git.
 var (
 	ErrCheckout     = errors.New("the repository could not be read")
 	ErrRepoTooLarge = errors.New("the repository is larger than a followed repository may be")

@@ -12,12 +12,15 @@ import (
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
+const followsFile = "follows.json"
+
+// MaxFollows and MaxFollowedSkills bound the followed repositories, and the skills one of them may hold.
 const (
-	followsFile       = "follows.json"
 	MaxFollows        = 16
 	MaxFollowedSkills = 200
 )
 
+// The errors of the followed repositories name the limit or the record that refused, never the content of a repository.
 var (
 	ErrUnknownFollow         = errors.New("no such followed repository")
 	ErrDuplicateFollow       = errors.New("this repository is already followed at this reference and path")
@@ -47,7 +50,7 @@ type Follow struct {
 }
 
 // Digested returns the digest the follow last handled for the skill called name, and whether it handled one.
-func (f Follow) Digested(name string) (string, bool) {
+func (f *Follow) Digested(name string) (string, bool) {
 	for _, skill := range f.Skills {
 		if skill.Name == name {
 			return skill.Digest, true
@@ -57,7 +60,7 @@ func (f Follow) Digested(name string) (string, bool) {
 }
 
 // Follows reports whether the skill called name was created or proposed by this follow.
-func (f Follow) Follows(name string) bool {
+func (f *Follow) Follows(name string) bool {
 	_, ok := f.Digested(name)
 	return ok
 }

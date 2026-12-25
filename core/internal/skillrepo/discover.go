@@ -10,6 +10,7 @@ import (
 
 const skillMarkdownFile = "SKILL.md"
 
+// ErrLinkedSkill is the refusal of a folder that is a symbolic link.
 var ErrLinkedSkill = errors.New("a folder that links elsewhere cannot be a skill")
 
 // Candidate is a folder of a checkout that holds a skill, or the reason it cannot be one.
@@ -55,6 +56,7 @@ func hasSkillMarker(dir string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
+// Locate returns the directory of checkout that folder names, refusing a folder that leaves the checkout or is not a real directory.
 func Locate(checkout, folder string) (string, error) {
 	if err := CheckPath(folder); err != nil {
 		return "", err
@@ -62,14 +64,25 @@ func Locate(checkout, folder string) (string, error) {
 	if folder == "" {
 		return checkout, nil
 	}
-	root, err := os.OpenRoot(checkout)
-	if err != nil {
-		return "", err
-	}
-	defer root.Close()
-	info, err := root.Lstat(folder)
-	if err != nil || !info.IsDir() {
+	isDir, err := isRealDirIn(checkout, folder)
+	if err != nil || !isDir {
 		return "", ErrPathRefused
 	}
 	return filepath.Join(checkout, folder), nil
+}
+
+func isRealDirIn(checkout, folder string) (bool, error) {
+	root, err := os.OpenRoot(checkout)
+	if err != nil {
+		return false, err
+	}
+	info, statErr := root.Lstat(folder)
+	closeErr := root.Close()
+	if statErr != nil {
+		return false, statErr
+	}
+	if closeErr != nil {
+		return false, closeErr
+	}
+	return info.IsDir(), nil
 }

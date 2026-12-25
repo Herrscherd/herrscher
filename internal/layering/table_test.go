@@ -172,6 +172,7 @@ func table() []shelf {
 		{placement{layer: storage}, []string{
 			"core/internal/memory/recallfile",
 			"core/internal/state",
+			"core/internal/skillrepo",
 			"core/internal/state/skilllibrary",
 		}},
 		{placement{layer: assembly}, []string{

@@ -331,7 +331,11 @@ func TestAForgottenInstanceKeepsNoPostedNotice(t *testing.T) {
 	if _, err := service.Remove(t.Context(), "gdrive"); err != nil {
 		t.Fatalf("Remove: %v", err)
 	}
-	if pending := service.posted.pendingIDs("gdrive"); len(pending) != 0 {
+	restarted := newPostedNotices(catalog.Dir())
+	if err := restarted.load(); err != nil {
+		t.Fatalf("load after the removal: %v", err)
+	}
+	if pending := restarted.pendingIDs("gdrive"); len(pending) != 0 {
 		t.Fatalf("pending %v after the instance was forgotten, want none", pending)
 	}
 }

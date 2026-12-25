@@ -166,11 +166,21 @@ func (s Service) Remove(ctx context.Context, name string) (RevocationOutcome, er
 	if err := s.connector.Forget(finish, config); err != nil {
 		return outcome, removeAgain(finish, name, err)
 	}
+	if err := s.forgetPostedNotices(name); err != nil {
+		return outcome, errors.Join(ErrRemoveAgain, err)
+	}
 	if err := s.catalog.Remove(finish, name); err != nil {
 		return outcome, errors.Join(ErrRemoveAgain, err)
 	}
-	s.posted.forget(name)
 	return outcome, nil
+}
+
+func (s Service) forgetPostedNotices(name string) error {
+	if err := s.posted.load(); err != nil {
+		return err
+	}
+	s.posted.forget(name)
+	return s.posted.save()
 }
 
 func removeAgain(finish context.Context, name string, cause error) error {

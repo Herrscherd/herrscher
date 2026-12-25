@@ -11168,6 +11168,16 @@
     "other": "les propositions en attente ne peuvent pas être écrites dans leur registre"
   },
   {
+    "id": "cli.host.fault.connector_posted_notices_read",
+    "description": "Erreur signalée quand les notices publiées et pas encore acquittées ne peuvent pas être lues",
+    "other": "les notices publiées en attente d'acquittement ne peuvent pas être lues dans leur registre"
+  },
+  {
+    "id": "cli.host.fault.connector_posted_notices_write",
+    "description": "Erreur signalée quand les notices publiées et pas encore acquittées ne peuvent pas être écrites",
+    "other": "les notices publiées en attente d'acquittement ne peuvent pas être écrites dans leur registre"
+  },
+  {
     "id": "cli.host.fault.connector_proposals_full",
     "description": "Refus montré à une session qui propose alors que la famille tient déjà le maximum de propositions en attente",
     "one": "la famille tient déjà {{.Count}} proposition en attente : gardez-la ou ignorez-la avant d'en proposer une autre",

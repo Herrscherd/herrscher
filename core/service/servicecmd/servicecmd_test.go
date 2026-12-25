@@ -40,7 +40,7 @@ func run(t *testing.T, daemon *fakeDaemon, args ...string) (string, error) {
 		t.Fatal(err)
 	}
 	reg := cli.NewRegistry(messages)
-	if err := reg.MountNative(family); err != nil {
+	if err = reg.MountNative(family); err != nil {
 		t.Fatal(err)
 	}
 	operator := authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal})
@@ -120,14 +120,14 @@ func TestTheLocalClientReadsTheOptionsOfEachCommand(t *testing.T) {
 	if !update.Bool(ParamNoPull) || update.Get(ParamSource) != "/src" {
 		t.Fatalf("update = %v %q", update.Bool(ParamNoPull), update.Get(ParamSource))
 	}
-	install, err := ParseLocal(messages, "install", []string{"--cmd", "claude", "--env-file", "/env"})
+	install, err := ParseLocal(messages, "install", []string{"--cmd", "agent-cmd", "--env-file", "/env"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if install.Get(ParamCmd) != "claude" || install.Get(ParamEnvFile) != "/env" {
+	if install.Get(ParamCmd) != "agent-cmd" || install.Get(ParamEnvFile) != "/env" {
 		t.Fatalf("install = %q %q", install.Get(ParamCmd), install.Get(ParamEnvFile))
 	}
-	if _, err := ParseLocal(messages, "status", []string{"--cmd", "claude"}); err == nil {
+	if _, err := ParseLocal(messages, "status", []string{"--cmd", "agent-cmd"}); err == nil {
 		t.Fatal("status accepted the command that only install takes")
 	}
 }

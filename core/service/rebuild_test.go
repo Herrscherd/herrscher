@@ -84,22 +84,26 @@ func TestABuildErrorComesBackInTheCallerLanguage(t *testing.T) {
 	messages := clitext.NewMessages()
 	daemon := Installed{Source: func() string { return source }, Messages: messages, Language: englishOperator}
 	for name, c := range map[string]struct {
-		ctx  context.Context
-		lang i18n.Language
+		speaks func(context.Context) context.Context
+		lang   i18n.Language
 	}{
-		"a French caller":      {ctx: clitext.WithCallerLanguage(t.Context(), "fr"), lang: i18n.French},
-		"a caller without one": {ctx: t.Context(), lang: i18n.English},
+		"a French caller":      {speaks: inFrench, lang: i18n.French},
+		"a caller without one": {speaks: inNoLanguage, lang: i18n.English},
 	} {
 		t.Run(name, func(t *testing.T) {
 			want, err := messages.Text(c.lang, clitext.ServiceNotCheckoutWrongModule, clitext.Params{clitext.ParamPath: source})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := daemon.Build(c.ctx, false); err == nil || err.Error() != want {
+			if _, err := daemon.Build(c.speaks(t.Context()), false); err == nil || err.Error() != want {
 				t.Fatalf("err = %v, want %q", err, want)
 			}
 		})
 	}
 }
+
+func inFrench(ctx context.Context) context.Context { return clitext.WithCallerLanguage(ctx, "fr") }
+
+func inNoLanguage(ctx context.Context) context.Context { return ctx }
 
 func englishOperator() i18n.Language { return i18n.English }

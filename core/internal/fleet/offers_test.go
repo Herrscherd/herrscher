@@ -122,7 +122,10 @@ func TestAnOfferIsMadeWithoutReachingAnyOtherHost(t *testing.T) {
 		reached = append(reached, transport.Target)
 		return sshCutOff(ctx, transport, bin, digest)
 	}))
-	refusedWith(t, placement, store, "")
+	refusal := refusedWith(t, placement, store, "")
+	if !errors.Is(refusal, fleet.ErrUnreachable) {
+		t.Fatalf("refusal = %v, want ErrUnreachable", refusal.Cause)
+	}
 	if want := []string{placeable(askedHost).SSH}; !slices.Equal(reached, want) {
 		t.Fatalf("hosts reached = %q, want only %q", reached, want)
 	}

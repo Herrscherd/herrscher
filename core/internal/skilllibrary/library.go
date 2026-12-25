@@ -54,6 +54,14 @@ func (s listing) recordErr() error {
 	return errors.Join(errs...)
 }
 
+func (s listing) damaged() []string {
+	names := make([]string, 0, len(s.failures))
+	for _, failure := range s.failures {
+		names = append(names, failure.name)
+	}
+	return names
+}
+
 func (l *Library) scan() (listing, error) {
 	var listed listing
 	err := withRoot(l.dir, func(root *os.Root) error {

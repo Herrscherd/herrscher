@@ -1,8 +1,10 @@
-package host
+package skilllibrary
 
 import (
 	"bytes"
 	"io/fs"
+	"maps"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -11,30 +13,50 @@ const (
 	maxDiffCells = 1 << 20
 	maxDiffLines = 400
 	diffContext  = 3
-	diffSame     = " "
-	diffAdded    = "+"
-	diffRemoved  = "-"
-	diffCut      = "~"
-	stateAdded   = "added"
-	stateRemoved = "removed"
-	stateModify  = "modified"
 )
 
-type proposalDiffLine struct {
-	Op   string `json:"op"`
-	Text string `json:"text"`
+// LineChange says what became of one line of a file.
+type LineChange uint8
+
+// The changes of a line. LineSkipped stands for the unchanged lines left out between two changes.
+const (
+	LineSame LineChange = iota + 1
+	LineAdded
+	LineRemoved
+	LineSkipped
+)
+
+// DiffLine is one line of a comparison.
+type DiffLine struct {
+	Change LineChange
+	Text   string
 }
 
-type fileDiffView struct {
-	File       string             `json:"file"`
-	State      string             `json:"state"`
-	Binary     bool               `json:"binary"`
-	BeforeSize int                `json:"before_bytes"`
-	AfterSize  int                `json:"after_bytes"`
-	BeforeExec bool               `json:"executable_before"`
-	AfterExec  bool               `json:"executable_after"`
-	Lines      []proposalDiffLine `json:"lines"`
-	Truncated  bool               `json:"truncated"`
+// FileChange says what became of one file of a skill.
+type FileChange uint8
+
+// The changes of a file.
+const (
+	FileAdded FileChange = iota + 1
+	FileRemoved
+	FileModified
+)
+
+// FileFacts is the size and the mode of one side of a comparison.
+type FileFacts struct {
+	Bytes      int
+	Executable bool
+}
+
+// FileDiff compares one file of the current version of a skill with the same file of a proposal. A binary file has no Lines, and Truncated says that some lines are missing.
+type FileDiff struct {
+	File      string
+	Change    FileChange
+	Binary    bool
+	Before    FileFacts
+	After     FileFacts
+	Lines     []DiffLine
+	Truncated bool
 }
 
 type fileSnapshot struct {
@@ -73,32 +95,30 @@ func fileSnapshotsOf(fsys fs.FS) (map[string]fileSnapshot, error) {
 	return snapshots, err
 }
 
-func fileDiffOf(file string, before, after fileSnapshot, inBefore, inAfter bool) (fileDiffView, bool) {
-	view := fileDiffView{
-		File:       file,
-		Binary:     before.binary || after.binary,
-		BeforeSize: before.size,
-		AfterSize:  after.size,
-		BeforeExec: before.executable,
-		AfterExec:  after.executable,
+func diffFile(file string, before, after fileSnapshot, inBefore, inAfter bool) (FileDiff, bool) {
+	diff := FileDiff{
+		File:   file,
+		Binary: before.binary || after.binary,
+		Before: FileFacts{Bytes: before.size, Executable: before.executable},
+		After:  FileFacts{Bytes: after.size, Executable: after.executable},
 	}
 	switch {
 	case !inBefore:
-		view.State = stateAdded
+		diff.Change = FileAdded
 	case !inAfter:
-		view.State = stateRemoved
+		diff.Change = FileRemoved
 	case before.text == after.text && before.executable == after.executable:
-		return fileDiffView{}, false
+		return FileDiff{}, false
 	default:
-		view.State = stateModify
+		diff.Change = FileModified
 	}
-	if !view.Binary && before.text != after.text {
-		view.Lines, view.Truncated = proposalLineDiff(before.text, after.text)
+	if !diff.Binary && before.text != after.text {
+		diff.Lines, diff.Truncated = diffLines(before.text, after.text)
 	}
-	return view, true
+	return diff, true
 }
 
-func proposalLineDiff(before, after string) ([]proposalDiffLine, bool) {
+func diffLines(before, after string) ([]DiffLine, bool) {
 	left, right := splitDiffLines(before), splitDiffLines(after)
 	head := commonPrefixLen(left, right)
 	ops := sameLines(left[:head])
@@ -137,55 +157,55 @@ func commonSuffixLen(left, right []string) int {
 	return count
 }
 
-func sameLines(lines []string) []proposalDiffLine {
-	ops := make([]proposalDiffLine, 0, len(lines))
+func sameLines(lines []string) []DiffLine {
+	ops := make([]DiffLine, 0, len(lines))
 	for _, line := range lines {
-		ops = append(ops, proposalDiffLine{Op: diffSame, Text: line})
+		ops = append(ops, DiffLine{Change: LineSame, Text: line})
 	}
 	return ops
 }
 
-func middleLineDiff(left, right []string) ([]proposalDiffLine, bool) {
+func middleLineDiff(left, right []string) ([]DiffLine, bool) {
 	if len(left)*len(right) > maxDiffCells {
 		return nil, true
 	}
 	common := commonLines(left, right)
-	var lines []proposalDiffLine
+	var lines []DiffLine
 	leftAt, rightAt := 0, 0
 	for leftAt < len(left) || rightAt < len(right) {
 		switch {
 		case leftAt < len(left) && rightAt < len(right) && left[leftAt] == right[rightAt]:
-			lines = append(lines, proposalDiffLine{Op: diffSame, Text: left[leftAt]})
+			lines = append(lines, DiffLine{Change: LineSame, Text: left[leftAt]})
 			leftAt++
 			rightAt++
 		case rightAt < len(right) && (leftAt == len(left) || common[leftAt][rightAt+1] >= common[leftAt+1][rightAt]):
-			lines = append(lines, proposalDiffLine{Op: diffAdded, Text: right[rightAt]})
+			lines = append(lines, DiffLine{Change: LineAdded, Text: right[rightAt]})
 			rightAt++
 		default:
-			lines = append(lines, proposalDiffLine{Op: diffRemoved, Text: left[leftAt]})
+			lines = append(lines, DiffLine{Change: LineRemoved, Text: left[leftAt]})
 			leftAt++
 		}
 	}
 	return lines, false
 }
 
-func keepAroundChanges(ops []proposalDiffLine) []proposalDiffLine {
+func keepAroundChanges(ops []DiffLine) []DiffLine {
 	kept := make([]bool, len(ops))
 	for index := range ops {
-		if ops[index].Op == diffSame {
+		if ops[index].Change == LineSame {
 			continue
 		}
 		for near := max(0, index-diffContext); near <= min(len(ops)-1, index+diffContext); near++ {
 			kept[near] = true
 		}
 	}
-	var out []proposalDiffLine
+	var out []DiffLine
 	for index := range ops {
 		switch {
 		case kept[index]:
 			out = append(out, ops[index])
 		case index == 0 || kept[index-1]:
-			out = append(out, proposalDiffLine{Op: diffCut})
+			out = append(out, DiffLine{Change: LineSkipped})
 		}
 	}
 	return out
@@ -206,4 +226,31 @@ func commonLines(left, right []string) [][]int {
 		}
 	}
 	return table
+}
+
+func diffTrees(current, proposed fs.FS) ([]FileDiff, error) {
+	before, err := fileSnapshotsOf(current)
+	if err != nil {
+		return nil, err
+	}
+	after, err := fileSnapshotsOf(proposed)
+	if err != nil {
+		return nil, err
+	}
+	names := make(map[string]bool, len(before)+len(after))
+	for file := range before {
+		names[file] = true
+	}
+	for file := range after {
+		names[file] = true
+	}
+	var diffs []FileDiff
+	for _, file := range slices.Sorted(maps.Keys(names)) {
+		beforeFile, inBefore := before[file]
+		afterFile, inAfter := after[file]
+		if diff, changed := diffFile(file, beforeFile, afterFile, inBefore, inAfter); changed {
+			diffs = append(diffs, diff)
+		}
+	}
+	return diffs, nil
 }

@@ -30,12 +30,16 @@ func RenderLearned(name string, node contracts.Node) (string, bool) {
 	return "---\nname: " + name + "\ndescription: " + NormalizeDescription(node.Title) + "\n---\n" + strings.TrimSpace(node.Body) + "\n", true
 }
 
-func isProjectableBody(node contracts.Node) bool {
-	return node.Kind == contracts.KindSkill && isLiveState(node.Meta[contracts.MetaState]) && strings.TrimSpace(node.Body) != ""
+// StateOf returns the state of a learned skill. One that records none is active.
+func StateOf(node contracts.Node) string {
+	if state := node.Meta[contracts.MetaState]; state != "" {
+		return state
+	}
+	return contracts.StateActive
 }
 
-func isLiveState(state string) bool {
-	return state == "" || state == contracts.StateActive
+func isProjectableBody(node contracts.Node) bool {
+	return node.Kind == contracts.KindSkill && StateOf(node) == contracts.StateActive && strings.TrimSpace(node.Body) != ""
 }
 
 func unsafeInName(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }

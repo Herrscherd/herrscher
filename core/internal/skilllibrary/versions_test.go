@@ -21,7 +21,7 @@ type rereadFS struct {
 }
 
 func (r *rereadFS) Open(name string) (fs.File, error) {
-	if name == skillMarkdown {
+	if name == MarkdownFile {
 		r.reads++
 		if r.reads > 1 {
 			return r.later.Open(name)
@@ -178,7 +178,7 @@ func TestRevertRefusesATamperedVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := recordBytes(t, dir)
-	tampered := filepath.Join(dir, "demo", versionsDir, "1", skillMarkdown)
+	tampered := filepath.Join(dir, "demo", versionsDir, "1", MarkdownFile)
 	if err := os.WriteFile(tampered, []byte("---\nname: demo\ndescription: a test skill\n---\ntampered"), fileMode); err != nil {
 		t.Fatal(err)
 	}
@@ -204,8 +204,8 @@ func TestExecutableBitSelectsTheStoredMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]os.FileMode{
-		filepath.Join(dir, "demo", versionsDir, "1", "run.sh"):      0o700,
-		filepath.Join(dir, "demo", versionsDir, "1", skillMarkdown): 0o600,
+		filepath.Join(dir, "demo", versionsDir, "1", "run.sh"):     0o700,
+		filepath.Join(dir, "demo", versionsDir, "1", MarkdownFile): 0o600,
 	}
 	for path, mode := range want {
 		info, err := os.Stat(path)
@@ -232,7 +232,7 @@ type blockingFS struct {
 }
 
 func (b blockingFS) Open(name string) (fs.File, error) {
-	if name == skillMarkdown {
+	if name == MarkdownFile {
 		b.entered <- struct{}{}
 		<-b.release
 	}

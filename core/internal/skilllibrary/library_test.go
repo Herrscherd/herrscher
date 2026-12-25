@@ -312,7 +312,7 @@ func TestInterruptedWriteIsIgnoredThenReplaced(t *testing.T) {
 	if err := os.MkdirAll(orphan, dirMode); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(orphan, skillMarkdown), []byte("half written"), fileMode); err != nil {
+	if err := os.WriteFile(filepath.Join(orphan, MarkdownFile), []byte("half written"), fileMode); err != nil {
 		t.Fatal(err)
 	}
 	skill, err := lib.Get("demo")
@@ -472,11 +472,11 @@ func TestFileModesArePrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]os.FileMode{
-		filepath.Join(dir, "demo"):                                  0o700,
-		filepath.Join(dir, "demo", versionsDir):                     0o700,
-		filepath.Join(dir, "demo", versionsDir, "1"):                0o700,
-		filepath.Join(dir, "demo", versionsDir, "1", skillMarkdown): 0o600,
-		filepath.Join(dir, "demo", recordFile):                      0o600,
+		filepath.Join(dir, "demo"):                                 0o700,
+		filepath.Join(dir, "demo", versionsDir):                    0o700,
+		filepath.Join(dir, "demo", versionsDir, "1"):               0o700,
+		filepath.Join(dir, "demo", versionsDir, "1", MarkdownFile): 0o600,
+		filepath.Join(dir, "demo", recordFile):                     0o600,
 	}
 	for path, mode := range want {
 		info, err := os.Stat(path)

@@ -99,7 +99,7 @@ func TestRefusedRevertChangesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := recordBytes(t, dir)
-	tampered := filepath.Join(dir, "demo", versionsDir, "1", skillMarkdown)
+	tampered := filepath.Join(dir, "demo", versionsDir, "1", MarkdownFile)
 	if err := os.WriteFile(tampered, []byte("---\nname: other\ndescription: a test skill\n---\nv1"), fileMode); err != nil {
 		t.Fatal(err)
 	}

@@ -16,8 +16,10 @@ import (
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
+// MarkdownFile is the file every skill holds at its root.
+const MarkdownFile = "SKILL.md"
+
 const (
-	skillMarkdown = "SKILL.md"
 	versionsDir   = "versions"
 	contentDir    = "content"
 	scratchPrefix = ".staging-"
@@ -165,7 +167,7 @@ func walkSource(src fs.FS, visit func(name string, info fs.FileInfo, room int64)
 	if err != nil {
 		return inspection{}, err
 	}
-	if !slices.Contains(ins.files, skillMarkdown) {
+	if !slices.Contains(ins.files, MarkdownFile) {
 		return inspection{}, ErrNoSkillFile
 	}
 	return ins, nil

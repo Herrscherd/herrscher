@@ -519,8 +519,8 @@ func TestHubSessionsReportTheSessionLanguage(t *testing.T) {
 func testConnectorHost(t *testing.T, name, secret string) *connectorHost {
 	t.Helper()
 	catalog := connectors.Open(t.TempDir(), sessionforgetest.ForgeKind)
-	instance := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}
-	if err := catalog.Add(t.Context(), instance, map[string]string{"secret": secret}, "secret"); err != nil {
+	added := connectors.Instance{Name: name, Kind: connectorstest.KindKeyed}
+	if err := catalog.Add(t.Context(), added, map[string]string{"secret": secret}, "secret"); err != nil {
 		t.Fatalf("Add(%s): %v", name, err)
 	}
 	fake := connectorstest.New(t, sessionforgetest.ForgeKind)

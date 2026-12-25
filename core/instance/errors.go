@@ -7,6 +7,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
+const paramHave = "Have"
+
 // InvalidRequestError reports a setting that asks for an id that is not well formed: Value itself or, when Derived is set, the id built from the owner id Value.
 type InvalidRequestError struct {
 	Value   string
@@ -49,11 +51,11 @@ func (e *MismatchError) Error() string {
 func (e *MismatchError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	reader := messages.For(lang)
 	source := reader.Text(e.source, nil)
-	remedy := reader.Text(e.remedy, clitext.Params{"Have": e.Have})
+	remedy := reader.Text(e.remedy, clitext.Params{paramHave: e.Have})
 	if e.InUse {
-		return messages.Line(lang, clitext.ServeInstanceIDMismatch, clitext.Params{"Have": e.Have, "Want": e.Want, clitext.ParamSource: source, "Remedy": remedy})
+		return messages.Line(lang, clitext.ServeInstanceIDMismatch, clitext.Params{paramHave: e.Have, "Want": e.Want, clitext.ParamSource: source, "Remedy": remedy})
 	}
-	return messages.Line(lang, clitext.ServeInstanceIDMismatchUnused, clitext.Params{"Have": e.Have, "Want": e.Want, clitext.ParamSource: source, "Remedy": remedy})
+	return messages.Line(lang, clitext.ServeInstanceIDMismatchUnused, clitext.Params{paramHave: e.Have, "Want": e.Want, clitext.ParamSource: source, "Remedy": remedy})
 }
 
 // InvalidRecordError reports a state whose recorded id is not well formed, so no path may be built from it.

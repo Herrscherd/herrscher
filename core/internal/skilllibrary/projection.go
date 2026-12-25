@@ -38,10 +38,11 @@ var ErrHiddenSession = errors.New("skill projection session name starts with a d
 
 // Projection names where a session's copies go: Base is the directory holding one entry per session, Session the session's own directory in it, and Dirs the skill directories declared by the backends.
 type Projection struct {
-	Base    string
-	Session string
-	Dirs    []string
-	Live    func() (bool, error)
+	Base        string
+	Session     string
+	Incarnation string
+	Dirs        []string
+	Live        func() (bool, error)
 }
 
 // Copy records the version and digest of a copy herrscher wrote into a session. Pending is the copy herrscher is about to write in its place, recorded before the old copy is removed, so that a copy stopped at any step is still recognised as herrscher's.
@@ -52,6 +53,11 @@ type Copy struct {
 }
 
 type manifest map[string]Copy
+
+type projectionRecord struct {
+	Incarnation string   `json:"incarnation"`
+	Copies      manifest `json:"copies"`
+}
 
 // ProjectionReport lists the copies left in place because a person changed them by hand, or because herrscher does not manage them, and the copies set aside, moved out of the session's directory to the paths relative to Base, because their skill is no longer active for the session.
 type ProjectionReport struct {
@@ -108,26 +114,35 @@ func (l *Library) projectIn(ctx context.Context, base *os.Root, projection Proje
 			return ProjectionReport{}, liveErr
 		}
 	}
-	manifestName := fmt.Sprintf(projectionRecordFmt, projection.Session)
-	held, err := readManifest(base, manifestName)
+	prior, err := readProjectionRecord(base, projection.Session)
 	if err != nil {
 		return ProjectionReport{}, err
 	}
+	var report ProjectionReport
+	if prior.Incarnation != projection.Incarnation {
+		report, err = retireReplaced(base, projection, prior.Copies)
+		if err != nil {
+			return report, err
+		}
+		prior = projectionRecord{Incarnation: projection.Incarnation, Copies: make(manifest)}
+	}
 	sess, err := openSession(base, projection.Session)
 	if err != nil {
-		return ProjectionReport{}, err
+		return report, err
 	}
 	copies := sessionCopies{
 		base: base,
 		sess: sess,
 		name: projection.Session,
-		held: held,
-		next: maps.Clone(held),
+		held: prior.Copies,
+		next: maps.Clone(prior.Copies),
 		record: func(current manifest) error {
-			return writeManifest(base, manifestName, current)
+			return writeProjectionRecord(base, projection.Session, projectionRecord{Incarnation: projection.Incarnation, Copies: current})
 		},
 	}
-	report, err := l.syncSession(copies, projection.Dirs, standings)
+	synced, err := l.syncSession(copies, projection.Dirs, standings)
+	report.Diverged = append(report.Diverged, synced.Diverged...)
+	report.SetAside = append(report.SetAside, synced.SetAside...)
 	return report, errors.Join(err, finishSession(sess), copies.record(copies.next))
 }
 
@@ -465,30 +480,34 @@ func copiesWithReason(standings []Standing, dirs []string, reason Reason) map[st
 	return copies
 }
 
-func readManifest(base *os.Root, name string) (manifest, error) {
-	data, err := base.ReadFile(name)
-	if errors.Is(err, fs.ErrNotExist) {
-		return make(manifest), nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var held manifest
-	if err := json.Unmarshal(data, &held); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrManifestUnreadable, err)
-	}
-	if held == nil {
-		held = make(manifest)
-	}
-	return held, nil
+func recordName(session string) string {
+	return fmt.Sprintf(projectionRecordFmt, session)
 }
 
-func writeManifest(base *os.Root, name string, held manifest) error {
-	data, err := json.MarshalIndent(held, "", "  ")
+func readProjectionRecord(base *os.Root, session string) (projectionRecord, error) {
+	data, err := base.ReadFile(recordName(session))
+	if errors.Is(err, fs.ErrNotExist) {
+		return projectionRecord{Copies: make(manifest)}, nil
+	}
+	if err != nil {
+		return projectionRecord{}, err
+	}
+	var rec projectionRecord
+	if err := json.Unmarshal(data, &rec); err != nil {
+		return projectionRecord{}, fmt.Errorf("%w: %w", ErrManifestUnreadable, err)
+	}
+	if rec.Copies == nil {
+		rec.Copies = make(manifest)
+	}
+	return rec, nil
+}
+
+func writeProjectionRecord(base *os.Root, session string, rec projectionRecord) error {
+	data, err := json.MarshalIndent(rec, "", "  ")
 	if err != nil {
 		return err
 	}
-	return atomicfile.WriteIn(base, name, data, projectionFilePerm)
+	return atomicfile.WriteIn(base, recordName(session), data, projectionFilePerm)
 }
 
 func sortedWanted(wanted map[string]Standing) []string {

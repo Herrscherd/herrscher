@@ -119,7 +119,7 @@ func TestRetireAbandonedRetiresOnlyTheSessionsNoLongerNamed(t *testing.T) {
 	base := projectionBase(t)
 	projectSession(t, lib, base, "alpha", "web")
 	projectSession(t, lib, base, "ghost", "web")
-	outcomes, err := RetireAbandoned(context.Background(), base, projectionDirs(), func(name string) bool { return name == "alpha" })
+	outcomes, err := RetireAbandoned(context.Background(), base, projectionDirs(), func(name string) bool { return name == "alpha" }, time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ func TestRetireAbandonedGoesOnPastASessionThatFails(t *testing.T) {
 	writeText(t, copyPath(base, "alpha", testSkillsDir(), "web"), "hand edited")
 	projectSession(t, lib, base, "beta", "web")
 	writeText(t, filepath.Join(base, ".kept"), "blocks the kept directory")
-	outcomes, err := RetireAbandoned(context.Background(), base, projectionDirs(), func(string) bool { return false })
+	outcomes, err := RetireAbandoned(context.Background(), base, projectionDirs(), func(string) bool { return false }, time.Minute)
 	if err != nil {
 		t.Fatalf("listing error = %v, want none", err)
 	}

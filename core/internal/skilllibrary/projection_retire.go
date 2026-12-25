@@ -3,12 +3,12 @@ package skilllibrary
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"maps"
 	"os"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/Herrscherd/herrscher/internal/filelock"
 	"github.com/Herrscherd/herrscher/internal/localname"
@@ -35,7 +35,7 @@ type Retirement struct {
 }
 
 // RetireAbandoned retires the projections left in base by sessions that isSession no longer names, such as a session removed while the daemon was stopped. One session's failure does not stop the others: each outcome comes back in the order the sessions were found, and the error only reports a failure to list or close base.
-func RetireAbandoned(ctx context.Context, base string, dirs []string, isSession func(name string) bool) ([]Retirement, error) {
+func RetireAbandoned(ctx context.Context, base string, dirs []string, isSession func(name string) bool, bound time.Duration) ([]Retirement, error) {
 	root, err := openProjectionBase(base)
 	if err != nil {
 		return nil, err
@@ -47,10 +47,16 @@ func RetireAbandoned(ctx context.Context, base string, dirs []string, isSession 
 			continue
 		}
 		projection := Projection{Base: base, Session: session, Dirs: dirs, Live: func() (bool, error) { return isSession(session), nil }}
-		report, err := retireIn(ctx, root, projection)
+		report, err := retireWithin(ctx, root, projection, bound)
 		outcomes = append(outcomes, Retirement{Session: session, Report: report, Err: err})
 	}
 	return outcomes, errors.Join(listErr, root.Close())
+}
+
+func retireWithin(ctx context.Context, base *os.Root, projection Projection, bound time.Duration) (ProjectionReport, error) {
+	bounded, cancel := context.WithTimeout(ctx, bound)
+	defer cancel()
+	return retireIn(bounded, base, projection)
 }
 
 func retireIn(ctx context.Context, base *os.Root, projection Projection) (ProjectionReport, error) {
@@ -65,45 +71,72 @@ func retireIn(ctx context.Context, base *os.Root, projection Projection) (Projec
 			return ProjectionReport{}, liveErr
 		}
 	}
-	manifestName := fmt.Sprintf(projectionRecordFmt, projection.Session)
 	var report ProjectionReport
-	held, err := readManifest(base, manifestName)
+	prior, err := readProjectionRecord(base, projection.Session)
 	if errors.Is(err, ErrManifestUnreadable) {
-		kept, moveErr := moveToKept(base, projection.Session, manifestName, manifestName)
+		kept, moveErr := moveToKept(base, projection.Session, recordName(projection.Session), recordName(projection.Session))
 		if moveErr != nil {
 			return report, moveErr
 		}
 		report.SetAside = append(report.SetAside, kept)
-		held = make(manifest)
+		prior = projectionRecord{Copies: make(manifest)}
 	} else if err != nil {
 		return report, err
 	}
-	sessionReport, err := retireSession(base, projection, held)
-	report.SetAside = append(report.SetAside, sessionReport.SetAside...)
-	report.Diverged = append(report.Diverged, sessionReport.Diverged...)
+	retired, err := retireHeld(base, projection.Session, projection.Dirs, prior.Copies)
+	report.SetAside = append(report.SetAside, retired.SetAside...)
+	report.Diverged = append(report.Diverged, retired.Diverged...)
+	return report, err
+}
+
+func retireHeld(base *os.Root, session string, dirs []string, held manifest) (ProjectionReport, error) {
+	report, err := retireSession(base, session, dirs, held)
 	if err != nil {
 		return report, err
 	}
 	return report, errors.Join(
-		removeIfPresent(base, projection.Session),
-		removeIfPresent(base, manifestName),
+		removeIfPresent(base, session),
+		removeIfPresent(base, recordName(session)),
 	)
 }
 
-func retireSession(base *os.Root, projection Projection, held manifest) (ProjectionReport, error) {
-	sess, err := base.OpenRoot(projection.Session)
+func retireReplaced(base *os.Root, projection Projection, held manifest) (ProjectionReport, error) {
+	report, err := retireHeld(base, projection.Session, projection.Dirs, held)
+	if err == nil {
+		return report, nil
+	}
+	setAside, setErr := setAsideSession(base, projection.Session)
+	if setAside != "" {
+		report.SetAside = append(report.SetAside, setAside)
+	}
+	return report, errors.Join(err, setErr, removeIfPresent(base, recordName(projection.Session)))
+}
+
+func setAsideSession(base *os.Root, session string) (string, error) {
+	_, err := base.Lstat(session)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return moveToKept(base, session, session, session)
+}
+
+func retireSession(base *os.Root, session string, dirs []string, held manifest) (ProjectionReport, error) {
+	sess, err := base.OpenRoot(session)
 	if errors.Is(err, fs.ErrNotExist) {
 		return ProjectionReport{}, nil
 	}
 	if err != nil {
 		return ProjectionReport{}, err
 	}
-	report, errs := retireCopies(base, sess, projection, held)
+	report, errs := retireCopies(base, sess, session, dirs, held)
 	return report, errors.Join(append(errs, sess.Close())...)
 }
 
-func retireCopies(base, sess *os.Root, projection Projection, held manifest) (ProjectionReport, []error) {
-	copies := sessionCopies{base: base, sess: sess, name: projection.Session, held: held, next: maps.Clone(held)}
+func retireCopies(base, sess *os.Root, session string, dirs []string, held manifest) (ProjectionReport, []error) {
+	copies := sessionCopies{base: base, sess: sess, name: session, held: held, next: maps.Clone(held)}
 	var report ProjectionReport
 	var errs []error
 	for _, key := range sortedHeld(held) {
@@ -113,7 +146,7 @@ func retireCopies(base, sess *os.Root, projection Projection, held manifest) (Pr
 			report.SetAside = append(report.SetAside, outcome.setAside)
 		}
 	}
-	unmanaged, err := unmanagedCopies(sess, projection.Dirs, held, nil)
+	unmanaged, err := unmanagedCopies(sess, dirs, held, nil)
 	errs = append(errs, err)
 	for _, key := range unmanaged {
 		setAside, setErr := copies.setAside(key)
@@ -123,7 +156,7 @@ func retireCopies(base, sess *os.Root, projection Projection, held manifest) (Pr
 		}
 	}
 	errs = append(errs, sess.RemoveAll(projectionStaging))
-	leftovers, err := sweepSession(base, sess, projection.Session)
+	leftovers, err := sweepSession(base, sess, session)
 	errs = append(errs, err)
 	report.SetAside = append(report.SetAside, leftovers...)
 	return report, errs

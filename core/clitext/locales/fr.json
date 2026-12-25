@@ -15628,6 +15628,11 @@
     "other": "note : {{.Note}}"
   },
   {
+    "id": "cli.host.skill_lib.proposal_from_repo",
+    "description": "cli.host.skill_lib.proposal_from_repo",
+    "other": "venue d'un dépôt suivi, au commit {{.Commit}}"
+  },
+  {
     "id": "cli.host.skill_lib.proposal_file",
     "description": "cli.host.skill_lib.proposal_file",
     "other": "fichier {{.File}}"

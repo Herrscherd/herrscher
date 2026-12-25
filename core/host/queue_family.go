@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -93,11 +94,11 @@ type queueListing struct {
 }
 
 func (d *sessionDriver) queueViews() []queueView {
-	kept := d.unclaimedParked()
+	kept := d.parked.Waiting()
 	entries := d.queue.Messages()
 	views := make([]queueView, 0, len(kept)+len(entries))
 	for index := range kept {
-		views = append(views, keptView(kept[index]))
+		views = append(views, keptView(&kept[index]))
 	}
 	for index := range entries {
 		views = append(views, queuedView(entries[index]))
@@ -105,13 +106,13 @@ func (d *sessionDriver) queueViews() []queueView {
 	return views
 }
 
-func keptView(item queued) queueView {
+func keptView(turn *parkedturns.Turn) queueView {
 	return queueView{
-		ID:          item.parkID,
-		Author:      item.ev.Who,
-		Origin:      item.ev.Origin,
-		Preview:     clitext.Excerpt(item.ev.Text),
-		Attachments: len(item.ev.Attachments),
+		ID:          turn.ID,
+		Author:      turn.Event.Who,
+		Origin:      turn.Event.Origin,
+		Preview:     clitext.Excerpt(turn.Event.Text),
+		Attachments: len(turn.Event.Attachments),
 		Kept:        true,
 	}
 }
@@ -203,7 +204,7 @@ func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, mes
 		return err
 	}
 	item := withdrawn.Item()
-	if err := driver.forgetParked(item.parkID); err != nil {
+	if err := driver.parked.Forget(item.parkID); err != nil {
 		withdrawn.Restore(item)
 		return err
 	}

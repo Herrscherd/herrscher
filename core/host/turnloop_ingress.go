@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -57,14 +58,14 @@ func (d *sessionDriver) Interrupt() {
 	if d.compacting.Load() {
 		d.interrupts.Add(1)
 	}
-	d.parkEpoch.Add(1)
+	d.parked.Interrupt()
 	d.cancelSuspension()
 	d.discardParkedForInterrupt()
 	d.discardQueuedKept()
 	go d.link.Offer(contracts.Event{T: eventwire.EventInterrupt}, interruptSendTimeout)
 }
 
-func (d *sessionDriver) emitPaused(ctx context.Context, reason state.PauseReason) {
+func (d *sessionDriver) emitPaused(ctx context.Context, reason pause.Reason) {
 	d.fanOutHost(ctx, contracts.Event{T: eventwire.EventPaused, Text: reason.String()})
 }
 
@@ -184,7 +185,7 @@ func (d *sessionDriver) newReadLedger(kind string, key pollKey) *readledger.Ledg
 	if !key.pinned {
 		return &readledger.Ledger{}
 	}
-	return readledger.New(d.savedSettledReads(kind, key.channel), d.parkedMessages(kind, key.channel), func(cursor string, settled []string) {
+	return readledger.New(d.savedSettledReads(kind, key.channel), d.parked.Messages(kind, key.channel), func(cursor string, settled []string) {
 		d.keepReadCursor(kind, key.channel, cursor, settled)
 	})
 }
@@ -277,20 +278,6 @@ func (d *sessionDriver) savedSettledReads(kind, channel string) []string {
 		return nil
 	}
 	return d.cursorStore.SettledReads(d.name, kind, channel)
-}
-
-func (d *sessionDriver) parkedMessages(kind, channel string) []string {
-	if d.parkStore == nil {
-		return nil
-	}
-	var messages []string
-	turns := d.parkStore.ParkedTurns(d.name)
-	for index := range turns {
-		if turns[index].MessageID != "" && turns[index].OriginGateway == kind && turns[index].OriginID == channel {
-			messages = append(messages, turns[index].MessageID)
-		}
-	}
-	return messages
 }
 
 func (d *sessionDriver) keepReadCursor(kind, channel, message string, settled []string) {

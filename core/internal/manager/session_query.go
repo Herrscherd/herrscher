@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -68,7 +69,7 @@ func (h *Handler) stampBudget(row *protocol.SessionRow, session state.Session) {
 	row.Usage.PausedReason = pauseReasonOf(session.PausedReason)
 }
 
-func pauseReasonOf(reason state.PauseReason) protocol.SessionPauseReason {
+func pauseReasonOf(reason pause.Reason) protocol.SessionPauseReason {
 	return protocol.SessionPauseReason(reason.String())
 }
 

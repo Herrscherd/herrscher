@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -26,7 +27,7 @@ type queueFixture struct {
 func newQueueFixture(t *testing.T) (*queueFixture, *turnqueue.Queue[queued]) {
 	t.Helper()
 	queue := testQueue(8)
-	driver := &sessionDriver{name: "api", messages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: time.Second}
+	driver := &sessionDriver{name: "api", messages: clitext.NewMessages(), persists: newPersistWrites(), parked: parkedturns.New("api", nil), queue: queue, enqueueTimeout: time.Second}
 	return newQueueFixtureFor(t, driver), queue
 }
 

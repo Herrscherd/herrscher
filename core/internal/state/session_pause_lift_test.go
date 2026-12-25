@@ -3,16 +3,18 @@ package state
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
 func TestLiftPausedReasonOnlyClearsTheReasonItIsGiven(t *testing.T) {
 	cases := []struct {
 		name   string
-		paused PauseReason
-		want   PauseReason
+		paused pause.Reason
+		want   pause.Reason
 	}{
-		{name: "a budget pause set meanwhile survives", paused: PausedCost, want: PausedCost},
-		{name: "the folder pause is lifted", paused: PausedWorkdirGone, want: 0},
+		{name: "a budget pause set meanwhile survives", paused: pause.Cost, want: pause.Cost},
+		{name: "the folder pause is lifted", paused: pause.WorkdirGone, want: 0},
 		{name: "no pause stays none", paused: 0, want: 0},
 	}
 	for _, tc := range cases {
@@ -25,7 +27,7 @@ func TestLiftPausedReasonOnlyClearsTheReasonItIsGiven(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if err := st.LiftPausedReason("s", PausedWorkdirGone); err != nil {
+			if err := st.LiftPausedReason("s", pause.WorkdirGone); err != nil {
 				t.Fatal(err)
 			}
 

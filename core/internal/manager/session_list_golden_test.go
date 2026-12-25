@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/schematest"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -47,7 +48,7 @@ func goldenHandler(t *testing.T) *Handler {
 		{
 			Name: "alpha", Incarnation: "inc-alpha", Title: "release notes", Type: "terminal", Agent: "agent-a",
 			Account: "main", Project: "herrscher", Repo: "herrscher", Worktree: "/work/alpha", ResumeToken: "tok-alpha",
-			Approvals: "ask", CostCap: 5, TokenCap: 1000, CohortCostCap: 9, CohortTokenCap: 2000, PausedReason: state.PausedCost,
+			Approvals: "ask", CostCap: 5, TokenCap: 1000, CohortCostCap: 9, CohortTokenCap: 2000, PausedReason: pause.Cost,
 			Gateways:    []string{"terminal", "chat"},
 			PullRequest: 42, PullRequestState: contracts.PullRequestOpen, PullRequestDraft: true,
 			PullRequestURL: "https://forge.example.test/acme/widget/pull/42", PullRequestChecks: contracts.ChecksPassed,
@@ -60,7 +61,7 @@ func goldenHandler(t *testing.T) *Handler {
 		},
 		{
 			Name: "gamma", Incarnation: "inc-gamma", Type: "terminal", Agent: "agent-b", Account: "work", Project: "tools",
-			Repo: "tools", Worktree: "/work/gamma", Parent: "alpha", Approvals: "strict", PausedReason: state.PausedWorkdirGone,
+			Repo: "tools", Worktree: "/work/gamma", Parent: "alpha", Approvals: "strict", PausedReason: pause.WorkdirGone,
 			PullRequest: 9,
 		},
 		{

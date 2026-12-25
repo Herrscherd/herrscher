@@ -25,6 +25,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -95,10 +97,10 @@ type Session struct {
 	// ResumeToken is the backend's opaque resume id, folded in from each turn's
 	// reply so a restart can resume the conversation with --resume. Empty =
 	// start fresh.
-	ResumeToken     string       `json:"resumeToken,omitempty"`
-	InterruptedTurn string       `json:"interruptedTurn,omitempty"`
-	ParkedTurns     []ParkedTurn `json:"parkedTurns,omitempty"`
-	FinishedTurn    string       `json:"finishedTurn,omitempty"`
+	ResumeToken     string             `json:"resumeToken,omitempty"`
+	InterruptedTurn string             `json:"interruptedTurn,omitempty"`
+	ParkedTurns     []parkedturns.Turn `json:"parkedTurns,omitempty"`
+	FinishedTurn    string             `json:"finishedTurn,omitempty"`
 
 	// Archived marks a session closed-but-kept (session archive): its row,
 	// transcript and ResumeToken are retained so /resume can revive it, but the
@@ -162,12 +164,12 @@ type Session struct {
 	MCPOff []string `json:"mcpOff,omitempty"`
 
 	// Budget caps (0 = uncapped), persisted from contracts.CreateSession.
-	CostCap        float64     `json:"cost_cap,omitempty"`
-	TokenCap       uint64      `json:"token_cap,omitempty"`
-	CompactPercent *int        `json:"compact_percent,omitempty"`
-	CohortCostCap  float64     `json:"cohort_cost_cap,omitempty"`
-	CohortTokenCap uint64      `json:"cohort_token_cap,omitempty"`
-	PausedReason   PauseReason `json:"paused_reason,omitempty"`
+	CostCap        float64      `json:"cost_cap,omitempty"`
+	TokenCap       uint64       `json:"token_cap,omitempty"`
+	CompactPercent *int         `json:"compact_percent,omitempty"`
+	CohortCostCap  float64      `json:"cohort_cost_cap,omitempty"`
+	CohortTokenCap uint64       `json:"cohort_token_cap,omitempty"`
+	PausedReason   pause.Reason `json:"paused_reason,omitempty"`
 }
 
 // BoundGateways returns the gateway kinds this session is bound to.

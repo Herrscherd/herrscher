@@ -5,11 +5,12 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func TestEveryPauseReasonTheDaemonKeepsIsASessionPauseReason(t *testing.T) {
-	reasons := state.PauseReasons()
+	reasons := pause.Reasons()
 	if len(reasons) != len(protocol.SessionPauseReasons()) {
 		t.Fatalf("the daemon has %d pause reasons, the session list names %v", len(reasons), protocol.SessionPauseReasons())
 	}

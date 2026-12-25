@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -183,7 +184,7 @@ func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
 	d, _, _ := newParkingDriver(t, &switchGate{})
 	d.name = "s1"
 	sessions.register("s1", d)
-	d.park(inputItem("hello"), state.PausedCost)
+	d.park(inputItem("hello"), pause.Cost)
 	reg, _ := approveReg(t, testApprovals(t), sessions)
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--day-cost", "40"}); err != nil {
 		t.Fatalf("approve defaults --day-cost: %v", err)

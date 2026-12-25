@@ -7,6 +7,7 @@ import (
 	"io/fs"
 
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/skills"
 )
 
 // Options are the choices of one synchronisation: who acts, whether new upstream skills are created, and whether it only previews.
@@ -24,6 +25,12 @@ type Refusal struct {
 	Err  error
 }
 
+// Warning names an upstream skill that holds text a reader should look at before it is accepted, with where it was found.
+type Warning struct {
+	Name     string
+	Findings []skills.Finding
+}
+
 // Report says what one synchronisation did, skill by skill.
 type Report struct {
 	Commit     string
@@ -34,6 +41,7 @@ type Report struct {
 	Unchanged  []string
 	Collisions []string
 	Refused    []Refusal
+	Warnings   []Warning
 	Missing    []string
 }
 
@@ -85,6 +93,7 @@ func syncCandidate(ctx context.Context, lib *skilllibrary.Library, follow *skill
 		if err != nil {
 			return refuse(report, candidate.Name, err)
 		}
+		warn(report, candidate.Name, inspection.Findings)
 		return syncInspected(ctx, lib, follow, upstream{name: candidate.Name, content: content, digest: inspection.Digest, commit: commit}, opts, report)
 	})
 }
@@ -176,6 +185,18 @@ func remember(ctx context.Context, lib *skilllibrary.Library, follow *skilllibra
 		return nil
 	}
 	return lib.SaveFollow(ctx, *follow)
+}
+
+func warn(report *Report, name string, findings []skills.Finding) {
+	var secrets []skills.Finding
+	for index := range findings {
+		if findings[index].Kind == skills.PossibleSecret {
+			secrets = append(secrets, findings[index])
+		}
+	}
+	if len(secrets) > 0 {
+		report.Warnings = append(report.Warnings, Warning{Name: name, Findings: secrets})
+	}
 }
 
 func refuse(report *Report, name string, cause error) error {

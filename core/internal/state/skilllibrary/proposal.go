@@ -262,7 +262,8 @@ func (l *Library) Propose(ctx context.Context, name string, author Author, origi
 		return Proposal{}, nil, err
 	}
 	var out proposalOutcome
-	if err := l.mutate(ctx, l.proposeChange(ctx, name, author, Proposal{Origin: origin}, content, note, permit, &out)); err != nil {
+	request := proposeRequest{name: name, author: author, link: Proposal{Origin: origin}, content: content, note: note, permit: permit}
+	if err := l.mutate(ctx, l.proposeChange(ctx, request, &out)); err != nil {
 		return Proposal{}, nil, err
 	}
 	return out.proposal, out.notices, nil
@@ -284,7 +285,8 @@ func (l *Library) ProposeFromRepo(ctx context.Context, name string, author Autho
 	}
 	var out proposalOutcome
 	link := Proposal{Origin: OriginRepo, Follow: follow, Commit: commit}
-	if err := l.mutate(ctx, l.proposeChange(ctx, name, author, link, content, note, permit, &out)); err != nil {
+	request := proposeRequest{name: name, author: author, link: link, content: content, note: note, permit: permit}
+	if err := l.mutate(ctx, l.proposeChange(ctx, request, &out)); err != nil {
 		return Proposal{}, nil, err
 	}
 	return out.proposal, out.notices, nil
@@ -296,47 +298,57 @@ type proposalOutcome struct {
 	notices  []skills.Finding
 }
 
-func (l *Library) proposeChange(ctx context.Context, name string, author Author, link Proposal, content fs.FS, note string, permit Permit, out *proposalOutcome) func(root *os.Root) error {
+type proposeRequest struct {
+	name    string
+	author  Author
+	link    Proposal
+	content fs.FS
+	note    string
+	permit  Permit
+}
+
+func (l *Library) proposeChange(ctx context.Context, request proposeRequest, out *proposalOutcome) func(root *os.Root) error {
 	return func(root *os.Root) error {
-		rec, err := loadRecord(root, name)
+		rec, err := loadRecord(root, request.name)
 		if err != nil {
 			return err
 		}
-		if refusal := checkProposable(rec, name, permit); refusal != nil {
+		if refusal := checkProposable(rec, request.name, request.permit); refusal != nil {
 			return refusal
 		}
-		existing, _ := readProposals(root, name)
-		existing = slices.DeleteFunc(existing, func(prop Proposal) bool { return replacedBy(prop, link) })
-		if err = checkProposalLimits(existing, author); err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+		existing, _ := readProposals(root, request.name)
+		existing = slices.DeleteFunc(existing, func(prop Proposal) bool { return replacedBy(prop, request.link) })
+		if err = checkProposalLimits(existing, request.author); err != nil {
+			return fmt.Errorf("%s: %w", request.name, err)
 		}
-		proposalID, err := nextProposalID(root, name)
+		proposalID, err := nextProposalID(root, request.name)
 		if err != nil {
 			return err
 		}
-		return l.stageAndCommit(ctx, root, name, rec, proposalID, author, link, content, note, out)
+		return l.stageAndCommit(ctx, root, request, rec, proposalID, out)
 	}
 }
 
-func (l *Library) stageAndCommit(ctx context.Context, root *os.Root, name string, rec record, proposalID int, author Author, link Proposal, content fs.FS, note string, out *proposalOutcome) error {
-	scratch, cleanup, err := atomicfile.MakeScratchInContext(ctx, root, proposalsOf(name), scratchPrefix)
+func (l *Library) stageAndCommit(ctx context.Context, root *os.Root, request proposeRequest, rec record, proposalID int, out *proposalOutcome) error {
+	scratch, cleanup, err := atomicfile.MakeScratchInContext(ctx, root, proposalsOf(request.name), scratchPrefix)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
-	dir := path.Join(proposalsOf(name), filepath.Base(scratch))
-	ins, err := stageProposal(root, dir, name, content, rec.current())
+	dir := path.Join(proposalsOf(request.name), filepath.Base(scratch))
+	ins, err := stageProposal(root, dir, request.name, request.content, rec.current())
 	if err != nil {
 		return err
 	}
-	out.proposal = Proposal{ID: proposalID, Base: rec.current().Number, Author: author, At: l.now().UTC(), Digest: ins.digest, Note: note, Origin: link.Origin, Follow: link.Follow, Commit: link.Commit, Status: StatusOpen}
+	link := request.link
+	out.proposal = Proposal{ID: proposalID, Base: rec.current().Number, Author: request.author, At: l.now().UTC(), Digest: ins.digest, Note: request.note, Origin: link.Origin, Follow: link.Follow, Commit: link.Commit, Status: StatusOpen}
 	out.notices = ins.notices
 	if link.Origin == OriginRepo {
-		if err := withdrawReplaced(root, name, link); err != nil {
+		if err := withdrawReplaced(root, request.name, link); err != nil {
 			return err
 		}
 	}
-	return commitProposal(root, dir, name, proposalID, out.proposal)
+	return commitProposal(root, dir, request.name, proposalID, out.proposal)
 }
 
 func replacedBy(prop, link Proposal) bool {

@@ -91,10 +91,11 @@ channel.
   strips memory markers from a reply (`core/bridge/hub.go`). So the free-form
   emoji risk is theoretical today.
 - **Input.** `pollLoop` (`core/host/turnloop_ingress.go`) calls
-  `ChannelReader.Read` on the room of the session every `pollInterval`, 50 ms,
-  from the last message read. Each new message becomes an input of the session,
-  except those whose `AuthorBot` is true. A gateway without a reader gives no
-  input.
+  `ChannelReader.Read` on the room of the session, from the last message read,
+  every `pollInterval` (50 ms), and less often after a failed read. A new message
+  becomes an input of the session, with three exceptions: `AuthorBot` is true, the
+  message was already handled before a restart, or it mentions a child session,
+  which then gets it. A gateway without a reader gives no input.
 - **Approvals.** `core/host/turnloop_approval.go` first tries
   `contracts.MenuRouter.RouteMenu` on the reader. When that fails, when the
   reader is not a router, or when the conversation has no id, it falls back to
@@ -135,13 +136,14 @@ channel.
   any secret the agent prints. Automatic output must never reach a GitHub
   conversation.
 - **Self-trigger.** A trigger opens at most one session per issue, so a comment
-  written on an issue starts nothing today. A reader of the comments gets its own
+  on an issue that has its session starts nothing today. A reader of the comments gets its own
   back: it must set `AuthorBot` on those of the App and of every other bot, which
   the host then skips.
 - **Untrusted authors.** On a public repository anyone can comment, and the host
-  does not filter the authors of what a reader returns: that is up to the
-  gateway. The reader must return only the comments of trusted authors, with the
-  same rule as the triggers.
+  takes the ordinary messages a reader returns from any author: the filter is up
+  to the gateway. Only a mention of a child session is checked against the
+  rights of its author. The reader must return only the comments of trusted
+  authors, with the same rule as the triggers.
 - **Prompt injection through output.** A reply or an approval prompt quotes
   untrusted text from the issue. Posting it back is harmless to the host, but it
   lets other readers treat the agent's words as an instruction.
@@ -172,8 +174,7 @@ channel.
 ## Not verified
 
 No code was run for this study. Every fact about the host and the contract
-comes from reading the code. The facts about GitHub are not sourced here and must
-be checked against its documentation before any adapter relies on them: the list
-of accepted reaction names, the maximum length of an issue comment, the absence
-of file upload through the REST API, the secondary rate limits, and the
-permission a comment needs.
+comes from reading the code. No fact about GitHub is sourced here. Each one must
+be checked against its documentation before any adapter relies on it, starting
+with the two values this study leaves open: the list of accepted reaction names,
+and the maximum length of an issue comment.

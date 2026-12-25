@@ -3,12 +3,13 @@ package host
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -16,13 +17,13 @@ func TestAMessageRetiredBehindAQueuedOneIsNotQueuedAgainAfterARestart(t *testing
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
-	pollBatches(driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	entries := driver.queue.snapshot()
-	if err := driver.dropMessage(context.Background(), entries[1].id); err != nil {
+	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
+	entries := driver.queue.Messages()
+	if err := driver.dropMessage(context.Background(), entries[1].ID); err != nil {
 		t.Fatalf("dropping m7: %v", err)
 	}
 	restarted := cursorDriver(st, &bytes.Buffer{})
-	pollBatches(restarted, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
+	pollBatches(t, restarted, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
 	if got := queuedTexts(restarted); !slices.Equal(got, []string{"m6"}) {
 		t.Fatalf("after the restart queued %v, want only m6: the retired m7 must not run again", got)
 	}
@@ -32,21 +33,21 @@ func TestSettledMessagesPastThePrefixAreDroppedOnceThePrefixPassesThem(t *testin
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
-	pollBatches(driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	entries := driver.queue.snapshot()
-	if err := driver.dropMessage(context.Background(), entries[1].id); err != nil {
+	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
+	entries := driver.queue.Messages()
+	if err := driver.dropMessage(context.Background(), entries[1].ID); err != nil {
 		t.Fatalf("dropping m7: %v", err)
 	}
 	if got := st.SettledReads("alpha", cursorKindA, readChannel); !slices.Equal(got, []string{"m7"}) {
 		t.Fatalf("settled past the prefix = %v, want [m7] saved with the cursor", got)
 	}
 	restarted := cursorDriver(st, &bytes.Buffer{})
-	pollBatches(restarted, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	item, ok := restarted.queue.take()
+	pollBatches(t, restarted, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
+	item, ok := restarted.queue.Take()
 	if !ok {
 		t.Fatal("m6 was not queued after the restart")
 	}
-	item.read.settle()
+	item.read.Settle()
 	if got := savedCursor(t, st); got != "m7" {
 		t.Fatalf("cursor = %q, want m7 once the prefix passed it", got)
 	}
@@ -64,14 +65,14 @@ func TestARelayedMentionBehindAQueuedMessageIsRelayedOnceAcrossARestart(t *testi
 
 	first := newRelayFixtureOver(t, st)
 	first.lead.cursorStore = st
-	relayBatch(first.lead, "m5", batch)
+	relayBatch(t, first.lead, batch)
 	if got := queuedTexts(first.worker); len(got) != 1 {
 		t.Fatalf("first run relayed %v to the worker, want one", got)
 	}
 
 	restarted := newRelayFixtureOver(t, st)
 	restarted.lead.cursorStore = st
-	relayBatch(restarted.lead, "m5", batch)
+	relayBatch(t, restarted.lead, batch)
 	if got := queuedTexts(restarted.worker); len(got) != 0 {
 		t.Fatalf("after the restart the worker received %v again, want nothing", got)
 	}
@@ -87,7 +88,7 @@ func TestARelayedMentionAloneSettlesTheCursor(t *testing.T) {
 	}
 	fx := newRelayFixtureOver(t, st)
 	fx.lead.cursorStore = st
-	relayBatch(fx.lead, "m5", []contracts.Message{relayedMention("m6", "@reviewer relis le diff")})
+	relayBatch(t, fx.lead, []contracts.Message{relayedMention("m6", "@reviewer relis le diff")})
 	if got := queuedTexts(fx.worker); len(got) != 1 {
 		t.Fatalf("worker queue = %v, want the relayed task", got)
 	}
@@ -99,22 +100,22 @@ func TestARelayedMentionAloneSettlesTheCursor(t *testing.T) {
 func TestAMessageWhoseTurnWasKeptBeforeTheCursorWroteRunsOnceAfterARestart(t *testing.T) {
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")
-	turn := state.ParkedTurn{
+	turn := parkedturns.Turn{
 		ID:            "park-m6",
 		Event:         contracts.Event{T: eventwire.EventInput, Text: "m6"},
 		OriginGateway: cursorKindA,
 		OriginID:      readChannel,
 		MessageID:     "m6",
-		Refusal:       state.PausedCost,
+		Refusal:       pause.Cost,
 	}
-	if kept, err := st.AddParkedTurn("alpha", turn, maxParkedTurns); err != nil || !kept {
+	if kept, err := st.AddParkedTurn("alpha", turn, parkedturns.Limit); err != nil || !kept {
 		t.Fatalf("keeping the turn: %v, %v", kept, err)
 	}
-	gate := &lockedGate{reason: state.PausedCost}
+	gate := &lockedGate{reason: pause.Cost}
 	restarted := cursorDriver(st, &bytes.Buffer{})
 	restarted.gate = gate
-	restarted.parkStore = st
-	pollBatches(restarted, []contracts.Message{humanMessage("m6")})
+	restarted.parked = parkedturns.New(restarted.name, st)
+	pollBatches(t, restarted, []contracts.Message{humanMessage("m6")})
 	expectNoItem(t, restarted)
 	if got := savedCursor(t, st); got != "m6" {
 		t.Fatalf("cursor after the restart = %q, want m6 settled from the kept turn", got)
@@ -127,33 +128,13 @@ func TestAMessageWhoseTurnWasKeptBeforeTheCursorWroteRunsOnceAfterARestart(t *te
 	expectNoItem(t, restarted)
 }
 
-func TestBotMessagesBehindABlockedMessageShareOneEntryAndAreNotSaved(t *testing.T) {
-	var saved []string
-	ledger := &readLedger{persist: func(message string, settled []string) {
-		saved = append(saved, message, fmt.Sprint(settled))
-	}}
-	blocked := ledger.read("h1")
-	for index := range 50 {
-		ledger.settleBot(fmt.Sprintf("b%02d", index))
-	}
-	if got := len(ledger.pending); got != 2 {
-		t.Fatalf("a blocked turn held %d ledger entries for 50 bot messages, want 2", got)
-	}
-	blocked.settle()
-	if want := []string{"b49", "[]"}; !slices.Equal(saved[len(saved)-2:], want) {
-		t.Fatalf("saves after the prefix passed = %v, want the last bot saved with no settled list", saved)
-	}
-}
-
 func relayedMention(id, text string) contracts.Message {
 	return contracts.Message{ID: id, AuthorID: "1", AuthorName: "ada", Content: text}
 }
 
-func relayBatch(d *sessionDriver, last string, msgs []contracts.Message) {
-	key := pollKey{channel: readChannel, pinned: true}
-	ledger := d.newReadLedger("chat", key)
-	ledger.begin(last)
-	d.forwardPolled(context.Background(), msgs, last, contracts.Conversation{Gateway: "chat", ID: readChannel}, ledger)
+func relayBatch(t *testing.T, d *sessionDriver, msgs []contracts.Message) {
+	t.Helper()
+	readSalon(t, d, "chat", newCursorReader(2, msgs))
 }
 
 func relayCursorState(t *testing.T) *state.State {

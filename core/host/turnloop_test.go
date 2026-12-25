@@ -147,7 +147,7 @@ func TestDriverPollsSessionChannel(t *testing.T) {
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
 		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		d.channel = "sess-chan"
+		shareChannel(d, "sess-chan")
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -185,7 +185,7 @@ func TestDriverDoesNotReplayHistoryWhenCursorInitFails(t *testing.T) {
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
 		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		d.channel = "sess-chan"
+		shareChannel(d, "sess-chan")
 
 		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 		defer cancel()
@@ -286,7 +286,7 @@ func TestDriverEmitsAbandonedOnHangup(t *testing.T) {
 		if got := <-toBridge; got.T != eventwire.EventInput || got.Text != "hello" {
 			t.Fatalf("driver wrote %+v, want input/hello", got)
 		}
-		d.hangup <- struct{}{}
+		d.link.HangUp()
 
 		requireSettled(t, func() bool {
 			rec.mu.Lock()
@@ -367,7 +367,7 @@ func TestSeedEnqueuesInput(t *testing.T) {
 	if !sessionTab.Seed("beta", "finir le module") {
 		t.Fatal("Seed should return true for a live session")
 	}
-	if q, ok := d.queue.take(); ok {
+	if q, ok := d.queue.Take(); ok {
 		if q.ev.T != eventwire.EventInput || q.ev.Text != "finir le module" || q.ev.Who != "handoff" {
 			t.Fatalf("unexpected frame: %+v", q.ev)
 		}
@@ -616,7 +616,7 @@ func (stopScanError) Error() string { return "stop" }
 func TestFanOutPrefersRoutedEventSink(t *testing.T) {
 	rec := &routedRec{}
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: rec}}, nil, nil, io.Discard)
-	d.channel = "chan-1"
+	shareChannel(d, "chan-1")
 
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "hi"})
 
@@ -745,7 +745,7 @@ func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 	if sessionTab.Submit(t.Context(), "s1", contracts.Inbound{Author: "leo", Text: "fix the login bug"}) != nil {
 		t.Fatal("Submit reported no live session for a registered driver")
 	}
-	if q, ok := d.queue.take(); ok {
+	if q, ok := d.queue.Take(); ok {
 		if q.ev.T != eventwire.EventInput || q.ev.Who != "leo" || q.ev.Text != "fix the login bug" {
 			t.Fatalf("queued %+v, want an input frame from leo", q.ev)
 		}

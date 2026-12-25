@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -151,6 +152,43 @@ func TestFinishAgentReviewAcceptsOneVerdictFromTheReviewerOnTheReviewedCommit(t 
 	if final.AgentReview.State != forge.AgentReviewChanges || final.AgentReview.Summary != "fix the bug" {
 		t.Fatalf("stored review = %+v, want changes with its summary", final.AgentReview)
 	}
+}
+
+func TestAgentReviewAxesAreReplacedByTheNextVerdict(t *testing.T) {
+	s, path := reviewSetup(t)
+	incarnation := s.SessionIncarnation("rev")
+	at := time.Unix(9, 0)
+
+	must(t, s.SetAgentReview("main", runningReview(s)))
+	ok, err := s.FinishAgentReview("main", "rev", incarnation, "aaa", forge.AgentReviewChanges, "fix the bug", []forge.AxisRemarks{{Axis: forge.AxisBugs, Remarks: 1}}, at)
+	must(t, err)
+	if !ok {
+		t.Fatal("first verdict refused")
+	}
+	if got := storedAxes(t, path); !slices.Equal(got, []forge.AxisRemarks{{Axis: forge.AxisBugs, Remarks: 1}}) {
+		t.Fatalf("axes on disk after the first verdict = %v, want bugs=1", got)
+	}
+
+	must(t, s.SetAgentReview("main", runningReview(s)))
+	ok, err = s.FinishAgentReview("main", "rev", incarnation, "aaa", forge.AgentReviewApproved, "fine", []forge.AxisRemarks{{Axis: forge.AxisQuality, Remarks: 2}}, at)
+	must(t, err)
+	if !ok {
+		t.Fatal("second verdict refused")
+	}
+	if got := storedAxes(t, path); !slices.Equal(got, []forge.AxisRemarks{{Axis: forge.AxisQuality, Remarks: 2}}) {
+		t.Fatalf("axes on disk after the second verdict = %v, want quality=2 alone", got)
+	}
+}
+
+func storedAxes(t *testing.T, path string) []forge.AxisRemarks {
+	t.Helper()
+	reloaded, err := LoadState(path)
+	must(t, err)
+	sess, _ := reloaded.FindSession("main")
+	if sess.AgentReview == nil {
+		t.Fatal("no agent review on disk")
+	}
+	return sess.AgentReview.Axes
 }
 
 func TestRecordPullRequestKeepsTheAgentReviewAcrossAReload(t *testing.T) {

@@ -162,6 +162,13 @@ exactly once, then stays listed as fired until you remove it. Reminders appear
 in `calendar events` beside the scheduled runs and the events of the calendar,
 with the origin `reminder`.
 
+It uses it for meetings too: shortly before a meeting starts, one notice gives
+its title, its start, the sessions you linked to it and the number of recent
+mails about it. Those mails come only from the [mail](mail.md) instances named
+in the `mail_instances` setting of the calendar, which the plugin reaches
+through the host. The conditions a mail must meet are in the documentation of
+the plugin.
+
 Two choices are deliberate. The notice goes to the first session that reaches
 the operator, in the order the host lists them, and not to every session, so
 the operator receives one copy. A reminder takes one minute in `calendar free`,

@@ -65,7 +65,7 @@ func TestSessionDriverAskApproval(t *testing.T) {
 			name: "routes a menu when the reader can route and has a channel",
 			build: func() (*sessionDriver, *menuGatewayFake) {
 				gw := &menuGatewayFake{channel: "chan1"}
-				d := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
+				d := delivering(&sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", audience: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
 				return d, gw
 			},
 			wantRouted: 1,
@@ -75,7 +75,7 @@ func TestSessionDriverAskApproval(t *testing.T) {
 			name: "falls back to text when RouteMenu errors",
 			build: func() (*sessionDriver, *menuGatewayFake) {
 				gw := &menuGatewayFake{channel: "chan1", routeErr: errors.New("boom")}
-				d := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
+				d := delivering(&sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", audience: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
 				return d, gw
 			},
 			wantRouted: 1,
@@ -85,7 +85,7 @@ func TestSessionDriverAskApproval(t *testing.T) {
 			name: "falls back to text when the reader has no channel at all",
 			build: func() (*sessionDriver, *menuGatewayFake) {
 				gw := &menuGatewayFake{channel: ""}
-				d := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
+				d := delivering(&sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", audience: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
 				return d, gw
 			},
 			wantRouted: 0,
@@ -95,7 +95,7 @@ func TestSessionDriverAskApproval(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			d, gw := tt.build()
-			d.askApproval(context.Background(), "id1", approval.Request{Tool: "Bash", Subject: "rm"}, time.Now().Add(time.Minute))
+			d.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "id1", Request: approval.Request{Tool: "Bash", Subject: "rm"}, Deadline: time.Now().Add(time.Minute)})
 			gw.mu.Lock()
 			defer gw.mu.Unlock()
 			if len(gw.routed) != tt.wantRouted {
@@ -109,8 +109,8 @@ func TestSessionDriverAskApproval(t *testing.T) {
 
 	t.Run("no panic and nothing posted with a nil Gateway and no usable router", func(t *testing.T) {
 		reader := &fanRecorder{}
-		d := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", gateways: []contracts.GatewaySet{{Gateway: nil, Reader: reader}}}
-		d.askApproval(context.Background(), "id1", approval.Request{Tool: "Bash", Subject: "rm"}, time.Now().Add(time.Minute))
+		d := delivering(&sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", audience: followedBy(contracts.GatewaySet{Gateway: nil, Reader: reader})})
+		d.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "id1", Request: approval.Request{Tool: "Bash", Subject: "rm"}, Deadline: time.Now().Add(time.Minute)})
 		reader.mu.Lock()
 		defer reader.mu.Unlock()
 		if len(reader.posted) != 0 {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -53,8 +54,8 @@ func adoptSalonRun(store *state.State, sessions *sessionTable) func(context.Cont
 }
 
 func adoptRequestOf(store *state.State, input contracts.Input) (adoptRequest, error) {
-	level := valueOr(input.Get(paramFollowLvl), followLevelAll)
-	if level != followLevelAll && level != followAgreement {
+	level := valueOr(input.Get(paramFollowLvl), audience.LevelAll)
+	if level != audience.LevelAll && level != audience.LevelAgreements {
 		return adoptRequest{}, errFollowLevel
 	}
 	kind, err := knownGateway(input.Get(paramGateway))

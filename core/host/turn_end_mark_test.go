@@ -23,7 +23,7 @@ func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, strin
 	sink.TurnSettled = nil
 	d := newSessionDriver(clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.gate = noBudgetGate{}
-	d.activeTurnID = "turn-1"
+	d.mark.Open("turn-1")
 	d.sink = sink
 	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: text, Done: true, TurnID: "turn-1"}, time.Now(), 0, outbox.Frame{})
 	return h, st, partDir

@@ -3,6 +3,7 @@ package sessionforge
 import (
 	"cmp"
 	"context"
+	"log/slog"
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -10,40 +11,76 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 )
 
-// Waiting is an open pull request of a session. AwaitsUser tells that only a person can move it on.
-// Mine tells whether the connected account opened it, and ReviewRequested whether that account still
-// owes it a decision. Both are nil while the connected account is not known.
+// Waiting is an open pull request of a session, with whether only a person can move it on and whether the connected account opened it.
 type Waiting struct {
-	Session         Session
-	AwaitsUser      bool
-	Mine            *bool
-	ReviewRequested *bool
+	Session    Session
+	AwaitsUser bool
+	Mine       *bool
 }
 
-// Inbox lists the open pull requests of the sessions that visible accepts, those that await the
-// user first. It asks the forge for the connected account once per forge host.
-func (d *Desk) Inbox(ctx context.Context, visible func(session string) bool) ([]Waiting, error) {
+// Inbox lists the open pull requests of the visible sessions, those awaiting the user first.
+func (d *Desk) Inbox(ctx context.Context, visible func(session string) bool) []Waiting {
 	waiting := []Waiting{}
+	logins := make(map[contracts.ForgeRepoRef]string)
 	sessions := d.needs.Store.ForgeSessions()
-	known := newViewers(d.needs.Viewer)
 	for index := range sessions {
 		sess := sessions[index]
 		if sess.PullRequest.Number == 0 || sess.PullRequest.State != contracts.PullRequestOpen || !visible(sess.Name) {
 			continue
 		}
-		viewer, err := known.ofPull(ctx, sess.PullRequest.URL)
-		if err != nil {
-			return nil, err
-		}
 		waiting = append(waiting, Waiting{
-			Session:         sess,
-			AwaitsUser:      awaitsUser(sess.PullRequest, sess.Reviewers),
-			Mine:            mineOf(sess.PullRequest, viewer),
-			ReviewRequested: reviewRequestedOf(sess.PullRequest, sess.Reviewers, viewer),
+			Session:    sess,
+			AwaitsUser: awaitsUser(sess.PullRequest, sess.Reviewers),
+			Mine:       mineOf(sess.PullRequest, d.connectedLogin(ctx, sess, logins)),
 		})
 	}
 	slices.SortStableFunc(waiting, compareWaiting)
-	return waiting, nil
+	return waiting
+}
+
+func (d *Desk) connectedLogin(ctx context.Context, sess Session, logins map[contracts.ForgeRepoRef]string) string {
+	if sess.Remote {
+		return ""
+	}
+	tree, err := d.workTree(sess)
+	if err != nil {
+		slog.Warn("connected account not read, mine left absent", "session", sess.Name, "err", err)
+		return ""
+	}
+	repo, err := tree.verifiedOrigin(ctx)
+	if err != nil {
+		slog.Warn("connected account not read, mine left absent", "session", sess.Name, "err", err)
+		return ""
+	}
+	if login, seen := logins[repo]; seen {
+		return login
+	}
+	login := d.readConnectedLogin(ctx, repo)
+	logins[repo] = login
+	return login
+}
+
+func (d *Desk) readConnectedLogin(ctx context.Context, repo contracts.ForgeRepoRef) string {
+	credentials, err := d.needs.Credentials(ctx, repo, contracts.EffectRead)
+	if err != nil {
+		slog.Warn("connected account not read, mine left absent", "repo", repo.String(), "err", err)
+		return ""
+	}
+	client, err := d.needs.Open(ctx, repo.Host(), credentials)
+	if err != nil {
+		slog.Warn("connected account not read, mine left absent", "repo", repo.String(), "err", err)
+		return ""
+	}
+	return connectionLogin(ctx, client)
+}
+
+func connectionLogin(ctx context.Context, client contracts.Forge) string {
+	connection, err := client.Connection(ctx)
+	if err != nil {
+		slog.Warn("connected account not read, mine left absent", "err", err)
+		return ""
+	}
+	return connection.Login
 }
 
 func mineOf(record forge.PullRequestRecord, viewer string) *bool {
@@ -52,20 +89,6 @@ func mineOf(record forge.PullRequestRecord, viewer string) *bool {
 	}
 	mine := SameAccount(record.Author, viewer)
 	return &mine
-}
-
-func reviewRequestedOf(record forge.PullRequestRecord, reviewers forge.PullRequestReviewers, viewer string) *bool {
-	if viewer == "" || !reviewers.CurrentFor(record.Revision) {
-		return nil
-	}
-	requested := !slices.ContainsFunc(reviewers.Reviewers, func(reviewer forge.PullRequestReviewer) bool {
-		return SameAccount(reviewer.Account, viewer) && decides(reviewer.State)
-	})
-	return &requested
-}
-
-func decides(state contracts.ReviewerState) bool {
-	return state == contracts.ReviewerApproved || state == contracts.ReviewerChangesRequested
 }
 
 func compareWaiting(left, right Waiting) int {

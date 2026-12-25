@@ -93,5 +93,5 @@ func (s mcpSessions) HoldsToken(ctx context.Context, session string) bool {
 }
 
 func (s mcpSessions) SignedIn(person string) {
-	s.table.signIns.signalConnected(person)
+	s.table.arrivals.Signal(person)
 }

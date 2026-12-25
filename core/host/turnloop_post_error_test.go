@@ -47,7 +47,7 @@ func (g *privateErrorGateway) WithdrawForOperator(_ context.Context, _ contracts
 }
 
 func sessionOwning(gateway contracts.Gateway) *sessionTable {
-	driver := &sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler), gateways: []contracts.GatewaySet{{Gateway: gateway}}}
+	driver := delivering(&sessionDriver{name: "alpha", noticeLog: slog.New(slog.DiscardHandler), audience: followedBy(contracts.GatewaySet{Gateway: gateway})})
 	return &sessionTable{m: map[string]*sessionDriver{"alpha": driver}}
 }
 

@@ -5,12 +5,12 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
 func TestEveryPauseReasonHasALabelInEachLanguage(t *testing.T) {
 	messages := clitext.NewMessages()
-	for _, reason := range state.PauseReasons() {
+	for _, reason := range pause.Reasons() {
 		key := pauseReasonLabel(reason)
 		if key == "" {
 			t.Fatalf("pause reason %s has no label", reason)

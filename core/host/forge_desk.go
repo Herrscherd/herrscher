@@ -49,31 +49,6 @@ func forgeService(stateFile string, store *state.State) (connectors.Service, boo
 	return connectors.Service{}, false
 }
 
-func forgeViewer(stateFile string, store *state.State) func(ctx context.Context, host contracts.ForgeHost) (string, error) {
-	service, ok := forgeService(stateFile, store)
-	if !ok {
-		return nil
-	}
-	return func(ctx context.Context, host contracts.ForgeHost) (string, error) {
-		connections, err := service.ForgeConnections(ctx)
-		if err != nil {
-			return "", err
-		}
-		for index := range connections {
-			if connections[index].Host != host {
-				continue
-			}
-			client, err := openForge(ctx, host, connections[index].Credentials)
-			if err != nil {
-				return "", err
-			}
-			identity, err := client.Connection(ctx)
-			return identity.Login, err
-		}
-		return "", nil
-	}
-}
-
 type callerCredentials struct {
 	store *state.State
 	gate  repositoryGate
@@ -102,7 +77,6 @@ func newForgeDesk(sessions *sessionTable, options Options, store *state.State, c
 		Store:       store,
 		Credentials: callerCredentials{store: store, gate: forgeRepositoryGate(options.StatePath, store)}.forRepository,
 		Open:        openForge,
-		Viewer:      forgeViewer(options.StatePath, store),
 		Git:         checkout.Git,
 		Clock:       prwatch.SystemClock(),
 		Limit:       forgeLimit,

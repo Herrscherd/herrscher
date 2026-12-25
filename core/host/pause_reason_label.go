@@ -2,22 +2,22 @@ package host
 
 import (
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
-func pauseReasonLabel(reason state.PauseReason) clitext.Key {
+func pauseReasonLabel(reason pause.Reason) clitext.Key {
 	switch reason {
-	case state.PausedCost:
+	case pause.Cost:
 		return clitext.PauseReasonCost
-	case state.PausedTokens:
+	case pause.Tokens:
 		return clitext.PauseTokens
-	case state.PausedCohortCost:
+	case pause.CohortCost:
 		return clitext.PauseCohortCost
-	case state.PausedCohortTokens:
+	case pause.CohortTokens:
 		return clitext.PauseCohortTokens
-	case state.PausedWorkdirGone:
+	case pause.WorkdirGone:
 		return clitext.PauseWorkdirGone
-	case state.PausedDayCost:
+	case pause.DayCost:
 		return clitext.PauseDayCost
 	}
 	return ""

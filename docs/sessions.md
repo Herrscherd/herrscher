@@ -615,9 +615,10 @@ Each change to a message in the queue also goes out on the events socket as an e
 of type `queue`, on the session's frame. Its `value` is the identifier `queue list`
 shows, and its `queue` object carries `op`: `added` when the message is queued,
 `taken` when its turn takes it, `dropped` when `queue drop` removes it and `edited`
-when `queue edit` rewrites it. The event carries no text, so a gateway presents the
-change and the host sends none. A refused drop or edit sends nothing, and neither do
-the pick and compaction requests that wait in the same queue.
+when `queue edit` rewrites it. The event goes to the clients of that socket only, never
+to a gateway, and it carries no text: a client reads the message with `queue list`. A
+refused drop or edit sends nothing, and neither do the pick and compaction requests
+that wait in the same queue.
 
 Listing needs the viewer role, and dropping or editing needs the member role. A
 session never reaches these verbs, its own queue included, and a steward never

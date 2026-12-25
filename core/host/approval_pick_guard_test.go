@@ -30,7 +30,7 @@ func TestSessionPickRefusesAnotherSessionsApproval(t *testing.T) {
 func TestHubPickRefusesAnotherSessionsApprovalEvenWhenItsDriverAccepts(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
-	beta := &sessionDriver{messages: clitext.NewMessages(), name: "beta", queue: newInputQueue(1), enqueueTimeout: time.Second}
+	beta := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), name: "beta", queue: testQueue(1), enqueueTimeout: time.Second})
 	sessionTab.register("beta", beta)
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
@@ -38,7 +38,7 @@ func TestHubPickRefusesAnotherSessionsApprovalEvenWhenItsDriverAccepts(t *testin
 	if h.Pick("beta", approvalview.Pick(p.id, approvaldesk.Once)) {
 		t.Fatal("hub.Pick accepted another session's approval")
 	}
-	if beta.queue.pending() != 0 {
+	if beta.queue.Len() != 0 {
 		t.Fatal("another session's approval reached that session's driver")
 	}
 	assertSettlement(t, p, false)

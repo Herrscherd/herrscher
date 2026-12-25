@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -12,14 +11,25 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
-	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
+	"github.com/Herrscherd/herrscher/core/internal/session/salon"
+	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -27,11 +37,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-const (
-	pollInterval          = 50 * time.Millisecond
-	maxPollBackoff        = 30 * time.Second
-	defaultEnqueueTimeout = 2 * time.Second
-)
+const defaultEnqueueTimeout = 2 * time.Second
 
 type budgetGate interface {
 	Check(session string) manager.BudgetCheck
@@ -72,71 +78,38 @@ type sessionSink struct {
 }
 
 type sessionDriver struct {
-	held           heldTexts
 	name           string
 	renewLease     func(session string)
 	incarnation    string
 	agent          string
-	activeTurnID   string
-	pickTurnID     string
-	stateMu        sync.Mutex
+	mark           turnMark
+	turnStartMu    sync.Mutex
 	turnStart      time.Time
-	parkStore      parkedTurnStore
-	parkedClaims   map[string]bool
-	heldParked     map[string]bool
-	removedParked  map[string]bool
-	parkEpoch      atomic.Uint64
+	parked         *parkedturns.Book
 	onDayCapParked func()
 	turn           chan struct{}
 	running        atomic.Bool
-	compacting     atomic.Bool
 	interrupts     atomic.Uint64
-	historyCalls   atomic.Uint64
-	channel        string
-	outboxRoot     string
+	files          *outfiles.Box
 	saidElsewhere  bool
-	notices        chan noticeDelivery
+	delivery       *delivery.Delivery
 	quiet          quiet.Gate
-	relays         chan relayedEvent
 	noticeLog      *slog.Logger
-	bindMu         sync.RWMutex
-	gateways       []contracts.GatewaySet
-	toBridge       chan<- contracts.Event
-	bridgeFrames   <-chan contracts.Event
-	inbox          chan contracts.Event
-	replies        replyRouter
-	demuxMu        sync.Mutex
-	demuxDone      chan struct{}
-	queue          *inputQueue
-	renderers      map[string]*gatewayRenderer
-	grantMu        sync.Mutex
-	grants         map[approval.Request]bool
-	verdicts       map[approval.Request]approval.Risk
-	slots          map[string]int
-	nextSlot       int
+	audience       *audience.Audience
+	salons         *salon.Listener
+	link           *bridgelink.Link
+	bridge         *bridgecall.Calls
+	compaction     *compaction.Runner
+	queue          *turnqueue.Queue[queued]
+	agreements     approvaldesk.Memory
 
-	hangup         chan struct{}
 	closingForGood atomic.Bool
 	enqueueTimeout time.Duration
-	probeWait      time.Duration
-	compactionWait time.Duration
 
-	signIns      *signInWaits
-	signInStore  *state.State
-	cursorStore  *state.State
-	signInKeeper *mcpregistry.Keeper
-	notice       signInNotice
-	signInWait   time.Duration
-	suspendMu    sync.Mutex
-	suspended    chan struct{}
+	signIns     *signinwait.Gate
+	cursorStore *state.State
 
-	attachHosts map[string]bool
-	levels      map[string]string
-	salons      map[string]string
-	released    map[string]bool
-	startPoll   func(pollKey, string) context.CancelFunc
-	pollers     map[pollKey]context.CancelFunc
-	sessions    *sessionTable
+	sessions *sessionTable
 
 	participants string
 	persists     *inflight.Writes
@@ -155,25 +128,16 @@ type sessionDriver struct {
 
 	keepsAccess func() bool
 
-	outboundMaxBytes int64
-	fileSenders      map[string]contracts.FileSender
+	fileSenders map[string]contracts.FileSender
 
-	terms             func() modelcatalog.Terms
-	compaction        compactionPolicy
-	percentOf         func() int
-	turnReading       int
-	calls             timeline.Recorder
-	telemetry         otelexport.Exporter
-	turnSpan          turnSpan
-	hostSpent         bool
-	stageSpent        map[string]bool
-	compactMu         sync.Mutex
-	compactWaiting    *compactRequest
-	compactRegistered func()
-	language          func() i18n.Language
-	operator          languageSource
-	warnings          io.Writer
-	messages          *clitext.Messages
+	terms     func() modelcatalog.Terms
+	calls     timeline.Recorder
+	telemetry otelexport.Exporter
+	turnSpan  turnSpan
+	language  func() i18n.Language
+	operator  languageSource
+	warnings  io.Writer
+	messages  *clitext.Messages
 
 	recalls *memory.Recalls
 }
@@ -184,73 +148,67 @@ type queued struct {
 	exchange   exchange
 	interrupts uint64
 	guaranteed bool
-	read       *readEntry
+	read       *readledger.Entry
 	resumed    bool
 	parkID     string
-	parkEpoch  uint64
+	parkRound  uint64
 }
 
-func (d *sessionDriver) boundGateways() []contracts.GatewaySet {
-	d.bindMu.RLock()
-	defer d.bindMu.RUnlock()
-	return slices.Clone(d.gateways)
+func (q queued) Listed() bool {
+	return q.ev.T == eventwire.EventInput
 }
 
-func (d *sessionDriver) attachmentAllowlist() map[string]bool {
-	d.bindMu.RLock()
-	defer d.bindMu.RUnlock()
-	return d.attachHosts
+func (q queued) Guaranteed() bool {
+	return q.guaranteed
 }
 
-func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels, salons map[string]string) {
-	d.bindLocked(gws, levels, salons)
-	d.reportStranded()
+func (q queued) Resumed() bool {
+	return q.resumed
 }
 
-func (d *sessionDriver) bindLocked(gws []contracts.GatewaySet, levels, salons map[string]string) {
-	d.bindMu.Lock()
-	defer d.bindMu.Unlock()
-	d.noteBindChange(d.gateways, gws)
-	d.assignSlots(gws)
-	d.gateways = gws
-	d.levels = levels
-	d.salons = salons
-	d.attachHosts = attachmentHosts(gws)
-	d.reconcilePollersLocked(gws)
+func (d *sessionDriver) bind(following audience.Following) {
+	d.audience.Bind(following)
+	d.salons.Reconcile()
+	d.delivery.Followed()
 }
 
 func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.GatewaySet, toBridge chan<- contracts.Event, fromBridge <-chan contracts.Event, warnings io.Writer) *sessionDriver {
-	inbox := make(chan contracts.Event)
 	driver := &sessionDriver{
-		messages:     messages,
-		warnings:     warnings,
-		name:         name,
-		gateways:     gws,
-		toBridge:     toBridge,
-		bridgeFrames: fromBridge,
-		inbox:        inbox,
-		queue:        newInputQueue(turnQueueCapacity),
-		turn:         make(chan struct{}, 1),
-		renderers:    make(map[string]*gatewayRenderer),
-		hangup:       make(chan struct{}, 1),
-		seen:         make(map[string]bool),
-		stageSpent:   make(map[string]bool),
-		held:         heldTexts{done: make(chan struct{}), undeliveredSignal: make(chan struct{}, 1)},
-		notices:      make(chan noticeDelivery, noticeQueueCapacity),
-		relays:       make(chan relayedEvent, noticeQueueCapacity),
-		drops:        newDropQueue(),
-		noticeLog:    obs.Stderr(false),
-		gate:         noBudgetGate{},
-		persists:     newPersistWrites(),
+		messages:  messages,
+		warnings:  warnings,
+		name:      name,
+		audience:  audience.New("", audience.Following{Gateways: gws}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		parked:    parkedturns.New(name, nil),
+		turn:      make(chan struct{}, 1),
+		seen:      make(map[string]bool),
+		drops:     newDropQueue(),
+		noticeLog: obs.Stderr(false),
+		gate:      noBudgetGate{},
+		persists:  newPersistWrites(),
 
 		enqueueTimeout: defaultEnqueueTimeout,
-		probeWait:      defaultProbeWait,
-		compactionWait: compactionCallTimeout,
-
-		attachHosts: attachmentHosts(gws),
 	}
-	driver.assignSlots(gws)
-	driver.replies.wake = make(chan struct{}, 1)
-	driver.queue.changed = driver.announceQueue
+	driver.queue = turnqueue.New[queued](turnQueueCapacity, time.Now, driver.announceQueue)
+	driver.bridge = bridgecall.New(bridgecall.Needs{Link: driver.link, GiveUp: driver.Interrupt})
+	driver.salons = driver.salonListener()
+	driver.signIns = signinwait.Open()
+	driver.files = outfiles.NewBox(outfiles.Needs{Log: slog.Default()})
+	driver.deliverThrough(quiet.Gate{})
+	driver.compactWith(&compaction.Policy{}, neverCompacted)
 	return driver
+}
+
+func (d *sessionDriver) deliverThrough(gate quiet.Gate) {
+	d.quiet = gate
+	d.delivery = delivery.New(delivery.Needs{
+		Session:  d.name,
+		Audience: d.audience,
+		Quiet:    gate,
+		Stamp:    d.stamp,
+		Language: d.textLanguage(),
+		Spoken:   d.tellLanguage,
+		After:    time.After,
+		Log:      d.noticeLog,
+	})
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
@@ -322,18 +323,15 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 	if second := receiveTurnEvent(t, frames); second.T != eventwire.EventInput || second.Text != "bonjour" {
 		t.Fatalf("second frame = %q %q, want the input", second.T, second.Text)
 	}
-	if got := d.sessionInfo().Language; got != i18n.French {
-		t.Fatalf("sessionInfo Language = %v, want %v", got, i18n.French)
-	}
 }
 
 type scriptedBudgetGate struct {
-	reasons []state.PauseReason
+	reasons []pause.Reason
 	calls   int
 }
 
 func (g *scriptedBudgetGate) Check(string) manager.BudgetCheck {
-	var reason state.PauseReason
+	var reason pause.Reason
 	if g.calls < len(g.reasons) {
 		reason = g.reasons[g.calls]
 	}
@@ -345,7 +343,7 @@ func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event)
 	d, emitted := identifiedTestDriver(toBridge, fromBridge)
-	d.gate = &scriptedBudgetGate{reasons: []state.PauseReason{state.PausedCost}}
+	d.gate = &scriptedBudgetGate{reasons: []pause.Reason{pause.Cost}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)
@@ -362,7 +360,7 @@ func TestBudgetRefusalAfterATurnCarriesIncarnation(t *testing.T) {
 	toBridge := make(chan contracts.Event, 1)
 	fromBridge := make(chan contracts.Event, 1)
 	d, emitted := identifiedTestDriver(toBridge, fromBridge)
-	d.gate = &scriptedBudgetGate{reasons: []state.PauseReason{0, state.PausedCost}}
+	d.gate = &scriptedBudgetGate{reasons: []pause.Reason{0, pause.Cost}}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go d.pump(ctx)

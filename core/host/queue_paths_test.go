@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -22,8 +23,7 @@ func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver
 	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
 	driver.emitTap = tap.record
-	driver.queue = newInputQueue(1)
-	driver.queue.changed = driver.announceQueue
+	driver.queue = turnqueue.New[queued](1, time.Now, driver.announceQueue)
 	driver.enqueueTimeout = enqueueTimeout
 	mustPush(t, driver.queue, inputFrame("occupe"))
 	return driver, tap
@@ -43,8 +43,8 @@ func TestAFullQueueRefusingASubmitAnnouncesItOnceWhenItsSendIsCancelled(t *testi
 	driver, tap := fullQueueDriver(t, time.Minute)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := driver.submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}, exchange{}); !errors.Is(err, errQueueCanceled) {
-		t.Fatalf("submit on a full queue with a cancelled context = %v, want errQueueCanceled", err)
+	if err := driver.submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}, exchange{}); !errors.Is(err, turnqueue.ErrCanceled) {
+		t.Fatalf("submit on a full queue with a cancelled context = %v, want turnqueue.ErrCanceled", err)
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "passerelle" {
 		t.Fatalf("abandoned %q, want exactly the gateway message once", got)
@@ -118,7 +118,7 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 			record:      func(string, state.TranscriptEntry) error { return nil },
 			recordUsage: func(context.Context, state.Session, []usage.Record) {},
 		}
-		driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
+		driver := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites()})
 		gate := attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-q"}, runtime)
 		gate.deliverMu.Lock()
 		defer gate.deliverMu.Unlock()

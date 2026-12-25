@@ -78,29 +78,22 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 	}
 }
 
-func TestMineAndReviewRequestedFollowTheConnectedLogin(t *testing.T) {
+func TestMineFollowsTheConnectedLogin(t *testing.T) {
 	opened := forge.PullRequestRecord{Revision: "r1", Author: "Shan-Bot"}
 	cases := []struct {
-		name          string
-		record        forge.PullRequestRecord
-		reviewers     forge.PullRequestReviewers
-		viewer        string
-		wantMine      *bool
-		wantRequested *bool
+		name     string
+		record   forge.PullRequestRecord
+		viewer   string
+		wantMine *bool
 	}{
-		{"the connected login is compared without regard to case", opened, reviewersAt("r1"), "shan-bot", boolPtr(true), boolPtr(true)},
-		{"another login is not mine", opened, reviewersAt("r1"), "ana", boolPtr(false), boolPtr(true)},
-		{"an unknown login leaves both absent", opened, reviewersAt("r1"), "", nil, nil},
-		{"an unknown author leaves mine absent", forge.PullRequestRecord{Revision: "r1"}, reviewersAt("r1"), "ana", nil, boolPtr(true)},
-		{"an approval by the connected login is no longer requested", opened, reviewersAt("r1", reviewerIn("ANA", contracts.ReviewerApproved)), "ana", boolPtr(false), boolPtr(false)},
-		{"a changes request by the connected login is no longer requested", opened, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerChangesRequested)), "ana", boolPtr(false), boolPtr(false)},
-		{"a comment is not a decision, so the review is still requested", opened, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerCommented)), "ana", boolPtr(false), boolPtr(true)},
-		{"reviewers read on another revision leave requested absent", opened, reviewersAt("r0"), "ana", boolPtr(false), nil},
+		{"the connected login is compared without regard to case", opened, "shan-bot", boolPtr(true)},
+		{"another login is not mine", opened, "ana", boolPtr(false)},
+		{"an unknown login leaves mine absent", opened, "", nil},
+		{"an unknown author leaves mine absent", forge.PullRequestRecord{Revision: "r1"}, "ana", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			assertOptional(t, "mine", mineOf(tc.record, tc.viewer), tc.wantMine)
-			assertOptional(t, "reviewRequested", reviewRequestedOf(tc.record, tc.reviewers, tc.viewer), tc.wantRequested)
 		})
 	}
 }

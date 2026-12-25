@@ -49,11 +49,10 @@ func TestAPlainAddOverADeclaredConnectionIsRefusedBeforeTheCatalogAdds(t *testin
 func TestAnOAuthAddOverAConnectionDeclaredMeanwhileIsUndone(t *testing.T) {
 	provider := newOAuthProvider(t)
 	rig, tokens := newOAuthAddRigOwnedBy(t, provider, "sam")
-	writes := watchLedgerWrites(rig)
 
 	done := rig.callAsync(t.Context(), t, "alpha", "add", "box", "--kind", "oauth", "--agents", "read")
 	rig.allowOnly(t, oauthAddSubject)
-	awaitSignal(t, writes.changed, "the link to be noted with its message", writes.linkNoted())
+	awaitLinkNoted(t, rig.catalog.Dir())
 	if err := rig.store.AddDeclaredConnection("alpha:box", "alpha", "sam", false, noComputedConnections); err != nil {
 		t.Fatalf("declare alpha:box during the sign in: %v", err)
 	}

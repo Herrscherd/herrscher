@@ -1,79 +1,77 @@
 package host
 
 import (
-	"bytes"
-	"context"
+	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 )
 
-func TestAPendingRecordLeftByAStopIsDroppedAtRestart(t *testing.T) {
-	dir := t.TempDir()
-	ledger := newOperatorPostLedger(dir)
-	if _, err := ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "room-1"}}); err != nil {
-		t.Fatalf("reserve: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, connectors.OperatorPostsFile)); err != nil {
-		t.Fatalf("the reserved conversation is not noted: %v", err)
-	}
-
-	if _, err := ledger.withdrawLeft(context.Background(), nil, nil); err != nil {
-		t.Fatalf("withdrawLeft: %v", err)
-	}
-
-	if _, err := os.Stat(filepath.Join(dir, connectors.OperatorPostsFile)); !os.IsNotExist(err) {
-		t.Fatalf("the pending record survived the restart: %v", err)
-	}
+func ledgerFile(dir string) string {
+	return filepath.Join(dir, connectors.OperatorPostsFile)
 }
 
-func TestSettleReplacesTheReservedRecordWithThePostedMessage(t *testing.T) {
-	dir := t.TempDir()
-	ledger := newOperatorPostLedger(dir)
-	reserved, err := ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "room-1"}})
+func notedPosts(t *testing.T, dir string) []operatorpost.Record {
+	t.Helper()
+	raw, err := os.ReadFile(ledgerFile(dir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
-		t.Fatalf("reserve: %v", err)
+		t.Fatalf("read the ledger: %v", err)
 	}
-	if settleErr := ledger.settle(reserved, []operatorPost{{conv: contracts.Conversation{Gateway: "chat", ID: "room-1"}, id: "msg-9", token: newRecordToken()}}); settleErr != nil {
-		t.Fatalf("settle: %v", settleErr)
+	var records []operatorpost.Record
+	if err := json.Unmarshal(raw, &records); err != nil {
+		t.Fatalf("decode the ledger: %v", err)
 	}
+	return records
+}
 
-	records, err := ledger.load()
-	if err != nil || len(records) != 1 || records[0].Message != "msg-9" {
-		t.Fatalf("records after settle = %+v, %v, want the posted message only", records, err)
+func notePosts(t *testing.T, dir string, records ...operatorpost.Record) {
+	t.Helper()
+	raw, err := json.Marshal(records)
+	if err != nil {
+		t.Fatalf("encode the ledger: %v", err)
+	}
+	writeLedger(t, dir, raw)
+}
+
+func writeTokenlessLedger(t *testing.T, dir string) {
+	t.Helper()
+	writeLedger(t, dir, []byte(`[{"gateway":"chat","conversation":"c1","message":"private-5"}]`))
+}
+
+func writeLedger(t *testing.T, dir string, raw []byte) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(ledgerFile(dir), raw, 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 
-func TestALedgerWithAnEntryWithoutATokenIsRefusedAndKeptAsItIs(t *testing.T) {
-	dir := t.TempDir()
-	ledger := newOperatorPostLedger(dir)
-	raw := []byte(`[{"gateway":"chat","conversation":"c1","message":"private-5"}]`)
-	if err := os.WriteFile(ledger.path, raw, 0o600); err != nil {
-		t.Fatalf("WriteFile: %v", err)
+func breakLedger(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.RemoveAll(ledgerFile(dir)); err != nil {
+		t.Error(err)
 	}
+	if err := os.MkdirAll(ledgerFile(dir), 0o700); err != nil {
+		t.Error(err)
+	}
+}
 
-	if err := ledger.verify(); !errors.Is(err, errLedgerEntryWithoutToken) {
-		t.Fatalf("verify = %v, want errLedgerEntryWithoutToken", err)
-	}
-	if _, err := ledger.reserve([]operatorPostRecord{{Gateway: "chat", Conversation: "c2"}}); !errors.Is(err, errLedgerEntryWithoutToken) {
-		t.Fatalf("reserve = %v, want errLedgerEntryWithoutToken", err)
-	}
-	if err := ledger.settle(nil, nil); !errors.Is(err, errLedgerEntryWithoutToken) {
-		t.Fatalf("settle = %v, want errLedgerEntryWithoutToken", err)
-	}
-	if err := ledger.forgetTokens([]string{"t-any"}); !errors.Is(err, errLedgerEntryWithoutToken) {
-		t.Fatalf("forgetTokens = %v, want errLedgerEntryWithoutToken", err)
-	}
-	if _, err := ledger.withdrawLeft(context.Background(), nil, nil); !errors.Is(err, errLedgerEntryWithoutToken) {
-		t.Fatalf("withdrawLeft = %v, want errLedgerEntryWithoutToken", err)
-	}
-
-	got, err := os.ReadFile(ledger.path)
-	if err != nil || !bytes.Equal(got, raw) {
-		t.Fatalf("the ledger after the refusals = %q, %v, want it kept as it was", got, err)
-	}
+func awaitLinkNoted(t *testing.T, dir string) {
+	t.Helper()
+	awaitSignal(t, pollEvery(t, 5*time.Millisecond), "the link to be noted with its message", func() bool {
+		raw, err := os.ReadFile(ledgerFile(dir))
+		return err == nil && strings.Contains(string(raw), "private-1")
+	})
 }

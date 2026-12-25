@@ -280,8 +280,8 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	sessions.store = store
 	sessions.relief.oldest = options.usage.OldestDaySpend
 	go sessions.runDayRelief(ctx)
-	sessions.quiet = noticeGate{store: store, now: time.Now}
-	sessions.ledger = newOperatorPostLedger(partDir).withQuiet(sessions.quiet)
+	sessions.quiet = quietGateOf(store, time.Now, runAfter)
+	sessions.ledger = operatorLedgerIn(partDir)
 	sessions.recalls = openMemoryRecalls(options.StatePath, log)
 	go sessions.recalls.Run(ctx)
 	defer sessions.recalls.FlushLogged(context.WithoutCancel(ctx))
@@ -366,6 +366,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	resolveGateways := options.gatewayResolver(gws)
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, connectors.WithdrawWait)
 	deps.connectors.withdrawLeft(withdrawCtx, resolveGateways, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
+	sessions.withdrawLeftPosts(withdrawCtx, resolveGateways())
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
 	syncStopped := make(chan struct{})

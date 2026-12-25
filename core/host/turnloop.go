@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -94,7 +95,7 @@ type sessionDriver struct {
 	outboxRoot     string
 	saidElsewhere  bool
 	notices        chan noticeDelivery
-	quiet          noticeGate
+	quiet          quiet.Gate
 	relays         chan relayedEvent
 	noticeLog      *slog.Logger
 	bindMu         sync.RWMutex

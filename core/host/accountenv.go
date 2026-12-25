@@ -172,7 +172,7 @@ func profileUsers(sessions []state.Session, vendor, name string, isDefault bool)
 	var names []string
 	for index := range sessions {
 		session := &sessions[index]
-		if session.Vendor != vendor {
+		if !usesLocalAccounts(session, vendor) {
 			continue
 		}
 		if session.Account == name || (isDefault && session.Account == "") {
@@ -194,11 +194,16 @@ func ResumingSessions(owner *clitext.Messages, vendor string) ([]string, error) 
 func resumingUnder(sessions []state.Session, vendor string) []string {
 	var names []string
 	for index := range sessions {
-		if sessions[index].Vendor == vendor && sessions[index].Account == "" && sessions[index].ResumeToken != "" {
-			names = append(names, sessions[index].Name)
+		session := &sessions[index]
+		if usesLocalAccounts(session, vendor) && session.Account == "" && session.ResumeToken != "" {
+			names = append(names, session.Name)
 		}
 	}
 	return names
+}
+
+func usesLocalAccounts(session *state.Session, vendor string) bool {
+	return session.Vendor == vendor && session.Host == ""
 }
 
 const neubloxKeyName = "neublox"

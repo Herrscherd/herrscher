@@ -105,6 +105,10 @@ type remoteAccounts struct {
 	bounds accountBounds
 }
 
+func newRemoteAccounts(remote sessionmove.RemoteWorktree) remoteAccounts {
+	return remoteAccounts{remote: remote, bounds: defaultAccountBounds()}
+}
+
 func (r remoteAccounts) check(ctx context.Context, profile string) error {
 	ctx, cancel := context.WithTimeout(ctx, r.bounds.check)
 	defer cancel()

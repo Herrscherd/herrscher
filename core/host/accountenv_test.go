@@ -171,6 +171,7 @@ func TestResumingUnderFollowsOnlySessionsWithoutAnAccount(t *testing.T) {
 		{Name: "b", Vendor: backendfixture.Kind, Account: "perso", ResumeToken: "t"},
 		{Name: "c", Vendor: backendfixture.Kind},
 		{Name: "d", Vendor: "otherkind", ResumeToken: "t"},
+		{Name: "e", Vendor: backendfixture.Kind, ResumeToken: "t", Host: "box"},
 	}
 	got := resumingUnder(sessions, backendfixture.Kind)
 	if len(got) != 1 || got[0] != "a" {
@@ -229,6 +230,8 @@ func TestProfileUsersCountsSessionsFollowingTheDefault(t *testing.T) {
 		{Name: "defaut", Vendor: backendfixture.Kind},
 		{Name: "autre", Vendor: backendfixture.Kind, Account: "boulot"},
 		{Name: "autre-vendeur", Vendor: "otherkind"},
+		{Name: "explicite-distante", Vendor: backendfixture.Kind, Account: "perso", Host: "box"},
+		{Name: "defaut-distante", Vendor: backendfixture.Kind, Host: "box"},
 	}
 	if got := profileUsers(sessions, backendfixture.Kind, "perso", false); !slices.Equal(got, []string{"explicite"}) {
 		t.Fatalf("users of a non-default profile = %v, want the session that chose it", got)

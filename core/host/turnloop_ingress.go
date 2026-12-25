@@ -158,12 +158,10 @@ func (d *sessionDriver) clearAwaitedReply(awaited *awaitedReply) {
 
 func (d *sessionDriver) run(parent context.Context) {
 	ctx, cancel := context.WithCancel(parent)
-	defer d.stopHeld(ctx)
+	defer d.delivery.Stop(ctx)
 	defer cancel()
-	d.setHeldLifetime(ctx)
 	d.listeners.Listen(d.audience.Sources, func(source audience.Source) context.CancelFunc { return d.startPoll(ctx, source) })
-	d.goRelease(func() { d.deliverNotices(ctx) })
-	d.goRelease(func() { d.reportUndelivered(ctx) })
+	d.delivery.Start(ctx)
 	d.pump(ctx)
 }
 

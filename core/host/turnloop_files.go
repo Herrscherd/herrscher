@@ -103,7 +103,7 @@ func (d *sessionDriver) noticeUnsentFiles(ctx context.Context, room audience.Roo
 		return
 	}
 	notice := d.hostText(clitext.OutboundFailed, map[string]any{clitext.ParamNames: d.noticeNames(fileNames(files))})
-	d.emitTo(ctx, room, d.stamp(contracts.Event{T: eventwire.EventStatus, Text: notice}))
+	d.delivery.Emit(ctx, room, contracts.Event{T: eventwire.EventStatus, Text: notice})
 }
 
 func (d *sessionDriver) sendFileBatch(ctx context.Context, room audience.Room, sender contracts.FileSender, batch []contracts.OutboundFile) {

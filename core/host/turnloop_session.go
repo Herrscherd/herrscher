@@ -67,6 +67,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.terms = identity.terms
 	driver.language = identity.language
 	driver.operator = identity.operator
+	driver.deliverThrough(sessions.quiet)
 	sessions.attachCompaction(driver, name)
 	if gate != nil {
 		driver.gate = gate

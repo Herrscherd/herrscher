@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -71,13 +72,13 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 		return forgetNothing
 	}
 	if wait.Code == 0 {
-		driver.tellAllGateways(ctx, notice)
+		driver.delivery.Tell(ctx, notice)
 		return forgetNothing
 	}
-	forget, err := ledger.SendRecorded(ctx, driver.operatorAudience(driver.tellLanguage()), notice, wait, noticeTimeout)
+	forget, err := ledger.SendRecorded(ctx, driver.operatorAudience(driver.tellLanguage()), notice, wait, delivery.NoticeWait)
 	if err != nil {
 		slog.Warn("the notice for the gateways was not recorded: its ledger refused the reservation", "err", err)
-		driver.tellAllGateways(ctx, notice)
+		driver.delivery.Tell(ctx, notice)
 		return forgetNothing
 	}
 	return forget

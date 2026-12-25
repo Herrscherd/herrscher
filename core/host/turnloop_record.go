@@ -141,10 +141,8 @@ func (d *sessionDriver) recordInterruption() error {
 }
 
 func (d *sessionDriver) currentTurnID() string {
-	if d.activeTurnID != "" {
-		return d.activeTurnID
-	}
-	return d.pickTurnID
+	turnID, _ := d.mark.Current()
+	return turnID
 }
 
 func (d *sessionDriver) enforceTokenGuard(ctx context.Context, guard *tokenGuard, e contracts.Event) {

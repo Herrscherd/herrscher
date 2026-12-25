@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -24,8 +23,6 @@ import (
 const (
 	defaultCompactPercent = 92
 	percentScale          = 100
-	noticeTimeout         = 10 * time.Second
-	noticeQueueCapacity   = 32
 )
 
 type compactUnavailableError struct {

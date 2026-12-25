@@ -24,16 +24,11 @@ func followersOf(driver *sessionDriver) []contracts.GatewaySet {
 
 func shareChannel(driver *sessionDriver, channel string) {
 	driver.audience = audience.New(channel, audience.Following{Gateways: followersOf(driver)})
+	driver.deliverThrough(driver.quiet)
 }
 
 func holdToAgreements(driver *sessionDriver, kind string) {
 	driver.audience.Bind(audience.Following{Gateways: followersOf(driver), Levels: map[string]string{kind: audience.LevelAgreements}})
-}
-
-func releaseGateway(driver *sessionDriver, gone contracts.Gateway) {
-	staying := followersOf(driver)
-	driver.audience.Bind(audience.Following{Gateways: append(followersOf(driver), contracts.GatewaySet{Gateway: gone})})
-	driver.audience.Bind(audience.Following{Gateways: staying})
 }
 
 func pinnedSource(kind, channel string, reader contracts.ChannelReader) audience.Source {

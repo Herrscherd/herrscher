@@ -14,10 +14,9 @@ import (
 func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	var release func()
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	table.quiet = quietGateOf(storeWithWindow(t, windowAroundNoon()), quietNoon, func(_ time.Duration, fire func()) { release = fire })
+	gate := quietGateOf(storeWithWindow(t, windowAroundNoon()), quietNoon, func(_ time.Duration, fire func()) { release = fire })
 	driver := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
-	table.register("s1", driver)
+	driver.deliverThrough(gate)
 
 	const note = "plugin note held by the window"
 	driver.fanOutHost(context.Background(), driver.compactionDone(contracts.TriggerManual, nil, note, 3))
@@ -30,8 +29,8 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 	}
 	release()
 	select {
-	case relay := <-driver.relays:
-		driver.relayEvent(context.Background(), relay)
+	case relay := <-driver.delivery.Relays():
+		driver.delivery.Show(context.Background(), relay, false)
 	case <-time.After(5 * time.Second):
 		t.Fatal("the held text was not released at the end of the quiet window")
 	}

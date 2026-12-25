@@ -16,8 +16,8 @@ func refusingDriver(t *testing.T, tap *socketTap) *sessionDriver {
 	if tap != nil {
 		driver.emitTap = tap.record
 	}
-	driver.activeTurnID = "turn-of-active"
-	driver.pickTurnID = "turn-of-pick"
+	driver.mark.Pick("turn-of-pick")
+	driver.mark.Open("turn-of-active")
 	mustPush(t, driver.queue, inputFrame("occupant"))
 	return driver
 }

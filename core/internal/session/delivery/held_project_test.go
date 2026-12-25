@@ -1,4 +1,4 @@
-package host
+package delivery
 
 import (
 	"testing"
@@ -7,15 +7,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
-func projectRelay(gateway contracts.Gateway) relayedEvent {
-	return relayedEvent{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Project: "lib"}}
+func projectRelay(gateway contracts.Gateway) Relay {
+	return Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Project: "lib"}}
 }
 
 func TestAQueuedProjectRelayCutByTheStopIsCounted(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
+	driver, _ := quietDelivery(gateway)
 	driver.relays <- projectRelay(gateway)
-	driver.stopHeld(t.Context())
+	driver.Stop(t.Context())
 
 	if total := sumLossCounts(gateway); total != 1 {
 		t.Fatalf("a queued project relay cut by the stop was told %d lost, want 1", total)
@@ -24,11 +24,11 @@ func TestAQueuedProjectRelayCutByTheStopIsCounted(t *testing.T) {
 
 func TestAProjectRelayArrivingAfterTheStopIsCounted(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
-	driver.stopHeld(t.Context())
+	driver, _ := quietDelivery(gateway)
+	driver.Stop(t.Context())
 
-	driver.holdRelay(t.Context(), projectRelay(gateway))
-	if held := len(driver.held.items); held != 0 {
+	driver.holdAndShowState(t.Context(), projectRelay(gateway))
+	if held := len(driver.held); held != 0 {
 		t.Fatalf("a project relay held after the stop stayed in the held list (%d items), want none", held)
 	}
 	if total := sumLossCounts(gateway); total != 1 {
@@ -38,10 +38,11 @@ func TestAProjectRelayArrivingAfterTheStopIsCounted(t *testing.T) {
 
 func TestAProjectRelayCountedAfterTheStopIsReportedOnce(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
-	driver.stopHeld(t.Context())
+	driver, _ := quietDelivery(gateway)
+	driver.Stop(t.Context())
 
-	driver.countAfterStop(t.Context(), roomAt(0, gateway), unreadCount(projectRelay(gateway)))
+	relay := projectRelay(gateway)
+	driver.countAfterStop(t.Context(), roomAt(0, gateway), relay.unread())
 	if total := sumLossCounts(gateway); total != 1 {
 		t.Fatalf("a project relay counted after the stop was told %d lost, want 1", total)
 	}

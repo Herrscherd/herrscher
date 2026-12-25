@@ -1,10 +1,8 @@
-package host
+package delivery
 
 import (
 	"bytes"
 	"context"
-	"errors"
-	"io"
 	"log/slog"
 	"strings"
 	"sync/atomic"
@@ -14,30 +12,19 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
-func releasingQuietDriver(t *testing.T, gateway contracts.Gateway) (*sessionDriver, *func()) {
-	t.Helper()
-	var release func()
-	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	table.quiet = quietGateOf(storeWithWindow(t, windowAroundNoon()), quietNoon, func(_ time.Duration, fire func()) { release = fire })
-	driver := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
-	table.register("s1", driver)
-	return driver, &release
-}
-
-func scriptedDeadlines(t *testing.T, driver *sessionDriver) chan chan time.Time {
+func scriptedDeadlines(t *testing.T, driver *Delivery) chan chan time.Time {
 	t.Helper()
 	requests := make(chan chan time.Time, 16)
-	driver.held.mu.Lock()
-	driver.held.deadline = func() <-chan time.Time {
+	driver.mu.Lock()
+	driver.needs.After = func(time.Duration) <-chan time.Time {
 		fire := make(chan time.Time)
 		requests <- fire
 		return fire
 	}
-	driver.held.mu.Unlock()
+	driver.mu.Unlock()
 	return requests
 }
 
@@ -52,9 +39,9 @@ func awaitDeadline(t *testing.T, requests chan chan time.Time) chan time.Time {
 	}
 }
 
-func fillRelayQueue(driver *sessionDriver, gateway contracts.Gateway) {
+func fillRelayQueue(driver *Delivery, gateway contracts.Gateway) {
 	for range cap(driver.relays) {
-		driver.relays <- relayedEvent{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Text: "pad"}, bypassElsewhere: true}
+		driver.relays <- Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Text: "pad"}, bypassElsewhere: true}
 	}
 }
 
@@ -84,34 +71,39 @@ func lossCounts(gateway *emittingNoticeGateway) []int {
 	return counts
 }
 
-func drainReleased(t *testing.T, driver *sessionDriver, done func() bool) {
+func drainReleased(t *testing.T, driver *Delivery, done func() bool) {
+	t.Helper()
+	drainReleasedWhile(t, driver, false, done)
+}
+
+func drainReleasedWhile(t *testing.T, driver *Delivery, saidElsewhere bool, done func() bool) {
 	t.Helper()
 	deadline := time.After(10 * time.Second)
 	for !done() {
 		select {
 		case relay := <-driver.relays:
-			driver.relayEvent(t.Context(), relay)
+			driver.Show(t.Context(), relay, saidElsewhere)
 		case <-deadline:
 			t.Fatal("the held texts did not reach the gateway at the end of the quiet window")
 		}
 	}
 }
 
-func holdNoticesAt(t *testing.T, driver *sessionDriver, gateway contracts.Gateway, index, count int) {
+func holdNoticesAt(t *testing.T, driver *Delivery, gateway contracts.Gateway, index, count int) {
 	t.Helper()
 	for range count {
 		notice := accountNotice()
-		driver.relayEvent(t.Context(), relayedEvent{room: roomAt(index, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true, notice: &notice})
+		driver.Show(t.Context(), Relay{room: roomAt(index, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true, notice: &notice}, false)
 	}
 }
 
 func TestQuietWindowReleasesEveryHeldNoticeWhenTheRelayQueueIsFull(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, release := releasingQuietDriver(t, gateway)
+	driver, hours := quietDelivery(gateway)
 	fillRelayQueue(driver, gateway)
 	holdNoticesAt(t, driver, gateway, 0, 40)
 
-	go (*release)()
+	go hours.end()
 	drainReleased(t, driver, func() bool { return countNoticeEvents(gateway) == 40 })
 	if counts := lossCounts(gateway); len(counts) != 0 {
 		t.Fatalf("%d loss notices for forty notices that all fit the queue, want none: %v", len(counts), counts)
@@ -120,12 +112,12 @@ func TestQuietWindowReleasesEveryHeldNoticeWhenTheRelayQueueIsFull(t *testing.T)
 
 func TestQuietWindowCountsTheNoticesBeyondTheHeldBoundAndReportsThem(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, release := releasingQuietDriver(t, gateway)
-	holdNoticesAt(t, driver, gateway, 0, maxHeldTexts+44)
+	driver, hours := quietDelivery(gateway)
+	holdNoticesAt(t, driver, gateway, 0, maxHeld+44)
 
-	go (*release)()
+	go hours.end()
 	drainReleased(t, driver, func() bool {
-		return countNoticeEvents(gateway) == maxHeldTexts && len(lossCounts(gateway)) == 1
+		return countNoticeEvents(gateway) == maxHeld && len(lossCounts(gateway)) == 1
 	})
 	if counts := lossCounts(gateway); counts[0] != 44 {
 		t.Fatalf("the loss notice counts %d, want the 44 notices lost beyond the bound", counts[0])
@@ -134,12 +126,12 @@ func TestQuietWindowCountsTheNoticesBeyondTheHeldBoundAndReportsThem(t *testing.
 
 func TestAHeldTextWhoseDeadlineIsMissedIsCountedAndReported(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, release := releasingQuietDriver(t, gateway)
+	driver, hours := quietDelivery(gateway)
 	requests := scriptedDeadlines(t, driver)
 	fillRelayQueue(driver, gateway)
 	holdNoticesAt(t, driver, gateway, 0, 3)
 
-	go (*release)()
+	go hours.end()
 	close(awaitDeadline(t, requests))
 	drainReleased(t, driver, func() bool { return len(lossCounts(gateway)) == 1 })
 	if delivered := countNoticeEvents(gateway); delivered != 0 {
@@ -152,12 +144,12 @@ func TestAHeldTextWhoseDeadlineIsMissedIsCountedAndReported(t *testing.T) {
 
 func TestOneDeadlineCoversEveryHeldTextOfAGateway(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, release := releasingQuietDriver(t, gateway)
+	driver, hours := quietDelivery(gateway)
 	requests := scriptedDeadlines(t, driver)
 	fillRelayQueue(driver, gateway)
 	holdNoticesAt(t, driver, gateway, 0, 40)
 
-	go (*release)()
+	go hours.end()
 	close(awaitDeadline(t, requests))
 	drainReleased(t, driver, func() bool { return len(lossCounts(gateway)) == 1 })
 	if extra := len(requests); extra != 0 {
@@ -170,13 +162,13 @@ func TestOneDeadlineCoversEveryHeldTextOfAGateway(t *testing.T) {
 
 func TestAGatewayReleaseDoesNotWaitForAnother(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, release := releasingQuietDriver(t, gateway)
+	driver, hours := quietDelivery(gateway)
 	requests := scriptedDeadlines(t, driver)
 	fillRelayQueue(driver, gateway)
 	holdNoticesAt(t, driver, gateway, 0, 2)
 	holdNoticesAt(t, driver, gateway, 1, 2)
 
-	go (*release)()
+	go hours.end()
 	first := awaitDeadline(t, requests)
 	second := awaitDeadline(t, requests)
 	close(first)
@@ -186,30 +178,29 @@ func TestAGatewayReleaseDoesNotWaitForAnother(t *testing.T) {
 
 func TestTheLossReportIsNotDroppedWhenTheSessionSaidItElsewhere(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, release := releasingQuietDriver(t, gateway)
+	driver, hours := quietDelivery(gateway)
 	requests := scriptedDeadlines(t, driver)
 	fillRelayQueue(driver, gateway)
 	holdNoticesAt(t, driver, gateway, 0, 3)
 
-	go (*release)()
+	go hours.end()
 	close(awaitDeadline(t, requests))
-	driver.saidElsewhere = true
-	drainReleased(t, driver, func() bool { return len(lossCounts(gateway)) == 1 })
+	drainReleasedWhile(t, driver, true, func() bool { return len(lossCounts(gateway)) == 1 })
 }
 
 func TestStoppingTheSessionDoesNotWaitForTheReleaseDeadline(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, release := releasingQuietDriver(t, gateway)
+	driver, hours := quietDelivery(gateway)
 	fillRelayQueue(driver, gateway)
 	holdNoticesAt(t, driver, gateway, 0, 2)
 	ctx, stop := context.WithCancel(t.Context())
-	driver.setHeldLifetime(ctx)
+	driver.liveUntil(ctx)
 
-	(*release)()
+	hours.end()
 	stop()
 	joined := make(chan struct{})
 	go func() {
-		driver.stopHeld(t.Context())
+		driver.Stop(t.Context())
 		close(joined)
 	}()
 	select {
@@ -222,34 +213,34 @@ func TestStoppingTheSessionDoesNotWaitForTheReleaseDeadline(t *testing.T) {
 func TestStopHeldReturnsOnlyAfterAReleaseGoroutineHasFinished(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-		driver, _ := releasingQuietDriver(t, gateway)
+		driver, _ := quietDelivery(gateway)
 		fillRelayQueue(driver, gateway)
 		ctx, stop := context.WithCancel(t.Context())
-		driver.setHeldLifetime(ctx)
+		driver.liveUntil(ctx)
 		gate := make(chan struct{})
 		never := make(chan time.Time)
-		item := heldItem{room: roomAt(0, gateway), relay: &relayedEvent{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject}}}
+		item := heldItem{room: roomAt(0, gateway), relay: &Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject}}}
 		driver.goRelease(func() {
-			driver.sendHeld(item, never, ctx.Done())
+			driver.requeue(item, never)
 			<-gate
 		})
 
 		stop()
 		returned := make(chan struct{})
 		go func() {
-			driver.stopHeld(t.Context())
+			driver.Stop(t.Context())
 			close(returned)
 		}()
 		select {
 		case <-returned:
-			t.Fatal("stopHeld returned while a release goroutine was still running")
+			t.Fatal("Stop returned while a release goroutine was still running")
 		case <-time.After(2 * time.Second):
 		}
 		close(gate)
 		select {
 		case <-returned:
 		case <-time.After(5 * time.Second):
-			t.Fatal("stopHeld did not return once the release goroutine finished")
+			t.Fatal("Stop did not return once the release goroutine finished")
 		}
 	})
 }
@@ -264,18 +255,18 @@ func sumLossCounts(gateway *emittingNoticeGateway) int {
 
 func TestANoticeHeldAfterTheStopIsLoggedNotHeld(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
+	driver, _ := quietDelivery(gateway)
 	var logged bytes.Buffer
-	driver.noticeLog = slog.New(slog.NewTextHandler(&logged, nil))
-	driver.stopHeld(t.Context())
+	driver.log = slog.New(slog.NewTextHandler(&logged, nil))
+	driver.Stop(t.Context())
 
 	driver.holdNotice(t.Context(), noticeDelivery{room: roomAt(0, gateway), notice: accountNotice()})
-	if !strings.Contains(logged.String(), "held notice arrived after the session stopped") {
+	if !strings.Contains(logged.String(), "held text arrived after the session stopped") {
 		t.Fatalf("a notice held after the stop left no trace in the log: %q", logged.String())
 	}
-	driver.held.mu.Lock()
-	held := len(driver.held.items)
-	driver.held.mu.Unlock()
+	driver.mu.Lock()
+	held := len(driver.held)
+	driver.mu.Unlock()
 	if held != 0 {
 		t.Fatalf("a notice held after the stop stayed in the held list (%d items), want none", held)
 	}
@@ -287,19 +278,19 @@ func TestANoticeHeldAfterTheStopIsLoggedNotHeld(t *testing.T) {
 func TestAnExpiredDeadlineWithAFreeQueueSendsNothing(t *testing.T) {
 	for range 200 {
 		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-		driver, _ := releasingQuietDriver(t, gateway)
+		driver, _ := quietDelivery(gateway)
 		expired := make(chan time.Time)
 		close(expired)
-		driver.held.mu.Lock()
-		driver.held.deadline = func() <-chan time.Time { return expired }
-		driver.held.mu.Unlock()
+		driver.mu.Lock()
+		driver.needs.After = func(time.Duration) <-chan time.Time { return expired }
+		driver.mu.Unlock()
 		held := roomAt(0, gateway)
 		group := []heldItem{
-			{room: held, relay: &relayedEvent{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "late"}}},
-			{room: held, relay: &relayedEvent{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "later"}}},
+			{room: held, relay: &Relay{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "late"}}},
+			{room: held, relay: &Relay{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "later"}}},
 		}
 
-		driver.releaseGateway(make(chan struct{}), group, nil)
+		driver.releaseRoom(&release{room: held, items: group})
 
 		if queued := len(driver.relays); queued != 1 {
 			t.Fatalf("%d relays queued for two texts whose deadline had passed, want only the loss report", queued)
@@ -314,14 +305,14 @@ func TestAnExpiredDeadlineWithAFreeQueueSendsNothing(t *testing.T) {
 func TestAHeldTextReleasedAfterTheStopIsCountedOnce(t *testing.T) {
 	for range 200 {
 		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-		driver, _ := releasingQuietDriver(t, gateway)
+		driver, _ := quietDelivery(gateway)
 		ctx, stop := context.WithCancel(t.Context())
-		driver.setHeldLifetime(ctx)
+		driver.liveUntil(ctx)
 		stop()
 		held := roomAt(0, gateway)
-		group := []heldItem{{room: held, relay: &relayedEvent{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "held"}}}}
-		driver.goRelease(func() { driver.releaseGateway(ctx.Done(), group, nil) })
-		driver.stopHeld(t.Context())
+		group := []heldItem{{room: held, relay: &Relay{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "held"}}}}
+		driver.goRelease(func() { driver.releaseRoom(&release{room: held, items: group}) })
+		driver.Stop(t.Context())
 
 		if total := sumLossCounts(gateway); total != 1 {
 			t.Fatalf("a held text released after the stop was told %d lost, want exactly 1", total)
@@ -332,14 +323,14 @@ func TestAHeldTextReleasedAfterTheStopIsCountedOnce(t *testing.T) {
 func TestAPumpAfterTheStopDeliversNothingAndCountsWhatItDrops(t *testing.T) {
 	for range 200 {
 		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-		driver, _ := releasingQuietDriver(t, gateway)
+		driver, _ := quietDelivery(gateway)
 		ctx, stop := context.WithCancel(t.Context())
-		driver.setHeldLifetime(ctx)
+		driver.liveUntil(ctx)
 		held := roomAt(0, gateway)
-		driver.relays <- relayedEvent{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "queued"}, bypassElsewhere: true, released: true}
+		driver.relays <- Relay{room: held, event: contracts.Event{T: eventwire.EventProject, Text: "queued"}, bypassElsewhere: true, released: true}
 		stop()
-		driver.pump(ctx)
-		driver.stopHeld(t.Context())
+		driver.Show(ctx, <-driver.relays, false)
+		driver.Stop(t.Context())
 
 		if delivered := countTexts(gateway, "queued"); delivered != 0 {
 			t.Fatalf("%d texts delivered after the session stopped, want none", delivered)
@@ -363,12 +354,12 @@ func countTexts(gateway *emittingNoticeGateway, text string) int {
 func TestAFallbackBlockedOnAFullQueueIsCountedWhenTheSessionStops(t *testing.T) {
 	for range 200 {
 		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-		driver, _ := releasingQuietDriver(t, gateway)
+		driver, _ := quietDelivery(gateway)
 		fillRelayQueue(driver, gateway)
 		ctx, stop := context.WithCancel(t.Context())
-		driver.setHeldLifetime(ctx)
+		driver.liveUntil(ctx)
 		notice := accountNotice()
-		delivery := noticeDelivery{sink: refusingNoticeSink{}, lang: fixedLanguageSource(i18n.French), room: roomAt(0, gateway), notice: notice, released: true, fallback: func() contracts.Event { return contracts.Event{T: eventwire.EventProject, Notice: &notice} }}
+		delivery := noticeDelivery{sink: refusingNoticeSink{}, lang: inFrench, room: roomAt(0, gateway), notice: notice, released: true, fallback: func() contracts.Event { return contracts.Event{T: eventwire.EventProject, Notice: &notice} }}
 		finished := make(chan struct{})
 		go func() {
 			driver.deliverNotice(ctx, delivery)
@@ -380,7 +371,7 @@ func TestAFallbackBlockedOnAFullQueueIsCountedWhenTheSessionStops(t *testing.T) 
 		case <-time.After(5 * time.Second):
 			t.Fatal("a fallback blocked on a full queue outlived the session stop")
 		}
-		driver.stopHeld(t.Context())
+		driver.Stop(t.Context())
 
 		if want := cap(driver.relays) + 1; sumLossCounts(gateway) != want {
 			t.Fatalf("a fallback blocked on a full queue when the session stopped was told %d lost, want %d counted once", sumLossCounts(gateway), want)
@@ -390,11 +381,11 @@ func TestAFallbackBlockedOnAFullQueueIsCountedWhenTheSessionStops(t *testing.T) 
 
 func TestANoticeFallbackAfterTheStopIsCountedNotQueued(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
-	driver.stopHeld(t.Context())
+	driver, _ := quietDelivery(gateway)
+	driver.Stop(t.Context())
 
 	notice := accountNotice()
-	driver.relayNotice(context.Background(), relayedEvent{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, notice: &notice})
+	driver.relayOrWait(context.Background(), Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, notice: &notice})
 
 	if queued := len(driver.relays); queued != 0 {
 		t.Fatalf("%d relays queued after the stop, nothing drains them any more, want none", queued)
@@ -406,12 +397,12 @@ func TestANoticeFallbackAfterTheStopIsCountedNotQueued(t *testing.T) {
 
 func TestANoticeWrittenAfterTheStopIsCountedNotQueued(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
-	driver.stopHeld(t.Context())
+	driver, _ := quietDelivery(gateway)
+	driver.Stop(t.Context())
 
 	notice := accountNotice()
-	driver.relayToGateways(t.Context(), contracts.Event{T: eventwire.EventProject, Notice: &notice})
-	driver.sendNoticeDelivery(t.Context(), noticeDelivery{room: roomAt(0, gateway), notice: notice})
+	driver.Relay(t.Context(), contracts.Event{T: eventwire.EventProject, Notice: &notice})
+	driver.queueOrHold(t.Context(), noticeDelivery{room: roomAt(0, gateway), notice: notice})
 
 	if queued := len(driver.relays) + len(driver.notices); queued != 0 {
 		t.Fatalf("%d texts were queued after the stop, nothing drains them any more, want none", queued)
@@ -423,12 +414,12 @@ func TestANoticeWrittenAfterTheStopIsCountedNotQueued(t *testing.T) {
 
 func TestAHeldRelayAfterTheStopIsCounted(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
-	driver.stopHeld(t.Context())
+	driver, _ := quietDelivery(gateway)
+	driver.Stop(t.Context())
 
 	notice := accountNotice()
-	driver.holdRelay(t.Context(), relayedEvent{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}})
-	if held := len(driver.held.items); held != 0 {
+	driver.holdAndShowState(t.Context(), Relay{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}})
+	if held := len(driver.held); held != 0 {
 		t.Fatalf("a relay held after the stop stayed in the held list (%d items), want none", held)
 	}
 	if total := sumLossCounts(gateway); total != 1 {
@@ -438,11 +429,11 @@ func TestAHeldRelayAfterTheStopIsCounted(t *testing.T) {
 
 func TestStopNeverLosesANoticeTheReleaseWasSending(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, release := releasingQuietDriver(t, gateway)
+	driver, hours := quietDelivery(gateway)
 	holdNoticesAt(t, driver, gateway, 0, 2)
 
-	(*release)()
-	driver.stopHeld(t.Context())
+	hours.end()
+	driver.Stop(t.Context())
 	if total := sumLossCounts(gateway); total != 2 {
 		t.Fatalf("two notices were released into the stop, the gateway was told %d lost, want 2", total)
 	}
@@ -450,41 +441,31 @@ func TestStopNeverLosesANoticeTheReleaseWasSending(t *testing.T) {
 
 func TestTheStopCountsEachCutNoticeExactlyOnce(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, release := releasingQuietDriver(t, gateway)
+	driver, hours := quietDelivery(gateway)
 	requests := scriptedDeadlines(t, driver)
 	fillRelayQueue(driver, gateway)
 	ctx, stop := context.WithCancel(t.Context())
-	driver.setHeldLifetime(ctx)
+	driver.liveUntil(ctx)
 	holdNoticesAt(t, driver, gateway, 0, 2)
 
-	go (*release)()
+	go hours.end()
 	close(awaitDeadline(t, requests))
 	stop()
-	driver.stopHeld(t.Context())
+	driver.Stop(t.Context())
 	if want := cap(driver.relays) + 2; sumLossCounts(gateway) != want {
 		t.Fatalf("the relay queue and two notices were cut at the stop, the gateway was told %d lost, want %d counted once", sumLossCounts(gateway), want)
 	}
 }
 
-type blockingNoticeGateway struct {
-	*noticeGateway
-
-	gate chan struct{}
-}
-
-func (g *blockingNoticeGateway) Emit(contracts.Event) {
-	<-g.gate
-}
-
 func TestAStopBoundsAGatewayThatDoesNotTakeTheReport(t *testing.T) {
 	gateway := &blockingNoticeGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.gate) })
-	driver, _ := releasingQuietDriver(t, gateway)
+	driver, _ := quietDelivery(gateway)
 	driver.holdNotice(t.Context(), noticeDelivery{room: roomAt(0, gateway), notice: accountNotice()})
 
 	returned := make(chan struct{})
 	go func() {
-		driver.stopHeld(t.Context())
+		driver.Stop(t.Context())
 		close(returned)
 	}()
 	select {
@@ -496,67 +477,62 @@ func TestAStopBoundsAGatewayThatDoesNotTakeTheReport(t *testing.T) {
 
 func TestStopReportsTheNoticesItStillHolds(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
+	driver, _ := quietDelivery(gateway)
 	holdNoticesAt(t, driver, gateway, 0, 3)
 
-	driver.stopHeld(t.Context())
+	driver.Stop(t.Context())
 	if counts := lossCounts(gateway); len(counts) != 1 || counts[0] != 3 {
 		t.Fatalf("the session stopped holding 3 notices, the gateway got loss counts %v, want [3]", counts)
 	}
 }
 
-func TestRunEndsTheHeldLifetime(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
+func TestADeliveryEndsWithTheContextItWasStartedWith(t *testing.T) {
+	driver := deliveryTo()
 	parent, cancel := context.WithCancel(t.Context())
+	driver.Start(parent)
 	returned := make(chan struct{})
+	cancel()
 	go func() {
-		driver.run(parent)
+		driver.Stop(t.Context())
 		close(returned)
 	}()
-	cancel()
 	select {
 	case <-returned:
 	case <-time.After(5 * time.Second):
-		t.Fatal("run did not return once its context was cancelled")
+		t.Fatal("stopping did not return once the context was cancelled")
 	}
 	select {
-	case <-driver.heldDone():
+	case <-driver.done:
 	case <-time.After(5 * time.Second):
-		t.Fatal("the held lifetime is still open after run returned")
+		t.Fatal("the lifetime is still open after the stop")
 	}
 }
 
 func TestALossReportQueuedBeforeTheStopIsCountedOnce(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
+	driver, _ := quietDelivery(gateway)
 	ctx, stop := context.WithCancel(t.Context())
-	driver.setHeldLifetime(ctx)
+	driver.liveUntil(ctx)
 
-	driver.reportLoss(ctx.Done(), roomAt(0, gateway), 2)
+	driver.queueLoss(roomAt(0, gateway), 2)
 	stop()
-	driver.stopHeld(t.Context())
+	driver.Stop(t.Context())
 	if total := sumLossCounts(gateway); total != 2 {
 		t.Fatalf("a loss report of 2 queued before the stop was counted %d times, want 2", total)
 	}
 }
 
-type refusingNoticeSink struct{}
-
-func (refusingNoticeSink) Notify(context.Context, contracts.Conversation, i18n.Language, contracts.Notice) (contracts.MessageID, error) {
-	return "", errors.New("gateway down")
-}
-
 func TestANoticeQueuedAtTheStopIsCountedOnce(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
+	driver, _ := quietDelivery(gateway)
 	ctx, stop := context.WithCancel(t.Context())
-	driver.setHeldLifetime(ctx)
-	queued, _ := driver.offerNotice(noticeDelivery{room: roomAt(0, gateway), notice: accountNotice()})
+	driver.liveUntil(ctx)
+	queued, _ := driver.queueNotice(noticeDelivery{room: roomAt(0, gateway), notice: accountNotice()})
 	if !queued {
 		t.Fatal("the notice was not queued before the stop")
 	}
 	stop()
-	driver.stopHeld(t.Context())
+	driver.Stop(t.Context())
 
 	if total := sumLossCounts(gateway); total != 1 {
 		t.Fatalf("a notice queued when the session stopped was told %d lost, want exactly 1", total)
@@ -565,12 +541,12 @@ func TestANoticeQueuedAtTheStopIsCountedOnce(t *testing.T) {
 
 func TestAReleasedHeldNoticeWhoseDeliveryFailsIsCountedOnce(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
+	driver, _ := quietDelivery(gateway)
 	ctx, stop := context.WithCancel(t.Context())
-	driver.setHeldLifetime(ctx)
-	driver.deliverNotice(ctx, noticeDelivery{sink: refusingNoticeSink{}, lang: fixedLanguageSource(i18n.French), room: roomAt(0, gateway), notice: accountNotice(), released: true})
+	driver.liveUntil(ctx)
+	driver.deliverNotice(ctx, noticeDelivery{sink: refusingNoticeSink{}, lang: inFrench, room: roomAt(0, gateway), notice: accountNotice(), released: true})
 	stop()
-	driver.stopHeld(t.Context())
+	driver.Stop(t.Context())
 
 	if total := sumLossCounts(gateway); total != 1 {
 		t.Fatalf("a released held notice whose delivery failed was told %d lost, want exactly 1", total)
@@ -589,18 +565,18 @@ func (s *countingNoticeSink) Notify(context.Context, contracts.Conversation, i18
 func TestANoticeQueuedWhenTheSessionStopsIsCountedNotSent(t *testing.T) {
 	for range 50 {
 		gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-		driver, _ := releasingQuietDriver(t, gateway)
+		driver, _ := quietDelivery(gateway)
 		sink := &countingNoticeSink{}
 		const queued = 8
 		for range queued {
-			if ok, _ := driver.offerNotice(noticeDelivery{sink: sink, lang: fixedLanguageSource(i18n.French), room: roomAt(0, gateway), notice: accountNotice(), released: true}); !ok {
+			if ok, _ := driver.queueNotice(noticeDelivery{sink: sink, lang: inFrench, room: roomAt(0, gateway), notice: accountNotice(), released: true}); !ok {
 				t.Fatal("the notice was not queued before the stop")
 			}
 		}
 		ctx, stop := context.WithCancel(t.Context())
 		stop()
 		driver.deliverNotices(ctx)
-		driver.stopHeld(t.Context())
+		driver.Stop(t.Context())
 
 		if calls := sink.calls.Load(); calls != 0 {
 			t.Fatalf("%d notices queued at the stop were sent, want none", calls)
@@ -613,13 +589,13 @@ func TestANoticeQueuedWhenTheSessionStopsIsCountedNotSent(t *testing.T) {
 
 func TestSetHeldLifetimeTwiceDoesNotPanic(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	driver, _ := releasingQuietDriver(t, gateway)
+	driver, _ := quietDelivery(gateway)
 	ctx, stop := context.WithCancel(t.Context())
-	driver.setHeldLifetime(ctx)
-	driver.setHeldLifetime(ctx)
+	driver.liveUntil(ctx)
+	driver.liveUntil(ctx)
 	stop()
 	select {
-	case <-driver.heldDone():
+	case <-driver.done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the held lifetime did not end with its context")
 	}

@@ -89,64 +89,46 @@ func TestOutsideTheQuietWindowAccountNoticesReachTheGateway(t *testing.T) {
 func quietDriver(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) (*sessionTable, *sessionDriver) {
 	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	table.quiet = quietAtNoon(t, window)
 	driver := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
+	driver.deliverThrough(quietAtNoon(t, window))
 	table.register("s1", driver)
 	return table, driver
 }
 
-func TestQuietWindowHoldsSessionNoticesOnTheGateway(t *testing.T) {
-	table, driver := quietDriver(t, windowAroundNoon(), newNoticeGateway())
-
-	table.Notify(t.Context(), "s1", accountNotice())
-	if held := len(driver.notices); held != 0 {
-		t.Fatalf("%d notices queued for the gateway during the quiet window, want none", held)
+func requireHeldBack(t *testing.T, driver *sessionDriver, gateway *noticeGateway) {
+	t.Helper()
+	driver.delivery.Start(t.Context())
+	driver.delivery.TellAgreement(t.Context(), contracts.Notice{Code: contracts.CodeApprovalReminder})
+	if first := awaitNotice(t, gateway); first.notice.Code != contracts.CodeApprovalReminder {
+		t.Fatalf("the gateway got %+v during the quiet window, want only the notice of an agreement", first.notice)
 	}
 }
 
-func TestQuietWindowLetsSessionNoticesThroughOutsideIt(t *testing.T) {
-	table, driver := quietDriver(t, windowAfterNoon(), newNoticeGateway())
+func TestQuietWindowHoldsSessionNoticesOnTheGateway(t *testing.T) {
+	gateway := newNoticeGateway()
+	table, driver := quietDriver(t, windowAroundNoon(), gateway)
 
 	table.Notify(t.Context(), "s1", accountNotice())
-	if queued := len(driver.notices); queued != 1 {
-		t.Fatalf("%d notices queued outside the quiet window, want one", queued)
+	requireHeldBack(t, driver, gateway)
+}
+
+func TestQuietWindowLetsSessionNoticesThroughOutsideIt(t *testing.T) {
+	gateway := newNoticeGateway()
+	table, driver := quietDriver(t, windowAfterNoon(), gateway)
+
+	table.Notify(t.Context(), "s1", accountNotice())
+	driver.delivery.Start(t.Context())
+	if got := awaitNotice(t, gateway); got.notice.Code != contracts.CodeAccountFallback {
+		t.Fatalf("outside the quiet window the gateway got %+v, want the account notice", got.notice)
 	}
 }
 
 func TestQuietWindowHoldsBackendNoticesOnTheGateway(t *testing.T) {
-	_, driver := quietDriver(t, windowAroundNoon(), newNoticeGateway())
-
-	driver.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: "12"})
-	if held := len(driver.notices); held != 0 {
-		t.Fatalf("%d backend notices queued during the quiet window, want none", held)
-	}
-}
-
-func TestQuietWindowHoldsCompactionNoticesOnTheGateway(t *testing.T) {
 	gateway := newNoticeGateway()
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	set := driver.queueNotice(t.Context(), roomAt(0, gateway), accountNotice(), nil)
-	if set != noticeHeld {
-		t.Fatalf("a compaction notice during the quiet window is %v, want held", set)
-	}
-	if held := len(driver.notices); held != 0 {
-		t.Fatalf("%d compaction notices queued during the quiet window, want none", held)
-	}
-}
 
-func TestQuietWindowHoldsRelayedNoticesOnTheGateway(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	notice := accountNotice()
-
-	driver.relayToGateways(t.Context(), contracts.Event{T: eventwire.EventProject, Notice: &notice})
-	driver.relayEvent(t.Context(), <-driver.relays)
-	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
-		t.Fatalf("during the quiet window the gateway got %+v, want the state without the notice", gateway.events)
-	}
-	if held := len(driver.held.items); held != 1 {
-		t.Fatalf("%d relayed notices held for the end of the quiet window, want one", held)
-	}
+	driver.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: "12"})
+	requireHeldBack(t, driver, gateway)
 }
 
 type emittingNoticeGateway struct {
@@ -180,28 +162,7 @@ func TestAFailedCompactionDuringTheQuietWindowSendsNoNoticeToTheGateway(t *testi
 	if failures != 1 {
 		t.Fatalf("%d compaction failures sent to the gateway, want one bare failure", failures)
 	}
-	if held := len(driver.notices); held != 0 {
-		t.Fatalf("%d notices queued during the unheard window, want none", held)
-	}
-}
-
-func TestQuietWindowHoldsANoticeQueuedBeforeTheWindow(t *testing.T) {
-	gateway := newNoticeGateway()
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	driver.deliverNotice(t.Context(), noticeDelivery{sink: gateway, conv: contracts.Conversation{Gateway: "chat", ID: "chan-1"}, lang: func() i18n.Language { return i18n.English }, notice: accountNotice()})
-	if len(gateway.delivered) != 0 {
-		t.Fatalf("a notice queued before the window was delivered during it: %d delivered", len(gateway.delivered))
-	}
-}
-
-func TestQuietWindowHoldsARelayedNoticeQueuedBeforeTheWindow(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	notice := accountNotice()
-	driver.relayEvent(t.Context(), relayedEvent{room: roomAt(0, gateway), event: contracts.Event{T: eventwire.EventProject, Notice: &notice}, bypassElsewhere: true})
-	if len(gateway.events) != 1 || gateway.events[0].Notice != nil || gateway.events[0].Text != "" {
-		t.Fatalf("a relayed notice queued before the window reached the gateway during it as %v, want the state without the notice", gateway.events)
-	}
+	requireHeldBack(t, driver, gateway.noticeGateway)
 }
 
 func TestQuietWindowHoldsTheUnsentFilesStatusOfAReply(t *testing.T) {
@@ -274,46 +235,6 @@ func TestQuietWindowHoldsANoticeFannedOutToTheGateway(t *testing.T) {
 		if event.Notice != nil {
 			t.Fatalf("a fanned-out notice reached the gateway during the quiet window: %+v", event.Notice)
 		}
-	}
-}
-
-func TestQuietWindowHoldsAFallbackRelayCarryingANotice(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	notice := accountNotice()
-
-	driver.relayEvent(t.Context(), relayedEvent{room: roomAt(0, gateway), event: driver.failedFallback(contracts.TriggerManual, notice)(), bypassElsewhere: true, notice: &notice})
-
-	if len(gateway.events) != 1 {
-		t.Fatalf("a fallback relay carrying a notice reached the gateway %d times during the quiet window, want its state once", len(gateway.events))
-	}
-	got := gateway.events[0]
-	failure, err := eventwire.DecodeCompactionFailure(got.Value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Notice != nil || got.Text != "" || failure.Notice != nil {
-		t.Fatalf("the notice of a fallback relay leaked to the gateway during the quiet window: %+v", got)
-	}
-}
-
-func TestQuietWindowHoldsTheNoticeOfACompactedFallback(t *testing.T) {
-	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	notice := accountNotice()
-
-	driver.relayEvent(t.Context(), relayedEvent{room: roomAt(0, gateway), event: driver.compactedFallback(contracts.TriggerManual, notice, 3)(), bypassElsewhere: true, notice: &notice})
-
-	if len(gateway.events) != 1 {
-		t.Fatalf("a compacted fallback reached the gateway %d times during the quiet window, want its state once", len(gateway.events))
-	}
-	got := gateway.events[0]
-	done, err := eventwire.DecodeCompactionDone(got.Value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Notice != nil || got.Text != "" || done.Notice != nil {
-		t.Fatalf("the notice of a compacted fallback leaked to the gateway during the quiet window: %+v", got)
 	}
 }
 

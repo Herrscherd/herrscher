@@ -407,8 +407,8 @@ func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {
 	if ok {
 		t.Fatal("a turn was prepared while its MCP server was still to sign in")
 	}
-	if fixture.driver.activeTurnID != "" {
-		t.Fatalf("a turn %q was opened behind the sign in", fixture.driver.activeTurnID)
+	if turnID, opened := fixture.driver.mark.Current(); opened {
+		t.Fatalf("a turn %q was opened behind the sign in", turnID)
 	}
 	if !hasAbandonedEvent(emitted, "hello") {
 		t.Fatalf("the queued message was not reported abandoned: %+v", emitted)

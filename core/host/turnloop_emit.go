@@ -7,7 +7,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 func (d *sessionDriver) currentLanguage() i18n.Language {
@@ -50,22 +49,13 @@ func languageTag(lang i18n.Language) string {
 func (d *sessionDriver) stamp(event contracts.Event) contracts.Event {
 	event.Turn = nil
 	event.SessionIncarnation = d.incarnation
-	if d.activeTurnID != "" {
-		event.TurnID = d.activeTurnID
-		event.Agent = d.agent
-		return event
-	}
-	event.TurnID = d.pickTurnID
+	turnID, active := d.mark.Current()
+	event.TurnID = turnID
 	event.Agent = ""
-	return event
-}
-
-func (d *sessionDriver) emitTo(ctx context.Context, room audience.Room, event contracts.Event) {
-	if d.audience.Emit(ctx, room, event) {
-		return
+	if active {
+		event.Agent = d.agent
 	}
-	d.noticeLog.Warn("event for a gateway no longer followed not sent", keySession, d.name, "gateway", room.Kind(), "event", event.T)
-	d.countReleasedDrop(lostTexts(event))
+	return event
 }
 
 func (d *sessionDriver) outsideAudience(origin contracts.Conversation) bool {

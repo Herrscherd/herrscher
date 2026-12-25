@@ -42,9 +42,9 @@ func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
 	mustStartLink(t.Context(), t, d)
 	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
 
-	d.activeTurnID = "turn-7"
+	d.mark.Open("turn-7")
 	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "hi", "hi", 0, turnUsage{}))
-	d.activeTurnID = ""
+	d.mark.Clear()
 	obs.LogCleanup(d.recordEntry("notice", "", exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
 
 	if len(got) != 2 {
@@ -93,7 +93,7 @@ func TestEveryReplyFanOutCarriesItsTurnID(t *testing.T) {
 		{Gateway: plain, Reader: plain},
 		{Gateway: routed, Reader: routed},
 	}, nil, nil, io.Discard)
-	d.activeTurnID = "turn-7"
+	d.mark.Open("turn-7")
 	var tapped []contracts.Event
 	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
 

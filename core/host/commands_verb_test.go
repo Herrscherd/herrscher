@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestCommandsVerbDescribesTheRegistry(t *testing.T) {
@@ -158,7 +159,7 @@ func TestCommandsJSONWarnsThroughTheLogOnARawHelpText(t *testing.T) {
 		t.Fatal(err)
 	}
 	mountCommands(t, reg, fixedLanguage(i18n.English))
-	logs := captureDefaultLog(t)
+	logs := warntest.CaptureDefaultLog(t)
 
 	out, err := dispatchText(context.Background(), reg, []string{"commands", "--json"})
 	if err != nil {

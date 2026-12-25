@@ -7,15 +7,17 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
 
 func TestStopLiveIsBoundedWhenTheWarningWriterStalls(t *testing.T) {
 	const grace = 5 * time.Second
-	warnings := newGatedWarnings("stalled-warning")
-	t.Cleanup(warnings.open)
+	warnings := warntest.NewGate("stalled-warning")
+	t.Cleanup(warnings.Open)
 	h := newInflightHub(t, "stalled-"+newTurnID(), grace, warnings)
-	if _, err := h.warnings.Write([]byte("stalled-warning\n")); !errors.Is(err, errWarningLate) {
-		t.Fatalf("write returned %v, want errWarningLate", err)
+	if _, err := h.warnings.Write([]byte("stalled-warning\n")); !errors.Is(err, warnsink.ErrLate) {
+		t.Fatalf("write returned %v, want warnsink.ErrLate", err)
 	}
 
 	started := time.Now()
@@ -26,55 +28,48 @@ func TestStopLiveIsBoundedWhenTheWarningWriterStalls(t *testing.T) {
 }
 
 func TestStopWithAFrozenWriterLosesOrLogsTheHubOverrun(t *testing.T) {
-	logs := captureDefaultLog(t)
-	warnings := newGatedWarnings("stalled-warning")
-	t.Cleanup(warnings.open)
+	logs := warntest.CaptureDefaultLog(t)
+	warnings := warntest.NewGate("stalled-warning")
+	t.Cleanup(warnings.Open)
 	h := newInflightHub(t, "stalled-"+newTurnID(), 5*time.Second, warnings)
-	if _, err := h.warnings.Write([]byte("stalled-warning\n")); !errors.Is(err, errWarningLate) {
-		t.Fatalf("write returned %v, want errWarningLate", err)
+	if _, err := h.warnings.Write([]byte("stalled-warning\n")); !errors.Is(err, warnsink.ErrLate) {
+		t.Fatalf("write returned %v, want warnsink.ErrLate", err)
 	}
 
 	h.stopLive()
 	h.closeWarnings()
-	lost := droppedWarnings(h.sink)
-	awaitHubLogs(t, h)
-	unconfirmed := unconfirmedAtClose(t, logs.String())
-	if lost < 1 || unconfirmed != lost {
-		t.Fatalf("the hub overrun behind a frozen writer was counted lost=%d but the journal at Close reports unconfirmed=%d, want each loss announced", lost, unconfirmed)
+	awaitLogged(t, logs, "unconfirmed=")
+	counted := warntest.NotConfirmedLines(logs.String())[0]
+	lost, unconfirmed := warntest.Field(counted, "lost"), warntest.Field(counted, "unconfirmed")
+	if lost != "1" || unconfirmed != "1" {
+		t.Fatalf("the hub overrun behind a frozen writer was counted lost=%s but the journal at Close reports unconfirmed=%s, want each loss announced", lost, unconfirmed)
 	}
-	warnings.open()
+	warnings.Open()
 	awaitSinkQuiet(t, h.sink)
-	if written := strings.Contains(warnings.out.String(), hubOverrunText(h, "")); written && lost > 0 {
-		t.Fatalf("the hub overrun was written and counted as lost=%d", lost)
+	if written := strings.Contains(warnings.Out.String(), hubOverrunText(h, "")); written {
+		t.Fatalf("the hub overrun was written and counted as lost=%s", lost)
 	}
-}
-
-func awaitSinkQuiet(t *testing.T, sink *warningSink) {
-	t.Helper()
-	waitUntil(t, "the warning sink to finish its last write", func() bool {
-		return ask(sink, func() bool { return sink.inflight == nil && len(sink.queue) == 0 })
-	})
 }
 
 func TestCloseWarningsLosesOrLogsAnUndrainedOverrun(t *testing.T) {
-	logger, logs := newCapturedLogger(nil)
-	warnings := newGatedWarnings("stuck")
-	t.Cleanup(warnings.open)
+	logger, logs := warntest.NewLogger(nil)
+	warnings := warntest.NewGate("stuck")
+	t.Cleanup(warnings.Open)
 	h := testHubLogged(t, &hub{messages: clitext.NewMessages(), warnings: warnings, teardownGrace: 300 * time.Millisecond}, logger)
-	if _, err := h.warnings.Write([]byte("stuck\n")); !errors.Is(err, errWarningLate) {
-		t.Fatalf("write returned %v, want errWarningLate", err)
+	if _, err := h.warnings.Write([]byte("stuck\n")); !errors.Is(err, warnsink.ErrLate) {
+		t.Fatalf("write returned %v, want warnsink.ErrLate", err)
 	}
 
 	h.closeWarnings()
-	lost := droppedWarnings(h.sink)
-	awaitHubLogs(t, h)
-	unconfirmed := unconfirmedAtClose(t, logs.String())
-	if lost < 1 || unconfirmed != lost {
-		t.Fatalf("the undrained overrun behind a frozen writer was counted lost=%d but the journal at Close reports unconfirmed=%d, want each loss announced", lost, unconfirmed)
+	awaitLogged(t, logs, "unconfirmed=")
+	counted := warntest.NotConfirmedLines(logs.String())[0]
+	lost, unconfirmed := warntest.Field(counted, "lost"), warntest.Field(counted, "unconfirmed")
+	if lost != "1" || unconfirmed != "1" {
+		t.Fatalf("the undrained overrun behind a frozen writer was counted lost=%s but the journal at Close reports unconfirmed=%s, want each loss announced", lost, unconfirmed)
 	}
-	warnings.open()
+	warnings.Open()
 	awaitSinkQuiet(t, h.sink)
-	if written := strings.Contains(warnings.out.String(), hubOverrunText(h, "")); written && lost > 0 {
-		t.Fatalf("the undrained overrun was written and counted as lost=%d", lost)
+	if written := strings.Contains(warnings.Out.String(), hubOverrunText(h, "")); written {
+		t.Fatalf("the undrained overrun was written and counted as lost=%s", lost)
 	}
 }

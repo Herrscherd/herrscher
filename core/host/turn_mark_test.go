@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/statesavestest"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func newMarkHub(t *testing.T, partDir string, sess state.Session) (*hub, *state.State) {
@@ -103,7 +104,7 @@ func stateFailingAfter(t *testing.T, sess state.Session) *state.State {
 	return st
 }
 
-func hubWarningInto(t *testing.T, st *state.State, partDir string, warnings *lockedBuffer) *hub {
+func hubWarningInto(t *testing.T, st *state.State, partDir string, warnings *warntest.Buffer) *hub {
 	t.Helper()
 	h := newHub(st, nil, nil, partDir, nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow, withWarnings(warnings))
 	h.runtime = isolatedRuntimeDir(t)
@@ -112,7 +113,7 @@ func hubWarningInto(t *testing.T, st *state.State, partDir string, warnings *loc
 }
 
 func TestKeepResumeTokenWarnsOnceWhenItCannotPersist(t *testing.T) {
-	warnings := &lockedBuffer{}
+	warnings := &warntest.Buffer{}
 	st := stateFailingAfter(t, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	h := hubWarningInto(t, st, t.TempDir(), warnings)
 	h.keepResumeToken("main", "tok")
@@ -123,7 +124,7 @@ func TestKeepResumeTokenWarnsOnceWhenItCannotPersist(t *testing.T) {
 }
 
 func TestOpenTurnMarkWarnsWhenItCannotWrite(t *testing.T) {
-	warnings := &lockedBuffer{}
+	warnings := &warntest.Buffer{}
 	st := stateFailingAfter(t, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	h := hubWarningInto(t, st, t.TempDir(), warnings)
 	h.openTurnMark("main", "turn-1")
@@ -134,7 +135,7 @@ func TestOpenTurnMarkWarnsWhenItCannotWrite(t *testing.T) {
 }
 
 func TestAnnounceInterruptedTurnWarnsWhenTheMarkCannotBeCleared(t *testing.T) {
-	warnings := &lockedBuffer{}
+	warnings := &warntest.Buffer{}
 	st := stateFailingAfter(t, state.Session{Person: authz.LocalPersonID, Name: "main", InterruptedTurn: "turn-1"})
 	partDir := t.TempDir()
 	h := hubWarningInto(t, st, partDir, warnings)
@@ -155,7 +156,7 @@ func TestResumeOfAnArchivedSessionAnnouncesItsMark(t *testing.T) {
 		t.Fatal(err)
 	}
 	partDir := t.TempDir()
-	h := hubWarningInto(t, st, partDir, &lockedBuffer{})
+	h := hubWarningInto(t, st, partDir, &warntest.Buffer{})
 	if err := h.Resume(name); err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
@@ -166,7 +167,7 @@ func TestResumeOfAnArchivedSessionAnnouncesItsMark(t *testing.T) {
 }
 
 func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
-	warnings := &lockedBuffer{}
+	warnings := &warntest.Buffer{}
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := state.NewState(path)
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "main"}, nil); err != nil {
@@ -192,7 +193,7 @@ func TestFailedClearOfAFinishedTurnAnnouncesNothingAtRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startWarnings := &lockedBuffer{}
+	startWarnings := &warntest.Buffer{}
 	next := hubWarningInto(t, restarted, partDir, startWarnings)
 	sess, _ := restarted.FindSession("main")
 	next.announceInterruptedTurn(sess)
@@ -244,7 +245,7 @@ func TestTurnEndWarnsWithTheReviewKeyWhenTheReviewCannotFail(t *testing.T) {
 	if err := os.Mkdir(st.Path(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	warnings := &lockedBuffer{}
+	warnings := &warntest.Buffer{}
 	h := hubWarningInto(t, st, t.TempDir(), warnings)
 	reviewer, _ := st.FindSession(reviewerSession)
 	h.markTurnFinishedOf(reviewer, "turn-1", "")

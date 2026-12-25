@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
@@ -35,13 +36,13 @@ func TestSessionFailureNoticeCarriesTheCodeAndTheCause(t *testing.T) {
 }
 
 func TestSessionFailureWithoutAnEventSinkIsLogged(t *testing.T) {
-	logged := captureDefaultLog(t)
+	logged := warntest.CaptureDefaultLog(t)
 
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, lang: i18n.English})
 	h.reportSessionFailure(state.Session{Person: authz.LocalPersonID, Name: "revue"}, supervisor.StageLaunch, errors.New("boom"))
-	awaitHubLogs(t, h)
+	awaitLogged(t, logged, "session failure not published")
 
-	if !strings.Contains(logged.String(), "session failure not published") || !strings.Contains(logged.String(), "revue") {
+	if !strings.Contains(logged.String(), "revue") {
 		t.Fatalf("a failure with no sink must be logged, got %q", logged.String())
 	}
 }

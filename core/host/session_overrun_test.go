@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
 
 type frozenWriter struct {
@@ -17,7 +19,7 @@ type frozenWriter struct {
 	release   chan struct{}
 	enterOnce sync.Once
 	openOnce  sync.Once
-	out       lockedBuffer
+	out       warntest.Buffer
 }
 
 func newFrozenWriter() *frozenWriter {
@@ -43,7 +45,7 @@ func TestNoWarningWriteStartsAfterStopReturns(t *testing.T) {
 	t.Cleanup(writer.unblock)
 	h := newInflightHub(t, name, 2*time.Second, writer)
 	h.warnSessionOverrun(name)
-	awaitBackground(t, writer.entered, "the first overrun line never reached the warnings writer")
+	warntest.Await(t, writer.entered, "the first overrun line never reached the warnings writer")
 	h.warnSessionOverrun(name)
 	if err := h.closeAndRemoveSockets(); err != nil {
 		t.Fatal(err)
@@ -57,7 +59,7 @@ func TestNoWarningWriteStartsAfterStopReturns(t *testing.T) {
 }
 
 func TestSessionOverrunGoesThroughTheWarningSink(t *testing.T) {
-	var warnings lockedBuffer
+	var warnings warntest.Buffer
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: &warnings, teardownGrace: time.Second, live: make(map[string]liveSession)})
 	h.warnSessionOverrun("ordered")
 	awaitSinkQuiet(t, h.sink)
@@ -67,11 +69,11 @@ func TestSessionOverrunGoesThroughTheWarningSink(t *testing.T) {
 }
 
 func TestSessionOverrunDoesNotNeedTheLifecycleLock(t *testing.T) {
-	var warnings lockedBuffer
+	var warnings warntest.Buffer
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: &warnings, teardownGrace: time.Second, live: make(map[string]liveSession)})
 	h.lifecycle.Lock()
-	done := runInBackground(func() { h.warnSessionOverrun("held") })
-	awaitBackground(t, done, "the session overrun waited for the lifecycle lock held by its caller")
+	done := warntest.Background(func() { h.warnSessionOverrun("held") })
+	warntest.Await(t, done, "the session overrun waited for the lifecycle lock held by its caller")
 	h.lifecycle.Unlock()
 	awaitSinkQuiet(t, h.sink)
 	if !strings.Contains(warnings.String(), `"held"`) {
@@ -80,22 +82,21 @@ func TestSessionOverrunDoesNotNeedTheLifecycleLock(t *testing.T) {
 }
 
 func TestSessionOverrunBehindAFrozenSinkIsCountedNotWritten(t *testing.T) {
-	writer := newGatedWarnings("frozen")
-	t.Cleanup(writer.open)
+	writer := warntest.NewGate("frozen")
+	t.Cleanup(writer.Open)
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: writer, teardownGrace: time.Second, live: make(map[string]liveSession)})
-	if _, err := h.warnings.Write([]byte("frozen\n")); !errors.Is(err, errWarningLate) {
-		t.Fatalf("write returned %v, want errWarningLate", err)
+	if _, err := h.warnings.Write([]byte("frozen\n")); !errors.Is(err, warnsink.ErrLate) {
+		t.Fatalf("write returned %v, want warnsink.ErrLate", err)
 	}
-	awaitGatedWrite(t, writer)
-	before := droppedWarnings(h.sink)
+	writer.AwaitWrite(t)
 	h.warnSessionOverrun("late")
-	if got := droppedWarnings(h.sink); got != before+1 {
-		t.Fatalf("dropped count went from %d to %d, want the lost overrun counted", before, got)
+	writer.Open()
+	awaitWarning(t, &writer.Out, "frozen\n")
+	h.sink.Close()
+	if lost := englishLostLine(h.messages)(1) + "\n"; !strings.Contains(writer.Out.String(), lost) {
+		t.Fatalf("output = %q, want the lost overrun counted by %q", writer.Out.String(), lost)
 	}
-	writer.open()
-	awaitWarning(t, &writer.out, "frozen\n")
-	awaitSinkQuiet(t, h.sink)
-	if strings.Contains(writer.out.String(), `"late"`) {
-		t.Fatalf("an overrun counted as lost reached the output after the writer unblocked: %q", writer.out.String())
+	if strings.Contains(writer.Out.String(), `"late"`) {
+		t.Fatalf("an overrun counted as lost reached the output after the writer unblocked: %q", writer.Out.String())
 	}
 }

@@ -4,10 +4,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestStopLiveSharesOneGraceAcrossBlockedSessions(t *testing.T) {
-	var warnings lockedBuffer
+	var warnings warntest.Buffer
 	h := newInflightHub(t, "stuck-"+newTurnID(), blockedGrace, &warnings)
 	stuck := make(chan struct{})
 	t.Cleanup(func() { close(stuck) })

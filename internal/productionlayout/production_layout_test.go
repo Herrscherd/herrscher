@@ -33,6 +33,7 @@ const (
 	contractTestFile    = "core/host/cmdsocket_path_unix_test.go"
 	contractTestFunc    = "TestPublicSocketPathsShareOneDirectory"
 	testFileSuffix      = "_test.go"
+	testSupportPackages = "core/internal/testsupport/"
 	nodeModulesDirName  = "node_modules"
 	gitDirName          = ".git"
 )
@@ -89,12 +90,17 @@ func productionRuntimeViolations(files []sourceFile) []string {
 func arbitraryLayoutViolations(files []sourceFile) []string {
 	var out []string
 	for _, file := range files {
-		if strings.HasSuffix(file.rel, testFileSuffix) || file.rel == runtimeDirFile || strings.HasPrefix(file.rel, runtimedirPackage) {
+		if arbitraryLayoutAllowed(file.rel) {
 			continue
 		}
 		out = append(out, arbitraryLayoutRefs(file)...)
 	}
 	return out
+}
+
+func arbitraryLayoutAllowed(rel string) bool {
+	return strings.HasSuffix(rel, testFileSuffix) || strings.HasPrefix(rel, testSupportPackages) ||
+		rel == runtimeDirFile || strings.HasPrefix(rel, runtimedirPackage)
 }
 
 func arbitraryLayoutRefs(file sourceFile) []string {

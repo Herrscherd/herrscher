@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -30,7 +31,7 @@ func TestAttachOneShotTapsRecordsTheUsageOfTheSeed(t *testing.T) {
 }
 
 func TestProfileEnvFailureIsLoggedOncePerProfile(t *testing.T) {
-	logs := captureDefaultLog(t)
+	logs := warntest.CaptureDefaultLog(t)
 
 	source := &usageAccounts{}
 	failure := errors.New("unreadable env")

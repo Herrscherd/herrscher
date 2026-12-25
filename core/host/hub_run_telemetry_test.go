@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func loadConfigFile(t *testing.T, body string) config.Config {
@@ -92,7 +93,7 @@ func TestRunHubHonoursTheConfigFileTelemetrySwitch(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	var logs lockedBuffer
+	var logs warntest.Buffer
 
 	err := RunHub(ctx, clitext.NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Warnings: &logs})
 

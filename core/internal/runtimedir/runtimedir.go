@@ -15,6 +15,10 @@ import (
 	"path"
 	"strconv"
 	"strings"
+
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+
+	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 // MaxUnixSocketPath is the longest socket path, in bytes, that sun_path holds
@@ -181,15 +185,36 @@ const (
 	KindOther        Kind = "other"
 )
 
-// UnsafeError reports a private runtime directory that cannot be used, with the
-// directory, the kind of problem, and the detail in English.
+// UnsafeError reports a private runtime directory that cannot be used. Cause is set for KindOther alone, the only kind that does not explain itself.
 type UnsafeError struct {
-	Path   string
-	Kind   Kind
-	Reason string
+	Path  string
+	Kind  Kind
+	Cause error
 }
 
-// Error renders the path and the reason it cannot be used.
 func (e *UnsafeError) Error() string {
-	return e.Path + ": " + e.Reason
+	return e.Phrase(clitext.NewMessages(), i18n.English)
+}
+
+func (e *UnsafeError) Unwrap() error { return e.Cause }
+
+// Phrase returns the reason in lang, with what to do about it.
+func (e *UnsafeError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
+	return messages.CausedText(lang, e.Cause, e.Kind.phrase(), clitext.Params{clitext.ParamPath: e.Path})
+}
+
+func (k Kind) phrase() clitext.Key {
+	switch k {
+	case KindSymlink:
+		return clitext.RuntimeUnsafeDirSymlink
+	case KindForeignOwner:
+		return clitext.RuntimeUnsafeDirForeignOwner
+	case KindOpenAccess:
+		return clitext.RuntimeUnsafeDirOpenAccess
+	case KindNotDir:
+		return clitext.RuntimeUnsafeDirNotDir
+	case KindOther:
+		return clitext.RuntimeUnsafeDir
+	}
+	return clitext.RuntimeUnsafeDir
 }

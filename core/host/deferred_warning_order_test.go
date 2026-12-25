@@ -8,34 +8,34 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 )
 
 func TestDeferredWarningsKeepTheOrderOfTheLockHolders(t *testing.T) {
-	gate := newGatedWarnings("blocker")
-	t.Cleanup(gate.open)
+	gate := warntest.NewGate("blocker")
+	t.Cleanup(gate.Open)
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second})
-	if _, err := h.warnings.Write([]byte("blocker\n")); !errors.Is(err, errWarningLate) {
-		t.Fatalf("write returned %v, want errWarningLate", err)
+	if _, err := h.warnings.Write([]byte("blocker\n")); !errors.Is(err, warnsink.ErrLate) {
+		t.Fatalf("write returned %v, want warnsink.ErrLate", err)
 	}
-	awaitGatedWrite(t, gate)
+	gate.AwaitWrite(t)
 
 	h.lifecycle.Lock()
 	h.deferWarning("first")
-	if queued := queuedWarnings(h.sink); queued != 1 {
-		t.Fatalf("the warning deferred under the lock is queued %d times before the lock is released, want 1", queued)
-	}
-	second := runInBackground(func() {
+	h.sink.Enqueue([]byte("after the deferral\n"))
+	second := warntest.Background(func() {
 		h.lifecycle.Lock()
 		h.deferWarning("second")
 		h.releaseLifecycle()
 	})
 	h.releaseLifecycle()
-	gate.open()
-	awaitWarning(t, &gate.out, "second")
+	gate.Open()
+	awaitWarning(t, &gate.Out, "second")
 	<-second
 
-	got := gate.out.String()
-	if first, last := strings.Index(got, "first"), strings.Index(got, "second"); first < 0 || first > last {
+	got := gate.Out.String()
+	if first, next, last := strings.Index(got, "first"), strings.Index(got, "after the deferral"), strings.Index(got, "second"); first < 0 || first > next || next > last {
 		t.Fatalf("the warning deferred under the lock came out after a later one:\n%s", got)
 	}
 }
@@ -44,11 +44,11 @@ func TestReleaseLifecycleSharesOneBudgetAcrossDeferredWarnings(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		const deferred = 20
 		const budget = 50 * time.Millisecond
-		gate := newGatedWarnings("frozen")
-		t.Cleanup(gate.open)
+		gate := warntest.NewGate("frozen")
+		t.Cleanup(gate.Open)
 		h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: gate, teardownGrace: time.Second, warnBudget: budget})
 		h.sink.Enqueue([]byte("frozen\n"))
-		awaitGatedWrite(t, gate)
+		gate.AwaitWrite(t)
 
 		h.lifecycle.Lock()
 		for range deferred {

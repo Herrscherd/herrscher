@@ -34,6 +34,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -573,7 +574,7 @@ func warnPluginRefusal(out io.Writer, messages *clitext.Messages, lang languageS
 		warnHostError(out, messages, lang, err)
 		return
 	}
-	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), refused.Phrase(messages, i18n.Resolve(lang()))))
+	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), refused.Phrase(messages, i18n.Resolve(lang()))))
 }
 
 func isPluginRefusal(err error) bool {

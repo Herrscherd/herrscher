@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/instance"
@@ -101,7 +102,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	models := host.ModelDiscoveryFor(messages, *parsed.state, prices)
 	home := homeRef(cfg)
 
-	unlock, err := host.LockState(messages, *parsed.state)
+	unlock, err := daemonlock.State(*parsed.state)
 	if err != nil {
 		return host.LocalizeError(messages, langs.Operator, err)
 	}
@@ -359,12 +360,12 @@ func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 }
 
 func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
-	unlock, lockErr := host.LockState(messages, host.DefaultStatePath())
-	if lockErr != nil && !host.IsStateLockHeld(lockErr) {
-		return nil, host.LocalizeError(messages, lang, lockErr)
+	unlock, lockErr := daemonlock.State(host.DefaultStatePath())
+	if _, held := errors.AsType[*daemonlock.HeldError](lockErr); held {
+		return newOperatorRegistry(ctx, layout, messages, cfg, lang, false)
 	}
 	if lockErr != nil {
-		return newOperatorRegistry(ctx, layout, messages, cfg, lang, false)
+		return nil, host.LocalizeError(messages, lang, lockErr)
 	}
 	defer unlock()
 	return newOperatorRegistry(ctx, layout, messages, cfg, lang, true)

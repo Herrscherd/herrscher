@@ -64,7 +64,7 @@ func TestCreatingACommandSocketReplacesADeadFile(t *testing.T) {
 		t.Fatalf("openSocket over a dead file: %v", err)
 	}
 	t.Cleanup(func() { obs.LogCleanup(listener.Close()) })
-	if !socketAnswers(context.Background(), clitext.NewMessages(), layout, path) {
+	if !socketAnswers(context.Background(), layout, path) {
 		t.Fatal("the socket created over a dead file does not answer")
 	}
 }
@@ -119,23 +119,6 @@ func TestServeHubSocketsStopsTheDaemonOnATakenCommandSocket(t *testing.T) {
 	}
 }
 
-func TestLockInstanceRefusesASecondDaemonOfTheSameInstance(t *testing.T) {
-	layout := isolatedRuntimeDir(t)
-	release, err := lockInstance(clitext.NewMessages(), layout, "t5")
-	if err != nil {
-		t.Fatalf("first lockInstance: %v", err)
-	}
-	if _, secondErr := lockInstance(clitext.NewMessages(), layout, "t5"); !errors.Is(secondErr, errInstanceLocked) {
-		t.Fatalf("second lockInstance = %v, want errInstanceLocked", secondErr)
-	}
-	release()
-	again, err := lockInstance(clitext.NewMessages(), layout, "t5")
-	if err != nil {
-		t.Fatalf("lockInstance after release: %v", err)
-	}
-	again()
-}
-
 func TestReleaseLeavesASocketANewerListenerBoundAtThePath(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	path := testSocketPath(t, "takeover.sock")
@@ -146,7 +129,7 @@ func TestReleaseLeavesASocketANewerListenerBoundAtThePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	released := acceptCommands(ctx, older, &fakeDispatcher{out: "old"}, time.Second, time.Second, func(time.Duration) {}).released
-	newer, err := listenCommandSocket(context.Background(), clitext.NewMessages(), layout, path)
+	newer, err := listenCommandSocket(context.Background(), layout, path)
 	if err != nil {
 		t.Fatalf("newer listen over the older socket: %v", err)
 	}
@@ -157,7 +140,7 @@ func TestReleaseLeavesASocketANewerListenerBoundAtThePath(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the older listener did not finish releasing after shutdown")
 	}
-	if !socketAnswers(context.Background(), clitext.NewMessages(), layout, path) {
+	if !socketAnswers(context.Background(), layout, path) {
 		t.Fatal("releasing the older listener disturbed the socket the newer one bound")
 	}
 }
@@ -177,7 +160,7 @@ func TestServeHubSocketsReleaseKeepsItsFilesInPlace(t *testing.T) {
 	}
 	for _, path := range []string{CommandSocketPathIn(layout, "t6"), EventsSocketPathIn(layout, "t6")} {
 		assertSocketFile(t, path)
-		if socketAnswers(context.Background(), clitext.NewMessages(), layout, path) {
+		if socketAnswers(context.Background(), layout, path) {
 			t.Fatalf("socket %q still answers after its release was reported", path)
 		}
 	}

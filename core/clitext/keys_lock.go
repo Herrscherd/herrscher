@@ -1,16 +1,18 @@
 package clitext
 
-// Keys of the runtime lock failures.
+// Keys of the daemon lock failures.
 const (
-	LockDir    = "cli.lock.dir"
-	LockState  = "cli.lock.state"
-	LockUnsafe = "cli.lock.unsafe"
+	LockHeld         = "cli.lock.held"
+	LockHeldBy       = "cli.lock.held_by"
+	LockInstanceHeld = "cli.lock.instance_held"
+	LockUnsafe       = "cli.lock.unsafe"
 )
 
 func lockKeys() map[Key][]string {
 	return map[Key][]string{
-		LockDir:    nil,
-		LockState:  nil,
-		LockUnsafe: {ParamVaultPath},
+		LockHeld:         {ParamPath},
+		LockHeldBy:       {ParamPath, ParamPID},
+		LockInstanceHeld: {ParamPath},
+		LockUnsafe:       {ParamPath},
 	}
 }

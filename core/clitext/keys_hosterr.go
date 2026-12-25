@@ -182,7 +182,6 @@ const (
 	HostFaultBackstageLimit               = "cli.host.fault.backstage_limit"
 	HostFaultDelegatePostureEscalation    = "cli.host.fault.delegate_posture_escalation"
 	HostFaultStillStopping                = "cli.host.fault.still_stopping"
-	HostFaultInstanceLocked               = "cli.host.fault.instance_locked"
 	HostFaultSocketTaken                  = "cli.host.fault.socket_taken"
 	HostFaultEmptyShellCommand            = "cli.host.fault.empty_shell_command"
 	HostFaultUnknownShellSession          = "cli.host.fault.unknown_shell_session"
@@ -379,7 +378,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultBackstageLimit:               nil,
 		HostFaultDelegatePostureEscalation:    nil,
 		HostFaultStillStopping:                nil,
-		HostFaultInstanceLocked:               nil,
 		HostFaultSocketTaken:                  nil,
 		HostFaultEmptyShellCommand:            nil,
 		HostFaultUnknownShellSession:          nil,

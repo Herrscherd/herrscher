@@ -6,10 +6,11 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestTeardownOverrunWarnsOnlyForTheSessionStillStopping(t *testing.T) {
-	var warnings lockedBuffer
+	var warnings warntest.Buffer
 	stuck := make(chan struct{})
 	t.Cleanup(func() { close(stuck) })
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: &warnings, teardownGrace: 2 * time.Second, live: make(map[string]liveSession)})

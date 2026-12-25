@@ -74,7 +74,7 @@ func (h *hub) awaitInFlightWithin(window teardownWindow, groups ...*inflight) bo
 }
 
 func (h *hub) flushWarningsWithin(window teardownWindow) {
-	if !h.sink.flush(window) {
+	if !h.sink.Flush(window.finished) {
 		h.warnHubOverrun()
 	}
 }
@@ -92,5 +92,5 @@ func (h *hub) warnCommandHandlerOverrun(budget time.Duration) {
 func (h *hub) warnOverrun(key clitext.Key, grace time.Duration) {
 	lang := h.textLanguage()()
 	params := map[string]any{clitext.ParamGrace: grace.String()}
-	obs.LogCleanup(h.sink.announce(h.messages.For(lang).Text(key, params)))
+	obs.LogCleanup(h.sink.Announce(h.messages.For(lang).Text(key, params)))
 }

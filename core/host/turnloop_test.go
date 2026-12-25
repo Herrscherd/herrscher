@@ -602,7 +602,7 @@ func gotInput(t *testing.T, c *control.Conn, want string) {
 		if g != want {
 			t.Fatalf("input = %q, want %q", g, want)
 		}
-	case <-expiresAfter(asyncWaitGuard):
+	case <-time.After(asyncWaitGuard):
 		t.Fatalf("timed out waiting for input %q", want)
 	}
 }

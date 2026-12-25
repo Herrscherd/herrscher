@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
@@ -46,22 +47,22 @@ func TestDispatchOfAnotherSessionReturnsWhileAResumeIsRefused(t *testing.T) {
 	t.Cleanup(func() {
 		settled.Store(true)
 		close(settling)
-		awaitBackground(t, h.relaunches.settled(), "the relaunch of the refused session outlived the test")
+		warntest.Await(t, h.relaunches.settled(), "the relaunch of the refused session outlived the test")
 	})
 
 	var resumeErr error
-	resumed := runInBackground(func() { resumeErr = h.Resume(stuck) })
-	awaitBackground(t, resumed, "Resume hung on the stopping bridge of the refused session")
+	resumed := warntest.Background(func() { resumeErr = h.Resume(stuck) })
+	warntest.Await(t, resumed, "Resume hung on the stopping bridge of the refused session")
 	if !errors.Is(resumeErr, supervisor.ErrStillStopping) {
 		t.Fatalf("Resume = %v, want ErrStillStopping", resumeErr)
 	}
 
 	var out string
 	var dispatchErr error
-	dispatched := runInBackground(func() {
+	dispatched := warntest.Background(func() {
 		out, dispatchErr = dispatchText(WithLocalOperator(t.Context()), h, []string{"session", "list"})
 	})
-	awaitBackground(t, dispatched, "Dispatch waited on the stopping bridge of the refused session")
+	warntest.Await(t, dispatched, "Dispatch waited on the stopping bridge of the refused session")
 
 	if dispatchErr != nil {
 		t.Fatalf("Dispatch during a refused resume: %v", dispatchErr)

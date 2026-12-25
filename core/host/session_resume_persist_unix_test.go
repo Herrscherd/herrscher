@@ -19,7 +19,7 @@ func resumeHubWith(t *testing.T, sess state.Session) (*hub, *state.State) {
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err := ensureRuntimeDir(clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, "", sess.Name)); err != nil {
+	if err := layout.Check(SessionCommandSocketPathIn(layout, "", sess.Name)); err != nil {
 		t.Fatal(err)
 	}
 	answeringListener(t, SessionCommandSocketPathIn(layout, "", sess.Name))

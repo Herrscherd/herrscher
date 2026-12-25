@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -43,7 +42,7 @@ func TestFailedPersistOfALiveSessionJoinsItsGoroutine(t *testing.T) {
 	if h.isLive(name) {
 		t.Fatal("a session whose persist failed stayed live")
 	}
-	if socketAnswers(t.Context(), clitext.NewMessages(), h.runtime, SessionCommandSocketPathIn(h.runtime, h.instanceID, name)) {
+	if socketAnswers(t.Context(), h.runtime, SessionCommandSocketPathIn(h.runtime, h.instanceID, name)) {
 		t.Fatal("the command socket of a session whose persist failed still answers once goLiveAndPersist has returned")
 	}
 }

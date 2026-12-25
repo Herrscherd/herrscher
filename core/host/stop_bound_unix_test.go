@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 type delayedDrainer struct{ hold time.Duration }
@@ -82,7 +83,7 @@ func stopDuration(t *testing.T, window time.Duration, write, command, drain bool
 		close(liveStopped)
 	}()
 	started := time.Now()
-	stopped := runInBackground(func() {
+	stopped := warntest.Background(func() {
 		obs.LogCleanup(awaitHubStop(ctx, h, delayedDrainer{hold: drainHold}, liveStopped, released, discardLogger()))
 	})
 	cancel()

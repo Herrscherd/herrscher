@@ -15,7 +15,7 @@ func (h *hub) openTurnMark(session, turnID string) {
 	if sess, ok := h.st.FindSession(session); ok && !h.announceInterruptedTurn(sess) {
 		return
 	}
-	end := h.persists.begin()
+	end := h.persists.Begin()
 	defer end()
 	if err := h.st.SetInterruptedTurn(session, turnID); err != nil {
 		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionTurnMarkSet, map[string]any{clitext.ParamName: session})
@@ -40,7 +40,7 @@ func (h *hub) sameRunAsStored(origin state.Session) bool {
 }
 
 func (h *hub) markTurnFinished(session, turnID, token string) {
-	end := h.persists.begin()
+	end := h.persists.Begin()
 	defer end()
 	if err := h.st.SetFinishedTurnAndResumeToken(session, turnID, token); err != nil {
 		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionTurnMarkSet, map[string]any{clitext.ParamName: session})
@@ -48,7 +48,7 @@ func (h *hub) markTurnFinished(session, turnID, token string) {
 }
 
 func (h *hub) failUnfinishedReview(reviewer state.Session) {
-	end := h.persists.begin()
+	end := h.persists.Begin()
 	defer end()
 	if _, err := h.st.FailAgentReviewBy(reviewer.Name, reviewer.Incarnation); err != nil {
 		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(reviewer.Name), err, clitext.WarnSessionReviewFailed, map[string]any{clitext.ParamName: reviewer.Name})
@@ -56,7 +56,7 @@ func (h *hub) failUnfinishedReview(reviewer state.Session) {
 }
 
 func (h *hub) clearTurnMark(session, turnID string) {
-	end := h.persists.begin()
+	end := h.persists.Begin()
 	defer end()
 	if err := h.st.ClearTurnMark(session, turnID); err != nil {
 		warnLiveCaused(h.messages, h.warnings, h.sessionLanguageSource(session), err, clitext.WarnSessionTurnMarkClear, map[string]any{clitext.ParamName: session})

@@ -23,7 +23,12 @@ func TestMoveRunsShutdownWaitsForTheRunningMove(t *testing.T) {
 		cancel()
 		stopped := runs.stopped()
 		synctest.Wait()
-		endedEarly := isClosed(stopped)
+		endedEarly := false
+		select {
+		case <-stopped:
+			endedEarly = true
+		default:
+		}
 		close(release)
 		<-stopped
 		if endedEarly {

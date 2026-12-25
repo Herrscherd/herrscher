@@ -43,7 +43,7 @@ func (d *sessionDriver) journal(authorID string) {
 	d.seen[authorID] = true
 	d.seenMu.Unlock()
 	if first {
-		end := d.persists.begin()
+		end := d.persists.Begin()
 		defer end()
 		_, appendErr := state.AppendParticipant(d.noticeLog, d.participants, authorID)
 		obs.LogCleanup(appendErr)

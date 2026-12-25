@@ -89,6 +89,7 @@ func table() []shelf {
 			"core/internal/checkout",
 			"core/internal/deadline",
 			"core/internal/gitref",
+			"core/internal/inflight",
 			"core/internal/metrics",
 			"core/internal/oauthflow",
 			"core/internal/obs",

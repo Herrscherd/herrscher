@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
@@ -31,7 +32,7 @@ type sessionTable struct {
 	messages     *clitext.Messages
 
 	checkpoints   checkpoint.Store
-	persists      *persistWrites
+	persists      *inflight.Writes
 	compaction    compactionPolicy
 	store         *state.State
 	quiet         quiet.Gate
@@ -89,8 +90,8 @@ func sessionTableAfterRestart(messages *clitext.Messages, lang languageSource, s
 	return sessions, nil
 }
 
-func (t *sessionTable) oneShotPersists() *persistWrites {
-	return t.persists.child()
+func (t *sessionTable) oneShotPersists() *inflight.Writes {
+	return t.persists.Child()
 }
 
 func (t *sessionTable) register(name string, driver *sessionDriver) {

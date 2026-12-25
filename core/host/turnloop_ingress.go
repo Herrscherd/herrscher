@@ -285,7 +285,7 @@ func (d *sessionDriver) keepReadCursor(kind, channel, message string, settled []
 	if d.cursorStore == nil {
 		return
 	}
-	end := d.persists.begin()
+	end := d.persists.Begin()
 	defer end()
 	if _, err := d.cursorStore.SetReadCursor(d.name, kind, channel, message, settled...); err != nil {
 		warnToCaused(d.messages, d.warnings, d.textLanguage()(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: d.name})

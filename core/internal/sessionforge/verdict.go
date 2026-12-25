@@ -223,8 +223,7 @@ func lineRefusal(err error, path string, line int) error {
 	return err
 }
 
-// Submit gives the verdict of the caller on the pull request of the session name, at the head
-// confirmed, which must still be its head, and returns the number of that pull request.
+// Submit gives the verdict on the pull request of the session name at the head confirmed.
 func (d *Desk) Submit(ctx context.Context, name string, verdict contracts.ReviewVerdict, text, confirmed string) (int, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()

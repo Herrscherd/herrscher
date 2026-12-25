@@ -92,16 +92,14 @@ func (d *Desk) refresh(ctx context.Context, subject target) (contracts.PullReque
 	return pull, false, nil
 }
 
-// Shown is what the session name records of its pull request, with the reviewers recorded for it
-// and the login of the connected account, which is empty when the forge does not tell it.
+// Shown is the record of a pull request with its reviewers and the connected account's login.
 type Shown struct {
 	Record    forge.PullRequestRecord
 	Reviewers forge.PullRequestReviewers
 	Viewer    string
 }
 
-// Show returns what the session name records of its pull request, with the connected account asked
-// of the forge once per host. A record without a number tells that there is none.
+// Show returns the recorded pull request of the session name, with its reviewers and viewer.
 func (d *Desk) Show(ctx context.Context, name string) (Shown, error) {
 	ctx, cancel := d.bounded(ctx)
 	defer cancel()

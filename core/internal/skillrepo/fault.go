@@ -21,6 +21,7 @@ const (
 	FaultLimit     Fault = "limit"
 	FaultUnknown   Fault = "unknown"
 	FaultBusy      Fault = "busy"
+	FaultSkipped   Fault = "skipped"
 	FaultStorage   Fault = "storage"
 )
 
@@ -42,6 +43,7 @@ func faultMappings() []faultMapping {
 		{skilllibrary.ErrTooManyFollowedSkills, FaultLimit},
 		{skilllibrary.ErrUnknownFollow, FaultUnknown},
 		{ErrBusy, FaultBusy},
+		{ErrNotRechecked, FaultSkipped},
 	}
 }
 

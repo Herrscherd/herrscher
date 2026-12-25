@@ -499,14 +499,16 @@ password, a query, a fragment, that starts with `-`, or that is a relative local
 `--ref` picks the branch or tag, `--path` the folder of the repository to read, and `--owner` the
 owner of the skills created.
 
-`follow`, `unfollow` and `check` need the owner role (the operator) and never run for a session.
-`list` is open to every role, and shows only the follows the caller may see.
+`follow`, `list`, `unfollow` and `check` need the owner role (the operator) and never run for a session.
 
-Without `--yes`, `follow` writes nothing: it announces the skills it found. With `--yes`, it
-records the follow, creates the new skills and remembers the digest of each one. The repository is
-cloned shallowly into a temporary folder under the state directory, read, then removed. It is
-refused when it is larger than the file or byte limit, or when the clone takes longer than its
-timeout.
+The address, the branch or tag and the folder are checked before anything is cloned or recorded, so
+a refused address leaves no trace, and its secret is never written or shown. Without `--yes`,
+`follow` writes nothing: it announces the skills it found. With `--yes`, it clones and reads the
+repository shallowly into a temporary folder under the state directory, then records the follow,
+creates the new skills and remembers the digest of each one. A repository that cannot be read, or
+that holds too many skills, is refused before the follow is recorded. The repository is refused when
+it is larger than the file or byte limit, or when the clone takes longer than its timeout. git never
+asks a question on the terminal: an ssh key that needs a passphrase, or an unknown host, fails at once.
 
 A skill that holds a credential is refused by name, with the reason and the file and line, and its
 value is never shown. A skill with a possible secret is created and reported as a warning with its

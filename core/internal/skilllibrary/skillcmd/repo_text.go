@@ -1,6 +1,8 @@
 package skillcmd
 
 import (
+	"errors"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -14,6 +16,7 @@ import (
 
 type repoRefusalView struct {
 	Name   string `json:"name"`
+	Code   string `json:"code,omitempty"`
 	Reason string `json:"reason"`
 }
 
@@ -26,6 +29,7 @@ type repoView struct {
 	Checked    string            `json:"checked,omitempty"`
 	Commit     string            `json:"commit,omitempty"`
 	Error      string            `json:"error,omitempty"`
+	ErrorText  string            `json:"error_text,omitempty"`
 	Created    []string          `json:"created,omitempty"`
 	Adopted    []string          `json:"adopted,omitempty"`
 	Announced  []string          `json:"announced,omitempty"`
@@ -67,6 +71,8 @@ func skillRepoFaultKey(fault skillrepo.Fault) clitext.Key {
 		return clitext.HostFaultSkillRepoUnknown
 	case skillrepo.FaultBusy:
 		return clitext.HostFaultSkillRepoBusy
+	case skillrepo.FaultSkipped:
+		return clitext.HostFaultSkillRepoSkipped
 	case skillrepo.FaultStorage:
 		return clitext.HostFaultSkillStorage
 	}
@@ -80,7 +86,7 @@ func repoFaultParams(key clitext.Key, followID int) clitext.Params {
 	return nil
 }
 
-func repoWithReport(view repoView, report skillrepo.Report) repoView {
+func (c commands) repoWithReport(lang i18n.Language, view repoView, report skillrepo.Report) repoView {
 	view.Commit = report.Commit
 	view.Created = report.Created
 	view.Adopted = report.Adopted
@@ -90,7 +96,7 @@ func repoWithReport(view repoView, report skillrepo.Report) repoView {
 	view.Collisions = report.Collisions
 	view.Missing = report.Missing
 	for index := range report.Refused {
-		view.Refused = append(view.Refused, repoRefusalView{Name: report.Refused[index].Name, Reason: refusalReason(report.Refused[index].Err)})
+		view.Refused = append(view.Refused, c.refusalOf(lang, report.Refused[index]))
 	}
 	for index := range report.Warnings {
 		view.Warned = append(view.Warned, repoRefusalView{Name: report.Warnings[index].Name, Reason: warningLocations(report.Warnings[index].Findings)})
@@ -106,15 +112,32 @@ func warningLocations(findings []skills.Finding) string {
 	return strings.Join(locations, ", ")
 }
 
-func refusalReason(err error) string {
-	if err == nil {
-		return ""
+func (c commands) refusalOf(lang i18n.Language, refusal skillrepo.Refusal) repoRefusalView {
+	key, params := refusalKey(refusal.Name, refusal.Err)
+	return repoRefusalView{Name: refusal.Name, Code: string(key), Reason: c.textIn(lang, key, params)}
+}
+
+func refusalKey(name string, err error) (clitext.Key, clitext.Params) {
+	for _, known := range skillFaults() {
+		if errors.Is(err, known.cause) {
+			if known.named {
+				return known.key, clitext.Params{clitext.ParamName: name}
+			}
+			return known.key, nil
+		}
 	}
-	return err.Error()
+	switch {
+	case errors.Is(err, skillrepo.ErrLinkedSkill):
+		return clitext.HostFaultSkillRefused, clitext.Params{clitext.ParamName: name}
+	case errors.Is(err, skilllibrary.ErrTooManyProposals):
+		return clitext.HostFaultSkillProposalLimit, nil
+	}
+	slog.Error("a skill of a followed repository was refused", "skill", name, "cause", err)
+	return clitext.HostFaultSkillStorage, nil
 }
 
 func (c commands) repoViewOf(follow skilllibrary.Follow) repoView {
-	return repoView{
+	view := repoView{
 		ID:      follow.ID,
 		Origin:  follow.Origin,
 		Ref:     follow.Ref,
@@ -124,6 +147,10 @@ func (c commands) repoViewOf(follow skilllibrary.Follow) repoView {
 		Commit:  follow.Commit,
 		Error:   follow.Error,
 	}
+	if view.Error != "" {
+		view.ErrorText = c.faultText(c.Language(), view.Error, view.ID)
+	}
+	return view
 }
 
 func repoInstant(instant time.Time) string {

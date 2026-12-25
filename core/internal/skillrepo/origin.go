@@ -2,13 +2,10 @@ package skillrepo
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"net/url"
 	"path/filepath"
 	"strings"
-
-	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
 const (
@@ -28,9 +25,6 @@ var (
 func CheckOrigin(origin string) error {
 	if origin == "" || len(origin) > maxOriginBytes || hasControlOrSpace(origin) || strings.HasPrefix(origin, "-") {
 		return ErrOriginRefused
-	}
-	if err := gitenv.RefuseCloneOrigin(origin); err != nil {
-		return fmt.Errorf("%w: %w", ErrOriginRefused, err)
 	}
 	if strings.Contains(origin, "::") {
 		return ErrOriginRefused

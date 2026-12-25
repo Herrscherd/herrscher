@@ -15948,9 +15948,24 @@
     "other": "une relecture des dépôts suivis est en cours : rien n'a été modifié, réessayez dans un instant"
   },
   {
+    "id": "cli.host.fault.skill_repo_origin_missing",
+    "description": "cli.host.fault.skill_repo_origin_missing",
+    "other": "donnez l'adresse du dépôt à suivre"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_id_missing",
+    "description": "cli.host.fault.skill_repo_id_missing",
+    "other": "donnez le numéro du dépôt suivi, tel qu'affiché par skill repo list"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_skipped",
+    "description": "cli.host.fault.skill_repo_skipped",
+    "other": "la vérification s'est arrêtée avant ce dépôt : il n'a pas été relu, vérifiez-le seul"
+  },
+  {
     "id": "cli.help.cmd.skill.repo.follow",
     "description": "cli.help.cmd.skill.repo.follow",
-    "other": "suivre un dépôt git de skills (lecture seule) : les nouvelles skills sont créées, les changements deviennent des propositions"
+    "other": "suivre le dépôt git dont l'adresse est donnée (lecture seule) : les nouvelles skills sont créées, les changements deviennent des propositions"
   },
   {
     "id": "cli.help.cmd.skill.repo.list",
@@ -15960,11 +15975,11 @@
   {
     "id": "cli.help.cmd.skill.repo.unfollow",
     "description": "cli.help.cmd.skill.repo.unfollow",
-    "other": "arrêter de suivre un dépôt : ses skills restent dans la bibliothèque"
+    "other": "arrêter de suivre le dépôt dont le numéro est donné : ses skills restent dans la bibliothèque"
   },
   {
     "id": "cli.help.cmd.skill.repo.check",
     "description": "cli.help.cmd.skill.repo.check",
-    "other": "vérifier maintenant les dépôts suivis : les changements deviennent des propositions, les nouvelles skills sont annoncées (créées avec --yes)"
+    "other": "vérifier le dépôt dont le numéro est donné, ou tous les dépôts suivis sans numéro : les changements deviennent des propositions, les nouvelles skills sont annoncées (créées avec --yes)"
   }
 ]

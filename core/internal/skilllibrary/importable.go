@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -54,7 +55,12 @@ func (e *UnreadableSourceError) Unwrap() error {
 	return e.Err
 }
 
-// ImportablesIn returns the skill directories of root. A symbolic link is returned too, so that its refusal can be said.
+// IsLink reports whether the importable skill is a symbolic link, which is never imported.
+func (i Importable) IsLink() bool {
+	return i.link
+}
+
+// ImportablesIn returns the skill directories at the top of root: a visible folder holding a regular SKILL.md. A symbolic link is returned too, so that its refusal can be said.
 func ImportablesIn(root string) ([]Importable, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -63,6 +69,9 @@ func ImportablesIn(root string) ([]Importable, error) {
 	shipped := skills.ShippedNames(root)
 	var found []Importable
 	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".") {
+			continue
+		}
 		dir := filepath.Join(root, entry.Name())
 		link := entry.Type()&fs.ModeSymlink != 0
 		if !link && (!entry.IsDir() || !holdsMarkdown(dir)) {
@@ -97,7 +106,7 @@ func FindImportable(roots []string, name string) (Importable, error) {
 }
 
 func holdsMarkdown(dir string) bool {
-	info, err := os.Stat(filepath.Join(dir, MarkdownFile))
+	info, err := os.Lstat(filepath.Join(dir, MarkdownFile))
 	return err == nil && info.Mode().IsRegular()
 }
 

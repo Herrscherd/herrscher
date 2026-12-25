@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
@@ -26,6 +27,7 @@ var (
 	ErrDuplicateFollow       = errors.New("this repository is already followed at this reference and path")
 	ErrTooManyFollows        = errors.New("too many followed repositories")
 	ErrTooManyFollowedSkills = errors.New("too many skills followed in one repository")
+	ErrOriginMissing         = errors.New("the origin of the followed repository is missing")
 	errFollowsShape          = errors.New("follows.json does not describe the followed repositories")
 )
 
@@ -63,6 +65,11 @@ func (f *Follow) Digested(name string) (string, bool) {
 func (f *Follow) Follows(name string) bool {
 	_, ok := f.Digested(name)
 	return ok
+}
+
+// Forget drops the skill called name from the skills this follow handled, so that a later check treats it as a stranger.
+func (f *Follow) Forget(name string) {
+	f.Skills = slices.DeleteFunc(f.Skills, func(skill FollowedSkill) bool { return skill.Name == name })
 }
 
 // Remember records that the follow handled digest for the skill called name, and refuses a follow that would hold too many skills.
@@ -176,7 +183,7 @@ func (l *Library) AddFollow(ctx context.Context, follow Follow) (Follow, error) 
 
 func checkFollow(follow Follow) error {
 	if follow.Origin == "" {
-		return fmt.Errorf("the origin is missing: %w", ErrInvalidOwner)
+		return ErrOriginMissing
 	}
 	if _, err := NewOwner(follow.Owner.Kind(), follow.Owner.ID()); err != nil {
 		return err

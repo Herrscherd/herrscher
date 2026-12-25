@@ -5,50 +5,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 )
-
-const skillMarkdownFile = "SKILL.md"
 
 // ErrLinkedSkill is the refusal of a folder that is a symbolic link.
 var ErrLinkedSkill = errors.New("a folder that links elsewhere cannot be a skill")
-
-// Candidate is a folder of a checkout that may hold a skill, and whether it is a link.
-type Candidate struct {
-	Name string
-	Dir  string
-	Link bool
-}
-
-// Discover lists the folders at the top of root that hold a regular SKILL.md, the rule the import of a local folder applies too.
-func Discover(root string) ([]Candidate, error) {
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return nil, err
-	}
-	var found []Candidate
-	for _, entry := range entries {
-		name := entry.Name()
-		if strings.HasPrefix(name, ".") {
-			continue
-		}
-		dir := filepath.Join(root, name)
-		link := entry.Type()&fs.ModeSymlink != 0
-		if !link && !entry.IsDir() {
-			continue
-		}
-		if !link && !hasSkillMarker(dir) {
-			continue
-		}
-		found = append(found, Candidate{Name: name, Dir: dir, Link: link})
-	}
-	return found, nil
-}
-
-func hasSkillMarker(dir string) bool {
-	info, err := os.Lstat(filepath.Join(dir, skillMarkdownFile))
-	return err == nil && info.Mode().IsRegular()
-}
 
 // Locate returns the directory of checkout that folder names, refusing a folder that leaves the checkout or is not a real directory.
 func Locate(checkout, folder string) (string, error) {

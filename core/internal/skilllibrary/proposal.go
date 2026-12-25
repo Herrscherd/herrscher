@@ -352,7 +352,24 @@ func (l *Library) stageAndCommit(ctx context.Context, root *os.Root, request pro
 }
 
 func replacedBy(prop, link Proposal) bool {
-	return link.Origin == OriginRepo && prop.Origin == OriginRepo && prop.Follow == link.Follow && prop.Status == StatusOpen
+	return link.Origin == OriginRepo && prop.Origin == OriginRepo && prop.Status == StatusOpen
+}
+
+// WithdrawRepoProposals withdraws every open proposal that a followed repository left on the skill called name, once the repository holds the version the skill already has.
+func (l *Library) WithdrawRepoProposals(ctx context.Context, name string, permit Permit) error {
+	if err := checkName(name); err != nil {
+		return err
+	}
+	return l.mutate(ctx, func(root *os.Root) error {
+		rec, err := loadRecord(root, name)
+		if err != nil {
+			return err
+		}
+		if refusal := checkProposable(rec, name, permit); refusal != nil {
+			return refusal
+		}
+		return withdrawReplaced(root, name, Proposal{Origin: OriginRepo})
+	})
 }
 
 func withdrawReplaced(root *os.Root, name string, link Proposal) error {

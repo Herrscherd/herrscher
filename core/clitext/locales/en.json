@@ -15948,9 +15948,24 @@
     "other": "a review of the followed repositories is in progress: nothing was changed, try again shortly"
   },
   {
+    "id": "cli.host.fault.skill_repo_origin_missing",
+    "description": "cli.host.fault.skill_repo_origin_missing",
+    "other": "give the address of the repository to follow"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_id_missing",
+    "description": "cli.host.fault.skill_repo_id_missing",
+    "other": "give the number of the followed repository, as shown by skill repo list"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_skipped",
+    "description": "cli.host.fault.skill_repo_skipped",
+    "other": "the check stopped before this repository: it was not read again, check it on its own"
+  },
+  {
     "id": "cli.help.cmd.skill.repo.follow",
     "description": "cli.help.cmd.skill.repo.follow",
-    "other": "follow a git repository of skills (read-only checkout): new skills are created, changes become proposals"
+    "other": "follow the git repository whose address is given (read-only checkout): new skills are created, changes become proposals"
   },
   {
     "id": "cli.help.cmd.skill.repo.list",
@@ -15960,11 +15975,11 @@
   {
     "id": "cli.help.cmd.skill.repo.unfollow",
     "description": "cli.help.cmd.skill.repo.unfollow",
-    "other": "stop following a repository: its skills stay in the library"
+    "other": "stop following the repository whose number is given: its skills stay in the library"
   },
   {
     "id": "cli.help.cmd.skill.repo.check",
     "description": "cli.help.cmd.skill.repo.check",
-    "other": "check the followed repositories now: changes become proposals, new skills are announced (created with --yes)"
+    "other": "check the repository whose number is given, or every followed repository without a number: changes become proposals, new skills are announced (created with --yes)"
   }
 ]

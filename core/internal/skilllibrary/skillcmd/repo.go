@@ -27,16 +27,20 @@ const (
 
 func repoGroup(deps commands, failures *[]error) contracts.GroupNode {
 	name := func(verb string) contracts.Name { return cli.TreeName(verb, failures) }
+	limits := skillrepo.DefaultLimits()
 	return contracts.Group(
 		name(repoGroupName),
 		contracts.Leaf(name(repoVerbFollow), contracts.EffectWrite, deps.repoFollow).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+			Bound(limits.OneBound()).
 			ValueParam(paramRepoRef, clitext.CmdParamSkillRepoRef, false).
 			ValueParam(paramRepoPath, clitext.CmdParamSkillRepoPath, false).
 			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
 			Param(paramRepoYes, clitext.CmdParamSkillRepoYes, false),
-		contracts.Leaf(name(repoVerbList), contracts.EffectRead, deps.repoList).Access(resource).Sessions(contracts.SessionNever),
-		contracts.Leaf(name(repoVerbUnfollow), contracts.EffectWrite, deps.repoUnfollow).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever),
+		contracts.Leaf(name(repoVerbList), contracts.EffectRead, deps.repoList).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever),
+		contracts.Leaf(name(repoVerbUnfollow), contracts.EffectWrite, deps.repoUnfollow).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+			Bound(limits.OneBound()),
 		contracts.Leaf(name(repoVerbCheck), contracts.EffectWrite, deps.repoCheck).Role(contracts.RoleOwner).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever).
+			Bound(limits.AllBound()).
 			Param(paramRepoYes, clitext.CmdParamSkillRepoYes, false),
 	)
 }
@@ -55,12 +59,13 @@ func (c commands) repoFollow(ctx context.Context, input contracts.Input) (contra
 	if err != nil {
 		return contracts.Result{}, err
 	}
+	lang := c.Language()
 	if !yes {
 		report, previewErr := c.Repos.Preview(ctx, follow, opts)
 		if previewErr != nil {
 			return contracts.Result{}, c.repoFault(previewErr, 0)
 		}
-		return c.reportResult(clitext.HostSkillRepoDryRun, nil, repoWithReport(repoView{}, report)), nil
+		return c.reportResult(clitext.HostSkillRepoDryRun, nil, c.repoWithReport(lang, repoView{}, report)), nil
 	}
 	outcome, err := c.Repos.Follow(ctx, follow, opts)
 	if err != nil {
@@ -70,10 +75,14 @@ func (c commands) repoFollow(ctx context.Context, input contracts.Input) (contra
 		return contracts.Result{}, c.repoFault(outcome.Err, outcome.Follow.ID)
 	}
 	params := clitext.Params{clitext.ParamID: outcome.Follow.ID, clitext.ParamCommit: outcome.Report.Commit}
-	return c.reportResult(clitext.HostSkillRepoFollowed, params, repoWithReport(c.repoViewOf(outcome.Follow), outcome.Report)), nil
+	return c.reportResult(clitext.HostSkillRepoFollowed, params, c.repoWithReport(lang, c.repoViewOf(outcome.Follow), outcome.Report)), nil
 }
 
 func (c commands) repoFollowOf(actor authz.Actor, input contracts.Input) (skilllibrary.Follow, error) {
+	origin := cli.FirstOperand("", input.Rest)
+	if origin == "" {
+		return skilllibrary.Follow{}, c.failure(nil, clitext.HostFaultSkillRepoOriginMissing, nil)
+	}
 	owner, err := c.ownerOf(actor, input.Get(paramOwner))
 	if err != nil {
 		return skilllibrary.Follow{}, err
@@ -83,7 +92,7 @@ func (c commands) repoFollowOf(actor authz.Actor, input contracts.Input) (skilll
 		return skilllibrary.Follow{}, c.fault("", 0, err)
 	}
 	return skilllibrary.Follow{
-		Origin: cli.FirstOperand("", input.Rest),
+		Origin: origin,
 		Ref:    strings.TrimSpace(input.Get(paramRepoRef)),
 		Path:   strings.TrimSpace(input.Get(paramRepoPath)),
 		Owner:  owner,
@@ -169,7 +178,7 @@ func (c commands) repoCheck(ctx context.Context, input contracts.Input) (contrac
 		return contracts.Result{}, c.repoFault(outcome.Err, followID)
 	}
 	params := clitext.Params{clitext.ParamID: followID, clitext.ParamCommit: outcome.Report.Commit}
-	return c.reportResult(clitext.HostSkillRepoChecked, params, repoWithReport(c.repoViewOf(outcome.Follow), outcome.Report)), nil
+	return c.reportResult(clitext.HostSkillRepoChecked, params, c.repoWithReport(lang, c.repoViewOf(outcome.Follow), outcome.Report)), nil
 }
 
 func (c commands) checkedAll(lang i18n.Language, outcomes []skillrepo.Outcome) ([]repoView, []string) {
@@ -187,9 +196,10 @@ func (c commands) checkedText(lang i18n.Language, outcome skillrepo.Outcome) (re
 	if outcome.Err != nil {
 		view := c.repoViewOf(outcome.Follow)
 		view.Error = string(skillrepo.FaultOf(outcome.Err))
+		view.ErrorText = c.faultText(lang, view.Error, view.ID)
 		return view, c.repoLineText(lang, view)
 	}
-	view := repoWithReport(c.repoViewOf(outcome.Follow), outcome.Report)
+	view := c.repoWithReport(lang, c.repoViewOf(outcome.Follow), outcome.Report)
 	header := c.textIn(lang, clitext.HostSkillRepoChecked, clitext.Params{clitext.ParamID: outcome.Follow.ID, clitext.ParamCommit: outcome.Report.Commit})
 	return view, c.repoReportText(lang, header, view)
 }
@@ -221,6 +231,9 @@ func (c commands) repoOptions(actor authz.Actor, create bool) (skillrepo.Options
 
 func (c commands) repoIDOf(input contracts.Input) (int, error) {
 	raw := cli.FirstOperand("", input.Rest)
+	if raw == "" {
+		return 0, c.failure(nil, clitext.HostFaultSkillRepoIDMissing, nil)
+	}
 	followID, err := strconv.Atoi(raw)
 	if err != nil || followID <= 0 {
 		return 0, c.failure(err, clitext.HostFaultSkillRepoID, nil)

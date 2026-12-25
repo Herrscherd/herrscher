@@ -35,7 +35,22 @@ const (
 	defaultMaxFiles     = 4096
 	defaultMaxBytes     = 64 << 20
 	defaultLockWait     = 30 * time.Second
+	boundMargin         = 30 * time.Second
 )
+
+// OneBound is the longest one follow call may run: the lock wait, one clone and a margin.
+func (l Limits) OneBound() time.Duration {
+	return l.LockWait + l.CloneTimeout + boundMargin
+}
+
+// AllBound is the longest a check of every followed repository may run: the lock wait, the time CheckAll spends starting checks, one last clone and a margin.
+func (l Limits) AllBound() time.Duration {
+	return l.LockWait + l.checkAllBudget() + l.CloneTimeout + boundMargin
+}
+
+func (l Limits) checkAllBudget() time.Duration {
+	return l.CloneTimeout * time.Duration(skilllibrary.MaxFollows)
+}
 
 // DefaultLimits returns the limits a followed repository is held to in production.
 func DefaultLimits() Limits {
@@ -65,10 +80,16 @@ func NewService(lib *skilllibrary.Library, dir string, limits Limits, now func()
 	return &Service{lib: lib, dir: dir, limits: limits, now: now}
 }
 
+// ErrNotRechecked is the outcome of a followed repository that CheckAll did not reach before its time budget ran out.
+var ErrNotRechecked = errors.New("the check stopped before this repository: it was not read again")
+
 // Preview says what following follow would do, without fetching into the library or recording the follow.
 func (s *Service) Preview(ctx context.Context, follow skilllibrary.Follow, opts Options) (Report, error) {
 	var report Report
 	err := s.locked(ctx, func() error {
+		if err := checkAddress(follow); err != nil {
+			return err
+		}
 		if err := s.checkNotFollowed(follow); err != nil {
 			return err
 		}
@@ -82,18 +103,39 @@ func (s *Service) Preview(ctx context.Context, follow skilllibrary.Follow, opts 
 	return report, err
 }
 
-// Follow records follow, then checks it, and returns its record after the check. The error is the reason the follow was not recorded; a check that failed is in Outcome.Err, and the record keeps the reason.
+// Follow clones follow and checks that it can be followed, then records it and synchronises its skills, and returns its record after the check. Nothing is recorded before the clone is read: the error is then the reason the follow was refused. Once recorded, a failed synchronisation is in Outcome.Err and the record keeps the reason.
 func (s *Service) Follow(ctx context.Context, follow skilllibrary.Follow, opts Options) (Outcome, error) {
 	var outcome Outcome
 	err := s.locked(ctx, func() error {
-		added, err := s.lib.AddFollow(ctx, follow)
-		if err != nil {
+		if err := checkAddress(follow); err != nil {
 			return err
 		}
-		outcome = s.refresh(ctx, added, opts)
-		return nil
+		if err := s.checkNotFollowed(follow); err != nil {
+			return err
+		}
+		return s.withCheckout(ctx, follow, func(checkout, commit string) error {
+			if err := checkRoomIn(checkout, follow); err != nil {
+				return err
+			}
+			added, err := s.lib.AddFollow(ctx, follow)
+			if err != nil {
+				return err
+			}
+			outcome = s.apply(ctx, added, checkout, commit, opts)
+			return nil
+		})
 	})
 	return outcome, err
+}
+
+func checkAddress(follow skilllibrary.Follow) error {
+	if err := CheckOrigin(follow.Origin); err != nil {
+		return err
+	}
+	if err := CheckRef(follow.Ref); err != nil {
+		return err
+	}
+	return CheckPath(follow.Path)
 }
 
 // Check reads the followed repository id again and returns its record after the check. The error is the reason it could not be checked at all, such as an unknown id.
@@ -110,7 +152,7 @@ func (s *Service) Check(ctx context.Context, followID int, opts Options) (Outcom
 	return outcome, err
 }
 
-// CheckAll checks every followed repository in turn under one lock, and returns one outcome per repository, in id order.
+// CheckAll checks the followed repositories in id order under one lock, and returns one outcome per repository. It starts no check once its time budget is spent: those repositories come back with ErrNotRechecked.
 func (s *Service) CheckAll(ctx context.Context, opts Options) ([]Outcome, error) {
 	var outcomes []Outcome
 	err := s.locked(ctx, func() error {
@@ -118,7 +160,13 @@ func (s *Service) CheckAll(ctx context.Context, opts Options) ([]Outcome, error)
 		if err != nil {
 			return err
 		}
+		budget, cancel := context.WithTimeout(ctx, s.limits.checkAllBudget())
+		defer cancel()
 		for index := range follows {
+			if budget.Err() != nil {
+				outcomes = append(outcomes, Outcome{Follow: follows[index], Err: ErrNotRechecked})
+				continue
+			}
 			outcomes = append(outcomes, s.refresh(ctx, follows[index], opts))
 		}
 		return nil
@@ -139,16 +187,19 @@ func (s *Service) Unfollow(ctx context.Context, followID int) error {
 }
 
 func (s *Service) refresh(ctx context.Context, follow skilllibrary.Follow, opts Options) Outcome {
-	var next skilllibrary.Follow
-	var report Report
+	var outcome Outcome
 	err := s.withCheckout(ctx, follow, func(checkout, commit string) error {
-		updated, synced, syncErr := Sync(ctx, s.lib, follow, checkout, commit, opts)
-		if syncErr != nil {
-			return syncErr
-		}
-		next, report = updated, synced
+		outcome = s.apply(ctx, follow, checkout, commit, opts)
 		return nil
 	})
+	if err != nil {
+		return s.fail(ctx, follow, err)
+	}
+	return outcome
+}
+
+func (s *Service) apply(ctx context.Context, follow skilllibrary.Follow, checkout, commit string, opts Options) Outcome {
+	next, report, err := Sync(ctx, s.lib, follow, checkout, commit, opts)
 	if err != nil {
 		return s.fail(ctx, follow, err)
 	}
@@ -165,7 +216,9 @@ func (s *Service) fail(ctx context.Context, follow skilllibrary.Follow, cause er
 		return Outcome{Follow: follow, Err: cause}
 	}
 	current.Error, current.Checked = string(FaultOf(cause)), s.now()
-	if err := s.lib.SaveFollow(ctx, current); err != nil {
+	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.limits.LockWait)
+	defer cancel()
+	if err := s.lib.SaveFollow(saveCtx, current); err != nil {
 		return Outcome{Follow: current, Err: errors.Join(cause, err)}
 	}
 	return Outcome{Follow: current, Err: cause}
@@ -229,6 +282,14 @@ func (s *Service) removeLeftovers() error {
 		}
 	}
 	return nil
+}
+
+func checkRoomIn(checkout string, follow skilllibrary.Follow) error {
+	candidates, err := skilllibrary.ImportablesIn(checkout)
+	if err != nil {
+		return err
+	}
+	return checkRoom(follow, candidates)
 }
 
 func (s *Service) withCheckout(ctx context.Context, follow skilllibrary.Follow, use func(checkout, commit string) error) (err error) {

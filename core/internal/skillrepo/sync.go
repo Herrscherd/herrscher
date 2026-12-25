@@ -48,7 +48,7 @@ type Report struct {
 // Sync compares the skills of checkout, at commit, with the library and with what the follow handled before, and saves the follow after each change.
 func Sync(ctx context.Context, lib *skilllibrary.Library, follow skilllibrary.Follow, checkout, commit string, opts Options) (skilllibrary.Follow, Report, error) {
 	report := Report{Commit: commit}
-	candidates, err := Discover(checkout)
+	candidates, err := skilllibrary.ImportablesIn(checkout)
 	if err != nil {
 		return follow, report, err
 	}
@@ -71,10 +71,10 @@ func Sync(ctx context.Context, lib *skilllibrary.Library, follow skilllibrary.Fo
 	return follow, report, nil
 }
 
-func checkRoom(follow skilllibrary.Follow, candidates []Candidate) error {
+func checkRoom(follow skilllibrary.Follow, candidates []skilllibrary.Importable) error {
 	fresh := 0
 	for _, candidate := range candidates {
-		if !candidate.Link && !follow.Follows(candidate.Name) {
+		if !candidate.IsLink() && !follow.Follows(candidate.Name) {
 			fresh++
 		}
 	}
@@ -84,8 +84,8 @@ func checkRoom(follow skilllibrary.Follow, candidates []Candidate) error {
 	return nil
 }
 
-func syncCandidate(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, candidate Candidate, commit string, opts Options, report *Report) error {
-	if candidate.Link {
+func syncCandidate(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, candidate skilllibrary.Importable, commit string, opts Options, report *Report) error {
+	if candidate.IsLink() {
 		return refuse(report, candidate.Name, ErrLinkedSkill)
 	}
 	return WithContent(candidate.Dir, func(content fs.FS) error {
@@ -112,26 +112,38 @@ func syncInspected(ctx context.Context, lib *skilllibrary.Library, follow *skill
 		return syncNew(ctx, lib, follow, remote, opts, report)
 	case err != nil:
 		return refuse(report, remote.name, err)
+	case skill.Source() != skilllibrary.SourceRepo:
+		return collide(follow, remote.name, report)
 	case follow.Follows(remote.name):
 		return syncKnown(ctx, lib, follow, skill, remote, opts, report)
-	case skill.Source() == skilllibrary.SourceRepo && !heldElsewhere(lib, follow, remote.name):
-		return adopt(ctx, lib, follow, skill, remote, opts, report)
 	}
-	report.Collisions = append(report.Collisions, remote.name)
+	held, err := heldElsewhere(lib, follow, remote.name)
+	if err != nil {
+		return err
+	}
+	if held {
+		return collide(follow, remote.name, report)
+	}
+	return adopt(ctx, lib, follow, skill, remote, opts, report)
+}
+
+func collide(follow *skilllibrary.Follow, name string, report *Report) error {
+	follow.Forget(name)
+	report.Collisions = append(report.Collisions, name)
 	return nil
 }
 
-func heldElsewhere(lib *skilllibrary.Library, follow *skilllibrary.Follow, name string) bool {
+func heldElsewhere(lib *skilllibrary.Library, follow *skilllibrary.Follow, name string) (bool, error) {
 	follows, err := lib.Follows()
 	if err != nil {
-		return true
+		return false, err
 	}
 	for index := range follows {
 		if follows[index].ID != follow.ID && follows[index].Follows(name) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 func syncNew(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, remote upstream, opts Options, report *Report) error {
@@ -161,6 +173,11 @@ func adopt(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.
 
 func syncKnown(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, skill skilllibrary.Skill, remote upstream, opts Options, report *Report) error {
 	remembered, _ := follow.Digested(remote.name)
+	if skill.Current().Digest == remote.digest {
+		if err := withdrawProposals(ctx, lib, remote.name, opts); err != nil {
+			return refuse(report, remote.name, err)
+		}
+	}
 	if remembered == remote.digest || skill.Current().Digest == remote.digest {
 		report.Unchanged = append(report.Unchanged, remote.name)
 		return remember(ctx, lib, follow, remote.name, remote.digest, opts)
@@ -175,6 +192,13 @@ func syncKnown(ctx context.Context, lib *skilllibrary.Library, follow *skilllibr
 		report.Proposed = append(report.Proposed, remote.name)
 	}
 	return remember(ctx, lib, follow, remote.name, remote.digest, opts)
+}
+
+func withdrawProposals(ctx context.Context, lib *skilllibrary.Library, name string, opts Options) error {
+	if opts.DryRun {
+		return nil
+	}
+	return lib.WithdrawRepoProposals(ctx, name, opts.Permit)
 }
 
 func remember(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, name, digest string, opts Options) error {

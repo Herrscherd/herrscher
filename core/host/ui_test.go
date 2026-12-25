@@ -105,7 +105,7 @@ func TestThePersonOfACallerIsTheOneLinkedToIt(t *testing.T) {
 		"the local socket linked to nobody": {state.NewState(filepath.Join(t.TempDir(), "state.json")), authz.LocalPrincipal, authz.LocalPersonID},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := personIn(tc.store)(contracts.WithPrincipal(t.Context(), tc.principal)); got != tc.want {
+			if got := personIn(tc.store)(authz.WithPrincipal(t.Context(), authz.Principal{ID: tc.principal})); got != tc.want {
 				t.Fatalf("person = %q, want %q", got, tc.want)
 			}
 		})

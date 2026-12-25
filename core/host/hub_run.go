@@ -405,6 +405,8 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		return err
 	}
+	schedules := newHostScheduler(store, runningHub, sessions.Seed, clock, tick, log)
+	deps.schedSlot.sched = schedules
 	sockets, err := serveHubSockets(ctx, options.Runtime, instID, runningHub)
 	if err != nil {
 		return err
@@ -417,8 +419,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		<-ctx.Done()
 		runningHub.stopLive()
 	}()
-	schedules := newScheduler(store, store, runningHub, sessions.Seed, clock, tick)
-	deps.schedSlot.sched = schedules
 	background.Go(func() { schedules.Run(ctx) })
 	background.Go(func() { issues.Run(ctx, tick) })
 	checks := newCILoop(sessions.messages, options.languageSource(), store, sessions.notices, sessions.Seed, func(session string, notice contracts.Notice) bool { return sessions.Notify(ctx, session, notice) })

@@ -69,10 +69,6 @@ type coordinatorSlot struct {
 	coord contracts.Coordinator
 }
 
-type schedulerSlot struct {
-	sched scheduleRunner
-}
-
 func applyUserBudget(agents *agent.Store) {
 	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
 		agents.SetUserBudget(n)

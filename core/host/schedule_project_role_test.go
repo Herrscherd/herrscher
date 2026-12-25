@@ -1,30 +1,19 @@
 package host
 
 import (
-	"context"
 	"errors"
 	"path/filepath"
 	"testing"
 	"time"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-func scheduleAs(st *state.State, principal authz.Principal) error {
-	ctx := authz.WithPrincipal(context.Background(), principal)
-	input := contracts.Input{Args: map[string]string{paramName: "nightly", paramSession: "lead", "task": "build", "every": "1h"}}
-	_, err := addSchedule(ctx, clitext.NewMessages(), i18n.English, st, nil, input, time.Now())
-	return err
-}
-
 func TestAReadOnlyMemberCannotScheduleInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
-	err := scheduleAs(st, authz.Principal{ID: "chat:2"})
+	err := addNightlyAs(t, st, "chat:2")
 	if !errors.Is(err, errProjectRoleTooLow) {
 		t.Fatalf("a lire member schedules: err = %v, want errProjectRoleTooLow", err)
 	}
@@ -40,7 +29,7 @@ func TestAWriterSchedulesCarryTheProjectIdentifier(t *testing.T) {
 	if err := st.SetProjectMemberRole("shop", "lea", projects.RoleWrite, authz.PersonActor("sam"), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := scheduleAs(st, authz.Principal{ID: "chat:2"}); err != nil {
+	if err := addNightlyAs(t, st, "chat:2"); err != nil {
 		t.Fatalf("an write member schedules: %v", err)
 	}
 	shop, _ := st.FindProject("shop")
@@ -66,7 +55,7 @@ func TestAnUnlinkedDeviceSchedulesOnAnOpenProject(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := scheduleAs(st, authz.Principal{ID: "chat:9"}); err != nil {
+	if err := addNightlyAs(t, st, "chat:9"); err != nil {
 		t.Fatalf("an unlinked device must schedule on an open project: %v", err)
 	}
 	for _, sched := range st.SnapshotSchedules() {
@@ -82,7 +71,7 @@ func TestAnUnlinkedDeviceSchedulesOnAnOpenProject(t *testing.T) {
 
 func TestAnUnlinkedDeviceCannotScheduleInAGovernedProject(t *testing.T) {
 	st := governedMemoryState(t)
-	if err := scheduleAs(st, authz.Principal{ID: "chat:9"}); !errors.Is(err, authz.ErrCallerUnlinked) {
+	if err := addNightlyAs(t, st, "chat:9"); !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("an unlinked device on a governed project: err = %v, want ErrCallerUnlinked", err)
 	}
 }
@@ -98,7 +87,7 @@ func TestAnEmptyPrincipalCannotScheduleEvenOnAnOpenProject(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", Project: "shop", Repo: "api"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := scheduleAs(st, authz.Principal{}); !errors.Is(err, authz.ErrCallerUnlinked) {
+	if err := addNightlyAs(t, st, ""); !errors.Is(err, authz.ErrCallerUnlinked) {
 		t.Fatalf("an empty principal must be refused: err = %v", err)
 	}
 }

@@ -151,7 +151,7 @@ func missingScheduleRemoval(t *testing.T, disp daemonsocket.Dispatcher, name str
 }
 
 func notFoundScheduleText(lang i18n.Language, name string) string {
-	return cli.Localize(clitext.NewMessages(), &NotFoundError{Kind: kindSchedule, Name: name}, lang).Error()
+	return cli.Localize(clitext.NewMessages(), &schedule.NotFoundError{Name: name}, lang).Error()
 }
 
 func TestOperatorCommandReplyFollowsALiveLanguageChange(t *testing.T) {

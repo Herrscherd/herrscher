@@ -3637,6 +3637,26 @@
     "other": "en pause"
   },
   {
+    "id": "cli.host.schedule.exists",
+    "description": "Refusal to add a schedule whose name is already taken",
+    "other": "une planification nommée \"{{.Name}}\" existe déjà"
+  },
+  {
+    "id": "cli.host.schedule.busy",
+    "description": "Refusal to fire a schedule whose previous turn is still being handed over",
+    "other": "la planification \"{{.Name}}\" a déjà un tour en cours"
+  },
+  {
+    "id": "cli.host.schedule.not_taken",
+    "description": "Failure of a schedule fired by hand, no session took its task",
+    "other": "planification \"{{.Name}}\" : aucune session n'a pris la tâche, voir le journal du démon"
+  },
+  {
+    "id": "cli.host.schedule.no_daemon",
+    "description": "Refusal to fire a schedule while no daemon runs",
+    "other": "aucun démon en marche pour déclencher \"{{.Name}}\" : `schedule run` a besoin de `herrscher serve`"
+  },
+  {
     "id": "cli.host.err.worktree",
     "description": "Reply of a host command, err worktree",
     "other": "worktree"
@@ -12821,11 +12841,6 @@
     "id": "cli.state.err.pull_request_recorded",
     "description": "Message of the state failure ErrPullRequestRecorded, rendered at the operator boundary",
     "other": "la session a déjà une pull request"
-  },
-  {
-    "id": "cli.state.err.schedule_exists",
-    "description": "Message of the state failure ErrScheduleExists, rendered at the operator boundary",
-    "other": "une planification porte déjà ce nom"
   },
   {
     "id": "cli.state.err.element_kind_unknown",

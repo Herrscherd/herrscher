@@ -68,7 +68,6 @@ func stateFaults() []stateFault {
 		{forge.ErrPullRequestOpening, clitext.StateFaultPullRequestOpening},
 		{forge.ErrPullRequestMismatch, clitext.StateFaultPullRequestMismatch},
 		{state.ErrInstanceIDRecorded, clitext.StateFaultInstanceIDRecorded},
-		{state.ErrScheduleExists, clitext.StateFaultScheduleExists},
 		{forge.ErrAgentReviewState, clitext.StateFaultAgentReviewState},
 		{mcp.ErrServerExists, clitext.StateFaultMCPServerExists},
 		{mcp.ErrUnknownServer, clitext.StateFaultUnknownMCPServer},

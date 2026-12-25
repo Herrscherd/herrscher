@@ -16,7 +16,7 @@ func TestTurnFrameDuringAProbeReachesTheTurnReader(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	type probed struct {
 		sizes []contracts.InjectedPart
 		err   error
@@ -29,7 +29,7 @@ func TestTurnFrameDuringAProbeReachesTheTurnReader(t *testing.T) {
 	request := <-toBridge
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "salut", Done: true}
 	select {
-	case frame := <-d.inbox:
+	case frame := <-d.link.Frames():
 		if frame.T != eventwire.EventReply || frame.Text != "salut" || !frame.Done {
 			t.Fatalf("the turn reader got %+v, want the reply of the turn", frame)
 		}
@@ -47,7 +47,7 @@ func TestTurnFrameDuringAProbeReachesTheTurnReader(t *testing.T) {
 	}
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "après la sonde", Done: true}
 	select {
-	case frame := <-d.inbox:
+	case frame := <-d.link.Frames():
 		if frame.Text != "après la sonde" {
 			t.Fatalf("the probe answer leaked to the turn reader: %+v", frame)
 		}

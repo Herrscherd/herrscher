@@ -15,7 +15,7 @@ func TestLateCompactionReplyIsNotTakenByTheNextCompaction(t *testing.T) {
 	toBridge := make(chan contracts.Event, 8)
 	fromBridge := make(chan contracts.Event, 8)
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	request := contracts.CompactRequest{Trigger: contracts.TriggerManual}
 
 	d.compactionWait = 50 * time.Millisecond

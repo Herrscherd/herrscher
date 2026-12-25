@@ -10,6 +10,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
 
@@ -23,7 +24,7 @@ func startProbe(t *testing.T) (chan contracts.Event, chan contracts.Event, chan 
 	toBridge := make(chan contracts.Event, 4)
 	from := make(chan contracts.Event, 4)
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, from, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	done := make(chan probeResult, 1)
 	go func() {
 		sizes, err := d.sizeContext(context.Background())
@@ -73,9 +74,9 @@ func TestContextProbeReturnsTheSizesTheBridgeAnswers(t *testing.T) {
 func TestContextProbeEndsWhenTheBridgeHangsUp(t *testing.T) {
 	toBridge, _, done, d := startProbe(t)
 	awaitProbeRequest(t, toBridge)
-	close(d.hangup)
-	if result := awaitProbeResult(t, done); !errors.Is(result.err, errBridgeGone) {
-		t.Fatalf("probe error = %v, want errBridgeGone", result.err)
+	d.link.HangUp()
+	if result := awaitProbeResult(t, done); !errors.Is(result.err, bridgelink.ErrGone) {
+		t.Fatalf("probe error = %v, want bridgelink.ErrGone", result.err)
 	}
 }
 
@@ -83,7 +84,7 @@ func TestContextProbeGivesUpAsBusyWithoutInterruptingTheTurn(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	from := make(chan contracts.Event, 4)
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, from, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	d.probeWait = 20 * time.Millisecond
 	done := make(chan probeResult, 1)
 	go func() {

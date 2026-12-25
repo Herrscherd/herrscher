@@ -3,7 +3,6 @@ package host
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"slices"
 	"testing"
 
@@ -17,8 +16,8 @@ func TestAMessageRetiredBehindAQueuedOneIsNotQueuedAgainAfterARestart(t *testing
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
 	pollBatches(driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	entries := driver.queue.snapshot()
-	if err := driver.dropMessage(context.Background(), entries[1].id); err != nil {
+	entries := driver.queue.Messages()
+	if err := driver.dropMessage(context.Background(), entries[1].ID); err != nil {
 		t.Fatalf("dropping m7: %v", err)
 	}
 	restarted := cursorDriver(st, &bytes.Buffer{})
@@ -33,8 +32,8 @@ func TestSettledMessagesPastThePrefixAreDroppedOnceThePrefixPassesThem(t *testin
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
 	pollBatches(driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	entries := driver.queue.snapshot()
-	if err := driver.dropMessage(context.Background(), entries[1].id); err != nil {
+	entries := driver.queue.Messages()
+	if err := driver.dropMessage(context.Background(), entries[1].ID); err != nil {
 		t.Fatalf("dropping m7: %v", err)
 	}
 	if got := st.SettledReads("alpha", cursorKindA, readChannel); !slices.Equal(got, []string{"m7"}) {
@@ -42,11 +41,11 @@ func TestSettledMessagesPastThePrefixAreDroppedOnceThePrefixPassesThem(t *testin
 	}
 	restarted := cursorDriver(st, &bytes.Buffer{})
 	pollBatches(restarted, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	item, ok := restarted.queue.take()
+	item, ok := restarted.queue.Take()
 	if !ok {
 		t.Fatal("m6 was not queued after the restart")
 	}
-	item.read.settle()
+	item.read.Settle()
 	if got := savedCursor(t, st); got != "m7" {
 		t.Fatalf("cursor = %q, want m7 once the prefix passed it", got)
 	}
@@ -127,24 +126,6 @@ func TestAMessageWhoseTurnWasKeptBeforeTheCursorWroteRunsOnceAfterARestart(t *te
 	expectNoItem(t, restarted)
 }
 
-func TestBotMessagesBehindABlockedMessageShareOneEntryAndAreNotSaved(t *testing.T) {
-	var saved []string
-	ledger := &readLedger{persist: func(message string, settled []string) {
-		saved = append(saved, message, fmt.Sprint(settled))
-	}}
-	blocked := ledger.read("h1")
-	for index := range 50 {
-		ledger.settleBot(fmt.Sprintf("b%02d", index))
-	}
-	if got := len(ledger.pending); got != 2 {
-		t.Fatalf("a blocked turn held %d ledger entries for 50 bot messages, want 2", got)
-	}
-	blocked.settle()
-	if want := []string{"b49", "[]"}; !slices.Equal(saved[len(saved)-2:], want) {
-		t.Fatalf("saves after the prefix passed = %v, want the last bot saved with no settled list", saved)
-	}
-}
-
 func relayedMention(id, text string) contracts.Message {
 	return contracts.Message{ID: id, AuthorID: "1", AuthorName: "ada", Content: text}
 }
@@ -152,7 +133,7 @@ func relayedMention(id, text string) contracts.Message {
 func relayBatch(d *sessionDriver, last string, msgs []contracts.Message) {
 	key := pollKey{channel: readChannel, pinned: true}
 	ledger := d.newReadLedger("chat", key)
-	ledger.begin(last)
+	ledger.Begin(last)
 	d.forwardPolled(context.Background(), msgs, last, contracts.Conversation{Gateway: "chat", ID: readChannel}, ledger)
 }
 

@@ -98,21 +98,16 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 			if !ok {
 				return
 			}
-			serveConn(ctx, conn, toBridge, fromBridge, driver.hangup, approvals)
+			serveConn(ctx, conn, toBridge, fromBridge, driver.link.HangUp, approvals)
 		}
 	}
 }
 
-func serveConn(ctx context.Context, conn *control.Conn, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event, hangup chan<- struct{}, approvals bridgeApprovals) {
+func serveConn(ctx context.Context, conn *control.Conn, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event, hangUp func(), approvals bridgeApprovals) {
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	defer obs.CloseRead(conn)
-	defer func() {
-		select {
-		case hangup <- struct{}{}:
-		default:
-		}
-	}()
+	defer hangUp()
 
 	go func() {
 		obs.LogCleanup(conn.Scan(func(event contracts.Event) error {

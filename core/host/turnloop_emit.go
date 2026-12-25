@@ -37,7 +37,7 @@ func (d *sessionDriver) announceLanguage(ctx context.Context) bool {
 	if d.language == nil {
 		return true
 	}
-	return d.sendToBridge(ctx, contracts.Event{T: eventwire.EventLanguage, Value: languageTag(d.language())})
+	return d.link.Send(ctx, contracts.Event{T: eventwire.EventLanguage, Value: languageTag(d.language())})
 }
 
 func languageTag(lang i18n.Language) string {

@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
@@ -580,7 +581,7 @@ func TestCompactionFailureReasonReachesTheTapWithoutAGateway(t *testing.T) {
 	var tapped []contracts.Event
 	d.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
 
-	d.failCompaction(t.Context(), contracts.TriggerManual, errBridgeGone)
+	d.failCompaction(t.Context(), contracts.TriggerManual, bridgelink.ErrGone)
 
 	if len(tapped) != 1 || tapped[0].T != eventwire.EventCompactionFailed {
 		t.Fatalf("tapped = %+v, want one compaction_failed", tapped)

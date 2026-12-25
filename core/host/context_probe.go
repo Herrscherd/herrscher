@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/probewire"
 )
@@ -18,18 +19,14 @@ var errContextBusy = localized.NewSentinel(clitext.HostFaultContextBusy, "the se
 
 func (d *sessionDriver) sizeContext(ctx context.Context) ([]contracts.InjectedPart, error) {
 	request := probewire.Probe(d.nextCallID())
-	waiter := d.replies.open(request.Who)
-	defer d.replies.forget(request.Who)
 	var sizes []contracts.InjectedPart
-	err := d.exchangeWithBridge(ctx, bridgeCall{
-		request:  request,
-		replies:  waiter.in,
-		full:     waiter.full,
-		timeout:  d.probeWait,
-		cause:    errContextBusy,
-		ended:    probeEnded,
-		overflow: errTurnQueueFull,
-		answer: func(frame contracts.Event) (bool, error) {
+	err := d.link.Exchange(ctx, bridgelink.Call{
+		Request:      request,
+		Timeout:      d.probeWait,
+		TimeoutCause: errContextBusy,
+		Ended:        probeEnded,
+		Overflow:     bridgelink.ErrFull,
+		Answer: func(frame contracts.Event) (bool, error) {
 			if frame.T != probewire.EventSizes {
 				return false, nil
 			}

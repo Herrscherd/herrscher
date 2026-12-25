@@ -30,7 +30,7 @@ func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 	gateway := &backstageGateway{}
 	fromBridge := make(chan contracts.Event, 1)
 	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	var entries []state.TranscriptEntry
 	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
 	var tapped []contracts.Event
@@ -59,7 +59,7 @@ func TestOperatorMessageStillReachesGateways(t *testing.T) {
 	gateway := &backstageGateway{}
 	fromBridge := make(chan contracts.Event, 1)
 	d := newSessionDriver(clitext.NewMessages(), "w1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	d.sink.Transcript = func(state.TranscriptEntry) error { return nil }
 	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 

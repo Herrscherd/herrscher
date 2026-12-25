@@ -50,9 +50,9 @@ func polledMessage(author, content string) contracts.Message {
 
 func queuedTexts(d *sessionDriver) []string {
 	var texts []string
-	entries := d.queue.snapshot()
+	entries := d.queue.Messages()
 	for index := range entries {
-		texts = append(texts, entries[index].item.ev.Text)
+		texts = append(texts, entries[index].Item.ev.Text)
 	}
 	return texts
 }
@@ -147,7 +147,7 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 	if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}}); err != nil {
 		t.Fatal(err)
 	}
-	id := fx.lead.queue.snapshot()[0].id
+	id := fx.lead.queue.Messages()[0].ID
 	family := queueFamily{sessions: fx.table}
 	if err := family.moveToChild(context.Background(), fx.lead, id, "worker", "relis le diff"); err != nil {
 		t.Fatal(err)
@@ -171,14 +171,14 @@ func TestAQueuedMessageWithAFileMovesToTheChildNamedAlone(t *testing.T) {
 	if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
 		t.Fatal(err)
 	}
-	id := fx.lead.queue.snapshot()[0].id
+	id := fx.lead.queue.Messages()[0].ID
 	family := queueFamily{store: st, sessions: fx.table, messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
 	input := contracts.Input{Args: map[string]string{paramName: "lead", paramQueueID: id, paramQueueText: "@reviewer"}}
 	if _, err := family.editRun(contracts.WithPrincipal(context.Background(), "chat:1"), input); err != nil {
 		t.Fatal(err)
 	}
-	moved := fx.worker.queue.snapshot()
-	if len(moved) != 1 || moved[0].item.ev.Text != "" || !slices.Equal(moved[0].item.ev.Attachments, []string{"plan.png"}) {
+	moved := fx.worker.queue.Messages()
+	if len(moved) != 1 || moved[0].Item.ev.Text != "" || !slices.Equal(moved[0].Item.ev.Attachments, []string{"plan.png"}) {
 		t.Fatalf("worker queue = %+v, want the file moved with an empty text", moved)
 	}
 }
@@ -190,22 +190,22 @@ func TestAQueuedMessageRefusedByItsChildStaysAtItsPlaceInTheParent(t *testing.T)
 			t.Fatal(err)
 		}
 	}
-	fx.worker.queue = newInputQueue(1)
+	fx.worker.queue = testQueue(1)
 	fx.worker.enqueueTimeout = time.Millisecond
 	if err := fx.worker.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
 		t.Fatal(err)
 	}
-	before := fx.lead.queue.snapshot()
+	before := fx.lead.queue.Messages()
 	family := queueFamily{sessions: fx.table}
-	if err := family.moveToChild(context.Background(), fx.lead, before[1].id, "worker", "relis"); err == nil {
+	if err := family.moveToChild(context.Background(), fx.lead, before[1].ID, "worker", "relis"); err == nil {
 		t.Fatal("a full child accepted the moved message")
 	}
-	after := fx.lead.queue.snapshot()
+	after := fx.lead.queue.Messages()
 	if len(after) != len(before) {
 		t.Fatalf("parent queue = %v, want the three messages kept", queuedTexts(fx.lead))
 	}
 	for idx := range before {
-		if after[idx].id != before[idx].id || after[idx].item.ev.Text != before[idx].item.ev.Text {
+		if after[idx].ID != before[idx].ID || after[idx].Item.ev.Text != before[idx].Item.ev.Text {
 			t.Fatalf("parent queue = %v, want the messages in their order with their ids", queuedTexts(fx.lead))
 		}
 	}

@@ -92,7 +92,7 @@ func awaitItem(t *testing.T, d *sessionDriver) queued {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if item, ok := d.queue.take(); ok {
+		if item, ok := d.queue.Take(); ok {
 			return item
 		}
 		time.Sleep(5 * time.Millisecond)
@@ -103,7 +103,7 @@ func awaitItem(t *testing.T, d *sessionDriver) queued {
 
 func expectNoItem(t *testing.T, d *sessionDriver) {
 	t.Helper()
-	if item, ok := d.queue.take(); ok {
+	if item, ok := d.queue.Take(); ok {
 		t.Fatalf("turn %q relaunched, want none", item.ev.Text)
 	}
 }

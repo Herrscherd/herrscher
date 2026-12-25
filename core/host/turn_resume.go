@@ -9,11 +9,15 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
+
+var errQueueKeptNotSaved = localized.NewSentinel(clitext.HostFaultQueueKeptNotSaved, "the kept turn could not be written to the store, nothing was changed")
 
 const (
 	maxParkedTurns     = 8
@@ -60,7 +64,7 @@ func (d *sessionDriver) park(item queued, reason state.PauseReason) bool {
 	if parkID == "" {
 		parkID = rand.Text()
 	}
-	turn := state.ParkedTurn{ID: parkID, Event: item.ev, OriginGateway: item.origin.Gateway, OriginID: item.origin.ID, MessageID: item.read.messageID(), Refusal: reason}
+	turn := state.ParkedTurn{ID: parkID, Event: item.ev, OriginGateway: item.origin.Gateway, OriginID: item.origin.ID, MessageID: item.read.MessageID(), Refusal: reason}
 	kept, err := d.recordParked(&turn)
 	if err != nil {
 		slog.Error("a refused turn cannot be kept", "session", d.name, "err", err)
@@ -70,7 +74,7 @@ func (d *sessionDriver) park(item queued, reason state.PauseReason) bool {
 		logDiscard(d.name, item, discardOverflow)
 		return false
 	}
-	item.read.settle()
+	item.read.Settle()
 	if reason == state.PausedDayCost {
 		d.wakeDayCapRelief()
 	}
@@ -274,7 +278,7 @@ func (d *sessionDriver) resumeParked() {
 		return
 	}
 	items := d.claimParked()
-	if err := d.queue.pushFront(items); err != nil {
+	if err := d.queue.PushFront(items); err != nil {
 		for index := range items {
 			d.unclaimParked(items[index].parkID)
 		}
@@ -288,7 +292,7 @@ func (d *sessionDriver) resumeParkedOnTrigger() {
 
 func (d *sessionDriver) nextQueued() (queued, bool) {
 	d.resumeParked()
-	return d.queue.take()
+	return d.queue.Take()
 }
 
 func (d *sessionDriver) discardParked(key clitext.Key, reason string) {
@@ -303,7 +307,7 @@ func (d *sessionDriver) discardParkedForInterrupt() {
 }
 
 func (d *sessionDriver) discardQueuedKept() {
-	resumed := d.queue.takeResumed()
+	resumed := d.queue.TakeResumed()
 	for index := range resumed {
 		d.discard(resumed[index], clitext.TurnParkInterrupted, discardInterrupted)
 	}
@@ -375,26 +379,27 @@ func (d *sessionDriver) retire(item queued) {
 }
 
 func (d *sessionDriver) dropMessage(ctx context.Context, messageID string) error {
-	entry, idx, err := d.queue.withdraw(messageID)
+	withdrawn, err := d.queue.Withdraw(messageID)
 	if err == nil {
-		return d.dropWithdrawn(ctx, entry, idx)
+		return d.dropWithdrawn(ctx, withdrawn)
 	}
-	if !errors.Is(err, errQueueNotWaiting) {
+	if !errors.Is(err, turnqueue.ErrNotWaiting) {
 		return err
 	}
 	return d.dropUnclaimedKept(ctx, messageID)
 }
 
-func (d *sessionDriver) dropWithdrawn(ctx context.Context, entry *pendingInput, idx int) error {
-	if err := d.forgetParked(entry.item.parkID); err != nil {
+func (d *sessionDriver) dropWithdrawn(ctx context.Context, withdrawn *turnqueue.Withdrawn[queued]) error {
+	item := withdrawn.Item()
+	if err := d.forgetParked(item.parkID); err != nil {
 		slog.Error("a kept turn cannot be removed from the store", "session", d.name, "err", err)
-		d.queue.restore(idx, entry)
+		withdrawn.Restore(item)
 		return errQueueKeptNotSaved
 	}
-	entry.item.read.settle()
-	d.queue.announceMoved(entry.id)
-	if entry.item.parkID != "" {
-		d.abandonItem(ctx, entry.item)
+	item.read.Settle()
+	withdrawn.Confirm()
+	if item.parkID != "" {
+		d.abandonItem(ctx, item)
 	}
 	return nil
 }
@@ -406,12 +411,12 @@ func (d *sessionDriver) dropUnclaimedKept(ctx context.Context, messageID string)
 			return d.dropStoredUnclaimed(ctx, unclaimed[index])
 		}
 	}
-	return errQueueNotWaiting
+	return turnqueue.ErrNotWaiting
 }
 
 func (d *sessionDriver) dropStoredUnclaimed(ctx context.Context, item queued) error {
 	if !d.claimUnclaimed(item.parkID) {
-		return errQueueNotWaiting
+		return turnqueue.ErrNotWaiting
 	}
 	if err := d.forgetParked(item.parkID); err != nil {
 		slog.Error("a kept turn cannot be removed from the store", "session", d.name, "err", err)
@@ -436,7 +441,7 @@ func (d *sessionDriver) claimUnclaimed(parkID string) bool {
 }
 
 func (d *sessionDriver) editQueued(messageID, text string) error {
-	item, err := d.queue.peek(messageID)
+	item, err := d.queue.Message(messageID)
 	if err != nil {
 		return err
 	}
@@ -445,7 +450,7 @@ func (d *sessionDriver) editQueued(messageID, text string) error {
 			return err
 		}
 	}
-	return d.queue.edit(messageID, text)
+	return d.queue.Edit(messageID, func(item *queued) { item.ev.Text = text })
 }
 
 func (d *sessionDriver) editKept(parkID string, event contracts.Event, text string) error {

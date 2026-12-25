@@ -146,8 +146,8 @@ func TestTheCursorDoesNotMoveWhileAForwardedMessageIsQueued(t *testing.T) {
 	if saved, _ := st.ReadCursor("alpha", cursorKindA, "S1"); saved != "m5" {
 		t.Fatalf("saved cursor = %q while the forwarded message is queued, want m5 until it settles", saved)
 	}
-	if driver.queue.pending() != 1 {
-		t.Fatalf("queued %d messages, want the one read from the salon", driver.queue.pending())
+	if driver.queue.Len() != 1 {
+		t.Fatalf("queued %d messages, want the one read from the salon", driver.queue.Len())
 	}
 }
 

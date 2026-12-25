@@ -13,7 +13,7 @@ import (
 func TestTerminalReplyIsPublishedBeforeSeedRelease(t *testing.T) {
 	from := make(chan contracts.Event, 1)
 	d := newSessionDriver(clitext.NewMessages(), "orchestrator", nil, make(chan contracts.Event, 1), from, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	d.agent = "orchestrator"
 	d.activeTurnID = "turn-user"
 	replyCh := make(chan string, 1)

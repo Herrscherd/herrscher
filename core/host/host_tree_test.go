@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"slices"
 	"testing"
 
@@ -12,22 +11,23 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet/fleetcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func hostOperatorLeaves() [][]string {
 	return [][]string{
-		{nsHost, "add", "--name", "build1", "--ssh", "me@build1", "--workspace", "/srv/work"},
-		{nsHost, "check", "--name", "build1"},
-		{nsHost, "provision", "--name", "build1"},
-		{nsHost, "trust", "--name", "build1"},
-		{nsHost, "set", "--name", "build1", "--max-sessions", "2"},
-		{nsHost, "rm", "--name", "build1"},
-		{nsHost, "discover"},
+		{fleetcmd.FamilyName, "add", "--name", "build1", "--ssh", "me@build1", "--workspace", "/srv/work"},
+		{fleetcmd.FamilyName, "check", "--name", "build1"},
+		{fleetcmd.FamilyName, "provision", "--name", "build1"},
+		{fleetcmd.FamilyName, "trust", "--name", "build1"},
+		{fleetcmd.FamilyName, "set", "--name", "build1", "--max-sessions", "2"},
+		{fleetcmd.FamilyName, "rm", "--name", "build1"},
+		{fleetcmd.FamilyName, "discover"},
 	}
 }
 
-func hostListArgs() []string { return []string{nsHost, "list"} }
+func hostListArgs() []string { return []string{fleetcmd.FamilyName, "list"} }
 
 func hostChanges() []string { return []string{"add", "provision", "trust", "set", "rm"} }
 
@@ -95,12 +95,11 @@ func hostRmErrorIn(t *testing.T, operator i18n.Language, sessions []state.Sessio
 	t.Helper()
 	st := authzState(t, sessions, nil)
 	reg := cli.NewRegistry(clitext.NewMessages())
-	family := hostFamily{messages: clitext.NewMessages(), lang: fixedLanguageSource(operator), warn: io.Discard, store: st}
-	if err := mountHostFamily(reg, family); err != nil {
-		t.Fatalf("mountHostFamily: %v", err)
+	if err := mountHosts(reg, clitext.NewMessages(), hostOptions(testRuntime(t), operator), st); err != nil {
+		t.Fatalf("mountHosts: %v", err)
 	}
 	localizeCommandErrors(clitext.NewMessages(), reg, st, newOperatorLanguage(operator))
-	_, err := reg.Dispatch(context.Background(), []string{nsHost, "rm", "--name", "build1"})
+	_, err := reg.Dispatch(context.Background(), []string{fleetcmd.FamilyName, "rm", "--name", "build1"})
 	if err == nil {
 		t.Fatal("host rm of an unknown host succeeded")
 	}

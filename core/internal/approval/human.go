@@ -4,6 +4,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/Herrscherd/herrscher/core/cli"
 )
 
 const (
@@ -94,21 +96,7 @@ func writesHerrscher(args []string) bool {
 	if family == "skill" {
 		return verb == wordApprove
 	}
-	return verb == "grant" || verb == wordAdd && HasFlag(args, "--default")
-}
-
-// HasFlag reports whether args carry flag, alone or as flag=value.
-func HasFlag(args []string, flag string) bool {
-	return slices.ContainsFunc(args, func(arg string) bool {
-		return arg == flag || strings.HasPrefix(arg, flag+"=")
-	})
-}
-
-// HasPrefixWord reports whether one of args starts with prefix.
-func HasPrefixWord(args []string, prefix string) bool {
-	return slices.ContainsFunc(args, func(arg string) bool {
-		return strings.HasPrefix(arg, prefix)
-	})
+	return verb == "grant" || verb == wordAdd && cli.HasFlag(args, "--default")
 }
 
 func namesARunningBinary(command string) bool {

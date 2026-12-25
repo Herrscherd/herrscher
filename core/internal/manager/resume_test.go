@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -74,7 +75,7 @@ func TestResumeOfAnArchivedSessionTakesAPlaceOnItsHost(t *testing.T) {
 	h.SetHosts(&slotHosts{fakeHosts: &fakeHosts{name: "build1"}, st: st, limit: 1})
 	sup.started = nil
 
-	if _, err := h.sessionResumeRun(localCtx(), args("name", "parked")); !errors.Is(err, state.ErrHostFull) {
+	if _, err := h.sessionResumeRun(localCtx(), args("name", "parked")); !errors.Is(err, fleet.ErrFull) {
 		t.Fatalf("a resume onto a full host must be refused, got %v", err)
 	}
 	if sess, _ := st.FindSession("parked"); !sess.Archived {

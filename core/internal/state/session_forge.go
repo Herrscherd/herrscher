@@ -1,6 +1,9 @@
 package state
 
-import "github.com/Herrscherd/herrscher/core/internal/sessionforge"
+import (
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
+	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
+)
 
 // ForgeSession returns what the session name records about the forge.
 func (s *State) ForgeSession(name string) (sessionforge.Session, bool) {
@@ -24,7 +27,7 @@ func (s *State) ForgeSessions() []sessionforge.Session {
 func (s *State) forgeSessionOf(sess Session) sessionforge.Session {
 	host := sess.Host
 	if host == "" {
-		host = LocalHost
+		host = fleet.Local
 	}
 	dir := sess.Dir
 	if dir == "" {

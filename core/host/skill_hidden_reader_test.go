@@ -7,8 +7,8 @@ import (
 	"testing/fstest"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
 func createHostLibrarySkill(t *testing.T, libraryDir, name string) {
@@ -52,10 +52,10 @@ func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testi
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, true); err != nil {
+	if _, err := st.SetSkillAgentUse("builder", skilllibrary.Activation{Name: "web"}, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.SetSkillAgentUse("other", state.SkillActivation{Name: "pdf-fill"}, true); err != nil {
+	if _, err := st.SetSkillAgentUse("other", skilllibrary.Activation{Name: "pdf-fill"}, true); err != nil {
 		t.Fatal(err)
 	}
 	sessionDir := t.TempDir()
@@ -77,7 +77,7 @@ func TestSkillsHiddenReaderFollowsTheAgentAndParentOfTheSessionEachTurn(t *testi
 		t.Fatalf("session without agent hidden = %v, want both hidden with no default set", hidden)
 	}
 
-	if _, err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, false); err != nil {
+	if _, err := st.SetSkillAgentUse("builder", skilllibrary.Activation{Name: "web"}, false); err != nil {
 		t.Fatal(err)
 	}
 	hidden = readHidden(t, lead)
@@ -94,7 +94,7 @@ func TestSkillsHiddenReaderKeepsTheSkillsHiddenWhenTheLibraryBecomesUnreadable(t
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.SetSkillAgentUse("other", state.SkillActivation{Name: "pdf-fill"}, true); err != nil {
+	if _, err := st.SetSkillAgentUse("other", skilllibrary.Activation{Name: "pdf-fill"}, true); err != nil {
 		t.Fatal(err)
 	}
 	reader := SkillsHiddenReader(statePath, t.TempDir(), "lead")
@@ -131,7 +131,7 @@ func TestSkillsHiddenReaderHidesARecordItCannotReadAndKeepsTheOthers(t *testing.
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c1"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetSkillDefaultUse(state.SkillActivation{Name: "web"}, true); err != nil {
+	if err := st.SetSkillDefaultUse(skilllibrary.Activation{Name: "web"}, true); err != nil {
 		t.Fatal(err)
 	}
 	hidden, err := SkillsHiddenReader(statePath, t.TempDir(), "lead")()

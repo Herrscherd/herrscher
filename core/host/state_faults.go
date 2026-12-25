@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -21,13 +22,6 @@ type stateFault struct {
 
 func stateFaults() []stateFault {
 	return []stateFault{
-		{state.ErrUnknownFullPolicy, clitext.HostFaultWhenFullInvalid},
-		{state.ErrUnknownHost, clitext.HostFaultUnknownHost},
-		{state.ErrHostReplaced, clitext.HostFaultHostReplaced},
-		{state.ErrHostExists, clitext.HostFaultHostExists},
-		{state.ErrHostFull, clitext.HostFaultHostFull},
-		{state.ErrPriceAmount, clitext.HostFaultPriceAmount},
-		{state.ErrPriceCurrency, clitext.HostFaultPriceCurrency},
 		{connection.ErrUnknown, clitext.StateFaultConnectionUnknown},
 		{connection.ErrInUse, clitext.StateFaultConnectionInUse},
 		{connection.ErrExists, clitext.StateFaultConnectionExists},
@@ -83,8 +77,8 @@ func stateFaults() []stateFault {
 		{projects.ErrAbbrevInvalid, clitext.StateFaultAbbrevInvalid},
 		{state.ErrSessionTitle, clitext.StateFaultSessionTitleInvalid},
 		{state.ErrSalonInUse, clitext.StateFaultSalonInUse},
-		{state.ErrNoSkillName, clitext.StateFaultNoSkillName},
-		{state.ErrSkillCondition, clitext.StateFaultSkillCondition},
+		{skilllibrary.ErrNoActivationName, clitext.StateFaultNoSkillName},
+		{skilllibrary.ErrCondition, clitext.StateFaultSkillCondition},
 		{state.ErrAccountChanged, clitext.HostFaultAccountChanged},
 	}
 }

@@ -12,7 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/internal/localname"
 )
 
@@ -69,8 +69,9 @@ func SkillProjectionOf(ctx context.Context, statePath, dir, session string) brid
 func sessionStandings(statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
 	found, _ := live.FindSession(session)
 	actor, actorErr := actorOfPrincipal(live, authz.SessionPrincipal(session))
+	circles := skillCircles{store: live}
 	standings, err := skilllibrary.Standings(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
-		return skillVisibleTo(live, actor, owner) == nil
+		return actor.Linked() && circles.Reads(actor, owner)
 	})
 	return standings, errors.Join(actorErr, err)
 }

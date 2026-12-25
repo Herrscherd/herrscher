@@ -53,7 +53,7 @@ func TestApprovalModeHelpNamesEveryMode(t *testing.T) {
 func mountApprovalModeHelp(t *testing.T, st *state.State) *cli.Registry {
 	t.Helper()
 	reg := newRegistry(clitext.NewMessages())
-	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil, nil)
+	handler := manager.NewHandler(clitext.NewMessages(), nil, nil, nil, nil, agent.NewStore(t.TempDir()), st, "banyan", t.TempDir(), nil, nil, nil, nil)
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	lifecycle, err := sessionLifecycleCommands(handler, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, agent.NewStore(t.TempDir()), approvalTab, sessionTab, hostPlacer{}, nil, "", nil)

@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,21 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Herrscherd/herrscher/core/cli"
-	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
-
-func hostRegistryAt(t *testing.T, st *state.State, layout RuntimeLayout) *cli.Registry {
-	t.Helper()
-	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountHostFamily(reg, hostFamily{messages: clitext.NewMessages(), lang: testLanguage(), warn: io.Discard, store: st, layout: layout}); err != nil {
-		t.Fatal(err)
-	}
-	return reg
-}
 
 func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testing.T) {
 	server := startTestSSHD(t)
@@ -34,12 +22,12 @@ func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testi
 	server.restartWithNewHostKey(t)
 	layout := noMultiplexingLayout()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	host := state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned, Projects: []string{"app"}, MaxSessions: 1, WhenFull: state.FullWait}
+	host := fleet.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Bin: "/srv/bin/herrscher", HostKey: confirmed.Fingerprint, KnownHosts: pinned, Projects: []string{"app"}, MaxSessions: 1, WhenFull: fleet.FullWait}
 	if err := st.AddHost(host); err != nil {
 		t.Fatal(err)
 	}
 	reg := hostRegistryAt(t, st, layout)
-	if _, err := runHostVerb(t, reg, "check", map[string]string{paramName: "build1"}); err != nil {
+	if _, err := runHostVerb(t, reg, "check", map[string]string{"name": "build1"}); err != nil {
 		t.Fatalf("a check of a host that refuses its pin must report it, not fail: %v", err)
 	}
 	recorded, ok := st.FindHost("build1")
@@ -49,19 +37,18 @@ func TestHostCheckRecordsAChangedKeyEvenWhenTheHostRefusesTheConnection(t *testi
 	if recorded.KeyChanged == "" || recorded.KeyChanged == confirmed.Fingerprint {
 		t.Fatalf("host check must record the key the server now presents, got %q", recorded.KeyChanged)
 	}
-	listed, err := snapshotHostListing(st).RenderText(clitext.NewMessages(), testLanguage()())
+	listed, err := runHostVerb(t, reg, "list", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(listed, "key pinned") || !strings.Contains(listed, "key changed") {
 		t.Fatalf("host list must show the host blocked, not pinned:\n%s", listed)
 	}
-	p := newHostPlacer(clitext.NewMessages(), testLanguage(), io.Discard, st, layout, runner.NewSSHVersion(), "inst", nil, func() string { return "" }, agent.Workspaces{})
-	p.waitLimit, p.pollInterval = time.Hour, time.Hour
+	p := placerOver(st, newPlacement(st, testHostDialer(layout), unknownVersion))
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
-	if _, err := p.Ready(ctx, "build1"); !errors.Is(err, errHostKeyChanged) {
-		t.Fatalf("under wait a changed key must be refused at once with errHostKeyChanged, not waited for, got %v", err)
+	if _, err := p.Ready(ctx, "build1"); !errors.Is(err, fleet.ErrKeyChanged) {
+		t.Fatalf("under wait a changed key must be refused at once with fleet.ErrKeyChanged, not waited for, got %v", err)
 	}
 }
 
@@ -69,12 +56,12 @@ func TestHostTrustPinsThroughAStagedFile(t *testing.T) {
 	server := startTestSSHD(t)
 	target := server.target(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
 		t.Fatal(err)
 	}
 	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
-	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
+	if _, err := runHostVerb(t, reg, "trust", map[string]string{"name": "build1", "host-key": fingerprint}); err != nil {
 		t.Fatalf("trust with the shown fingerprint: %v", err)
 	}
 	pinned, _ := st.FindHost("build1")
@@ -98,63 +85,6 @@ func TestHostTrustPinsThroughAStagedFile(t *testing.T) {
 	}
 }
 
-func TestEnsureProjectRefusesASessionWithNoProjectOnAListedHost(t *testing.T) {
-	listed := state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", Projects: []string{"app"}}
-	p := placerWith(t, listed, "")
-	if err := p.EnsureProject(t.Context(), "build1", "", "/srv/work/repo"); !errors.Is(err, errProjectMissing) {
-		t.Fatalf("a session with no project on a host with a list must be refused, got %v", err)
-	}
-	if err := p.CheckProject("build1", ""); !errors.Is(err, errProjectMissing) {
-		t.Fatalf("the admission check must refuse it too, got %v", err)
-	}
-	open := state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", AllProjects: true}
-	if err := placerWith(t, open, "").EnsureProject(t.Context(), "build1", "", "/srv/work/repo"); err != nil {
-		t.Fatalf("a host that allows every project takes a session with none, got %v", err)
-	}
-}
-
-func TestCheckProjectRefusesBeforeAnyPlaceIsTaken(t *testing.T) {
-	p := placerWith(t, state.Host{Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Projects: []string{"app"}}, "")
-	if err := p.CheckProject("build1", "secret"); !errors.Is(err, errProjectNotAllowed) {
-		t.Fatalf("a project off the list must be refused without contacting the host, got %v", err)
-	}
-	if err := p.CheckProject("build1", "app"); err != nil {
-		t.Fatalf("a listed project must pass, got %v", err)
-	}
-}
-
-func TestWaitAdmissionEndsAtTheWaitLimitWhenTheBinaryCheckHangs(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait}, "")
-	p.waitLimit, p.pollInterval = 30*time.Millisecond, time.Hour
-	p.binaryVerifier = func(ctx context.Context, _ runner.SSH, _, _ string) error {
-		<-ctx.Done()
-		return ctx.Err()
-	}
-	answered := make(chan error, 1)
-	go func() {
-		_, err := p.awaitRoom(t.Context(), "build1")
-		answered <- err
-	}()
-	select {
-	case err := <-answered:
-		if !errors.Is(err, errHostWaitLimit) {
-			t.Fatalf("a binary check that hangs must end the wait at its limit, got %v", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the wait for a room outlived its limit while the binary check hung")
-	}
-}
-
-func TestWaitingEndsWithTheLastRealAttempt(t *testing.T) {
-	if err := withLastAttempt(errHostWaitLimit, nil); !errors.Is(err, errHostWaitLimit) || errors.Is(err, errHostFull) {
-		t.Fatalf("a wait that never tried a room must name only the limit, got %v", err)
-	}
-	last := errHostUnreachable
-	if err := withLastAttempt(errHostWaitLimit, last); !errors.Is(err, errHostWaitLimit) || !errors.Is(err, errHostUnreachable) {
-		t.Fatalf("the last real attempt must be kept, got %v", err)
-	}
-}
-
 var errStateWrite = errors.New("state write refused")
 
 func TestHostTrustKeepsTheStateUnconfirmedWhenItsWriteFailsAfterThePin(t *testing.T) {
@@ -167,7 +97,7 @@ func TestHostTrustKeepsTheStateUnconfirmedWhenItsWriteFailsAfterThePin(t *testin
 		}
 		return os.WriteFile(name, data, perm)
 	})
-	if err := st.AddHost(state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
 		t.Fatal(err)
 	}
 	knownHosts := st.KnownHostsFile("build1")
@@ -180,7 +110,7 @@ func TestHostTrustKeepsTheStateUnconfirmedWhenItsWriteFailsAfterThePin(t *testin
 	stateFails.Store(true)
 	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
-	_, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint})
+	_, err := runHostVerb(t, reg, "trust", map[string]string{"name": "build1", "host-key": fingerprint})
 	if !errors.Is(err, errStateWrite) {
 		t.Fatalf("a trust whose state cannot be saved must fail with the write error, got %v", err)
 	}
@@ -200,7 +130,7 @@ func TestHostTrustSweepsStagedPinsLeftByACrash(t *testing.T) {
 	server := startTestSSHD(t)
 	target := server.target(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
 		t.Fatal(err)
 	}
 	knownHosts := st.KnownHostsFile("build1")
@@ -220,7 +150,7 @@ func TestHostTrustSweepsStagedPinsLeftByACrash(t *testing.T) {
 	}
 	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
-	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
+	if _, err := runHostVerb(t, reg, "trust", map[string]string{"name": "build1", "host-key": fingerprint}); err != nil {
 		t.Fatalf("trust with the shown fingerprint: %v", err)
 	}
 	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {
@@ -231,26 +161,11 @@ func TestHostTrustSweepsStagedPinsLeftByACrash(t *testing.T) {
 	}
 }
 
-func TestAwaitRoomEndsWithoutAFullErrorWhenItNeverReachedTheFront(t *testing.T) {
-	p := placerWith(t, state.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Workspace: "/srv/work", Bin: "/srv/bin/herrscher", MaxSessions: 1, WhenFull: state.FullWait}, "")
-	p.waitLimit, p.pollInterval = time.Hour, time.Hour
-	p.queue.join("build1")
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	_, err := p.awaitRoom(ctx, "build1")
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("a wait cancelled before its turn must end with the cancellation, got %v", err)
-	}
-	if errors.Is(err, errHostFull) {
-		t.Fatalf("a wait that never tried a room must not report the host as full, got %v", err)
-	}
-}
-
 func TestHostTrustSweepsStagedPinsInAStateDirWithGlobCharacters(t *testing.T) {
 	server := startTestSSHD(t)
 	target := server.target(t)
 	st := state.NewState(filepath.Join(t.TempDir(), "st[1]*?", "state.json"))
-	if err := st.AddHost(state.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
+	if err := st.AddHost(fleet.Host{Name: "build1", SSH: target, Workspace: "/srv/work", Projects: []string{"app"}}); err != nil {
 		t.Fatal(err)
 	}
 	knownHosts := st.KnownHostsFile("build1")
@@ -267,7 +182,7 @@ func TestHostTrustSweepsStagedPinsInAStateDirWithGlobCharacters(t *testing.T) {
 	}
 	reg := hostRegistryAt(t, st, noMultiplexingLayout())
 	fingerprint := server.fingerprintOnDisk(t)
-	if _, err := runHostVerb(t, reg, "trust", map[string]string{paramName: "build1", paramHostKey: fingerprint}); err != nil {
+	if _, err := runHostVerb(t, reg, "trust", map[string]string{"name": "build1", "host-key": fingerprint}); err != nil {
 		t.Fatalf("trust with the shown fingerprint: %v", err)
 	}
 	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {

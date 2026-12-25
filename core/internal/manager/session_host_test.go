@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -139,7 +140,7 @@ func TestSessionCreateOnHostUsesRemoteWorktree(t *testing.T) {
 
 func TestSessionCreateLocalHostIsThisMachine(t *testing.T) {
 	h, hs, localWT, st := handlerWithHosts(t)
-	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", state.LocalHost)); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "host", fleet.Local)); err != nil {
 		t.Fatal(err)
 	}
 	if len(localWT.created) != 1 {
@@ -174,7 +175,7 @@ func TestSessionCreateExplicitHostBeatsTheAgentDefault(t *testing.T) {
 	if _, err := storeOf(t, h).Create(agent.CreateSpec{Name: "nova", Host: "build1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova", "host", state.LocalHost)); err != nil {
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "demo", "agent", "nova", "host", fleet.Local)); err != nil {
 		t.Fatal(err)
 	}
 	sess, _ := st.FindSession("demo")

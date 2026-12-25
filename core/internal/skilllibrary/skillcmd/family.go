@@ -1,0 +1,153 @@
+// Package skillcmd declares the commands of skills: it reads their arguments, asks the library, and renders what it answers.
+package skillcmd
+
+import (
+	"context"
+	"errors"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+)
+
+// FamilyName is the word every skill command starts with.
+const FamilyName = "skill"
+
+const resource = contracts.Resource(FamilyName)
+
+const (
+	verbList      = "list"
+	verbShow      = "show"
+	verbVersions  = "versions"
+	verbCreate    = "create"
+	verbEdit      = "edit"
+	verbRevert    = "revert"
+	verbShare     = "share"
+	verbImport    = "import"
+	verbPromote   = "promote"
+	verbPropose   = "propose"
+	verbProposals = "proposals"
+	verbProposal  = "proposal"
+	verbAccept    = "accept"
+	verbRefuse    = "refuse"
+	verbActivate  = "activate"
+)
+
+const (
+	paramLimit   = "limit"
+	paramBody    = "body"
+	paramFrom    = "from"
+	paramOwner   = "owner"
+	paramNote    = "note"
+	paramExpect  = "expect"
+	paramTo      = "to"
+	paramAs      = "as"
+	paramReason  = "reason"
+	paramFile    = "file"
+	paramName    = "name"
+	paramAgent   = "agent"
+	paramDefault = "default"
+	paramWhen    = "when"
+	paramOff     = "off"
+)
+
+// Settings is what the configuration says of skills. Offered is false when sessions are given none.
+type Settings struct {
+	Offered bool
+	Roots   []string
+}
+
+// Projects names the projects that own skills.
+type Projects interface {
+	ProjectID(name string) (string, bool)
+	ProjectName(id string) (string, bool)
+}
+
+// Needs is everything the commands are built from. Language is the language of the operator. Acting says who runs a command. Lend opens the memory for one command and closes it after.
+type Needs struct {
+	Messages *clitext.Messages
+	Language func() i18n.Language
+	Desk     *skilllibrary.Desk
+	Acting   func(ctx context.Context) (authz.Actor, error)
+	Lend     contracts.MemoryLender
+	Settings func() Settings
+	Projects Projects
+}
+
+type commands struct {
+	Needs
+}
+
+type runner func(ctx context.Context, input contracts.Input) (contracts.Result, error)
+
+// Family returns the skill commands built from needs.
+func Family(needs Needs) (contracts.FamilyNode, error) {
+	verbs := commands{Needs: needs}
+	var failures []error
+	reads := func(verb string, run runner) contracts.LeafNode {
+		return contracts.Leaf(cli.TreeName(verb, &failures), contracts.EffectRead, run).Sessions(contracts.SessionReads)
+	}
+	changes := func(verb string, effect contracts.Effect, role contracts.Role, run runner) contracts.LeafNode {
+		return contracts.Leaf(cli.TreeName(verb, &failures), effect, run).
+			Role(role).Access(resource).Sessions(contracts.SessionNever).Stewards(contracts.SessionNever)
+	}
+	writes := func(verb string, run runner) contracts.LeafNode {
+		return changes(verb, contracts.EffectWrite, contracts.RoleMember, run)
+	}
+	node := contracts.Family(
+		cli.TreeName(FamilyName, &failures), contracts.RoleViewer,
+		reads(verbList, verbs.list).Core(true).Reach(contracts.UIReachAll()).
+			Param(paramLimit, clitext.CmdParamSkillListLimit, false),
+		reads(verbShow, verbs.show).Access(resource),
+		reads(verbVersions, verbs.versions).Access(resource),
+		writes(verbCreate, verbs.create).
+			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
+			ValueParam(paramNote, clitext.CmdParamSkillNote, false).
+			ValueParam(paramBody, clitext.CmdParamSkillBody, false).
+			ValueParam(paramFrom, clitext.CmdParamSkillFrom, false),
+		writes(verbEdit, verbs.edit).
+			ValueParam(paramNote, clitext.CmdParamSkillNote, false).
+			ValueParam(paramBody, clitext.CmdParamSkillBody, false).
+			ValueParam(paramFrom, clitext.CmdParamSkillFrom, false).
+			ValueParam(paramExpect, clitext.CmdParamSkillExpect, false),
+		writes(verbRevert, verbs.revert).
+			ValueParam(paramTo, clitext.CmdParamSkillTo, true).
+			ValueParam(paramNote, clitext.CmdParamSkillNote, false),
+		writes(verbShare, verbs.share).
+			ValueParam(paramOwner, clitext.CmdParamSkillOwner, true),
+		changes(verbImport, contracts.EffectWrite, contracts.RoleOwner, verbs.importSkill).
+			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
+			ValueParam(paramNote, clitext.CmdParamSkillNote, false).
+			ValueParam(paramFrom, clitext.CmdParamSkillFrom, false),
+		writes(verbPromote, verbs.promote).
+			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
+			ValueParam(paramNote, clitext.CmdParamSkillNote, false).
+			ValueParam(paramAs, clitext.CmdParamSkillAs, false),
+		contracts.Leaf(cli.TreeName(verbPropose, &failures), contracts.EffectWrite, verbs.propose).
+			Access(resource).Sessions(contracts.SessionAll).Stewards(contracts.SessionAll).
+			ValueParam(paramNote, clitext.CmdParamSkillNote, false).
+			ValueParam(paramBody, clitext.CmdParamSkillBody, false).
+			ValueParam(paramFrom, clitext.CmdParamSkillFrom, false),
+		reads(verbProposals, verbs.proposals).Access(resource),
+		reads(verbProposal, verbs.proposal).Access(resource).
+			ValueParam(paramFile, clitext.CmdParamSkillFile, false),
+		writes(verbAccept, verbs.accept).
+			ValueParam(paramExpect, clitext.CmdParamSkillExpect, false),
+		writes(verbRefuse, verbs.refuse).
+			ValueParam(paramReason, clitext.CmdParamSkillReason, false),
+		changes(verbActivate, contracts.EffectAdmin, contracts.RoleOwner, verbs.activate).
+			HumanDecides(cli.AlwaysHuman).
+			ValueParam(paramName, clitext.CmdParamSkillName, false).
+			ValueParam(paramAgent, clitext.CmdParamSkillAgent, false).
+			Param(paramDefault, clitext.CmdParamSkillDefault, false).
+			ValueParam(paramWhen, clitext.CmdParamSkillWhen, false).
+			Param(paramOff, clitext.CmdParamSkillOff, false),
+	).Plugins(true)
+	if len(failures) > 0 {
+		return contracts.FamilyNode{}, errors.Join(failures...)
+	}
+	return node, nil
+}

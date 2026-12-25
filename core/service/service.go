@@ -31,8 +31,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
-	"github.com/Herrscherd/herrscher/core/internal/supervisor"
-	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/core/vault"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
@@ -83,6 +81,21 @@ type Config struct {
 	// package never names a concrete gateway's variables itself. DefaultConfig
 	// populates it from the plugin registry.
 	EnvVars []EnvVar
+
+	// BridgeDrain is how long the daemon waits for its session bridges at the end of a stop.
+	BridgeDrain time.Duration
+}
+
+// Surroundings is what the rest of the daemon brings to its service: the settings it reads and the time its bridges take to stop.
+type Surroundings struct {
+	Settings    []HostSetting
+	BridgeDrain time.Duration
+}
+
+// HostSetting is one environment variable the daemon reads for itself, with the catalog key of its help.
+type HostSetting struct {
+	Env  string
+	Help clitext.Key
 }
 
 // EnvVar is one secret the daemon reads from its env file, sourced from a
@@ -151,17 +164,8 @@ type envHelp struct {
 	plugin string
 }
 
-type envSource struct {
-	Key  string
-	Help envHelp
-}
-
-func coreEnvVars() []envSource {
-	vars := []envSource{{Key: "HERRSCHER_OWNER_ID", Help: envHelp{host: clitext.ServiceEnvOwnerID}}}
-	for _, launch := range scope.LaunchHelps() {
-		vars = append(vars, envSource{Key: launch.Env, Help: envHelp{host: launch.Help}})
-	}
-	return vars
+func ownerSetting() HostSetting {
+	return HostSetting{Env: "HERRSCHER_OWNER_ID", Help: clitext.ServiceEnvOwnerID}
 }
 
 func renderEnvTemplate(vars []EnvVar) string {
@@ -570,17 +574,17 @@ const StopTeardownGrace = 5 * time.Second
 // StopPersistGrace is how long a stop waits for persistent writes already in flight.
 const StopPersistGrace = 2 * time.Second
 
-// StopMargin is the margin kept between the longest stop path and the service manager's kill.
-const StopMargin = 10 * time.Second
+const (
+	stopTeardownWindows = 6
+	stopMargin          = 10 * time.Second
+)
 
-// StopBound is the longest stop path: six teardown windows, the persistent-write grace and the bridge drain.
-const StopBound = 6*StopTeardownGrace + StopPersistGrace + supervisor.DrainBound
+func (c Config) stopTimeout() time.Duration {
+	return stopTeardownWindows*StopTeardownGrace + StopPersistGrace + c.BridgeDrain + stopMargin
+}
 
-// StopTimeout is the grace the service manager gives the daemon to stop before it kills it.
-const StopTimeout = StopBound + StopMargin
-
-func stopSeconds() string {
-	return strconv.Itoa(int(StopTimeout / time.Second))
+func (c Config) stopSeconds() string {
+	return strconv.Itoa(int(c.stopTimeout() / time.Second))
 }
 
 func linuxPlan(messages *clitext.Messages, cfg Config) (Plan, error) {
@@ -597,7 +601,7 @@ func linuxPlan(messages *clitext.Messages, cfg Config) (Plan, error) {
 		"ExecStart=" + joinQuoted(systemdQuote, cfg.BinPath, serveArgs(cfg)) + "\n" +
 		"Restart=always\n" +
 		"RestartSec=3\n" +
-		"TimeoutStopSec=" + stopSeconds() + "s\n\n" +
+		"TimeoutStopSec=" + cfg.stopSeconds() + "s\n\n" +
 		"[Install]\n" +
 		"WantedBy=default.target\n"
 	cmds := []Command{
@@ -641,7 +645,7 @@ func macPlan(messages *clitext.Messages, cfg Config) (Plan, error) {
 		"  </dict>\n" +
 		"  <key>RunAtLoad</key><true/>\n" +
 		"  <key>KeepAlive</key><true/>\n" +
-		"  <key>ExitTimeOut</key><integer>" + stopSeconds() + "</integer>\n" +
+		"  <key>ExitTimeOut</key><integer>" + cfg.stopSeconds() + "</integer>\n" +
 		"  <key>StandardOutPath</key><string>" + xmlEscape(logPath) + "</string>\n" +
 		"  <key>StandardErrorPath</key><string>" + xmlEscape(logPath) + "</string>\n" +
 		"</dict>\n</plist>\n"
@@ -775,8 +779,8 @@ func cmdQuote(value string) string {
 }
 
 // DefaultConfig fills a Config from the current environment (binary path, home,
-// user, default env-file location and health address).
-func DefaultConfig(messages *clitext.Messages) (Config, error) {
+// user, default env-file location and health address) and its surroundings.
+func DefaultConfig(messages *clitext.Messages, around Surroundings) (Config, error) {
 	lang := clitext.ClientLanguage()
 	translator := messages.For(lang)
 	bin, err := os.Executable()
@@ -794,7 +798,7 @@ func DefaultConfig(messages *clitext.Messages) (Config, error) {
 	if translatorErr := translator.Err(); translatorErr != nil {
 		return Config{}, translatorErr
 	}
-	envVars, err := registryEnvVars(translator)
+	envVars, err := registryEnvVars(translator, around.Settings)
 	if err != nil {
 		return Config{}, err
 	}
@@ -808,10 +812,12 @@ func DefaultConfig(messages *clitext.Messages) (Config, error) {
 		HealthAddr: "127.0.0.1:8787",
 		EnvVars:    envVars,
 		Path:       os.Getenv("PATH"),
+
+		BridgeDrain: around.BridgeDrain,
 	}, nil
 }
 
-func registryEnvVars(translator *clitext.Translator) ([]EnvVar, error) {
+func registryEnvVars(translator *clitext.Translator, settings []HostSetting) ([]EnvVar, error) {
 	seen := make(map[string]bool)
 	var out []EnvVar
 	var failures []error
@@ -821,7 +827,7 @@ func registryEnvVars(translator *clitext.Translator) ([]EnvVar, error) {
 		out = append(out, vars...)
 		failures = append(failures, errs...)
 	}
-	vars, errs := hostEnvVars(translator, seen)
+	vars, errs := hostEnvVars(translator, settings, seen)
 	out = append(out, vars...)
 	failures = append(failures, errs...)
 	return out, errors.Join(failures...)
@@ -845,18 +851,18 @@ func pluginEnvVars(translator *clitext.Translator, gateway *contracts.Plugin, se
 	return out, failures
 }
 
-func hostEnvVars(translator *clitext.Translator, seen map[string]bool) ([]EnvVar, []error) {
+func hostEnvVars(translator *clitext.Translator, settings []HostSetting, seen map[string]bool) ([]EnvVar, []error) {
 	var out []EnvVar
 	var failures []error
-	for _, source := range coreEnvVars() {
-		if seen[source.Key] {
+	for _, setting := range append([]HostSetting{ownerSetting()}, settings...) {
+		if seen[setting.Env] {
 			continue
 		}
-		help, err := renderHelp(translator, source.Help)
+		help, err := renderHelp(translator, envHelp{host: setting.Help})
 		if err != nil {
-			failures = append(failures, fmt.Errorf("host setting %s: %w", source.Key, err))
+			failures = append(failures, fmt.Errorf("host setting %s: %w", setting.Env, err))
 		}
-		out = append(out, EnvVar{Key: source.Key, Help: help})
+		out = append(out, EnvVar{Key: setting.Env, Help: help})
 	}
 	return out, failures
 }

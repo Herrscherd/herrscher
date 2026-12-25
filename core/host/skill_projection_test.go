@@ -16,7 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 )
 
 func createHostSkillOwnedBy(t *testing.T, libraryDir, name, person string) {
@@ -52,7 +52,7 @@ func newProjectionState(t *testing.T) (string, string) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead", ChannelID: "c1", Agent: "builder"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, true); err != nil {
+	if _, err := st.SetSkillAgentUse("builder", skilllibrary.Activation{Name: "web"}, true); err != nil {
 		t.Fatal(err)
 	}
 	return statePath, t.TempDir()
@@ -100,7 +100,7 @@ func TestSkillProjectionSyncSetsAsideACopyChangedByHandWhenItsSkillStops(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = live.SetSkillAgentUse("builder", state.SkillActivation{Name: "web"}, false); err != nil {
+	if _, err = live.SetSkillAgentUse("builder", skilllibrary.Activation{Name: "web"}, false); err != nil {
 		t.Fatal(err)
 	}
 	report, err := sync()

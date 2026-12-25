@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/sessionforgetest"
 
@@ -76,9 +77,9 @@ func TestPRInboxListsOpenRecordedPullRequestsAwaitingTheUserFirst(t *testing.T) 
 		t.Fatalf("inbox %q does not decode: %v", out, err)
 	}
 	want := []inboxRow{
-		{Host: state.LocalHost, Session: "alpha", Number: 11, Author: "shan-bot", AwaitsUser: true},
-		{Host: state.LocalHost, Session: "beta", Number: 12, AwaitsUser: false},
-		{Host: state.LocalHost, Session: "epsilon", Number: 15, Author: "shan-bot", AwaitsUser: false},
+		{Host: fleet.Local, Session: "alpha", Number: 11, Author: "shan-bot", AwaitsUser: true},
+		{Host: fleet.Local, Session: "beta", Number: 12, AwaitsUser: false},
+		{Host: fleet.Local, Session: "epsilon", Number: 15, Author: "shan-bot", AwaitsUser: false},
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("inbox rows = %+v, want %+v", rows, want)
@@ -140,7 +141,7 @@ func TestPRFileResolvesAFileOfTheWorktreeWithItsLine(t *testing.T) {
 	if err = json.Unmarshal([]byte(out), &view); err != nil {
 		t.Fatalf("file %q does not decode: %v", out, err)
 	}
-	if view.Path != "pkg/a.go" || view.Line != 7 || view.Host != state.LocalHost || view.Session != "alpha" {
+	if view.Path != "pkg/a.go" || view.Line != 7 || view.Host != fleet.Local || view.Session != "alpha" {
 		t.Fatalf("file view = %+v", view)
 	}
 	if strings.Contains(out, dir) {

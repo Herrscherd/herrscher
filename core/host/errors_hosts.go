@@ -3,11 +3,9 @@ package host
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/internal/instanceid"
@@ -29,137 +27,6 @@ func (e *gatewayEnvUnsupportedError) Phrase(messages *clitext.Messages, lang i18
 	return messages.For(lang).Text(clitext.RemoteGatewayEnvUnsupported, map[string]any{clitext.ParamModel: e.Model})
 }
 
-type hostNeedsSSHError struct {
-	Name    string
-	Setting string
-}
-
-func (e *hostNeedsSSHError) Error() string {
-	return fmt.Sprintf("host %q needs an ssh target, e.g. --ssh me@%s", e.Name, e.Name)
-}
-
-func (e *hostNeedsSSHError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSettingMissing, Args: []contracts.Arg{contracts.Text("Settings", e.Setting)}}
-}
-
-type hostWorkspaceError struct {
-	Name      string
-	Workspace string
-}
-
-func (e *hostWorkspaceError) Error() string {
-	return fmt.Sprintf("host %q needs an absolute workspace path, got %q", e.Name, e.Workspace)
-}
-
-func (e *hostWorkspaceError) Notice() contracts.Notice {
-	return fieldRefusalError{field: paramWorkspace, value: e.Workspace}.Notice()
-}
-
-type hostExistsError struct {
-	Name string
-}
-
-func (e *hostExistsError) Error() string {
-	return fmt.Sprintf("a host named %q already exists (remove it first, or run `host provision %s`)", e.Name, e.Name)
-}
-
-func (e *hostExistsError) Notice() contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeHostExists, Args: []contracts.Arg{contracts.Text("Name", e.Name)}}
-}
-
-type hostNotProvisionedError struct {
-	Name string
-}
-
-func (e *hostNotProvisionedError) Error() string {
-	return fmt.Sprintf("host %q is not provisioned: run `host provision %s`", e.Name, e.Name)
-}
-
-type hostNameRequiredError struct {
-	Verb  string
-	Known string
-}
-
-func (e *hostNameRequiredError) Error() string {
-	if e == nil {
-		return nilErrorText
-	}
-	return e.Phrase(clitext.NewMessages(), i18n.English)
-}
-
-func (e *hostNameRequiredError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	if e.Verb == "" {
-		return messages.For(lang).Text(clitext.HostNameRequiredPlain, map[string]any{clitext.ParamKnown: e.Known})
-	}
-	return messages.For(lang).Text(clitext.HostNameRequired, map[string]any{"Verb": e.Verb, clitext.ParamKnown: e.Known})
-}
-
-type hostNotFoundError struct {
-	Name  string
-	Known string
-}
-
-func (e *hostNotFoundError) Error() string {
-	if e == nil {
-		return nilErrorText
-	}
-	return e.Phrase(clitext.NewMessages(), i18n.English)
-}
-
-func (e *hostNotFoundError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	if e.Known == "" {
-		return messages.For(lang).Text(clitext.HostNotFoundNone, map[string]any{clitext.ParamName: e.Name})
-	}
-	return messages.For(lang).Text(clitext.HostNotFound, map[string]any{clitext.ParamName: e.Name, clitext.ParamKnown: e.Known})
-}
-
-type hostCarriesError struct {
-	Name     string
-	Sessions []string
-}
-
-func (e *hostCarriesError) Error() string {
-	if e == nil {
-		return nilErrorText
-	}
-	return e.Phrase(clitext.NewMessages(), i18n.English)
-}
-
-func (e *hostCarriesError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
-	commands := make([]string, 0, len(e.Sessions))
-	for _, session := range e.Sessions {
-		commands = append(commands, "  herrscher session close --name "+session)
-	}
-	return messages.For(lang).Text(clitext.HostCarries, map[string]any{clitext.ParamName: e.Name, "Commands": strings.Join(commands, "\n")})
-}
-
-type hostVersionMismatchError struct {
-	Name string
-	Have string
-	Want string
-}
-
-func (e *hostVersionMismatchError) Error() string {
-	return fmt.Sprintf("host %q runs herrscher %s but this daemon builds %s: run `host provision %s`", e.Name, e.Have, e.Want, e.Name)
-}
-
-type originReadError struct {
-	Dir string
-	Msg string
-}
-
-func (e *originReadError) Error() string {
-	return fmt.Sprintf("read origin of %s: %s", e.Dir, e.Msg)
-}
-
-type noOriginError struct {
-	Dir string
-}
-
-func (e *noOriginError) Error() string {
-	return e.Dir + " has no origin remote"
-}
-
 type lockHeldError struct {
 	StatePath string
 	Holder    string
@@ -172,71 +39,6 @@ func (e *lockHeldError) Error() string {
 			"Stop the other one, or pass --state to serve a separate world.",
 		e.StatePath, e.Holder,
 	)
-}
-
-type remoteStepError struct {
-	Step  string
-	Where string
-	Msg   string
-	Cause error
-}
-
-func (e *remoteStepError) Error() string {
-	return fmt.Sprintf("%s on %s: %s", e.Step, e.Where, e.Msg)
-}
-
-func (e *remoteStepError) Unwrap() error { return e.Cause }
-
-type copyError struct {
-	Where string
-	Msg   string
-	Cause error
-}
-
-func (e *copyError) Error() string {
-	return fmt.Sprintf("copy herrscher to %s: %s", e.Where, e.Msg)
-}
-
-func (e *copyError) Unwrap() error { return e.Cause }
-
-type platformUnreadableError struct {
-	Output string
-}
-
-func (e *platformUnreadableError) Error() string {
-	return fmt.Sprintf("cannot read the host platform from %q", e.Output)
-}
-
-type unsupportedOSError struct {
-	OS string
-}
-
-func (e *unsupportedOSError) Error() string {
-	return fmt.Sprintf("unsupported remote OS %q (linux and darwin only)", e.OS)
-}
-
-type unsupportedArchError struct {
-	Arch string
-}
-
-func (e *unsupportedArchError) Error() string {
-	return fmt.Sprintf("unsupported remote architecture %q (x86_64 and aarch64 only)", e.Arch)
-}
-
-type noSourceCheckoutError struct {
-	Host string
-}
-
-func (e *noSourceCheckoutError) Error() string {
-	return fmt.Sprintf("no source checkout configured, so there is no binary to build for %s: run `set source <path>` first", e.Host)
-}
-
-type remoteHomeUnresolvedError struct {
-	Host string
-}
-
-func (e *remoteHomeUnresolvedError) Error() string {
-	return e.Host + ": cannot resolve the remote home directory"
 }
 
 type unsafeTarMemberError struct {

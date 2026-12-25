@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -61,7 +62,7 @@ func TestLibraryCopyCitedByAnAgentHidesTheLearnedSkillOutsideIt(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "deploy"}, true); err != nil {
+	if _, err := st.SetSkillAgentUse("builder", skilllibrary.Activation{Name: "deploy"}, true); err != nil {
 		t.Fatal(err)
 	}
 	learned := t.TempDir()
@@ -108,14 +109,14 @@ func TestAMemberTakingAnInstalledNameDoesNotRemoveTheInstalledSkill(t *testing.T
 		t.Run(verb, func(t *testing.T) {
 			st := skillTestStore(t)
 			h := skillTestHub(t, st)
-			skillPromoteMemory(t)
+			skillTestLearned(t)
 			installed := t.TempDir()
 			writeHostLearnedSkill(t, installed, "deploy")
 			skillTestMustRun(t, h, skillTestAlice, args...)
 			if menu := menuBesideTheLibrary(t, st, installed); !strings.Contains(menu, "learned deploy") {
 				t.Fatalf("menu after a member's %s = %q, want the installed deploy still there", verb, menu)
 			}
-			if _, err := st.SetSkillAgentUse("builder", state.SkillActivation{Name: "deploy"}, true); err != nil {
+			if _, err := st.SetSkillAgentUse("builder", skilllibrary.Activation{Name: "deploy"}, true); err != nil {
 				t.Fatal(err)
 			}
 			if menu := menuBesideTheLibrary(t, st, installed); strings.Contains(menu, "learned deploy") {

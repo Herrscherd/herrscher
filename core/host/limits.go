@@ -15,7 +15,6 @@ const (
 	pidReadBytes            = 32
 	pingInterval            = 30 * time.Second
 	statusInterval          = 60 * time.Second
-	unameFieldCount         = 2
 	backoffFactor           = 2
 	bridgeEventBuffer       = 8
 	turnQueueCapacity       = 64

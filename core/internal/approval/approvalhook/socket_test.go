@@ -105,7 +105,7 @@ func TestTheApprovalSocketIsAskedInPlaceOfTheDaemon(t *testing.T) {
 		asked <- request
 		return contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionAllow}
 	})
-	got := answered(t.Context(), t, bashPayload, overSocket(path))
+	got := answerOf(t.Context(), t, bashPayload, overSocket(path))
 	if request := <-asked; request.Tool != "Bash" || request.Subject != "git push" || request.ID == "" {
 		t.Fatalf("request %+v, want Bash with subject git push and an ID", request)
 	}
@@ -118,7 +118,7 @@ func TestTheReasonOfADenialComesFromTheApprovalSocket(t *testing.T) {
 	path := servedBy(t, func(_ context.Context, request contracts.ApprovalRequest) contracts.ApprovalAnswer {
 		return contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionDeny, Reason: "use make clean"}
 	})
-	got := answered(t.Context(), t, bashPayload, overSocket(path))
+	got := answerOf(t.Context(), t, bashPayload, overSocket(path))
 	if got.decision != "deny" || got.reason != "use make clean" {
 		t.Fatalf("got %q/%q, want deny/use make clean", got.decision, got.reason)
 	}
@@ -132,10 +132,10 @@ func TestADenialWithoutAReasonGetsTheGenericText(t *testing.T) {
 		return contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionDeny}
 	}
 	t.Run("english", func(t *testing.T) {
-		assertRefused(t, answered(t.Context(), t, bashPayload, overSocket(servedBy(t, deny))), "herrscher: this tool call was denied, and the approval gave no reason")
+		assertRefused(t, answerOf(t.Context(), t, bashPayload, overSocket(servedBy(t, deny))), "herrscher: this tool call was denied, and the approval gave no reason")
 	})
 	t.Run("french", func(t *testing.T) {
-		assertRefused(t, answered(t.Context(), t, bashPayload, overSocket(servedBy(t, deny)), inFrench), "herrscher : cet appel d'outil a été refusé, et l'approbation n'a donné aucune raison")
+		assertRefused(t, answerOf(t.Context(), t, bashPayload, overSocket(servedBy(t, deny)), inFrench), "herrscher : cet appel d'outil a été refusé, et l'approbation n'a donné aucune raison")
 	})
 }
 
@@ -171,7 +171,7 @@ func TestTheHookRefusesAnAnswerItCannotTrust(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := answered(t.Context(), t, bashPayload, overSocket(printing(t, tt.answer)))
+			got := answerOf(t.Context(), t, bashPayload, overSocket(printing(t, tt.answer)))
 			assertRefused(t, got, tt.want)
 			echotest.RequireNoSecretFragment(t, got.raw, echotest.Probe)
 		})
@@ -179,7 +179,7 @@ func TestTheHookRefusesAnAnswerItCannotTrust(t *testing.T) {
 }
 
 func TestTheHookRefusesWhenTheApprovalSocketIsUnreachable(t *testing.T) {
-	got := answered(t.Context(), t, bashPayload, overSocket(approvalSocket(t)))
+	got := answerOf(t.Context(), t, bashPayload, overSocket(approvalSocket(t)))
 	if got.decision != "deny" || !strings.Contains(got.reason, "could not answer") || got.warned != got.reason {
 		t.Fatalf("got %+v, want a refusal saying that the approval socket could not answer", got)
 	}
@@ -187,14 +187,14 @@ func TestTheHookRefusesWhenTheApprovalSocketIsUnreachable(t *testing.T) {
 
 func TestTheHookRefusesARequestOverTheSocketBound(t *testing.T) {
 	oversized := `{"hook_event_name":"PreToolUse","tool_name":"` + strings.Repeat("a", 70<<10) + `","tool_input":{}}`
-	assertRefused(t, answered(t.Context(), t, oversized, overSocket(approvalSocket(t))), "herrscher: the approval request is over the size limit, so this tool call is refused")
+	assertRefused(t, answerOf(t.Context(), t, oversized, overSocket(approvalSocket(t))), "herrscher: the approval request is over the size limit, so this tool call is refused")
 }
 
 func TestTheHookRefusesACallCancelledBeforeTheSocketAnswers(t *testing.T) {
 	_, path := listening(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	assertRefused(t, answered(ctx, t, bashPayload, overSocket(path)), "herrscher: the approval was cancelled before an answer came, so this tool call is refused")
+	assertRefused(t, answerOf(ctx, t, bashPayload, overSocket(path)), "herrscher: the approval was cancelled before an answer came, so this tool call is refused")
 }
 
 func TestASocketFailureNamesItsCause(t *testing.T) {
@@ -297,12 +297,12 @@ func TestACallRefusedByTheTransportSaysWhy(t *testing.T) {
 		return contracts.ApprovalAnswer{ID: request.ID, Decision: contracts.DecisionDeny, Refusal: "martian"}
 	}
 	t.Run("a known cause in french", func(t *testing.T) {
-		assertRefused(t, answered(t.Context(), t, bashPayload, overSocket(servedBy(t, tooMany)), inFrench), "herrscher : cette approbation a été refusée, le transport a déjà le maximum d'approbations en attente")
+		assertRefused(t, answerOf(t.Context(), t, bashPayload, overSocket(servedBy(t, tooMany)), inFrench), "herrscher : cette approbation a été refusée, le transport a déjà le maximum d'approbations en attente")
 	})
 	t.Run("a known cause in english", func(t *testing.T) {
-		assertRefused(t, answered(t.Context(), t, bashPayload, overSocket(servedBy(t, tooMany))), "herrscher: this approval was refused because the transport already has its maximum of approvals waiting")
+		assertRefused(t, answerOf(t.Context(), t, bashPayload, overSocket(servedBy(t, tooMany))), "herrscher: this approval was refused because the transport already has its maximum of approvals waiting")
 	})
 	t.Run("a cause this version does not know", func(t *testing.T) {
-		assertRefused(t, answered(t.Context(), t, bashPayload, overSocket(servedBy(t, unknown))), "herrscher: this approval was refused by the transport for a reason this version does not know")
+		assertRefused(t, answerOf(t.Context(), t, bashPayload, overSocket(servedBy(t, unknown))), "herrscher: this approval was refused by the transport for a reason this version does not know")
 	})
 }

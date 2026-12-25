@@ -26,7 +26,7 @@ func TestTheHookPutsTheCallToTheDaemonAsItsSession(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var asked Call
-			got := answered(t.Context(), t, tt.in, func(needs *Needs) {
+			got := answerOf(t.Context(), t, tt.in, func(needs *Needs) {
 				needs.Ask = func(_ context.Context, call Call) (string, bool, error) {
 					asked = call
 					return `{"decision":"deny","reason":"herrscher: no"}`, true, nil
@@ -52,7 +52,7 @@ func TestTheHookRefusesACallThatBelongsToNoSession(t *testing.T) {
 		{name: "no token", missing: envx.SessionTokenVar},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := answered(t.Context(), t, bashPayload, func(needs *Needs) {
+			got := answerOf(t.Context(), t, bashPayload, func(needs *Needs) {
 				needs.Getenv = func(name string) string {
 					if name == tt.missing {
 						return ""
@@ -71,7 +71,7 @@ func TestTheHookRefusesACallThatBelongsToNoSession(t *testing.T) {
 }
 
 func TestTheHookAllowsAnotherEventWithoutLookingForADaemon(t *testing.T) {
-	got := answered(t.Context(), t, `{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`, func(needs *Needs) {
+	got := answerOf(t.Context(), t, `{"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`, func(needs *Needs) {
 		needs.Socket = func() string {
 			t.Error("the socket was resolved for a call that asks nobody")
 			return testSocket
@@ -86,14 +86,14 @@ func TestTheHookAllowsAnotherEventWithoutLookingForADaemon(t *testing.T) {
 }
 
 func TestTheHookRefusesWhenNoDaemonListens(t *testing.T) {
-	got := answered(t.Context(), t, bashPayload, withoutDaemon)
+	got := answerOf(t.Context(), t, bashPayload, withoutDaemon)
 	if got.decision != "deny" || !strings.Contains(got.reason, testSocket) || !strings.Contains(got.warned, testSocket) {
 		t.Fatalf("got %+v, want a refusal naming the socket it dialled", got)
 	}
 }
 
 func TestTheHookSpeaksTheOperatorsLanguage(t *testing.T) {
-	got := answered(t.Context(), t, bashPayload, withoutDaemon, inFrench)
+	got := answerOf(t.Context(), t, bashPayload, withoutDaemon, inFrench)
 	if !strings.Contains(got.reason, "aucun démon") || !strings.Contains(got.warned, "aucun démon") {
 		t.Fatalf("got %+v, want the french refusal", got)
 	}
@@ -112,7 +112,7 @@ func TestTheHookRefusesACallItCannotRead(t *testing.T) {
 		{name: "one byte over the limit", in: valid + strings.Repeat(" ", maxInput+1-len(valid)), want: "limit"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := answered(t.Context(), t, tt.in)
+			got := answerOf(t.Context(), t, tt.in)
 			if got.decision != "deny" || !strings.Contains(got.warned, tt.want) {
 				t.Fatalf("got %q warned %q, want a refusal saying %q", got.decision, got.warned, tt.want)
 			}
@@ -124,7 +124,7 @@ func TestTheHookRefusesAnAnswerItCannotRead(t *testing.T) {
 	const want = "herrscher: could not read the daemon's answer, so this tool call is refused"
 	for _, answer := range []string{"maybe", `{"decision":"ask"}`, echotest.Probe} {
 		t.Run(answer, func(t *testing.T) {
-			assertRefused(t, answered(t.Context(), t, bashPayload, answering(answer)), want)
+			assertRefused(t, answerOf(t.Context(), t, bashPayload, answering(answer)), want)
 		})
 	}
 }
@@ -141,7 +141,7 @@ func TestTheHookNeverEchoesWhatItCouldNotUse(t *testing.T) {
 		{name: "the call", in: echotest.Probe, change: func(*Needs) {}, want: "herrscher: could not read the hook payload, so this tool call is refused"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := answered(t.Context(), t, tt.in, tt.change)
+			got := answerOf(t.Context(), t, tt.in, tt.change)
 			assertRefused(t, got, tt.want)
 			echotest.RequireNoSecretFragment(t, got.raw, echotest.Probe)
 		})
@@ -150,7 +150,7 @@ func TestTheHookNeverEchoesWhatItCouldNotUse(t *testing.T) {
 
 func TestTheHookBoundsItsAsk(t *testing.T) {
 	var left time.Duration
-	answered(t.Context(), t, bashPayload, func(needs *Needs) {
+	answerOf(t.Context(), t, bashPayload, func(needs *Needs) {
 		needs.Ask = func(ctx context.Context, _ Call) (string, bool, error) {
 			deadline, bounded := ctx.Deadline()
 			if !bounded {
@@ -184,7 +184,7 @@ func TestTheHookTellsAnUnansweredCallFromACancelledOne(t *testing.T) {
 		{name: "the call was cancelled", ctx: cancelled, want: "cancelled"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := answered(tt.ctx, t, bashPayload, untilCut)
+			got := answerOf(tt.ctx, t, bashPayload, untilCut)
 			if got.decision != "deny" || !strings.Contains(got.warned, tt.want) {
 				t.Fatalf("got %q warned %q, want a refusal saying %q", got.decision, got.warned, tt.want)
 			}
@@ -199,7 +199,7 @@ func TestTheHookAppliesAnAnswerThatArrivesAfterCancellation(t *testing.T) {
 	for _, decision := range []string{"deny", "allow"} {
 		t.Run(decision, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
-			got := answered(ctx, t, bashPayload, func(needs *Needs) {
+			got := answerOf(ctx, t, bashPayload, func(needs *Needs) {
 				needs.Ask = func(context.Context, Call) (string, bool, error) {
 					cancel()
 					return `{"decision":"` + decision + `","reason":"herrscher: answered"}`, true, nil
@@ -247,7 +247,7 @@ func TestOnlyAnAllowedShellCommandIsRewritten(t *testing.T) {
 		{name: "a hook that rewrites nothing", in: bashPayload, answer: "allow"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := answered(t.Context(), t, tt.in, answering(`{"decision":"`+tt.answer+`"}`), func(needs *Needs) { needs.Rewrite = tt.rewrite })
+			got := answerOf(t.Context(), t, tt.in, answering(`{"decision":"`+tt.answer+`"}`), func(needs *Needs) { needs.Rewrite = tt.rewrite })
 			if got.decision != tt.answer {
 				t.Fatalf("decision = %q, want %q", got.decision, tt.answer)
 			}
@@ -265,14 +265,14 @@ func TestOnlyAnAllowedShellCommandIsRewritten(t *testing.T) {
 }
 
 func TestARewrittenCommandKeepsTheOtherInputs(t *testing.T) {
-	got := answered(t.Context(), t, `{"tool_name":"Bash","tool_input":{"command":"rg foo","description":"look"}}`, answering(`{"decision":"allow"}`), func(needs *Needs) { needs.Rewrite = condensing })
+	got := answerOf(t.Context(), t, `{"tool_name":"Bash","tool_input":{"command":"rg foo","description":"look"}}`, answering(`{"decision":"allow"}`), func(needs *Needs) { needs.Rewrite = condensing })
 	if got.input["description"] != "look" || got.input[shellCommand] != "condensed rg foo" {
 		t.Fatalf("the call runs with %v, want the description kept", got.input)
 	}
 }
 
 func TestAnUnansweredCallIsNeverRewritten(t *testing.T) {
-	if got := answered(t.Context(), t, bashPayload, withoutDaemon, func(needs *Needs) { needs.Rewrite = condensing }); got.input != nil {
+	if got := answerOf(t.Context(), t, bashPayload, withoutDaemon, func(needs *Needs) { needs.Rewrite = condensing }); got.input != nil {
 		t.Fatalf("a call without an answer was rewritten: %v", got.input)
 	}
 }

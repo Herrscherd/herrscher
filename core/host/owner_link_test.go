@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -113,7 +115,7 @@ func TestTheDeclaredOwnerAnswersAnApprovalForTheWholeSessionOnceRolesExist(t *te
 	if _, err := st.SetRole("chat:9", "member", ""); err != nil {
 		t.Fatal(err)
 	}
-	pick := []string{"session", "pick", "--name=revue", "--value=" + approvalPickPrefix + "a1:allow-session"}
+	pick := []string{"session", "pick", "--name=revue", "--value=" + approvalview.Pick("a1", approvaldesk.ForSession)}
 	ctx := contracts.WithPrincipal(context.Background(), "chat:7")
 	if _, err := h.authorize(ctx, pick); err != nil {
 		t.Fatalf("the declared owner could not answer for the whole session: %v", err)
@@ -126,7 +128,7 @@ func TestAnUnlinkedMemberAnswersTheAgentsQuestionButNotAnApproval(t *testing.T) 
 	if _, err := h.authorize(member, []string{"session", "pick", "--name=revue", "--value=yes"}); err != nil {
 		t.Fatalf("an unlinked member could not answer the agent's question: %v", err)
 	}
-	if _, err := h.authorize(member, []string{"session", "pick", "--name=revue", "--value=" + approvalPickPrefix + "a1:allow"}); err == nil {
+	if _, err := h.authorize(member, []string{"session", "pick", "--name=revue", "--value=" + approvalview.Pick("a1", approvaldesk.Once)}); err == nil {
 		t.Fatal("an unlinked member answered an approval")
 	}
 }

@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -29,9 +28,9 @@ func TestSessionShellEnvDoesNotInheritTheSteeringVariablesOfTheDaemon(t *testing
 }
 
 func TestSessionShellCommandDoesNotSeeTheGitDirOfTheDaemon(t *testing.T) {
-	st, approvals, sessions, _ := shellFixture(t, "bypass")
+	st, asked, _ := shellFixture(t, "bypass")
 	t.Setenv("GIT_DIR", t.TempDir())
-	out, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), io.Discard, st, nil, approvals, sessions, "s1", `echo "git=${GIT_DIR:-unset}"`)
+	out, err := runSessionShell(context.Background(), clitext.NewMessages(), testLanguage(), st, asked, "s1", `echo "git=${GIT_DIR:-unset}"`)
 	if err != nil {
 		t.Fatalf("runSessionShell: %v", err)
 	}

@@ -10,6 +10,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
@@ -27,7 +29,7 @@ func TestAnswerApprovalPickIsSessionScoped(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			p := askAndWait(t, approvalTab, tc.owner, approval.Request{Tool: "Bash"})
-			handled, err := answerApprovalPick(clitext.NewMessages(), approvalTab, tc.clicker, approvalPickPrefix+p.id+":allow")
+			handled, err := approvalview.AnswerPick(clitext.NewMessages(), approvalTab, tc.clicker, approvalview.Pick(p.id, approvaldesk.Once))
 			if err != nil {
 				t.Fatal(err)
 			}

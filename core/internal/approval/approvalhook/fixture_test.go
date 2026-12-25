@@ -79,7 +79,7 @@ func testNeeds(t *testing.T, changes ...func(*Needs)) Needs {
 	return needs
 }
 
-func answered(ctx context.Context, t *testing.T, in string, changes ...func(*Needs)) outcome {
+func answerOf(ctx context.Context, t *testing.T, in string, changes ...func(*Needs)) outcome {
 	t.Helper()
 	var out, warn bytes.Buffer
 	needs := testNeeds(t, changes...)

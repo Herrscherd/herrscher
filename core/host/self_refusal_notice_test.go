@@ -14,7 +14,7 @@ import (
 const refusedVerb = "session send"
 
 func TestTheRefusedNoticeNamesOnlyTheVerbAndItsCause(t *testing.T) {
-	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.French), io.Discard, nil, nil, nil, nil)
+	desk := newConsent(clitext.NewMessages(), fixedLanguage(i18n.French), io.Discard, nil, nil, nil)
 	for _, tc := range []struct {
 		name   string
 		denial approvaldesk.Denial

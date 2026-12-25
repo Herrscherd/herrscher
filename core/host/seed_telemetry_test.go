@@ -17,7 +17,7 @@ func TestSeedTurnIsExportedAsASpan(t *testing.T) {
 	}
 	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
 	runtime := oneShotSeedRuntime{
-		desk:     seedDesk(t),
+		asked:    seedDesk(t),
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
 		backend:  backend,

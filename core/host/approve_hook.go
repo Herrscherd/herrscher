@@ -52,9 +52,7 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, messages *clitex
 		Socket:     socket,
 		Out:        out,
 		Warn:       errOut,
-		Ask: func(ctx context.Context, call approvalhook.Call) (string, bool, error) {
-			return daemonlink.Forward(authz.WithCallerToken(ctx, call.Token), layout, socket(), approvecmd.AskArgs(call.Session, call.Request))
-		},
+		Ask:        askOverSocket(layout, socket),
 	}
 	if options.RTK {
 		needs.Rewrite = rtk.Rewrite
@@ -64,4 +62,10 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, messages *clitex
 		return hook.Refuse(errorText(messages, lang, servedErr))
 	}
 	return hook.Answer(ctx, stdin)
+}
+
+func askOverSocket(layout RuntimeLayout, socket func() string) func(context.Context, approvalhook.Call) (string, bool, error) {
+	return func(ctx context.Context, call approvalhook.Call) (string, bool, error) {
+		return daemonlink.Forward(authz.WithCallerToken(ctx, call.Token), layout, socket(), approvecmd.AskArgs(call.Session, call.Request))
+	}
 }

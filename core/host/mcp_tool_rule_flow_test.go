@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/mcp"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -19,14 +20,14 @@ func addSessionInMode(t *testing.T, store *state.State, name string, mode approv
 	}
 }
 
-func decideInBackground(desk *approvalDesk, session, tool string) <-chan approval.Decision {
+func decideInBackground(desk *consent.Broker, session, tool string) <-chan approval.Decision {
 	return decideRequestInBackground(desk, session, approval.Request{Tool: tool})
 }
 
-func decideRequestInBackground(desk *approvalDesk, session string, req approval.Request) <-chan approval.Decision {
+func decideRequestInBackground(desk *consent.Broker, session string, req approval.Request) <-chan approval.Decision {
 	decided := make(chan approval.Decision, 1)
 	go func() {
-		decision, _ := desk.decideWithin(context.Background(), 30*time.Second, session, req)
+		decision, _ := desk.DecideWithin(context.Background(), 30*time.Second, session, req)
 		decided <- decision
 	}()
 	return decided
@@ -36,7 +37,7 @@ func TestMCPNeverRuleHoldsInBypassWithoutAPrompt(t *testing.T) {
 	desk, approvalTab, _ := newTestDesk(t)
 	addSessionInMode(t, desk.store, "bypassed", approval.ModeBypass)
 	declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"write_file": mcp.ToolNever})
-	decided := decideInBackground(desk, "bypassed", "mcp__docs__write_file")
+	decided := decideInBackground(desk.Broker, "bypassed", "mcp__docs__write_file")
 	select {
 	case decision := <-decided:
 		if decision != approval.Deny {
@@ -58,7 +59,7 @@ func TestSmartAskRuledToolIsNotJudged(t *testing.T) {
 	}))
 	addSessionInMode(t, desk.store, "smart", approval.ModeSmart)
 	declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"search": mcp.ToolAsk})
-	decided := decideInBackground(desk, "smart", "mcp__docs__search")
+	decided := decideInBackground(desk.Broker, "smart", "mcp__docs__search")
 	pending := awaitPendingLive(t, approvalTab, 1)
 	if !answerApproval(approvalTab, pending[0].ID, approval.Allow) {
 		t.Fatal("the question vanished before the operator answered")
@@ -77,7 +78,7 @@ func TestAskRuleGoesToTheOperatorInAskMode(t *testing.T) {
 			desk, approvalTab, _ := newTestDesk(t)
 			addSessionInMode(t, desk.store, "asking", approval.ModeAsk)
 			declareRuledDocs(t, desk.store, map[string]mcp.ToolRule{"search": mcp.ToolAsk})
-			decided := decideInBackground(desk, "asking", "mcp__docs__search")
+			decided := decideInBackground(desk.Broker, "asking", "mcp__docs__search")
 			pending := awaitPendingLive(t, approvalTab, 1)
 			if !answerApproval(approvalTab, pending[0].ID, answer) {
 				t.Fatal("the question vanished before the operator answered")

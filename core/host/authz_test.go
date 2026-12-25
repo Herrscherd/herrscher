@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection/connectioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
@@ -39,7 +40,7 @@ func authzHubWithApprovals(t *testing.T, st *state.State, approvals *approvaldes
 	reg := cli.NewRegistry(clitext.NewMessages())
 	if approvals != nil {
 		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-		if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvals, sessions, accessOver(t, st, sessions), nil); err != nil {
+		if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvals, consentOver(st, approvals), sessions, accessOver(t, st, sessions), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -306,7 +307,7 @@ func TestASessionClosesAnotherSessionWhenTheOperatorAllowsIt(t *testing.T) {
 		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 		approvalTab := testApprovals(t, servedTo(sessionTab))
 		h := lifecycleHub(t, st, approvalTab)
-		h.desk = hubDesk(st, approvalTab, sessionTab)
+		h.asked = consentOver(st, approvalTab)
 		results := make(chan error, 1)
 		go func() {
 			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close", "--name", "release"})
@@ -328,7 +329,7 @@ func TestASessionCannotCloseASessionOfAnotherPersonEvenWithTheOperator(t *testin
 		sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 		approvalTab := testApprovals(t, servedTo(sessionTab))
 		h := lifecycleHub(t, st, approvalTab)
-		h.desk = hubDesk(st, approvalTab, sessionTab)
+		h.asked = consentOver(st, approvalTab)
 		results := make(chan error, 1)
 		go func() {
 			_, err := h.authorize(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), []string{"session", "close", "--name", "release"})
@@ -617,10 +618,10 @@ func TestOnlyTheOwnerPicksTheAnswerOfARequestAboutDevicesOrRoles(t *testing.T) {
 	pending := map[string]approval.Request{"abc": {Tool: "Bash", Subject: "herrscher device approve ABCDE-FGHJK"}}
 	h := answerHub(t, map[string]string{"chat:1": "owner", "chat:2": "operator"}, pending)
 	h.reg = productionRegistry(t)
-	for _, verdict := range []string{"allow", "deny"} {
-		args := []string{nsSession, "pick", "--name", "revue", "--value", approvalPickPrefix + "abc:" + verdict}
+	for _, scope := range []approvaldesk.Scope{approvaldesk.Once, approvaldesk.Refused} {
+		args := []string{nsSession, "pick", "--name", "revue", "--value", approvalview.Pick("abc", scope)}
 		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:2"), args); err == nil {
-			t.Fatalf("an operator must not %s a request about herrscher's devices through session pick", verdict)
+			t.Fatalf("an operator must not send %v about herrscher's devices through session pick", args)
 		}
 		if _, err := h.authorize(contracts.WithPrincipal(context.Background(), "chat:1"), args); err != nil {
 			t.Fatalf("the owner picks the answer of a request about herrscher's devices: %v", err)

@@ -97,7 +97,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	reg := cli.NewRegistry(clitext.NewMessages())
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab), ruledIn(ruleBookOf(st)))
-	if err = mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
+	if err = mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvalTab, consentOver(st, approvalTab), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	notices := &noticeSlot{}
@@ -112,7 +112,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 		t.Fatal(err)
 	}
 	eventSockets := eventsocket.New(journal, time.Now)
-	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
+	desk := newConsent(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab)
 	events := &eventLog{}
 	journaled := func(session string, event contracts.Event) {
 		events.publish(session, event)
@@ -120,7 +120,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	}
 	gateway := &operatorGateway{}
 	sessionTab.register("s1", startedSessionDriver(t, "s1", []contracts.GatewaySet{{Gateway: contracts.Degrade(gateway)}}))
-	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, partDir: partDir, writes: policy, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, selfRestarts: newSelfRestarts(st)})
+	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, asked: desk, partDir: partDir, writes: policy, live: make(map[string]liveSession), eventPublisher: journaled, sessions: sessionTab, connectors: hosted, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	notices.bindOperator(h.operatorChannel())
 	socket := testSocketPath(t, "s1.sock")

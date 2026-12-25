@@ -32,11 +32,15 @@ func approvalNeeds(messages *clitext.Messages, lang languageSource, warn io.Writ
 		Tree:          tree,
 		Hides:         approvalview.Hides,
 		ReminderAfter: func() time.Duration { return store.Notifications().Remind },
-		Report: func(trouble approvaldesk.Trouble) {
-			obs.LogWriteFailure(fmt.Fprintln(warn, approvalview.TroubleText(messages, lang(), trouble)))
-		},
-		Now:   time.Now,
-		NewID: rand.Text,
+		Report:        approvalTroubleReporter(messages, lang, warn),
+		Now:           time.Now,
+		NewID:         rand.Text,
+	}
+}
+
+func approvalTroubleReporter(messages *clitext.Messages, lang languageSource, warn io.Writer) func(approvaldesk.Trouble) {
+	return func(trouble approvaldesk.Trouble) {
+		obs.LogWriteFailure(fmt.Fprintln(warn, approvalview.TroubleText(messages, lang(), trouble)))
 	}
 }
 

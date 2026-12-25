@@ -10,7 +10,7 @@ import (
 func TestBypassStillAsksForAdministrationCommands(t *testing.T) {
 	desk, approvalTab, _ := newTestDesk(t)
 	addSessionInMode(t, desk.store, "bypassed", approval.ModeBypass)
-	administering := decideRequestInBackground(desk, "bypassed", approval.Request{Tool: "Bash", Subject: "herrscher role grant chat:1 owner"})
+	administering := decideRequestInBackground(desk.Broker, "bypassed", approval.Request{Tool: "Bash", Subject: "herrscher role grant chat:1 owner"})
 	pending := awaitPendingLive(t, approvalTab, 1)
 	if !answerApproval(approvalTab, pending[0].ID, approval.Deny) {
 		t.Fatal("the question vanished before the operator answered")
@@ -23,7 +23,7 @@ func TestBypassStillAsksForAdministrationCommands(t *testing.T) {
 func TestBypassPassesOrdinaryCommandsUnasked(t *testing.T) {
 	desk, approvalTab, _ := newTestDesk(t)
 	addSessionInMode(t, desk.store, "bypassed", approval.ModeBypass)
-	decided := decideRequestInBackground(desk, "bypassed", approval.Request{Tool: "Bash", Subject: "go test ./..."})
+	decided := decideRequestInBackground(desk.Broker, "bypassed", approval.Request{Tool: "Bash", Subject: "go test ./..."})
 	select {
 	case decision := <-decided:
 		if decision != approval.Allow {

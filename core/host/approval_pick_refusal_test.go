@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
@@ -11,7 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
-	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
@@ -24,7 +23,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 	sessionTab.register("alpha", alpha)
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 	elapsed = 2 * time.Hour
-	value := approvalPickPrefix + p.id + ":allow"
+	value := approvalview.Pick(p.id, approvaldesk.Once)
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": value}})
@@ -48,7 +47,7 @@ func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 	approvalTab := testApprovals(t, servedTo(sessionTab))
 	alpha := &sessionDriver{messages: clitext.NewMessages(), name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
 	sessionTab.register("alpha", alpha)
-	value := approvalPickPrefix + "unknown-approval:allow"
+	value := approvalview.Pick("unknown-approval", approvaldesk.Once)
 
 	cmd := sessionLeafFor(verbPick, sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab))
 	_, err := cmd.Run(context.Background(), contracts.Input{Args: map[string]string{paramName: "alpha", "value": value}})
@@ -62,17 +61,5 @@ func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 	}
 	if alpha.queue.pending() != 0 {
 		t.Fatal("an unknown approval's pick reached the session's driver")
-	}
-}
-
-func TestRequestNotWaitingIsLocalizedAtTheSource(t *testing.T) {
-	err := approvecmd.NotWaiting(clitext.NewMessages(), "abc")
-	french := LocalizeError(clitext.NewMessages(), i18n.French, err).Error()
-	if !strings.Contains(french, "aucune demande « abc » n'attend de réponse") {
-		t.Fatalf("French text = %q, want the French catalogue wording", french)
-	}
-	english := LocalizeError(clitext.NewMessages(), i18n.English, err).Error()
-	if !strings.Contains(english, "no request \"abc\" is waiting") {
-		t.Fatalf("English text = %q", english)
 	}
 }

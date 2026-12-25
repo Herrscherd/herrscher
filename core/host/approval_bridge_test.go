@@ -15,15 +15,17 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
 
 func connectedPair(t *testing.T) (*control.Conn, *control.Conn) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	path := privateSocketPath(t)
+	path := runtimetest.SocketPath(t, "approval.sock")
 	listener, err := control.Listen(ctx, path)
 	if err != nil {
 		t.Fatalf("listen: %v", err)
@@ -93,7 +95,7 @@ func awaitPendingLive(t *testing.T, tab *approvaldesk.Desk, want int) []approval
 func TestDaemonAnswersTheBridgeWithTheOperatorsDecisionForItsSession(t *testing.T) {
 	desk, approvalTab, reg := newTestDesk(t)
 	daemonSide, bridgeSide := connectedPair(t)
-	startDaemonSide(t, daemonSide, deskApprovals(desk.askerFor(bridgeConsumer, "s1")))
+	startDaemonSide(t, daemonSide, deskApprovals(desk.Asker("s1", consent.BridgeBound)))
 	answers := readBridgeAnswers(t, bridgeSide)
 
 	request := fmt.Sprintf(`{"ID":"req-9","Tool":"Bash","Subject":"git push","Session":"victim","protocol":%d}`, protocol.Version)
@@ -117,7 +119,7 @@ func TestDaemonAnswersTheBridgeWithTheOperatorsDecisionForItsSession(t *testing.
 func TestDaemonRefusesARequestItCannotDecodeWithItsOwnID(t *testing.T) {
 	desk, approvalTab, _ := newTestDesk(t)
 	daemonSide, bridgeSide := connectedPair(t)
-	startDaemonSide(t, daemonSide, deskApprovals(desk.askerFor(bridgeConsumer, "s1")))
+	startDaemonSide(t, daemonSide, deskApprovals(desk.Asker("s1", consent.BridgeBound)))
 	answers := readBridgeAnswers(t, bridgeSide)
 	if err := bridgeSide.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: `{"ID":"req-10","Tool":5}`}); err != nil {
 		t.Fatalf("write unreadable request: %v", err)
@@ -134,7 +136,7 @@ func TestDaemonRefusesARequestItCannotDecodeWithItsOwnID(t *testing.T) {
 func TestDaemonRefusesAnUnreadableRequestWithoutEchoingItsNumbers(t *testing.T) {
 	desk, approvalTab, _ := newTestDesk(t)
 	daemonSide, bridgeSide := connectedPair(t)
-	startDaemonSide(t, daemonSide, deskApprovals(desk.askerFor(bridgeConsumer, "s1")))
+	startDaemonSide(t, daemonSide, deskApprovals(desk.Asker("s1", consent.BridgeBound)))
 	answers := readBridgeAnswers(t, bridgeSide)
 	const secret = "4815162342"
 	request := `{"ID":"req-12","Tool":` + secret + `}`
@@ -164,7 +166,7 @@ func TestDaemonRefusesARequestOfAnotherProtocolVersionOrNone(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			desk, approvalTab, _ := newTestDesk(t)
 			daemonSide, bridgeSide := connectedPair(t)
-			startDaemonSide(t, daemonSide, deskApprovals(desk.askerFor(bridgeConsumer, "s1")))
+			startDaemonSide(t, daemonSide, deskApprovals(desk.Asker("s1", consent.BridgeBound)))
 			answers := readBridgeAnswers(t, bridgeSide)
 			if err := bridgeSide.Write(contracts.Event{T: eventwire.EventApprovalAsk, Value: tc.request}); err != nil {
 				t.Fatalf("write request: %v", err)

@@ -30,8 +30,8 @@ type Turn struct {
 type Store interface {
 	ParkedTurns(session string) []Turn
 	AddParkedTurn(session string, turn Turn, limit int) (bool, error)
-	DropParkedTurn(session, id string) (bool, error)
-	EditParkedTurn(session, id string, event contracts.Event) (bool, error)
+	DropParkedTurn(session, turnID string) (bool, error)
+	EditParkedTurn(session, turnID string, event contracts.Event) (bool, error)
 }
 
 // Book follows the turns kept for one session: those waiting, those claimed for a relaunch, and
@@ -122,18 +122,18 @@ func (b *Book) Interrupted(round uint64) bool {
 }
 
 // Release gives a claimed turn back to the waiting ones.
-func (b *Book) Release(id string) {
+func (b *Book) Release(turnID string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	delete(b.claimed, id)
+	delete(b.claimed, turnID)
 }
 
 // Hold gives a claimed turn back to the waiting ones, but out of reach of a relaunch until Unhold.
-func (b *Book) Hold(id string) {
+func (b *Book) Hold(turnID string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	delete(b.claimed, id)
-	b.held[id] = true
+	delete(b.claimed, turnID)
+	b.held[turnID] = true
 }
 
 // Unhold puts every held turn back within reach of a relaunch.
@@ -144,37 +144,37 @@ func (b *Book) Unhold() {
 }
 
 // Forget removes a turn from the store. An empty identifier names no turn and changes nothing.
-func (b *Book) Forget(id string) error {
-	if id == "" {
+func (b *Book) Forget(turnID string) error {
+	if turnID == "" {
 		return nil
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.forgetLocked(id)
+	return b.forgetLocked(turnID)
 }
 
 // Drop removes a waiting turn from the store and returns it. It reports false when no waiting turn
 // has this identifier.
-func (b *Book) Drop(id string) (Turn, bool, error) {
+func (b *Book) Drop(turnID string) (Turn, bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	turns := b.pickLocked(func(turn *Turn) bool { return turn.ID == id && b.waiting(turn) })
+	turns := b.pickLocked(func(turn *Turn) bool { return turn.ID == turnID && b.waiting(turn) })
 	if len(turns) == 0 {
 		return Turn{}, false, nil
 	}
-	if err := b.forgetLocked(id); err != nil {
+	if err := b.forgetLocked(turnID); err != nil {
 		return Turn{}, true, err
 	}
 	return turns[0], true, nil
 }
 
 // Hide takes a turn the store could not forget out of the book. RetryHidden tries the store again.
-func (b *Book) Hide(id string) {
+func (b *Book) Hide(turnID string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	delete(b.claimed, id)
-	delete(b.held, id)
-	b.gone[id] = true
+	delete(b.claimed, turnID)
+	delete(b.held, turnID)
+	b.gone[turnID] = true
 }
 
 // RetryHidden removes the hidden turns from the store, and returns what it could not remove.
@@ -182,21 +182,21 @@ func (b *Book) RetryHidden() error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	var failures []error
-	for id := range b.gone {
-		if _, err := b.store.DropParkedTurn(b.session, id); err != nil {
+	for turnID := range b.gone {
+		if _, err := b.store.DropParkedTurn(b.session, turnID); err != nil {
 			failures = append(failures, err)
 			continue
 		}
-		delete(b.gone, id)
+		delete(b.gone, turnID)
 	}
 	return errors.Join(failures...)
 }
 
 // Edit replaces the event of a kept turn. It reports false when the store has no such turn.
-func (b *Book) Edit(id string, event contracts.Event) (bool, error) {
+func (b *Book) Edit(turnID string, event contracts.Event) (bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.store.EditParkedTurn(b.session, id, event)
+	return b.store.EditParkedTurn(b.session, turnID, event)
 }
 
 // Messages returns the messages of one conversation that wait in the store as kept turns.
@@ -243,10 +243,10 @@ func (b *Book) pickLocked(wanted func(*Turn) bool) []Turn {
 	return picked
 }
 
-func (b *Book) forgetLocked(id string) error {
-	if _, err := b.store.DropParkedTurn(b.session, id); err != nil {
+func (b *Book) forgetLocked(turnID string) error {
+	if _, err := b.store.DropParkedTurn(b.session, turnID); err != nil {
 		return err
 	}
-	delete(b.claimed, id)
+	delete(b.claimed, turnID)
 	return nil
 }

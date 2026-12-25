@@ -458,14 +458,14 @@ or a `recallTokens` of zero, means no budget, and so does an agent without a dir
   raises the count). Then `herrscher memory locate --key <key> --json`
   returns a `File` URL, and the file it names holds the node's body. The route works
   with the default memory, the Obsidian vault, which implements the optional `Locator`
-  capability (`herrscher-obsidian-memory` v0.6.0, `locate.go`) and is the only memory
+  capability (`locate.go` in `herrscher-obsidian-memory`) and is the only memory
   plugin in `plugins.go`. A memory without `Locator` would get an error from `locate`,
   and the notice would not hold for it. The end-to-end test is
   `TestMemoryCutRouteReachesTheCutBodyThroughTheDefaultStore` (`core/host/memory_route_test.go`).
   `--text` and `--key` are the parameters the verbs declare, not positional arguments.
-- `locate --json` returns a valid `file://` URL on Windows too, since `herrscher-obsidian-memory`
-  v0.7.0 (the dependency is pinned to it). The route test has no skip, and the `windows-lock`
-  job of CI runs it as a targeted step on `windows-latest`, which is the proof for Windows.
+- `locate --json` returns a valid `file://` URL on Windows too. The route test has no skip,
+  and the `windows-lock` job of CI runs it as a targeted step on `windows-latest`,
+  which is the proof for Windows.
 
 **Cost and risk.**
 

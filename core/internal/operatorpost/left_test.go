@@ -2,7 +2,9 @@ package operatorpost_test
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 
@@ -303,5 +305,33 @@ func TestTheRemindersStillVisibleAreReturnedAndNeverDropped(t *testing.T) {
 	}
 	if left := noted(t, dir); len(left) != 0 {
 		t.Fatalf("ledger = %+v, want the withdrawn reminder forgotten", left)
+	}
+}
+
+func TestARecordTheStartHadNoTimeToTryKeepsItsAttemptsAndItsReminder(t *testing.T) {
+	dir := t.TempDir()
+	note(
+		t, dir,
+		operatorpost.Record{Gateway: "chat", Conversation: "room", Message: "m-1", Token: "t-1", Attempts: operatorpost.MaxLeftAttempts - 1},
+		operatorpost.Record{Gateway: "chat", Conversation: "room", Message: "m-2", Token: "t-2", Instance: "box", NoticeID: "due"},
+	)
+	before := noted(t, dir)
+	operator := &desk{}
+	expired, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	kept, err := ledgerIn(dir, discard()).WithdrawLeft(expired, operatorpost.Restart{Gateways: []contracts.Gateway{operator}})
+	if err != nil {
+		t.Fatalf("WithdrawLeft: %v", err)
+	}
+
+	if left := noted(t, dir); !slices.Equal(left, before) {
+		t.Fatalf("ledger = %+v, want it untouched: %+v", left, before)
+	}
+	if len(kept) != 1 || kept[0].Token != "t-2" {
+		t.Fatalf("reminders returned = %+v, want the one still visible", kept)
+	}
+	if len(operator.withdrawn) != 0 {
+		t.Fatalf("withdrawn = %v, want nothing tried once the time is over", operator.withdrawn)
 	}
 }

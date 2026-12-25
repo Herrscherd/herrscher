@@ -29,6 +29,7 @@ type leftOutcome struct {
 	settled   bool
 	withdrawn bool
 	disarm    bool
+	untried   bool
 }
 
 // WithdrawLeft withdraws the posts the previous run left, says in their conversation that their wait was abandoned, and returns the records of the reminders still visible.
@@ -49,6 +50,10 @@ func (l *Ledger) WithdrawLeft(ctx context.Context, restart Restart) ([]Record, e
 		if record.Message == "" {
 			l.book.log.Warn("a post for the operator left by the previous run has no recorded message: check its conversation by hand", "gateway", record.Gateway, "conversation", record.Conversation)
 			settled = append(settled, record.Token)
+			continue
+		}
+		if ctx.Err() != nil {
+			remainders[record.Token] = leftOutcome{untried: true}
 			continue
 		}
 		outcome := l.settleLeft(ctx, restart, record, abandoned)
@@ -110,7 +115,7 @@ func (l *Ledger) countRefusals(remainders map[string]leftOutcome) (int, error) {
 
 func (l *Ledger) countRefusal(record Record, remainders map[string]leftOutcome) (Record, bool) {
 	outcome, refused := remainders[record.Token]
-	if !refused {
+	if !refused || outcome.untried {
 		return record, true
 	}
 	record.Withdrawn = record.Withdrawn || outcome.withdrawn

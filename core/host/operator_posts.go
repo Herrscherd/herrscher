@@ -84,6 +84,6 @@ func (t *sessionTable) tellGatewaysRecorded(ctx context.Context, session string,
 
 func (t *sessionTable) withdrawLeftPosts(ctx context.Context, sets []Deps) {
 	if _, err := t.ledger.WithdrawLeft(ctx, operatorpost.Restart{Gateways: gatewaysAmong(sets), Quiet: t.quiet}); err != nil {
-		slog.Warn("the sign in notices left by the previous run stay in their conversations", "err", err)
+		slog.Warn("the posts for the operator left by the previous run stay in their conversations", "err", err)
 	}
 }

@@ -7976,8 +7976,8 @@
   },
   {
     "id": "cli.help.param.session.pr.confirm",
-    "description": "Help of the parameter confirm of session pr merge",
-    "other": "the head of the pull request, as session pr show gives it: the merge runs only on that head"
+    "description": "Help of the parameter confirm of session pr merge, approve and request-changes",
+    "other": "the head of the pull request, as session pr show gives it: the action runs only on that head"
   },
   {
     "id": "cli.session.pr.approved",
@@ -8011,8 +8011,8 @@
   },
   {
     "id": "cli.session.pr.merge_unconfirmed",
-    "description": "Error: session pr merge ran without a valid --confirm head",
-    "other": "merge of session {{.Name}} refused: give the head with --confirm, as session pr show gives it. Nothing was sent"
+    "description": "Error: a session pr verdict or merge ran without a valid --confirm head",
+    "other": "action on session {{.Name}} refused: give the head with --confirm, as session pr show gives it. Nothing was sent"
   },
   {
     "id": "cli.session.pr.merge_refused",

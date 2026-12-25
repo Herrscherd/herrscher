@@ -92,6 +92,66 @@ func TestPRShowTextNamesTheRecordedPullRequest(t *testing.T) {
 	}
 }
 
+func TestPRShowMarksTheConnectedAccountAmongTheReviewersWithSelf(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "rev-7", Known: true, Reviewers: []forge.PullRequestReviewer{
+		{Account: "Leo", State: contracts.ReviewerApproved},
+		{Account: "ana", State: contracts.ReviewerChangesRequested},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	needs := sessionforgetest.Needs(st, nil)
+	needs.Open = refusingOpener(t)
+	needs.Viewer = func(context.Context, contracts.ForgeHost) (string, error) { return "leo", nil }
+	out, err := runPR(t, deskRegistry(t, needs), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view struct {
+		Reviewers []struct {
+			Account string `json:"account"`
+			Self    *bool  `json:"self"`
+		} `json:"reviewers"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if len(view.Reviewers) != 2 || view.Reviewers[0].Self == nil || !*view.Reviewers[0].Self || view.Reviewers[1].Self == nil || *view.Reviewers[1].Self {
+		t.Fatalf("show reviewers = %+v, want Leo self true and ana self false (output %s)", view.Reviewers, out)
+	}
+}
+
+func TestPRShowOmitsSelfWhenTheConnectedAccountIsUnknown(t *testing.T) {
+	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
+	if err := st.RecordPullRequest("alpha", recordedPullRequest()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RecordPullRequestReviewers("alpha", forge.PullRequestReviewers{Revision: "rev-7", Known: true, Reviewers: []forge.PullRequestReviewer{
+		{Account: "Leo", State: contracts.ReviewerApproved},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := runPR(t, prRegistryWithOpener(t, st, refusingOpener(t)), "show", "--name", "alpha", "--json")
+	if err != nil {
+		t.Fatalf("show: %v", err)
+	}
+	var view struct {
+		Reviewers []map[string]any `json:"reviewers"`
+	}
+	if err := json.Unmarshal([]byte(out), &view); err != nil {
+		t.Fatalf("show output %q is not JSON: %v", out, err)
+	}
+	if len(view.Reviewers) != 1 {
+		t.Fatalf("show reviewers = %v, want one (output %s)", view.Reviewers, out)
+	}
+	if _, present := view.Reviewers[0]["self"]; present {
+		t.Fatalf("show named self with the account unknown: %s", out)
+	}
+}
+
 func TestPRShowSaysNothingIsRecorded(t *testing.T) {
 	st := sessionforgetest.State(t, sessionforgetest.EmptyClone(t), "")
 	reg := prRegistryWithOpener(t, st, refusingOpener(t))

@@ -92,28 +92,40 @@ func (d *Desk) refresh(ctx context.Context, subject target) (contracts.PullReque
 	return pull, false, nil
 }
 
-// Show returns what the session name records of its pull request, without reading the forge. A
-// record without a number tells that there is none.
-func (d *Desk) Show(ctx context.Context, name string) (forge.PullRequestRecord, error) {
-	ctx, cancel := d.bounded(ctx)
-	defer cancel()
-	record, err := d.readRecord(ctx, name)
-	return record, slowForge(ctx, err)
+// Shown is what the session name records of its pull request, with the reviewers recorded for it
+// and the login of the connected account, which is empty when the forge does not tell it.
+type Shown struct {
+	Record    forge.PullRequestRecord
+	Reviewers forge.PullRequestReviewers
+	Viewer    string
 }
 
-func (d *Desk) readRecord(ctx context.Context, name string) (forge.PullRequestRecord, error) {
+// Show returns what the session name records of its pull request, with the connected account asked
+// of the forge once per host. A record without a number tells that there is none.
+func (d *Desk) Show(ctx context.Context, name string) (Shown, error) {
+	ctx, cancel := d.bounded(ctx)
+	defer cancel()
+	shown, err := d.readShown(ctx, name)
+	return shown, slowForge(ctx, err)
+}
+
+func (d *Desk) readShown(ctx context.Context, name string) (Shown, error) {
 	sess, err := d.session(name)
 	if err != nil || sess.PullRequest.Number == 0 {
-		return forge.PullRequestRecord{}, err
+		return Shown{}, err
 	}
 	tree, err := d.workTree(sess)
 	if err != nil {
-		return forge.PullRequestRecord{}, err
+		return Shown{}, err
 	}
 	if _, _, err := d.grantVerifiedOrigin(ctx, tree, contracts.EffectRead); err != nil {
-		return forge.PullRequestRecord{}, err
+		return Shown{}, err
 	}
-	return sess.PullRequest, nil
+	viewer, err := newViewers(d.needs.Viewer).ofPull(ctx, sess.PullRequest.URL)
+	if err != nil {
+		return Shown{}, err
+	}
+	return Shown{Record: sess.PullRequest, Reviewers: sess.Reviewers, Viewer: viewer}, nil
 }
 
 // Checks reads the checks of the pull request of the session name.

@@ -7961,8 +7961,8 @@
   },
   {
     "id": "cli.help.param.session.pr.confirm",
-    "description": "Help of the parameter confirm of session pr merge",
-    "other": "la tête de la pull request, telle que session pr show la donne : la fusion ne se fait que sur cette tête"
+    "description": "Help of the parameter confirm of session pr merge, approve and request-changes",
+    "other": "la tête de la pull request, telle que session pr show la donne : l'action ne se fait que sur cette tête"
   },
   {
     "id": "cli.session.pr.approved",
@@ -7996,8 +7996,8 @@
   },
   {
     "id": "cli.session.pr.merge_unconfirmed",
-    "description": "Error: session pr merge ran without a valid --confirm head",
-    "other": "fusion de la session {{.Name}} refusée : donne la tête avec --confirm, telle que session pr show la donne. Rien n'a été envoyé"
+    "description": "Error: a session pr verdict or merge ran without a valid --confirm head",
+    "other": "action sur la session {{.Name}} refusée : donne la tête avec --confirm, telle que session pr show la donne. Rien n'a été envoyé"
   },
   {
     "id": "cli.session.pr.merge_refused",

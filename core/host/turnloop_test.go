@@ -330,7 +330,7 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 		defer cancel()
 		startDriver(ctx, t, d)
 
-		d.Pick("2")
+		d.engine.Pick("2") == nil
 		synctest.Wait()
 		select {
 		case got := <-toBridge:
@@ -407,14 +407,14 @@ func TestSeedAndWaitReturnsReply(t *testing.T) {
 		d := testDriver(driverNeeds{name: "solo", link: bridgelink.New(toBridge, from)})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.pump(ctx)
+		go d.engine.Run(ctx)
 
 		go func() {
 			<-toBridge
 			from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "j'ai appris X"}
 		}()
 
-		reply, err := d.SeedAndWait(ctx, "crée un ModuleScript Greeter")
+		reply, err := d.backlog.Ask(ctx, "crée un ModuleScript Greeter", newTurnID())
 		if err != nil || reply != "j'ai appris X" {
 			t.Fatalf("SeedAndWait = %q, %v; want %q, nil", reply, err, "j'ai appris X")
 		}
@@ -426,13 +426,13 @@ func TestSeedAndWaitAbandonOnCancel(t *testing.T) {
 	from := make(chan contracts.Event, 8)
 	d := testDriver(driverNeeds{name: "solo", link: bridgelink.New(toBridge, from)})
 	ctx, cancel := context.WithCancel(context.Background())
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 	go func() {
 		<-toBridge
 		cancel()
 	}()
 
-	if _, err := d.SeedAndWait(ctx, "tâche"); err == nil {
+	if _, err := d.backlog.Ask(ctx, "tâche", newTurnID()); err == nil {
 		t.Fatal("expected an error on cancel")
 	}
 }

@@ -43,16 +43,16 @@ func TestClosedSessionNoticesItsKeptTurns(t *testing.T) {
 
 func TestTurnStartTracksTheOpenTurn(t *testing.T) {
 	d, _, _ := newParkingDriver(t, &lockedGate{})
-	if _, ok := d.TurnStartedAt(); ok {
+	if _, ok := d.engine.StartedAt(); ok {
 		t.Fatal("idle session reports a running turn")
 	}
 	at := time.Date(2026, 12, 21, 9, 30, 0, 0, time.UTC)
 	d.openTurn(at)
-	if got, ok := d.TurnStartedAt(); !ok || !got.Equal(at) {
+	if got, ok := d.engine.StartedAt(); !ok || !got.Equal(at) {
 		t.Fatalf("TurnStartedAt = %v, %v; want %v, true", got, ok, at)
 	}
 	d.closeTurn()
-	if _, ok := d.TurnStartedAt(); ok {
+	if _, ok := d.engine.StartedAt(); ok {
 		t.Fatal("closed turn still reports a start")
 	}
 }
@@ -73,13 +73,13 @@ func TestRunningTurnExposesItsStartWhileOpen(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("the turn never reached the bridge")
 	}
-	if _, ok := d.TurnStartedAt(); !ok {
+	if _, ok := d.engine.StartedAt(); !ok {
 		t.Fatal("running turn reports no start")
 	}
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "fini", Done: true}
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		if _, ok := d.TurnStartedAt(); !ok {
+		if _, ok := d.engine.StartedAt(); !ok {
 			return
 		}
 		if time.Now().After(deadline) {
@@ -134,7 +134,7 @@ func TestRefusedSeedReturnsItsRefusalAtOnce(t *testing.T) {
 	startDriver(ctx, t, d)
 	done := make(chan error, 1)
 	go func() {
-		_, err := d.SeedAndWait(context.Background(), "task")
+		_, err := d.backlog.Ask(context.Background(), "task", newTurnID())
 		done <- err
 	}()
 	select {
@@ -176,7 +176,7 @@ func seedGetsItsOwnReply(t *testing.T, d *sessionDriver, toBridge, fromBridge ch
 	t.Helper()
 	got := make(chan string, 1)
 	go func() {
-		r, err := d.SeedAndWait(context.Background(), "task2")
+		r, err := d.backlog.Ask(context.Background(), "task2", newTurnID())
 		if err != nil {
 			r = err.Error()
 		}

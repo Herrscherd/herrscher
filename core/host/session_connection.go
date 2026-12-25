@@ -55,7 +55,3 @@ func sessionKeepsAccess(store *state.State, name string) func() bool {
 		return !ok || sess.Connection == "" || store.RightOn(sess.Connection, sess.Person).Kept
 	}
 }
-
-func (d *sessionDriver) accessKept() bool {
-	return d.keepsAccess == nil || d.keepsAccess()
-}

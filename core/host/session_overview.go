@@ -91,7 +91,7 @@ func (src overviewSource) overviews(ctx context.Context) []SessionOverview {
 		live := &sessions[index]
 		tally, complete := transcriptTally(ctx, src.folds, state.TranscriptPath(src.partDir, live.Name))
 		driver := src.sessions.lookup(live.Name)
-		working := driver != nil && driver.inTurn()
+		working := driver != nil && driver.engine.Working()
 		out = append(out, SessionOverview{
 			Name:       live.Name,
 			Title:      live.Title,

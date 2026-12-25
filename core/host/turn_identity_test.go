@@ -76,7 +76,7 @@ func TestDriverPreservesSuppliedTurnIdentityAcrossEveryTurnEvent(t *testing.T) {
 	d, emitted := identifiedTestDriver(toBridge, fromBridge)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 
 	inputSeen := make(chan contracts.Event, 1)
 	go func() {
@@ -115,7 +115,7 @@ func TestDriverAutoTurnIDIsStableWithinTurnAndDifferentAcrossTurns(t *testing.T)
 	d, emitted := identifiedTestDriver(toBridge, fromBridge)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 
 	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "first"}})
 	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "second"}})
@@ -153,7 +153,7 @@ func TestDriverAbandonedEventCarriesTurnIdentity(t *testing.T) {
 	d, emitted := identifiedTestDriver(toBridge, fromBridge)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 
 	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "will fail", TurnID: "turn-abandoned"}})
 	input := receiveTurnEvent(t, toBridge)
@@ -173,7 +173,7 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 	d, emitted := identifiedTestDriver(toBridge, fromBridge)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 
 	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "turn-last"}})
 	_ = receiveTurnEvent(t, toBridge)
@@ -184,7 +184,7 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 		t.Fatalf("turn 1 events = [%s %q, %s %q], want [human, reply turn-last]", human.T, human.TurnID, done.T, done.TurnID)
 	}
 
-	d.Pick("2")
+	d.engine.Pick("2") == nil
 	pick := receiveTurnEvent(t, toBridge)
 	if pick.TurnID == "" || pick.TurnID == "turn-last" {
 		t.Fatalf("pick TurnID = %q, want a fresh non-empty id distinct from the last turn", pick.TurnID)
@@ -212,9 +212,9 @@ func TestPickReplyIsRecordedWithItsTurnID(t *testing.T) {
 	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 
-	d.Pick("2")
+	d.engine.Pick("2") == nil
 	pick := receiveTurnEvent(t, toBridge)
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "picked", Done: true, TurnID: "turn-last"}
 
@@ -238,7 +238,7 @@ func TestDriversWithSameNameRemainDistinguishableByIncarnation(t *testing.T) {
 		d := testDriver(needs)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
-		go d.pump(ctx)
+		go d.engine.Run(ctx)
 		mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "same-turn"}})
 		_ = receiveTurnEvent(t, toBridge)
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
@@ -264,7 +264,7 @@ func TestDriverSendsAnEmptyLanguageFrameWhenTheSessionHasNoLanguage(t *testing.T
 	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 
 	frames := make(chan contracts.Event, 2)
 	go relayTurnFrames(cancel, toBridge, frames, fromBridge, 2)
@@ -286,7 +286,7 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 
 	frames := make(chan contracts.Event, 2)
 	go relayTurnFrames(cancel, toBridge, frames, fromBridge, 2)
@@ -324,7 +324,7 @@ func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
 	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 
 	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "refused", TurnID: "turn-refused"}})
 	paused := receiveTurnEvent(t, emitted)
@@ -342,7 +342,7 @@ func TestBudgetRefusalAfterATurnCarriesIncarnation(t *testing.T) {
 	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 
 	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "served", TurnID: "turn-served"}})
 	_ = receiveTurnEvent(t, toBridge)

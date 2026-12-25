@@ -21,7 +21,7 @@ func TestInterruptAbandonsATurnQueuedBehindACompaction(t *testing.T) {
 		t.Fatal("the turn was not queued behind the compaction")
 	}
 
-	f.driver.Interrupt()
+	f.driver.engine.Interrupt()
 	f.from <- measuredAnswer(t, 4_000)
 
 	if abandoned := waitEmitted(t, f, eventwire.EventAbandoned); abandoned.Who != "alice" || abandoned.Text != "vas-y" {
@@ -65,7 +65,7 @@ func TestInterruptAbandonsATurnQueuedBehindAnAutomaticCompaction(t *testing.T) {
 		t.Fatal("the turn was not queued behind the automatic compaction")
 	}
 
-	f.driver.Interrupt()
+	f.driver.engine.Interrupt()
 	f.from <- measuredAnswer(t, 170_000)
 
 	waitEmitted(t, f, eventwire.EventAbandoned)
@@ -92,7 +92,7 @@ func TestMessageQueuedBeforeCompactRunsBeforeTheCompaction(t *testing.T) {
 		t.Fatalf("frame = %+v, want the compaction after the message", req)
 	}
 
-	f.driver.Interrupt()
+	f.driver.engine.Interrupt()
 	f.from <- measuredAnswer(t, 4_000)
 
 	drainUntilInterruptThen(t, f, "encore")
@@ -113,7 +113,7 @@ func TestInterruptAfterTheCompactionEndAbandonsNothing(t *testing.T) {
 	if f.driver.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "apres"}}) != nil {
 		t.Fatal("the turn was not queued after the compaction")
 	}
-	f.driver.Interrupt()
+	f.driver.engine.Interrupt()
 
 	if in := nextInputFrame(t, f); in.Text != "apres" {
 		t.Fatalf("frame = %+v, want the turn queued after the compaction to run", in)
@@ -147,7 +147,7 @@ func TestInterruptDuringTheCompactionEndAnnouncementAbandonsNothing(t *testing.T
 	if f.driver.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "apres"}}) != nil {
 		t.Fatal("the turn was not queued during the announcement")
 	}
-	f.driver.Interrupt()
+	f.driver.engine.Interrupt()
 	releaseAnnouncement()
 
 	if in := nextInputFrame(t, f); in.Text != "apres" {

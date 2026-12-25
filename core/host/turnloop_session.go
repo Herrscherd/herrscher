@@ -31,7 +31,7 @@ func (t *sessionTable) equip(needs driverNeeds) driverNeeds {
 	needs.recalls = t.recalls
 	needs.telemetry = t.telemetry
 	needs.sessions = t
-	needs.renewLease = t.renewLease
+	needs.renewLease = func() { t.renewLease(needs.name) }
 	needs.onDayCapParked = t.wakeDayRelief
 	if t.store != nil {
 		needs.cursors, needs.kept = t.store, t.store

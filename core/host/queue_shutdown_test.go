@@ -22,7 +22,7 @@ func shutdownDriver(t *testing.T) (*sessionDriver, *socketTap) {
 func runPumpToEnd(ctx context.Context, driver *sessionDriver) {
 	done := make(chan struct{})
 	go func() {
-		driver.pump(ctx)
+		driver.engine.Run(ctx)
 		close(done)
 	}()
 	<-done
@@ -70,7 +70,7 @@ func TestPumpAbandonsTheMessageItTookWhenItsTurnCannotStart(t *testing.T) {
 		defer cancel()
 		done := make(chan struct{})
 		go func() {
-			driver.pump(ctx)
+			driver.engine.Run(ctx)
 			close(done)
 		}()
 		mustPush(t, driver.backlog, inputFrame("pris"))

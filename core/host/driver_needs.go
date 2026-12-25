@@ -65,7 +65,7 @@ type driverNeeds struct {
 	telemetry otelexport.Exporter
 
 	sessions       *sessionTable
-	renewLease     func(session string)
+	renewLease     func()
 	onDayCapParked func()
 
 	queueCapacity  int
@@ -89,12 +89,8 @@ func newDriver(needs driverNeeds) *sessionDriver {
 		audience:    audience.New(needs.channel, needs.following),
 		tongue:      voice.NewTongue(needs.messages, needs.language, needs.operator),
 		signature:   voice.NewSignature(needs.incarnation, needs.agent),
-		turn:        make(chan struct{}, 1),
 	}
-	driver.spending = sessionSpending{session: needs.name, model: driver.modelNow, keep: needs.sink.Usage, log: needs.log}
-	driver.book = needs.openBook(driver.modelNow, driver.spending)
-	driver.recorded = driver.book.Pick("")
-	driver.bridge = bridgecall.New(bridgecall.Needs{Link: needs.link, GiveUp: driver.Interrupt})
+	driver.bridge = bridgecall.New(bridgecall.Needs{Link: needs.link, GiveUp: func() { driver.engine.Interrupt() }})
 	driver.salons = driver.salonListener()
 	driver.delivery = delivery.New(delivery.Needs{
 		Session:  needs.name,
@@ -134,5 +130,6 @@ func newDriver(needs driverNeeds) *sessionDriver {
 	})
 	driver.compaction = driver.compactionRunner()
 	driver.signIns = needs.signInDesk.gateOf(driver)
+	driver.engine = driver.turnEngine()
 	return driver
 }

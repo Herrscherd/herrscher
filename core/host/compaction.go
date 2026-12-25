@@ -44,7 +44,7 @@ func (d *sessionDriver) compactionRunner() *compaction.Runner {
 		Bridge:   d.bridge,
 		Voice:    d.voice,
 		Text:     d.tongue.Text,
-		Record:   d.spending.compactions,
+		Record:   d.spending().compactions,
 		Warn: func(cause error, key clitext.Key, params map[string]any) {
 			warnToCaused(d.messages, d.warnings, d.tongue.Language(), cause, key, params)
 		},

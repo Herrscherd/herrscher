@@ -262,7 +262,7 @@ func TestUserInterruptEndsTheSuspendedTurn(t *testing.T) {
 
 	done := runAwaitSignIns(context.Background(), fixture.driver)
 	awaitAnnouncement(t, fixture.notice)
-	fixture.driver.Interrupt()
+	fixture.driver.engine.Interrupt()
 
 	if outcome := awaitOutcome(t, done); outcome != signinwait.Interrupted {
 		t.Fatalf("outcome of an interrupted turn = %v, want interrupted", outcome)

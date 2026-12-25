@@ -21,7 +21,7 @@ func startTapped(needs driverNeeds) (*sessionDriver, func() []contracts.Event, c
 	needs.publish = tap.record
 	driver := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
-	go driver.pump(ctx)
+	go driver.engine.Run(ctx)
 	return driver, tap.snapshot, cancel
 }
 

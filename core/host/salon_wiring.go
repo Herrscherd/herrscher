@@ -31,7 +31,7 @@ func (d *sessionDriver) takeRead(ctx context.Context, inbound contracts.Inbound,
 		read.Settle()
 		return nil
 	}
-	return d.submitRead(ctx, inbound, exchange.Exchange{}, read)
+	return d.engine.Submit(ctx, inbound, exchange.Exchange{}, read)
 }
 
 func (d *sessionDriver) warnEmptyReadCursor(channel string) {

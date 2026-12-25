@@ -180,6 +180,7 @@ func table() []shelf {
 			"core/internal/session/salon",
 			"core/internal/session/signinwait",
 			"core/internal/session/turnqueue",
+			"core/internal/session/turn",
 			"core/internal/session/voice",
 			"core/internal/sessionmove",
 			"core/internal/supervisor",

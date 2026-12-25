@@ -203,10 +203,10 @@ func (t *sessionTable) claimIdle(session string) (func(), bool) {
 	if driver == nil {
 		return func() {}, true
 	}
-	if driver.backlog.Len() > 0 || !driver.claimTurn() {
+	if driver.backlog.Len() > 0 {
 		return nil, false
 	}
-	return driver.releaseClaim, true
+	return driver.engine.Claim()
 }
 
 func (t *sessionTable) pick(session, value string) bool {
@@ -214,7 +214,7 @@ func (t *sessionTable) pick(session, value string) bool {
 	if driver == nil {
 		return false
 	}
-	return driver.Pick(value)
+	return driver.engine.Pick(value) == nil
 }
 
 func (t *sessionTable) claimTurnSlot(session string) (func(), bool) {
@@ -223,15 +223,17 @@ func (t *sessionTable) claimTurnSlot(session string) (func(), bool) {
 	if t.claimed[session] || t.starting[session] {
 		return nil, false
 	}
-	driver := t.m[session]
-	if driver != nil && !driver.claimTurn() {
-		return nil, false
+	release := func() {}
+	if driver := t.m[session]; driver != nil {
+		held, idle := driver.engine.Claim()
+		if !idle {
+			return nil, false
+		}
+		release = held
 	}
 	t.claimed = setFlag(t.claimed, session, true)
 	return func() {
-		if driver != nil {
-			driver.releaseClaim()
-		}
+		release()
 		t.clearClaim(session)
 	}, true
 }
@@ -275,7 +277,7 @@ func (t *sessionTable) Interrupt(session string) bool {
 	if driver == nil {
 		return false
 	}
-	driver.Interrupt()
+	driver.engine.Interrupt()
 	return true
 }
 
@@ -288,7 +290,7 @@ func (t *sessionTable) SeedFrom(session, task string, handoff backlog.Handoff) b
 	if driver == nil {
 		return false
 	}
-	return driver.SeedFrom(task, handoff)
+	return driver.engine.Seed(task, handoff) == nil
 }
 
 func (t *sessionTable) SeedAttempt(session, task string, handoff backlog.Handoff) bool {
@@ -296,12 +298,12 @@ func (t *sessionTable) SeedAttempt(session, task string, handoff backlog.Handoff
 	if driver == nil {
 		return false
 	}
-	return driver.SeedAttempt(task, handoff)
+	return driver.engine.Offer(task, handoff) == nil
 }
 
 func (t *sessionTable) RefuseSeed(session, task string, handoff backlog.Handoff) {
 	if driver := t.lookup(session); driver != nil {
-		driver.RefuseSeed(task, handoff)
+		driver.engine.Refuse(task, handoff)
 	}
 }
 
@@ -363,7 +365,7 @@ func (t *sessionTable) SubmitFrom(ctx context.Context, session string, inbound c
 	if driver == nil {
 		return &NotFoundError{Kind: liveSessionKind, Name: session}
 	}
-	return driver.submit(ctx, inbound, sent)
+	return driver.engine.Submit(ctx, inbound, sent, nil)
 }
 
 func (t *sessionTable) admitRead(ctx context.Context, session string) error {

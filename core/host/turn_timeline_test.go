@@ -34,7 +34,7 @@ func TestEachTurnStartsItsToolTimelineFresh(t *testing.T) {
 	d := testDriver(needs)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go d.pump(ctx)
+	go d.engine.Run(ctx)
 	go func() {
 		<-toBridge
 		fromBridge <- timelineToolStart("a", "read", "env.go", 4)

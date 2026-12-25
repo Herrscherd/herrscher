@@ -1,8 +1,6 @@
 package host
 
 import (
-	"context"
-
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -12,14 +10,6 @@ func (t *sessionTable) telemetryExporter() otelexport.Exporter {
 		return otelexport.Exporter{}
 	}
 	return t.telemetry
-}
-
-func (d *sessionDriver) awaitTurnRelease(ctx context.Context) {
-	select {
-	case d.turn <- struct{}{}:
-		<-d.turn
-	case <-ctx.Done():
-	}
 }
 
 func (d *sessionDriver) modelNow() modelcatalog.Terms {

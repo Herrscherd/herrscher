@@ -137,7 +137,7 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 			name: "seed",
 			trigger: func(ctx context.Context, d *sessionDriver) {
 				go func() {
-					if _, err := d.SeedAndWait(ctx, "task"); err != nil && ctx.Err() == nil {
+					if _, err := d.backlog.Ask(ctx, "task", newTurnID()); err != nil && ctx.Err() == nil {
 						panic(err)
 					}
 				}()
@@ -165,7 +165,7 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 			d, emitted := identifiedTestDriver(toBridge, fromBridge)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			go d.pump(ctx)
+			go d.engine.Run(ctx)
 
 			tc.trigger(ctx, d)
 			human := receiveTurnEvent(t, emitted)

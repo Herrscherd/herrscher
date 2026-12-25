@@ -173,7 +173,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		persists:    oneShot,
 		recalls:     runtime.sessions.recallLedger(),
 		telemetry:   runtime.sessions.telemetryExporter(),
-		renewLease:  runtime.sessions.renewLease,
+		renewLease:  func() { runtime.sessions.renewLease(sess.Name) },
 	})
 	runtime.sessions.observe(sess.Name, driver)
 	defer runtime.sessions.forget(sess.Name, driver)
@@ -182,7 +182,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	pumpCtx, pumpCancel := context.WithCancel(seedCtx)
 	defer pumpCancel()
 	pumpDone := make(chan struct{})
-	go func() { defer close(pumpDone); driver.pump(pumpCtx) }()
+	go func() { defer close(pumpDone); driver.engine.Run(pumpCtx) }()
 
 	forwardCtx, stopForward := context.WithCancel(seedCtx)
 	defer stopForward()
@@ -203,7 +203,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 	}
 	reply, replyErr := driver.backlog.Ask(seedCtx, task, turnID)
 	if replyErr == nil {
-		driver.awaitTurnRelease(seedCtx)
+		driver.engine.AwaitRest(seedCtx)
 	}
 	stopSeedWork()
 	joined, bridgeRunErr := endBridge(seedCtx, bridgeErr, grace, stopBridge)

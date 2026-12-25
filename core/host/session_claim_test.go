@@ -56,7 +56,7 @@ func TestPumpExitsOnTeardownWhileAClaimIsHeld(t *testing.T) {
 	done := make(chan struct{})
 	mustPush(t, driver.backlog, backlog.Item{})
 	go func() {
-		driver.pump(pumpCtx)
+		driver.engine.Run(pumpCtx)
 		close(done)
 	}()
 	stop()
@@ -69,17 +69,17 @@ func TestPumpExitsOnTeardownWhileAClaimIsHeld(t *testing.T) {
 
 func TestInTurnFollowsTheTurnToken(t *testing.T) {
 	driver := testDriver(driverNeeds{name: "s1"})
-	if driver.inTurn() {
+	if driver.engine.Working() {
 		t.Fatal("an idle driver must not report a turn")
 	}
 	if !driver.enterTurn(t.Context()) {
 		t.Fatal("entering a turn on an idle driver must succeed")
 	}
-	if !driver.inTurn() {
+	if !driver.engine.Working() {
 		t.Fatal("a driver holding its turn token must report a turn")
 	}
 	driver.releaseTurn()
-	if driver.inTurn() {
+	if driver.engine.Working() {
 		t.Fatal("a released turn token must not report a turn")
 	}
 }
@@ -92,14 +92,14 @@ func TestAClaimedSessionIsRefusedButNotWorking(t *testing.T) {
 	if !ok {
 		t.Fatal("an idle session must be claimable")
 	}
-	if driver.inTurn() {
+	if driver.engine.Working() {
 		t.Fatal("a rewind or undo claim must not show the session as working")
 	}
 	if _, again := sessions.claimIdle("s1"); again {
 		t.Fatal("a claimed session must stay exclusive")
 	}
 	release()
-	if driver.inTurn() {
+	if driver.engine.Working() {
 		t.Fatal("releasing a claim must leave the session idle")
 	}
 	if _, ok := sessions.claimIdle("s1"); !ok {

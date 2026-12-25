@@ -95,7 +95,7 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 		if waiting := d.backlog.Len(); waiting != 0 {
 			t.Fatalf("%d messages wait, want the relaunched turn taken", waiting)
 		}
-		d.Interrupt()
+		d.engine.Interrupt()
 		d.releaseClaim()
 		time.Sleep(time.Second)
 		synctest.Wait()

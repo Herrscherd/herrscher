@@ -5,27 +5,6 @@ import (
 	"time"
 )
 
-func (d *sessionDriver) openTurn(started time.Time) {
-	d.turnStartMu.Lock()
-	defer d.turnStartMu.Unlock()
-	d.turnStart = started
-}
-
-func (d *sessionDriver) closeTurn() {
-	d.turnStartMu.Lock()
-	defer d.turnStartMu.Unlock()
-	d.turnStart = time.Time{}
-}
-
-func (d *sessionDriver) TurnStartedAt() (time.Time, bool) {
-	d.turnStartMu.Lock()
-	defer d.turnStartMu.Unlock()
-	if d.turnStart.IsZero() {
-		return time.Time{}, false
-	}
-	return d.turnStart, true
-}
-
 func (t *sessionTable) keptTurnsAbandonment(name string) func(context.Context) {
 	driver := t.lookup(name)
 	if driver == nil {
@@ -39,7 +18,7 @@ func (t *sessionTable) TurnStartedAt(name string) (time.Time, bool) {
 	if driver == nil {
 		return time.Time{}, false
 	}
-	return driver.TurnStartedAt()
+	return driver.engine.StartedAt()
 }
 
 func (t *sessionTable) ResumeParkedTurn(name string) {

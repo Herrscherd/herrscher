@@ -8,17 +8,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
-// The limits of one checkout: the time a clone may take, and how many files and bytes its working tree may hold.
-const (
-	CloneTimeout = 2 * time.Minute
-	MaxRepoFiles = 4096
-	MaxRepoBytes = 64 << 20
-)
+const sizeWatchInterval = 20 * time.Millisecond
 
 // ErrCheckout and ErrRepoTooLarge are the reasons a checkout is refused, without the output of git.
 var (
@@ -26,35 +22,68 @@ var (
 	ErrRepoTooLarge = errors.New("the repository is larger than a followed repository may be")
 )
 
-// Fetch copies the branch or tag ref of origin into the empty directory dir with a shallow clone, without submodules, hooks or large files, and returns the commit read. The git metadata is removed, so the copy holds only the working tree.
-func Fetch(ctx context.Context, origin, ref, dir string) (string, error) {
+// Fetch copies the branch or tag ref of origin into the empty directory dir with a shallow clone, without submodules, hooks or large files, and returns the commit read. The clone is stopped as soon as dir, git metadata included, outgrows limits; the git metadata is then removed and the working tree alone must fit the limits.
+func Fetch(parent context.Context, limits Limits, origin, ref, dir string) (string, error) {
 	if err := CheckOrigin(origin); err != nil {
 		return "", err
 	}
 	if err := CheckRef(ref); err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithTimeout(ctx, CloneTimeout)
-	defer cancel()
+	ctx, cancel := context.WithCancelCause(parent)
+	defer cancel(nil)
+	timer := time.AfterFunc(limits.CloneTimeout, func() { cancel(context.DeadlineExceeded) })
+	defer timer.Stop()
+	stopWatch := watchSize(ctx, cancel, dir, limits)
 	args := []string{"clone", "--depth", "1", "--no-tags", "--no-recurse-submodules", "--single-branch", "--quiet"}
 	if ref != "" {
 		args = append(args, "--branch", ref)
 	}
 	args = append(args, "--", origin, dir)
-	if err := runGit(ctx, gitenv.Command(ctx, args...)); err != nil {
-		return "", err
-	}
-	commit, err := commitOf(ctx, dir)
+	err := runGit(ctx, gitenv.Command(ctx, args...))
+	stopWatch()
 	if err != nil {
 		return "", err
 	}
-	if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+	commit, err := commitOf(parent, dir)
+	if err != nil {
 		return "", err
 	}
-	if err := checkSize(dir); err != nil {
+	if err = os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+		return "", err
+	}
+	if err = checkSize(dir, limits); err != nil {
 		return "", err
 	}
 	return commit, nil
+}
+
+func watchSize(ctx context.Context, cancel context.CancelCauseFunc, dir string, limits Limits) func() {
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(sizeWatchInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stop:
+				return
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if errors.Is(checkSize(dir, limits), ErrRepoTooLarge) {
+					cancel(ErrRepoTooLarge)
+					return
+				}
+			}
+		}
+	}()
+	var once sync.Once
+	return func() {
+		once.Do(func() { close(stop) })
+		<-done
+	}
 }
 
 func runGit(ctx context.Context, cmd *exec.Cmd) error {
@@ -62,7 +91,7 @@ func runGit(ctx context.Context, cmd *exec.Cmd) error {
 	gitenv.Untraced(cmd)
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			return fmt.Errorf("%w: %w", ErrCheckout, ctx.Err())
+			return fmt.Errorf("%w: %w", ErrCheckout, context.Cause(ctx))
 		}
 		return ErrCheckout
 	}
@@ -89,10 +118,13 @@ func trimNewline(out []byte) []byte {
 	return out
 }
 
-func checkSize(dir string) error {
+func checkSize(dir string, limits Limits) error {
 	var files int
 	var bytes int64
-	err := filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, err error) error {
+	return filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -100,15 +132,17 @@ func checkSize(dir string) error {
 			return nil
 		}
 		info, err := entry.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
 		files++
 		bytes += info.Size()
-		if files > MaxRepoFiles || bytes > MaxRepoBytes {
+		if files > limits.MaxFiles || bytes > limits.MaxBytes {
 			return ErrRepoTooLarge
 		}
 		return nil
 	})
-	return err
 }

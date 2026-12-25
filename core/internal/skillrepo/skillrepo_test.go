@@ -45,7 +45,7 @@ func newUpstream(t *testing.T) string {
 func checkoutOf(t *testing.T, origin string) (string, string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "checkout")
-	commit, err := Fetch(context.Background(), origin, "", dir)
+	commit, err := Fetch(context.Background(), DefaultLimits(), origin, "", dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestCheckRefAndPathRefuseOptionsAndEscapes(t *testing.T) {
 
 func TestFetchRefusesAnUnknownBranchAsACheckoutFailure(t *testing.T) {
 	repo := newUpstream(t)
-	_, err := Fetch(context.Background(), repo, "no-such-branch", filepath.Join(t.TempDir(), "checkout"))
+	_, err := Fetch(context.Background(), DefaultLimits(), repo, "no-such-branch", filepath.Join(t.TempDir(), "checkout"))
 	if !errors.Is(err, ErrCheckout) {
 		t.Fatalf("Fetch unknown branch = %v, want ErrCheckout", err)
 	}

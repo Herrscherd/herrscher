@@ -85,9 +85,8 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	if err := mountSessionFamily(reg, sessionSendLeaf(testSessionLeafNames(), sessionTab), sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {
 		t.Fatal(err)
 	}
-	mountConfigFamily(t, reg, envFile)
 	notices := &noticeSlot{}
-	mountEnvFamily(t, reg, envFile, notices)
+	mountSettingsAt(t, reg, envFile, notices)
 	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})

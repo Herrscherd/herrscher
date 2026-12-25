@@ -1,4 +1,4 @@
-package host
+package settingscmd
 
 import (
 	"errors"
@@ -9,22 +9,20 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/settings"
 )
 
-func TestEnvMissingKeyKeepsItsFrenchTextThroughRender(t *testing.T) {
+func TestEnvMissingKeyKeepsItsFrenchText(t *testing.T) {
 	_, envFile := useEnvState(t)
 	_, err := runEnvVerb(t, envFile, "get", map[string]string{paramKey: "HERRSCHER_FOO"})
 	messages := clitext.NewMessages()
-	localized := LocalizeError(clitext.NewMessages(), i18n.French, err)
-	_, rendered := cli.Render(messages, contracts.Result{}, localized, false, i18n.French)
-	text, textErr := messages.Text(i18n.French, "cli.host.fault.env_no_such_key", nil)
+	want, textErr := messages.Text(i18n.French, "cli.host.fault.env_no_such_key", nil)
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	if rendered == nil || rendered.Error() != text {
-		t.Fatalf("fr render of a missing key = %v, want the catalog text %q", rendered, text)
+	if got, translated := messages.ErrorText(i18n.French, err); !translated || got != want {
+		t.Fatalf("a missing key reads %q in French (translated %t), want the catalog text %q", got, translated, want)
 	}
 }
 
@@ -35,8 +33,8 @@ func TestEnvNoSuchKeyNamesAPlainVariableTheFileDoesNotSet(t *testing.T) {
 	}
 	for _, verb := range []string{"get", "unset"} {
 		_, err := runEnvVerb(t, envFile, verb, map[string]string{paramKey: "HERRSCHER_FOO"})
-		if !errors.Is(err, errEnvNoSuchKey) || errors.Is(err, errEnvNoSuchSecret) {
-			t.Fatalf("env %s of a plain name the file does not set = %v, want errEnvNoSuchKey", verb, err)
+		if !errors.Is(err, settings.ErrNoSuchKey) || errors.Is(err, settings.ErrNoSuchSecret) {
+			t.Fatalf("env %s of a plain name the file does not set = %v, want settings.ErrNoSuchKey", verb, err)
 		}
 	}
 }
@@ -51,8 +49,8 @@ func TestEnvGetOfAMissingKeyCarriesTheEntityNotFoundCode(t *testing.T) {
 	if got := noticed.Notice().Code; got != contracts.CodeEntityNotFound {
 		t.Fatalf("env get of a missing key carries code %v, want CodeEntityNotFound", got)
 	}
-	if !errors.Is(err, errEnvNoSuchKey) {
-		t.Fatalf("env get of a missing key = %v, want it to match errEnvNoSuchKey", err)
+	if !errors.Is(err, settings.ErrNoSuchKey) {
+		t.Fatalf("env get of a missing key = %v, want it to match settings.ErrNoSuchKey", err)
 	}
 }
 
@@ -63,8 +61,8 @@ func TestEnvNoSuchSecretNamesASecretTheVaultDoesNotHold(t *testing.T) {
 	}
 	for _, verb := range []string{"get", "unset"} {
 		_, err := runEnvVerb(t, envFile, verb, map[string]string{paramKey: "GATEWAY_BOT_TOKEN"})
-		if !errors.Is(err, errEnvNoSuchSecret) || errors.Is(err, errEnvNoSuchKey) {
-			t.Fatalf("env %s of a secret the vault does not hold = %v, want errEnvNoSuchSecret", verb, err)
+		if !errors.Is(err, settings.ErrNoSuchSecret) || errors.Is(err, settings.ErrNoSuchKey) {
+			t.Fatalf("env %s of a secret the vault does not hold = %v, want settings.ErrNoSuchSecret", verb, err)
 		}
 	}
 }
@@ -75,8 +73,8 @@ func TestEnvGetOfAHandWrittenSecretLineDoesNotSayTheFileLacksIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := runEnvVerb(t, envFile, "get", map[string]string{paramKey: "GATEWAY_BOT_TOKEN"})
-	if !errors.Is(err, errEnvNoSuchSecret) {
-		t.Fatalf("env get of a hand-written secret line = %v, want errEnvNoSuchSecret", err)
+	if !errors.Is(err, settings.ErrNoSuchSecret) {
+		t.Fatalf("env get of a hand-written secret line = %v, want settings.ErrNoSuchSecret", err)
 	}
 	if strings.Contains(err.Error(), "does not set") {
 		t.Fatalf("env get says the file does not set a line it holds: %v", err)
@@ -95,7 +93,7 @@ func TestEnvNoSuchSecretKeepsItsOwnExplanationInEachLanguage(t *testing.T) {
 			t.Fatalf("env %s of a secret the vault does not hold = %v, want no notice that names a variable", verb, err)
 		}
 		for lang, want := range map[i18n.Language]string{i18n.French: envSecretCatalogText(t, messages, i18n.French), i18n.English: envSecretCatalogText(t, messages, i18n.English)} {
-			if got := LocalizeError(clitext.NewMessages(), lang, err).Error(); got != want {
+			if got := explained(messages, lang, err); got != want {
 				t.Fatalf("env %s in %v = %q, want %q", verb, lang, got, want)
 			}
 		}
@@ -108,5 +106,10 @@ func envSecretCatalogText(t *testing.T, messages *clitext.Messages, lang i18n.La
 	if err != nil {
 		t.Fatal(err)
 	}
+	return text
+}
+
+func explained(messages *clitext.Messages, lang i18n.Language, err error) string {
+	text, _ := messages.ErrorText(lang, err)
 	return text
 }

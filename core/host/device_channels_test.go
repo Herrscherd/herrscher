@@ -67,7 +67,7 @@ func newDeviceFixture(t *testing.T, clock func() time.Time) deviceFixture {
 	if err = mountScheduleFamily(reg, clitext.NewMessages(), lang, st, fakeAgents{known: make(map[string]bool)}, &schedulerSlot{}); err != nil {
 		t.Fatal(err)
 	}
-	mountEnvFamily(t, reg, envFile, &noticeSlot{})
+	mountSettingsAt(t, reg, envFile, &noticeSlot{})
 	watch, err := sessionWatchNode(clitext.NewMessages(), st, newEventJournal())
 	if err != nil {
 		t.Fatal(err)
@@ -340,7 +340,7 @@ func TestAViewerCannotWriteASecretNorReadItBack(t *testing.T) {
 	if resp.Err != nil {
 		t.Fatalf("a viewer could not read a secret's presence: %v", *resp.Err)
 	}
-	if got := okText(resp); got != "GATEWAY_BOT_TOKEN="+hiddenEnvValue {
+	if got := okText(resp); got != "GATEWAY_BOT_TOKEN=(set, hidden)" {
 		t.Fatalf("a viewer's env get = %q, want the hidden placeholder", got)
 	}
 }
@@ -355,7 +355,7 @@ func TestAnOwnerDeviceWritesASecretButGetsItHidden(t *testing.T) {
 	if resp.Err != nil {
 		t.Fatalf("owner env get: %v", *resp.Err)
 	}
-	if strings.Contains(okText(resp), "nouveau") || !strings.Contains(okText(resp), hiddenEnvValue) {
+	if strings.Contains(okText(resp), "nouveau") || !strings.Contains(okText(resp), "(set, hidden)") {
 		t.Fatalf("owner env get showed the secret: %q", okText(resp))
 	}
 }

@@ -84,20 +84,11 @@ func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, 
 }
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
-	edits := newEditLock()
 	vaultNode, err := vaultcmd.Family(vaultcmd.Needs{Messages: sessions.messages, Language: options.live.Get, Console: vaultcmd.StandardConsole()})
 	if err != nil {
 		return err
 	}
-	configNode, err := configFamilyNode(sessions.messages, options.live.Get, func() string { return configPathOr(options.ConfigPath) }, edits)
-	if err != nil {
-		return err
-	}
-	envNode, err := envFamilyNode(sessions.messages, options.live.Get, daemonEnvFile, edits, notices)
-	if err != nil {
-		return err
-	}
-	settingsNode, err := settingsFamilyNode(sessions.messages, options.live.Get, daemonEnvFile, edits, contracts.Default.Plugins)
+	err = mountSettings(reg, sessions.messages, options.live.Get, daemonSettings(options.ConfigPath), notices)
 	if err != nil {
 		return err
 	}
@@ -136,7 +127,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return reg.MountNative(vaultNode, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
+	return reg.MountNative(vaultNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
 func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, desk *sessionforge.Desk, daemon service.Daemon) error {
@@ -237,11 +228,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	uiNode, uiRejected, err := uiFamilyNode(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))
-	if err != nil {
-		return hostDeps{}, err
-	}
-	err = reg.Mount(contracts.Native(), uiNode)
+	interfaces, err := mountUI(reg, options, hostState, partDir, func() []string { return hosted.familyNames() })
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -268,7 +255,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted, store: hostState})
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: uiRejected}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {

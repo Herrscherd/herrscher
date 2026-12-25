@@ -46,7 +46,7 @@ func TestEnvWithoutADaemonFileExplainsTheExport(t *testing.T) {
 	t.Chdir(t.TempDir())
 	t.Setenv(envFileVar, "")
 
-	_, err := runEnvVerb(t, daemonEnvFile(), "get", nil)
+	_, err := readEnv(t, daemonEnvFile())
 	if err == nil {
 		t.Fatal("env get with no daemon settings file must refuse")
 	}
@@ -64,7 +64,7 @@ func TestEnvGetReadsTheExplicitDaemonFile(t *testing.T) {
 	}
 	t.Setenv(envFileVar, explicit)
 
-	text, err := runEnvVerb(t, daemonEnvFile(), "get", map[string]string{paramKey: "HERRSCHER_TARGET_NAME"})
+	text, err := readEnv(t, daemonEnvFile(), "HERRSCHER_TARGET_NAME")
 	if err != nil {
 		t.Fatalf("env get must read the explicit daemon file, got %v", err)
 	}

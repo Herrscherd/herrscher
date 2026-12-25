@@ -78,6 +78,7 @@ func table() []shelf {
 			"core/config",
 			"core/contextwindow",
 			"core/declaration",
+			"core/envfile",
 			"core/envx",
 			"core/eventwire",
 			"core/forgeport",
@@ -143,6 +144,10 @@ func table() []shelf {
 			"core/internal/mcp/mcpweight",
 			"core/selftools",
 		}},
+		{placement{layer: domain, context: "settings"}, []string{"core/internal/settings"}},
+		{placement{layer: commands, context: "settings"}, []string{"core/internal/settings/settingscmd"}},
+		{placement{layer: domain, context: "ui"}, []string{"core/internal/ui"}},
+		{placement{layer: commands, context: "ui"}, []string{"core/internal/ui/uicmd"}},
 		{placement{layer: domain, context: "memory"}, []string{"core/internal/memory", "core/scope"}},
 		{placement{layer: commands, context: "memory"}, []string{"core/internal/memory/memorycmd"}},
 		{placement{layer: domain, context: "session"}, []string{

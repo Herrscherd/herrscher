@@ -1,28 +1,38 @@
 package host
 
 import (
-	"strings"
+	"encoding/json"
+	"io"
+	"slices"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 )
 
-func TestSessionWriteVerbsAreOpenedToTheInterface(t *testing.T) {
-	reg := productionRegistry(t)
-	leaves := reg.Index().Leaves()
-	for _, words := range [][]string{
-		{"session", "commit"},
-		{"session", "push"},
-		{"session", "revert"},
-	} {
-		t.Run(strings.Join(words, " "), func(t *testing.T) {
-			if got := uiContributionKinds(leaves, nil, nil, []contracts.Plugin{uiAction(t, "native", words...)}); got != "native" {
-				t.Fatalf("an action on %v gives contributions %q, want native", words, got)
-			}
-			if got := uiContributionKinds(leaves, nil, nil, []contracts.Plugin{uiBinding(t, "native", words...)}); got != "" {
-				t.Fatalf("a binding read on %v gives contributions %q, want none", words, got)
-			}
-		})
+func TestSessionWritesAreRunFromTheInterfaceAndNeverReadByIt(t *testing.T) {
+	var plugins []contracts.Plugin
+	for _, verb := range []string{"commit", "push", "revert"} {
+		plugins = append(plugins, running("runs-"+verb, "session", verb), reading("reads-"+verb, "session", verb))
+	}
+	reg, _, err := buildRegistryWithConnectors(t, io.Discard, nil, plugins, nil)
+	if err != nil {
+		t.Fatalf("the host did not start: %v", err)
+	}
+	out, err := dispatchText(t.Context(), reg, []string{"ui", "contributions"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var drawn protocol.UIContributions
+	if err := json.Unmarshal([]byte(out), &drawn); err != nil {
+		t.Fatalf("ui contributions = %s: %v", out, err)
+	}
+	var kinds []string
+	for index := range drawn {
+		kinds = append(kinds, drawn[index].Kind)
+	}
+	if want := []string{"runs-commit", "runs-push", "runs-revert"}; !slices.Equal(kinds, want) {
+		t.Fatalf("contributions = %v, want %v", kinds, want)
 	}
 }
 

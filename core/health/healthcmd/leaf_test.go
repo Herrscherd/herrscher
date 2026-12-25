@@ -36,7 +36,9 @@ func dispatch(t *testing.T, check healthcmd.Check, args ...string) (contracts.Re
 		t.Fatalf("Leaf: %v", err)
 	}
 	registry := cli.NewRegistry(clitext.NewMessages())
-	registry.MountNative(leaf)
+	if err = registry.MountNative(leaf); err != nil {
+		t.Fatalf("MountNative: %v", err)
+	}
 	ctx := authz.WithPrincipal(t.Context(), authz.Principal{ID: authz.LocalPrincipal})
 	return registry.Dispatch(ctx, append([]string{healthcmd.Name}, args...))
 }

@@ -13,10 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/service"
 )
 
-const (
-	familyName     = "service"
-	unknownVersion = "(unknown)"
-)
+const familyName = "service"
 
 // Needs is what the service family receives from the daemon that mounts it.
 type Needs struct {
@@ -52,15 +49,22 @@ func (c commands) restart(ctx context.Context, _ contracts.Input) (contracts.Res
 func (c commands) update(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	version, err := service.Rebuild(ctx, c.Daemon, !input.Bool(ParamNoPull))
 	if stuck, built := errors.AsType[*service.RestartError](err); built {
-		return contracts.Result{}, c.failure(stuck.Err, clitext.HostServiceRebuildFailed, clitext.Params{clitext.ParamVersion: stuck.Version})
+		return contracts.Result{}, c.stuck(stuck)
 	}
 	if err != nil {
 		return contracts.Result{}, c.failure(err, clitext.HostServiceUpdateFailed, clitext.Params{})
 	}
 	if version == "" {
-		version = unknownVersion
+		return c.told(clitext.HostServiceRebuiltUnnamed, nil)
 	}
 	return c.told(clitext.HostServiceRebuilt, clitext.Params{clitext.ParamVersion: version})
+}
+
+func (c commands) stuck(stuck *service.RestartError) error {
+	if stuck.Version == "" {
+		return c.failure(stuck.Err, clitext.HostServiceRebuildUnnamedFailed, clitext.Params{})
+	}
+	return c.failure(stuck.Err, clitext.HostServiceRebuildFailed, clitext.Params{clitext.ParamVersion: stuck.Version})
 }
 
 func (c commands) failure(cause error, key clitext.Key, params clitext.Params) error {

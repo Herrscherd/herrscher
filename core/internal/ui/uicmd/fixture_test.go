@@ -31,11 +31,11 @@ func newRig(t *testing.T) *rig {
 	t.Helper()
 	dir := t.TempDir()
 	built := &rig{registry: cli.NewRegistry(clitext.NewMessages()), profilesDir: filepath.Join(dir, "interface")}
-	installed := ui.Installed{
-		Plugins:    func() []contracts.Plugin { return []contracts.Plugin{albumPlugin()} },
-		Connectors: func() []string { return nil },
-		Commands:   func() []contracts.Facts { return built.registry.Index().Leaves() },
-	}
+	installed := ui.NewInstalled(
+		func() []contracts.Plugin { return []contracts.Plugin{albumPlugin()} },
+		func() []string { return nil },
+		func() []contracts.Facts { return built.registry.Index().Leaves() },
+	)
 	log := slog.New(slog.DiscardHandler)
 	alex := func(context.Context) string { return "alex" }
 	apps := ui.NewApps(filepath.Join(dir, "apps"), alex, installed, log)

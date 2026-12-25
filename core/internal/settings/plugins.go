@@ -64,13 +64,7 @@ func (p *Plugins) Current(ctx context.Context, kind string) ([]Value, error) {
 	if err != nil {
 		return nil, err
 	}
-	var doc envfile.Document
-	if path := p.variables.places.File(); path != "" {
-		if doc, err = envfile.Read(path); err != nil {
-			return nil, err
-		}
-	}
-	secrets, err := vault.EnvNames(ctx, p.variables.places.Vault())
+	doc, secrets, err := p.variables.held(ctx)
 	if err != nil {
 		return nil, err
 	}

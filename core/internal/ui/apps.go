@@ -66,7 +66,7 @@ type storedApp struct {
 // NewApps returns the apps kept in dir, one folder per person, once cleared of what an interrupted write left there.
 func NewApps(dir string, person PersonOf, installed Installed, log *slog.Logger) *Apps {
 	sweepApps(dir)
-	return &Apps{dir: dir, person: person, plugins: installed.Plugins, verbs: installed.verbs(), log: log, views: make(map[string][]drawn)}
+	return &Apps{dir: dir, person: person, plugins: installed.plugins, verbs: installed.verbs, log: log, views: make(map[string][]drawn)}
 }
 
 func sweepApps(dir string) {
@@ -91,9 +91,10 @@ func (a *Apps) List(ctx context.Context) ([]AppSummary, error) {
 	if err != nil {
 		return nil, err
 	}
-	served := make(map[string]bool)
-	for _, app := range a.served(ctx) {
-		served[app.bundle.Kind] = true
+	drawn := a.served(ctx)
+	served := make(map[string]bool, len(drawn))
+	for index := range drawn {
+		served[drawn[index].bundle.Kind] = true
 	}
 	summaries := make([]AppSummary, 0, len(stored))
 	for _, app := range stored {

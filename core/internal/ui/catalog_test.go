@@ -15,7 +15,7 @@ import (
 )
 
 func TestCatalogAnswersInTheLanguageAsked(t *testing.T) {
-	plugin := pluginWithCatalog(t, "album", fstest.MapFS{
+	plugin := albumWithCatalog(t, fstest.MapFS{
 		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)},
 		"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums fr"}]`)},
 	})
@@ -26,7 +26,7 @@ func TestCatalogAnswersInTheLanguageAsked(t *testing.T) {
 }
 
 func TestCatalogFallsBackToEnglishForAKeyAbsentInTheLanguageAsked(t *testing.T) {
-	plugin := pluginWithCatalog(t, "album", fstest.MapFS{
+	plugin := albumWithCatalog(t, fstest.MapFS{
 		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"},{"id":"album.total","other":"{{.Count}} albums"}]`)},
 		"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums fr"}]`)},
 	})
@@ -37,7 +37,7 @@ func TestCatalogFallsBackToEnglishForAKeyAbsentInTheLanguageAsked(t *testing.T) 
 }
 
 func TestCatalogCarriesEachPluralFormOfAMessage(t *testing.T) {
-	plugin := pluginWithCatalog(t, "album", fstest.MapFS{
+	plugin := albumWithCatalog(t, fstest.MapFS{
 		"en.json": {Data: []byte(`[{"id":"album.count","zero":"no album","one":"{{.Count}} album","other":"{{.Count}} albums"}]`)},
 	})
 	got := catalogOf(drawnAmong(nil, nil, []contracts.Plugin{plugin}), i18n.English, slog.New(slog.DiscardHandler))
@@ -48,7 +48,7 @@ func TestCatalogCarriesEachPluralFormOfAMessage(t *testing.T) {
 }
 
 func TestCatalogNamesEnglishWhenTheLanguageAskedHasNoFile(t *testing.T) {
-	plugin := pluginWithCatalog(t, "album", fstest.MapFS{"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)}})
+	plugin := albumWithCatalog(t, fstest.MapFS{"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)}})
 	got := catalogOf(drawnAmong(nil, nil, []contracts.Plugin{plugin}), i18n.French, slog.New(slog.DiscardHandler))
 	if len(got) != 1 || got[0].Language != i18n.English.String() {
 		t.Fatalf("ui catalog = %s, want the bundle named English when French has no file", summaryOf(got))
@@ -56,7 +56,7 @@ func TestCatalogNamesEnglishWhenTheLanguageAskedHasNoFile(t *testing.T) {
 }
 
 func TestCatalogNamesTheRequestedLanguageWhenItsFileIsPartial(t *testing.T) {
-	plugin := pluginWithCatalog(t, "album", fstest.MapFS{
+	plugin := albumWithCatalog(t, fstest.MapFS{
 		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"},{"id":"album.count","other":"Count"}]`)},
 		"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums FR"}]`)},
 	})
@@ -67,7 +67,7 @@ func TestCatalogNamesTheRequestedLanguageWhenItsFileIsPartial(t *testing.T) {
 }
 
 func TestCatalogServesEnglishWhenTheRequestedFileHasAMessageWithoutOther(t *testing.T) {
-	plugin := pluginWithCatalog(t, "album", fstest.MapFS{
+	plugin := albumWithCatalog(t, fstest.MapFS{
 		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)},
 		"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums FR"},{"id":"album.broken","one":"un album"}]`)},
 	})
@@ -82,7 +82,7 @@ func TestCatalogServesEnglishWhenTheRequestedFileHasAMessageWithoutOther(t *test
 }
 
 func TestCatalogLeavesOutAPluginWhoseRequestedFileDoesNotParse(t *testing.T) {
-	plugin := pluginWithCatalog(t, "album", fstest.MapFS{
+	plugin := albumWithCatalog(t, fstest.MapFS{
 		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)},
 		"fr.json": {Data: []byte(`[{"id":"album.label","other":`)},
 	})
@@ -101,7 +101,7 @@ func TestCatalogLeavesOutAPluginWhoseRequestedFileDoesNotParse(t *testing.T) {
 }
 
 func TestCatalogLeavesOutAPluginWhoseEnglishFileIsBroken(t *testing.T) {
-	plugin := pluginWithCatalog(t, "album", fstest.MapFS{
+	plugin := albumWithCatalog(t, fstest.MapFS{
 		"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"},{"id":"album.broken","one":"an album"}]`)},
 		"fr.json": {Data: []byte(`[{"id":"album.label","other":"Albums FR"}]`)},
 	})
@@ -118,7 +118,7 @@ func TestCatalogLeavesOutAPluginWhoseEnglishFileIsBroken(t *testing.T) {
 func TestCatalogLeavesOutAnInterfaceTheHostRefused(t *testing.T) {
 	leaves := leavesOf(t, contracts.Family(mustName(t, "album"), contracts.RoleOperator, contracts.Leaf(mustName(t, "count"), contracts.EffectRead, noop)))
 	plugins := []contracts.Plugin{
-		pluginWithCatalog(t, "album", fstest.MapFS{"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)}}),
+		albumWithCatalog(t, fstest.MapFS{"en.json": {Data: []byte(`[{"id":"album.label","other":"Albums"}]`)}}),
 		reading(t, "thief", "album", "count"),
 	}
 	got := catalogOf(drawnAmong(leaves, []string{"album count"}, plugins), i18n.English, slog.New(slog.DiscardHandler))
@@ -136,7 +136,7 @@ func TestCatalogIsAnEmptyArrayWithoutAPlugin(t *testing.T) {
 
 func TestCatalogLeavesOutACatalogOverTheLimit(t *testing.T) {
 	oversized := `[{"id":"album.label","other":"` + strings.Repeat("a", catalogMaxBytes) + `"}]`
-	plugin := pluginWithCatalog(t, "album", fstest.MapFS{"en.json": {Data: []byte(oversized)}})
+	plugin := albumWithCatalog(t, fstest.MapFS{"en.json": {Data: []byte(oversized)}})
 	var logs bytes.Buffer
 	served, rejected := checkInterfaces(nil, []contracts.Plugin{plugin}, slog.New(slog.NewTextHandler(&logs, nil)))
 	if len(served) != 0 || len(rejected) != 1 {

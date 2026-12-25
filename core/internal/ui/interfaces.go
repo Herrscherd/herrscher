@@ -15,17 +15,17 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
 
-// Installed is what the interfaces are checked against. Connectors names the command families of the connectors the daemon hosts, and Commands every command it mounts: both are read at the first question, once everything is mounted.
+// Installed is what the interfaces are checked against: the installed plugins, and the commands an interface may name.
 type Installed struct {
-	Plugins    func() []contracts.Plugin
-	Connectors func() []string
-	Commands   func() []contracts.Facts
+	plugins func() []contracts.Plugin
+	verbs   func() []contracts.UIVerb
 }
 
-func (i Installed) verbs() func() []contracts.UIVerb {
-	return sync.OnceValue(func() []contracts.UIVerb {
-		return verbsOf(i.Commands(), i.Connectors(), i.Plugins())
-	})
+// NewInstalled returns what the daemon installs: its plugins, the command families of the connectors it hosts, and every command it mounts. The commands are read once, at the first question, when everything is mounted.
+func NewInstalled(plugins func() []contracts.Plugin, connectors func() []string, commands func() []contracts.Facts) Installed {
+	return Installed{plugins: plugins, verbs: sync.OnceValue(func() []contracts.UIVerb {
+		return verbsOf(commands(), connectors(), plugins())
+	})}
 }
 
 // Rejected is the interface of a plugin the daemon does not serve, and why.
@@ -50,9 +50,8 @@ type Interfaces struct {
 
 // NewInterfaces returns the interfaces of the installed plugins, followed by the apps of whoever asks.
 func NewInterfaces(installed Installed, apps *Apps, log *slog.Logger) *Interfaces {
-	verbs := installed.verbs()
 	checked := sync.OnceValues(func() ([]drawn, []Rejected) {
-		return checkInterfaces(verbs(), installed.Plugins(), log)
+		return checkInterfaces(installed.verbs(), installed.plugins(), log)
 	})
 	kept := func() []drawn {
 		served, _ := checked()

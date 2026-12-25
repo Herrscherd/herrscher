@@ -30,11 +30,11 @@ func caller(person string) context.Context {
 }
 
 func installed(leaves []contracts.Facts, plugins ...contracts.Plugin) Installed {
-	return Installed{
-		Plugins:    func() []contracts.Plugin { return plugins },
-		Connectors: func() []string { return nil },
-		Commands:   func() []contracts.Facts { return leaves },
-	}
+	return NewInstalled(
+		func() []contracts.Plugin { return plugins },
+		func() []string { return nil },
+		func() []contracts.Facts { return leaves },
+	)
 }
 
 func newTestApps(t *testing.T, plugins ...contracts.Plugin) *Apps {
@@ -107,9 +107,9 @@ func running(t *testing.T, kind string, verb ...string) contracts.Plugin {
 	})
 }
 
-func pluginWithCatalog(t *testing.T, kind string, catalogs fstest.MapFS) contracts.Plugin {
+func albumWithCatalog(t *testing.T, catalogs fstest.MapFS) contracts.Plugin {
 	t.Helper()
-	plugin := drawingPlugin(t, kind, func(*contracts.UIDeclaration) {})
+	plugin := drawingPlugin(t, "album", func(*contracts.UIDeclaration) {})
 	plugin.Catalog = catalogs
 	return plugin
 }

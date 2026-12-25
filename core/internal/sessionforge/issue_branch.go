@@ -5,8 +5,9 @@ import (
 	"strings"
 	"unicode"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"golang.org/x/text/unicode/norm"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
 const (
@@ -34,11 +35,11 @@ func IssueBranch(issue contracts.Issue) string {
 func titleSlug(title string) string {
 	var slug strings.Builder
 	dash := true
-	for _, r := range norm.NFD.String(strings.ToLower(title)) {
+	for _, char := range norm.NFD.String(strings.ToLower(title)) {
 		switch {
-		case unicode.Is(unicode.Mn, r):
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			slug.WriteRune(r)
+		case unicode.Is(unicode.Mn, char):
+		case char >= 'a' && char <= 'z', char >= '0' && char <= '9':
+			slug.WriteRune(char)
 			dash = false
 		case !dash:
 			slug.WriteByte('-')

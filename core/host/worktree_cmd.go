@@ -166,12 +166,12 @@ func createWorktree(ctx context.Context, wt *worktree.Worktreer, input contracts
 	return emitJSON(map[string]string{"path": checkout.Path, "base": checkout.Base})
 }
 
-func checkoutOf(ctx context.Context, wt *worktree.Worktreer, input contracts.Input) (worktree.Checkout, error) {
+func checkoutOf(ctx context.Context, worktrees *worktree.Worktreer, input contracts.Input) (worktree.Checkout, error) {
 	repo, name, base := input.Get(worktreeParamRepo), input.Get(paramName), input.Get(worktreeParamBase)
 	if branch := input.Get(worktreeParamBranch); branch != "" {
-		return wt.CheckoutBranch(ctx, repo, name, branch, base)
+		return worktrees.CheckoutBranch(ctx, repo, name, branch, base)
 	}
-	return wt.Checkout(ctx, repo, name, base)
+	return worktrees.Checkout(ctx, repo, name, base)
 }
 
 func removeWorktree(ctx context.Context, wt *worktree.Worktreer, input contracts.Input) error {

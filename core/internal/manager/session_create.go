@@ -161,11 +161,11 @@ type createChoices struct {
 	mode, base, branch, lang string
 }
 
-func (req createRequest) branchName(wt Worktrees) string {
+func (req createRequest) branchName(worktrees Worktrees) string {
 	if req.branch != "" {
 		return req.branch
 	}
-	return wt.Branch(req.name)
+	return worktrees.Branch(req.name)
 }
 
 func (h *Handler) parseCreateName(input contracts.Input) (string, error) {

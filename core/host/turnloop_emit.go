@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"strconv"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
@@ -30,6 +31,23 @@ func (d *sessionDriver) textLanguage() languageSource {
 		}
 		return 0
 	}
+}
+
+func (d *sessionDriver) tellLanguage() i18n.Language {
+	if lang := d.textLanguage()(); lang != 0 {
+		return lang
+	}
+	return i18n.English
+}
+
+func (d *sessionDriver) notifyBackendNotice(ctx context.Context, event contracts.Event) {
+	code, err := strconv.ParseUint(event.Value, 10, 16)
+	if err != nil {
+		d.noticeLog.Warn("backend notice dropped, its code is not a number", keySession, d.name, "value", event.Value)
+		return
+	}
+	d.delivery.Notify(ctx, contracts.Notice{Code: contracts.Code(code)}, nil)
+	d.tapEvent(d.stamp(event))
 }
 
 func (d *sessionDriver) announceLanguage(ctx context.Context) bool {

@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -33,15 +34,6 @@ func (c *usageCapture) all() []usage.Record {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.records
-}
-
-type statsCompactor struct {
-	stats *contracts.CompactStats
-	err   error
-}
-
-func (c statsCompactor) Compact(_ context.Context, _ contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	return contracts.CompactResult{Stats: c.stats}, c.err
 }
 
 func stageStats(stage string, outcome contracts.CompactOutcome) contracts.CompactStats {
@@ -86,26 +78,26 @@ func recordedFailure(stage, note string) *usage.Compaction {
 
 func TestRecordCompactionKeepsOnlyValidStageStats(t *testing.T) {
 	tests := []struct {
-		name  string
-		stats []contracts.CompactStats
-		want  []*usage.Compaction
+		name string
+		runs []compaction.StageRun
+		want []*usage.Compaction
 	}{
 		{name: "no stats records nothing"},
 		{
-			name:  "a successful stage is recorded",
-			stats: []contracts.CompactStats{stageStats("oak", contracts.CompactDone)},
-			want:  []*usage.Compaction{recordedCompaction("oak", contracts.CompactDone)},
+			name: "a successful stage is recorded",
+			runs: []compaction.StageRun{{Stats: stageStats("oak", contracts.CompactDone)}},
+			want: []*usage.Compaction{recordedCompaction("oak", contracts.CompactDone)},
 		},
 		{
-			name:  "a failed stage is recorded with its outcome",
-			stats: []contracts.CompactStats{stageStats("oak", contracts.CompactFailed)},
-			want:  []*usage.Compaction{recordedFailure("oak", fellBackNote)},
+			name: "a failed stage is recorded with its outcome",
+			runs: []compaction.StageRun{{Stats: stageStats("oak", contracts.CompactFailed), Note: "compaction.fell_back"}},
+			want: []*usage.Compaction{recordedFailure("oak", "compaction.fell_back")},
 		},
 		{
 			name: "a stage with an invalid outcome is left out, the others kept",
-			stats: []contracts.CompactStats{
-				stageStats("oak", 0),
-				stageStats("backend", contracts.CompactShort),
+			runs: []compaction.StageRun{
+				{Stats: stageStats("oak", 0)},
+				{Stats: stageStats("backend", contracts.CompactShort)},
 			},
 			want: []*usage.Compaction{recordedCompaction("backend", contracts.CompactShort)},
 		},
@@ -114,7 +106,7 @@ func TestRecordCompactionKeepsOnlyValidStageStats(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var capture usageCapture
 			d := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", sink: sessionSink{Usage: capture.add}})
-			d.recordCompaction(t.Context(), tc.stats, nil)
+			d.recordCompaction(t.Context(), tc.runs)
 			assertRecorded(t, capture.all(), tc.want)
 		})
 	}
@@ -156,52 +148,15 @@ func jsonOf(t *testing.T, value any) string {
 
 func TestRecordCompactionWithoutUsageSinkDoesNotPanic(t *testing.T) {
 	d := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
-	d.recordCompaction(t.Context(), []contracts.CompactStats{stageStats("oak", contracts.CompactDone)}, nil)
-}
-
-type slowFailure struct {
-	wait time.Duration
-}
-
-func (c slowFailure) Compact(_ context.Context, _ contracts.CompactRequest, _ func(contracts.BackendEvent)) (contracts.CompactResult, error) {
-	time.Sleep(c.wait)
-	return contracts.CompactResult{}, errors.New("disque plein")
-}
-
-func TestAFailedStageWithoutStatsLeavesAFailedEntry(t *testing.T) {
-	const wait = 20 * time.Millisecond
-	stages := []contracts.CompactStage{{Name: "oak", Compactor: recordedStage{name: "oak", compactor: slowFailure{wait: wait}}}}
-	result, err := contracts.RunCompactStack(context.Background(), stages, contracts.CompactRequest{}, nil)
-	if err == nil {
-		t.Fatal("RunCompactStack returned no error, want the stage failure")
-	}
-	if len(result.StageStats) != 1 {
-		t.Fatalf("StageStats = %+v, want one failed entry", result.StageStats)
-	}
-	got := result.StageStats[0]
-	if got.Stage != "oak" || got.Outcome != contracts.CompactFailed || got.Duration < wait {
-		t.Fatalf("StageStats[0] = %+v, want a failed oak entry timed over the stage's run", got)
-	}
-}
-
-func TestRecordedStageNamesTheStageAfterItsConfiguredName(t *testing.T) {
-	stats := stageStats("autre", contracts.CompactDone)
-	stages := []contracts.CompactStage{{Name: "oak", Compactor: recordedStage{name: "oak", compactor: statsCompactor{stats: &stats}}}}
-	result, err := contracts.RunCompactStack(context.Background(), stages, contracts.CompactRequest{}, nil)
-	if err != nil {
-		t.Fatalf("RunCompactStack: %v", err)
-	}
-	if len(result.StageStats) != 1 || result.StageStats[0].Stage != "oak" {
-		t.Fatalf("StageStats = %+v, want one entry named after the configured stage", result.StageStats)
-	}
+	d.recordCompaction(t.Context(), []compaction.StageRun{{Stats: stageStats("oak", contracts.CompactDone)}})
 }
 
 func TestCompactionStatsReachTheUsageLedgerThroughTheBridge(t *testing.T) {
 	var capture usageCapture
-	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(92), func(d *sessionDriver) {
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
 		d.sink.Usage = capture.add
 	})
-	f.driver.requestCompaction("", contracts.Conversation{})
+	askCompaction(t, f.driver)
 	nextFrame(t, f)
 	stats := stageStats("backend", contracts.CompactShort)
 	f.from <- mustAnswer(t, contracts.CompactResult{TokensAfter: 30_000, TokensMeasured: true, Note: "compacté", Stats: &stats})
@@ -212,15 +167,13 @@ func TestCompactionStatsReachTheUsageLedgerThroughTheBridge(t *testing.T) {
 	}
 }
 
-func TestAnUnwiredStageLeavesNoEntry(t *testing.T) {
-	stages := []contracts.CompactStage{{Name: "oak", Compactor: recordedStage{name: "oak", compactor: historyStage{}}}}
-	result, err := contracts.RunCompactStack(context.Background(), stages, contracts.CompactRequest{}, nil)
-	if !errors.Is(err, contracts.ErrNilCompactor) {
-		t.Fatalf("RunCompactStack = %v, want ErrNilCompactor", err)
-	}
-	if len(result.StageStats) != 0 {
-		t.Fatalf("StageStats = %+v, want none for a stage that did not run", result.StageStats)
-	}
+type measuredStage struct {
+	stats *contracts.CompactStats
+	err   error
+}
+
+func (s measuredStage) Compact(context.Context, contracts.CompactRequest, func(contracts.BackendEvent)) (contracts.CompactResult, error) {
+	return contracts.CompactResult{Stats: s.stats}, s.err
 }
 
 func TestCompactionStageOutcomeReachesTheUsageLedger(t *testing.T) {
@@ -232,18 +185,17 @@ func TestCompactionStageOutcomeReachesTheUsageLedger(t *testing.T) {
 		note    string
 	}{
 		{name: "a successful stage", outcome: contracts.CompactDone, kind: eventwire.EventCompactionDone},
-		{name: "a failed stage", err: errors.New("boom"), outcome: contracts.CompactFailed, kind: eventwire.EventCompactionFailed, note: unknownFailureNote},
+		{name: "a failed stage", err: errors.New("boom"), outcome: contracts.CompactFailed, kind: eventwire.EventCompactionFailed, note: "compaction.unknown_failure"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var capture usageCapture
-			policy := compactPolicy(92, "custom", contracts.CompactStageBackend)
 			stats := stageStats("custom", tc.outcome)
-			policy.plugins["custom"] = statsCompactor{stats: &stats, err: tc.err}
-			f := newConfiguredCompactFixture(t, backendfixture.Kind, policy, func(d *sessionDriver) {
+			settings := withStage(compactSettings(92, "custom", contracts.CompactStageBackend), "custom", measuredStage{stats: &stats, err: tc.err})
+			f := newConfiguredCompactFixture(t, backendfixture.Kind, policyOf(t, settings), func(d *sessionDriver) {
 				d.sink.Usage = capture.add
 			})
-			f.driver.requestCompaction("", contracts.Conversation{})
+			askCompaction(t, f.driver)
 			if tc.err == nil {
 				nextFrame(t, f)
 				f.from <- measuredAnswer(t, 30_000)

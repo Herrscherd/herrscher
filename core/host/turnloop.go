@@ -21,7 +21,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
@@ -89,9 +91,7 @@ type sessionDriver struct {
 	onDayCapParked func()
 	turn           chan struct{}
 	running        atomic.Bool
-	compacting     atomic.Bool
 	interrupts     atomic.Uint64
-	historyCalls   atomic.Uint64
 	outboxRoot     string
 	saidElsewhere  bool
 	delivery       *delivery.Delivery
@@ -100,6 +100,8 @@ type sessionDriver struct {
 	audience       *audience.Audience
 	listeners      listeners
 	link           *bridgelink.Link
+	bridge         *bridgecall.Calls
+	compaction     *compaction.Runner
 	queue          *turnqueue.Queue[queued]
 	grantMu        sync.Mutex
 	grants         map[approval.Request]bool
@@ -107,8 +109,6 @@ type sessionDriver struct {
 
 	closingForGood atomic.Bool
 	enqueueTimeout time.Duration
-	probeWait      time.Duration
-	compactionWait time.Duration
 
 	signIns      *signInWaits
 	signInStore  *state.State
@@ -141,22 +141,14 @@ type sessionDriver struct {
 	outboundMaxBytes int64
 	fileSenders      map[string]contracts.FileSender
 
-	terms             func() modelcatalog.Terms
-	compaction        compactionPolicy
-	percentOf         func() int
-	turnReading       int
-	calls             timeline.Recorder
-	telemetry         otelexport.Exporter
-	turnSpan          turnSpan
-	hostSpent         bool
-	stageSpent        map[string]bool
-	compactMu         sync.Mutex
-	compactWaiting    *compactRequest
-	compactRegistered func()
-	language          func() i18n.Language
-	operator          languageSource
-	warnings          io.Writer
-	messages          *clitext.Messages
+	terms     func() modelcatalog.Terms
+	calls     timeline.Recorder
+	telemetry otelexport.Exporter
+	turnSpan  turnSpan
+	language  func() i18n.Language
+	operator  languageSource
+	warnings  io.Writer
+	messages  *clitext.Messages
 
 	recalls *memory.Recalls
 }
@@ -193,26 +185,25 @@ func (d *sessionDriver) bind(following audience.Following) {
 
 func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.GatewaySet, toBridge chan<- contracts.Event, fromBridge <-chan contracts.Event, warnings io.Writer) *sessionDriver {
 	driver := &sessionDriver{
-		messages:   messages,
-		warnings:   warnings,
-		name:       name,
-		audience:   audience.New("", audience.Following{Gateways: gws}),
-		link:       bridgelink.New(toBridge, fromBridge),
-		parked:     parkedturns.New(name, nil),
-		turn:       make(chan struct{}, 1),
-		seen:       make(map[string]bool),
-		stageSpent: make(map[string]bool),
-		drops:      newDropQueue(),
-		noticeLog:  obs.Stderr(false),
-		gate:       noBudgetGate{},
-		persists:   newPersistWrites(),
+		messages:  messages,
+		warnings:  warnings,
+		name:      name,
+		audience:  audience.New("", audience.Following{Gateways: gws}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		parked:    parkedturns.New(name, nil),
+		turn:      make(chan struct{}, 1),
+		seen:      make(map[string]bool),
+		drops:     newDropQueue(),
+		noticeLog: obs.Stderr(false),
+		gate:      noBudgetGate{},
+		persists:  newPersistWrites(),
 
 		enqueueTimeout: defaultEnqueueTimeout,
-		probeWait:      defaultProbeWait,
-		compactionWait: compactionCallTimeout,
 	}
 	driver.queue = turnqueue.New[queued](turnQueueCapacity, time.Now, driver.announceQueue)
+	driver.bridge = bridgecall.New(bridgecall.Needs{Link: driver.link, GiveUp: driver.Interrupt})
 	driver.deliverThrough(quiet.Gate{})
+	driver.compactWith(&compaction.Policy{}, neverCompacted)
 	return driver
 }
 

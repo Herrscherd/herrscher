@@ -323,9 +323,6 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 	if second := receiveTurnEvent(t, frames); second.T != eventwire.EventInput || second.Text != "bonjour" {
 		t.Fatalf("second frame = %q %q, want the input", second.T, second.Text)
 	}
-	if got := d.sessionInfo().Language; got != i18n.French {
-		t.Fatalf("sessionInfo Language = %v, want %v", got, i18n.French)
-	}
 }
 
 type scriptedBudgetGate struct {

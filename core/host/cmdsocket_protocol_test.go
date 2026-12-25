@@ -72,7 +72,7 @@ func daemonAnsweringOnce(t *testing.T, answer string) string {
 	t.Helper()
 	layout := testRuntime(t)
 	path := CommandSocketPathIn(layout, fmt.Sprintf("protocol-test-%d-%d", os.Getpid(), time.Now().UnixNano()))
-	ln, err := listenCommandSocket(t.Context(), clitext.NewMessages(), layout, path)
+	ln, err := listenCommandSocket(t.Context(), layout, path)
 	if err != nil {
 		t.Fatalf("listenCommandSocket: %v", err)
 	}

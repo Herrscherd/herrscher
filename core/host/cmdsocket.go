@@ -52,7 +52,7 @@ func dispatchLiveCommand(ctx context.Context, messages *clitext.Messages, layout
 	}
 	dialCtx, cancel := context.WithTimeout(ctx, commandDialTimeout)
 	defer cancel()
-	conn, err := dialCommandSocket(dialCtx, messages, layout, path)
+	conn, err := dialCommandSocket(dialCtx, layout, path)
 	if err != nil {
 		return dialFailure(ctx, messages, err, path)
 	}
@@ -132,7 +132,7 @@ func openSocket(ctx context.Context, messages *clitext.Messages, layout runtimed
 	if err := ensureSocketFree(ctx, messages, layout, path); err != nil {
 		return nil, err
 	}
-	return listenCommandSocket(ctx, messages, layout, path)
+	return listenCommandSocket(ctx, layout, path)
 }
 
 var errSocketTaken = localized.NewSentinel(clitext.HostFaultSocketTaken, "another daemon already answers on this socket (same instance, another state file): stop it or pass --instance")
@@ -169,14 +169,14 @@ func dialWithin(ctx context.Context, path string) error {
 }
 
 func ensureSocketFree(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string) error {
-	if socketAnswers(ctx, messages, layout, path) {
+	if socketAnswers(ctx, layout, path) {
 		return messages.CausedFailure(i18n.English, errSocketTaken, clitext.DaemonSocketTaken, map[string]any{clitext.ParamVaultPath: path})
 	}
 	return nil
 }
 
-func socketAnswers(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, path string) bool {
-	conn, err := dialCommandSocket(ctx, messages, layout, path)
+func socketAnswers(ctx context.Context, layout runtimedir.Layout, path string) bool {
+	conn, err := dialCommandSocket(ctx, layout, path)
 	if err != nil {
 		return false
 	}

@@ -16,11 +16,11 @@ type Log struct {
 }
 
 // Write hands the line to the hook, then keeps it.
-func (l *Log) Write(p []byte) (int, error) {
+func (l *Log) Write(line []byte) (int, error) {
 	if l.hook != nil {
-		l.hook(string(p))
+		l.hook(string(line))
 	}
-	return l.buf.Write(p)
+	return l.buf.Write(line)
 }
 
 // String returns the lines written so far.

@@ -24,7 +24,8 @@ func claim(t *testing.T, statePath string) func() {
 
 func TestStateRefusesASecondDaemonAndNamesTheFirst(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	defer claim(t, statePath)()
+	release := claim(t, statePath)
+	defer release()
 	_, err := State(statePath)
 	held, ok := errors.AsType[*HeldError](err)
 	if !ok {
@@ -37,7 +38,8 @@ func TestStateRefusesASecondDaemonAndNamesTheFirst(t *testing.T) {
 
 func TestStateHeldByAnUnknownProcessNamesNoProcess(t *testing.T) {
 	statePath := filepath.Join(t.TempDir(), "state.json")
-	defer claim(t, statePath)()
+	release := claim(t, statePath)
+	defer release()
 	if err := os.WriteFile(StatePath(statePath), []byte("garbage"), 0o600); err != nil {
 		t.Skipf("the held lock file cannot be rewritten here: %v", err)
 	}
@@ -56,7 +58,8 @@ func TestStateCanBeClaimedAgainOnceReleased(t *testing.T) {
 
 func TestStateCreatesTheDirectoryAndLocksBesideTheStateFile(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "fresh")
-	defer claim(t, filepath.Join(dir, "state.json"))()
+	release := claim(t, filepath.Join(dir, "state.json"))
+	defer release()
 	if _, err := os.Stat(filepath.Join(dir, ".state.json.lock")); err != nil {
 		t.Fatalf("lock file: %v", err)
 	}

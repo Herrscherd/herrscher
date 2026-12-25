@@ -16,11 +16,11 @@ type Buffer struct {
 	buf bytes.Buffer
 }
 
-// Write appends p to the buffer.
-func (b *Buffer) Write(p []byte) (int, error) {
+// Write appends line to the buffer.
+func (b *Buffer) Write(line []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.buf.Write(p)
+	return b.buf.Write(line)
 }
 
 // String returns what was written so far.
@@ -47,13 +47,13 @@ func NewGate(marker string) *Gate {
 	return &Gate{marker: marker, entered: make(chan struct{}), release: make(chan struct{})}
 }
 
-// Write blocks while p holds the marker and the gate is closed, then writes p.
-func (g *Gate) Write(p []byte) (int, error) {
-	if bytes.Contains(p, []byte(g.marker)) {
+// Write blocks while line holds the marker and the gate is closed, then writes it.
+func (g *Gate) Write(line []byte) (int, error) {
+	if bytes.Contains(line, []byte(g.marker)) {
 		g.enter.Do(func() { close(g.entered) })
 		<-g.release
 	}
-	return g.Out.Write(p)
+	return g.Out.Write(line)
 }
 
 // Open lets every write through.

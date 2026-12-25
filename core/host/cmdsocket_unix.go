@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/sockfile"
 )
@@ -48,7 +47,7 @@ func EventsSocketPathIn(layout RuntimeLayout, instanceID string) string {
 	return layout.Socket("herrscher-events-" + instanceID)
 }
 
-func listenCommandSocket(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, path string) (net.Listener, error) {
+func listenCommandSocket(ctx context.Context, layout RuntimeLayout, path string) (net.Listener, error) {
 	if err := layout.Check(path); err != nil {
 		return nil, err
 	}
@@ -83,7 +82,7 @@ func removeSocketFile(path string) error {
 	return os.Remove(path)
 }
 
-func dialCommandSocket(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, path string) (net.Conn, error) {
+func dialCommandSocket(ctx context.Context, layout RuntimeLayout, path string) (net.Conn, error) {
 	if err := layout.Check(path); err != nil {
 		return nil, err
 	}

@@ -92,19 +92,31 @@ func TestCheckOriginRefusesAddressesThatCouldRunOrLeakCredentials(t *testing.T) 
 		"-oProxyCommand=touch x",
 		"https://user:secret@example.test/r.git",
 		"https://example.test/r.git?token=abc",
-		"git@example.test:r.git",
 		"ext::sh -c touch",
+		"ext::sh",
+		"fd::3",
 		"https://example.test/a b.git",
 		"ftp://example.test/r.git",
+		"git:secret@example.test:r.git",
+		"git@-example.test:r.git",
+		"ssh://git@-example.test/r.git",
 	}
 	for _, origin := range refused {
 		if err := CheckOrigin(origin); !errors.Is(err, ErrOriginRefused) {
 			t.Errorf("CheckOrigin(%q) = %v, want ErrOriginRefused", origin, err)
 		}
 	}
-	for _, origin := range []string{"https://example.test/r.git", "ssh://git@example.test/r.git", "/srv/skills.git"} {
+	for _, origin := range []string{"https://example.test/r.git", "ssh://git@example.test/r.git", "git@example.test:groupe/r.git", "example.test:groupe/r.git", "/srv/skills.git", "C:\\skills\\r.git", "C:/skills/r.git"} {
 		if err := CheckOrigin(origin); err != nil {
 			t.Errorf("CheckOrigin(%q) = %v, want nil", origin, err)
+		}
+	}
+}
+
+func TestCheckOriginAsksForAnAbsoluteLocalPath(t *testing.T) {
+	for _, origin := range []string{"skills.git", "./skills.git", "../skills.git"} {
+		if err := CheckOrigin(origin); !errors.Is(err, ErrLocalRelative) {
+			t.Errorf("CheckOrigin(%q) = %v, want ErrLocalRelative", origin, err)
 		}
 	}
 }

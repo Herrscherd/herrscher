@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
+	"path/filepath"
 	"strings"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
@@ -20,6 +21,7 @@ var (
 	ErrOriginRefused = errors.New("the repository address is refused")
 	ErrRefRefused    = errors.New("the branch or tag is refused")
 	ErrPathRefused   = errors.New("the folder inside the repository is refused")
+	ErrLocalRelative = errors.New("a local repository must be given by its absolute path")
 )
 
 // CheckOrigin refuses a repository address that carries credentials, starts an option or uses a transport a followed repository may not use.
@@ -30,10 +32,44 @@ func CheckOrigin(origin string) error {
 	if err := gitenv.RefuseCloneOrigin(origin); err != nil {
 		return fmt.Errorf("%w: %w", ErrOriginRefused, err)
 	}
+	if strings.Contains(origin, "::") {
+		return ErrOriginRefused
+	}
 	if strings.Contains(origin, "://") {
 		return checkURL(origin)
 	}
-	if strings.Contains(origin, "@") || isScpLike(origin) {
+	if isAbsoluteLocal(origin) {
+		return nil
+	}
+	if isScpLike(origin) {
+		return checkScpLike(origin)
+	}
+	return ErrLocalRelative
+}
+
+func isAbsoluteLocal(origin string) bool {
+	return filepath.IsAbs(origin) || isWindowsDrivePath(origin)
+}
+
+func isWindowsDrivePath(origin string) bool {
+	return len(origin) >= 3 && origin[1] == ':' && isASCIILetter(origin[0]) && (origin[2] == '\\' || origin[2] == '/')
+}
+
+func isASCIILetter(char byte) bool {
+	return char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z'
+}
+
+func checkScpLike(origin string) error {
+	address := origin
+	if at := strings.LastIndexByte(origin, '@'); at >= 0 {
+		user := origin[:at]
+		if user == "" || strings.ContainsAny(user, ":/") || strings.HasPrefix(user, "-") {
+			return ErrOriginRefused
+		}
+		address = origin[at+1:]
+	}
+	host, _, _ := strings.Cut(address, ":")
+	if host == "" || strings.HasPrefix(host, "-") || strings.Contains(host, "/") {
 		return ErrOriginRefused
 	}
 	return nil
@@ -50,7 +86,7 @@ func checkURL(origin string) error {
 		}
 		return nil
 	}
-	if !allowedScheme(parsed.Scheme) || parsed.Host == "" {
+	if !allowedScheme(parsed.Scheme) || parsed.Host == "" || strings.HasPrefix(parsed.Hostname(), "-") {
 		return ErrOriginRefused
 	}
 	return nil

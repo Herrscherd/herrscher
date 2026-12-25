@@ -68,6 +68,9 @@ func TestFollowRefusesASecretInTheAddressBeforeWritingAnything(t *testing.T) {
 	if err == nil {
 		t.Fatal("an address with a password was followed")
 	}
+	if !errors.Is(err, ErrOriginRefused) {
+		t.Fatalf("the address was refused for another reason: %v", err)
+	}
 	if strings.Contains(err.Error(), guardSecret) {
 		t.Fatalf("the refusal shows the secret: %v", err)
 	}
@@ -114,12 +117,12 @@ func TestCheckAllMarksTheRepositoriesItDidNotReachAsNotRechecked(t *testing.T) {
 }
 
 func TestLimitsBoundsCoverTheirVerbs(t *testing.T) {
-	limits := Limits{CloneTimeout: time.Minute, LockWait: 10 * time.Second}
-	if got, want := limits.OneBound(), limits.LockWait+limits.CloneTimeout; got < want {
-		t.Fatalf("OneBound = %v, want at least %v", got, want)
+	limits := Limits{CloneTimeout: time.Minute, LockWait: 10 * time.Minute}
+	if got, want := limits.OneBound(), limits.LockWait+limits.CloneTimeout+boundMargin; got != want {
+		t.Fatalf("OneBound = %v, want %v", got, want)
 	}
-	if got, want := limits.AllBound(), limits.LockWait+time.Duration(skilllibrary.MaxFollows)*limits.CloneTimeout; got < want {
-		t.Fatalf("AllBound = %v, want at least %v", got, want)
+	if got, want := limits.AllBound(), limits.LockWait+time.Duration(skilllibrary.MaxFollows+1)*limits.CloneTimeout+boundMargin; got != want {
+		t.Fatalf("AllBound = %v, want %v", got, want)
 	}
 }
 
@@ -256,5 +259,59 @@ func TestSyncIgnoresHiddenFoldersAsSkills(t *testing.T) {
 	}
 	if len(report.Created) != 1 || report.Created[0] != "notes" {
 		t.Fatalf("created = %v, want only notes", report.Created)
+	}
+}
+
+func TestFollowRefusesAFolderOutsideTheRepositoryBeforeWritingAnything(t *testing.T) {
+	libDir := t.TempDir()
+	lib := skilllibrary.Open(libDir, fixedClock)
+	workDir := filepath.Join(t.TempDir(), "skill-repos")
+	service := NewService(lib, workDir, DefaultLimits(), fixedClock)
+	follow := newFollowOf(t, "https://example.invalid/depot.git")
+	follow.Path = "../outside"
+
+	_, err := service.Follow(context.Background(), follow, testOptions(t, true))
+	if !errors.Is(err, ErrPathRefused) {
+		t.Fatalf("a folder outside the repository was not refused as a path: %v", err)
+	}
+	if follows, err := lib.Follows(); err != nil || len(follows) != 0 {
+		t.Fatalf("follows = %v, %v: a refused branch was recorded", follows, err)
+	}
+}
+
+func TestCheckAllKeepsTheReasonOfAFollowThatFailsAndChecksTheOthers(t *testing.T) {
+	vanished := newUpstream(t)
+	kept := newUpstream(t)
+	service, lib, _ := newService(t, DefaultLimits())
+	first, err := service.Follow(context.Background(), newFollowOf(t, vanished), testOptions(t, true))
+	if err != nil || first.Err != nil {
+		t.Fatalf("Follow = %v, outcome %v", err, first.Err)
+	}
+	if _, err := service.Follow(context.Background(), newFollowOf(t, kept), testOptions(t, true)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(vanished); err != nil {
+		t.Fatal(err)
+	}
+	outcomes, err := service.CheckAll(context.Background(), testOptions(t, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outcomes) != 2 {
+		t.Fatalf("outcomes = %d, want both follows checked", len(outcomes))
+	}
+	failed := outcomes[0]
+	if failed.Follow.ID != first.Follow.ID || !errors.Is(failed.Err, ErrCheckout) {
+		t.Fatalf("the vanished follow outcome = %+v, want ErrCheckout on it", failed)
+	}
+	if outcomes[1].Err != nil {
+		t.Fatalf("the other follow failed: %v", outcomes[1].Err)
+	}
+	stored, err := lib.Follow(first.Follow.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Error != string(FaultCheckout) {
+		t.Fatalf("stored reason = %q, want %q", stored.Error, FaultCheckout)
 	}
 }

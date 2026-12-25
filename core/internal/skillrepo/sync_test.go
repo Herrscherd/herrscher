@@ -358,3 +358,32 @@ func TestSyncKeepsOtherSkillsWhenOneSkillHasTooManyOpenProposals(t *testing.T) {
 		t.Fatalf("report = %+v, want other still proposed", report)
 	}
 }
+
+func TestSyncNeverReadsASkillFileThatIsALink(t *testing.T) {
+	const private = "outer-file-target-text"
+	repo := gitenvtest.NewRepo(t, "main")
+	if err := os.WriteFile(filepath.Join(repo, "private.txt"), []byte(private), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, "notes"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../private.txt", filepath.Join(repo, "notes", "SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+	commitUpstream(t, repo, "a skill file that is a link")
+	checkout, commit := checkoutOf(t, repo)
+	libDir := t.TempDir()
+	lib := skilllibrary.Open(libDir, time.Now)
+
+	_, report, err := Sync(context.Background(), lib, testFollow(t, lib, repo), checkout, commit, testOptions(t, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Created) != 0 {
+		t.Fatalf("report = %+v, a skill whose file is a link was created", report)
+	}
+	if strings.Contains(treeText(t, libDir), private) {
+		t.Fatal("the content behind the skill file link reached the library")
+	}
+}

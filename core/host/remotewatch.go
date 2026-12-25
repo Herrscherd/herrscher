@@ -7,9 +7,15 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/localized"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	transport "github.com/Herrscherd/herrscher-transport"
+)
+
+var (
+	errUnusableAnnouncement = localized.NewSentinel(clitext.HostFaultPluginAnnounceUnusable, "announcement lacks an instance id, a category or a host:port address")
+	errAddrRefused          = localized.NewSentinel(clitext.HostFaultPluginAddrRefused, "announced address refused: without mTLS only loopback is dialed")
 )
 
 type remoteWatch struct {
@@ -17,7 +23,7 @@ type remoteWatch struct {
 	onRejected func(error)
 	arrived    chan struct{}
 	mu         sync.Mutex
-	entries    map[string]*transport.RemoteEntry
+	entries    map[string]transport.Announcement
 }
 
 func newRemoteWatch(admit func(addr string) bool, onRejected func(error)) *remoteWatch {
@@ -25,7 +31,7 @@ func newRemoteWatch(admit func(addr string) bool, onRejected func(error)) *remot
 		admit:      admit,
 		onRejected: onRejected,
 		arrived:    make(chan struct{}, 1),
-		entries:    make(map[string]*transport.RemoteEntry),
+		entries:    make(map[string]transport.Announcement),
 	}
 }
 
@@ -35,8 +41,7 @@ func (w *remoteWatch) record(announcement transport.Announcement) {
 		return
 	}
 	w.mu.Lock()
-	entry := transport.RemoteEntry(announcement)
-	w.entries[announcement.InstanceID] = &entry
+	w.entries[announcement.InstanceID] = announcement
 	w.mu.Unlock()
 	select {
 	case w.arrived <- struct{}{}:
@@ -45,32 +50,32 @@ func (w *remoteWatch) record(announcement transport.Announcement) {
 }
 
 func (w *remoteWatch) check(announcement transport.Announcement) error {
-	if announcement.InstanceID == "" || announcement.Manifest.Category == "" {
-		return transport.ErrUnusableAnnouncement
+	if announcement.InstanceID == "" || announcement.Category == "" {
+		return errUnusableAnnouncement
 	}
 	host, port, err := net.SplitHostPort(announcement.GrpcAddr)
 	if err != nil || host == "" || port == "" {
-		return transport.ErrUnusableAnnouncement
+		return errUnusableAnnouncement
 	}
 	if !w.admit(announcement.GrpcAddr) {
-		return transport.ErrAddrRefused
+		return errAddrRefused
 	}
 	return nil
 }
 
-func (w *remoteWatch) byCategory(category contracts.Category) []transport.RemoteEntry {
+func (w *remoteWatch) byCategory(category contracts.Category) []transport.Announcement {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	var found []transport.RemoteEntry
+	var found []transport.Announcement
 	for _, entry := range w.entries {
-		if entry.Manifest.Category == category {
-			found = append(found, *entry)
+		if entry.Category == category {
+			found = append(found, entry)
 		}
 	}
 	return found
 }
 
-func awaitEntries(ctx context.Context, messages *clitext.Messages, category contracts.Category, watch *remoteWatch) ([]transport.RemoteEntry, error) {
+func awaitEntries(ctx context.Context, messages *clitext.Messages, category contracts.Category, watch *remoteWatch) ([]transport.Announcement, error) {
 	for {
 		if found := watch.byCategory(category); len(found) > 0 {
 			return found, nil

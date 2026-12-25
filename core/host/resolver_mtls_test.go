@@ -118,7 +118,8 @@ func startMTLSMemoryPlugin(t *testing.T, serverCreds credentials.TransportCreden
 	t.Cleanup(nc.Close)
 	key := testAnnounceKey(t)
 	ann := transport.Announcement{
-		Manifest:   contracts.Manifest{Kind: "sqlite", Category: contracts.CategoryMemory},
+		Kind:       "sqlite",
+		Category:   contracts.CategoryMemory,
 		GrpcAddr:   lis.Addr().String(),
 		InstanceID: "memory-0",
 	}

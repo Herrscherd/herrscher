@@ -68,6 +68,6 @@ func trackedWorktree(t *testing.T, rel, content string) string {
 	}
 	gitenvtest.Git(t, wt, "init", "-q")
 	gitenvtest.Git(t, wt, "add", rel)
-	gitenvtest.Git(t, wt, "commit", "-q", "-m", "track")
+	gitenvtest.Git(t, wt, "-c", "user.name=t", "-c", "user.email=t@example.test", "commit", "-q", "-m", "track")
 	return wt
 }

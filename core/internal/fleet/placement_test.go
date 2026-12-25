@@ -34,8 +34,8 @@ func capped(name string, places int) fleet.Host {
 	return host
 }
 
-func queued(name string, places int) fleet.Host {
-	host := capped(name, places)
+func queued(name string) fleet.Host {
+	host := capped(name, 1)
 	host.WhenFull = fleet.FullWait
 	return host
 }
@@ -121,7 +121,7 @@ func TestAdmitRefusesAHostItCannotConnectTo(t *testing.T) {
 }
 
 func TestAdmitRefusesAChangedKeyBeforeAnyCheckOnTheHost(t *testing.T) {
-	changed := queued(hostName, 1)
+	changed := queued(hostName)
 	changed.KeyChanged = otherKey
 	store := newStore(t, changed)
 	var contacted atomic.Bool

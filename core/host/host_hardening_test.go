@@ -42,7 +42,7 @@ func TestBinaryCheckAtAdmissionRetriesOnlyWhenSSHCannotReach(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			fakeSSH(t, tc.body)
-			p := productionPlacerWithLayout(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Bin: "/bin/herrscher", BinSHA256: strings.Repeat("f", 64)}, testRuntime(t))
+			p := productionPlacerWithLayout(t, fleet.Host{AllProjects: true, Name: "build1", SSH: "me@build1", Bin: "/bin/herrscher", BinSHA256: strings.Repeat("f", 64), HostKey: testPinnedKey, KnownHosts: "/nowhere/known_hosts"}, testRuntime(t))
 			_, err := p.Ready(t.Context(), "build1")
 			if err == nil {
 				t.Fatal("a binary that cannot be confirmed must refuse the launch")

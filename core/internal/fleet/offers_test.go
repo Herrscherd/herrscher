@@ -115,7 +115,7 @@ func TestAnUnreachableHostOffersTheOthers(t *testing.T) {
 }
 
 func TestAWaitPastItsLimitOffersTheOthers(t *testing.T) {
-	store := newStore(t, queued(askedHost, 1), placeable("spare"))
+	store := newStore(t, queued(askedHost), placeable("spare"))
 	occupy(t, store, "busy", askedHost)
 	refusal := refusedWith(t, placementOn(store, waitingFor(shortWait)), store, "")
 	if !errors.Is(refusal, fleet.ErrWaitLimit) || len(refusal.Offers) != 2 {
@@ -126,7 +126,7 @@ func TestAWaitPastItsLimitOffersTheOthers(t *testing.T) {
 func TestNothingIsOfferedWhenRoomIsNotTheProblem(t *testing.T) {
 	changed := placeable(askedHost)
 	changed.KeyChanged = otherKey
-	store := newStore(t, changed, queued("waiting", 1), placeable("spare"))
+	store := newStore(t, changed, queued("waiting"), placeable("spare"))
 	occupy(t, store, "busy", "waiting")
 	cancelled, cancel := context.WithTimeout(t.Context(), shortWait)
 	defer cancel()

@@ -33,7 +33,7 @@ func admitLater(t *testing.T, placement *fleet.Placement, reserve fleet.Reserve)
 }
 
 func TestAWaitingSessionStartsWhenAPlaceFrees(t *testing.T) {
-	store := newStore(t, queued(hostName, 1))
+	store := newStore(t, queued(hostName))
 	occupy(t, store, "run-a", hostName)
 	placement := placementOn(store, nil)
 	answered := admitLater(t, placement, placeIn(store))
@@ -50,7 +50,7 @@ func TestAWaitingSessionStartsWhenAPlaceFrees(t *testing.T) {
 }
 
 func TestWaitingSessionsAreAdmittedInArrivalOrder(t *testing.T) {
-	store := newStore(t, queued(hostName, 1))
+	store := newStore(t, queued(hostName))
 	occupy(t, store, "run-a", hostName)
 	placement := placementOn(store, nil)
 	var held *state.HostSlot
@@ -82,7 +82,7 @@ func TestWaitingSessionsAreAdmittedInArrivalOrder(t *testing.T) {
 }
 
 func TestAWaitEndsAtItsLimitWithTheLastAttempt(t *testing.T) {
-	store := newStore(t, queued(hostName, 1))
+	store := newStore(t, queued(hostName))
 	occupy(t, store, "run-a", hostName)
 	err := placementOn(store, waitingFor(shortWait)).AdmitOrWait(t.Context(), hostName, placeIn(store))
 	if !errors.Is(err, fleet.ErrWaitLimit) || !errors.Is(err, fleet.ErrFull) {
@@ -91,7 +91,7 @@ func TestAWaitEndsAtItsLimitWithTheLastAttempt(t *testing.T) {
 }
 
 func TestAWaitOutlastsAnUnreachableHostUntilItsLimit(t *testing.T) {
-	store := newStore(t, queued(hostName, 1))
+	store := newStore(t, queued(hostName))
 	placement := placementOn(store, func(needs *fleet.PlacementNeeds) {
 		needs.Verify, needs.WaitLimit = sshCutOff, time.Second
 	})
@@ -102,7 +102,7 @@ func TestAWaitOutlastsAnUnreachableHostUntilItsLimit(t *testing.T) {
 }
 
 func TestAWaitEndsAtItsLimitWhenTheBinaryCheckHangs(t *testing.T) {
-	store := newStore(t, queued(hostName, 1))
+	store := newStore(t, queued(hostName))
 	placement := placementOn(store, func(needs *fleet.PlacementNeeds) {
 		needs.Verify, needs.WaitLimit, needs.Poll = hangs, shortWait, neverWait
 	})
@@ -115,7 +115,7 @@ func TestAWaitEndsAtItsLimitWhenTheBinaryCheckHangs(t *testing.T) {
 }
 
 func TestAWaitEndsWithItsContext(t *testing.T) {
-	store := newStore(t, queued(hostName, 1))
+	store := newStore(t, queued(hostName))
 	occupy(t, store, "run-a", hostName)
 	ctx, cancel := context.WithTimeout(t.Context(), shortWait)
 	defer cancel()
@@ -126,7 +126,7 @@ func TestAWaitEndsWithItsContext(t *testing.T) {
 }
 
 func TestAWaitCancelledBeforeItsTurnDoesNotCallTheHostFull(t *testing.T) {
-	store := newStore(t, queued(hostName, 1))
+	store := newStore(t, queued(hostName))
 	occupy(t, store, "run-a", hostName)
 	placement := placementOn(store, nil)
 	first := admitLater(t, placement, placeIn(store))

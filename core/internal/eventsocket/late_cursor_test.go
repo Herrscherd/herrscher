@@ -1,4 +1,4 @@
-package host
+package eventsocket
 
 import (
 	"net"
@@ -15,7 +15,7 @@ func TestALateCursorForARemovedSubscriberIsIgnored(t *testing.T) {
 		obs.LogCleanup(client.Close())
 	})
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}
-	es := newEventSocket()
+	es := socketFrom(journalBase)
 	es.subs[sub] = struct{}{}
 	es.remove(sub)
 	es.flagDropped(sub)
@@ -28,10 +28,10 @@ func TestALateCursorReadAfterRemovalDoesNotPanic(t *testing.T) {
 	server, client := net.Pipe()
 	t.Cleanup(func() { obs.LogCleanup(server.Close()) })
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}
-	es := newEventSocket()
+	es := socketFrom(journalBase)
 	es.subs[sub] = struct{}{}
 	hungUp := make(chan struct{})
-	go es.watchInbound(sub, es.journal.current(), true, func() { close(hungUp) })
+	go es.watchInbound(sub, es.journal.Current(), true, func() { close(hungUp) })
 	es.remove(sub)
 	obs.LogCleanup(client.SetWriteDeadline(time.Now().Add(5 * time.Second)))
 	if _, err := client.Write([]byte("{\"session\":\"lead\"}\n")); err != nil {

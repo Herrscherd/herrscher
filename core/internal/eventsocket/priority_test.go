@@ -1,4 +1,4 @@
-package host
+package eventsocket
 
 import (
 	"bufio"
@@ -9,7 +9,7 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -22,7 +22,7 @@ func TestMarshalSessionEventPreservesCompleteEventIdentity(t *testing.T) {
 		TurnID:             "turn-a",
 		Agent:              "reviewer",
 	}
-	line, err := marshalSessionEvent("solo", want)
+	line, err := frameLine(protocol.EventFrame{Session: "solo", Event: want})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,9 +54,9 @@ func TestEventSocketMarshalsNestedCoordinationUnchanged(t *testing.T) {
 		Agent:         "roblox-scripter",
 		Summary:       "modifier les nametags",
 	}
-	line, err := marshalSessionEvent("lead", contracts.Event{
+	line, err := frameLine(protocol.EventFrame{Session: "lead", Event: contracts.Event{
 		T: eventwire.EventReply, Text: "Je délègue.", Done: true, Coordination: &want,
-	})
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,10 +75,10 @@ func TestEventSocketMarshalsNestedCoordinationUnchanged(t *testing.T) {
 func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) {
 	server, client := net.Pipe()
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}
-	es := newEventSocket()
+	es := socketFrom(journalBase)
 	es.subs[sub] = struct{}{}
 	t.Cleanup(func() {
-		es.closeAll()
+		es.Close()
 		obs.LogCleanup(client.Close())
 	})
 
@@ -94,7 +94,7 @@ func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) 
 		T: eventwire.EventReply, Done: true, Coordination: &want,
 	})
 
-	go es.serve(sub, es.journal.current(), func() {})
+	go es.serve(sub, es.journal.Current(), func() {})
 	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(time.Second)))
 	line, err := bufio.NewReader(client).ReadBytes('\n')
 	if err != nil {
@@ -114,17 +114,17 @@ func TestEventSocketPrioritizesCoordinationWhenTelemetryQueueFull(t *testing.T) 
 func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 	server, client := net.Pipe()
 	sub := &subscriber{conn: server, ch: make(chan []byte, subscriberBuffer)}
-	es := newEventSocket()
+	es := socketFrom(journalBase)
 	es.subs[sub] = struct{}{}
 	t.Cleanup(func() {
-		es.closeAll()
+		es.Close()
 		obs.LogCleanup(client.Close())
 	})
 	for idx := range subscriberBuffer {
 		es.Publish("lead", contracts.Event{T: eventwire.EventChunk, Text: strconv.Itoa(idx)})
 	}
 	es.Publish("lead", contracts.Event{T: eventwire.EventReply, Done: true, Coordination: &contracts.CoordinationEvent{Kind: "delegated"}})
-	go es.serve(sub, es.journal.current(), func() {})
+	go es.serve(sub, es.journal.Current(), func() {})
 	reader := bufio.NewReader(client)
 	obs.LogCleanup(client.SetReadDeadline(time.Now().Add(5 * time.Second)))
 	for idx := -1; idx < subscriberBuffer; idx++ {
@@ -132,7 +132,7 @@ func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("line %d: %v", idx, err)
 		}
-		var got wireEvent
+		var got protocol.EventFrame
 		if err := json.Unmarshal(line, &got); err != nil {
 			t.Fatal(err)
 		}
@@ -147,10 +147,10 @@ func TestEventSocketSendsTheWholeBacklogAfterACoordinationEvent(t *testing.T) {
 
 func TestEventSocketPreservesFIFOAndTurnIdentity(t *testing.T) {
 	server, client := net.Pipe()
-	es := newEventSocket()
-	es.add(server)
+	es := socketFrom(journalBase)
+	es.Attach(server, func() {})
 	t.Cleanup(func() {
-		es.closeAll()
+		es.Close()
 		obs.LogCleanup(client.Close())
 	})
 

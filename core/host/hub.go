@@ -27,6 +27,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -68,7 +70,7 @@ type hub struct {
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
-	eventSocket    *eventSocket
+	eventSocket    *eventsocket.Socket
 
 	gate budgetGate
 
@@ -773,4 +775,11 @@ var (
 
 func (h *hub) AgentVoices(gateway string) []contracts.AgentVoice {
 	return h.voices.AgentVoices(gateway)
+}
+
+func (h *hub) eventJournal() *eventjournal.Journal {
+	if h.sessions == nil || h.sessions.journal == nil {
+		return eventjournal.New(time.Now())
+	}
+	return h.sessions.journal
 }

@@ -20,6 +20,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -59,11 +61,11 @@ func newApprovalStreamDriver(publish func(string, contracts.Event)) *sessionDriv
 }
 
 func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
-	es := newEventSocket()
-	defer es.closeAll()
+	es := testEventSocket()
+	defer es.Close()
 	server, client := net.Pipe()
 	defer obs.CloseRead(client)
-	es.add(server)
+	es.Attach(server, func() {})
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(es.Publish))
@@ -90,11 +92,11 @@ func TestApprovalReachesEventSubscribersWithItsSession(t *testing.T) {
 }
 
 func TestAnUnansweredApprovalIsPublishedAsExpired(t *testing.T) {
-	es := newEventSocket()
-	defer es.closeAll()
+	es := testEventSocket()
+	defer es.Close()
 	server, client := net.Pipe()
 	defer obs.CloseRead(client)
-	es.add(server)
+	es.Attach(server, func() {})
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(es.Publish))
@@ -163,11 +165,11 @@ func TestStreamSubjectIsBoundedWhateverTheTool(t *testing.T) {
 }
 
 func TestApprovalEndedWithItsSessionStillReachesTheStream(t *testing.T) {
-	es := newEventSocket()
-	defer es.closeAll()
+	es := testEventSocket()
+	defer es.Close()
 	server, client := net.Pipe()
 	defer obs.CloseRead(client)
-	es.add(server)
+	es.Attach(server, func() {})
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	driver := newApprovalStreamDriver(es.Publish)
@@ -235,8 +237,8 @@ func TestApprovalLineageFollowsDelegationAndStopsOnACycle(t *testing.T) {
 }
 
 func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
-	journal := newEventJournal()
-	es := newJournaledEventSocket(journal)
+	journal := eventjournal.New(time.Now())
+	es := eventsocket.New(journal, time.Now)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("s1", newApprovalStreamDriver(es.Publish))
 	approvals := testApprovals(t, servedTo(sessions))
@@ -245,8 +247,8 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 	mustAnswerApprovalPick(t, approvals, "s1", approvalPickPrefix+pending.ID+":deny")
 	awaitAsk(t, out)
 
-	replay := journal.catchUp(EventCursor{Session: "s1"}, journal.current())
-	var last wireEvent
+	replay := journal.CatchUp(protocol.EventCursor{Session: "s1"}, journal.Current())
+	var last protocol.EventFrame
 	for _, event := range replay {
 		if event.Value == pending.ID {
 			last = event
@@ -258,11 +260,11 @@ func TestResumedStreamShowsAnAnsweredApprovalAsAnswered(t *testing.T) {
 }
 
 func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
-	es := newEventSocket()
-	defer es.closeAll()
+	es := testEventSocket()
+	defer es.Close()
 	server, client := net.Pipe()
 	defer obs.CloseRead(client)
-	es.add(server)
+	es.Attach(server, func() {})
 
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "seed", operator: fixedLanguageSource(i18n.English), emitTap: eventTap(es.Publish, "seed")}
@@ -286,11 +288,11 @@ func TestAOneShotSeedsApprovalReachesTheStreamUnderItsSession(t *testing.T) {
 }
 
 func TestAnApprovalAnsweredAfterTheSeedGateShutsStillReachesTheStream(t *testing.T) {
-	es := newEventSocket()
-	defer es.closeAll()
+	es := testEventSocket()
+	defer es.Close()
 	server, client := net.Pipe()
 	defer obs.CloseRead(client)
-	es.add(server)
+	es.Attach(server, func() {})
 
 	runtime := oneShotSeedRuntime{messages: clitext.NewMessages(), warnings: io.Discard, publish: es.Publish}
 	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "seed", operator: fixedLanguageSource(i18n.English)}

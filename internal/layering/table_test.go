@@ -154,8 +154,9 @@ func table() []shelf {
 		{placement{layer: domain, context: "session"}, []string{
 			"core/bridge",
 			"core/internal/checkpoint",
-			"core/internal/control",
 			"core/internal/conversation",
+			"core/internal/eventjournal",
+			"core/internal/eventsocket",
 			"core/internal/lease",
 			"core/internal/manager",
 			"core/internal/rtk",

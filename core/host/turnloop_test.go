@@ -330,7 +330,9 @@ func TestDriverPickForwardsWithoutOpeningTurn(t *testing.T) {
 		defer cancel()
 		startDriver(ctx, t, d)
 
-		d.engine.Pick("2") == nil
+		if err := d.engine.Pick("2"); err != nil {
+			t.Fatal(err)
+		}
 		synctest.Wait()
 		select {
 		case got := <-toBridge:

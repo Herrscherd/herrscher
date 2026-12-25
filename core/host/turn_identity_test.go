@@ -184,7 +184,9 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 		t.Fatalf("turn 1 events = [%s %q, %s %q], want [human, reply turn-last]", human.T, human.TurnID, done.T, done.TurnID)
 	}
 
-	d.engine.Pick("2") == nil
+	if err := d.engine.Pick("2"); err != nil {
+		t.Fatal(err)
+	}
 	pick := receiveTurnEvent(t, toBridge)
 	if pick.TurnID == "" || pick.TurnID == "turn-last" {
 		t.Fatalf("pick TurnID = %q, want a fresh non-empty id distinct from the last turn", pick.TurnID)
@@ -214,7 +216,9 @@ func TestPickReplyIsRecordedWithItsTurnID(t *testing.T) {
 	defer cancel()
 	go d.engine.Run(ctx)
 
-	d.engine.Pick("2") == nil
+	if err := d.engine.Pick("2"); err != nil {
+		t.Fatal(err)
+	}
 	pick := receiveTurnEvent(t, toBridge)
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "picked", Done: true, TurnID: "turn-last"}
 

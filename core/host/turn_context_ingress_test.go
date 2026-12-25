@@ -21,12 +21,12 @@ func TestSubmitCarriesTheGatewayTurnContextToTheBridge(t *testing.T) {
 		defer stop()
 
 		turn := &contracts.TurnContext{Speaker: contracts.TurnSpeaker{Name: "jane", ID: "42"}}
-		if err := d.submit(context.Background(), contracts.Inbound{
+		if err := d.engine.Submit(context.Background(), contracts.Inbound{
 			Author:       "jane",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
 			Context:      turn,
-		}, exchange.Exchange{}); err != nil {
+		}, exchange.Exchange{}, nil); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {
@@ -48,11 +48,11 @@ func TestSubmitWithoutGatewayContextKeepsTurnNil(t *testing.T) {
 		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
-		if err := d.submit(context.Background(), contracts.Inbound{
+		if err := d.engine.Submit(context.Background(), contracts.Inbound{
 			Author:       "jane",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
-		}, exchange.Exchange{}); err != nil {
+		}, exchange.Exchange{}, nil); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {

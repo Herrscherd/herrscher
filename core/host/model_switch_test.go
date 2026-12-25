@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -12,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 func switchingPlugins() []contracts.Plugin {
@@ -57,8 +55,10 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 	}
 	policy := compactPolicy(t, 50)
 	var entries []state.TranscriptEntry
+	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
 		name:  "s1",
+		link:  agent.link(),
 		terms: liveModelTerms(st, switchingModels(t), "s1"),
 		sink:  sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
 	})
@@ -84,10 +84,10 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 		t.Fatalf("input price after switch to small = %v, want 1", got)
 	}
 
-	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "hi", Done: true, TokensIn: 1000}, outbox.Frame{})
+	agent.answers(t, d, inputFrame("question"), contracts.Event{T: eventwire.EventReply, Text: "hi", Done: true, TokensIn: 1000})
 	want := 1000 * 1.0 / 1_000_000
-	if len(entries) != 1 || entries[0].Cost != want {
-		t.Fatalf("estimate after switch = %+v, want one entry costing %v at the small model's price", entries, want)
+	if len(entries) != 2 || entries[1].Cost != want {
+		t.Fatalf("estimate after switch = %+v, want a reply costing %v at the small model's price", entries, want)
 	}
 }
 

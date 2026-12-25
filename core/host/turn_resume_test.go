@@ -41,22 +41,6 @@ func TestClosedSessionNoticesItsKeptTurns(t *testing.T) {
 	}
 }
 
-func TestTurnStartTracksTheOpenTurn(t *testing.T) {
-	d, _, _ := newParkingDriver(t, &lockedGate{})
-	if _, ok := d.engine.StartedAt(); ok {
-		t.Fatal("idle session reports a running turn")
-	}
-	at := time.Date(2026, 12, 21, 9, 30, 0, 0, time.UTC)
-	d.openTurn(at)
-	if got, ok := d.engine.StartedAt(); !ok || !got.Equal(at) {
-		t.Fatalf("TurnStartedAt = %v, %v; want %v, true", got, ok, at)
-	}
-	d.closeTurn()
-	if _, ok := d.engine.StartedAt(); ok {
-		t.Fatal("closed turn still reports a start")
-	}
-}
-
 func TestRunningTurnExposesItsStartWhileOpen(t *testing.T) {
 	d, toBridge, fromBridge := newParkingDriver(t, &lockedGate{})
 	ctx, cancel := context.WithCancel(context.Background())

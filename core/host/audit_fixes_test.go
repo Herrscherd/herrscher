@@ -49,7 +49,7 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 		name string
 		call func(*sessionDriver) bool
 	}{
-		{name: "seed", call: func(d *sessionDriver) bool { return d.Seed("task") }},
+		{name: "seed", call: func(d *sessionDriver) bool { return d.engine.Seed("task", backlog.Handoff{}) == nil }},
 		{name: "pick", call: func(d *sessionDriver) bool { return d.engine.Pick("value") == nil }},
 	}
 	for _, tc := range cases {

@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,7 +8,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -55,23 +53,20 @@ func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {
 func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 	var entries []state.TranscriptEntry
 	gateway := &turnIDPlainGateway{}
-	fromBridge := make(chan contracts.Event, 1)
+	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
 		name:      "s1",
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
-		link:      bridgelink.New(make(chan contracts.Event, 8), fromBridge),
+		link:      agent.link(),
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		sink:      sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
 	})
-	mustStartLink(t.Context(), t, d)
-	ctx := context.Background()
 
-	event, guard, ok := d.prepareTurn(ctx, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "bonjour", TurnID: "turn-9"}})
-	if !ok {
-		t.Fatal("prepareTurn refused the turn")
-	}
-	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "salut", Done: true, TokensIn: 1000, Tokens: 500}
-	d.runTurn(ctx, event, guard)
+	agent.answers(
+		t, d,
+		backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "bonjour", TurnID: "turn-9"}},
+		contracts.Event{T: eventwire.EventReply, Text: "salut", Done: true, TokensIn: 1000, Tokens: 500},
+	)
 
 	if len(entries) != 2 {
 		t.Fatalf("transcript has %d entries, want user and assistant: %+v", len(entries), entries)

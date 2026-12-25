@@ -140,19 +140,15 @@ func TestAnAcceptedTurnSettlesItsCursorBeforeItRuns(t *testing.T) {
 	var persisted []string
 	ledger := readledger.New(nil, nil, func(message string, _ []string) { persisted = append(persisted, message) })
 	item := backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "m6"}, Read: ledger.Read("m6")}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	done := make(chan struct{})
-	go func() {
-		driver.handleQueued(ctx, item)
-		close(done)
-	}()
+	stop := startDriver(t.Context(), t, driver)
+	if err := driver.backlog.Send(item); err != nil {
+		t.Fatal(err)
+	}
 	<-toBridge
+	stop()
 	if !slices.Equal(persisted, []string{"m6"}) {
 		t.Fatalf("an accepted turn persisted %v before running, want [m6]", persisted)
 	}
-	cancel()
-	<-done
 }
 
 func TestAnEmptyRestoredCursorWithAFullFirstBatchWarns(t *testing.T) {

@@ -22,9 +22,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/otelexport"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 type traceCollector struct {
@@ -102,15 +100,16 @@ func flushTelemetry(t *testing.T, exporter otelexport.Exporter) {
 	}
 }
 
-func telemetryDriver(exporter otelexport.Exporter, terms func() modelcatalog.Terms) *sessionDriver {
+func telemetryDriver(exporter otelexport.Exporter, terms func() modelcatalog.Terms) (*sessionDriver, standInAgent) {
+	agent := newStandInAgent()
 	return testDriver(driverNeeds{
 		name:      "alpha",
-		link:      bridgelink.New(nil, nil),
+		link:      agent.link(),
 		gate:      noBudgetGate{},
 		terms:     terms,
 		metrics:   metrics.NewRegistry(),
 		telemetry: exporter,
-	})
+	}), agent
 }
 
 func banyanTerms() modelcatalog.Terms {
@@ -119,15 +118,13 @@ func banyanTerms() modelcatalog.Terms {
 
 func TestCompletedTurnIsExportedWithUsageAndTools(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, banyanTerms)
-	d.recorded.Begin()
-	for _, ev := range []contracts.Event{
-		{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "c1", Tool: "read", State: contracts.ToolCallStarted, At: time.Now()}},
-		{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "c1", State: contracts.ToolCallSucceeded, At: time.Now()}},
-	} {
-		d.recorded.Observe(ev)
-	}
-	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "done", Done: true, TokensIn: 120, Tokens: 45, CacheRead: 900, CacheCreate: 30}, outbox.Frame{})
+	d, agent := telemetryDriver(exporter, banyanTerms)
+	agent.answers(
+		t, d, inputFrame("question"),
+		contracts.Event{T: eventwire.EventStatus, ToolCall: &contracts.ToolCall{ID: "c1", Tool: "read", State: contracts.ToolCallStarted, At: time.Now()}},
+		contracts.Event{T: eventwire.EventToolDone, ToolCall: &contracts.ToolCall{ID: "c1", State: contracts.ToolCallSucceeded, At: time.Now()}},
+		contracts.Event{T: eventwire.EventReply, Text: "done", Done: true, TokensIn: 120, Tokens: 45, CacheRead: 900, CacheCreate: 30},
+	)
 	flushTelemetry(t, exporter)
 
 	turn := collector.named(t, "invoke_agent alpha")
@@ -142,9 +139,8 @@ func TestCompletedTurnIsExportedWithUsageAndTools(t *testing.T) {
 
 func TestAbandonedTurnIsExportedAsErrorWithItsType(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, banyanTerms)
-	d.recorded.Begin()
-	d.abandon(context.Background(), contracts.Event{T: eventwire.EventInput})
+	d, agent := telemetryDriver(exporter, banyanTerms)
+	agent.hangsUp(t, d, inputFrame("question"))
 	flushTelemetry(t, exporter)
 
 	turn := collector.named(t, "invoke_agent alpha")
@@ -158,9 +154,8 @@ func TestAbandonedTurnIsExportedAsErrorWithItsType(t *testing.T) {
 
 func TestFailedTurnIsExportedAsErrorWithItsFixedType(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, banyanTerms)
-	d.recorded.Begin()
-	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "partial", Done: true, Outcome: contracts.TurnFailed}, outbox.Frame{})
+	d, agent := telemetryDriver(exporter, banyanTerms)
+	agent.answers(t, d, inputFrame("question"), contracts.Event{T: eventwire.EventReply, Text: "partial", Done: true, Outcome: contracts.TurnFailed})
 	flushTelemetry(t, exporter)
 
 	turn := collector.named(t, "invoke_agent alpha")
@@ -174,9 +169,8 @@ func TestFailedTurnIsExportedAsErrorWithItsFixedType(t *testing.T) {
 
 func TestInterruptedTurnIsExportedWithItsOutcomeNotAsError(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
-	d := telemetryDriver(exporter, banyanTerms)
-	d.recorded.Begin()
-	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "stopped", Done: true, Outcome: contracts.TurnInterrupted}, outbox.Frame{})
+	d, agent := telemetryDriver(exporter, banyanTerms)
+	agent.answers(t, d, inputFrame("question"), contracts.Event{T: eventwire.EventReply, Text: "stopped", Done: true, Outcome: contracts.TurnInterrupted})
 	flushTelemetry(t, exporter)
 
 	turn := collector.named(t, "invoke_agent alpha")
@@ -200,9 +194,8 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 		{backendfixture.Kind, backendfixture.Telemetry},
 		{"undeclaredvendor", "undeclaredvendor"},
 	} {
-		d := telemetryDriver(exporter, func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: tc.vendor} })
-		d.recorded.Begin()
-		d.abandon(context.Background(), contracts.Event{T: eventwire.EventInput})
+		d, agent := telemetryDriver(exporter, func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: tc.vendor} })
+		agent.hangsUp(t, d, inputFrame("question"))
 	}
 	flushTelemetry(t, exporter)
 	var got []string
@@ -224,10 +217,11 @@ func TestTurnSpanNamesTheGenAIProviderOfEachVendor(t *testing.T) {
 func TestModelIsReadWhenTheTurnStarts(t *testing.T) {
 	collector, exporter := startTelemetryCollector(t)
 	model := "banyan-before"
-	d := telemetryDriver(exporter, func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind, Model: model} })
-	d.recorded.Begin()
-	model = "banyan-after"
-	d.abandon(context.Background(), contracts.Event{T: eventwire.EventInput})
+	d, agent := telemetryDriver(exporter, func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: backendfixture.Kind, Model: model} })
+	agent.during(t, d, inputFrame("question"), func() {
+		model = "banyan-after"
+		close(agent.says)
+	})
 	flushTelemetry(t, exporter)
 
 	turn := collector.named(t, "invoke_agent alpha")

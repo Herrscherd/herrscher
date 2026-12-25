@@ -15,8 +15,7 @@ func TestABackendNoticeIsDeliveredToTheNoticeSink(t *testing.T) {
 	defer cancel()
 	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
 	d.delivery.Start(ctx)
-	guard := tokenGuard{}
-	d.relayTurnEvent(ctx, &guard, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
+	d.voice.NotifyFromAgent(ctx, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
 	record := awaitNotice(t, gateway)
 	if record.notice.Code != contracts.CodeResumeLost {
 		t.Fatalf("delivered code = %v, want CodeResumeLost", record.notice.Code)
@@ -34,9 +33,8 @@ func TestABackendNoticeReachesTheAttachedTabs(t *testing.T) {
 		publish:   func(event contracts.Event) { tapped = append(tapped, event) },
 	})
 	d.delivery.Start(ctx)
-	guard := tokenGuard{}
 	wantCode := strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)
-	d.relayTurnEvent(ctx, &guard, contracts.Event{T: eventwire.EventBackendNotice, Value: wantCode})
+	d.voice.NotifyFromAgent(ctx, contracts.Event{T: eventwire.EventBackendNotice, Value: wantCode})
 	if len(tapped) != 1 || tapped[0].T != eventwire.EventBackendNotice || tapped[0].Value != wantCode || tapped[0].Text != "" {
 		t.Fatalf("attached tabs got %+v, want one backend_notice event carrying code %s and no text", tapped, wantCode)
 	}
@@ -75,8 +73,7 @@ func TestABackendNoticeSkipsAGatewayWithoutNoticeSink(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-	guard := tokenGuard{}
-	d.relayTurnEvent(ctx, &guard, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
+	d.voice.NotifyFromAgent(ctx, contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
 	d.delivery.Start(ctx)
 	drainNotices(t, d)
 	select {

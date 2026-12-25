@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -11,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -20,16 +18,15 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 	journal := eventjournal.New(time.UnixMicro(journalTestBase))
 	es := eventsocket.New(journal, time.Now)
 	defer es.Close()
+	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
 		name:    "s1",
-		link:    bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
+		link:    agent.link(),
 		publish: eventTap(es.Publish, "s1"),
 		sink:    sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
 	})
 
-	if _, _, ok := d.prepareTurn(context.Background(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Origin: "passerelle", Text: "bonjour"}}); !ok {
-		t.Fatal("prepareTurn refused the turn")
-	}
+	agent.isLeftWithoutAnswer(t, d, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Origin: "passerelle", Text: "bonjour"}})
 
 	if len(entries) != 1 || entries[0].Role != "user" || entries[0].Origin != "passerelle" {
 		t.Fatalf("user entry = %+v, want role user with origin passerelle", entries)

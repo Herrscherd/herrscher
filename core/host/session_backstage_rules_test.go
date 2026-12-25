@@ -150,13 +150,14 @@ func entryTexts(entries []backstageLine) []string {
 func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	gateway := &backstageGateway{}
 	var tapped []contracts.Event
+	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
 		sink:      sessionSink{Transcript: func(state.TranscriptEntry) error { return nil }},
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		name:      "w1",
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
-		link:      bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 1)),
+		link:      agent.link(),
 	})
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("w1", d)
@@ -169,9 +170,7 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	if !ok || item.Exchange != (exchange.Exchange{From: "lead", Genre: exchange.Message}) {
 		t.Fatalf("queued exchange = %+v, want from lead, genre message", item.Exchange)
 	}
-	if _, _, ok := d.prepareTurn(context.Background(), item); !ok {
-		t.Fatal("prepareTurn refused the session message")
-	}
+	agent.isLeftWithoutAnswer(t, d, item)
 	if hasHumanText(gateway.events, "corrige X") {
 		t.Fatalf("the session message reached a gateway: %+v", gateway.events)
 	}

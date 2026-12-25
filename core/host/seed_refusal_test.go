@@ -57,7 +57,7 @@ func TestRefusedSeedIsAnnouncedWithItsIncarnationAndTurn(t *testing.T) {
 
 func TestRefusedSeedWithoutATapIsRefusedQuietly(t *testing.T) {
 	driver := refusingDriver(t, nil)
-	if driver.SeedFrom("le seed", backlog.Handoff{}) {
+	if driver.engine.Seed("le seed", backlog.Handoff{}) == nil {
 		t.Fatal("a seed into a full queue is accepted")
 	}
 }

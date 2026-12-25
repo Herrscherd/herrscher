@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
@@ -39,18 +38,25 @@ func (r *sinkRecorder) abandoned() []string {
 func TestAKeptTurnOpensOnlyOnceTheStoreForgotIt(t *testing.T) {
 	for name, refuse := range map[string]bool{"forgotten": false, "still stored": true} {
 		t.Run(name, func(t *testing.T) {
-			st := openParkingState(t, t.TempDir()+"/state.json", "s1")
-			d, _ := recordedParkingDriver(&forgetfulStore{Store: st, refuse: refuse}, &lockedGate{})
-			keepRefusedTurn(t, d, "hello", pause.Cost)
-			if _, _, opened := d.prepareTurn(t.Context(), mustTake(t, d.backlog)); opened == refuse {
-				t.Fatalf("turn opened: %v, want %v", opened, !refuse)
-			}
-			if open := d.signature.TurnID() != ""; open == refuse {
-				t.Fatalf("the session has an open turn: %v, want %v", open, !refuse)
-			}
-			if stored := len(st.ParkedTurns("s1")) == 1; stored != refuse {
-				t.Fatalf("the turn is still stored: %v, want %v", stored, refuse)
-			}
+			synctest.Test(t, func(t *testing.T) {
+				st := openParkingState(t, t.TempDir()+"/state.json", "s1")
+				needs, _ := recordedParkingNeeds(&forgetfulStore{Store: st, refuse: refuse}, &lockedGate{})
+				agent := newStandInAgent()
+				needs.link = agent.link()
+				d := testDriver(needs)
+				keepRefusedTurn(t, d, "hello", pause.Cost)
+				startDriver(t.Context(), t, d)
+				synctest.Wait()
+				if opened := len(agent.heard) != 0; opened == refuse {
+					t.Fatalf("turn opened: %v, want %v", opened, !refuse)
+				}
+				if open := d.signature.TurnID() != ""; open == refuse {
+					t.Fatalf("the session has an open turn: %v, want %v", open, !refuse)
+				}
+				if stored := len(st.ParkedTurns("s1")) == 1; stored != refuse {
+					t.Fatalf("the turn is still stored: %v, want %v", stored, refuse)
+				}
+			})
 		})
 	}
 }
@@ -85,7 +91,8 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 		needs.link = bridgelink.New(toBridge, make(chan contracts.Event, 4))
 		d := testDriver(needs)
 		keepRefusedTurn(t, d, "kept", pause.Cost)
-		if !d.claimTurn() {
+		release, claimed := d.engine.Claim()
+		if !claimed {
 			t.Fatal("the turn slot is busy")
 		}
 		ctx, cancel := context.WithCancel(t.Context())
@@ -96,7 +103,7 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 			t.Fatalf("%d messages wait, want the relaunched turn taken", waiting)
 		}
 		d.engine.Interrupt()
-		d.releaseClaim()
+		release()
 		time.Sleep(time.Second)
 		synctest.Wait()
 		for len(toBridge) > 0 {
@@ -111,16 +118,4 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 			t.Fatalf("abandoned %q, want the interrupted turn once", got)
 		}
 	})
-}
-
-func TestAPickNeverKeepsTheTurnItClaims(t *testing.T) {
-	d, _, _ := newParkingDriver(t, &lockedGate{})
-	forged := backlog.Item{Event: contracts.Event{T: eventwire.EventPick, Value: "yes", TurnID: "turn-of-another", SessionIncarnation: "other", Agent: "other"}}
-	pick, _, ready := d.prepareTurn(t.Context(), forged)
-	if !ready {
-		t.Fatal("the pick is not passed on")
-	}
-	if pick.TurnID == "" || pick.TurnID == forged.Event.TurnID || pick.SessionIncarnation != "" || pick.Agent != "" {
-		t.Fatalf("the pick goes out as turn %q, incarnation %q, agent %q: want a fresh turn and no marks", pick.TurnID, pick.SessionIncarnation, pick.Agent)
-	}
 }

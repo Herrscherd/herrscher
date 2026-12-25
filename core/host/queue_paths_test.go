@@ -31,7 +31,7 @@ func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver
 
 func TestAFullQueueRefusingASeedFromAnnouncesItOnceWithItsTask(t *testing.T) {
 	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-	if driver.SeedFrom("tâche refusée", backlog.Handoff{}) {
+	if driver.engine.Seed("tâche refusée", backlog.Handoff{}) == nil {
 		t.Fatal("SeedFrom on a full queue reported a delivery")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche refusée" {
@@ -43,7 +43,7 @@ func TestAFullQueueRefusingASubmitAnnouncesItOnceWhenItsSendIsCancelled(t *testi
 	driver, tap := fullQueueDriver(t, time.Minute)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := driver.submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}, exchange.Exchange{}); !errors.Is(err, turnqueue.ErrCanceled) {
+	if err := driver.engine.Submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}, exchange.Exchange{}, nil); !errors.Is(err, turnqueue.ErrCanceled) {
 		t.Fatalf("submit on a full queue with a cancelled context = %v, want turnqueue.ErrCanceled", err)
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "passerelle" {

@@ -24,13 +24,14 @@ func TestClaimIdleRefusesASessionWithATurnOrAQueuedMessage(t *testing.T) {
 	}
 	release()
 
-	if !driver.enterTurn(t.Context()) {
-		t.Fatal("entering a turn on an idle session must succeed")
+	endTurn, held := driver.engine.Claim()
+	if !held {
+		t.Fatal("the turn slot of an idle session must be free")
 	}
 	if _, ok := sessions.claimIdle("s1"); ok {
 		t.Fatal("a session with a turn in flight must not be claimable")
 	}
-	driver.releaseTurn()
+	endTurn()
 
 	mustPush(t, driver.backlog, backlog.Item{})
 	if _, ok := sessions.claimIdle("s1"); ok {
@@ -64,23 +65,6 @@ func TestPumpExitsOnTeardownWhileAClaimIsHeld(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("a pump blocked by a rewind claim must still exit on teardown")
-	}
-}
-
-func TestInTurnFollowsTheTurnToken(t *testing.T) {
-	driver := testDriver(driverNeeds{name: "s1"})
-	if driver.engine.Working() {
-		t.Fatal("an idle driver must not report a turn")
-	}
-	if !driver.enterTurn(t.Context()) {
-		t.Fatal("entering a turn on an idle driver must succeed")
-	}
-	if !driver.engine.Working() {
-		t.Fatal("a driver holding its turn token must report a turn")
-	}
-	driver.releaseTurn()
-	if driver.engine.Working() {
-		t.Fatal("a released turn token must not report a turn")
 	}
 }
 
@@ -155,8 +139,9 @@ func TestRetireKeepsTheStoppingDriverClaimedUntilItsLateTurnEnds(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	oldRun := testDriver(driverNeeds{name: "s1"})
 	sessions.register("s1", oldRun)
-	if !oldRun.enterTurn(t.Context()) {
-		t.Fatal("entering the late turn of the old run must succeed")
+	endLateTurn, held := oldRun.engine.Claim()
+	if !held {
+		t.Fatal("the turn slot of the old run must be free")
 	}
 
 	stopCtx, stop := context.WithCancel(t.Context())
@@ -178,7 +163,7 @@ func TestRetireKeepsTheStoppingDriverClaimedUntilItsLateTurnEnds(t *testing.T) {
 	if _, ok := sessions.claimTurnSlot("s1"); ok {
 		t.Fatal("a claim must be refused while the late turn of the old run is in flight")
 	}
-	oldRun.releaseTurn()
+	endLateTurn()
 	select {
 	case <-retired:
 		t.Fatal("retire must not return before the old run has ended")

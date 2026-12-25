@@ -123,14 +123,14 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 		{
 			name: "agent delegated",
 			trigger: func(_ context.Context, d *sessionDriver) {
-				d.SeedFrom("task", backlog.Handoff{Delegated: true})
+				_ = d.engine.Seed("task", backlog.Handoff{Delegated: true})
 			},
 			wantWho:       "handoff",
 			wantDelegated: true,
 		},
 		{
 			name:    "handoff",
-			trigger: func(_ context.Context, d *sessionDriver) { d.SeedFrom("task", backlog.Handoff{}) },
+			trigger: func(_ context.Context, d *sessionDriver) { _ = d.engine.Seed("task", backlog.Handoff{}) },
 			wantWho: "handoff",
 		},
 		{
@@ -147,11 +147,11 @@ func TestHumanFrameSenderPerOrigin(t *testing.T) {
 		{
 			name: "gateway",
 			trigger: func(ctx context.Context, d *sessionDriver) {
-				if err := d.submit(ctx, contracts.Inbound{
+				if err := d.engine.Submit(ctx, contracts.Inbound{
 					Author:       "alice",
 					Text:         "task",
 					Conversation: contracts.Conversation{Gateway: "terminal", ID: "chan-1"},
-				}, exchange.Exchange{}); err != nil {
+				}, exchange.Exchange{}, nil); err != nil {
 					panic(err)
 				}
 			},

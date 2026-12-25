@@ -20,7 +20,7 @@ func guaranteedDriver() *sessionDriver {
 func TestQueueRefusesToDropAHandoffSentWithSeedFrom(t *testing.T) {
 	driver := guaranteedDriver()
 	fx := newQueueFixtureFor(t, driver)
-	if !driver.SeedFrom("tâche de spawn", backlog.Handoff{Delegated: true}) {
+	if err := driver.engine.Seed("tâche de spawn", backlog.Handoff{Delegated: true}); err != nil {
 		t.Fatal("SeedFrom refused on an empty queue")
 	}
 	id := driver.backlog.Waiting()[0].ID

@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
-	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -30,23 +29,20 @@ func (g *backstageGateway) Emit(e contracts.Event) {
 
 func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 	gateway := &backstageGateway{}
-	fromBridge := make(chan contracts.Event, 1)
+	agent := newStandInAgent()
 	var entries []state.TranscriptEntry
 	var tapped []contracts.Event
 	d := testDriver(driverNeeds{
 		name:      "w1",
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
-		link:      bridgelink.New(make(chan contracts.Event, 8), fromBridge),
+		link:      agent.link(),
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		sink:      sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
 	})
-	mustStartLink(t.Context(), t, d)
 
 	sender := backlog.Handoff{Delegated: true, Exchange: exchange.Exchange{From: "lead", Genre: exchange.Brief}}
-	if _, _, ok := d.prepareTurn(context.Background(), backlog.HandedOver("cherche le bug", "turn-1", sender)); !ok {
-		t.Fatal("prepareTurn refused the brief")
-	}
+	agent.isLeftWithoutAnswer(t, d, backlog.HandedOver("cherche le bug", "turn-1", sender))
 
 	for _, e := range gateway.events {
 		if e.T == eventwire.EventHuman {
@@ -63,19 +59,16 @@ func TestSessionExchangeReachesTapButNoGateway(t *testing.T) {
 
 func TestOperatorMessageStillReachesGateways(t *testing.T) {
 	gateway := &backstageGateway{}
-	fromBridge := make(chan contracts.Event, 1)
+	agent := newStandInAgent()
 	d := testDriver(driverNeeds{
 		name:      "w1",
 		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
-		link:      bridgelink.New(make(chan contracts.Event, 8), fromBridge),
+		link:      agent.link(),
 		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
 		sink:      sessionSink{Transcript: func(state.TranscriptEntry) error { return nil }},
 	})
-	mustStartLink(t.Context(), t, d)
 
-	if _, _, ok := d.prepareTurn(context.Background(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "bonjour"}}); !ok {
-		t.Fatal("prepareTurn refused the message")
-	}
+	agent.isLeftWithoutAnswer(t, d, inputFrame("bonjour"))
 	if !hasHumanText(gateway.events, "bonjour") {
 		t.Fatalf("gateway did not receive the operator message: %+v", gateway.events)
 	}

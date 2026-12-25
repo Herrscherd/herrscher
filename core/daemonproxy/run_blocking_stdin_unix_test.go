@@ -1,6 +1,6 @@
 //go:build unix
 
-package host
+package daemonproxy
 
 import (
 	"context"
@@ -16,25 +16,25 @@ import (
 )
 
 func TestProxyReturnsWhenTheDaemonClosesWhileStdinBlocks(t *testing.T) {
-	layout := testRuntime(t)
-	serveProxyDaemon(t, EventsSocketPathIn(layout, proxyTestInstance), func(conn net.Conn) {
+	layout := runtimetest.Layout(t)
+	daemontest.Handle(t, daemonlink.EventsPath(layout, testInstance), func(conn net.Conn) {
 		_, writeErr := io.WriteString(conn, `{"session":"a","seq":1}`+"\n")
 		obs.LogCleanup(writeErr)
 	})
 	stdin := blockingStdin(t)
-	ctx, cancel := context.WithTimeout(context.Background(), proxyTestTimeout)
+	ctx, cancel := context.WithTimeout(t.Context(), testTimeout)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- RunProxy(ctx, clitext.NewMessages(), layout, "", proxyTestInstance, ProxyEvents, stdin, io.Discard)
+		done <- Run(ctx, layout, testInstance, Events, stdin, io.Discard)
 	}()
 	select {
 	case err := <-done:
 		if err != nil {
-			t.Fatalf("RunProxy error = %v, want nil when the daemon closes", err)
+			t.Fatalf("Run error = %v, want nil when the daemon closes", err)
 		}
-	case <-time.After(proxyTestTimeout):
-		t.Fatal("RunProxy waits on a blocking stdin after the daemon closed its side")
+	case <-time.After(testTimeout):
+		t.Fatal("Run waits on a blocking stdin after the daemon closed its side")
 	}
 }
 

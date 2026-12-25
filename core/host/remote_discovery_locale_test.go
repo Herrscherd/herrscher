@@ -8,12 +8,14 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 )
 
 func TestRemoteDiscoveryFailureRendersInFrenchThroughTheHostCatalogue(t *testing.T) {
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
-	_, cause := SubscribeDaemonEvents(context.Background(), clitext.NewMessages(), testRuntime(t), "instance-absente")
+	_, cause := daemonlink.Subscribe(context.Background(), testRuntime(t), "instance-absente", protocol.EventCursor{})
 	if cause == nil {
 		t.Fatal("a daemon that is not running must refuse the events socket")
 	}

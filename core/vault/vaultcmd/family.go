@@ -74,7 +74,7 @@ func (c commands) setRun(ctx context.Context, input contracts.Input) (contracts.
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return cli.Data(keeper.Edit(ctx, true, func(opened *vault.Editor) (string, error) {
+	return cli.Data(keeper.edit(ctx, true, func(opened *vault.Editor) (string, error) {
 		if err := opened.Set(name, kind, value); err != nil {
 			return "", err
 		}
@@ -85,7 +85,7 @@ func (c commands) setRun(ctx context.Context, input contracts.Input) (contracts.
 func (c commands) removeRun(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name := strings.TrimSpace(input.Get(paramName))
 	keeper := c.keeper()
-	return cli.Data(keeper.Edit(ctx, false, func(opened *vault.Editor) (string, error) {
+	return cli.Data(keeper.edit(ctx, false, func(opened *vault.Editor) (string, error) {
 		if err := opened.Remove(name); err != nil {
 			return "", err
 		}
@@ -95,7 +95,7 @@ func (c commands) removeRun(ctx context.Context, input contracts.Input) (contrac
 
 func (c commands) rotateRun(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
 	keeper := c.keeper()
-	return cli.Data(keeper.Edit(ctx, false, func(opened *vault.Editor) (string, error) {
+	return cli.Data(keeper.edit(ctx, false, func(opened *vault.Editor) (string, error) {
 		if err := opened.Rotate(ctx); err != nil {
 			return "", err
 		}

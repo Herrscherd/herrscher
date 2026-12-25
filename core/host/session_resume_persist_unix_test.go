@@ -8,8 +8,10 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
 func resumeHubWith(t *testing.T, sess state.Session) (*hub, *state.State) {
@@ -19,10 +21,10 @@ func resumeHubWith(t *testing.T, sess state.Session) (*hub, *state.State) {
 	if err := st.AddSessionInSlot(sess, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	if err := ensureRuntimeDir(clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, "", sess.Name)); err != nil {
+	if err := layout.Check(daemonlink.SessionCommandPath(layout, "", sess.Name)); err != nil {
 		t.Fatal(err)
 	}
-	answeringListener(t, SessionCommandSocketPathIn(layout, "", sess.Name))
+	daemontest.Handle(t, daemonlink.SessionCommandPath(layout, "", sess.Name), hangUp)
 	h := newHub(st, nil, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil), config.PluginWritesAllow)
 	h.runtime = layout
 	return h, st

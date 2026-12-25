@@ -1,47 +1,15 @@
 package host
 
 import (
-	"bufio"
 	"context"
 	"errors"
-	"net"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvecmd"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 )
-
-type capturingDispatcher struct {
-	token string
-}
-
-func (c *capturingDispatcher) Dispatch(ctx context.Context, _ []string) (string, error) {
-	c.token = authz.CallerToken(ctx)
-	return "ok", nil
-}
-
-func TestCommandSocketCarriesTheCallerToken(t *testing.T) {
-	server, client := net.Pipe()
-	disp := &capturingDispatcher{}
-	done := make(chan struct{})
-	go func() {
-		handleCommandConn(context.Background(), server, disp, time.Second)
-		close(done)
-	}()
-	if _, err := client.Write([]byte(`{"argv":["approve","ask"],"token":"tok-s1"}` + "\n")); err != nil {
-		t.Fatalf("write request: %v", err)
-	}
-	if _, err := bufio.NewReader(client).ReadBytes('\n'); err != nil {
-		t.Fatalf("read answer: %v", err)
-	}
-	<-done
-	if disp.token != "tok-s1" {
-		t.Fatalf("the dispatch saw token %q, want the one the request carried", disp.token)
-	}
-}
 
 func approveAskWithToken(t *testing.T, sessionTab *sessionTable, token, session string) (string, error) {
 	t.Helper()

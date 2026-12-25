@@ -3,25 +3,26 @@
 package host
 
 import (
-	"errors"
 	"path/filepath"
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
 func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	name := "golive-" + newTurnID()
-	if err := ensureRuntimeDir(clitext.NewMessages(), layout, SessionCommandSocketPathIn(layout, "", name)); err != nil {
+	if err := layout.Check(daemonlink.SessionCommandPath(layout, "", name)); err != nil {
 		t.Fatal(err)
 	}
-	answeringListener(t, SessionCommandSocketPathIn(layout, "", name))
+	daemontest.Handle(t, daemonlink.SessionCommandPath(layout, "", name), hangUp)
 	h := newHub(
 		state.NewState(filepath.Join(t.TempDir(), "state.json")),
 		nil,
@@ -35,8 +36,8 @@ func TestGoLiveReportsACommandSocketItCannotOpen(t *testing.T) {
 	)
 	h.runtime = layout
 	err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "incarnation"})
-	if !errors.Is(err, errSocketTaken) {
-		t.Fatalf("goLive with a taken command socket = %v, want errSocketTaken", err)
+	if !isTaken(err) {
+		t.Fatalf("goLive with a taken command socket = %v, want the socket another daemon serves", err)
 	}
 	if _, live := h.live[name]; live {
 		t.Fatal("a session whose command socket is taken was reported live")

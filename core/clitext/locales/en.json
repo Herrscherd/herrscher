@@ -3170,6 +3170,11 @@
     "other": "rebuilt \"{{.Version}}\", restarting the daemon…"
   },
   {
+    "id": "cli.host.service.rebuilt_unversioned",
+    "description": "Reply of a host command, service rebuilt and its new version could not be read",
+    "other": "rebuilt, restarting the daemon…"
+  },
+  {
     "id": "cli.host.session.budget_persist",
     "description": "Error of a host command, the budget of a session could not be saved",
     "other": "persist budget for {{.Name}}"
@@ -3178,6 +3183,11 @@
     "id": "cli.host.service.rebuilt_restart_failed",
     "description": "Error of a host command, the daemon was rebuilt but its restart failed",
     "other": "rebuilt {{.Version}} but restart failed"
+  },
+  {
+    "id": "cli.host.service.rebuilt_unversioned_restart_failed",
+    "description": "Error of a host command, the daemon was rebuilt, its new version could not be read and its restart failed",
+    "other": "rebuilt but restart failed"
   },
   {
     "id": "cli.host.service.update_failed",
@@ -4092,11 +4102,6 @@
     "other": "command socket: empty response"
   },
   {
-    "id": "cli.host.fault.command_socket_absent",
-    "description": "Host command error shown to the operator (command socket absent)",
-    "other": "no daemon listens on the command socket"
-  },
-  {
     "id": "cli.host.fault.approval_not_owned",
     "description": "Host command error shown to the operator (approval not owned)",
     "other": "approval belongs to another session"
@@ -4340,11 +4345,6 @@
     "id": "cli.host.fault.still_stopping",
     "description": "The previous bridge of a session is still stopping when a new start asks for it within the grace",
     "other": "the previous bridge of this session is still stopping"
-  },
-  {
-    "id": "cli.host.fault.instance_locked",
-    "description": "Host command error shown to the operator (instance lock held by another daemon)",
-    "other": "another daemon already holds the lock of this instance: stop it or pass --instance"
   },
   {
     "id": "cli.host.fault.socket_taken",
@@ -13766,11 +13766,6 @@
     "other": "events socket {{.Path}}"
   },
   {
-    "id": "cli.daemon.instance_locked",
-    "description": "The instance lock file or mutex is held by another live daemon, Path names it",
-    "other": "another daemon already holds the lock of this instance: {{.Path}}"
-  },
-  {
     "id": "cli.daemon.socket_taken",
     "description": "A daemon socket path already answers for another live daemon, Path gives the path and Detail carries the cause",
     "other": "socket {{.Path}}"
@@ -13786,14 +13781,29 @@
     "other": "cannot clone {{.Project}} onto {{.Host}}"
   },
   {
-    "id": "cli.lock.dir",
-    "description": "The state lock directory is unreachable, Detail carries the cause",
-    "other": "state lock directory"
-  },
-  {
     "id": "cli.lock.unsafe",
     "description": "The lock file cannot be used, Path names it and Detail carries the cause",
     "other": "lock file {{.Path}} cannot be used"
+  },
+  {
+    "id": "cli.lock.held",
+    "description": "Another daemon already serves the state file, Path names that file",
+    "other": "another herrscher is already serving {{.Path}}\nOnly one daemon may serve a state file: a second one answers every message a second time.\nStop the other one, or pass --state to serve a separate world."
+  },
+  {
+    "id": "cli.lock.held_by",
+    "description": "Another daemon already serves the state file, Path names that file and PID the process of that daemon",
+    "other": "another herrscher is already serving {{.Path}} (pid {{.PID}})\nOnly one daemon may serve a state file: a second one answers every message a second time.\nStop the other one, or pass --state to serve a separate world."
+  },
+  {
+    "id": "cli.lock.instance_held",
+    "description": "The instance lock file or mutex is held by another live daemon, Path names it",
+    "other": "another daemon already holds the lock of this instance ({{.Path}}): stop it or pass --instance"
+  },
+  {
+    "id": "cli.runtime.unsafe_dir.not_dir",
+    "description": "The path of the private runtime directory is something else than a directory, Path names it",
+    "other": "private runtime directory {{.Path}} cannot be used: it is not a directory. Remove it and herrscher creates the directory."
   },
   {
     "id": "cli.runtime.unsafe_dir.symlink",
@@ -13814,11 +13824,6 @@
     "id": "cli.runtime.unsafe_dir",
     "description": "The private runtime directory cannot be used, Path names it and Detail carries the reason",
     "other": "private runtime directory {{.Path}} cannot be used"
-  },
-  {
-    "id": "cli.lock.state",
-    "description": "The state lock cannot be taken, Detail carries the cause",
-    "other": "state lock"
   },
   {
     "id": "cli.memory.unknown_kind",

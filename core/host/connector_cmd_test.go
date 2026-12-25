@@ -25,6 +25,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -34,11 +37,11 @@ type connRig struct {
 
 	fake         *connectorstest.Fake
 	stopServing  context.CancelFunc
-	served       commandAcceptor
+	served       daemonsocket.Serving
 	catalog      connectors.Catalog
 	worktree     string
 	hub          *hub
-	eventSockets *eventSocket
+	eventSockets *eventsocket.Socket
 	gateway      *operatorGateway
 	partDir      string
 }
@@ -100,15 +103,15 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	notices := &noticeSlot{}
 	hosted := newConnectorHost(clitext.NewMessages(), testLanguage(), st, notices, []connectors.Service{serve(connectorService(partDir, st, connector).WithPeerFamilies([]*contracts.Connector{connector}))})
 	hosted.register(reg)
-	journal := newEventJournal()
+	journal := eventjournal.New(time.Now())
 	watch, err := sessionWatchNode(clitext.NewMessages(), st, journal)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := mountSessionFamily(reg, watch); err != nil {
+	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
-	eventSockets := newJournaledEventSocket(journal)
+	eventSockets := eventsocket.New(journal, time.Now)
 	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
 	journaled := func(session string, event contracts.Event) {
@@ -123,9 +126,16 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	socket := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	served := acceptCommands(ctx, openTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket), asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout, serverJoinBudget, func(budget time.Duration) {
-		t.Errorf("command handler overran its join budget of %v", budget)
-	})
+	listener, err := daemonsocket.Listen(ctx, isolatedRuntimeDir(t), socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &daemonsocket.Server{
+		Commands:   asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()},
+		JoinBudget: commandGuard,
+		OnOverrun:  func(budget time.Duration) { t.Errorf("command handler overran its join budget of %v", budget) },
+	}
+	served := server.Serve(ctx, listener)
 	return connRig{
 		escalationRig: escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, events: events},
 		catalog:       catalog,
@@ -719,28 +729,6 @@ func TestNoVerbPrintsTheSecretOfAKeyedInstance(t *testing.T) {
 	}
 	if lent := rig.fake.Lent(); len(lent) == 0 || lent[0] != "ya29.leak" {
 		t.Fatalf("the plugin was lent %q, want the secret", lent)
-	}
-}
-
-func TestTheConnectorCheckDegradesOnlyWhenAnInstanceNeedsItsCommand(t *testing.T) {
-	partDir := t.TempDir()
-	fake := connectorstest.New(t, "alpha")
-	fake.BreakTool()
-	service := connectorService(partDir, nil, fake.Connector())
-	report, facts := connectorProbe(service).Run(t.Context(), false)
-	if report.State != contracts.HealthOK || facts.Connector == nil || facts.Connector.Count != 0 || facts.Connector.Version != "" || facts.Connector.Name != "alphas" {
-		t.Fatalf("no instance and no command: %+v, %+v, want ok", report, facts.Connector)
-	}
-	if err := service.Catalog().Add(t.Context(), connectors.Instance{Name: "bravo", Kind: connectorstest.KindLinked}, nil, ""); err != nil {
-		t.Fatal(err)
-	}
-	report, facts = connectorProbe(service).Run(t.Context(), false)
-	if report.State != contracts.HealthDegraded || facts.Connector.Count != 1 || facts.Connector.Remedy != "fake.remedy" {
-		t.Fatalf("an instance and no command: %+v, %+v, want degraded with the remedy", report, facts.Connector)
-	}
-	report, facts = connectorProbe(connectorService(partDir, nil, connectorstest.New(t, "alpha").Connector())).Run(t.Context(), false)
-	if report.State != contracts.HealthOK || facts.Connector.Version != connectorstest.Version {
-		t.Fatalf("an instance and its command: %+v, %+v, want ok with the version", report, facts.Connector)
 	}
 }
 

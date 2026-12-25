@@ -5,7 +5,6 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/config"
@@ -48,14 +47,4 @@ func ignoredConfigFacts(ignored []config.IgnoredValue) []health.ConfigValue {
 		facts = append(facts, health.ConfigValue{Key: value.Key, Value: value.Shown(), Reason: value.Reason.Error(), Fallback: value.Fallback.String()})
 	}
 	return facts
-}
-
-func configProbes(inputs healthInputs) []health.Probe {
-	if len(inputs.configIgnored) == 0 {
-		return nil
-	}
-	return []health.Probe{{
-		Check: health.Check{Group: health.GroupCore, Name: health.ServiceConfig, Facts: health.Facts{ConfigIgnored: inputs.configIgnored}},
-		Run:   reportRun(contracts.ProbeReport{State: contracts.HealthDegraded}),
-	}}
 }

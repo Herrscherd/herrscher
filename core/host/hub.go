@@ -27,6 +27,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
+	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
@@ -34,6 +37,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/service"
@@ -61,13 +65,13 @@ type hub struct {
 	messages    *clitext.Messages
 	log         *slog.Logger
 
-	sink    *warningSink
+	sink    *warnsink.Sink
 	hosts   manager.Hosts
 	stopped <-chan struct{}
 
 	coordinator    contracts.Coordinator
 	eventPublisher func(session string, event contracts.Event)
-	eventSocket    *eventSocket
+	eventSocket    *eventsocket.Socket
 
 	gate budgetGate
 
@@ -84,7 +88,7 @@ type hub struct {
 
 	listenedSessions map[string]struct{}
 	closed           bool
-	deferred         []warningAwait
+	deferred         []warnsink.Await
 
 	teardownGrace    time.Duration
 	warnBudget       time.Duration
@@ -150,7 +154,7 @@ func (h *hub) bindSessionState() {
 }
 
 func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir string, reg *cli.Registry, m *metrics.Registry, approvals *approvaldesk.Desk, sessions *sessionTable, writes config.PluginWrites, opts ...hubOption) *hub {
-	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warningWriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
+	created := &hub{folds: transcripts.NewCache(st.Log()), branches: worktree.NewWorktreer(sessions.messages, ""), log: slog.Default(), st: st, sup: sup, gws: gws, partDir: partDir, reg: reg, metrics: m, accessAsked: func(string) bool { return false }, messages: sessions.messages, live: make(map[string]liveSession), teardownGrace: defaultTeardownGrace, warnBudget: warnsink.WriteBudget, approvals: approvals, sessions: sessions, listen: control.Listen, relaunchStop: make(chan struct{}), writes: writes}
 	created.bindSessionState()
 	sessions.readAdmission = created.admitTranscriptRead
 	sessions.routes = created.routeMention
@@ -163,7 +167,7 @@ func newHub(st *state.State, sup *supervisor.Supervisor, gws []Deps, partDir str
 			return folds.Summary(state.TranscriptPath(partDir, name)).LastTs
 		}
 	}
-	created.sink = newWarningSink(created.messages, created.warnings, created.lostWarningLine, slog.Default(), withWriteBudget(created.warnBudget), withStillRunningLine(created.writeStillRunningLine))
+	created.sink = warnsink.New(created.warnings, warnsink.Lines{Lost: created.lostWarningLine, StillRunning: created.writeStillRunningLine}, slog.Default(), created.warnBudget)
 	created.warnings = created.sink
 	if sup != nil {
 		sup.SetFailureSink(created.reportSessionFailure)
@@ -189,6 +193,10 @@ func (h *hub) operatorCommands() asOperator {
 
 func (h *hub) sessionCommands(name string) asSession {
 	return asSession{disp: h, session: name, lang: h.sessionLanguageSource(name), messages: h.messages}
+}
+
+func (h *hub) sessionServer(name string) daemonsocket.Server {
+	return daemonsocket.Server{Commands: h.sessionCommands(name), CancelOnHangUp: true, JoinBudget: h.teardownGrace / teardownLateShare, OnOverrun: h.warnCommandHandlerOverrun}
 }
 
 func (h *hub) reportSessionFailure(sess state.Session, stage supervisor.Stage, cause error) {
@@ -772,4 +780,11 @@ var (
 
 func (h *hub) AgentVoices(gateway string) []contracts.AgentVoice {
 	return h.voices.AgentVoices(gateway)
+}
+
+func (h *hub) eventJournal() *eventjournal.Journal {
+	if h.sessions == nil || h.sessions.journal == nil {
+		return eventjournal.New(time.Now())
+	}
+	return h.sessions.journal
 }

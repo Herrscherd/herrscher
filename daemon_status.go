@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -26,7 +27,7 @@ var errDaemonExited = errors.New("the daemon process exited before taking the st
 func runDaemonStatus(ctx context.Context, messages *clitext.Messages, mayStart bool) error {
 	lang := clitext.ClientLanguage()
 	statePath := host.DefaultStatePath()
-	running, err := daemonRunning(messages, statePath)
+	running, err := daemonRunning(statePath)
 	if err != nil {
 		return host.LocalizeError(messages, lang, err)
 	}
@@ -51,13 +52,13 @@ func usageExit(messages *clitext.Messages) error {
 	return exitStatusError{code: exitUsage}
 }
 
-func daemonRunning(messages *clitext.Messages, statePath string) (bool, error) {
-	unlock, err := host.LockState(messages, statePath)
+func daemonRunning(statePath string) (bool, error) {
+	unlock, err := daemonlock.State(statePath)
 	if err == nil {
 		unlock()
 		return false, nil
 	}
-	if host.IsStateLockHeld(err) {
+	if _, held := errors.AsType[*daemonlock.HeldError](err); held {
 		return true, nil
 	}
 	return false, err
@@ -115,7 +116,7 @@ func awaitDaemon(ctx context.Context, messages *clitext.Messages, lang i18n.Lang
 		case <-deadline.C:
 			return renderError(messages, lang, errDaemonExited, clitext.BareDaemonStartTimeout, clitext.Params{clitext.ParamWait: daemonStartTimeout.String(), clitext.ParamPath: logPath})
 		case <-ticker.C:
-			running, err := daemonRunning(messages, statePath)
+			running, err := daemonRunning(statePath)
 			if err != nil {
 				return host.LocalizeError(messages, lang, err)
 			}

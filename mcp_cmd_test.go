@@ -7,11 +7,12 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
 func TestMCPWeightRoutesToTheWeightVerbNotTheSessionServer(t *testing.T) {
-	t.Setenv(host.SessionCommandSocketVar, "")
+	t.Setenv(envx.CommandSocketVar, "")
 	t.Setenv("HERRSCHER_STATE_DIR", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	err := runMCP(context.Background(), host.RuntimeLayout{}, clitext.NewMessages(), []string{mcpWeightSubcommand})

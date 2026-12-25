@@ -242,7 +242,7 @@ behalf: only you run it.
 `approve allow`, `approve deny`, `approve rule`, `approve mode`, `approve defaults` and
 `approve quiet` go to the command socket the CLI resolves. That is the one named by `HERRSCHER_COMMAND_SOCKET`
 when the variable is set, and the operator's socket otherwise
-(`core/host/cmdsocket_remote.go`). With the variable set, they reach the session's
+(`CommandTarget` in `core/daemonlink/command.go`). With the variable set, they reach the session's
 own socket, where the agent role refuses `approve allow` and `approve deny` and
 puts `approve rule` and `approve mode` to the operator as a question
 ([Self tools](self-tools.md#what-it-may-change)). Without it, they reach the
@@ -331,12 +331,12 @@ reads the variable). Without the variable, any
 `herrscher` subcommand on sessions, approvals, hosts or roles reaches the
 operator's socket as `owner` while a daemon runs, `herrscher approve allow <id>`
 included (`forwardDaemonOwnedCommands` in `core/host/operator.go`, through
-`commandSocketTarget` in `core/host/cmdsocket_remote.go`). The hook sees a
+`CommandTarget` in `core/daemonlink/command.go`). The hook sees a
 command string, not what the command does, so it cannot tell those calls from
 any other.
 
 Session sockets are not protected either. Each session's command socket path
-follows from its name (`core/host/cmdsocket_unix.go`), and `session list`, which
+follows from its name (`SessionCommandPath` in `core/daemonlink/path.go`), and `session list`, which
 an agent may run, shows every name. Any process of the same user can connect to
 any session's socket, and the daemon serves that connection with the rights of
 the session that owns the socket, not the caller's. A shell of any session can

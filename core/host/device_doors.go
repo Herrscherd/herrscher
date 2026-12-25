@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/cli"
+	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/devices"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -21,7 +22,9 @@ type deviceChannels struct {
 }
 
 func (c deviceChannels) ServeCommands(ctx context.Context, conn net.Conn, device devicelink.Identity) {
-	handleCommandConn(ctx, conn, c.hub.deviceCommands(device), defaultCommandReadTimeout)
+	commands := c.hub.deviceCommands(device)
+	server := daemonsocket.Server{Commands: commands, CancelOnHangUp: true, OnMalformed: commands.auditMalformed}
+	server.Answer(ctx, conn)
 }
 
 func (c deviceChannels) MayWatchEvents(principal authz.Principal) bool {
@@ -29,7 +32,7 @@ func (c deviceChannels) MayWatchEvents(principal authz.Principal) bool {
 }
 
 func (c deviceChannels) AttachEvents(conn net.Conn, lost func()) (func(), <-chan struct{}) {
-	return c.hub.eventSocket.attach(conn, lost)
+	return c.hub.eventSocket.Attach(conn, lost)
 }
 
 func deviceSettings(cfg config.Config) devicelink.Settings {

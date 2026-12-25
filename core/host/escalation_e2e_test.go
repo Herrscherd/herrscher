@@ -17,12 +17,14 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/daemontest"
 )
 
 type escalationRig struct {
@@ -85,17 +87,14 @@ func newEscalationRigOn(t *testing.T, publish func(string, contracts.Event)) esc
 	if err := mountSessionFamily(reg, sessionSendLeaf(testSessionLeafNames(), sessionTab), sessionPickLeaf(testSessionLeafNames(), clitext.NewMessages(), fixedLanguage(i18n.English), nil, approvalTab, sessionTab)); err != nil {
 		t.Fatal(err)
 	}
-	mountConfigFamily(t, reg, envFile)
 	notices := &noticeSlot{}
-	mountEnvFamily(t, reg, envFile, notices)
+	mountSettingsAt(t, reg, envFile, notices)
 	desk := newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, approvalTab, sessionTab)
 	events := &eventLog{}
 	h := testHub(t, &hub{messages: clitext.NewMessages(), warnings: io.Discard, st: st, reg: reg, desk: desk, approvals: approvalTab, sessions: sessionTab, live: make(map[string]liveSession), eventPublisher: events.publish, selfRestarts: newSelfRestarts(st)})
 	notices.bind(h.announce)
 	socket := testSocketPath(t, "s1.sock")
-	ctx, cancel := context.WithCancel(t.Context())
-	t.Cleanup(cancel)
-	serveTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket, asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout)
+	daemontest.ServeWith(t, isolatedRuntimeDir(t), socket, h.sessionServer("s1"))
 	return escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, envFile: envFile, events: events}
 }
 
@@ -103,7 +102,7 @@ func (r escalationRig) dispatchAsync(t *testing.T, argv []string) <-chan error {
 	t.Helper()
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := dispatchLiveCommand(t.Context(), clitext.NewMessages(), isolatedRuntimeDir(t), r.socket, argv)
+		_, err := daemonlink.Dispatch(t.Context(), isolatedRuntimeDir(t), r.socket, argv)
 		done <- err
 	}()
 	return done
@@ -127,7 +126,7 @@ func (r escalationRig) refusalWithoutAQuestion(t *testing.T, argv ...string) err
 
 func (r escalationRig) dispatch(t *testing.T, argv ...string) (string, error) {
 	t.Helper()
-	out, _, err := dispatchLiveCommand(t.Context(), clitext.NewMessages(), isolatedRuntimeDir(t), r.socket, argv)
+	out, err := daemonlink.Dispatch(t.Context(), isolatedRuntimeDir(t), r.socket, argv)
 	return out, err
 }
 
@@ -274,7 +273,7 @@ func TestAClientThatHangsUpWithdrawsItsQuestion(t *testing.T) {
 	ctx, hangUp := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		_, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), isolatedRuntimeDir(t), rig.socket, []string{"approve", "rule", "allow Read(*)"})
+		_, err := daemonlink.Dispatch(ctx, isolatedRuntimeDir(t), rig.socket, []string{"approve", "rule", "allow Read(*)"})
 		done <- err
 	}()
 	onlyPending(t, rig.approvals)
@@ -361,11 +360,11 @@ func TestASessionNeverUnsetsASecret(t *testing.T) {
 }
 
 func TestASecretValueNeverReachesTheStreamOnItsWayToTheOperator(t *testing.T) {
-	es := newEventSocket()
-	defer es.closeAll()
+	es := testEventSocket()
+	defer es.Close()
 	server, client := net.Pipe()
 	defer obs.CloseRead(client)
-	es.add(server)
+	es.Attach(server, func() {})
 
 	rig := newEscalationRigOn(t, es.Publish)
 	done := rig.dispatchAsync(t, []string{"config", "set", "--key", "mail.password", "--value", "hunter2"})

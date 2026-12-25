@@ -6,7 +6,9 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -136,7 +138,7 @@ func runSeedVerb(ctx context.Context, messages *clitext.Messages, newOneShot fun
 	reply, err := runOneShotSeedCommand(
 		ctx, store, input.Get(paramName), input.Get("task"),
 		turnID, runtime,
-		coord, layout, instID, forwarderFor(messages, layout),
+		coord, layout, instID, forwarderFor(layout),
 	)
 	if err != nil {
 		return seedOutcome{}, err
@@ -189,6 +191,24 @@ func (t *sessionTable) knownOrigin(name string) bool {
 		}
 	}
 	return false
+}
+
+func parseAttachmentPaths(messages *clitext.Messages, raw string) ([]contracts.Attachment, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	var paths []string
+	if err := json.Unmarshal([]byte(raw), &paths); err != nil {
+		return nil, messages.CausedFailure(i18n.English, err, clitext.DaemonAttachments, nil)
+	}
+	out := make([]contracts.Attachment, 0, len(paths))
+	for _, path := range paths {
+		out = append(out, contracts.Attachment{
+			Filename: filepath.Base(path),
+			URL:      (&url.URL{Scheme: "file", Path: path}).String(),
+		})
+	}
+	return out, nil
 }
 
 func sendToSession(ctx context.Context, sessions *sessionTable, input contracts.Input) error {

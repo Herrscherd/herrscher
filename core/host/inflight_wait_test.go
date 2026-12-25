@@ -1,14 +1,12 @@
 package host
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -18,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 type inflightPath struct {
@@ -31,31 +30,6 @@ func inflightPaths() []inflightPath {
 		{name: "stopLive", run: func(h *hub, _ string) { h.stopLive() }},
 		{name: "closeAndRemoveSockets", run: func(h *hub, _ string) { obs.LogCleanup(h.closeAndRemoveSockets()) }},
 	}
-}
-
-type gatedWarnings struct {
-	marker    string
-	entered   chan struct{}
-	release   chan struct{}
-	enterOnce sync.Once
-	openOnce  sync.Once
-	out       lockedBuffer
-}
-
-func newGatedWarnings(marker string) *gatedWarnings {
-	return &gatedWarnings{marker: marker, entered: make(chan struct{}), release: make(chan struct{})}
-}
-
-func (g *gatedWarnings) Write(p []byte) (int, error) {
-	if bytes.Contains(p, []byte(g.marker)) {
-		g.enterOnce.Do(func() { close(g.entered) })
-		<-g.release
-	}
-	return g.out.Write(p)
-}
-
-func (g *gatedWarnings) open() {
-	g.openOnce.Do(func() { close(g.release) })
 }
 
 func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.Writer, opts ...hubOption) *hub {
@@ -72,10 +46,7 @@ func newInflightHub(t *testing.T, name string, grace time.Duration, warnings io.
 	h := newHub(st, sup, nil, t.TempDir(), nil, nil, testApprovals(t), newSessionTable(owner, nil, nil), config.PluginWritesAllow, append([]hubOption{withWarnings(warnings)}, opts...)...)
 	h.runtime = layout
 	h.teardownGrace = grace
-	t.Cleanup(func() {
-		h.sink.Close()
-		awaitSinkLog(t, h.sink)
-	})
+	t.Cleanup(h.sink.Close)
 	t.Cleanup(h.stopLive)
 	return h
 }
@@ -89,24 +60,6 @@ func startAcceptFailure(t *testing.T, grace time.Duration, warnings io.Writer) (
 		t.Fatal(err)
 	}
 	return h, name
-}
-
-func awaitGatedWrite(t *testing.T, warnings *gatedWarnings) {
-	t.Helper()
-	select {
-	case <-warnings.entered:
-	case <-time.After(asyncWaitGuard):
-		t.Fatal("the warning was never written")
-	}
-}
-
-func runInBackground(run func()) <-chan struct{} {
-	returned := make(chan struct{})
-	go func() {
-		defer close(returned)
-		run()
-	}()
-	return returned
 }
 
 func hubOverrunText(h *hub, _ string) string {
@@ -132,26 +85,26 @@ func stuckStartupOverrunText(h *hub, _ string) string {
 func TestStopWaitsForTheAcceptFailureWarningToBeWritten(t *testing.T) {
 	for _, path := range inflightPaths() {
 		t.Run(path.name, func(t *testing.T) {
-			warnings := newGatedWarnings(errTerminalAccept.Error())
-			t.Cleanup(warnings.open)
+			warnings := warntest.NewGate(errTerminalAccept.Error())
+			t.Cleanup(warnings.Open)
 			h, name := startAcceptFailure(t, time.Minute, warnings)
-			awaitGatedWrite(t, warnings)
+			warnings.AwaitWrite(t)
 
-			returned := runInBackground(func() { path.run(h, name) })
+			returned := warntest.Background(func() { path.run(h, name) })
 			select {
 			case <-returned:
 				t.Fatal("returned before the accept failure warning was written")
 			case <-time.After(100 * time.Millisecond):
 			}
 
-			warnings.open()
+			warnings.Open()
 			select {
 			case <-returned:
 			case <-time.After(5 * time.Second):
 				t.Fatal("did not return once the accept failure warning was written")
 			}
-			if !strings.Contains(warnings.out.String(), errTerminalAccept.Error()) {
-				t.Fatalf("returned without the accept failure warning: %q", warnings.out.String())
+			if !strings.Contains(warnings.Out.String(), errTerminalAccept.Error()) {
+				t.Fatalf("returned without the accept failure warning: %q", warnings.Out.String())
 			}
 		})
 	}
@@ -161,7 +114,7 @@ type blockedWriterCase struct {
 	name   string
 	paths  []inflightPath
 	bound  time.Duration
-	start  func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub
+	start  func(t *testing.T, name string, grace time.Duration, warnings *warntest.Gate) *hub
 	marker func(name string) string
 	want   func(h *hub, name string) string
 }
@@ -172,14 +125,14 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 			name:  "accept failure",
 			paths: inflightPaths(),
 			bound: blockedStopBound(budget),
-			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
+			start: func(t *testing.T, name string, grace time.Duration, warnings *warntest.Gate) *hub {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.listen = brokenFirstListen()
 				if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
 					t.Fatal(err)
 				}
-				awaitGatedWrite(t, warnings)
+				warnings.AwaitWrite(t)
 				return h
 			},
 		},
@@ -187,7 +140,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 			name:  "teardown overrun",
 			paths: []inflightPath{{name: "goDead", run: func(h *hub, session string) { h.goDead(session) }}},
 			bound: blockedStopBound(budget),
-			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
+			start: func(t *testing.T, name string, grace time.Duration, warnings *warntest.Gate) *hub {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				if err := h.goLive(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}); err != nil {
@@ -207,17 +160,17 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 			name:  "session start",
 			paths: inflightPaths(),
 			bound: blockedStopBound(budget),
-			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
+			start: func(t *testing.T, name string, grace time.Duration, warnings *warntest.Gate) *hub {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.startBridge = func(state.Session, time.Duration) error { return errors.New("bridge refused") }
 				sess := state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"}
-				sessionStart := runInBackground(func() { obs.LogCleanup(h.goLiveBridged(t.Context(), sess)) })
+				sessionStart := warntest.Background(func() { obs.LogCleanup(h.goLiveBridged(t.Context(), sess)) })
 				t.Cleanup(func() {
-					warnings.open()
-					awaitBackground(t, sessionStart, "the refused session start did not return once its warning was written")
+					warnings.Open()
+					warntest.Await(t, sessionStart, "the refused session start did not return once its warning was written")
 				})
-				awaitGatedWrite(t, warnings)
+				warnings.AwaitWrite(t)
 				return h
 			},
 		},
@@ -225,7 +178,7 @@ func blockedWriterCases(budget time.Duration) []blockedWriterCase {
 			name:  "startup ignoring cancel",
 			paths: []inflightPath{{name: "closeAndRemoveSockets", run: func(h *hub, _ string) { obs.LogCleanup(h.closeAndRemoveSockets()) }}},
 			bound: blockedStopBound(budget),
-			start: func(t *testing.T, name string, grace time.Duration, warnings *gatedWarnings) *hub {
+			start: func(t *testing.T, name string, grace time.Duration, warnings *warntest.Gate) *hub {
 				t.Helper()
 				h := newInflightHub(t, name, grace, warnings, withWarnBudget(budget))
 				h.listen = brokenFirstListen()
@@ -266,19 +219,19 @@ func TestBlockedWarningWriterDoesNotHoldStopPastTheBudget(t *testing.T) {
 func runBlockedWriterCase(t *testing.T, c blockedWriterCase, path inflightPath) {
 	t.Helper()
 	name := "inflight-" + newTurnID()
-	logs := captureDefaultLog(t)
-	warnings := newGatedWarnings(blockedWriterMarker(c, name))
-	t.Cleanup(warnings.open)
+	logs := warntest.CaptureDefaultLog(t)
+	warnings := warntest.NewGate(blockedWriterMarker(c, name))
+	t.Cleanup(warnings.Open)
 	h := c.start(t, name, blockedGrace, warnings)
 
 	started := time.Now()
-	returned := runInBackground(func() { path.run(h, name) })
+	returned := warntest.Background(func() { path.run(h, name) })
 	t.Cleanup(func() {
-		warnings.open()
-		awaitBackground(t, returned, "the stop path did not return once the warning writer was released")
+		warnings.Open()
+		warntest.Await(t, returned, "the stop path did not return once the warning writer was released")
 	})
 	if c.want == nil {
-		awaitGatedWrite(t, warnings)
+		warnings.AwaitWrite(t)
 	}
 	select {
 	case <-returned:
@@ -298,36 +251,36 @@ func blockedWriterMarker(c blockedWriterCase, name string) string {
 	return name
 }
 
-func assertBlockedWriterOutcome(t *testing.T, c blockedWriterCase, h *hub, name string, warnings *gatedWarnings, logs *hookedLog) {
+func assertBlockedWriterOutcome(t *testing.T, c blockedWriterCase, h *hub, name string, warnings *warntest.Gate, logs *warntest.Log) {
 	t.Helper()
 	if c.want != nil {
-		awaitGatedWrite(t, warnings)
-		warnings.open()
+		warnings.AwaitWrite(t)
+		warnings.Open()
 		awaitSinkQuiet(t, h.sink)
 		want := c.want(h, name)
-		if !strings.Contains(warnings.out.String(), want) {
-			t.Fatalf("the overrun line never reached the warnings writer once it unblocked: want %q in %q", want, warnings.out.String())
+		if !strings.Contains(warnings.Out.String(), want) {
+			t.Fatalf("the overrun line never reached the warnings writer once it unblocked: want %q in %q", want, warnings.Out.String())
 		}
 		return
 	}
-	warnings.open()
+	warnings.Open()
 	awaitSinkQuiet(t, h.sink)
 	h.sink.Close()
-	awaitHubLogs(t, h)
-	if outside := warnLinesOutsideBilan(h.messages, logs.String()); len(outside) != 0 {
-		t.Fatalf("a loss was logged outside the bilan: %q", outside)
+	announced := func() int {
+		return announcedLostOnOutput(h.messages, warnings.Out.String()) + announcedLostTotal(t, logs.String())
 	}
-	dropped := droppedWarnings(h.sink)
-	awaitHubLogs(t, h)
-	announced := announcedLostOnOutput(h.messages, warnings.out.String(), dropped) + announcedLostTotal(t, logs.String())
-	if dropped < 1 || announced != dropped {
-		t.Fatalf("the sink counted %d lost warnings but announced %d on the output %q and in the logs %q, want each lost warning announced exactly once", dropped, announced, warnings.out.String(), notConfirmedLines(logs.String()))
+	waitUntil(t, "the lost warning to be announced", func() bool { return announced() > 0 })
+	if got := announced(); got != 1 {
+		t.Fatalf("%d lost warnings were announced on the output %q and in the logs %q, want the one overrun announced once", got, warnings.Out.String(), warntest.NotConfirmedLines(logs.String()))
+	}
+	if outside := warnLinesOutsideBilan(h.messages, logs.String()); len(outside) != 0 {
+		t.Fatalf("a loss was logged outside the count at Close: %q", outside)
 	}
 }
 
-func announcedLostOnOutput(messages *clitext.Messages, out string, dropped int) int {
+func announcedLostOnOutput(messages *clitext.Messages, out string) int {
 	total := 0
-	for lost := 1; lost <= dropped; lost++ {
+	for lost := 1; lost <= strings.Count(out, "\n"); lost++ {
 		total += lost * strings.Count(out, englishLostLine(messages)(lost)+"\n")
 	}
 	return total
@@ -336,8 +289,8 @@ func announcedLostOnOutput(messages *clitext.Messages, out string, dropped int) 
 func announcedLostTotal(t *testing.T, logs string) int {
 	t.Helper()
 	total := 0
-	for _, line := range notConfirmedLines(logs) {
-		lost, err := strconv.Atoi(logField(line, "lost"))
+	for _, line := range warntest.NotConfirmedLines(logs) {
+		lost, err := strconv.Atoi(warntest.Field(line, "lost"))
 		if err != nil {
 			t.Fatalf("the lost count in %q is not a number: %v", line, err)
 		}

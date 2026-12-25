@@ -315,7 +315,7 @@ func TestVaultSetStopsAtTheFirstLineBreak(t *testing.T) {
 
 func TestVaultKeyAbsentSaysWhyTheKeyringWasNotRead(t *testing.T) {
 	absent := vault.KeyAbsentError{Home: vault.KeyHome{Path: "/state/vault.key", Fallback: fmt.Errorf("keyring: %w", vault.ErrKeyringTimeout)}}
-	err := keeperIn(i18n.English).failure(absent)
+	err := keeperIn(i18n.English).Failure(absent)
 	if !errors.Is(err, vault.ErrKeyAbsent) {
 		t.Fatalf("failure lost ErrKeyAbsent: %v", err)
 	}

@@ -23,6 +23,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
@@ -355,7 +356,7 @@ func TestTheOutcomeOfAFailedCommandNamesItsKind(t *testing.T) {
 
 var errNeverCancelled = errors.New("the command was never cancelled")
 
-func rawDeviceCommand(t *testing.T, creds devicelink.Credentials, addr string, payload []byte) cmdResponse {
+func rawDeviceCommand(t *testing.T, creds devicelink.Credentials, addr string, payload []byte) protocol.CommandResponse {
 	t.Helper()
 	conn, err := devicelink.Dial(t.Context(), addr, creds, devicelink.ChannelCommand)
 	if err != nil {

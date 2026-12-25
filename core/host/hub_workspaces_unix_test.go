@@ -15,6 +15,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -73,9 +75,9 @@ func TestTheHubPreparesItsWorkspacesWithTheSelfToolsSwitch(t *testing.T) {
 	go func() {
 		ended <- RunHub(ctx, clitext.NewMessages(), nil, nil, Options{StatePath: statePath, Runtime: layout, Warnings: io.Discard})
 	}()
-	socket := CommandSocketPathIn(layout, "inst")
+	socket := daemonlink.CommandPath(layout, "inst")
 	awaitSocket(t, socket, ended)
-	_, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), layout, socket, []string{"session", "set-mode", "--name", "s1", "--mode", "strict"})
+	_, err := daemonlink.Dispatch(ctx, layout, socket, []string{"session", "set-mode", "--name", "s1", "--mode", "strict"})
 	cancel()
 	if stopped := <-ended; stopped != nil && !errors.Is(stopped, context.Canceled) {
 		t.Errorf("RunHub = %v", stopped)
@@ -96,7 +98,7 @@ func requireCommandHooks(t *testing.T, command string) {
 	t.Helper()
 	t.Setenv(EnvSelfTools, "off")
 	statePath, worktree := archivedSessionState(t)
-	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Instance: IDSetting{Value: "inst"}, OwnsState: true, Warnings: io.Discard})
+	reg, err := NewRegistry(t.Context(), clitext.NewMessages(), nil, Options{StatePath: statePath, Runtime: isolatedRuntimeDir(t), Instance: instance.Request{Instance: instance.Setting{Value: "inst"}}, OwnsState: true, Warnings: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}

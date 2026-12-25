@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/envx"
 )
 
 func TestEachHostVerbRunsItsChildWithTheArgvItsFlagsAsk(t *testing.T) {
@@ -38,13 +39,13 @@ func TestEachHostVerbRunsItsChildWithTheArgvItsFlagsAsk(t *testing.T) {
 }
 
 func TestAHostVerbChildNeitherInheritsTheSessionSocketNorReadsAnInput(t *testing.T) {
-	t.Setenv(SessionCommandSocketVar, "/run/session.sock")
+	t.Setenv(envx.CommandSocketVar, "/run/session.sock")
 	command, err := pluginAddVerb().child(t.Context(), "/opt/herrscher", contracts.Input{Rest: []string{"example.org/acme"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, pair := range command.Env {
-		if strings.HasPrefix(pair, SessionCommandSocketVar+"=") {
+		if strings.HasPrefix(pair, envx.CommandSocketVar+"=") {
 			t.Fatalf("the host verb child inherits %q", pair)
 		}
 	}

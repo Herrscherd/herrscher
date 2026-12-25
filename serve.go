@@ -17,8 +17,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/host"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/language"
 	"github.com/Herrscherd/herrscher/core/scope"
 	"github.com/Herrscherd/herrscher/platformtext"
@@ -98,11 +100,9 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 	}
 	prices := host.PriceSourceFor(*parsed.state)
 	models := host.ModelDiscoveryFor(messages, *parsed.state, prices)
-	instance := host.FirstIDSetting(host.IDSetting{Value: *parsed.instance, From: host.IDFromFlag}, envInstanceSetting(), configInstanceSetting(cfg))
-	owner := ownerIDSetting(cfg)
 	home := homeRef(cfg)
 
-	unlock, err := host.LockState(messages, *parsed.state)
+	unlock, err := daemonlock.State(*parsed.state)
 	if err != nil {
 		return host.LocalizeError(messages, langs.Operator, err)
 	}
@@ -127,9 +127,7 @@ func serveWith(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 		DefaultCmd:       defaultCmd,
 		HealthAddr:       *parsed.healthAddr,
 		StatusChannel:    *parsed.statusChannel,
-		Instance:         instance,
-		InstanceFlag:     true,
-		Owner:            owner,
+		Instance:         servedInstanceRequest(*parsed.instance, cfg),
 		Home:             home,
 		Workspace:        cfg.Workspace,
 		Source:           cfg.Source,
@@ -287,15 +285,12 @@ func newOperatorRegistry(ctx context.Context, layout host.RuntimeLayout, message
 	}
 	built := buildGateways(ctx)
 	home := homeRef(cfg)
-	instance := host.FirstIDSetting(envInstanceSetting(), configInstanceSetting(cfg))
-	owner := ownerIDSetting(cfg)
 	opts := host.Options{
 		Warnings:   os.Stderr,
 		Runtime:    layout,
 		StatePath:  host.DefaultStatePath(),
 		DefaultCmd: defaultCmd,
-		Instance:   instance,
-		Owner:      owner,
+		Instance:   instanceRequest(cfg),
 		Home:       home,
 		Workspace:  cfg.Workspace,
 		Source:     cfg.Source,
@@ -365,12 +360,12 @@ func runPrompt(ctx context.Context, layout host.RuntimeLayout, messages *clitext
 }
 
 func newPromptRegistry(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, cfg config.Config, lang i18n.Language) (*cli.Registry, error) {
-	unlock, lockErr := host.LockState(messages, host.DefaultStatePath())
-	if lockErr != nil && !host.IsStateLockHeld(lockErr) {
-		return nil, host.LocalizeError(messages, lang, lockErr)
+	unlock, lockErr := daemonlock.State(host.DefaultStatePath())
+	if _, held := errors.AsType[*daemonlock.HeldError](lockErr); held {
+		return newOperatorRegistry(ctx, layout, messages, cfg, lang, false)
 	}
 	if lockErr != nil {
-		return newOperatorRegistry(ctx, layout, messages, cfg, lang, false)
+		return nil, host.LocalizeError(messages, lang, lockErr)
 	}
 	defer unlock()
 	return newOperatorRegistry(ctx, layout, messages, cfg, lang, true)
@@ -415,25 +410,25 @@ func runPromptWith(ctx context.Context, messages *clitext.Messages, dispatcher v
 
 const forwardTimeout = 60 * time.Second
 
-func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, argv []string) (string, bool, error) {
-	return forwardWithin(ctx, forwardTimeout, layout, messages, argv)
+func forwardUnknownVerb(ctx context.Context, layout host.RuntimeLayout, argv []string) (string, bool, error) {
+	return forwardWithin(ctx, forwardTimeout, layout, argv)
 }
 
-func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, messages *clitext.Messages, argv []string) (string, bool, error) {
+func forwardWithin(ctx context.Context, timeout time.Duration, layout host.RuntimeLayout, argv []string) (string, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	return host.ForwardToDaemon(ctx, messages, layout, host.DefaultStatePath(), configuredInstanceID(), argv)
+	return host.ForwardToDaemon(ctx, layout, host.DefaultStatePath(), configuredInstanceID(), argv)
 }
 
 func configuredInstanceID() string {
-	instance := envx.Get("INSTANCE_ID")
-	if instance == "" {
+	configured := envx.Get("INSTANCE_ID")
+	if configured == "" {
 		cfg, err := config.Load(config.DefaultPath())
 		if err == nil {
-			instance = cfg.Instance
+			configured = cfg.Instance
 		}
 	}
-	return instance
+	return configured
 }
 
 type builtGateways struct {
@@ -448,16 +443,19 @@ func buildGateways(ctx context.Context) builtGateways {
 	return builtGateways{sets: hubGateways(hub)}
 }
 
-func envInstanceSetting() host.IDSetting {
-	return host.IDSetting{Value: envx.Get("INSTANCE_ID"), From: host.IDFromEnv}
+func servedInstanceRequest(fromFlag string, cfg config.Config) instance.Request {
+	request := instanceRequest(cfg)
+	request.Instance = instance.FirstSetting(instance.Setting{Value: fromFlag, From: instance.FromFlag}, request.Instance)
+	request.ByFlag = true
+	return request
 }
 
-func configInstanceSetting(cfg config.Config) host.IDSetting {
-	return host.IDSetting{Value: cfg.Instance, From: host.IDFromConfig}
+func instanceRequest(cfg config.Config) instance.Request {
+	return instance.Request{Instance: settingFrom("INSTANCE_ID", cfg.Instance), Owner: settingFrom("OWNER_ID", cfg.Owner)}
 }
 
-func ownerIDSetting(cfg config.Config) host.IDSetting {
-	return host.FirstIDSetting(host.IDSetting{Value: envx.Get("OWNER_ID"), From: host.IDFromEnv}, host.IDSetting{Value: cfg.Owner, From: host.IDFromConfig})
+func settingFrom(variable, configured string) instance.Setting {
+	return instance.FirstSetting(instance.Setting{Value: envx.Get(variable), From: instance.FromEnv}, instance.Setting{Value: configured, From: instance.FromConfig})
 }
 
 func stateFlagPath(args []string) string {

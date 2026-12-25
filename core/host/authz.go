@@ -24,14 +24,17 @@ func WithLocalOperator(ctx context.Context) context.Context {
 	return authz.WithPrincipal(ctx, authz.Principal{ID: authz.LocalPrincipal})
 }
 
+type resultDispatcher interface {
+	Dispatch(context.Context, []string) (contracts.Result, error)
+	WantsJSON([]string) bool
+}
+
 type asSession struct {
 	disp     resultDispatcher
 	session  string
 	lang     languageSource
 	messages *clitext.Messages
 }
-
-func (asSession) cancelsOnHangUp() bool { return true }
 
 func (a asSession) Dispatch(ctx context.Context, args []string) (string, error) {
 	res, err := a.disp.Dispatch(authz.WithPrincipal(ctx, authz.SessionPrincipal(a.session)), args)
@@ -443,8 +446,6 @@ type asDevice struct {
 	lang     languageSource
 	messages *clitext.Messages
 }
-
-func (asDevice) cancelsOnHangUp() bool { return true }
 
 func (a asDevice) Dispatch(ctx context.Context, args []string) (string, error) {
 	var res contracts.Result

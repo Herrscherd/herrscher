@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
@@ -38,7 +40,7 @@ func movableSessionState(t *testing.T) string {
 	return statePath
 }
 
-func awaitEvent(t *testing.T, events <-chan DaemonEvent, kind string) DaemonEvent {
+func awaitEvent(t *testing.T, events <-chan daemonlink.Event, kind string) daemonlink.Event {
 	t.Helper()
 	limit := time.After(30 * time.Second)
 	for {
@@ -69,14 +71,14 @@ func TestTheHubPublishesAProjectChangeOnItsEventsSocket(t *testing.T) {
 			t.Errorf("RunHub = %v", stopped)
 		}
 	}()
-	socket := CommandSocketPathIn(layout, "inst")
+	socket := daemonlink.CommandPath(layout, "inst")
 	awaitSocket(t, socket, ended)
-	events, err := SubscribeSessionEvents(ctx, clitext.NewMessages(), layout, "inst", EventCursor{Session: "s1"})
+	events, err := daemonlink.Subscribe(ctx, layout, "inst", protocol.EventCursor{Session: "s1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	awaitEvent(t, events, eventwire.EventCaughtUp)
-	if _, _, err := dispatchLiveCommand(ctx, clitext.NewMessages(), layout, socket, []string{"session", "set-project", "--name", "s1", "--project", "lib"}); err != nil {
+	if _, err := daemonlink.Dispatch(ctx, layout, socket, []string{"session", "set-project", "--name", "s1", "--project", "lib"}); err != nil {
 		t.Fatalf("set-project = %v", err)
 	}
 	if event := awaitEvent(t, events, eventwire.EventProject); event.Session != "s1" || event.Project != "lib" {

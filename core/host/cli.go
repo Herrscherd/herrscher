@@ -15,13 +15,17 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/health/healthcmd"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
@@ -31,6 +35,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -55,7 +60,7 @@ type hostDeps struct {
 	directory  *connection.Directory
 	access     *connection.Access
 	moves      *moveRuns
-	uiRejected func() []uiRejection
+	uiRejected func() []healthcheck.RejectedInterface
 }
 
 type coordinatorSlot struct {
@@ -81,20 +86,11 @@ func addHostedVerbs(reg *cli.Registry, sessions *sessionTable, options Options, 
 }
 
 func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, notices *noticeSlot) error {
-	edits := newEditLock()
 	vaultNode, err := vaultcmd.Family(vaultcmd.Needs{Messages: sessions.messages, Language: options.live.Get, Console: vaultcmd.StandardConsole()})
 	if err != nil {
 		return err
 	}
-	configNode, err := configFamilyNode(sessions.messages, options.live.Get, func() string { return configPathOr(options.ConfigPath) }, edits)
-	if err != nil {
-		return err
-	}
-	envNode, err := envFamilyNode(sessions.messages, options.live.Get, daemonEnvFile, edits, notices)
-	if err != nil {
-		return err
-	}
-	settingsNode, err := settingsFamilyNode(sessions.messages, options.live.Get, daemonEnvFile, edits, contracts.Default.Plugins)
+	err = mountSettings(reg, sessions.messages, options.live.Get, daemonSettings(options.ConfigPath), notices)
 	if err != nil {
 		return err
 	}
@@ -106,7 +102,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	healthLeaf, err := healthNode(options.health)
+	healthLeaf, err := healthcmd.Leaf(options.health.check)
 	if err != nil {
 		return err
 	}
@@ -133,7 +129,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	return reg.MountNative(vaultNode, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
+	return reg.MountNative(vaultNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
 func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, desk *sessionforge.Desk, daemon service.Daemon) error {
@@ -234,11 +230,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	uiNode, uiRejected, err := uiFamilyNode(reg, contracts.Default.Plugins, func() []string { return hosted.familyNames() }, hostState, partDir, options.operatorLanguage, operatorLogger(options.Warnings))
-	if err != nil {
-		return hostDeps{}, err
-	}
-	err = reg.Mount(contracts.Native(), uiNode)
+	interfaces, err := mountUI(reg, options, hostState, partDir, func() []string { return hosted.familyNames() })
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -265,7 +257,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted, store: hostState})
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: uiRejected}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
@@ -419,7 +411,7 @@ func launchVendor(models *modelcatalog.Discovery, vendor, modelID, cmd string) (
 
 func wireSupervisor(sup *supervisor.Supervisor, layout RuntimeLayout, store *state.State, instID string, sessions *sessionTable) {
 	sup.SetInstanceID(instID)
-	sup.SetCommandSocket(func(session string) string { return SessionCommandSocketPathIn(layout, instID, session) })
+	sup.SetCommandSocket(func(session string) string { return daemonlink.SessionCommandPath(layout, instID, session) })
 	sup.SetSessionToken(sessions.issueToken)
 	sup.SetHostLookup(func(name string) (supervisor.Placement, bool) {
 		host, ok := store.FindHost(name)
@@ -448,7 +440,7 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	lang := options.operatorLanguage()
 	hostState, err := loadOperatorState(options)
 	if err != nil {
-		return nil, localizeStoredInstanceError(messages, lang, err)
+		return nil, LocalizeError(messages, lang, err)
 	}
 	if options.DefaultGateways == nil {
 		options.DefaultGateways = kindsOf(gws)
@@ -459,12 +451,8 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	}
 	hostState.ApplyDefaults(home, options.Workspace, options.Source)
 
-	announcer := stateAnnouncer{messages: messages, lang: lang, log: obs.Stderr(false), out: options.Warnings}
-	instID, err := operatorInstanceID(messages, announcer, hostState, options)
-	if _, invalid := errors.AsType[*storedInstanceInvalidError](err); invalid {
-		return nil, localizeStoredInstanceError(messages, lang, err)
-	}
-	unset, instanceUnset := errors.AsType[*instanceUnsetError](err)
+	instID, err := operatorInstanceID(messages, options, hostState)
+	unset, instanceUnset := errors.AsType[*instance.UnsetError](err)
 	if err != nil && !instanceUnset {
 		return nil, LocalizeError(messages, lang, err)
 	}
@@ -502,9 +490,9 @@ func NewRegistry(ctx context.Context, messages *clitext.Messages, gws []Deps, op
 	}
 	wireGatewayHandler(deps.handler, gws, terminal)
 	if instanceUnset {
-		refuseSessionWritesWithoutInstance(reg, cli.Phrase(messages.Line(lang, clitext.InstanceUnset, clitext.Params{clitext.ParamPath: unset.path}), unset))
+		refuseSessionWritesWithoutInstance(reg, LocalizeError(messages, lang, unset))
 	}
-	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(messages, options.Runtime), options.OwnsState)
+	forwardDaemonOwnedCommands(reg, options.Runtime, instID, forwarderFor(options.Runtime), options.OwnsState)
 	return reg, nil
 }
 
@@ -587,7 +575,7 @@ func warnPluginRefusal(out io.Writer, messages *clitext.Messages, lang languageS
 		warnHostError(out, messages, lang, err)
 		return
 	}
-	obs.LogWriteFailure(fmt.Fprintln(warningWriter(out), refused.Phrase(messages, i18n.Resolve(lang()))))
+	obs.LogWriteFailure(fmt.Fprintln(warnsink.Writer(out), refused.Phrase(messages, i18n.Resolve(lang()))))
 }
 
 func isPluginRefusal(err error) bool {

@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -149,13 +150,11 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *clitext.M
 	lang := language.Client(slog.Default(), "")
 	served, err := ServedInstanceID(DefaultStatePath(), "")
 	if err != nil {
-		return refuseHookWithText(owner, out, errOut, lang, stateRefusalText(owner, lang, err))
+		return refuseHookWithText(owner, out, errOut, lang, errorText(owner, lang, err))
 	}
-	target := func() string {
-		return commandSocketTargetFrom(layout, func() string { return served })
-	}
+	target := func() string { return daemonlink.CommandTarget(layout, served) }
 	return runPermissionHook(ctx, owner, stdin, out, errOut, target, HookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
-		return dispatchToOperatorDaemon(c, owner, layout, target(), argv)
+		return daemonlink.Forward(c, layout, target(), argv)
 	}, rtkRewriter(options.RTK))
 }
 
@@ -216,11 +215,4 @@ func writeHookDecision(messages *clitext.Messages, out, errOut io.Writer, lang i
 
 func isDecision(decision string) bool {
 	return decision == verbAllow || decision == verbDeny
-}
-
-func stateRefusalText(messages *clitext.Messages, lang i18n.Language, err error) string {
-	if text, ok := storedInstanceText(messages, lang, err); ok {
-		return text
-	}
-	return errorText(messages, lang, err)
 }

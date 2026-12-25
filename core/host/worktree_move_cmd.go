@@ -10,8 +10,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/conversation"
-	"github.com/Herrscherd/herrscher/core/internal/instanceid"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -25,16 +25,16 @@ var (
 func runWorktreeMove(ctx context.Context, messages *clitext.Messages, input contracts.Input) error {
 	step := sessionmove.Op(input.Get(worktreeParamOp))
 	repo := input.Get(worktreeParamRepo)
-	instance := input.Get(worktreeParamInstance)
+	instID := input.Get(worktreeParamInstance)
 	worktreePath := input.Get(worktreeParamWorktree)
 	if step != sessionmove.OpAccount && (repo == "" || worktreePath == "") {
 		return &worktreeFlagsError{Sub: worktreeSubMove}
 	}
-	if !instanceid.Validate(instance) {
-		text := messages.Line(clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instance)})
+	if !instance.ValidID(instID) {
+		text := messages.Line(clitext.ClientLanguage(), clitext.WorktreeInstanceInvalid, clitext.Params{clitext.ParamValue: strconv.Quote(instID)})
 		return &worktreeInstanceError{text: text}
 	}
-	if step != sessionmove.OpAccount && !worktree.OwnsSessionPath(repo, instance, worktreePath) {
+	if step != sessionmove.OpAccount && !worktree.OwnsSessionPath(repo, instID, worktreePath) {
 		return errMoveForeignPath
 	}
 	home, err := os.UserHomeDir()

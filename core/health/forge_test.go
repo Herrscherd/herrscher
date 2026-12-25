@@ -196,12 +196,32 @@ func TestForgeGroupIsTheLastOneAndParses(t *testing.T) {
 	}
 }
 
-func TestRunnerKeepsTheFactsAProbeReturns(t *testing.T) {
-	run := func(context.Context, bool) (contracts.ProbeReport, health.Facts) {
-		return contracts.ProbeReport{State: contracts.HealthOK}, health.Facts{Forge: &health.Forge{Source: contracts.TokenSourceEnv}}
+func TestRunnerKeepsEveryFactAProbeMeasures(t *testing.T) {
+	reset := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
+	measured := health.Measured{
+		Forge:      &health.Forge{Source: contracts.TokenSourceEnv},
+		ForgeReset: reset,
+		SelfTools:  &health.SelfTools{Enabled: true, Tools: 12},
+		Connector:  &health.Connector{Name: "drives", Count: 2, Version: "1.70"},
 	}
-	checks, _ := health.Runner{}.Run(context.Background(), []health.Probe{{Check: health.Check{Group: health.GroupForge, Name: "testforge"}, Run: run}}, false)
-	if checks[0].Facts.Forge == nil || checks[0].Facts.Forge.Source != contracts.TokenSourceEnv {
-		t.Fatalf("check facts = %+v, want the forge facts the probe returned", checks[0].Facts)
+	run := func(context.Context, bool) (contracts.ProbeReport, health.Measured) {
+		return contracts.ProbeReport{State: contracts.HealthOK}, measured
+	}
+	declared := health.Facts{Socket: "/run/herrscher.sock", SelfTools: &health.SelfTools{Tools: 9}, Connector: &health.Connector{Name: "drives"}}
+	checks, _ := health.Runner{}.Run(context.Background(), []health.Probe{{Check: health.Check{Group: health.GroupForge, Name: "testforge", Facts: declared}, Run: run}}, false)
+	facts := checks[0].Facts
+	if facts.Forge != measured.Forge || !facts.ForgeReset.Equal(reset) || facts.SelfTools != measured.SelfTools || facts.Connector != measured.Connector {
+		t.Fatalf("check facts = %+v, want every fact the probe measured", facts)
+	}
+	if facts.Socket != declared.Socket {
+		t.Fatalf("socket = %q, want the declared one kept", facts.Socket)
+	}
+}
+
+func TestAProbeThatMeasuresNothingLeavesTheDeclaredFacts(t *testing.T) {
+	declared := health.Facts{SelfTools: &health.SelfTools{Tools: 9}, Connector: &health.Connector{Name: "drives"}}
+	kept := declared.With(health.Measured{})
+	if kept.SelfTools != declared.SelfTools || kept.Connector != declared.Connector || kept.Forge != nil || !kept.ForgeReset.IsZero() {
+		t.Fatalf("facts = %+v, want the declared ones untouched", kept)
 	}
 }

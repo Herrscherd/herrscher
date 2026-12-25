@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func makeBlockingTranscript(t *testing.T, h *hub, name string) string {
@@ -122,14 +123,14 @@ func TestPersistWriteInFlightIsAwaitedByEveryStopPath(t *testing.T) {
 
 func TestStopStaysBoundedWhenAPersistentWriteNeverEnds(t *testing.T) {
 	name := "persist-" + newTurnID()
-	warnings := &lockedBuffer{}
+	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
 	path := makeBlockingTranscript(t, h, name)
 	startBlockedTranscriptWrite(t, h, name)
 	t.Cleanup(func() { unblockTranscript(path) })
 
 	started := time.Now()
-	returned := runInBackground(h.stopLive)
+	returned := warntest.Background(h.stopLive)
 	select {
 	case <-returned:
 	case <-time.After(persistWriteGrace + 10*time.Second):
@@ -145,7 +146,7 @@ func TestStopStaysBoundedWhenAPersistentWriteNeverEnds(t *testing.T) {
 
 func TestStopAndSocketCloseShareOnePersistBudget(t *testing.T) {
 	name := "persist-" + newTurnID()
-	warnings := &lockedBuffer{}
+	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
 	path := makeBlockingTranscript(t, h, name)
 	startBlockedTranscriptWrite(t, h, name)
@@ -190,7 +191,7 @@ func TestStopWaitsForACheckpointInFlight(t *testing.T) {
 	h.checkpoints = taking
 	t.Cleanup(taking.unblock)
 	sess := state.Session{Person: authz.LocalPersonID, Name: name, Incarnation: "inc_test", ChannelID: "c1", Worktree: t.TempDir()}
-	taken := runInBackground(func() { h.takeCheckpoint(t.Context(), sess, "turn-1", "texte") })
+	taken := warntest.Background(func() { h.takeCheckpoint(t.Context(), sess, "turn-1", "texte") })
 	select {
 	case <-taking.entered:
 	case <-time.After(5 * time.Second):
@@ -210,7 +211,7 @@ func TestStopWaitsForACheckpointInFlight(t *testing.T) {
 
 func TestWriteStartedAfterThePersistDeadlineIsAnnounced(t *testing.T) {
 	name := "persist-" + newTurnID()
-	warnings := &lockedBuffer{}
+	warnings := &warntest.Buffer{}
 	h := newInflightHub(t, name, time.Minute, warnings)
 	h.awaitPersists()
 	select {

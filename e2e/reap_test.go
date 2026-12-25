@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -332,7 +333,7 @@ func hashedSocketIn(t *testing.T, dir string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := host.CommandSocketPathIn(layout, strings.Repeat("s", 120))
+	name := daemonlink.CommandPath(layout, strings.Repeat("s", 120))
 	if !hashedSocket.MatchString(filepath.Base(name)) {
 		t.Fatalf("the guard does not know the hashed name %s that core/host gives", name)
 	}

@@ -4,10 +4,12 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/warntest"
 )
 
 func TestAcceptFailureAfterStopDoesNothing(t *testing.T) {
-	var out lockedBuffer
+	var out warntest.Buffer
 	name := "late-" + newTurnID()
 	h := newInflightHub(t, name, time.Second, &out)
 	var halted atomic.Int32

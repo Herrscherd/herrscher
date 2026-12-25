@@ -18,8 +18,7 @@ type Keeper struct {
 	Language i18n.Language
 }
 
-// Edit hands the open vault to run, saves what run changed, and returns its reply. A missing vault is created when create is set.
-func (k Keeper) Edit(ctx context.Context, create bool, run func(*vault.Editor) (string, error)) (string, error) {
+func (k Keeper) edit(ctx context.Context, create bool, run func(*vault.Editor) (string, error)) (string, error) {
 	var reply string
 	err := vault.Edit(ctx, vault.DefaultDir(), create, func(opened *vault.Editor) error {
 		text, runErr := run(opened)
@@ -27,7 +26,7 @@ func (k Keeper) Edit(ctx context.Context, create bool, run func(*vault.Editor) (
 		return runErr
 	})
 	if err != nil {
-		return "", k.failure(err)
+		return "", k.Failure(err)
 	}
 	return reply, nil
 }
@@ -40,7 +39,7 @@ func (k Keeper) read(ctx context.Context, run func(*vault.Vault) (string, error)
 		return runErr
 	})
 	if err != nil {
-		return "", k.failure(err)
+		return "", k.Failure(err)
 	}
 	return reply, nil
 }
@@ -102,7 +101,8 @@ func (k Keeper) keyExpected(home vault.KeyHome) (string, error) {
 	return k.text(clitext.HostVaultKeyExpectFile, clitext.Params{clitext.ParamVaultPath: home.Path})
 }
 
-func (k Keeper) failure(err error) error {
+// Failure returns err as the person who runs the command reads it: an absent key also says where the key was expected.
+func (k Keeper) Failure(err error) error {
 	var absent vault.KeyAbsentError
 	if !errors.As(err, &absent) {
 		return err

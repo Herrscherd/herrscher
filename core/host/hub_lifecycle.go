@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"errors"
+	"io"
 	"maps"
 	"slices"
 	"sync"
@@ -10,10 +11,13 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -163,7 +167,7 @@ func (h *hub) releaseLifecycle() {
 	pending := h.deferred
 	h.deferred = nil
 	h.lifecycle.Unlock()
-	budget, stop := writeBudget(h.warnBudget)
+	budget, stop := warnsink.Budget(h.warnBudget)
 	defer stop()
 	for _, await := range pending {
 		obs.LogCleanup(await(budget))
@@ -309,7 +313,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		return supervisor.ErrStillStopping
 	}
 	controlPath := control.SocketPath(h.runtime, h.instanceID, sess.Name)
-	if err := ensureRuntimeDir(h.messages, h.runtime, controlPath); err != nil {
+	if err := h.runtime.Check(controlPath); err != nil {
 		return err
 	}
 	listener, err := h.listen(context.WithoutCancel(ctx), controlPath)
@@ -319,7 +323,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 	acc := control.Serve(context.WithoutCancel(ctx), listener)
 	h.noteListened(sess.Name)
 	sctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	commands, err := openSocket(sctx, h.messages, h.runtime, SessionCommandSocketPathIn(h.runtime, h.instanceID, sess.Name))
+	commands, err := daemonsocket.Listen(sctx, h.runtime, daemonlink.SessionCommandPath(h.runtime, h.instanceID, sess.Name))
 	if err != nil {
 		cancel()
 		obs.LogCleanup(acc.Close())
@@ -342,14 +346,22 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		}
 	}()
 
-	acceptor := acceptCommands(sctx, commands, h.sessionCommands(sess.Name), defaultCommandReadTimeout, h.teardownGrace/teardownLateShare, h.warnCommandHandlerOverrun)
+	server := h.sessionServer(sess.Name)
+	serving := server.Serve(sctx, commands)
 	releaseSockets := sync.OnceFunc(func() {
-		releaseCommandSockets(acc, commands, cancel, acceptor.stopped)
+		releaseCommandSockets(acc, commands, cancel, serving.Stopped)
 	})
 	h.mu.Lock()
-	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: acceptor.released, release: releaseSockets, gateways: sess.BoundGateways()}
+	h.live[sess.Name] = liveSession{incarnation: sess.Incarnation, cancel: cancel, done: done, released: serving.Released, release: releaseSockets, gateways: sess.BoundGateways()}
 	h.mu.Unlock()
 	return nil
+}
+
+func releaseCommandSockets(acc, commands io.Closer, cancel context.CancelFunc, stopped <-chan struct{}) {
+	obs.LogCleanup(acc.Close())
+	obs.LogCleanup(commands.Close())
+	cancel()
+	<-stopped
 }
 
 type startupRun struct {
@@ -436,7 +448,15 @@ func (h *hub) closeAndRemoveSockets() error {
 	h.awaitPersists()
 	h.persists.stop()
 	h.closeWarnings()
-	return removeSocketFiles(h.runtime, h.instanceID, sessions)
+	return daemonsocket.RemoveFiles(h.socketPaths(sessions)...)
+}
+
+func (h *hub) socketPaths(sessions []string) []string {
+	paths := []string{daemonlink.CommandPath(h.runtime, h.instanceID), daemonlink.EventsPath(h.runtime, h.instanceID)}
+	for _, session := range sessions {
+		paths = append(paths, daemonlink.SessionCommandPath(h.runtime, h.instanceID, session), control.SocketPath(h.runtime, h.instanceID, session))
+	}
+	return paths
 }
 
 func (h *hub) closeWarnings() {
@@ -522,7 +542,7 @@ func (h *hub) withinGrace(name string, window teardownWindow, step func()) bool 
 
 func (h *hub) warnSessionOverrun(name string) {
 	text := h.messages.For(h.sessionLanguageSource(name)()).Text(clitext.WarnSessionTeardownOverrun, h.overrunParams(name))
-	obs.LogCleanup(h.sink.announce(text))
+	obs.LogCleanup(h.sink.Announce(text))
 }
 
 func (h *hub) overrunParams(name string) map[string]any {

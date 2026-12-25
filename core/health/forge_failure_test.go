@@ -14,12 +14,13 @@ import (
 
 func TestForgeFailureCarriesTheRateLimitReset(t *testing.T) {
 	reset := time.Date(2026, 11, 25, 10, 0, 0, 0, time.UTC)
-	_, facts := health.ForgeFailure(fmt.Errorf("probe: %w", &contracts.ForgeRateLimitedError{Reset: reset}))
+	_, measured := health.ForgeFailure(fmt.Errorf("probe: %w", &contracts.ForgeRateLimitedError{Reset: reset}))
+	facts := health.Facts{}.With(measured)
 	if !facts.RateLimitReset().Equal(reset) {
 		t.Errorf("RateLimitReset = %v, want %v", facts.RateLimitReset(), reset)
 	}
-	if _, other := health.ForgeFailure(contracts.ErrForgeUnauthorized); !other.RateLimitReset().IsZero() {
-		t.Errorf("RateLimitReset = %v for a refused credential, want none", other.RateLimitReset())
+	if _, other := health.ForgeFailure(contracts.ErrForgeUnauthorized); !other.ForgeReset.IsZero() {
+		t.Errorf("ForgeReset = %v for a refused credential, want none", other.ForgeReset)
 	}
 }
 

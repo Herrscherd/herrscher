@@ -274,6 +274,13 @@ func SweepDirIn(root *os.Root, suffix string) error {
 	})
 }
 
+// SweepDir is SweepDirIn for the folder dir, and does nothing when it does not exist yet.
+func SweepDir(dir, suffix string) error {
+	return WithRoot(dir, func(root *os.Root) error {
+		return SweepDirIn(root, suffix)
+	})
+}
+
 // WithRoot runs use on the root of dir, and does nothing when dir does not exist yet.
 func WithRoot(dir string, use func(root *os.Root) error) error {
 	root, err := os.OpenRoot(dir)

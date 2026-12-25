@@ -3170,6 +3170,11 @@
     "other": "\"{{.Version}}\" recompilé, redémarrage du démon…"
   },
   {
+    "id": "cli.host.service.rebuilt_unversioned",
+    "description": "Réponse d'une commande hôte, service recompilé sans que sa nouvelle version soit lisible",
+    "other": "recompilé, redémarrage du démon…"
+  },
+  {
     "id": "cli.host.session.budget_persist",
     "description": "Erreur d'une commande hôte, le budget d'une session n'a pas pu être enregistré",
     "other": "impossible d'enregistrer le budget de {{.Name}}"
@@ -3178,6 +3183,11 @@
     "id": "cli.host.service.rebuilt_restart_failed",
     "description": "Erreur d'une commande hôte, le démon est reconstruit mais son redémarrage a échoué",
     "other": "{{.Version}} reconstruit, mais le redémarrage a échoué"
+  },
+  {
+    "id": "cli.host.service.rebuilt_unversioned_restart_failed",
+    "description": "Erreur d'une commande hôte, le démon est reconstruit sans version lisible et son redémarrage a échoué",
+    "other": "reconstruit, mais le redémarrage a échoué"
   },
   {
     "id": "cli.host.service.update_failed",
@@ -4092,11 +4102,6 @@
     "other": "socket de commande : réponse vide"
   },
   {
-    "id": "cli.host.fault.command_socket_absent",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket absent)",
-    "other": "aucun démon n'écoute la socket de commande"
-  },
-  {
     "id": "cli.host.fault.approval_not_owned",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approval not owned)",
     "other": "l'approbation appartient à une autre session"
@@ -4340,11 +4345,6 @@
     "id": "cli.host.fault.still_stopping",
     "description": "L'ancien pont d'une session est encore en arrêt quand un nouveau démarrage le demande dans la grâce",
     "other": "l'ancien pont de cette session est encore en arrêt"
-  },
-  {
-    "id": "cli.host.fault.instance_locked",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (instance lock held by another daemon)",
-    "other": "un autre démon détient déjà le verrou de cette instance : arrêtez-le ou passez --instance"
   },
   {
     "id": "cli.host.fault.socket_taken",
@@ -13766,11 +13766,6 @@
     "other": "socket d'événements {{.Path}}"
   },
   {
-    "id": "cli.daemon.instance_locked",
-    "description": "The instance lock file or mutex is held by another live daemon, Path names it",
-    "other": "un autre démon détient déjà le verrou de cette instance : {{.Path}}"
-  },
-  {
     "id": "cli.daemon.socket_taken",
     "description": "A daemon socket path already answers for another live daemon, Path gives the path and Detail carries the cause",
     "other": "socket {{.Path}}"
@@ -13786,14 +13781,29 @@
     "other": "impossible de cloner {{.Project}} sur {{.Host}}"
   },
   {
-    "id": "cli.lock.dir",
-    "description": "The state lock directory is unreachable, Detail carries the cause",
-    "other": "dossier du verrou d'état"
-  },
-  {
     "id": "cli.lock.unsafe",
     "description": "Le fichier de verrou est inutilisable, Path le nomme et Detail donne la cause",
     "other": "fichier de verrou {{.Path}} inutilisable"
+  },
+  {
+    "id": "cli.lock.held",
+    "description": "Another daemon already serves the state file, Path names that file",
+    "other": "un autre herrscher sert déjà {{.Path}}\nUn seul démon peut servir un fichier d'état : un second répondrait une deuxième fois à chaque message.\nArrêtez l'autre, ou passez --state pour servir un monde séparé."
+  },
+  {
+    "id": "cli.lock.held_by",
+    "description": "Another daemon already serves the state file, Path names that file and PID the process of that daemon",
+    "other": "un autre herrscher sert déjà {{.Path}} (pid {{.PID}})\nUn seul démon peut servir un fichier d'état : un second répondrait une deuxième fois à chaque message.\nArrêtez l'autre, ou passez --state pour servir un monde séparé."
+  },
+  {
+    "id": "cli.lock.instance_held",
+    "description": "The instance lock file or mutex is held by another live daemon, Path names it",
+    "other": "un autre démon détient déjà le verrou de cette instance ({{.Path}}) : arrêtez-le ou passez --instance"
+  },
+  {
+    "id": "cli.runtime.unsafe_dir.not_dir",
+    "description": "The path of the private runtime directory is something else than a directory, Path names it",
+    "other": "répertoire d'exécution privé {{.Path}} inutilisable : ce n'est pas un répertoire. Supprimez-le et herrscher crée le répertoire."
   },
   {
     "id": "cli.runtime.unsafe_dir.symlink",
@@ -13814,11 +13824,6 @@
     "id": "cli.runtime.unsafe_dir",
     "description": "Le répertoire d'exécution privé est inutilisable, Path le nomme et Detail donne la raison",
     "other": "répertoire d'exécution privé {{.Path}} inutilisable"
-  },
-  {
-    "id": "cli.lock.state",
-    "description": "The state lock cannot be taken, Detail carries the cause",
-    "other": "verrou d'état"
   },
   {
     "id": "cli.memory.unknown_kind",

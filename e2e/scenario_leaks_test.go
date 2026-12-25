@@ -20,6 +20,7 @@ import (
 
 	"github.com/rogpeppe/go-internal/testscript"
 
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/e2e/vendortest"
 )
@@ -119,8 +120,8 @@ func entriesOf(dir, instance string) (daemonEntries, error) {
 	}
 	return daemonEntries{
 		layout:  layout,
-		command: host.CommandSocketPathIn(layout, instance),
-		events:  host.EventsSocketPathIn(layout, instance),
+		command: daemonlink.CommandPath(layout, instance),
+		events:  daemonlink.EventsPath(layout, instance),
 		lock:    layout.Lock(instance),
 	}, nil
 }
@@ -332,7 +333,7 @@ func sessionSocket(ts *testscript.TestScript, neg bool, args []string) {
 			if err != nil {
 				continue
 			}
-			path := host.SessionCommandSocketPathIn(layout, instance, args[0])
+			path := daemonlink.SessionCommandPath(layout, instance, args[0])
 			if _, statErr := os.Stat(path); statErr == nil {
 				ts.Setenv(args[1], path)
 				return

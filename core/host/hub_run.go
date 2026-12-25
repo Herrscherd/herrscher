@@ -19,11 +19,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/health"
+	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -31,6 +33,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/tailscale"
+	"github.com/Herrscherd/herrscher/core/internal/warnsink"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/otelexport"
@@ -84,9 +87,6 @@ func RunHub(ctx context.Context, messages *clitext.Messages, gws []Deps, closers
 }
 
 func localizeServeError(messages *clitext.Messages, lang i18n.Language, serveErr error) error {
-	if text, ok := storedInstanceText(messages, lang, serveErr); ok {
-		return cli.Phrase(text, serveErr)
-	}
 	if settings, ok := errors.AsType[compactorSettingsError](serveErr); ok {
 		return localizeCompactorSettings(messages, lang, settings)
 	}
@@ -114,7 +114,7 @@ func (options Options) withDefaultGateways(gws []Deps) Options {
 }
 
 func operatorLogger(warnings io.Writer) *slog.Logger {
-	return obs.NewLogger(warningWriter(warnings), obs.ParseLevel(false, os.Getenv(obs.EnvLevel)))
+	return obs.NewLogger(warnsink.Writer(warnings), obs.ParseLevel(false, os.Getenv(obs.EnvLevel)))
 }
 
 func renderedSpecs(reg *cli.Registry, lang i18n.Language, log *slog.Logger) []contracts.Spec {
@@ -211,13 +211,12 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 
 	options = options.withDefaultGateways(gws)
 	options.sshVersion = runner.NewSSHVersion()
-	announcer := stateAnnouncer{messages: messages, lang: options.operatorLanguage(), log: log, out: options.Warnings}
 	cfg, contextDelta, stablePrefix := settings.cfg, settings.contextDelta, settings.stablePrefix
 	store, err := loadHubState(options, log)
 	if err != nil {
 		return messages.CausedFailure(i18n.English, err, clitext.ServeLoadState, nil)
 	}
-	instID, releaseInstance, err := serveInstanceID(ctx, messages, announcer, store, options)
+	instID, releaseInstance, err := serveInstanceID(ctx, messages, log, options, store)
 	if err != nil {
 		return err
 	}
@@ -329,16 +328,27 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	if err != nil {
 		log.Warn("forge connections unavailable", "err", err)
 	}
-	inputs := newHealthInputs(messages, options.Runtime, instID, keys, gws, policy, partDir, forges, log)
-	inputs.selfTools = selfTools
-	inputs.models = options.Models
-	inputs.configIgnored = ignoredConfigFacts(settings.ignored)
-	inputs.connectors = deps.connectors
-	inputs.rtk = reusedFor(rtkReuse, time.Now, measuredRTK)
-	inputs.ledger = options.ledger
-	inputs.selfToolsAnswer = askSelfToolsServer
-	inputs.interfaces = deps.uiRejected
-	options.health.bind(inputs)
+	options.health.bind(healthcheck.New(healthcheck.Needs{
+		Now:           time.Now,
+		Daemon:        servedDaemon(options.Runtime, instID),
+		ConfigIgnored: ignoredConfigFacts(settings.ignored),
+		Keys:          checkedKeys(keys),
+		LiveGateways:  kindsOf(gws),
+		Accounts:      accountsToCheck(messages),
+		Models: func(vendor string, access contracts.ProbeAccess) contracts.ProbeAccess {
+			return options.Models.ProbeAccess(contracts.Default.Backends(), vendor, access)
+		},
+		Forges:    checkedForges(forges),
+		SelfTools: selfTools,
+		AskSelfTools: func(ctx context.Context) (int, error) {
+			return askSelfToolsServer(ctx, daemonlink.CommandPath(options.Runtime, instID))
+		},
+		Interfaces:  deps.uiRejected,
+		RTK:         measuredRTK,
+		Connectors:  deps.connectors.checked(),
+		Compactors:  policy.names,
+		Compactions: func() healthcheck.CompactionHistory { return lastCompactions(options.ledger) },
+	}))
 	runningHub := newHub(store, sup, gws, partDir, reg, monitor.Metrics(), approvals, sessions, options.pluginWrites, withWarnings(options.Warnings), withForges(deps.connectors), withAccess(deps.access), withLifetime(ctx), withTranscripts(deps.handler.Transcripts()))
 	runningHub.deviceSpans = telemetry
 	runningHub.lang = options.Language

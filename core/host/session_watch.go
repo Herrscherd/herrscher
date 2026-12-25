@@ -7,10 +7,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher-contracts/protocol"
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/slug"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -45,7 +47,7 @@ func ParseSessionFollow(messages *clitext.Messages, args []string) (contracts.In
 
 var errSessionWatchLocalOnly = localized.NewSentinel(clitext.HostFaultSessionWatchLocalOnly, "session watch --history and --since-turn replay the transcript: run them from the local CLI, the daemon only follows live events")
 
-func sessionWatchRun(messages *clitext.Messages, store *state.State, journal *eventJournal) func(context.Context, contracts.Input) (contracts.Result, error) {
+func sessionWatchRun(messages *clitext.Messages, store *state.State, journal *eventjournal.Journal) func(context.Context, contracts.Input) (contracts.Result, error) {
 	return func(_ context.Context, input contracts.Input) (contracts.Result, error) {
 		if replayRequested(input) {
 			return contracts.Result{}, errSessionWatchLocalOnly
@@ -78,12 +80,12 @@ func SessionSlug(name string) string {
 	return slug.Of(name)
 }
 
-func journaledEvents(messages *clitext.Messages, store *state.State, journal *eventJournal, raw, rawSince string) ([]wireEvent, error) {
+func journaledEvents(messages *clitext.Messages, store *state.State, journal *eventjournal.Journal, raw, rawSince string) ([]protocol.EventFrame, error) {
 	name := SessionSlug(raw)
 	if _, ok := store.FindSession(name); !ok {
 		return nil, &NotFoundError{Kind: kindSession, Name: name}
 	}
-	cursor := EventCursor{Session: name}
+	cursor := protocol.EventCursor{Session: name}
 	if rawSince != "" {
 		after, err := strconv.ParseUint(rawSince, 10, 64)
 		if err != nil {
@@ -91,5 +93,5 @@ func journaledEvents(messages *clitext.Messages, store *state.State, journal *ev
 		}
 		cursor.Since = &after
 	}
-	return journal.catchUp(cursor, journal.current()), nil
+	return journal.CatchUp(cursor, journal.Current()), nil
 }

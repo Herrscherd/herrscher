@@ -254,6 +254,7 @@ func dropOne(copies sessionCopies, key string) (copyOutcome, error) {
 	case copyClean:
 		err := copies.sess.RemoveAll(key)
 		return copyOutcome{released: err == nil}, err
+	case copyDiverged:
 	}
 	setAside, err := copies.setAside(key)
 	return copyOutcome{setAside: setAside, released: err == nil}, errors.Join(readErr, err)
@@ -355,7 +356,7 @@ func fitsSkillShape(fsys fs.FS, root string) (bool, error) {
 	var files int
 	var total int64
 	fits := true
-	err := fs.WalkDir(fsys, root, func(name string, entry fs.DirEntry, walkErr error) error {
+	err := fs.WalkDir(fsys, root, func(_ string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}

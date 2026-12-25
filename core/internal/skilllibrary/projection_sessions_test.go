@@ -56,20 +56,24 @@ func TestProjectionOfTwoSimultaneousSyncsOfOneSessionEndsConsistent(t *testing.T
 func TestProjectionRefusesAKeptPathReplacedByAnotherEntry(t *testing.T) {
 	replacements := map[string]func(t *testing.T, base, outsideDir string){
 		"kept is a symlink": func(t *testing.T, base, outsideDir string) {
+			t.Helper()
 			if err := os.Symlink(outsideDir, filepath.Join(base, ".kept")); err != nil {
 				t.Fatal(err)
 			}
 		},
 		"kept is a file": func(t *testing.T, base, _ string) {
+			t.Helper()
 			writeText(t, filepath.Join(base, ".kept"), "x")
 		},
 		"kept/alpha is a symlink": func(t *testing.T, base, outsideDir string) {
+			t.Helper()
 			mkdirOrFatal(t, filepath.Join(base, ".kept"))
 			if err := os.Symlink(outsideDir, filepath.Join(base, ".kept", "alpha")); err != nil {
 				t.Fatal(err)
 			}
 		},
 		"kept/alpha is a file": func(t *testing.T, base, _ string) {
+			t.Helper()
 			mkdirOrFatal(t, filepath.Join(base, ".kept"))
 			writeText(t, filepath.Join(base, ".kept", "alpha"), "x")
 		},

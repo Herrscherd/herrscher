@@ -113,14 +113,17 @@ func TestProjectionSetsAsideACopyThatHoldsALinkWhenItsSkillIsInactive(t *testing
 func TestProjectionTreatsACopyBeyondTheLibraryLimitsAsModified(t *testing.T) {
 	cases := map[string]func(t *testing.T, dir string){
 		"too many files": func(t *testing.T, dir string) {
+			t.Helper()
 			for index := range skills.MaxSkillFiles {
 				writeText(t, filepath.Join(dir, fmt.Sprintf("extra-%d", index)), "x")
 			}
 		},
 		"a file too large": func(t *testing.T, dir string) {
+			t.Helper()
 			writeText(t, filepath.Join(dir, "big"), string(make([]byte, skills.MaxSkillFileBytes+1)))
 		},
 		"too many bytes": func(t *testing.T, dir string) {
+			t.Helper()
 			for index := range 5 {
 				writeText(t, filepath.Join(dir, fmt.Sprintf("part-%d", index)), string(make([]byte, skills.MaxSkillFileBytes)))
 			}
@@ -157,7 +160,11 @@ func TestProjectionReportsAnUnreadableEntryAndStillDecidesTheCopy(t *testing.T) 
 	if err := os.Chmod(unreadable, 0o000); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(unreadable, 0o600) })
+	t.Cleanup(func() {
+		if err := os.Chmod(unreadable, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Error(err)
+		}
+	})
 	if _, err := os.ReadFile(unreadable); err == nil {
 		t.Skip("the test user reads a file with no permission bits")
 	}

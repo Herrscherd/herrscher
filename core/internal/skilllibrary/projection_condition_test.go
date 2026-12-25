@@ -15,7 +15,10 @@ func unreadableConditionDir(t *testing.T) string {
 
 func conditionalWeb(t *testing.T, lib *Library, dir string, visible func(Owner) bool) []Standing {
 	t.Helper()
-	standings, _ := Standings(lib, []Activation{{Name: "web", Condition: "*.md"}}, dir, visible)
+	standings, err := Standings(lib, []Activation{{Name: "web", Condition: "*.md"}}, dir, visible)
+	if err != nil {
+		t.Logf("standings reported: %v", err)
+	}
 	return standings
 }
 

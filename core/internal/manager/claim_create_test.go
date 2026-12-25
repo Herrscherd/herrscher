@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
@@ -85,10 +87,10 @@ type handlerWorkspaces struct {
 func (w handlerWorkspaces) Root() string { return w.root }
 
 func (w handlerWorkspaces) Folder(name string) (string, bool) {
-	if !ValidProject(name) {
+	if !projects.ValidName(name) {
 		return "", false
 	}
-	return RepoFor(w.root, name), true
+	return projects.RepoDirectory(w.root, name), true
 }
 
 func (w handlerWorkspaces) CheckRepository(string, string) error { return nil }
@@ -145,7 +147,7 @@ func TestADeleteWhileACreateIsStoppedBeforeRecordingIsRefused(t *testing.T) {
 func TestAResumeIsRefusedWhileAnotherProcessHoldsTheArchivedWorkdir(t *testing.T) {
 	h, wt, project := projectRepoHandler(t)
 	path := wt.Path(project, "gone")
-	if err := h.st.AddSessionInSlot(state.Session{Person: state.LocalPersonID, Name: "gone", Worktree: path, Dir: path, Archived: true}, nil); err != nil {
+	if err := h.st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "gone", Worktree: path, Dir: path, Archived: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	claim, err := wt.Claim(path)

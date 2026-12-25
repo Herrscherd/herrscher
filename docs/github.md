@@ -179,15 +179,18 @@ the same token and only for github.com:
   not renew the instant of that read: the status reads the forge again once the read is
   older than 30 seconds, even if nothing changed.
 - `herrscher session pr show --name <session>` shows what the daemon already recorded
-  for the pull request of the session. It does not ask the forge, does not refresh
-  the state, does not publish any notice and does not write the session state. Without
+  for the pull request of the session. It does not refresh the state from the forge,
+  does not publish any notice and does not write the session state. Without
   a recorded pull request it says `no pull request recorded for session <name>`; in
   `--json` it prints `{"recorded":false}`. With one, `--json` prints `recorded`, `number`,
   `url`, `state`, `draft`, `merge`, `checks`, `headSha`, `revision` and `latestReview`, the
   last values as the daemon stored them at the last refresh, with `title` and, when
   the last review is decided, its `remarks` (their sum) and `axes`, the remarks of each axis
   given to the verdict (see `session pr verdict`). `remarks` and `axes` are absent when the
-  review gave no axis list. Use `session pr status` to read the forge again.
+  review gave no axis list. Each entry of `reviewers` carries `self`, true when its
+  account is the connected login of the host, compared without regard to case; `self` is
+  absent when that login is unknown. Reading `self` asks the forge once per host for the
+  connected login and nothing else. Use `session pr status` to read the forge again.
 - `herrscher session pr checks --name <session>` lists the check runs of its head
   commit, reading every page up to a fixed bound. Its `--json` gives, for each check,
   `name`, `status`, `conclusion` and `url`, then `startedAt` and `completedAt` in RFC 3339
@@ -204,7 +207,8 @@ the same token and only for github.com:
 - `herrscher session pr inbox` lists the open pull requests the sessions you can see
   record, those awaiting you first. Each row gives the session, its `host`, the
   number, title, URL, draft, merge, checks, author and latest review, `awaitsUser`,
-  `mine` and `reviewRequested`.
+  `mine`, `reviewRequested` and `headSha`, the head the record holds, absent when the
+  record holds none. The row adds no forge read.
   `awaitsUser` is true only when all of these hold: the pull request is not a draft;
   its merge state is `clean`; the reviewers were read for the revision the record holds;
   no reviewer has requested changes; and no approval is left only on an older commit.
@@ -315,9 +319,12 @@ The convention follows the weight of the action on the forge: answering, comment
 line, resolving a thread and marking a draft ready are `write`, while approving or
 requesting changes is `send`, as opening a pull request is, and merging is `admin`.
 
-`session pr approve` and `session pr request-changes` post a review on the head the
-session records, and `session pr request-changes` refuses an empty text before it asks
-the host anything. `session pr merge` merges with a merge commit at the head that
+`session pr approve` and `session pr request-changes` post a review on the head that
+`--confirm` names, required as for `session pr merge`, which must be the head
+`session pr show` gives: the head is read again before anything is sent, a head that
+moved is refused with nothing sent, and the review is attached to that commit. The
+text of `session pr request-changes` is refused when empty, before the host is asked
+anything. `session pr merge` merges with a merge commit at the head that
 `--confirm` names, which must be the head `session pr show` gives: the forge is read
 once, and a head that moved since then is refused without a merge. The operator runs
 the three verdict verbs. No session runs them itself, a steward or an agent, its own

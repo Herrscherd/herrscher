@@ -154,10 +154,18 @@ Git runs without optional locks and without terminal prompts, and every diff
 ignores the user's colour, external diff and textconv settings, so the output
 does not depend on the caller's git configuration.
 
+`head` is the full SHA of `HEAD` the diff was read at. `headSha` repeats it and is
+present only when the worktree has no uncommitted change, neither a tracked file
+modified nor an untracked file, because only then the diff describes exactly that
+commit. The read checks `HEAD` before and after the diff: when a commit lands during
+it, the diff is read again, up to three times; when `HEAD` still moves, the verb
+refuses and says so, and gives no diff.
+
 `herrscher session changes --name <session> --json --summary` is the same
-answer without the patch text. It keeps `base`, `head`, `totals` and `files`, and
+answer without the patch text. It keeps `base`, `head`, `headSha`, `totals` and `files`, and
 lists each file by `path`, `status`, `added` and `removed` only. The answer is
-`{"session", "baseSource", "base", "head", "files", "totals"}`: no `truncated`,
+`{"session", "baseSource", "base", "head", "files", "totals"}`, with `headSha` when
+the worktree is clean: no `truncated`,
 `patch`, `oldPath`, `mergeBase` or `fingerprint`. The summary runs no patch diff
 and hashes no file, so a caller that only counts changed files, such as a status
 line refreshed often, pays for the line counts alone. The files and totals are the

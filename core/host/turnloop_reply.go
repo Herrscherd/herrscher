@@ -19,7 +19,7 @@ import (
 
 func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event, turnStart time.Time, live int, files outbox.Frame) {
 	d.exportTurn(ctx, exportOutcome(event.Outcome), event)
-	d.turnReading = contextReading(live, event)
+	d.compaction.Measured(contextReading(live, event))
 	event.Cost = d.modelNow().Rates.CostOfTurn(event)
 	if event.Outcome != contracts.TurnInterrupted && d.sink.TurnFinished != nil {
 		d.sink.TurnFinished(d.currentTurnID(), event.Resume)

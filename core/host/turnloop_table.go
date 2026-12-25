@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -34,7 +35,7 @@ type sessionTable struct {
 
 	checkpoints   checkpoint.Store
 	persists      *inflight.Writes
-	compaction    compactionPolicy
+	compaction    *compaction.Policy
 	store         *state.State
 	quiet         quiet.Gate
 	outboxRoot    string
@@ -69,14 +70,14 @@ type sessionTable struct {
 func (t *sessionTable) percentOfSession(name string) int {
 	if t.store != nil {
 		if sess, ok := t.store.FindSession(name); ok {
-			return t.compaction.percentFor(sess)
+			return t.compaction.PercentFor(sess.CompactPercent)
 		}
 	}
-	return t.compaction.percent
+	return t.compaction.PercentFor(nil)
 }
 
 func newSessionTable(messages *clitext.Messages, lang languageSource, store reviewStore) *sessionTable {
-	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, signIns: newSignInWaits()}
+	table := &sessionTable{m: make(map[string]*sessionDriver), messages: messages, persists: newPersistWrites(), journal: eventjournal.New(time.Now()), notices: &sessionNotices{}, signIns: newSignInWaits(), compaction: &compaction.Policy{}}
 	table.reviews = newReviewLoop(messages, lang, store, table.Seed)
 	table.relief = newDayRelief()
 	return table

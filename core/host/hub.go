@@ -37,6 +37,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -490,7 +491,7 @@ func (h *hub) Sessions() []contracts.SessionInfo {
 	return sessionInfos(ctx, h.st, h.partDir, h.folds, h.branches, h.sessions.compaction, knownTermsOfSessions(h.models))
 }
 
-func sessionInfos(ctx context.Context, store *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy compactionPolicy, terms func(state.Session) modelcatalog.Terms) []contracts.SessionInfo {
+func sessionInfos(ctx context.Context, store *state.State, partDir string, folds *transcripts.Cache, branches worktree.BranchReader, policy *compaction.Policy, terms func(state.Session) modelcatalog.Terms) []contracts.SessionInfo {
 	sessions := store.SnapshotSessions()
 	out := make([]contracts.SessionInfo, 0, len(sessions))
 	bases := newRepoBases()
@@ -519,8 +520,8 @@ func sessionInfos(ctx context.Context, store *state.State, partDir string, folds
 			ToolAccess:         approval.ToolAccessOf(live.Approvals),
 			ContextTokens:      sum.ContextTokens,
 			Dir:                sessionDir(live),
-			AutoCompactPercent: policy.percentFor(live),
-			ContextWindow:      policy.limits.LimitFor(live.Vendor, terms(live).Window),
+			AutoCompactPercent: policy.PercentFor(live.CompactPercent),
+			ContextWindow:      policy.LimitFor(live.Vendor, terms(live).Window),
 			Language:           knownSessionLanguage(live),
 			PullRequest:        sessionPullRequest(live),
 			Issue:              sessionIssue(store, live.Name),

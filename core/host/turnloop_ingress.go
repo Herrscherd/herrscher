@@ -56,7 +56,7 @@ func isOrchestratedTurn(ev contracts.Event) bool {
 }
 
 func (d *sessionDriver) Interrupt() {
-	if d.compacting.Load() {
+	if d.compaction.Running() {
 		d.interrupts.Add(1)
 	}
 	d.parked.Interrupt()

@@ -66,7 +66,7 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		return false
 	}
 	if item.ev.T == eventwire.EventCompactNow {
-		d.runCompactNow(ctx, d.takeCompactInstruction())
+		d.compaction.Manual(ctx)
 		d.releaseTurn()
 		return true
 	}
@@ -86,12 +86,12 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 		return true
 	}
 	item.read.Settle()
-	d.turnReading = 0
+	d.compaction.Measured(0)
 	d.calls = timeline.Recorder{}
 	d.runTurn(ctx, event, guard)
 	d.mark.Clear()
 	d.closeTurn()
-	d.maybeAutoCompact(ctx)
+	d.compaction.Automatic(ctx)
 	d.releaseTurn()
 	return true
 }

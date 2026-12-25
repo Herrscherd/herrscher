@@ -95,7 +95,7 @@ func awaitIdle(t *testing.T, driver *sessionDriver) {
 func TestLossesCountedWhileAGatewayIsBusyAreAnnouncedAsOneTotal(t *testing.T) {
 	gateway := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	driver := gatedDriver(contracts.GatewaySet{Gateway: gateway})
-	go driver.emitLoss(t.Context(), 0, contracts.GatewaySet{Gateway: gateway}, 1)
+	go driver.emitLoss(t.Context(), roomAt(0, gateway), 1)
 	awaitInFlight(t, driver)
 
 	fillNoticeQueue(driver)
@@ -121,10 +121,10 @@ func TestABusyGatewayDoesNotDelayAHealthyOneOutsideTheStop(t *testing.T) {
 	t.Cleanup(func() { close(blocked.gate) })
 	healthy := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: openGate()}
 	driver := gatedDriver(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
-	driver.countUndelivered(0, contracts.GatewaySet{Gateway: blocked}, 1)
+	driver.countUndelivered(roomAt(0, blocked), 1)
 	go driver.flushUndelivered(t.Context())
 	awaitInFlight(t, driver)
-	driver.countUndelivered(1, contracts.GatewaySet{Gateway: healthy}, 1)
+	driver.countUndelivered(roomAt(1, healthy), 1)
 	go driver.flushUndelivered(t.Context())
 	awaitWithin(t, func() bool { return len(healthy.undeliveredCounts()) == 1 })
 	if got := healthy.undeliveredCounts(); !slices.Equal(got, []int{1}) {
@@ -137,10 +137,10 @@ func TestABusyGatewayDoesNotDelayAHealthyOneAtTheStop(t *testing.T) {
 	t.Cleanup(func() { close(blocked.gate) })
 	healthy := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: openGate()}
 	driver := gatedDriver(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
-	driver.countUndelivered(0, contracts.GatewaySet{Gateway: blocked}, 1)
+	driver.countUndelivered(roomAt(0, blocked), 1)
 	go driver.flushUndelivered(t.Context())
 	awaitInFlight(t, driver)
-	driver.countUndelivered(1, contracts.GatewaySet{Gateway: healthy}, 1)
+	driver.countUndelivered(roomAt(1, healthy), 1)
 
 	returned := make(chan struct{})
 	go func() {
@@ -164,7 +164,7 @@ func TestAStopLogsAGatewayStillBusyWithItsCountOnce(t *testing.T) {
 	var logs bytes.Buffer
 	driver := gatedDriver(contracts.GatewaySet{Gateway: gateway})
 	driver.noticeLog = slog.New(slog.NewTextHandler(&logs, nil))
-	go driver.emitLoss(t.Context(), 0, contracts.GatewaySet{Gateway: gateway}, 1)
+	go driver.emitLoss(t.Context(), roomAt(0, gateway), 1)
 	awaitInFlight(t, driver)
 
 	fillNoticeQueue(driver)

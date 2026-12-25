@@ -301,7 +301,7 @@ func TestZeroPercentDisablesAutomaticCompaction(t *testing.T) {
 func TestBackendWithoutCompactorIsRefusedBeforeAnySend(t *testing.T) {
 	gateway := newNoticeGateway()
 	f := newConfiguredCompactFixture(t, "cypress", compactPolicy(92), func(d *sessionDriver) {
-		d.gateways = []contracts.GatewaySet{{Gateway: gateway}}
+		d.audience = followedBy(contracts.GatewaySet{Gateway: gateway})
 		d.operator = fixedLanguageSource(i18n.French)
 	})
 	f.driver.requestCompaction("", contracts.Conversation{})
@@ -407,7 +407,7 @@ func TestCompactionEventsCarryTokensOnlyWhenMeasured(t *testing.T) {
 func TestMergedRequestIsNotAcceptedWhenTheFirstEnqueueFails(t *testing.T) {
 	queue := testQueue(1)
 	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput}})
-	d := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond}
+	d := &sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond}
 	first := make(chan [2]bool, 1)
 	registered := make(chan struct{})
 	d.compactRegistered = func() { close(registered) }

@@ -1,10 +1,12 @@
 package host
 
 import (
+	"slices"
 	"sync"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 type kindedGatedGateway struct {
@@ -20,14 +22,9 @@ func kindedGatedSet(kind string, gate chan struct{}) (contracts.GatewaySet, *gat
 	return contracts.GatewaySet{Gateway: kindedGatedGateway{gatedRecordingGateway: inner, kind: kind}}, inner
 }
 
-func slotIndexOf(driver *sessionDriver, kind string) int {
-	index := noSlot
-	driver.eachGatewayFor(deliveryStream, func(slot int, gateway contracts.GatewaySet) {
-		if gateway.Gateway.Manifest().Kind == kind {
-			index = slot
-		}
-	})
-	return index
+func roomOf(driver *sessionDriver, kind string) audience.Room {
+	rooms := driver.audience.Rooms(audience.Stream)
+	return rooms[slices.IndexFunc(rooms, func(room audience.Room) bool { return room.Kind() == kind })]
 }
 
 func awaitFlightAt(t *testing.T, driver *sessionDriver, index int) {
@@ -57,17 +54,17 @@ func TestRemovingAGatewayKeepsTheLossesAndTheFlightOfTheOthers(t *testing.T) {
 	setC, gatewayC := kindedGatedSet("c", openGate())
 	driver := gatedDriver(setA, setB, setC)
 
-	blockedAt := slotIndexOf(driver, "b")
-	go driver.emitLoss(t.Context(), blockedAt, setB, 1)
-	awaitFlightAt(t, driver, blockedAt)
+	blocked := roomOf(driver, "b")
+	go driver.emitLoss(t.Context(), blocked, 1)
+	awaitFlightAt(t, driver, blocked.Place)
 
-	driver.countUndelivered(slotIndexOf(driver, "c"), setC, 1)
-	driver.bind([]contracts.GatewaySet{setB, setC}, nil, nil)
+	driver.countUndelivered(roomOf(driver, "c"), 1)
+	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{setB, setC}})
 
-	if moved := slotIndexOf(driver, "b"); moved != blockedAt {
-		t.Fatalf("gateway b moved from slot %d to %d when a is removed, its flight and losses would follow the wrong gateway", blockedAt, moved)
+	if moved := roomOf(driver, "b"); moved.Place != blocked.Place {
+		t.Fatalf("gateway b moved from place %d to %d when a is removed, its flight and losses would follow the wrong gateway", blocked.Place, moved.Place)
 	}
-	driver.countUndelivered(blockedAt, setB, 1)
+	driver.countUndelivered(blocked, 1)
 	driver.flushUndelivered(t.Context())
 
 	if got := gatewayC.undeliveredCounts(); len(got) != 1 || got[0] != 1 {
@@ -78,7 +75,7 @@ func TestRemovingAGatewayKeepsTheLossesAndTheFlightOfTheOthers(t *testing.T) {
 	}
 
 	release()
-	awaitFreeAt(t, driver, blockedAt)
+	awaitFreeAt(t, driver, blocked.Place)
 	driver.flushUndelivered(t.Context())
 
 	if got := gatewayB.undeliveredCounts(); len(got) != 1 || got[0] != 1 {

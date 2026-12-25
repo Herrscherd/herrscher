@@ -118,7 +118,7 @@ func TestAQueueEventIsPublishedWhileAOneShotSeedWritesItsTranscript(t *testing.T
 			record:      func(string, state.TranscriptEntry) error { return nil },
 			recordUsage: func(context.Context, state.Session, []usage.Record) {},
 		}
-		driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites()}
+		driver := &sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites()}
 		gate := attachOneShotTaps(driver, state.Session{Person: authz.LocalPersonID, Name: "seed-q"}, runtime)
 		gate.deliverMu.Lock()
 		defer gate.deliverMu.Unlock()

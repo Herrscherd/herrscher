@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/reviewloop"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -119,7 +120,7 @@ func (t *sessionTable) Rebind(store sessionFinder, name string) bool {
 	if !ok {
 		return false
 	}
-	driver.bind(boundGateways(gateways, sess.BoundGateways()), sess.NotifyLevels, sess.Salons)
+	driver.bind(audience.Following{Gateways: boundGateways(gateways, sess.BoundGateways()), Levels: sess.NotifyLevels, Salons: sess.Salons})
 	return true
 }
 

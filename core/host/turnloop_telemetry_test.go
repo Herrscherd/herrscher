@@ -108,6 +108,7 @@ func flushTelemetry(t *testing.T, exporter otelexport.Exporter) {
 
 func telemetryDriver(exporter otelexport.Exporter, terms func() modelcatalog.Terms) *sessionDriver {
 	return &sessionDriver{
+		audience:  followedBy(),
 		messages:  clitext.NewMessages(),
 		persists:  newPersistWrites(),
 		link:      bridgelink.New(nil, nil),

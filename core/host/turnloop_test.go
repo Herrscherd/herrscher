@@ -147,7 +147,7 @@ func TestDriverPollsSessionChannel(t *testing.T) {
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
 		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		d.channel = "sess-chan"
+		shareChannel(d, "sess-chan")
 
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -185,7 +185,7 @@ func TestDriverDoesNotReplayHistoryWhenCursorInitFails(t *testing.T) {
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
 		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		d.channel = "sess-chan"
+		shareChannel(d, "sess-chan")
 
 		ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 		defer cancel()
@@ -616,7 +616,7 @@ func (stopScanError) Error() string { return "stop" }
 func TestFanOutPrefersRoutedEventSink(t *testing.T) {
 	rec := &routedRec{}
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: rec}}, nil, nil, io.Discard)
-	d.channel = "chan-1"
+	shareChannel(d, "chan-1")
 
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "hi"})
 

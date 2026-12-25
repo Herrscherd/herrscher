@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"log/slog"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,6 +20,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
@@ -93,23 +93,19 @@ type sessionDriver struct {
 	compacting     atomic.Bool
 	interrupts     atomic.Uint64
 	historyCalls   atomic.Uint64
-	channel        string
 	outboxRoot     string
 	saidElsewhere  bool
 	notices        chan noticeDelivery
 	quiet          quiet.Gate
 	relays         chan relayedEvent
 	noticeLog      *slog.Logger
-	bindMu         sync.RWMutex
-	gateways       []contracts.GatewaySet
+	audience       *audience.Audience
+	listeners      listeners
 	link           *bridgelink.Link
 	queue          *turnqueue.Queue[queued]
-	renderers      map[string]*gatewayRenderer
 	grantMu        sync.Mutex
 	grants         map[approval.Request]bool
 	verdicts       map[approval.Request]approval.Risk
-	slots          map[string]int
-	nextSlot       int
 
 	closingForGood atomic.Bool
 	enqueueTimeout time.Duration
@@ -125,13 +121,7 @@ type sessionDriver struct {
 	suspendMu    sync.Mutex
 	suspended    chan struct{}
 
-	attachHosts map[string]bool
-	levels      map[string]string
-	salons      map[string]string
-	released    map[string]bool
-	startPoll   func(pollKey, string) context.CancelFunc
-	pollers     map[pollKey]context.CancelFunc
-	sessions    *sessionTable
+	sessions *sessionTable
 
 	participants string
 	persists     *inflight.Writes
@@ -197,33 +187,10 @@ func (q queued) Resumed() bool {
 	return q.resumed
 }
 
-func (d *sessionDriver) boundGateways() []contracts.GatewaySet {
-	d.bindMu.RLock()
-	defer d.bindMu.RUnlock()
-	return slices.Clone(d.gateways)
-}
-
-func (d *sessionDriver) attachmentAllowlist() map[string]bool {
-	d.bindMu.RLock()
-	defer d.bindMu.RUnlock()
-	return d.attachHosts
-}
-
-func (d *sessionDriver) bind(gws []contracts.GatewaySet, levels, salons map[string]string) {
-	d.bindLocked(gws, levels, salons)
+func (d *sessionDriver) bind(following audience.Following) {
+	d.audience.Bind(following)
+	d.listeners.Reconcile(d.audience.Sources)
 	d.reportStranded()
-}
-
-func (d *sessionDriver) bindLocked(gws []contracts.GatewaySet, levels, salons map[string]string) {
-	d.bindMu.Lock()
-	defer d.bindMu.Unlock()
-	d.noteBindChange(d.gateways, gws)
-	d.assignSlots(gws)
-	d.gateways = gws
-	d.levels = levels
-	d.salons = salons
-	d.attachHosts = attachmentHosts(gws)
-	d.reconcilePollersLocked(gws)
 }
 
 func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.GatewaySet, toBridge chan<- contracts.Event, fromBridge <-chan contracts.Event, warnings io.Writer) *sessionDriver {
@@ -231,11 +198,10 @@ func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.G
 		messages:   messages,
 		warnings:   warnings,
 		name:       name,
-		gateways:   gws,
+		audience:   audience.New("", audience.Following{Gateways: gws}),
 		link:       bridgelink.New(toBridge, fromBridge),
 		parked:     parkedturns.New(name, nil),
 		turn:       make(chan struct{}, 1),
-		renderers:  make(map[string]*gatewayRenderer),
 		seen:       make(map[string]bool),
 		stageSpent: make(map[string]bool),
 		held:       heldTexts{done: make(chan struct{}), undeliveredSignal: make(chan struct{}, 1)},
@@ -249,10 +215,7 @@ func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.G
 		enqueueTimeout: defaultEnqueueTimeout,
 		probeWait:      defaultProbeWait,
 		compactionWait: compactionCallTimeout,
-
-		attachHosts: attachmentHosts(gws),
 	}
-	driver.assignSlots(gws)
 	driver.queue = turnqueue.New[queued](turnQueueCapacity, time.Now, driver.announceQueue)
 	return driver
 }

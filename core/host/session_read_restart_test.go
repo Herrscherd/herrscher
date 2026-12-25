@@ -133,8 +133,7 @@ func relayedMention(id, text string) contracts.Message {
 }
 
 func relayBatch(d *sessionDriver, last string, msgs []contracts.Message) {
-	key := pollKey{channel: readChannel, pinned: true}
-	ledger := d.newReadLedger("chat", key)
+	ledger := d.newReadLedger(pinnedSource("chat", readChannel, nil))
 	ledger.Begin(last)
 	d.forwardPolled(context.Background(), msgs, last, contracts.Conversation{Gateway: "chat", ID: readChannel}, ledger)
 }

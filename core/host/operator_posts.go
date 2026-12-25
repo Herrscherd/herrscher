@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/connectors"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -43,9 +44,9 @@ func (d *sessionDriver) postsForOperator() bool {
 
 func (d *sessionDriver) operatorRooms() []operatorpost.Room {
 	var rooms []operatorpost.Room
-	for _, gateway := range d.noticeGateways() {
-		if gateway.Gateway != nil {
-			rooms = append(rooms, operatorpost.Room{Gateway: gateway.Gateway, Conversation: contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}})
+	for _, room := range d.audience.Rooms(audience.Stream) {
+		if room.Gateway != nil {
+			rooms = append(rooms, operatorpost.Room{Gateway: room.Gateway, Conversation: d.audience.Conversation(room)})
 		}
 	}
 	return rooms

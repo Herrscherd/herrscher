@@ -35,7 +35,7 @@ func (d *sessionDriver) pump(ctx context.Context) {
 			d.flushDrops(ctx)
 		case relay := <-d.relays:
 			if ctx.Err() != nil {
-				d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
+				d.countAfterStop(ctx, relay.room, unreadCount(relay))
 				continue
 			}
 			d.relayEvent(ctx, relay)
@@ -142,7 +142,7 @@ func (d *sessionDriver) inTurn() bool {
 
 func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts.Event, tokenGuard, bool) {
 	event := item.ev
-	d.saidElsewhere = event.T == eventwire.EventInput && outsideBoundGateways(item.origin, d.boundGateways())
+	d.saidElsewhere = event.T == eventwire.EventInput && d.outsideAudience(item.origin)
 	if event.T != eventwire.EventInput {
 		event.SessionIncarnation = ""
 		event.TurnID = ""

@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 type eventRecordingGateway struct {
@@ -28,10 +29,10 @@ func TestTextsDroppedForAReleasedGatewayAreCountedOnceOnTheSurvivor(t *testing.T
 	survivor := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "survivor"}}
 	released := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "departed"}}
 	driver := newReleasedDropDriver(contracts.GatewaySet{Gateway: survivor})
-	driver.released = map[string]bool{"departed": true}
+	releaseGateway(driver, released)
 	held := contracts.Event{Text: "held"}
 	for range 3 {
-		driver.emitToGateway(context.Background(), 0, contracts.GatewaySet{Gateway: released}, held)
+		driver.emitTo(context.Background(), roomAt(0, released), held)
 	}
 	if len(released.events) != 0 {
 		t.Fatalf("the released gateway received %d events, want none", len(released.events))
@@ -45,9 +46,9 @@ func TestTextsDroppedForAReleasedGatewayAreCountedOnceOnTheSurvivor(t *testing.T
 func TestADroppedTextWithNoGatewayLeftIsCountedOnTheSession(t *testing.T) {
 	released := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "departed"}}
 	driver := newReleasedDropDriver()
-	driver.released = map[string]bool{"departed": true}
+	releaseGateway(driver, released)
 	for range 2 {
-		driver.emitToGateway(context.Background(), 0, contracts.GatewaySet{Gateway: released}, contracts.Event{Text: "held"})
+		driver.emitTo(context.Background(), roomAt(0, released), contracts.Event{Text: "held"})
 	}
 	if len(released.events) != 0 || len(driver.held.undelivered) != 0 {
 		t.Fatalf("a text with no gateway left was sent %d times or counted on a gateway %v", len(released.events), driver.held.undelivered)
@@ -62,11 +63,11 @@ func TestADroppedCountStaysOnItsSurvivorWhenAGatewayIsAddedLater(t *testing.T) {
 	relay := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "relay"}}
 	relayTwo := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "relay2"}}
 	driver := newReleasedDropDriver(contracts.GatewaySet{Gateway: chat}, contracts.GatewaySet{Gateway: relay})
-	driver.bind([]contracts.GatewaySet{{Gateway: relay}}, nil, nil)
+	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{{Gateway: relay}}})
 	for range 2 {
-		driver.emitToGateway(context.Background(), 0, contracts.GatewaySet{Gateway: chat}, contracts.Event{Text: "held"})
+		driver.emitTo(context.Background(), roomAt(0, chat), contracts.Event{Text: "held"})
 	}
-	driver.bind([]contracts.GatewaySet{{Gateway: relay}, {Gateway: relayTwo}}, nil, nil)
+	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{{Gateway: relay}, {Gateway: relayTwo}}})
 	driver.flushUndelivered(context.Background())
 	if got := undeliveredCountsIn(relay.events); len(got) != 1 || got[0] != 2 {
 		t.Fatalf("relay undelivered counts = %v, want one report of 2", got)
@@ -82,13 +83,13 @@ func TestADroppedCountStaysOnItsSurvivorWhenAGatewayIsAddedLater(t *testing.T) {
 func TestANoticeForAReleasedGatewayIsNotSentAndCountedOnTheSurvivor(t *testing.T) {
 	survivor := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "survivor"}}
 	driver := newReleasedDropDriver(contracts.GatewaySet{Gateway: survivor})
-	driver.released = map[string]bool{"departed": true}
 	sink := newNoticeGateway()
+	releaseGateway(driver, &eventRecordingGateway{kindedGateway: kindedGateway{kind: "departed"}})
 	driver.deliverNotice(context.Background(), noticeDelivery{
-		sink:    sink,
-		conv:    contracts.Conversation{Gateway: "departed", ID: "chan"},
-		notice:  contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", "chat"), contracts.Text("Account", "work")}},
-		gateway: contracts.GatewaySet{Gateway: sink},
+		sink:   sink,
+		conv:   contracts.Conversation{Gateway: "departed", ID: "chan"},
+		notice: contracts.Notice{Code: contracts.CodeAccountNoQuota, Args: []contracts.Arg{contracts.Text("Backend", "chat"), contracts.Text("Account", "work")}},
+		room:   roomAt(1, sink),
 	})
 	if len(sink.delivered) != 0 {
 		t.Fatalf("the released gateway was sent %d notices, want none", len(sink.delivered))
@@ -109,8 +110,8 @@ func TestALossReportDroppedForAReleasedGatewayKeepsItsCount(t *testing.T) {
 			survivor := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "survivor"}}
 			released := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "departed"}}
 			driver := newReleasedDropDriver(contracts.GatewaySet{Gateway: survivor})
-			driver.released = map[string]bool{"departed": true}
-			driver.emitToGateway(context.Background(), 0, contracts.GatewaySet{Gateway: released}, report)
+			releaseGateway(driver, released)
+			driver.emitTo(context.Background(), roomAt(0, released), report)
 			driver.flushUndelivered(context.Background())
 			if got := undeliveredCountsIn(survivor.events); len(got) != 1 || got[0] != 3 {
 				t.Fatalf("survivor undelivered counts = %v, want one report of 3", got)
@@ -124,8 +125,8 @@ func TestALossReportDroppedWithNoGatewayLeftKeepsItsCount(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			released := &eventRecordingGateway{kindedGateway: kindedGateway{kind: "departed"}}
 			driver := newReleasedDropDriver()
-			driver.released = map[string]bool{"departed": true}
-			driver.emitToGateway(context.Background(), 0, contracts.GatewaySet{Gateway: released}, report)
+			releaseGateway(driver, released)
+			driver.emitTo(context.Background(), roomAt(0, released), report)
 			if driver.held.stranded != 3 {
 				t.Fatalf("texts counted on the session = %d, want 3", driver.held.stranded)
 			}

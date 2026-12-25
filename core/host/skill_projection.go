@@ -88,8 +88,18 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 			return bridge.ProjectionReport{}, listErr
 		}
 		lib := skilllibrary.Open(skillLibraryRoot(statePath), nil)
-		report, projectErr := lib.Project(ctx, skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Dirs: declaration.SkillsDirs()}, standings)
+		report, projectErr := lib.Project(ctx, skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Dirs: declaration.SkillsDirs(), Live: sessionLive(statePath, session)}, standings)
 		return bridge.ProjectionReport{Diverged: report.Diverged, SetAside: report.SetAside, Unseen: unseenSkills(standings)}, errors.Join(listErr, projectErr)
+	}
+}
+
+func sessionLive(statePath, session string) func() (bool, error) {
+	return func() (bool, error) {
+		live, err := state.ReadState(statePath)
+		if err != nil {
+			return false, err
+		}
+		return live.SessionNamed(session), nil
 	}
 }
 

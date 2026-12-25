@@ -41,6 +41,7 @@ type Projection struct {
 	Base    string
 	Session string
 	Dirs    []string
+	Live    func() (bool, error)
 }
 
 // Copy records the version and digest of a copy herrscher wrote into a session. Pending is the copy herrscher is about to write in its place, recorded before the old copy is removed, so that a copy stopped at any step is still recognised as herrscher's.
@@ -104,6 +105,12 @@ func (l *Library) projectIn(ctx context.Context, base *os.Root, projection Proje
 		return ProjectionReport{}, err
 	}
 	defer unlock()
+	if projection.Live != nil {
+		live, liveErr := projection.Live()
+		if liveErr != nil || !live {
+			return ProjectionReport{}, liveErr
+		}
+	}
 	manifestName := fmt.Sprintf(projectionRecordFmt, projection.Session)
 	held, err := readManifest(base, manifestName)
 	if err != nil {

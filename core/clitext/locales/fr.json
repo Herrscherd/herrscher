@@ -3909,7 +3909,7 @@
   {
     "id": "cli.host.fault.plugin_addr_refused",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (plugin addr refused)",
-    "other": "adresse annoncée refusée : sans mTLS, seule l'adresse de bouclage est appelée"
+    "other": "adresse annoncée refusée : sans mTLS, seule l'adresse de bouclage est jointe"
   },
   {
     "id": "cli.host.fault.risk_unreadable",

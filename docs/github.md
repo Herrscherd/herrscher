@@ -217,7 +217,7 @@ the same token and only for github.com:
   connection cannot be read, which is logged as a warning and does not fail the command.
   The reads of the connection of one command share a bound of 3 seconds in all, not per
   repository: past it, the repositories not yet read keep `mine` absent, each logs one
-  warning, and the command still lists all its rows in the same order. `session pr threads`
+  warning, and the command still lists all its rows in the same order. `session pr comments`
   has the same bound on its read of the connection, so a slow account never holds up the
   threads.
   An approval on an older commit is stale:

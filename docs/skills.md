@@ -304,10 +304,11 @@ it is kept, with the wildcards of `path.Match` allowed (`docs/*.md`). The skill 
 while something matches the condition in the session directory. A condition that is absolute,
 leaves the directory, contains a NUL byte or is not a valid pattern is refused when it is set.
 It is evaluated on every turn through a root confined to the session directory, so a link
-pointing outside never matches. When nothing matches and a directory the condition goes through
-cannot be read, the condition is unknown rather than unmet: the skill keeps the state it has in the
-session, and the daemon log names the skill and the cause. A path that is missing, or that the file
-system cannot hold, is an unmet condition.
+pointing outside never matches. When nothing matches and the session directory, or a directory the
+condition goes through, cannot be opened or read for any cause except its absence, the condition is
+unknown rather than unmet: the skill keeps the state it has in the session, and the daemon log names
+the skill and the cause. A path that is missing, or that the file system cannot hold, is an unmet
+condition.
 
 The sets and the library are read on every turn, so a change applies from the next turn on.
 When the state or the library directory cannot be read, the set in force stays and a warning is
@@ -550,10 +551,27 @@ to the daemon log. A library record that cannot be read is closed as before: its
 be checked, so its copies are removed or set aside.
 
 A session whose name starts with a dot is refused: the projection reserves those names for its own
-entries. Two syncs of the same session at the same time run one after the other under the lock. A
-session relaunched under the same name is projected again from the library, and the manifest is kept.
-If `.kept` or `.kept/<session>` is a symbolic link or a file, the sync that needs it fails with an
-error and moves nothing, so no copy is written outside the projection.
+entries. Two syncs of the same session at the same time run one after the other under the lock.
+The manifest records the incarnation of the session it was written for, an identity that survives a
+rename and changes each time a session is created. A session created again under a name whose
+projection still holds another incarnation's copies first retires those copies under the lock, with
+the same rules as a closed session: clean copies are removed, changed copies are set aside under
+`.kept` and reported, and nothing of the old incarnation is loaded: when that retirement fails, the
+whole session directory is set aside instead, so the next turn reads none of it. A sync of an
+incarnation that is no longer the session's touches nothing, and so does a sync whose session state
+cannot be read. If `.kept` or `.kept/<session>` is a symbolic link or a file, the sync that needs it
+fails with an error and moves nothing, so no copy is written outside the projection.
+
+A manifest that cannot be parsed is set aside with the session directory under `.kept` and reported,
+and nothing is erased. The sync then projects into an empty directory in the same turn. If the
+manifest cannot be set aside, the sync fails and projects nothing.
+
+When a session is closed, its projection is retired in the same way and its directory, manifest and
+lock are removed. The wait for the projection lock is bounded to 5 seconds per session, both at a
+close and when the daemon starts and sweeps the projections of sessions gone while it was stopped. A
+projection that cannot be retired within the bound is logged and left in place, and the next start
+retries it. A lock file that the system refuses to open for more than 2 seconds makes the sync fail
+with that error, instead of waiting for the sync's own deadline.
 
 Copies in the session's own roots (repo, `~/.claude/skills`, config roots) are left byte for byte
 intact.

@@ -27,16 +27,16 @@ func alphaManifest(t *testing.T, base string) manifest {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var held manifest
-	if err := json.Unmarshal(data, &held); err != nil {
+	var rec projectionRecord
+	if err := json.Unmarshal(data, &rec); err != nil {
 		t.Fatal(err)
 	}
-	return held
+	return rec.Copies
 }
 
 func writeProjectionManifest(t *testing.T, base, session string, held manifest) {
 	t.Helper()
-	data, err := json.Marshal(held)
+	data, err := json.Marshal(projectionRecord{Copies: held})
 	if err != nil {
 		t.Fatal(err)
 	}

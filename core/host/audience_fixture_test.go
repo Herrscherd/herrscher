@@ -17,6 +17,9 @@ func delivering(driver *sessionDriver) *sessionDriver {
 		driver.noticeLog = slog.New(slog.DiscardHandler)
 	}
 	driver.deliverThrough(driver.quiet)
+	if driver.salons == nil {
+		driver.salons = driver.salonListener()
+	}
 	if driver.compaction == nil {
 		driver.compactWith(&compaction.Policy{}, neverCompacted)
 	}
@@ -48,8 +51,4 @@ func shareChannel(driver *sessionDriver, channel string) {
 
 func holdChatToAgreements(driver *sessionDriver) {
 	driver.audience.Bind(audience.Following{Gateways: followersOf(driver), Levels: map[string]string{"chat": audience.LevelAgreements}})
-}
-
-func pinnedSource(kind, channel string, reader contracts.ChannelReader) audience.Source {
-	return audience.Source{Kind: kind, Feed: audience.Feed{Reader: reader, Channel: channel, Pinned: true}}
 }

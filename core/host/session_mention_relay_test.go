@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -45,8 +44,8 @@ func newRelayFixtureOver(t *testing.T, st *state.State) *relayFixture {
 	return fx
 }
 
-func polledMessage(author, content string) contracts.Message {
-	return contracts.Message{ID: "m1", AuthorID: author, AuthorName: "shan", Content: content}
+func polledMessage(kind, author, content string) contracts.Inbound {
+	return contracts.Inbound{MessageID: "m1", AuthorID: author, Author: "shan", Text: content, Conversation: contracts.Conversation{Gateway: kind}}
 }
 
 func queuedTexts(d *sessionDriver) []string {
@@ -60,8 +59,8 @@ func queuedTexts(d *sessionDriver) []string {
 
 func TestAPolledHumanMessageAddressedToAChildReachesThatChild(t *testing.T) {
 	fx := newRelayFixture(t)
-	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("1", "@reviewer relis le diff")}, "", contracts.Conversation{Gateway: "chat"}, &readledger.Ledger{}); !ok {
-		t.Fatal("a routed polled message must not stop the reader")
+	if err := fx.lead.takeRead(t.Context(), polledMessage("chat", "1", "@reviewer relis le diff"), nil); err != nil {
+		t.Fatalf("a routed polled message must not stop the reader: %v", err)
 	}
 	if got := queuedTexts(fx.worker); len(got) != 1 || got[0] != "relis le diff" {
 		t.Fatalf("worker queue = %v, want the text after the name", got)
@@ -76,8 +75,8 @@ func TestAPolledHumanMessageAddressedToAChildReachesThatChild(t *testing.T) {
 
 func TestAnAmbiguousPolledAtNameIsRefusedWithoutFallback(t *testing.T) {
 	fx := newRelayFixture(t, state.Session{Name: "other", Parent: "lead", Agent: "reviewer"})
-	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("1", "@reviewer relis")}, "", contracts.Conversation{Gateway: "chat"}, &readledger.Ledger{}); !ok {
-		t.Fatal("a refused polled message must not stop the reader")
+	if err := fx.lead.takeRead(t.Context(), polledMessage("chat", "1", "@reviewer relis"), nil); err != nil {
+		t.Fatalf("a refused polled message must not stop the reader: %v", err)
 	}
 	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
 		t.Fatalf("an ambiguous polled @name queued messages: worker=%v lead=%v", queuedTexts(fx.worker), queuedTexts(fx.lead))
@@ -96,8 +95,8 @@ func TestAPolledSenderWhoSeesTheChildButMayNotWriteToItIsRefusedWithoutFallback(
 		{Name: "worker", Parent: "lead", Agent: "reviewer"},
 	}, map[string]string{"chat:2": "viewer"})
 	fx := newRelayFixtureOver(t, st)
-	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("2", "@reviewer relis")}, "", contracts.Conversation{Gateway: "chat"}, &readledger.Ledger{}); !ok {
-		t.Fatal("a refused polled message must not stop the reader")
+	if err := fx.lead.takeRead(t.Context(), polledMessage("chat", "2", "@reviewer relis"), nil); err != nil {
+		t.Fatalf("a refused polled message must not stop the reader: %v", err)
 	}
 	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
 		t.Fatalf("a refused polled message was delivered: worker=%v lead=%v", queuedTexts(fx.worker), queuedTexts(fx.lead))
@@ -109,8 +108,8 @@ func TestAPolledSenderWhoSeesTheChildButMayNotWriteToItIsRefusedWithoutFallback(
 
 func TestAPolledSenderWhoCannotSeeTheChildKeepsTheMessageWithTheParent(t *testing.T) {
 	fx := newRelayFixture(t)
-	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("9", "@reviewer relis")}, "", contracts.Conversation{Gateway: "chat"}, &readledger.Ledger{}); !ok {
-		t.Fatal("an unknown name must be forwarded")
+	if err := fx.lead.takeRead(t.Context(), polledMessage("chat", "9", "@reviewer relis"), nil); err != nil {
+		t.Fatalf("an unknown name must be forwarded: %v", err)
 	}
 	if len(queuedTexts(fx.worker)) != 0 {
 		t.Fatalf("a sender who cannot see the child reached it: %v", queuedTexts(fx.worker))
@@ -122,24 +121,14 @@ func TestAPolledSenderWhoCannotSeeTheChildKeepsTheMessageWithTheParent(t *testin
 
 func TestAnAgentMessageOnAPolledChannelIsNeverRoutedByAnAtName(t *testing.T) {
 	fx := newRelayFixture(t)
-	if _, ok := fx.lead.forwardPolled(context.Background(), []contracts.Message{polledMessage("1", "@reviewer relis")}, "", contracts.Conversation{Gateway: ""}, &readledger.Ledger{}); !ok {
-		t.Fatal("an unrouted polled message must be forwarded")
+	if err := fx.lead.takeRead(t.Context(), polledMessage("", "1", "@reviewer relis"), nil); err != nil {
+		t.Fatalf("an unrouted polled message must be forwarded: %v", err)
 	}
 	if len(queuedTexts(fx.worker)) != 0 {
 		t.Fatalf("an agent message was routed to the child: %v", queuedTexts(fx.worker))
 	}
 	if got := queuedTexts(fx.lead); len(got) != 1 || got[0] != "@reviewer relis" {
 		t.Fatalf("parent queue = %v, want the message kept whole", got)
-	}
-}
-
-func TestABotAuthoredPolledMessageIsSkippedBeforeAnyRouting(t *testing.T) {
-	fx := newRelayFixture(t)
-	bot := polledMessage("1", "@reviewer relis")
-	bot.AuthorBot = true
-	fx.lead.forwardPolled(context.Background(), []contracts.Message{bot}, "", contracts.Conversation{Gateway: "chat"}, &readledger.Ledger{})
-	if len(queuedTexts(fx.worker)) != 0 || len(queuedTexts(fx.lead)) != 0 {
-		t.Fatalf("a bot message was delivered: worker=%v lead=%v", queuedTexts(fx.worker), queuedTexts(fx.lead))
 	}
 }
 

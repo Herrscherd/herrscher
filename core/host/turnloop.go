@@ -27,6 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
+	"github.com/Herrscherd/herrscher/core/internal/session/salon"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -35,11 +36,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-const (
-	pollInterval          = 50 * time.Millisecond
-	maxPollBackoff        = 30 * time.Second
-	defaultEnqueueTimeout = 2 * time.Second
-)
+const defaultEnqueueTimeout = 2 * time.Second
 
 type budgetGate interface {
 	Check(session string) manager.BudgetCheck
@@ -98,7 +95,7 @@ type sessionDriver struct {
 	quiet          quiet.Gate
 	noticeLog      *slog.Logger
 	audience       *audience.Audience
-	listeners      listeners
+	salons         *salon.Listener
 	link           *bridgelink.Link
 	bridge         *bridgecall.Calls
 	compaction     *compaction.Runner
@@ -179,7 +176,7 @@ func (q queued) Resumed() bool {
 
 func (d *sessionDriver) bind(following audience.Following) {
 	d.audience.Bind(following)
-	d.listeners.Reconcile(d.audience.Sources)
+	d.salons.Reconcile()
 	d.delivery.Followed()
 }
 
@@ -202,6 +199,7 @@ func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.G
 	}
 	driver.queue = turnqueue.New[queued](turnQueueCapacity, time.Now, driver.announceQueue)
 	driver.bridge = bridgecall.New(bridgecall.Needs{Link: driver.link, GiveUp: driver.Interrupt})
+	driver.salons = driver.salonListener()
 	driver.deliverThrough(quiet.Gate{})
 	driver.compactWith(&compaction.Policy{}, neverCompacted)
 	return driver

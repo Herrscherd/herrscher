@@ -49,7 +49,7 @@ func EventsSocketPathIn(layout RuntimeLayout, instanceID string) string {
 }
 
 func listenCommandSocket(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, path string) (net.Listener, error) {
-	if err := ensureRuntimeDir(messages, layout, path); err != nil {
+	if err := layout.Check(path); err != nil {
 		return nil, err
 	}
 	return sockfile.Listen(ctx, path, ownerOnlyFileMode)
@@ -84,7 +84,7 @@ func removeSocketFile(path string) error {
 }
 
 func dialCommandSocket(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, path string) (net.Conn, error) {
-	if err := ensureRuntimeDir(messages, layout, path); err != nil {
+	if err := layout.Check(path); err != nil {
 		return nil, err
 	}
 	return dialSocketAt(ctx, path)

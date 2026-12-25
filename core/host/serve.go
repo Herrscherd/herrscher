@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/daemonlock"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/instance"
@@ -138,7 +139,7 @@ func (options Options) operatorLanguage() i18n.Language {
 }
 
 func claimInstance(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, instID string) (func(), error) {
-	release, err := lockInstance(messages, layout, instID)
+	release, err := daemonlock.Instance(layout, instID)
 	if err != nil {
 		return nil, err
 	}

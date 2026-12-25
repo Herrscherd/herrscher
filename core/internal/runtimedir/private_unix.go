@@ -23,7 +23,7 @@ func (l Layout) Private() (string, error) {
 	}
 	dir := l.dir
 	if err := os.Mkdir(dir, privateDirMode); err != nil && !errors.Is(err, fs.ErrExist) {
-		return "", &UnsafeError{Path: dir, Kind: KindOther, Reason: err.Error()}
+		return "", &UnsafeError{Path: dir, Kind: KindOther, Cause: err}
 	}
 	if err := verifyPrivate(dir); err != nil {
 		return "", err
@@ -34,23 +34,23 @@ func (l Layout) Private() (string, error) {
 func verifyPrivate(dir string) error {
 	info, err := os.Lstat(dir)
 	if err != nil {
-		return &UnsafeError{Path: dir, Kind: KindOther, Reason: err.Error()}
+		return &UnsafeError{Path: dir, Kind: KindOther, Cause: err}
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
-		return &UnsafeError{Path: dir, Kind: KindSymlink, Reason: "is a symbolic link"}
+		return &UnsafeError{Path: dir, Kind: KindSymlink}
 	}
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	if !ok {
-		return &UnsafeError{Path: dir, Kind: KindOther, Reason: "owner cannot be read"}
+		return &UnsafeError{Path: dir, Kind: KindOther, Cause: errors.ErrUnsupported}
 	}
 	if int(stat.Uid) != os.Getuid() {
-		return &UnsafeError{Path: dir, Kind: KindForeignOwner, Reason: "was created by another account"}
+		return &UnsafeError{Path: dir, Kind: KindForeignOwner}
 	}
 	if !info.IsDir() {
-		return &UnsafeError{Path: dir, Kind: KindNotDir, Reason: "is not a directory"}
+		return &UnsafeError{Path: dir, Kind: KindNotDir}
 	}
 	if info.Mode().Perm()&groupOtherMask != 0 {
-		return &UnsafeError{Path: dir, Kind: KindOpenAccess, Reason: "is accessible to its group or others"}
+		return &UnsafeError{Path: dir, Kind: KindOpenAccess}
 	}
 	return nil
 }

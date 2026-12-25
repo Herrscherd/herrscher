@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"net"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -122,28 +121,6 @@ func TestSubscribeDaemonEventsFailsWithoutADaemon(t *testing.T) {
 	_, err := subscribeAt(context.Background(), clitext.NewMessages(), isolatedRuntimeDir(t), testSocketPath(t, "absent.sock"), nil)
 	if err == nil {
 		t.Fatal("expected an error when nothing is listening")
-	}
-}
-
-func TestServingPIDReportsTheHolderAndNooneElse(t *testing.T) {
-	statePath := filepath.Join(t.TempDir(), "state.json")
-	if pid, ok := ServingPID(statePath); ok {
-		t.Fatalf("nobody is serving, got pid %d", pid)
-	}
-	unlock, err := LockState(clitext.NewMessages(), statePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pid, ok := ServingPID(statePath)
-	if !ok {
-		t.Fatal("a daemon holds the lock but ServingPID says nobody does")
-	}
-	if pid <= 0 {
-		t.Fatalf("ServingPID = %d, want the holder's pid", pid)
-	}
-	unlock()
-	if _, ok := ServingPID(statePath); ok {
-		t.Fatal("the lock was released but ServingPID still reports a holder")
 	}
 }
 

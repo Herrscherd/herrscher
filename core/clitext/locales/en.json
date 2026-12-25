@@ -4352,11 +4352,6 @@
     "other": "the previous bridge of this session is still stopping"
   },
   {
-    "id": "cli.host.fault.instance_locked",
-    "description": "Host command error shown to the operator (instance lock held by another daemon)",
-    "other": "another daemon already holds the lock of this instance: stop it or pass --instance"
-  },
-  {
     "id": "cli.host.fault.socket_taken",
     "description": "Another live daemon already answers on this socket, usually the same instance serving another state file",
     "other": "another daemon already answers on this socket (same instance, another state file): stop it or pass --instance"
@@ -13776,11 +13771,6 @@
     "other": "events socket {{.Path}}"
   },
   {
-    "id": "cli.daemon.instance_locked",
-    "description": "The instance lock file or mutex is held by another live daemon, Path names it",
-    "other": "another daemon already holds the lock of this instance: {{.Path}}"
-  },
-  {
     "id": "cli.daemon.socket_taken",
     "description": "A daemon socket path already answers for another live daemon, Path gives the path and Detail carries the cause",
     "other": "socket {{.Path}}"
@@ -13796,14 +13786,29 @@
     "other": "cannot clone {{.Project}} onto {{.Host}}"
   },
   {
-    "id": "cli.lock.dir",
-    "description": "The state lock directory is unreachable, Detail carries the cause",
-    "other": "state lock directory"
-  },
-  {
     "id": "cli.lock.unsafe",
     "description": "The lock file cannot be used, Path names it and Detail carries the cause",
     "other": "lock file {{.Path}} cannot be used"
+  },
+  {
+    "id": "cli.lock.held",
+    "description": "Another daemon already serves the state file, Path names that file",
+    "other": "another herrscher is already serving {{.Path}}\nOnly one daemon may serve a state file: a second one answers every message a second time.\nStop the other one, or pass --state to serve a separate world."
+  },
+  {
+    "id": "cli.lock.held_by",
+    "description": "Another daemon already serves the state file, Path names that file and PID the process of that daemon",
+    "other": "another herrscher is already serving {{.Path}} (pid {{.PID}})\nOnly one daemon may serve a state file: a second one answers every message a second time.\nStop the other one, or pass --state to serve a separate world."
+  },
+  {
+    "id": "cli.lock.instance_held",
+    "description": "The instance lock file or mutex is held by another live daemon, Path names it",
+    "other": "another daemon already holds the lock of this instance ({{.Path}}): stop it or pass --instance"
+  },
+  {
+    "id": "cli.runtime.unsafe_dir.not_dir",
+    "description": "The path of the private runtime directory is something else than a directory, Path names it",
+    "other": "private runtime directory {{.Path}} cannot be used: it is not a directory. Remove it and herrscher creates the directory."
   },
   {
     "id": "cli.runtime.unsafe_dir.symlink",
@@ -13824,11 +13829,6 @@
     "id": "cli.runtime.unsafe_dir",
     "description": "The private runtime directory cannot be used, Path names it and Detail carries the reason",
     "other": "private runtime directory {{.Path}} cannot be used"
-  },
-  {
-    "id": "cli.lock.state",
-    "description": "The state lock cannot be taken, Detail carries the cause",
-    "other": "state lock"
   },
   {
     "id": "cli.memory.unknown_kind",

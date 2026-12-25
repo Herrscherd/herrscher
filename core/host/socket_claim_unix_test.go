@@ -119,23 +119,6 @@ func TestServeHubSocketsStopsTheDaemonOnATakenCommandSocket(t *testing.T) {
 	}
 }
 
-func TestLockInstanceRefusesASecondDaemonOfTheSameInstance(t *testing.T) {
-	layout := isolatedRuntimeDir(t)
-	release, err := lockInstance(clitext.NewMessages(), layout, "t5")
-	if err != nil {
-		t.Fatalf("first lockInstance: %v", err)
-	}
-	if _, secondErr := lockInstance(clitext.NewMessages(), layout, "t5"); !errors.Is(secondErr, errInstanceLocked) {
-		t.Fatalf("second lockInstance = %v, want errInstanceLocked", secondErr)
-	}
-	release()
-	again, err := lockInstance(clitext.NewMessages(), layout, "t5")
-	if err != nil {
-		t.Fatalf("lockInstance after release: %v", err)
-	}
-	again()
-}
-
 func TestReleaseLeavesASocketANewerListenerBoundAtThePath(t *testing.T) {
 	layout := isolatedRuntimeDir(t)
 	path := testSocketPath(t, "takeover.sock")

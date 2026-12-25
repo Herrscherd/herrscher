@@ -310,7 +310,7 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		return supervisor.ErrStillStopping
 	}
 	controlPath := control.SocketPath(h.runtime, h.instanceID, sess.Name)
-	if err := ensureRuntimeDir(h.messages, h.runtime, controlPath); err != nil {
+	if err := h.runtime.Check(controlPath); err != nil {
 		return err
 	}
 	listener, err := h.listen(context.WithoutCancel(ctx), controlPath)

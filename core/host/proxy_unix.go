@@ -45,7 +45,7 @@ func RunProxy(ctx context.Context, messages *clitext.Messages, layout RuntimeLay
 }
 
 func dialProxySocket(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, path string) (net.Conn, error) {
-	if err := ensureRuntimeDir(messages, layout, path); err != nil {
+	if err := layout.Check(path); err != nil {
 		return nil, err
 	}
 	var d net.Dialer

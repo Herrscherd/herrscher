@@ -137,8 +137,6 @@ func openSocket(ctx context.Context, messages *clitext.Messages, layout runtimed
 
 var errSocketTaken = localized.NewSentinel(clitext.HostFaultSocketTaken, "another daemon already answers on this socket (same instance, another state file): stop it or pass --instance")
 
-var errInstanceLocked = localized.NewSentinel(clitext.HostFaultInstanceLocked, "another daemon already holds the lock of this instance: stop it or pass --instance")
-
 func refuseTakenInstance(ctx context.Context, messages *clitext.Messages, layout runtimedir.Layout, instID string) error {
 	if path := answeringInstanceSocket(ctx, layout, instID); path != "" {
 		return messages.CausedFailure(i18n.English, errSocketTaken, clitext.DaemonSocketTaken, map[string]any{clitext.ParamVaultPath: path})

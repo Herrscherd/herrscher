@@ -24,7 +24,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/scope"
-	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
 // DaemonEvent is one line off the events socket: a turn event tagged with the
@@ -210,7 +209,7 @@ func subscribeAt(ctx context.Context, messages *clitext.Messages, layout runtime
 	if path == "" {
 		return nil, errDaemonInstanceUnrecorded
 	}
-	if err := ensureRuntimeDir(messages, layout, path); err != nil {
+	if err := layout.Check(path); err != nil {
 		return nil, err
 	}
 	var d net.Dialer
@@ -285,21 +284,4 @@ func parseAttachmentPaths(messages *clitext.Messages, raw string) ([]contracts.A
 		})
 	}
 	return out, nil
-}
-
-// ServingPID reports the pid of the daemon currently serving statePath, and
-// false when nobody is. It answers the question the lock error raises, "which
-// process has it, and is it still alive?" It does so without claiming the lock. The check
-// takes the lock only long enough to find out it was free, then drops it.
-func ServingPID(statePath string) (int, bool) {
-	lockFile, err := openLockFile(StateLockPath(statePath))
-	if err != nil {
-		return 0, false
-	}
-	defer obs.CloseRead(lockFile)
-	locked, err := filelock.TryLock(lockFile)
-	if err != nil || locked {
-		return 0, false
-	}
-	return readPID(lockFile), true
 }

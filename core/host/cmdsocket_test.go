@@ -16,7 +16,6 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
@@ -195,7 +194,7 @@ func TestALongSessionNameStillGetsASocketThatBinds(t *testing.T) {
 	if len(p) > runtimedir.MaxUnixSocketPath {
 		t.Fatalf("path is %d bytes, over the %d sun_path holds: %q", len(p), runtimedir.MaxUnixSocketPath, p)
 	}
-	if err := ensureRuntimeDir(clitext.NewMessages(), layout, p); err != nil {
+	if err := layout.Check(p); err != nil {
 		t.Fatalf("private runtime dir for %q: %v", p, err)
 	}
 	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", p)

@@ -166,6 +166,16 @@ func stale() { _, _ = runtimedir.At("/tmp/herrscher-1000") }
 	expectViolations(t, arbitraryLayoutViolations(files), 0)
 }
 
+func TestRegressionTestSupportLayoutFromAnArbitraryPathIsAllowed(t *testing.T) {
+	files := []sourceFile{fixture(t, "core/internal/testsupport/stale/stale.go", `package stale
+
+import "github.com/Herrscherd/herrscher/core/internal/runtimedir"
+
+func stale() { _, _ = runtimedir.At("/tmp/herrscher-1000") }
+`)}
+	expectViolations(t, arbitraryLayoutViolations(files), 0)
+}
+
 func TestRegressionQualifiedRuntimeAtInAnotherPackageIsFlagged(t *testing.T) {
 	files := []sourceFile{fixture(t, "core/outbox/stale.go", `package outbox
 

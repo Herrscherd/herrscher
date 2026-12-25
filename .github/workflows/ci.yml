@@ -130,7 +130,8 @@ jobs:
           cat "$HOME/.ssh/id_ed25519.pub" >> "$HOME/.ssh/authorized_keys"
           chmod 600 "$HOME/.ssh/authorized_keys"
           ssh-keyscan -t ed25519 127.0.0.1 >> "$HOME/.ssh/known_hosts"
-          sudo systemctl start ssh
+          echo 'SetEnv PATH=/usr/local/bin:/usr/bin:/bin' | sudo tee /etc/ssh/sshd_config.d/10-plain-path.conf
+          sudo systemctl restart ssh
           ssh -o BatchMode=yes runner@127.0.0.1 true
       - name: Remote end-to-end tests over ssh
         env:

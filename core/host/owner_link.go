@@ -6,6 +6,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -115,7 +116,7 @@ func (h *hub) answersPlainChoice(principal authz.Principal, args []string) bool 
 
 func isPlainChoice(path []string, input contracts.Input) bool {
 	value := input.Get("value")
-	return slices.Equal(path, []string{nsSession, verbPick}) && !strings.HasPrefix(value, approvalPickPrefix) && !strings.HasPrefix(value, accessPickPrefix)
+	return slices.Equal(path, []string{nsSession, verbPick}) && !approvalview.IsPick(value) && !strings.HasPrefix(value, accessPickPrefix)
 }
 
 func choiceAnsweredAsMessage(path []string, input contracts.Input) []string {

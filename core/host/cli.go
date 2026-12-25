@@ -23,6 +23,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
@@ -51,6 +52,7 @@ type hostDeps struct {
 	wt         *worktree.Worktreer
 	agents     *agent.Store
 	voices     *agent.Directory
+	asked      *consent.Broker
 	handler    *manager.Handler
 	seedCoord  *coordinatorSlot
 	forge      *sessionforge.Desk
@@ -174,7 +176,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)))
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces)
 	hdl.SetConnectionValidator(connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState).Admit)
-	hdl.SetTrackedConsent(newApprovalDesk(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals, sessions).trackedConsent)
+	asked := newConsent(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals)
+	hdl.SetTrackedConsent(asked.AllowsTracked)
 	warnMCPPending(options.Warnings, sessions.messages, options.live.Get, hostState)
 	wireSupervisor(sup, options.Runtime, hostState, instID, sessions)
 	var hosted *connectorHost
@@ -221,8 +224,8 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	if err != nil {
 		return hostDeps{}, err
 	}
-	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, placer, sup, partDir, moves)
-	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, access, schedSlot, desk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor))
+	lifecycle, lifecycleErr := sessionLifecycleCommands(hdl, sessions.messages, options.live.Get, hostState, asked, sessions, placer, sup, partDir, moves)
+	err = errors.Join(lifecycleErr, addStateCommands(reg, sessions, options, hostState, agents, approvals, asked, access, schedSlot, desk, hdl.HookApprovals, hdl, slices.Concat(lot, lifecycle), placer.accountEndFor))
 	if err != nil {
 		return hostDeps{}, err
 	}
@@ -257,10 +260,10 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	}
 	hdl.SetForges(forgeCloner{forges: hosted, store: hostState})
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: rejectedInterfaces(interfaces)}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, handler: hdl, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
-func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
+func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf) error {
 	settings, err := sessionSettingsCommands(sessions, options.live.Get, hostState, handler, ends)
 	if err != nil {
 		return err
@@ -283,7 +286,7 @@ func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options
 	if err := mountHosts(reg, sessions.messages, options, hostState); err != nil {
 		return err
 	}
-	if err := mountApproveFamily(reg, sessions.messages, options.live.Get, options.Warnings, hostState, agents, approvals, sessions, access, hook); err != nil {
+	if err := mountApproveFamily(reg, sessions.messages, options.live.Get, hostState, approvals, asked, sessions, access, hook); err != nil {
 		return err
 	}
 	if err := mountDevices(reg, sessions.messages, options, hostState); err != nil {

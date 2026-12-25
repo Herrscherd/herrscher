@@ -4,7 +4,6 @@ import (
 	"errors"
 	"strconv"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -35,15 +34,6 @@ type unknownModeError struct {
 
 func (e *unknownModeError) Error() string {
 	return "unknown mode " + strconv.Quote(e.mode) + ": " + clitext.Choices(approval.ModeNames()).Text(i18n.English)
-}
-
-// NotWaiting refuses the answer to a request that waits no more.
-func NotWaiting(messages *clitext.Messages, requestID string) error {
-	return clitext.Refuse(messages, clitext.Refusal{
-		Key:    clitext.ApprovalRequestNotWaiting,
-		Params: clitext.Params{"Request": requestID},
-		Notice: contracts.Notice{Code: contracts.CodeRequestNotWaiting, Args: []contracts.Arg{contracts.Text("Request", requestID)}},
-	})
 }
 
 func (c commands) refused(key clitext.Key) error {

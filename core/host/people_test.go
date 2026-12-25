@@ -204,7 +204,12 @@ func TestTheApprovalIsAddressedToTheSessionsPerson(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Name: "revue", Person: "sam"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := hubDesk(st, testApprovals(t), newSessionTable(clitext.NewMessages(), nil, nil)).questionOf("revue", approval.Request{Tool: "Bash", Subject: "ls"}).Request; got.Person != "sam" || got.Tool != "Bash" {
+	if err := st.AddApprovalRule("ask Bash(ls)", approval.OriginManual); err != nil {
+		t.Fatal(err)
+	}
+	approvals := testApprovals(t)
+	decideRequestInBackground(consentOver(st, approvals), "revue", approval.Request{Tool: "Bash", Subject: "ls"})
+	if got := onlyPending(t, approvals).Request; got.Person != "sam" || got.Tool != "Bash" {
 		t.Fatalf("the request for revue is addressed to %q, want sam", got.Person)
 	}
 }

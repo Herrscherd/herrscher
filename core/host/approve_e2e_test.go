@@ -5,7 +5,6 @@ package host
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -17,8 +16,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalhook"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -32,7 +33,7 @@ func TestHookThroughTheCommandSocket(t *testing.T) {
 	reg := newApprovalRegistry(t, menus)
 	sock := startApprovalSocket(t, reg)
 
-	t.Setenv(SessionVar, "s1")
+	t.Setenv(envx.SessionVar, "s1")
 	in := strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"git push origin master"}}`)
 	var out, errOut bytes.Buffer
 	done := runHookAsync(ctx, isolatedRuntimeDir(t), in, &out, &errOut, sock)
@@ -79,10 +80,11 @@ func newApprovalRegistry(t *testing.T, menus *menuRecorder) *cli.Registry {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
-	t.Setenv(TokenVar, sessionTab.issueToken("s1"))
+	t.Setenv(envx.SessionTokenVar, sessionTab.issueToken("s1"))
 	sessionTab.register("s1", newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: menus, Reader: menus}}, nil, nil, io.Discard))
+	approvals := testApprovals(t, servedTo(sessionTab))
 	reg := cli.NewRegistry(clitext.NewMessages())
-	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, st, nil, testApprovals(t, servedTo(sessionTab)), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
+	if err := mountApproveFamily(reg, clitext.NewMessages(), fixedLanguage(i18n.English), st, approvals, consentOver(st, approvals), sessionTab, accessOver(t, st, sessionTab), nil); err != nil {
 		t.Fatalf("mountApproveFamily: %v", err)
 	}
 	return reg
@@ -97,11 +99,18 @@ func startApprovalSocket(t *testing.T, reg *cli.Registry) string {
 
 func runHookAsync(ctx context.Context, layout runtimedir.Layout, in io.Reader, out, errOut io.Writer, sock string) <-chan error {
 	done := make(chan error, 1)
-	go func() {
-		done <- RunPermissionHook(ctx, clitext.NewMessages(), in, out, errOut, func() string { return sock }, HookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
-			return daemonlink.Forward(c, layout, sock, argv)
-		})
-	}()
+	socket := func() string { return sock }
+	hook := approvalhook.New(approvalhook.Needs{
+		Messages:   clitext.NewMessages(),
+		Language:   i18n.English,
+		Getenv:     os.Getenv,
+		AnswerWait: HookAnswerWait(),
+		Socket:     socket,
+		Ask:        askOverSocket(layout, socket),
+		Out:        out,
+		Warn:       errOut,
+	})
+	go func() { done <- hook.Answer(ctx, in) }()
 	return done
 }
 
@@ -109,7 +118,7 @@ func awaitPendingApproval(t *testing.T, menus <-chan []contracts.Choice) string 
 	t.Helper()
 	select {
 	case choices := <-menus:
-		id, _, ok := strings.Cut(strings.TrimPrefix(choices[0].Value, approvalPickPrefix), ":")
+		id, _, ok := approvalview.ParsePick(choices[0].Value)
 		if !ok {
 			t.Fatalf("approval menu value %q carries no id", choices[0].Value)
 		}
@@ -118,23 +127,4 @@ func awaitPendingApproval(t *testing.T, menus <-chan []contracts.Choice) string 
 		t.Fatal("the hook never reached the operator's menu")
 	}
 	return ""
-}
-
-func assertHookDeniedWithReason(t *testing.T, raw []byte, reason string) {
-	t.Helper()
-	var got struct {
-		HookSpecificOutput struct {
-			PermissionDecision       string `json:"permissionDecision"`
-			PermissionDecisionReason string `json:"permissionDecisionReason"`
-		} `json:"hookSpecificOutput"`
-	}
-	if err := json.Unmarshal(raw, &got); err != nil {
-		t.Fatalf("hook output %q: %v", raw, err)
-	}
-	if got.HookSpecificOutput.PermissionDecision != "deny" {
-		t.Fatalf("got %q, want deny", got.HookSpecificOutput.PermissionDecision)
-	}
-	if !strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, reason) {
-		t.Fatalf("reason %q must carry what the operator typed", got.HookSpecificOutput.PermissionDecisionReason)
-	}
 }

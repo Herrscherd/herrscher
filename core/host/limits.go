@@ -6,7 +6,6 @@ import (
 )
 
 const (
-	maxHookInput            = 1 << 20
 	ownerOnlyFileMode       = os.FileMode(0o600)
 	pingInterval            = 30 * time.Second
 	statusInterval          = 60 * time.Second

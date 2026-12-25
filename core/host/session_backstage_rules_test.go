@@ -113,7 +113,7 @@ func TestAdmitTranscriptReadNeverOpensAQuestionToTheOperator(t *testing.T) {
 	h, _ := backstageRulesHub(t)
 	approvals := testApprovals(t)
 	waiting := fillPendingApprovals(t, approvals)
-	h.desk = newApprovalDesk(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, h.st, nil, approvals, h.sessions)
+	h.asked = newConsent(clitext.NewMessages(), fixedLanguage(i18n.English), io.Discard, h.st, nil, approvals)
 
 	err := h.admitTranscriptRead(contracts.WithPrincipal(context.Background(), "user:alex"), "revue")
 	if !isAccessRefusal(err) {

@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/control"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -120,7 +120,7 @@ func TestRemoteEnvBlockNeverCarriesTheSessionToken(t *testing.T) {
 	if strings.Contains(block, "tok-must-stay-home") {
 		t.Fatalf("the session token left the daemon in the remote environment: %q", block)
 	}
-	if _, ok := contracts.ParseEnvSetting(block)[control.ApprovalKeyVar]; ok {
-		t.Fatalf("%s is set in the remote environment", control.ApprovalKeyVar)
+	if _, ok := contracts.ParseEnvSetting(block)[envx.SessionTokenVar]; ok {
+		t.Fatalf("%s is set in the remote environment", envx.SessionTokenVar)
 	}
 }

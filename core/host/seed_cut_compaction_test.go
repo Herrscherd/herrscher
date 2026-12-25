@@ -127,7 +127,7 @@ func seedWithStage(t *testing.T, stage contracts.Compactor, backend contracts.Ba
 	policy.limits = contextwindow.NewLimits("1000", nil)
 	table.compaction = policy
 	runtime := oneShotSeedRuntime{
-		desk:     stubSeedDesk(t),
+		asked:    stubSeedDesk(t),
 		persists: newPersistWrites(),
 		messages: clitext.NewMessages(),
 		timeout:  budget,

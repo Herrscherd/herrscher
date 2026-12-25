@@ -7,15 +7,13 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 const bearerCommand = "curl -H 'Authorization: Bearer hunter2' https://x.example"
 
-func TestBashSecretNeverReachesTheStreamOrApproveList(t *testing.T) {
+func TestBashSecretNeverReachesApproveList(t *testing.T) {
 	req := approval.Request{Tool: "Bash", Subject: bearerCommand}
-	if got := streamSubject(req); strings.Contains(got, "hunter2") || !strings.Contains(got, "Bearer …") {
-		t.Fatalf("streamSubject = %q, want the bearer value masked", got)
-	}
 	approvals := testApprovals(t)
 	askAndWait(t, approvals, "s1", req)
 	pending := listedApprovals(WithLocalOperator(t.Context()), t, pendingList(t, approvals, newSessionTable(clitext.NewMessages(), nil, nil)))
@@ -27,27 +25,9 @@ func TestBashSecretNeverReachesTheStreamOrApproveList(t *testing.T) {
 	}
 }
 
-func TestBashSecretNeverReachesTheRiskJudge(t *testing.T) {
-	req := approval.Request{Tool: "Bash", Subject: bearerCommand}
-	prompt := riskPrompt(req)
-	if strings.Contains(prompt, "hunter2") {
-		t.Fatalf("the risk prompt carries the value: %q", prompt)
-	}
-	if !strings.Contains(prompt, "Bearer …") {
-		t.Fatalf("the risk prompt does not carry the masked subject: %q", prompt)
-	}
-}
-
-func TestBashSecretStaysRawForTheChat(t *testing.T) {
-	req := approval.Request{Tool: "Bash", Subject: bearerCommand}
-	if got := describeRequest(req); !strings.Contains(got, "hunter2") {
-		t.Fatalf("the chat subject = %q, want the raw subject as before", got)
-	}
-}
-
 func TestBashSecretIsNeverRuledAlways(t *testing.T) {
 	req := approval.Request{Tool: "Bash", Subject: bearerCommand}
-	if !hidesSubject(req) {
+	if !approvalview.Hides(req) {
 		t.Fatal("a command whose displayed form differs must not be ruled always")
 	}
 	var warn bytes.Buffer
@@ -57,16 +37,6 @@ func TestBashSecretIsNeverRuledAlways(t *testing.T) {
 	}
 	if warn.Len() == 0 {
 		t.Fatal("the always rule was refused without a warning")
-	}
-}
-
-func TestBashWithoutSecretCanBeRuledAlways(t *testing.T) {
-	req := approval.Request{Tool: "Bash", Subject: "go test ./..."}
-	if hidesSubject(req) {
-		t.Fatal("a command without secret must stay rulable always")
-	}
-	if got := displayedSubject(req); got != "go test ./..." {
-		t.Fatalf("displayedSubject = %q, want the command byte for byte", got)
 	}
 }
 
@@ -80,7 +50,7 @@ func TestVerbCommandSecretIsMaskedButReadable(t *testing.T) {
 		t.Fatalf("the displayed subject = %q, want the option name kept", got)
 	}
 	req := secretVerbRequest(t, "agent", "create", "--name", "a1", "--cmd", "banyan --token hunter2")
-	if !hidesSubject(req) {
+	if !approvalview.Hides(req) {
 		t.Fatal("a verb whose command displays masked must not be ruled always")
 	}
 }

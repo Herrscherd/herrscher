@@ -411,9 +411,9 @@ func (s *Supervisor) bridgeCommand(ctx context.Context, sess state.Session) (*ex
 	configureBridgeCommand(ctx, cmd)
 	cmd.Dir = sess.RunDir()
 	cmd.Env = append(gitenv.Environ(), s.bridgeEnv...)
-	cmd.Env = append(cmd.Env, control.SessionVar+"="+sess.Name)
+	cmd.Env = append(cmd.Env, envx.SessionVar+"="+sess.Name)
 	if s.sessionToken != nil {
-		cmd.Env = append(cmd.Env, control.ApprovalKeyVar+"="+s.sessionToken(sess.Name))
+		cmd.Env = append(cmd.Env, envx.SessionTokenVar+"="+s.sessionToken(sess.Name))
 	}
 	if s.sessionCmdSocket != nil {
 		cmd.Env = append(cmd.Env, envx.CommandSocketVar+"="+s.sessionCmdSocket(sess.Name))
@@ -533,7 +533,7 @@ func (s *Supervisor) remoteEnvBlock(sess state.Session, remoteDir string) string
 	}
 	env["HERRSCHER_INSTANCE_ID"] = s.instanceID
 	env["TMPDIR"] = "/tmp"
-	env[control.SessionVar] = sess.Name
+	env[envx.SessionVar] = sess.Name
 	if s.sessionCmdSocket != nil {
 		env[envx.CommandSocketVar] = control.RemoteCommandSocketPath(remoteDir, s.instanceID, sess.Name)
 	}

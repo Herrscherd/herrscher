@@ -115,7 +115,7 @@ func identitySeedRegistry(t *testing.T) (*cli.Registry, state.Session, *[]contra
 	var events []contracts.Event
 	ctx = withOneShotSeedRuntime(ctx, func() oneShotSeedRuntime {
 		return oneShotSeedRuntime{
-			desk:     seedDesk(t),
+			asked:    seedDesk(t),
 			persists: newPersistWrites(),
 			messages: clitext.NewMessages(),
 			backend: func(context.Context, state.Session) (contracts.Backend, error) {

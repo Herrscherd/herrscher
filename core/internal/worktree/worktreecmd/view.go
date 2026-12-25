@@ -140,6 +140,11 @@ type deletedView struct {
 	Deleted bool   `json:"deleted"`
 }
 
+type deletedWorktreeView struct {
+	Path    string `json:"path"`
+	Deleted bool   `json:"deleted"`
+}
+
 type attachedView struct {
 	Branch string `json:"branch"`
 	Path   string `json:"path"`

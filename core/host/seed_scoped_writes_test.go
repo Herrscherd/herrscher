@@ -57,7 +57,7 @@ func TestContextRuntimeNeverCreatesAOneShotChild(t *testing.T) {
 		return daemon.child()
 	}
 	ctx := withOneShotSeedRuntime(t.Context(), func() oneShotSeedRuntime {
-		return oneShotSeedRuntime{desk: seedDesk(t), persists: fromContext, messages: clitext.NewMessages()}
+		return oneShotSeedRuntime{asked: seedDesk(t), persists: fromContext, messages: clitext.NewMessages()}
 	})
 	runtime := oneShotSeedRuntimeFrom(ctx, clitext.NewMessages(), newOneShot)
 	if created != 0 {

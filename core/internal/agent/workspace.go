@@ -24,9 +24,11 @@ const (
 	approvalEvent          = "PreToolUse"
 	approvalArg            = "approve"
 	hookArg                = "hook"
-	rtkArg                 = "--rtk"
 	workspaceScratchPrefix = "herrscher-workspace-"
 )
+
+// HookRTKFlag tells the approval hook to run the commands it allows through rtk.
+const HookRTKFlag = "--rtk"
 
 // Workspaces prepares the session workspaces of this process. SelfToolsOff is the operator's switch that leaves the herrscher MCP server out of every one of them, and HookWait is how long the approval hook they carry may run.
 type Workspaces struct {
@@ -138,7 +140,7 @@ func substituteValues(values map[string]string, worktree string) map[string]stri
 func approvalHook(bin string, rtk bool, wait time.Duration) contracts.Hook {
 	command := []string{bin, approvalArg, hookArg}
 	if rtk {
-		command = append(command, rtkArg)
+		command = append(command, HookRTKFlag)
 	}
 	return contracts.Hook{Event: approvalEvent, Command: command, FailClosed: true, Timeout: wait}
 }

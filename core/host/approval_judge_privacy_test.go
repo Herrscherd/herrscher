@@ -10,6 +10,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 func secretVerbRequest(t *testing.T, args ...string) approval.Request {
@@ -23,25 +24,6 @@ func secretVerbRequest(t *testing.T, args ...string) approval.Request {
 		Tool:    approval.VerbTool,
 		Subject: h.callSubject(path, input, args),
 		Shown:   h.displaySubject(path, input, h.callSubject(path, input, args)),
-	}
-}
-
-func TestTheRiskPromptNeverCarriesASecretValue(t *testing.T) {
-	tests := [][]string{
-		{"env", "set", "--key", "K", "--value", "hunter2"},
-		{"config", "set", "--key", "mail.password", "--value", "hunter2"},
-	}
-	for _, args := range tests {
-		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			req := secretVerbRequest(t, args...)
-			prompt := riskPrompt(req)
-			if strings.Contains(prompt, "hunter2") {
-				t.Fatalf("the risk prompt carries the value: %q", prompt)
-			}
-			if !strings.Contains(prompt, "subject: "+req.Shown) {
-				t.Fatalf("the risk prompt does not carry the displayed subject %q", req.Shown)
-			}
-		})
 	}
 }
 
@@ -77,7 +59,7 @@ func TestTheSmartWarningsNeverLogASecretValue(t *testing.T) {
 
 func TestTheChatKeepsTheRawSubjectAsBefore(t *testing.T) {
 	req := secretVerbRequest(t, "env", "set", "--key", "K", "--value", "hunter2")
-	if got := describeRequest(req); !strings.Contains(got, "hunter2") {
+	if got := approvalview.Describe(req); !strings.Contains(got, "hunter2") {
 		t.Fatalf("the chat subject %q lost the raw value, which it still receives", got)
 	}
 }

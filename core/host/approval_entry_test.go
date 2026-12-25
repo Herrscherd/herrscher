@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 )
@@ -83,7 +84,7 @@ func TestTheSessionEntryPointRefusesAnUnansweredBridgeQuestionAtItsDeskBound(t *
 			if answer.ID != req.ID || answer.Allowed() {
 				t.Fatalf("an unanswered bridge question must be refused, got %+v", answer)
 			}
-		case <-time.After(bridgeDeskBound() + time.Second):
+		case <-time.After(consent.BridgeBound + time.Second):
 			t.Fatal("the session never answered the bridge within the desk bound")
 		}
 		if (approvalSessions{sessions: desk.sessions}).Agreed("s1", approval.Request{Tool: "Bash", Subject: "git push"}) {
@@ -92,9 +93,9 @@ func TestTheSessionEntryPointRefusesAnUnansweredBridgeQuestionAtItsDeskBound(t *
 	})
 }
 
-func startSessionEntry(ctx context.Context, desk *approvalDesk, acc *control.Acceptor) {
+func startSessionEntry(ctx context.Context, desk testDesk, acc *control.Acceptor) {
 	gw := &fanRecorder{}
-	go runSessionIdentified(ctx, desk.sessions, "s1", "", []contracts.GatewaySet{{Gateway: gw, Reader: gw}}, acc, "", nil, sessionSink{}, nil, sessionIdentity{}, desk, nil, io.Discard)
+	go runSessionIdentified(ctx, desk.sessions, "s1", "", []contracts.GatewaySet{{Gateway: gw, Reader: gw}}, acc, "", nil, sessionSink{}, nil, sessionIdentity{}, desk.Broker, nil, io.Discard)
 }
 
 func sendBridgeQuestion(t *testing.T, bridge net.Conn, req contracts.ApprovalRequest) {

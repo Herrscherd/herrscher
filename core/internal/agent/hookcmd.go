@@ -20,7 +20,7 @@ func approvalWords(command string) ([]string, bool) {
 	if words[1] != approvalArg || words[2] != hookArg {
 		return nil, false
 	}
-	if len(words) == 4 && words[3] != rtkArg {
+	if len(words) == 4 && words[3] != HookRTKFlag {
 		return nil, false
 	}
 	return words, true

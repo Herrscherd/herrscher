@@ -3,6 +3,8 @@ package host
 import (
 	"testing"
 	"time"
+
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 )
 
 func TestAnApprovalAnswerIsNotHeldBehindALongCommand(t *testing.T) {
@@ -50,7 +52,7 @@ func TestApproveListDoesNotWaitBehindALongCommand(t *testing.T) {
 func TestTheApproveAskBoundIsTheDeskBound(t *testing.T) {
 	h := answerHub(t, nil, nil)
 	got := h.reg.DeclaredBound([]string{nsApprove, "ask", "--session", "s1", "--tool", "Bash"})
-	if want := hookDeskBound(); got != want {
+	if want := consent.HookBound; got != want {
 		t.Fatalf("approve ask bound = %v, want the desk bound %v", got, want)
 	}
 }

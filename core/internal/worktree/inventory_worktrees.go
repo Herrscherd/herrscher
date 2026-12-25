@@ -112,7 +112,7 @@ func (i *Inventory) occupiedPlaces() ([]place, map[string]bool, map[string]bool)
 		if occupant.Path != "" {
 			path := filepath.Clean(occupant.Path)
 			repository := repositoryOfSessionPath(path)
-			occupied[path] = true
+			occupied[resolvedPath(path)] = true
 			repositories[repository] = true
 			places = append(places, place{path: path, repository: repository, session: occupant.Session})
 		}
@@ -154,7 +154,7 @@ func (i *Inventory) freePlaces(repository string, occupied map[string]bool) ([]p
 	var free []place
 	for _, dirent := range dirents {
 		path := filepath.Join(root, dirent.Name())
-		if !dirent.IsDir() || occupied[path] {
+		if !dirent.IsDir() || occupied[resolvedPath(path)] {
 			continue
 		}
 		free = append(free, place{path: path, repository: repository})

@@ -8,6 +8,13 @@ import "os"
 // process on a remote machine cannot derive the path.
 const CommandSocketVar = "HERRSCHER_COMMAND_SOCKET"
 
+// SessionVar names the variable that tells a process which session it runs in. The daemon sets it, since a vendor's own
+// session id means nothing to the daemon.
+const SessionVar = "HERRSCHER_SESSION"
+
+// SessionTokenVar names the variable that carries the token the daemon issued to that session.
+const SessionTokenVar = "HERRSCHER_SESSION_TOKEN"
+
 // Get returns the value of HERRSCHER_<suffix> (possibly empty). Pass the bare
 // suffix, e.g. Get("INSTANCE_ID").
 func Get(suffix string) string {

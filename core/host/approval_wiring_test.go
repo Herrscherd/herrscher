@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 )
 
 func askWiredInBackground(asker contracts.ApprovalAsker) <-chan contracts.ApprovalAnswer {
@@ -22,10 +23,10 @@ func askWiredInBackground(asker contracts.ApprovalAsker) <-chan contracts.Approv
 func TestTheBridgeWiringRefusesAnAnswerAfterItsDeskBound(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		desk, approvalTab := newLongWaitDesk(t)
-		answers := askWiredInBackground(desk.askerFor(bridgeConsumer, "s1"))
+		answers := askWiredInBackground(desk.Asker("s1", consent.BridgeBound))
 		id := awaitPending(t, approvalTab, 1)[0].ID
 
-		time.Sleep(bridgeDeskBound() + time.Second)
+		time.Sleep(consent.BridgeBound + time.Second)
 		if approvalTab.Settle(id, approvaldesk.Answer{Scope: approvaldesk.ForSession}) {
 			t.Fatal("the bridge wiring took a session answer one second after its desk bound")
 		}
@@ -39,10 +40,10 @@ func TestTheBridgeWiringRefusesAnAnswerAfterItsDeskBound(t *testing.T) {
 func TestTheSeedWiringRefusesAnAnswerAfterItsDeskBound(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		desk, approvalTab := newLongWaitDesk(t)
-		answers := askWiredInBackground(desk.askerFor(seedConsumer, "s1"))
+		answers := askWiredInBackground(desk.Asker("s1", consent.HookBound))
 		id := awaitPending(t, approvalTab, 1)[0].ID
 
-		time.Sleep(hookDeskBound() + time.Second)
+		time.Sleep(consent.HookBound + time.Second)
 		if approvalTab.Settle(id, approvaldesk.Answer{Scope: approvaldesk.ForSession}) {
 			t.Fatal("the seed wiring took a session answer one second after its desk bound")
 		}
@@ -59,12 +60,12 @@ func TestTheTokenWiringRefusesAnAnswerAfterItsDeskBound(t *testing.T) {
 		req := approval.Request{Tool: "Bash", Subject: "git push"}
 		decisions := make(chan approval.Decision, 1)
 		go func() {
-			decision, _ := desk.decideFor(context.Background(), tokenConsumer, "s1", req)
+			decision, _ := desk.DecideWithin(context.Background(), consent.HookBound, "s1", req)
 			decisions <- decision
 		}()
 		id := awaitPending(t, approvalTab, 1)[0].ID
 
-		time.Sleep(hookDeskBound() + time.Second)
+		time.Sleep(consent.HookBound + time.Second)
 		if approvalTab.Settle(id, approvaldesk.Answer{Scope: approvaldesk.ForSession}) {
 			t.Fatal("the token wiring took a session answer one second after its desk bound")
 		}

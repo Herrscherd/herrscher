@@ -9,7 +9,6 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -112,7 +111,7 @@ func approvedSessionHub(t *testing.T) (*hub, *state.State, *approvaldesk.Desk) {
 	h := authzHubOver(t, st, productionRegistry(t))
 	h.selfRestarts = newSelfRestarts(st)
 	approvals := testApprovals(t)
-	h.desk = hubDesk(st, approvals, newSessionTable(clitext.NewMessages(), nil, nil))
+	h.asked = consentOver(st, approvals)
 	return h, st, approvals
 }
 

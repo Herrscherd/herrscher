@@ -11,7 +11,6 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/envx"
-	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/lease"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/keyproxy"
@@ -233,9 +232,9 @@ func withSessionIdentity(env map[string]string, session, token string) map[strin
 	}
 	identity := make(map[string]string, len(env)+1)
 	maps.Copy(identity, env)
-	identity[control.SessionVar] = session
+	identity[envx.SessionVar] = session
 	if token != "" {
-		identity[control.ApprovalKeyVar] = token
+		identity[envx.SessionTokenVar] = token
 	}
 	return identity
 }

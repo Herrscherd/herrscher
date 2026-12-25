@@ -144,6 +144,7 @@ const (
 	HostScheduleStatusPaused        = "cli.host.schedule.status_paused"
 	HostErrWorktree                 = "cli.host.err.worktree"
 	HostErrWorkspaceTaken           = "cli.host.err.workspace_taken"
+	HostErrWorkspaceBusy            = "cli.host.err.workspace_busy"
 	HostErrWorkspaceShared          = "cli.host.err.workspace_shared"
 	HostErrMCPSettingsFormat        = "cli.host.err.mcp_settings_format"
 	HostErrMCPSettingsKey           = "cli.host.err.mcp_settings_key"
@@ -365,6 +366,7 @@ func hostKeys() map[Key][]string {
 		HostScheduleStatusPaused:        nil,
 		HostErrWorktree:                 nil,
 		HostErrWorkspaceTaken:           {ParamName, ParamOwner, ParamPath},
+		HostErrWorkspaceBusy:            {ParamName, ParamPath},
 		HostErrWorkspaceShared:          {ParamName, ParamOwner, ParamPath, ParamFrom, ParamFile},
 		HostErrMCPSettingsFormat:        {ParamPath},
 		HostErrMCPSettingsKey:           {ParamPath, ParamKey},

@@ -38,16 +38,6 @@ func RemoteCommandSocketPath(remoteDir, instanceID, session string) string {
 	return runtimedir.Name(remoteDir, "herrscher-command-"+instancePrefix(instanceID)+runtimedir.SafeName(session))
 }
 
-// SessionVar tells a process spawned inside a session which session it belongs
-// to. The approval hook needs it: a vendor CLI's own session id is the
-// vendor's, and the daemon knows nothing about it. It lives here rather than in
-// core/host because the supervisor is what sets it, and core/host imports the
-// supervisor, not the other way round.
-const SessionVar = "HERRSCHER_SESSION"
-
-// ApprovalKeyVar carries the token the daemon issued to a session at launch.
-const ApprovalKeyVar = "HERRSCHER_SESSION_TOKEN"
-
 // Daemon credentials, which a remote host never receives.
 const (
 	GatewayURLVar  = "NEUBLOX_GATEWAY_URL"

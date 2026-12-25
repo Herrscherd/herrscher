@@ -19,8 +19,8 @@ type Following struct {
 	Salons   map[string]string
 }
 
-// Room is one follower of the session. Its place stays the same for the whole
-// life of the session, even when other followers come and go.
+// Room is one follower of the session. A gateway kind keeps its places for the
+// whole life of the session, handed out in the order its gateways are bound.
 type Room struct {
 	contracts.GatewaySet
 

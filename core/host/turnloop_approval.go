@@ -27,8 +27,11 @@ func (d *sessionDriver) answeringRooms() []approvalprompt.Room {
 	following := d.audience.Rooms(audience.Agreement)
 	rooms := make([]approvalprompt.Room, 0, len(following))
 	for _, room := range following {
-		menus, _ := room.Reader.(contracts.MenuRouter)
-		rooms = append(rooms, approvalprompt.Room{Conversation: d.audience.Conversation(room), Gateway: room.Gateway, Menus: menus})
+		answering := approvalprompt.Room{Conversation: d.audience.Conversation(room), Gateway: room.Gateway}
+		if menus, routes := room.Reader.(contracts.MenuRouter); routes {
+			answering.Menus = menus
+		}
+		rooms = append(rooms, answering)
 	}
 	return rooms
 }

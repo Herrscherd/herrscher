@@ -6,6 +6,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 )
 
@@ -23,6 +24,9 @@ func delivering(driver *sessionDriver) *sessionDriver {
 	}
 	if driver.signIns == nil {
 		driver.signIns = signinwait.Open()
+	}
+	if driver.files == nil {
+		driver.files = outfiles.NewBox(outfiles.Needs{Log: discardLogger()})
 	}
 	if driver.compaction == nil {
 		driver.compactWith(&compaction.Policy{}, neverCompacted)

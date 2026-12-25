@@ -10,7 +10,7 @@ later turn, and the switch that moves the blocks that do not change to the front
 
 ## Where each backend puts the context
 
-Every backend in the table places `Prompt.Context` in the current user message. It
+Every backend that reads `Prompt.Context` places it in the current user message. It
 is never sent as a system prompt on its own, and no backend places it before the
 conversation history it keeps. The five agent backends join it to the message with
 `prompt.WithMemory` of `herrscher-backend-kit`, which fences it as data.
@@ -22,7 +22,7 @@ conversation history it keeps. The five agent backends join it to the message wi
 | cursor | Current user message, sent on stdin | `turnInput` in `backend.go`, called by both `Respond` methods |
 | antigravity | Current user message, sent on stdin | `turnInput` in `backend.go`, called by `responder.Respond` |
 | grok | Current user message, sent on stdin | `turnInput` in `backend.go`, called by `runTurn` |
-| pixellab | Not read: the image backend ignores `Prompt.Context` | `pixellab-backend` |
+| pixellab | Not read: the image backend ignores `Prompt.Context` | `Backend.Respond` in `backend.go` |
 
 The remote backend forwards the `Prompt` unchanged, so the placement above also
 holds for sessions on another machine.

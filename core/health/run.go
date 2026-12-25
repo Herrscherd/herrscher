@@ -11,15 +11,15 @@ import (
 )
 
 // Probe is one check to run: the check it fills in, and the function that
-// probes the service. Run should return when its context is done.
+// probes the service, with the facts it measured. Run should return when its context is done.
 type Probe struct {
 	Check Check
-	Run   func(ctx context.Context, deep bool) (contracts.ProbeReport, Facts)
+	Run   func(ctx context.Context, deep bool) (contracts.ProbeReport, Measured)
 }
 
 type answer struct {
-	report contracts.ProbeReport
-	facts  Facts
+	report   contracts.ProbeReport
+	measured Measured
 }
 
 // The defaults a [Runner] falls back to when a field is zero.
@@ -84,9 +84,7 @@ func (r Runner) runOne(ctx context.Context, probe Probe, deep bool, timeout time
 		}
 		check := probe.Check
 		check.Report = Settled(got.report)
-		if got.facts.Forge != nil {
-			check.Facts.Forge = got.facts.Forge
-		}
+		check.Facts = check.Facts.With(got.measured)
 		return check
 	case <-probeCtx.Done():
 		return timedOut(probe.Check, timeout)
@@ -100,8 +98,8 @@ func answerProbe(ctx context.Context, probe Probe, deep bool, answered chan<- an
 			answered <- answer{report: contracts.ProbeReport{State: contracts.HealthDown}}
 		}
 	}()
-	report, facts := probe.Run(ctx, deep)
-	answered <- answer{report: report, facts: facts}
+	report, measured := probe.Run(ctx, deep)
+	answered <- answer{report: report, measured: measured}
 }
 
 func timedOut(check Check, timeout time.Duration) Check {

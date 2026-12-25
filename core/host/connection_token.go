@@ -133,3 +133,9 @@ func windowSpent(limits []contracts.Limit) bool {
 		return limit.Scope == "" && usage.Remaining(limit) <= 0
 	})
 }
+
+func closedEnvGetter(env map[string]string) func(string) string {
+	return func(name string) string {
+		return env[name]
+	}
+}

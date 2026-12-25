@@ -17,11 +17,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/declaration"
 	"github.com/Herrscherd/herrscher/core/envx"
+	"github.com/Herrscherd/herrscher/core/health/healthcmd"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
+	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
@@ -55,7 +57,7 @@ type hostDeps struct {
 	directory  *connection.Directory
 	access     *connection.Access
 	moves      *moveRuns
-	uiRejected func() []uiRejection
+	uiRejected func() []healthcheck.RejectedInterface
 }
 
 type coordinatorSlot struct {
@@ -106,7 +108,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	healthLeaf, err := healthNode(options.health)
+	healthLeaf, err := healthcmd.Leaf(options.health.check)
 	if err != nil {
 		return err
 	}

@@ -82,7 +82,7 @@ const (
 	copyUnknown
 )
 
-// Project brings the copies of the session's projection level with the active standings: it writes the missing or outdated copies, removes the clean copies that are no longer wanted, and keeps every copy that was changed by hand, reporting it instead.
+// Project brings the copies of the session's projection level with the active standings: it writes the missing or outdated copies, removes the clean copies of the skills that are not active, and never erases a copy that was changed by hand: it keeps it and reports it while its skill is active, and sets it aside otherwise. The copies of a skill whose condition is unknown stay as they are.
 func (l *Library) Project(ctx context.Context, projection Projection, standings []Standing) (ProjectionReport, error) {
 	if err := localname.Check(projection.Session); err != nil {
 		return ProjectionReport{}, err

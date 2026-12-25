@@ -203,6 +203,30 @@ func TestProjectionOfACorruptCurrentVersionSetsAsideAHandEditedCopy(t *testing.T
 	}
 }
 
+func TestProjectionOfACorruptCurrentVersionSetsAsideACopyThatHoldsALink(t *testing.T) {
+	lib, dir := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	outside := filepath.Join(t.TempDir(), "outside.md")
+	writeText(t, outside, "outside")
+	linkInCopy(t, base, outside)
+	addWebV2(t, lib)
+	writeText(t, filepath.Join(dir, "web", versionsDir, "2", MarkdownFile), "---\nname: web\ndescription: web skill\n---\ntampered")
+	report, err := projectRaw(lib, base, activeWeb(t, lib))
+	if !errors.Is(err, ErrDigestMismatch) {
+		t.Fatalf("err = %v, want the corrupt current version reported", err)
+	}
+	if _, statErr := os.Lstat(copyDirOf(base)); !errors.Is(statErr, fs.ErrNotExist) {
+		t.Fatalf("modified copy still in the provider's directory, stat err = %v", statErr)
+	}
+	if !slices.Equal(report.SetAside, []string{".kept/alpha/web-1"}) || len(report.Diverged) != 0 {
+		t.Fatalf("set aside = %v, diverged = %v", report.SetAside, report.Diverged)
+	}
+	if got := readText(t, outside); got != "outside" {
+		t.Fatalf("link target changed: %q", got)
+	}
+}
+
 func TestProjectionDropsTheManifestEntryOfADeactivatedSkill(t *testing.T) {
 	lib, _ := libraryWithSkills(t, "web")
 	base := projectionBase(t)

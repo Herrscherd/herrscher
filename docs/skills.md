@@ -294,8 +294,9 @@ without a native loader, such as codex, cursor and antigravity. On those, a libr
 is not active for a session is hidden from it when some set cites its name, even when a copy
 with the same name sits in one of the skill roots. A name that no set cites masks nothing: a
 learned or installed copy with that name keeps loading. Once the last set that cites a name drops
-it with `--off`, the local copy comes back. A backend that loads skills natively (claude) reads
-its own skill directories and receives nothing from the host, so the sets have no effect on it.
+it with `--off`, the local copy comes back. A backend that loads skills natively (claude) receives
+the active skills through the projection described in "Projection into each session"; it also reads
+its own skill directories, where the sets mask nothing.
 A skill that does not come from the library is not affected by the sets.
 
 The condition of an activation is a relative path inside the session directory, cleaned before
@@ -303,7 +304,9 @@ it is kept, with the wildcards of `path.Match` allowed (`docs/*.md`). The skill 
 while something matches the condition in the session directory. A condition that is absolute,
 leaves the directory, contains a NUL byte or is not a valid pattern is refused when it is set.
 It is evaluated on every turn through a root confined to the session directory, so a link
-pointing outside never matches.
+pointing outside never matches. When nothing matches and a directory the condition goes through
+cannot be read, the condition is unknown rather than unmet: the skill keeps the state it has in the
+session, and the daemon log names the skill and the cause. A missing path is an unmet condition.
 
 The sets and the library are read on every turn, so a change applies from the next turn on.
 When the state or the library directory cannot be read, the set in force stays and a warning is
@@ -538,8 +541,8 @@ A skill whose owner the session cannot see is never projected, and the session i
 it. The daemon log names the skill, once per change, with the reason and no skill content or path.
 Unknown names are not logged: a name the library does not hold is normally a skill from the repo.
 Visibility is decided first: a skill the session cannot see loses its copies even when its condition
-cannot be read. A skill whose condition cannot be evaluated, because the session's directory cannot
-be read, is reported with its own reason, distinct from an unmet condition. Its copies, intact or
+cannot be read. A skill whose condition cannot be evaluated, because the session's directory or
+one the condition goes through cannot be read, is reported with its own reason, distinct from an unmet condition. Its copies, intact or
 modified, stay where they are until the condition can be read, so the session keeps loading them in
 the meantime, whether its backend loads skills itself or uses the built-in engine, and the error goes
 to the daemon log. A library record that cannot be read is closed as before: its owner can no longer

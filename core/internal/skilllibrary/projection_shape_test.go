@@ -149,28 +149,55 @@ func TestProjectionTreatsACopyBeyondTheLibraryLimitsAsModified(t *testing.T) {
 	}
 }
 
-func TestProjectionReportsAnUnreadableEntryAndStillDecidesTheCopy(t *testing.T) {
+func hideFromOwner(t *testing.T, name string) {
+	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("file modes do not hide a file from its owner on windows")
 	}
-	lib, _ := libraryWithSkills(t, "web")
-	base := projectionBase(t)
-	projectSession(t, lib, base, "alpha", "web")
-	unreadable := filepath.Join(copyDirOf(base), "scripts", "run.sh")
-	if err := os.Chmod(unreadable, 0o000); err != nil {
+	info, statErr := os.Stat(name)
+	if statErr != nil {
+		t.Fatal(statErr)
+	}
+	if err := os.Chmod(name, 0o000); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if err := os.Chmod(unreadable, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err := os.Chmod(name, info.Mode().Perm()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			t.Error(err)
 		}
 	})
-	if _, err := os.ReadFile(unreadable); err == nil {
-		t.Skip("the test user reads a file with no permission bits")
+	file, err := os.Open(name)
+	if err == nil {
+		if err := file.Close(); err != nil {
+			t.Fatal(err)
+		}
+		t.Skip("the test user reads an entry with no permission bits")
 	}
+}
+
+func TestProjectionReportsAnUnreadableEntryAndStillDecidesTheCopy(t *testing.T) {
+	for name, entry := range map[string]string{"file": filepath.Join("scripts", "run.sh"), "directory": "scripts"} {
+		t.Run(name, func(t *testing.T) {
+			assertUnreadableEntryIsDecided(t, entry)
+		})
+	}
+}
+
+func assertUnreadableEntryIsDecided(t *testing.T, entry string) {
+	t.Helper()
+	lib, _ := libraryWithSkills(t, "web")
+	base := projectionBase(t)
+	projectSession(t, lib, base, "alpha", "web")
+	unreadable := filepath.Join(copyDirOf(base), entry)
+	hideFromOwner(t, unreadable)
+	t.Cleanup(func() {
+		if err := os.Chmod(filepath.Join(base, ".kept", "alpha", "web-1", entry), 0o700); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Error(err)
+		}
+	})
 	report, err := projectRaw(lib, base, activeWeb(t, lib))
 	if !errors.Is(err, fs.ErrPermission) {
-		t.Fatalf("err = %v, want the read error logged as ErrPermission", err)
+		t.Fatalf("err = %v, want the read error returned as ErrPermission", err)
 	}
 	if !slices.Contains(report.Diverged, copyKeyOf()) {
 		t.Fatalf("diverged = %v, want the active copy kept", report.Diverged)
@@ -180,7 +207,7 @@ func TestProjectionReportsAnUnreadableEntryAndStillDecidesTheCopy(t *testing.T) 
 	}
 	report, err = projectRaw(lib, base, inactiveWeb(t, lib))
 	if !errors.Is(err, fs.ErrPermission) {
-		t.Fatalf("err = %v, want the read error logged as ErrPermission", err)
+		t.Fatalf("err = %v, want the read error returned as ErrPermission", err)
 	}
 	if !slices.Equal(report.SetAside, []string{".kept/alpha/web-1"}) {
 		t.Fatalf("set aside = %v, want the unreadable copy set aside", report.SetAside)

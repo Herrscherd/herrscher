@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path"
 	"slices"
 	"strings"
@@ -128,7 +127,7 @@ func standingOf(skill Skill, conditions map[string]string, probe *conditionProbe
 	switch {
 	case err != nil:
 		standing.Reason = ReasonConditionUnknown
-		return standing, err
+		return standing, fmt.Errorf("condition of skill %s: %w", skill.Name(), err)
 	case !met:
 		standing.Reason = ReasonConditionUnmet
 		return standing, nil
@@ -140,43 +139,4 @@ func withActive(standing Standing, skill Skill) Standing {
 	standing.Reason = ReasonActive
 	standing.Current = skill.Current()
 	return standing
-}
-
-type conditionProbe struct {
-	dir  string
-	root *os.Root
-	open bool
-}
-
-func newConditionProbe(dir string) *conditionProbe {
-	return &conditionProbe{dir: dir}
-}
-
-func (p *conditionProbe) matches(pattern string) (bool, error) {
-	if p.dir == "" {
-		return false, nil
-	}
-	if !p.open {
-		p.open = true
-		root, err := os.OpenRoot(p.dir)
-		if errors.Is(err, fs.ErrNotExist) {
-			return false, nil
-		}
-		if err != nil {
-			return false, err
-		}
-		p.root = root
-	}
-	if p.root == nil {
-		return false, nil
-	}
-	matches, err := fs.Glob(p.root.FS(), pattern)
-	return len(matches) > 0, err
-}
-
-func (p *conditionProbe) close() error {
-	if p.root == nil {
-		return nil
-	}
-	return p.root.Close()
 }

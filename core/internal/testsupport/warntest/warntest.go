@@ -30,9 +30,8 @@ func (b *Buffer) String() string {
 	return b.buf.String()
 }
 
-// Gate is a writer that blocks on every write holding its marker until it is opened.
+// Gate is a writer that blocks on every write holding its marker until it is opened. Out receives what went through.
 type Gate struct {
-	// Out receives what went through.
 	Out Buffer
 
 	marker  string

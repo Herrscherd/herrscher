@@ -197,6 +197,7 @@ func table() []shelf {
 			"core/internal/sessionforge/sessionforgetest",
 			"core/internal/testsupport/budgettest",
 			"core/internal/testsupport/gitspytest",
+			"core/internal/testsupport/runtimetest",
 			"core/internal/testsupport/statesavestest",
 			"core/internal/testsupport/stagingtest",
 			"core/internal/testsupport/warntest",

@@ -13,14 +13,14 @@ const skillMarkdownFile = "SKILL.md"
 // ErrLinkedSkill is the refusal of a folder that is a symbolic link.
 var ErrLinkedSkill = errors.New("a folder that links elsewhere cannot be a skill")
 
-// Candidate is a folder of a checkout that holds a skill, or the reason it cannot be one.
+// Candidate is a folder of a checkout that may hold a skill, and whether it is a link.
 type Candidate struct {
-	Name    string
-	Dir     string
-	Refused error
+	Name string
+	Dir  string
+	Link bool
 }
 
-// Discover lists the folders at the top of root that hold a regular SKILL.md, the same rule the import of a local folder applies. A folder that links elsewhere is listed as refused, and hidden entries are skipped.
+// Discover lists the folders at the top of root that hold a regular SKILL.md, the rule the import of a local folder applies too.
 func Discover(root string) ([]Candidate, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -33,22 +33,16 @@ func Discover(root string) ([]Candidate, error) {
 			continue
 		}
 		dir := filepath.Join(root, name)
-		if entry.Type()&fs.ModeSymlink != 0 {
-			if isDirectory(dir) {
-				found = append(found, Candidate{Name: name, Dir: dir, Refused: ErrLinkedSkill})
-			}
+		link := entry.Type()&fs.ModeSymlink != 0
+		if !link && !entry.IsDir() {
 			continue
 		}
-		if entry.IsDir() && hasSkillMarker(dir) {
-			found = append(found, Candidate{Name: name, Dir: dir})
+		if !link && !hasSkillMarker(dir) {
+			continue
 		}
+		found = append(found, Candidate{Name: name, Dir: dir, Link: link})
 	}
 	return found, nil
-}
-
-func isDirectory(dir string) bool {
-	info, err := os.Stat(dir)
-	return err == nil && info.IsDir()
 }
 
 func hasSkillMarker(dir string) bool {
@@ -85,4 +79,17 @@ func isRealDirIn(checkout, folder string) (bool, error) {
 		return false, closeErr
 	}
 	return info.IsDir(), nil
+}
+
+// WithContent calls use with the content of the skill folder dir, read through a root that never follows a link out of it.
+func WithContent(dir string, use func(content fs.FS) error) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	useErr := use(root.FS())
+	if closeErr := root.Close(); useErr == nil && closeErr != nil {
+		return closeErr
+	}
+	return useErr
 }

@@ -81,9 +81,13 @@ func testOptions(t *testing.T, create bool) Options {
 	return Options{Author: testAuthor(t), Create: create, CreatePermit: allowAll, Permit: allowAll}
 }
 
-func testFollow(t *testing.T, origin string) skilllibrary.Follow {
+func testFollow(t *testing.T, lib *skilllibrary.Library, origin string) skilllibrary.Follow {
 	t.Helper()
-	return skilllibrary.Follow{ID: 1, Origin: origin, Owner: testOwner(t), By: testAuthor(t)}
+	follow, err := lib.AddFollow(context.Background(), skilllibrary.Follow{Origin: origin, Owner: testOwner(t), By: testAuthor(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return follow
 }
 
 func TestCheckOriginRefusesAddressesThatCouldRunOrLeakCredentials(t *testing.T) {
@@ -156,7 +160,7 @@ func TestSyncAnnouncesNewSkillsWithoutWritingUnlessAsked(t *testing.T) {
 	checkout, commit := checkoutOf(t, repo)
 	lib := skilllibrary.Open(t.TempDir(), time.Now)
 
-	_, report, err := Sync(context.Background(), lib, testFollow(t, repo), checkout, commit, testOptions(t, false))
+	_, report, err := Sync(context.Background(), lib, testFollow(t, lib, repo), checkout, commit, testOptions(t, false))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +177,7 @@ func TestSyncCreatesFollowedSkillsWhenAskedAndRemembersTheirDigest(t *testing.T)
 	checkout, commit := checkoutOf(t, repo)
 	lib := skilllibrary.Open(t.TempDir(), time.Now)
 
-	follow, report, err := Sync(context.Background(), lib, testFollow(t, repo), checkout, commit, testOptions(t, true))
+	follow, report, err := Sync(context.Background(), lib, testFollow(t, lib, repo), checkout, commit, testOptions(t, true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +200,7 @@ func TestSyncProposesUpstreamChangesWithoutMovingTheCurrentVersionAndNeverStacks
 	repo := newUpstream(t)
 	checkout, commit := checkoutOf(t, repo)
 	lib := skilllibrary.Open(t.TempDir(), time.Now)
-	follow, _, err := Sync(context.Background(), lib, testFollow(t, repo), checkout, commit, testOptions(t, true))
+	follow, _, err := Sync(context.Background(), lib, testFollow(t, lib, repo), checkout, commit, testOptions(t, true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +260,7 @@ func TestSyncReportsACollisionWithALocalSkillAndWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	follow, report, err := Sync(context.Background(), lib, testFollow(t, repo), checkout, commit, testOptions(t, true))
+	follow, report, err := Sync(context.Background(), lib, testFollow(t, lib, repo), checkout, commit, testOptions(t, true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +288,7 @@ func TestSyncRefusesUpstreamLinksAndReportsTheirNames(t *testing.T) {
 	checkout, commit := checkoutOf(t, repo)
 	lib := skilllibrary.Open(t.TempDir(), time.Now)
 
-	_, report, err := Sync(context.Background(), lib, testFollow(t, repo), checkout, commit, testOptions(t, true))
+	_, report, err := Sync(context.Background(), lib, testFollow(t, lib, repo), checkout, commit, testOptions(t, true))
 	if err != nil {
 		t.Fatal(err)
 	}

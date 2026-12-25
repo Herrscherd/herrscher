@@ -3,21 +3,22 @@ package skillrepo
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
-	"os"
 
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 )
 
-// Options are the choices the operator made for one synchronisation: who acts, whether new upstream skills are created, and the permits of the writes.
+// Options are the choices of one synchronisation: who acts, whether new upstream skills are created, and whether it only previews.
 type Options struct {
 	Author       skilllibrary.Author
 	Create       bool
+	DryRun       bool
 	CreatePermit skilllibrary.Permit
 	Permit       skilllibrary.Permit
 }
 
-// Refusal names an upstream skill that was not taken, without the reason text of git or of the library.
+// Refusal names an upstream skill that was not taken, with the reason the library or the checks gave.
 type Refusal struct {
 	Name string
 	Err  error
@@ -27,6 +28,7 @@ type Refusal struct {
 type Report struct {
 	Commit     string
 	Created    []string
+	Adopted    []string
 	Announced  []string
 	Proposed   []string
 	Unchanged  []string
@@ -35,82 +37,145 @@ type Report struct {
 	Missing    []string
 }
 
-// Sync compares the skills found in checkout, at commit, with the library and with what the follow handled before. It creates new upstream skills only when Options.Create is set, proposes changed content as one replaceable proposal per skill, and never removes or changes a current version. It returns the follow updated with the digests it handled.
+// Sync compares the skills of checkout, at commit, with the library and with what the follow handled before, and saves the follow after each change.
 func Sync(ctx context.Context, lib *skilllibrary.Library, follow skilllibrary.Follow, checkout, commit string, opts Options) (skilllibrary.Follow, Report, error) {
 	report := Report{Commit: commit}
 	candidates, err := Discover(checkout)
 	if err != nil {
 		return follow, report, err
 	}
+	if err := checkRoom(follow, candidates); err != nil {
+		return follow, report, err
+	}
 	seen := make(map[string]bool)
 	for _, candidate := range candidates {
 		seen[candidate.Name] = true
-		if candidate.Refused != nil {
-			report.Refused = append(report.Refused, Refusal{Name: candidate.Name, Err: candidate.Refused})
-			continue
-		}
-		if err := syncOne(ctx, lib, &follow, candidate, commit, opts, &report); err != nil {
+		if err := syncCandidate(ctx, lib, &follow, candidate, commit, opts, &report); err != nil {
 			return follow, report, err
 		}
 	}
-	for _, handled := range follow.Skills {
-		if !seen[handled.Name] {
-			report.Missing = append(report.Missing, handled.Name)
+	for index := range follow.Skills {
+		if !seen[follow.Skills[index].Name] {
+			report.Missing = append(report.Missing, follow.Skills[index].Name)
 		}
 	}
 	follow.Commit = commit
 	return follow, report, nil
 }
 
-func syncOne(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, candidate Candidate, commit string, opts Options, report *Report) error {
-	content := os.DirFS(candidate.Dir)
-	inspection, err := skilllibrary.Inspect(candidate.Name, content)
-	if err != nil {
-		return refuse(report, candidate.Name, err)
+func checkRoom(follow skilllibrary.Follow, candidates []Candidate) error {
+	fresh := 0
+	for _, candidate := range candidates {
+		if !candidate.Link && !follow.Follows(candidate.Name) {
+			fresh++
+		}
 	}
-	skill, err := lib.Get(candidate.Name)
+	if len(follow.Skills)+fresh > skilllibrary.MaxFollowedSkills {
+		return fmt.Errorf("%d skills at most: %w", skilllibrary.MaxFollowedSkills, skilllibrary.ErrTooManyFollowedSkills)
+	}
+	return nil
+}
+
+func syncCandidate(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, candidate Candidate, commit string, opts Options, report *Report) error {
+	if candidate.Link {
+		return refuse(report, candidate.Name, ErrLinkedSkill)
+	}
+	return WithContent(candidate.Dir, func(content fs.FS) error {
+		inspection, err := skilllibrary.Inspect(candidate.Name, content)
+		if err != nil {
+			return refuse(report, candidate.Name, err)
+		}
+		return syncInspected(ctx, lib, follow, upstream{name: candidate.Name, content: content, digest: inspection.Digest, commit: commit}, opts, report)
+	})
+}
+
+type upstream struct {
+	name    string
+	content fs.FS
+	digest  string
+	commit  string
+}
+
+func syncInspected(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, up upstream, opts Options, report *Report) error {
+	skill, err := lib.Get(up.name)
 	switch {
 	case errors.Is(err, skilllibrary.ErrUnknownSkill):
-		return syncNew(ctx, lib, follow, candidate, content, inspection.Digest, opts, report)
+		return syncNew(ctx, lib, follow, up, opts, report)
 	case err != nil:
-		return refuse(report, candidate.Name, err)
-	case !follow.Follows(candidate.Name):
-		report.Collisions = append(report.Collisions, candidate.Name)
-		return nil
+		return refuse(report, up.name, err)
+	case follow.Follows(up.name):
+		return syncKnown(ctx, lib, follow, skill, up, opts, report)
+	case skill.Source() == skilllibrary.SourceRepo && !heldElsewhere(lib, follow, up.name):
+		return adopt(ctx, lib, follow, skill, up, opts, report)
 	}
-	return syncKnown(ctx, lib, follow, candidate, skill, content, inspection.Digest, commit, opts, report)
+	report.Collisions = append(report.Collisions, up.name)
+	return nil
 }
 
-func syncNew(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, candidate Candidate, content fs.FS, digest string, opts Options, report *Report) error {
-	if !opts.Create {
-		report.Announced = append(report.Announced, candidate.Name)
-		return nil
-	}
-	spec := skilllibrary.Spec{Name: candidate.Name, Owner: follow.Owner, Source: skilllibrary.SourceRepo}
-	_, _, err := lib.Create(ctx, spec, opts.Author, content, "", opts.CreatePermit)
+func heldElsewhere(lib *skilllibrary.Library, follow *skilllibrary.Follow, name string) bool {
+	follows, err := lib.Follows()
 	if err != nil {
-		return refuse(report, candidate.Name, err)
+		return true
 	}
-	report.Created = append(report.Created, candidate.Name)
-	return follow.Remember(candidate.Name, digest)
+	for index := range follows {
+		if follows[index].ID != follow.ID && follows[index].Follows(name) {
+			return true
+		}
+	}
+	return false
 }
 
-func syncKnown(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, candidate Candidate, skill skilllibrary.Skill, content fs.FS, digest, commit string, opts Options, report *Report) error {
-	remembered, _ := follow.Digested(candidate.Name)
-	if remembered == digest || skill.Current().Digest == digest {
-		report.Unchanged = append(report.Unchanged, candidate.Name)
-		return follow.Remember(candidate.Name, digest)
+func syncNew(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, up upstream, opts Options, report *Report) error {
+	if !opts.Create || opts.DryRun {
+		report.Announced = append(report.Announced, up.name)
+		return nil
 	}
-	_, _, err := lib.ProposeFromRepo(ctx, candidate.Name, opts.Author, follow.ID, commit, content, "", opts.Permit)
+	spec := skilllibrary.Spec{Name: up.name, Owner: follow.Owner, Source: skilllibrary.SourceRepo}
+	if _, _, err := lib.Create(ctx, spec, opts.Author, up.content, "", opts.CreatePermit); err != nil {
+		return refuse(report, up.name, err)
+	}
+	report.Created = append(report.Created, up.name)
+	return remember(ctx, lib, follow, up.name, up.digest, opts)
+}
+
+func adopt(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, skill skilllibrary.Skill, up upstream, opts Options, report *Report) error {
+	if opts.DryRun {
+		report.Adopted = append(report.Adopted, up.name)
+		return nil
+	}
+	if err := remember(ctx, lib, follow, up.name, skill.Current().Digest, opts); err != nil {
+		return err
+	}
+	report.Adopted = append(report.Adopted, up.name)
+	return syncKnown(ctx, lib, follow, skill, up, opts, report)
+}
+
+func syncKnown(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, skill skilllibrary.Skill, up upstream, opts Options, report *Report) error {
+	remembered, _ := follow.Digested(up.name)
+	if remembered == up.digest || skill.Current().Digest == up.digest {
+		report.Unchanged = append(report.Unchanged, up.name)
+		return remember(ctx, lib, follow, up.name, up.digest, opts)
+	}
+	_, _, err := lib.ProposeFromRepo(ctx, up.name, opts.Author, follow.ID, up.commit, up.content, "", opts.Permit)
 	switch {
 	case errors.Is(err, skilllibrary.ErrSameContent):
-		report.Unchanged = append(report.Unchanged, candidate.Name)
+		report.Unchanged = append(report.Unchanged, up.name)
 	case err != nil:
-		return refuse(report, candidate.Name, err)
+		return refuse(report, up.name, err)
 	default:
-		report.Proposed = append(report.Proposed, candidate.Name)
+		report.Proposed = append(report.Proposed, up.name)
 	}
-	return follow.Remember(candidate.Name, digest)
+	return remember(ctx, lib, follow, up.name, up.digest, opts)
+}
+
+func remember(ctx context.Context, lib *skilllibrary.Library, follow *skilllibrary.Follow, name, digest string, opts Options) error {
+	if err := follow.Remember(name, digest); err != nil {
+		return err
+	}
+	if opts.DryRun {
+		return nil
+	}
+	return lib.SaveFollow(ctx, *follow)
 }
 
 func refuse(report *Report, name string, cause error) error {

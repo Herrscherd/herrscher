@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/skillrepo"
 	"github.com/Herrscherd/herrscher/core/internal/state/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -139,14 +139,12 @@ func (v skillLibraryVerbs) importRowOf(actor authz.Actor, candidate importCandid
 }
 
 func inspectSkillDir(name, dir string) (skilllibrary.Inspection, error) {
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return skilllibrary.Inspection{}, err
-	}
-	inspection, err := skilllibrary.Inspect(name, root.FS())
-	if closeErr := root.Close(); err == nil && closeErr != nil {
-		return skilllibrary.Inspection{}, closeErr
-	}
+	var inspection skilllibrary.Inspection
+	err := skillrepo.WithContent(dir, func(content fs.FS) error {
+		var inspectErr error
+		inspection, inspectErr = skilllibrary.Inspect(name, content)
+		return inspectErr
+	})
 	return inspection, err
 }
 
@@ -253,27 +251,14 @@ func importCandidatesOf(roots []string) []importCandidate {
 }
 
 func importCandidatesIn(root string) ([]importCandidate, error) {
-	entries, err := os.ReadDir(root)
+	candidates, err := skillrepo.Discover(root)
 	if err != nil {
 		return nil, err
 	}
 	shipped := skills.ShippedNames(root)
-	var found []importCandidate
-	for _, entry := range entries {
-		dir := filepath.Join(root, entry.Name())
-		link := entry.Type()&fs.ModeSymlink != 0
-		if !link && !entry.IsDir() {
-			continue
-		}
-		if !link && !hasSkillMarker(dir) {
-			continue
-		}
-		found = append(found, importCandidate{Name: entry.Name(), Root: root, Dir: dir, Shipped: shipped[entry.Name()], Link: link})
+	found := make([]importCandidate, 0, len(candidates))
+	for _, candidate := range candidates {
+		found = append(found, importCandidate{Name: candidate.Name, Root: root, Dir: candidate.Dir, Shipped: shipped[candidate.Name], Link: candidate.Link})
 	}
 	return found, nil
-}
-
-func hasSkillMarker(dir string) bool {
-	info, err := os.Stat(filepath.Join(dir, skillMarkdownFile))
-	return err == nil && info.Mode().IsRegular()
 }

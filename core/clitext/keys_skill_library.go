@@ -80,6 +80,12 @@ const (
 	HostSkillRepoCollision        = "cli.host.skill_repo.collision"
 	HostSkillRepoRefused          = "cli.host.skill_repo.refused"
 	HostSkillRepoMissing          = "cli.host.skill_repo.missing"
+	HostSkillRepoAdopted          = "cli.host.skill_repo.adopted"
+	HostSkillRepoDefaultRef       = "cli.host.skill_repo.default_ref"
+	HostSkillRepoWholeRepo        = "cli.host.skill_repo.whole_repo"
+	HostSkillRepoNever            = "cli.host.skill_repo.never"
+	HostSkillRepoNotRead          = "cli.host.skill_repo.not_read"
+	HostSkillRepoFailed           = "cli.host.skill_repo.failed"
 	HostFaultSkillRepoOrigin      = "cli.host.fault.skill_repo_origin"
 	HostFaultSkillRepoRef         = "cli.host.fault.skill_repo_ref"
 	HostFaultSkillRepoPath        = "cli.host.fault.skill_repo_path"
@@ -90,6 +96,8 @@ const (
 	HostFaultSkillRepoLimit       = "cli.host.fault.skill_repo_limit"
 	HostFaultSkillRepoDuplicate   = "cli.host.fault.skill_repo_duplicate"
 	HostFaultSkillRepoID          = "cli.host.fault.skill_repo_id"
+	HostFaultSkillRepoRelative    = "cli.host.fault.skill_repo_relative"
+	HostFaultSkillRepoBusy        = "cli.host.fault.skill_repo_busy"
 	ParamCommit                   = "Commit"
 	ParamSkills                   = "Skills"
 	ParamDescription              = "Description"
@@ -167,14 +175,20 @@ func skillLibraryKeys() map[Key][]string {
 		HostSkillRepoUnfollowed:       {ParamID},
 		HostSkillRepoChecked:          {ParamID, ParamCommit},
 		HostSkillRepoNone:             nil,
-		HostSkillRepoRow:              {ParamID, ParamOrigin, ParamRef, ParamCommit},
+		HostSkillRepoRow:              {ParamID, ParamOrigin, ParamRef, ParamPath, ParamOwner, ParamWhen, ParamCommit},
+		HostSkillRepoAdopted:          {ParamNames},
+		HostSkillRepoDefaultRef:       nil,
+		HostSkillRepoWholeRepo:        nil,
+		HostSkillRepoNever:            nil,
+		HostSkillRepoNotRead:          nil,
+		HostSkillRepoFailed:           {ParamRow, ParamError},
 		HostSkillRepoDryRun:           nil,
 		HostSkillRepoCreated:          {ParamNames},
 		HostSkillRepoAnnounced:        {ParamNames},
 		HostSkillRepoProposed:         {ParamNames},
 		HostSkillRepoUnchanged:        {ParamNames},
 		HostSkillRepoCollision:        {ParamNames},
-		HostSkillRepoRefused:          {ParamNames},
+		HostSkillRepoRefused:          {ParamName, ParamReason},
 		HostSkillRepoMissing:          {ParamNames},
 		HostFaultSkillRepoOrigin:      nil,
 		HostFaultSkillRepoRef:         nil,
@@ -186,5 +200,7 @@ func skillLibraryKeys() map[Key][]string {
 		HostFaultSkillRepoLimit:       nil,
 		HostFaultSkillRepoDuplicate:   nil,
 		HostFaultSkillRepoID:          nil,
+		HostFaultSkillRepoRelative:    nil,
+		HostFaultSkillRepoBusy:        nil,
 	}
 }

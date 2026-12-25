@@ -15805,7 +15805,7 @@
   {
     "id": "cli.host.skill_repo.row",
     "description": "cli.host.skill_repo.row",
-    "other": "{{.ID}} {{.Origin}} ref {{.Ref}} commit {{.Commit}}"
+    "other": "{{.ID}} {{.Origin}}, {{.Ref}}, folder {{.Path}}, owner {{.Owner}}, last check {{.When}}, commit {{.Commit}}"
   },
   {
     "id": "cli.host.skill_repo.dry_run",
@@ -15840,12 +15840,42 @@
   {
     "id": "cli.host.skill_repo.refused",
     "description": "cli.host.skill_repo.refused",
-    "other": "refused, nothing was written for them: {{.Names}}"
+    "other": "refused {{.Name}}: {{.Reason}}"
   },
   {
     "id": "cli.host.skill_repo.missing",
     "description": "cli.host.skill_repo.missing",
     "other": "gone from the repository, kept in the library: {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.adopted",
+    "description": "cli.host.skill_repo.adopted",
+    "other": "taken over from the repository, nothing was rewritten: {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.default_ref",
+    "description": "cli.host.skill_repo.default_ref",
+    "other": "the default branch"
+  },
+  {
+    "id": "cli.host.skill_repo.whole_repo",
+    "description": "cli.host.skill_repo.whole_repo",
+    "other": "the whole repository"
+  },
+  {
+    "id": "cli.host.skill_repo.never",
+    "description": "cli.host.skill_repo.never",
+    "other": "never"
+  },
+  {
+    "id": "cli.host.skill_repo.not_read",
+    "description": "cli.host.skill_repo.not_read",
+    "other": "not read yet"
+  },
+  {
+    "id": "cli.host.skill_repo.failed",
+    "description": "cli.host.skill_repo.failed",
+    "other": "{{.Row}}, last check failed: {{.Error}}"
   },
   {
     "id": "cli.host.fault.skill_repo_origin",
@@ -15896,6 +15926,16 @@
     "id": "cli.host.fault.skill_repo_id",
     "description": "cli.host.fault.skill_repo_id",
     "other": "the repository number must be a whole number"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_relative",
+    "description": "cli.host.fault.skill_repo_relative",
+    "other": "a local repository must be given by its absolute path"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_busy",
+    "description": "cli.host.fault.skill_repo_busy",
+    "other": "a review of the followed repositories is in progress: nothing was changed, try again shortly"
   },
   {
     "id": "cli.help.cmd.skill.repo.follow",

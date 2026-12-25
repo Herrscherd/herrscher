@@ -15805,7 +15805,7 @@
   {
     "id": "cli.host.skill_repo.row",
     "description": "cli.host.skill_repo.row",
-    "other": "{{.ID}} {{.Origin}} réf {{.Ref}} commit {{.Commit}}"
+    "other": "{{.ID}} {{.Origin}}, {{.Ref}}, dossier {{.Path}}, propriétaire {{.Owner}}, dernier contrôle {{.When}}, commit {{.Commit}}"
   },
   {
     "id": "cli.host.skill_repo.dry_run",
@@ -15840,12 +15840,42 @@
   {
     "id": "cli.host.skill_repo.refused",
     "description": "cli.host.skill_repo.refused",
-    "other": "refusés, rien n'est écrit pour eux : {{.Names}}"
+    "other": "refusé {{.Name}} : {{.Reason}}"
   },
   {
     "id": "cli.host.skill_repo.missing",
     "description": "cli.host.skill_repo.missing",
     "other": "disparus du dépôt, conservés dans la bibliothèque : {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.adopted",
+    "description": "cli.host.skill_repo.adopted",
+    "other": "repris depuis le dépôt, rien n'a été réécrit : {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.default_ref",
+    "description": "cli.host.skill_repo.default_ref",
+    "other": "la branche par défaut"
+  },
+  {
+    "id": "cli.host.skill_repo.whole_repo",
+    "description": "cli.host.skill_repo.whole_repo",
+    "other": "le dépôt entier"
+  },
+  {
+    "id": "cli.host.skill_repo.never",
+    "description": "cli.host.skill_repo.never",
+    "other": "jamais"
+  },
+  {
+    "id": "cli.host.skill_repo.not_read",
+    "description": "cli.host.skill_repo.not_read",
+    "other": "pas encore lu"
+  },
+  {
+    "id": "cli.host.skill_repo.failed",
+    "description": "cli.host.skill_repo.failed",
+    "other": "{{.Row}}, contrôle échoué : {{.Error}}"
   },
   {
     "id": "cli.host.fault.skill_repo_origin",
@@ -15896,6 +15926,16 @@
     "id": "cli.host.fault.skill_repo_id",
     "description": "cli.host.fault.skill_repo_id",
     "other": "le numéro du dépôt doit être un nombre entier"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_relative",
+    "description": "cli.host.fault.skill_repo_relative",
+    "other": "un dépôt local se donne par son chemin absolu"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_busy",
+    "description": "cli.host.fault.skill_repo_busy",
+    "other": "une relecture des dépôts suivis est en cours : rien n'a été modifié, réessayez dans un instant"
   },
   {
     "id": "cli.help.cmd.skill.repo.follow",

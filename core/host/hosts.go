@@ -11,7 +11,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/fleet/fleetcmd"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -20,7 +19,7 @@ import (
 
 const (
 	hostTransferLimit  = 5 * time.Minute
-	hostProvisionLimit = manager.ServiceBuildTimeout + hostTransferLimit
+	hostProvisionLimit = service.BuildTimeout + hostTransferLimit
 )
 
 func hostDialer(messages *clitext.Messages, lang languageSource, warn io.Writer, layout RuntimeLayout, sshVersion *runner.SSHVersion) fleet.Dialer {

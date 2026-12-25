@@ -36,6 +36,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/modelcatalog/modelcmd"
 	"github.com/Herrscherd/herrscher/core/service"
+	"github.com/Herrscherd/herrscher/core/service/servicecmd"
 	"github.com/Herrscherd/herrscher/core/usage/usagecmd"
 	"github.com/Herrscherd/herrscher/core/vault"
 	"github.com/Herrscherd/herrscher/core/vault/vaultcmd"
@@ -143,7 +144,7 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	return reg.MountNative(vaultNode, configNode, envNode, settingsNode, whoamiLeaf, commandsLeaf, healthLeaf, usageLeaf, skillNode, modelsNode, routesLeaf)
 }
 
-func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, desk *sessionforge.Desk) error {
+func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clitext.Messages, options Options, hostState *state.State, worktrees *worktree.Worktreer, desk *sessionforge.Desk, daemon service.Daemon) error {
 	inventory := worktree.NewInventory(worktree.InventoryNeeds{
 		Workspaces: recordedWorkspaces{store: hostState},
 		Checkouts:  worktrees,
@@ -157,7 +158,7 @@ func mountStateFamilies(reg *cli.Registry, hdl *manager.Handler, messages *clite
 	if err != nil {
 		return err
 	}
-	serviceNode, err := hdl.ServiceFamily()
+	serviceNode, err := servicecmd.Family(servicecmd.Needs{Messages: messages, Language: options.languageSource(), Daemon: daemon})
 	if err != nil {
 		return err
 	}
@@ -172,9 +173,9 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	options = withOperatorLanguage(options).withModels(sessions.messages)
 	partDir := filepath.Dir(options.StatePath)
 	worktrees := worktree.NewWorktreer(sessions.messages, instID)
-	upCfg, cfgErr := service.DefaultConfig(sessions.messages)
+	serviceConfig, cfgErr := ServiceConfig(sessions.messages)
 	obs.LogCleanup(cfgErr)
-	updater := serviceUpdater{cfg: upCfg, st: hostState, messages: sessions.messages, lang: options.languageSource()}
+	daemon := service.Installed{Config: serviceConfig, Source: hostState.SourceDir, Messages: sessions.messages, Language: options.languageSource()}
 	agents := agent.NewStore(filepath.Join(partDir, agentsDirName))
 	mcpMeasurer := mcpweight.NewMeasurer(mcpweight.InheritOnly(mcpregistry.ProbeEnvironment()...))
 	applyUserBudget(agents)
@@ -182,7 +183,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	voices := agent.NewDirectory(agents, os.Environ(), operatorLogger(options.Warnings))
 	keeper := mcpregistry.NewKeeper(vault.DefaultDir())
 	sessions.keeper = keeper
-	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, updater, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)))
+	hdl := newManagerHandler(ctx, sessions.messages, deps, options, partDir, hostState, sup, worktrees, agents, models, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)))
 	wireManagerHandler(ctx, options.live.Get, options.Warnings, hdl, hostState, options.Runtime, options.sshVersion, instID, worktrees, sessions, models, options.workspaces)
 	hdl.SetConnectionValidator(connectionSources{configPath: options.ConfigPath, partDir: partDir}.directory(sessions.messages, hostState).Admit)
 	hdl.SetTrackedConsent(newApprovalDesk(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals, sessions).trackedConsent)
@@ -207,7 +208,7 @@ func buildRegistry(ctx context.Context, deps Deps, options Options, hostState *s
 	lot = append(lot, managerReads...)
 	err = errors.Join(
 		mountTerminalFamilies(reg, daemonTerminalRuns()),
-		mountStateFamilies(reg, hdl, sessions.messages, options, hostState, worktrees, desk),
+		mountStateFamilies(reg, hdl, sessions.messages, options, hostState, worktrees, desk, daemon),
 		mountAgents(ctx, reg, agentHost{messages: sessions.messages, lang: options.languageSource(), warnings: options.Warnings, store: hostState, agents: agents, voices: voices, models: models, gateways: options.gatewayKinds}),
 	)
 	if err != nil {
@@ -350,12 +351,12 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	return reg
 }
 
-func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, updater serviceUpdater, agents *agent.Store, models *modelcatalog.Discovery, mcpSource manager.MCPSourceOf) *manager.Handler {
+func newManagerHandler(ctx context.Context, messages *clitext.Messages, deps Deps, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, agents *agent.Store, models *modelcatalog.Discovery, mcpSource manager.MCPSourceOf) *manager.Handler {
 	options = withOperatorLanguage(options)
 	launch := func(vendor, modelID, cmd string) (string, error) {
 		return launchListedVendor(ctx, models, vendor, modelID, cmd)
 	}
-	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, updater, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch, mcpSource)
+	hdl := manager.NewHandler(messages, deps.Admin, sup, worktrees, forgeCloner{}, agents, hostState, options.DefaultCmd, partDir, options.DefaultGateways, func(vendor, profile string) error { return validateProfileChoice(messages, vendor, profile) }, launch, mcpSource)
 	hdl.SetRemoteBackend(options.RemoteCategories[contracts.CategoryBackend])
 	hdl.SetLanguage(options.live.Get())
 	hdl.SetDefaultLanguage(options.DefaultLanguage)

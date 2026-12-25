@@ -90,11 +90,6 @@ type forges interface {
 	Clone(ctx context.Context, spec, workspace string) (projectDir string, err error)
 }
 
-type updater interface {
-	Build(ctx context.Context, pull bool) (version string, err error)
-	Restart(ctx context.Context) error
-}
-
 type accountFallback interface {
 	Balance(ctx context.Context, vendor, planned string) usage.Choice
 	TokenConnection(ctx context.Context, person, vendor string) bool

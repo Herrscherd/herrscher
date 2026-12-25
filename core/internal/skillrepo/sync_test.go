@@ -70,6 +70,8 @@ func TestSyncDryRunWritesNothingEvenForAnAdoption(t *testing.T) {
 	checkout, _ := checkoutOf(t, repo)
 	lib := skilllibrary.Open(t.TempDir(), time.Now)
 	createHeld(t, lib, checkout, "notes")
+	writeUpstream(t, repo, "notes", skillBody("changed upstream after the crash"))
+	commitUpstream(t, repo, "edit notes")
 	follow := testFollow(t, lib, repo)
 
 	_, report := syncOnce(t, lib, follow, repo, Options{Author: testAuthor(t), Create: true, DryRun: true, CreatePermit: allowAll, Permit: allowAll})
@@ -82,6 +84,10 @@ func TestSyncDryRunWritesNothingEvenForAnAdoption(t *testing.T) {
 	}
 	if len(saved.Skills) != 0 {
 		t.Fatalf("dry run remembered skills: %+v", saved.Skills)
+	}
+	proposals, err := lib.Proposals("notes")
+	if err != nil || len(proposals) != 0 {
+		t.Fatalf("dry run proposed changes: %+v, %v", proposals, err)
 	}
 }
 

@@ -48,11 +48,9 @@ func CaptureDefaultLog(tb testing.TB, hook ...func(line string)) *Log {
 	return logs
 }
 
-// FrozenLog is a default log that blocks on a marker until it is thawed.
+// FrozenLog is a default log that blocks on a marker until it is thawed. Logs holds the lines that went through, and Entered is closed once a line is blocked.
 type FrozenLog struct {
-	// Logs holds the lines that went through.
-	Logs *Log
-	// Entered is closed once a line is blocked.
+	Logs    *Log
 	Entered <-chan struct{}
 
 	open chan struct{}

@@ -18,19 +18,12 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/echotest"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
 
 func privateSocketPath(t *testing.T) string {
 	t.Helper()
-	root, err := makeShortRoot()
-	if err != nil {
-		t.Fatalf("makeShortRoot: %v", err)
-	}
-	t.Cleanup(func() {
-		if removeErr := os.RemoveAll(root); removeErr != nil {
-			t.Error(removeErr)
-		}
-	})
+	root := runtimetest.Root(t)
 	dir := filepath.Join(root, "sock")
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		t.Fatalf("Mkdir: %v", err)

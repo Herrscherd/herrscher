@@ -9,20 +9,12 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 	"github.com/Herrscherd/herrscher/internal/filelock"
 )
 
-func privateLayout(t *testing.T) runtimedir.Layout {
-	t.Helper()
-	layout, err := runtimedir.At(filepath.Join(t.TempDir(), "run"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return layout
-}
-
 func TestInstanceRefusesASecondDaemonUntilTheFirstReleasesIt(t *testing.T) {
-	layout := privateLayout(t)
+	layout := runtimetest.Layout(t)
 	release, err := Instance(layout, "work")
 	if err != nil {
 		t.Fatalf("Instance = %v", err)
@@ -45,10 +37,7 @@ func TestInstanceRefusesASecondDaemonUntilTheFirstReleasesIt(t *testing.T) {
 }
 
 func TestInstanceRefusesASymlinkAtItsLock(t *testing.T) {
-	layout := privateLayout(t)
-	if _, err := layout.Private(); err != nil {
-		t.Fatal(err)
-	}
+	layout := runtimetest.Layout(t)
 	victim := filepath.Join(t.TempDir(), "victim")
 	if err := os.WriteFile(victim, []byte("keep"), 0o600); err != nil {
 		t.Fatal(err)
@@ -66,10 +55,7 @@ func TestInstanceRefusesASymlinkAtItsLock(t *testing.T) {
 }
 
 func TestInstanceRefusesARuntimeDirectoryOpenToOthers(t *testing.T) {
-	layout := privateLayout(t)
-	if err := os.Mkdir(layout.Dir(), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	layout := runtimetest.Layout(t)
 	if err := os.Chmod(layout.Dir(), 0o755); err != nil {
 		t.Fatal(err)
 	}

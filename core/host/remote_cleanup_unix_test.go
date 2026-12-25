@@ -10,18 +10,11 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
 
 func TestRemoteSocketCleanupRemovesOnlyTheNamedSocket(t *testing.T) {
-	root, err := makeShortRoot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if removeErr := os.RemoveAll(root); removeErr != nil {
-			t.Error(removeErr)
-		}
-	})
+	root := runtimetest.Root(t)
 	sock := filepath.Join(root, "herrscher-command-e2e-one.sock")
 	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", sock)
 	if err != nil {

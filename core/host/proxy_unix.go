@@ -25,7 +25,7 @@ var (
 // RunProxy relays stdin and stdout to the daemon socket of channel, found through the instance id of the daemon
 // serving statePath, and fails with a daemon-absent error when nothing listens. It returns once the daemon closes
 // its side or ctx ends, without waiting for stdin to end.
-func RunProxy(ctx context.Context, messages *clitext.Messages, layout RuntimeLayout, statePath, optID string, channel ProxyChannel, stdin io.Reader, stdout io.Writer) error {
+func RunProxy(ctx context.Context, _ *clitext.Messages, layout RuntimeLayout, statePath, optID string, channel ProxyChannel, stdin io.Reader, stdout io.Writer) error {
 	instanceID, err := ServedInstanceID(statePath, optID)
 	if err != nil {
 		return err

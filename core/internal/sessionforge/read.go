@@ -145,7 +145,9 @@ func (d *Desk) Threads(ctx context.Context, name string) (Threads, error) {
 	if err != nil {
 		return Threads{}, err
 	}
-	login := connectionLogin(ctx, subject.forge)
+	accountCtx, cancel := context.WithTimeout(ctx, d.needs.AccountLimit)
+	login := connectionLogin(accountCtx, subject.forge)
+	cancel()
 	threads, err := forge.CollectPages(ctx, func(ctx context.Context, page contracts.PageRequest) (contracts.Page[contracts.ReviewThread], error) {
 		return subject.forge.ReviewThreads(ctx, subject.ref, page)
 	})

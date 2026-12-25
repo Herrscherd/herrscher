@@ -72,18 +72,19 @@ func openForge(ctx context.Context, forgeHost contracts.ForgeHost, credentials c
 
 func newForgeDesk(sessions *sessionTable, options Options, store *state.State, coord *coordinatorSlot) *sessionforge.Desk {
 	return sessionforge.NewDesk(sessionforge.Needs{
-		Messages:    sessions.messages,
-		Language:    languageOfSessions(store, options.languageSource()),
-		Store:       store,
-		Credentials: callerCredentials{store: store, gate: forgeRepositoryGate(options.StatePath, store)}.forRepository,
-		Open:        openForge,
-		Git:         checkout.Git,
-		Clock:       prwatch.SystemClock(),
-		Limit:       forgeLimit,
-		SpawnLimit:  sessionSpawnLimit,
-		Reviews:     sessions.reviews,
-		Announcer:   sessions.notices,
-		Delegate:    coord.delegateReview,
+		Messages:     sessions.messages,
+		Language:     languageOfSessions(store, options.languageSource()),
+		Store:        store,
+		Credentials:  callerCredentials{store: store, gate: forgeRepositoryGate(options.StatePath, store)}.forRepository,
+		Open:         openForge,
+		Git:          checkout.Git,
+		Clock:        prwatch.SystemClock(),
+		Limit:        forgeLimit,
+		AccountLimit: forgeAccountLimit,
+		SpawnLimit:   sessionSpawnLimit,
+		Reviews:      sessions.reviews,
+		Announcer:    sessions.notices,
+		Delegate:     coord.delegateReview,
 	})
 }
 

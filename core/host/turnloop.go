@@ -12,10 +12,9 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
-	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -25,9 +24,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/salon"
+	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -89,7 +90,7 @@ type sessionDriver struct {
 	turn           chan struct{}
 	running        atomic.Bool
 	interrupts     atomic.Uint64
-	outboxRoot     string
+	files          *outfiles.Box
 	saidElsewhere  bool
 	delivery       *delivery.Delivery
 	quiet          quiet.Gate
@@ -100,21 +101,13 @@ type sessionDriver struct {
 	bridge         *bridgecall.Calls
 	compaction     *compaction.Runner
 	queue          *turnqueue.Queue[queued]
-	grantMu        sync.Mutex
-	grants         map[approval.Request]bool
-	verdicts       map[approval.Request]approval.Risk
+	agreements     approvaldesk.Memory
 
 	closingForGood atomic.Bool
 	enqueueTimeout time.Duration
 
-	signIns      *signInWaits
-	signInStore  *state.State
-	cursorStore  *state.State
-	signInKeeper *mcpregistry.Keeper
-	notice       signInNotice
-	signInWait   time.Duration
-	suspendMu    sync.Mutex
-	suspended    chan struct{}
+	signIns     *signinwait.Gate
+	cursorStore *state.State
 
 	sessions *sessionTable
 
@@ -135,8 +128,7 @@ type sessionDriver struct {
 
 	keepsAccess func() bool
 
-	outboundMaxBytes int64
-	fileSenders      map[string]contracts.FileSender
+	fileSenders map[string]contracts.FileSender
 
 	terms     func() modelcatalog.Terms
 	calls     timeline.Recorder
@@ -200,6 +192,8 @@ func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.G
 	driver.queue = turnqueue.New[queued](turnQueueCapacity, time.Now, driver.announceQueue)
 	driver.bridge = bridgecall.New(bridgecall.Needs{Link: driver.link, GiveUp: driver.Interrupt})
 	driver.salons = driver.salonListener()
+	driver.signIns = signinwait.Open()
+	driver.files = outfiles.NewBox(outfiles.Needs{Log: slog.Default()})
 	driver.deliverThrough(quiet.Gate{})
 	driver.compactWith(&compaction.Policy{}, neverCompacted)
 	return driver

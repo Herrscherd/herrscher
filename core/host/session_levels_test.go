@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
+	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
 )
 
 type levelRecordingGateway struct {
@@ -59,7 +60,7 @@ func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 	d := newSessionDriver(clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud)}, nil, nil, io.Discard)
 	holdChatToAgreements(d)
 
-	d.askApproval(context.Background(), "ap-level", approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, time.Now().Add(time.Minute))
+	d.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "ap-level", Request: approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, Deadline: time.Now().Add(time.Minute)})
 
 	if !slices.Contains(levelEventTypes(quiet), eventwire.EventApproval) {
 		t.Fatalf("agreements gateway received %v, want the approval announced to it", levelEventTypes(quiet))

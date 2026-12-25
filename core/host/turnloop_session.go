@@ -15,10 +15,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/control"
-	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 )
 
@@ -56,8 +56,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.incarnation = identity.incarnation
 	driver.agent = identity.agent
 	driver.audience = audience.New(channel, audience.Following{Gateways: gws, Levels: identity.levels, Salons: identity.salons})
-	driver.outboxRoot = sessions.outboxRoot
-	driver.outboundMaxBytes = sessions.outboundMaxBytes
+	driver.files = outfiles.NewBox(outfiles.Needs{Root: sessions.outboxRoot, MaxBytes: sessions.outboundMaxBytes, Log: slog.Default()})
 	driver.telemetry = sessions.telemetry
 	driver.fileSenders = sessions.fileSenders
 	driver.participants = participants
@@ -73,12 +72,8 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 		driver.gate = gate
 	}
 	driver.keepsAccess = sessionKeepsAccess(sessions.store, name)
-	driver.signIns = sessions.signIns
-	driver.signInStore = sessions.store
+	sessions.attachSignIns(driver)
 	driver.cursorStore = sessions.store
-	driver.signInKeeper = sessions.keeper
-	driver.notice = operatorSignInNotice{table: sessions, ledger: sessions.ledger}
-	driver.signInWait = mcpregistry.SignInWait
 	if sessions.store != nil {
 		driver.parked = parkedturns.New(name, sessions.store)
 	}

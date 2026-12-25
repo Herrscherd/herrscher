@@ -77,7 +77,7 @@ prerequisite 2).
   `Gateway.React` is never called by the host: the only `React` the host
   calls is `contracts.TurnReactor`, which strips memory markers from a reply
   (`core/bridge/hub.go`). So the free-form emoji risk is theoretical today.
-- **Approvals.** `core/host/turnloop_approval.go` first tries
+- **Approvals.** `core/internal/approval/approvalprompt` first tries
   `contracts.MenuRouter.RouteMenu` on the reader. Only when that fails, or when
   the reader is not a router, does it fall back to
   `contracts.Degrade(gateway).Menu`. The approval announcements (deadline,

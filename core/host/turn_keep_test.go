@@ -110,18 +110,22 @@ func expectNoItem(t *testing.T, d *sessionDriver) {
 	}
 }
 
-func recordedParkingDriver(st parkedturns.Store, gate budgetGate) (*sessionDriver, *sinkRecorder) {
+func recordedParkingDriver(kept parkedturns.Store, gate budgetGate) (*sessionDriver, *sinkRecorder) {
+	needs, sink := recordedParkingNeeds(kept, gate)
+	return testDriver(needs), sink
+}
+
+func recordedParkingNeeds(kept parkedturns.Store, gate budgetGate) (driverNeeds, *sinkRecorder) {
 	sink := &sinkRecorder{}
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := testDriver(driverNeeds{
+	return driverNeeds{
 		name:      "s1",
 		following: followedBy(contracts.GatewaySet{Gateway: sink, Reader: sink}),
 		link:      bridgelink.New(toBridge, fromBridge),
 		gate:      gate,
-	})
-	d.parked = parkedturns.New(d.name, st)
-	return d, sink
+		kept:      kept,
+	}, sink
 }
 
 func dayCapTable(t *testing.T, path string, gate budgetGate, clock *dayClock, oldest time.Time) (*sessionTable, *sessionDriver) {

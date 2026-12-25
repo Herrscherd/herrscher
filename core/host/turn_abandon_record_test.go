@@ -13,17 +13,19 @@ import (
 )
 
 func abandonDriver(h *hub, toBridge, from chan contracts.Event) *sessionDriver {
-	d := testDriver(driverNeeds{
+	return testDriver(abandonNeeds(h, toBridge, from))
+}
+
+func abandonNeeds(h *hub, toBridge, from chan contracts.Event) driverNeeds {
+	return driverNeeds{
 		name: "main",
 		link: bridgelink.New(toBridge, from),
-		gate: noBudgetGate{},
 		sink: sessionSink{
 			Transcript:  func(e state.TranscriptEntry) error { return h.appendTranscript("main", e) },
 			TurnOpened:  func(turnID string) { h.openTurnMark("main", turnID) },
 			TurnSettled: func(turnID string) { h.clearTurnMark("main", turnID) },
 		},
-	})
-	return d
+	}
 }
 
 func startTurn(t *testing.T, d *sessionDriver) (contracts.Event, tokenGuard) {
@@ -36,14 +38,15 @@ func startTurn(t *testing.T, d *sessionDriver) (contracts.Event, tokenGuard) {
 	return event, guard
 }
 
-func refuseNotices(d *sessionDriver) {
-	transcript := d.sink.Transcript
-	d.sink.Transcript = func(e state.TranscriptEntry) error {
+func refusingNotices(needs driverNeeds) driverNeeds {
+	transcript := needs.sink.Transcript
+	needs.sink.Transcript = func(e state.TranscriptEntry) error {
 		if e.Kind == turnInterruptedKind {
 			return errTraceRefused
 		}
 		return transcript(e)
 	}
+	return needs
 }
 
 func TestTurnAbandonedWhileAwaitingWritesItsNoticeBeforeSettling(t *testing.T) {
@@ -69,8 +72,7 @@ func TestTurnAbandonedKeepsItsMarkWhenTheNoticeIsRefused(t *testing.T) {
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	from := make(chan contracts.Event)
 	close(from)
-	d := abandonDriver(h, make(chan contracts.Event, 8), from)
-	refuseNotices(d)
+	d := testDriver(refusingNotices(abandonNeeds(h, make(chan contracts.Event, 8), from)))
 	event, guard := startTurn(t, d)
 	d.runTurn(context.Background(), event, guard)
 
@@ -86,11 +88,12 @@ func TestTurnAbandonedKeepsItsMarkWhenTheNoticeIsRefused(t *testing.T) {
 func TestTurnAbandonedWhenTheBridgeCannotBeReachedWritesItsNotice(t *testing.T) {
 	partDir := t.TempDir()
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
-	d := abandonDriver(h, make(chan contracts.Event), make(chan contracts.Event))
-	d.language = func() i18n.Language {
-		d.link.HangUp()
+	needs := abandonNeeds(h, make(chan contracts.Event), make(chan contracts.Event))
+	needs.language = func() i18n.Language {
+		needs.link.HangUp()
 		return i18n.English
 	}
+	d := testDriver(needs)
 	event, guard := startTurn(t, d)
 	d.runTurn(context.Background(), event, guard)
 

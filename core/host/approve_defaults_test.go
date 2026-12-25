@@ -182,7 +182,6 @@ func TestApproveDefaultsLogsNothingForAnIdenticalChange(t *testing.T) {
 func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	d, _, _ := newParkingDriver(t, &switchGate{})
-	d.name = "s1"
 	sessions.register("s1", d)
 	d.park(inputItem("hello"), pause.Cost)
 	reg, _ := approveReg(t, testApprovals(t), sessions)

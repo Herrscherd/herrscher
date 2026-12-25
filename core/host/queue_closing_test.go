@@ -4,7 +4,6 @@ import (
 	"errors"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
@@ -18,8 +17,7 @@ import (
 func closingDriver(t *testing.T) (*sessionDriver, *socketTap) {
 	t.Helper()
 	tap := &socketTap{}
-	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record})
-	driver.queue = turnqueue.New[queued](1, time.Now, driver.announceQueue)
+	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record, queueCapacity: 1})
 	return driver, tap
 }
 

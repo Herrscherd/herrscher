@@ -79,6 +79,11 @@ type signInFixture struct {
 
 func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) signInFixture {
 	t.Helper()
+	return newSpokenSignInFixture(t, owner, person, wait, 0)
+}
+
+func newSpokenSignInFixture(t *testing.T, owner, person string, wait time.Duration, spoken i18n.Language) signInFixture {
+	t.Helper()
 	store := state.NewState(t.TempDir() + "/state.json")
 	if err := store.AddMCPServers([]mcp.Record{{Name: signInTestServer, Transport: "http", URL: signInTestURL, Status: mcp.StatusPending, Owner: owner, Cause: mcpregistry.CauseOAuthExpired, OAuth: &mcp.OAuth{ClientID: "client"}}}); err != nil {
 		t.Fatalf("AddMCPServers: %v", err)
@@ -94,6 +99,7 @@ func newSignInFixture(t *testing.T, owner, person string, wait time.Duration) si
 	bus := &[]contracts.Event{}
 	driver := testDriver(driverNeeds{
 		name:       "alpha",
+		language:   func() i18n.Language { return spoken },
 		publish:    func(event contracts.Event) { *bus = append(*bus, event) },
 		signInDesk: &signInDesk{store: store, keeper: keeper, arrivals: arrivals, notice: notice, limit: wait},
 	})
@@ -184,8 +190,7 @@ func TestSignInEventNamesTheServerAndCarriesNoSecret(t *testing.T) {
 }
 
 func TestSignInNoticeFollowsTheConversationLanguage(t *testing.T) {
-	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
-	fixture.driver.language = func() i18n.Language { return i18n.French }
+	fixture := newSpokenSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait, i18n.French)
 	fixture.notice.lang = i18n.French
 
 	fixture.driver.signIns.Await(context.Background())

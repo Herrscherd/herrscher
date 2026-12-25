@@ -29,12 +29,19 @@ func newRelayFixture(t *testing.T, extra ...state.Session) *relayFixture {
 
 func newRelayFixtureOver(t *testing.T, st *state.State) *relayFixture {
 	t.Helper()
+	return newConfiguredRelayFixture(t, st, func(_, _ *driverNeeds) {})
+}
+
+func newConfiguredRelayFixture(t *testing.T, st *state.State, configure func(lead, worker *driverNeeds)) *relayFixture {
+	t.Helper()
 	fx := &relayFixture{}
 	h := mentionHub(t, st, &fx.sent)
 	fx.table = newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	fx.table.routes = h.routeMention
-	fx.lead = testDriver(driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, sessions: fx.table, cursors: st})
-	fx.worker = testDriver(driverNeeds{name: "worker", sessions: fx.table})
+	lead := driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, sessions: fx.table, cursors: st}
+	worker := driverNeeds{name: "worker", sessions: fx.table}
+	configure(&lead, &worker)
+	fx.lead, fx.worker = testDriver(lead), testDriver(worker)
 	fx.table.register("lead", fx.lead)
 	fx.table.register("worker", fx.worker)
 	return fx
@@ -170,14 +177,14 @@ func TestAQueuedMessageWithAFileMovesToTheChildNamedAlone(t *testing.T) {
 }
 
 func TestAQueuedMessageRefusedByItsChildStaysAtItsPlaceInTheParent(t *testing.T) {
-	fx := newRelayFixture(t)
+	fx := newConfiguredRelayFixture(t, mentionState(t), func(_, worker *driverNeeds) {
+		worker.queueCapacity, worker.enqueueTimeout = 1, time.Millisecond
+	})
 	for _, text := range []string{"premier", "second", "troisième"} {
 		if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: text}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	fx.worker.queue = testQueue(1)
-	fx.worker.enqueueTimeout = time.Millisecond
 	if err := fx.worker.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
 		t.Fatal(err)
 	}

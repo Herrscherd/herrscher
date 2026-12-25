@@ -69,6 +69,7 @@ func skillLibraryCommands(messages *clitext.Messages, lang languageSource, store
 			ValueParam(skillParamAs, clitext.CmdParamSkillAs, false),
 	}
 	commands = append(commands, skillProposalCommands(verbs, name)...)
+	commands = append(commands, skillRepoCommands(verbs, name)...)
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
 	}

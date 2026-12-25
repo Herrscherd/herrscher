@@ -491,6 +491,38 @@ is active in a session only once `skill activate` adds it to that session's set 
 "Activating library skills"), so right after a promotion the learned skill is still the only one
 that loads.
 
+## Suivre un dépôt git: `skill repo`
+
+`skill repo follow <origine>` suit un dépôt git comme source de skills. L'origine est un chemin
+local ou une adresse `https`, `ssh` ou `git`. Une origine qui contient un mot de passe, une
+requête, un fragment ou qui commence par `-` est refusée, comme une adresse qui pourrait lancer
+une commande. `--ref` choisit la branche ou l'étiquette, `--path` le dossier du dépôt à lire, et
+`--owner` le propriétaire des skills créés. Les verbes sont réservés à l'utilisateur local : une
+session ou un membre lié ne peut ni suivre ni désuivre un dépôt.
+
+Sans `--yes`, `follow` n'écrit rien : il annonce les skills trouvés. Avec `--yes`, il enregistre
+le suivi, crée les skills nouveaux et retient leur empreinte. Le dépôt est cloné superficiellement
+dans un dossier temporaire sous le répertoire d'état, lu en lecture seule, puis supprimé. Il est
+refusé s'il dépasse la taille ou le nombre de fichiers maximum, ou s'il met trop de temps à
+arriver.
+
+Les liens symboliques et les skills invalides du dépôt sont signalés par leur nom et ne bloquent
+pas les autres. Un skill du dépôt déjà suivi qui a changé ne touche jamais sa version courante :
+la modification devient une seule proposition remplaçable par suivi et par skill, dans les
+propositions (voir "Proposals"). Une proposition antérieure du même skill est remplacée, jamais
+empilée. Si un skill local, non suivi, porte le même nom qu'un skill du dépôt, la collision est
+signalée et rien n'est écrit.
+
+- `skill repo list` montre les suivis, avec leur identifiant, leur origine, leur référence et le
+  commit vu lors du dernier passage.
+- `skill repo check [identifiant] [--yes]` relit un suivi, ou tous, et applique les mêmes règles.
+  Sans `--yes`, il annonce seulement.
+- `skill repo unfollow <identifiant>` retire le suivi. Les skills déjà créés restent dans la
+  bibliothèque, sans lien avec le dépôt.
+
+Un skill du dépôt qui n'existe plus en amont est signalé comme manquant. Il n'est ni supprimé ni
+modifié.
+
 ## Related
 
 - Backend (Claude): the backend that opts out via `SkillNative`.

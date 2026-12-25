@@ -15766,5 +15766,155 @@
     "id": "cli.skill.error.condition",
     "description": "Refusal of a --when value that is not a relative path",
     "other": "{{.When}} n'est pas un chemin relatif dans le dossier de la session, jokers glob permis"
+  },
+  {
+    "id": "cli.help.param.skill.repo_path",
+    "description": "cli.help.param.skill.repo_path",
+    "other": "le dossier du dépôt qui contient les skills"
+  },
+  {
+    "id": "cli.help.param.skill.repo_ref",
+    "description": "cli.help.param.skill.repo_ref",
+    "other": "la branche ou le tag du dépôt à suivre"
+  },
+  {
+    "id": "cli.help.param.skill.repo_yes",
+    "description": "cli.help.param.skill.repo_yes",
+    "other": "écrire : sans lui rien n'est écrit ; avec lui les nouveaux skills du dépôt sont créés"
+  },
+  {
+    "id": "cli.host.skill_repo.followed",
+    "description": "cli.host.skill_repo.followed",
+    "other": "dépôt {{.ID}} suivi au commit {{.Commit}}"
+  },
+  {
+    "id": "cli.host.skill_repo.unfollowed",
+    "description": "cli.host.skill_repo.unfollowed",
+    "other": "le dépôt {{.ID}} n'est plus suivi ; ses skills restent dans la bibliothèque"
+  },
+  {
+    "id": "cli.host.skill_repo.checked",
+    "description": "cli.host.skill_repo.checked",
+    "other": "dépôt {{.ID}} contrôlé au commit {{.Commit}}"
+  },
+  {
+    "id": "cli.host.skill_repo.none",
+    "description": "cli.host.skill_repo.none",
+    "other": "aucun dépôt n'est suivi"
+  },
+  {
+    "id": "cli.host.skill_repo.row",
+    "description": "cli.host.skill_repo.row",
+    "other": "{{.ID}} {{.Origin}} réf {{.Ref}} commit {{.Commit}}"
+  },
+  {
+    "id": "cli.host.skill_repo.dry_run",
+    "description": "cli.host.skill_repo.dry_run",
+    "other": "rien n'a été écrit : relancer avec --yes pour suivre ce dépôt"
+  },
+  {
+    "id": "cli.host.skill_repo.created",
+    "description": "cli.host.skill_repo.created",
+    "other": "créés depuis le dépôt : {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.announced",
+    "description": "cli.host.skill_repo.announced",
+    "other": "nouveaux dans le dépôt et non créés (--yes les crée) : {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.proposed",
+    "description": "cli.host.skill_repo.proposed",
+    "other": "proposition écrite, la version courante ne change pas : {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.unchanged",
+    "description": "cli.host.skill_repo.unchanged",
+    "other": "inchangés depuis le dernier contrôle : {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.collision",
+    "description": "cli.host.skill_repo.collision",
+    "other": "un skill de ce nom existe et n'est pas suivi, il est laissé en place : {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.refused",
+    "description": "cli.host.skill_repo.refused",
+    "other": "refusés, rien n'est écrit pour eux : {{.Names}}"
+  },
+  {
+    "id": "cli.host.skill_repo.missing",
+    "description": "cli.host.skill_repo.missing",
+    "other": "disparus du dépôt, conservés dans la bibliothèque : {{.Names}}"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_origin",
+    "description": "cli.host.fault.skill_repo_origin",
+    "other": "adresse du dépôt refusée : ni identifiants, ni option, ni transport non pris en charge"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_ref",
+    "description": "cli.host.fault.skill_repo_ref",
+    "other": "la branche ou le tag est refusé"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_path",
+    "description": "cli.host.fault.skill_repo_path",
+    "other": "le dossier du dépôt est refusé ou absent"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_checkout",
+    "description": "cli.host.fault.skill_repo_checkout",
+    "other": "le dépôt n'a pas pu être lu : rien n'a été écrit"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_large",
+    "description": "cli.host.fault.skill_repo_large",
+    "other": "le dépôt est plus grand que ce qu'un dépôt suivi peut être"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_unknown",
+    "description": "cli.host.fault.skill_repo_unknown",
+    "other": "aucun dépôt suivi {{.ID}}"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_local",
+    "description": "cli.host.fault.skill_repo_local",
+    "other": "suivre un dépôt est réservé à l'opérateur local"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_limit",
+    "description": "cli.host.fault.skill_repo_limit",
+    "other": "trop de dépôts suivis, ou trop de skills dans un dépôt"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_duplicate",
+    "description": "cli.host.fault.skill_repo_duplicate",
+    "other": "ce dépôt est déjà suivi avec cette branche ou ce tag et ce dossier"
+  },
+  {
+    "id": "cli.host.fault.skill_repo_id",
+    "description": "cli.host.fault.skill_repo_id",
+    "other": "le numéro du dépôt doit être un nombre entier"
+  },
+  {
+    "id": "cli.help.cmd.skill.repo.follow",
+    "description": "cli.help.cmd.skill.repo.follow",
+    "other": "suivre un dépôt git de skills (lecture seule) : les nouvelles skills sont créées, les changements deviennent des propositions"
+  },
+  {
+    "id": "cli.help.cmd.skill.repo.list",
+    "description": "cli.help.cmd.skill.repo.list",
+    "other": "lister les dépôts git de skills suivis"
+  },
+  {
+    "id": "cli.help.cmd.skill.repo.unfollow",
+    "description": "cli.help.cmd.skill.repo.unfollow",
+    "other": "arrêter de suivre un dépôt : ses skills restent dans la bibliothèque"
+  },
+  {
+    "id": "cli.help.cmd.skill.repo.check",
+    "description": "cli.help.cmd.skill.repo.check",
+    "other": "vérifier maintenant les dépôts suivis : les changements deviennent des propositions, les nouvelles skills sont annoncées (créées avec --yes)"
   }
 ]

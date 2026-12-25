@@ -64,6 +64,33 @@ const (
 	HostFaultSkillToMissing       = "cli.host.fault.skill_to_missing"
 	HostFaultSkillNoPerson        = "cli.host.fault.skill_no_person"
 	HostFaultSkillLimit           = "cli.host.fault.skill_limit"
+	CmdParamSkillRepoPath         = "cli.help.param.skill.repo_path"
+	CmdParamSkillRepoRef          = "cli.help.param.skill.repo_ref"
+	CmdParamSkillRepoYes          = "cli.help.param.skill.repo_yes"
+	HostSkillRepoFollowed         = "cli.host.skill_repo.followed"
+	HostSkillRepoUnfollowed       = "cli.host.skill_repo.unfollowed"
+	HostSkillRepoChecked          = "cli.host.skill_repo.checked"
+	HostSkillRepoNone             = "cli.host.skill_repo.none"
+	HostSkillRepoRow              = "cli.host.skill_repo.row"
+	HostSkillRepoDryRun           = "cli.host.skill_repo.dry_run"
+	HostSkillRepoCreated          = "cli.host.skill_repo.created"
+	HostSkillRepoAnnounced        = "cli.host.skill_repo.announced"
+	HostSkillRepoProposed         = "cli.host.skill_repo.proposed"
+	HostSkillRepoUnchanged        = "cli.host.skill_repo.unchanged"
+	HostSkillRepoCollision        = "cli.host.skill_repo.collision"
+	HostSkillRepoRefused          = "cli.host.skill_repo.refused"
+	HostSkillRepoMissing          = "cli.host.skill_repo.missing"
+	HostFaultSkillRepoOrigin      = "cli.host.fault.skill_repo_origin"
+	HostFaultSkillRepoRef         = "cli.host.fault.skill_repo_ref"
+	HostFaultSkillRepoPath        = "cli.host.fault.skill_repo_path"
+	HostFaultSkillRepoCheckout    = "cli.host.fault.skill_repo_checkout"
+	HostFaultSkillRepoLarge       = "cli.host.fault.skill_repo_large"
+	HostFaultSkillRepoUnknown     = "cli.host.fault.skill_repo_unknown"
+	HostFaultSkillRepoLocal       = "cli.host.fault.skill_repo_local"
+	HostFaultSkillRepoLimit       = "cli.host.fault.skill_repo_limit"
+	HostFaultSkillRepoDuplicate   = "cli.host.fault.skill_repo_duplicate"
+	HostFaultSkillRepoID          = "cli.host.fault.skill_repo_id"
+	ParamCommit                   = "Commit"
 	ParamSkills                   = "Skills"
 	ParamDescription              = "Description"
 	ParamFiles                    = "Files"
@@ -133,5 +160,31 @@ func skillLibraryKeys() map[Key][]string {
 		HostFaultSkillToMissing:       nil,
 		HostFaultSkillNoPerson:        nil,
 		HostFaultSkillLimit:           nil,
+		CmdParamSkillRepoPath:         nil,
+		CmdParamSkillRepoRef:          nil,
+		CmdParamSkillRepoYes:          nil,
+		HostSkillRepoFollowed:         {ParamID, ParamCommit},
+		HostSkillRepoUnfollowed:       {ParamID},
+		HostSkillRepoChecked:          {ParamID, ParamCommit},
+		HostSkillRepoNone:             nil,
+		HostSkillRepoRow:              {ParamID, ParamOrigin, ParamRef, ParamCommit},
+		HostSkillRepoDryRun:           nil,
+		HostSkillRepoCreated:          {ParamNames},
+		HostSkillRepoAnnounced:        {ParamNames},
+		HostSkillRepoProposed:         {ParamNames},
+		HostSkillRepoUnchanged:        {ParamNames},
+		HostSkillRepoCollision:        {ParamNames},
+		HostSkillRepoRefused:          {ParamNames},
+		HostSkillRepoMissing:          {ParamNames},
+		HostFaultSkillRepoOrigin:      nil,
+		HostFaultSkillRepoRef:         nil,
+		HostFaultSkillRepoPath:        nil,
+		HostFaultSkillRepoCheckout:    nil,
+		HostFaultSkillRepoLarge:       nil,
+		HostFaultSkillRepoUnknown:     {ParamID},
+		HostFaultSkillRepoLocal:       nil,
+		HostFaultSkillRepoLimit:       nil,
+		HostFaultSkillRepoDuplicate:   nil,
+		HostFaultSkillRepoID:          nil,
 	}
 }

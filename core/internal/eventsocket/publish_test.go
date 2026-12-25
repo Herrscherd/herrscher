@@ -11,7 +11,7 @@ import (
 
 func TestPublishStampsTheInstantOfPublication(t *testing.T) {
 	published := time.Date(2026, time.December, 16, 14, 2, 0, 250_000_000, time.UTC)
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	es.now = func() time.Time { return published }
 	es.Publish("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})
@@ -23,7 +23,7 @@ func TestPublishStampsTheInstantOfPublication(t *testing.T) {
 
 func TestReplayKeepsTheInstantOfPublication(t *testing.T) {
 	published := time.Date(2026, time.December, 16, 14, 2, 0, 0, time.UTC)
-	es := socketFrom(journalBase)
+	es := socketFromBase()
 	defer es.Close()
 	es.now = func() time.Time { return published }
 	es.Publish("a", contracts.Event{T: eventwire.EventHuman, Text: "q"})

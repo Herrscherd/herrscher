@@ -517,3 +517,20 @@ func TestSyncRefusesEverythingWhenTheOwnerIsGoneAndWritesNothing(t *testing.T) {
 }
 
 func denies(skilllibrary.Skill) error { return skilllibrary.ErrDenied }
+
+func TestFetchStopsTheCloneWhenItsGitMetadataOutgrowsTheLimit(t *testing.T) {
+	repo := newUpstream(t)
+	for index := range 10000 {
+		if err := os.WriteFile(filepath.Join(repo, fmt.Sprintf("f%05d", index)), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commitUpstream(t, repo, "add many one-byte files")
+	limits := DefaultLimits()
+	limits.MaxBytes = 64 << 10
+	limits.MaxFiles = 1 << 20
+	_, err := Fetch(context.Background(), limits, repo, "", filepath.Join(t.TempDir(), "checkout"))
+	if !errors.Is(err, ErrRepoTooLarge) {
+		t.Fatalf("Fetch = %v, want ErrRepoTooLarge while the clone writes its git metadata", err)
+	}
+}

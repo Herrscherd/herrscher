@@ -88,7 +88,8 @@ func addReadVerbs(reg *cli.Registry, sessions *sessionTable, options Options, ho
 	if err != nil {
 		return err
 	}
-	if err := mountSettings(reg, sessions.messages, options.live.Get, daemonSettings(options.ConfigPath), notices); err != nil {
+	err = mountSettings(reg, sessions.messages, options.live.Get, daemonSettings(options.ConfigPath), notices)
+	if err != nil {
 		return err
 	}
 	whoamiLeaf, err := whoamiNode(sessions.messages, options.operatorLanguage, hostState)

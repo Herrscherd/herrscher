@@ -113,7 +113,7 @@ func (d *Document) Value(key string) string {
 	return d.lines[found].Value
 }
 
-// Set gives key the value value on a single line, where the file already set it or at the end. It refuses what the daemon could not read back.
+// Set writes key and value on a single line, where the file already set it or at the end. It refuses what the daemon could not read back.
 func (d *Document) Set(key, value string) error {
 	written, err := newLine(key, value)
 	if err != nil {

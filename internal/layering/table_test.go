@@ -176,6 +176,7 @@ func table() []shelf {
 			"core/internal/session/parkedturns",
 			"core/internal/session/pause",
 			"core/internal/session/readledger",
+			"core/internal/session/record",
 			"core/internal/session/salon",
 			"core/internal/session/signinwait",
 			"core/internal/session/turnqueue",

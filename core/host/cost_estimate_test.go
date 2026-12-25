@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -25,7 +24,7 @@ func TestCompleteTurnStoresEstimatedCostInTranscript(t *testing.T) {
 	})
 	event := contracts.Event{T: eventwire.EventReply, Text: "hello", Done: true, TokensIn: 1000, Tokens: 500}
 
-	d.completeTurn(context.Background(), event, time.Now(), 0, outbox.Frame{})
+	d.completeTurn(context.Background(), event, outbox.Frame{})
 
 	want := (1000*3.0 + 500*15.0) / 1_000_000
 	if len(entries) != 1 || entries[0].Cost != want {

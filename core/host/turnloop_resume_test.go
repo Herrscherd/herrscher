@@ -13,7 +13,7 @@ import (
 func TestAwaitTurnPersistsResumeToken(t *testing.T) {
 	from := make(chan contracts.Event, 1)
 	var got string
-	d := testDriver(driverNeeds{name: "s", link: bridgelink.New(make(chan contracts.Event, 1), from), sink: sessionSink{Resume: func(tok string) { got = tok }}})
+	d := testDriver(driverNeeds{name: "s", link: bridgelink.New(make(chan contracts.Event, 1), from), sink: sessionSink{Marks: seedMarks{resume: func(tok string) { got = tok }}}})
 	mustStartLink(t.Context(), t, d)
 
 	from <- contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true, Resume: "sid-1"}
@@ -21,19 +21,19 @@ func TestAwaitTurnPersistsResumeToken(t *testing.T) {
 		t.Fatal("awaitTurn should return true on reply{done}")
 	}
 	if got != "sid-1" {
-		t.Fatalf("persistResume: want sid-1, got %q", got)
+		t.Fatalf("resume token: want sid-1, got %q", got)
 	}
 }
 
 func TestAwaitTurnSkipsEmptyResumeToken(t *testing.T) {
 	from := make(chan contracts.Event, 1)
 	called := false
-	d := testDriver(driverNeeds{name: "s", link: bridgelink.New(make(chan contracts.Event, 1), from), sink: sessionSink{Resume: func(string) { called = true }}})
+	d := testDriver(driverNeeds{name: "s", link: bridgelink.New(make(chan contracts.Event, 1), from), sink: sessionSink{Marks: seedMarks{resume: func(string) { called = true }}}})
 	mustStartLink(t.Context(), t, d)
 
 	from <- contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true}
 	_ = d.awaitTurn(context.Background(), tokenGuard{})
 	if called {
-		t.Fatal("persistResume must not fire for an empty token")
+		t.Fatal("an empty token must not replace the one kept")
 	}
 }

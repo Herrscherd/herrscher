@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -85,7 +84,7 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 		t.Fatalf("input price after switch to small = %v, want 1", got)
 	}
 
-	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "hi", Done: true, TokensIn: 1000}, time.Now(), 0, outbox.Frame{})
+	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "hi", Done: true, TokensIn: 1000}, outbox.Frame{})
 	want := 1000 * 1.0 / 1_000_000
 	if len(entries) != 1 || entries[0].Cost != want {
 		t.Fatalf("estimate after switch = %+v, want one entry costing %v at the small model's price", entries, want)

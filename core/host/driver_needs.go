@@ -56,14 +56,13 @@ type driverNeeds struct {
 	policy      *compaction.Policy
 	percent     func() int
 
-	cursors      readCursors
-	kept         parkedturns.Store
-	sink         sessionSink
-	participants string
-	persists     *inflight.Writes
-	recalls      *memory.Recalls
-	metrics      *metrics.Registry
-	telemetry    otelexport.Exporter
+	cursors   readCursors
+	kept      parkedturns.Store
+	sink      sessionSink
+	persists  *inflight.Writes
+	recalls   *memory.Recalls
+	metrics   *metrics.Registry
+	telemetry otelexport.Exporter
 
 	sessions       *sessionTable
 	renewLease     func(session string)
@@ -91,8 +90,10 @@ func newDriver(needs driverNeeds) *sessionDriver {
 		tongue:      voice.NewTongue(needs.messages, needs.language, needs.operator),
 		signature:   voice.NewSignature(needs.incarnation, needs.agent),
 		turn:        make(chan struct{}, 1),
-		seen:        make(map[string]bool),
 	}
+	driver.spending = sessionSpending{session: needs.name, model: driver.modelNow, keep: needs.sink.Usage, log: needs.log}
+	driver.book = needs.openBook(driver.modelNow, driver.spending)
+	driver.recorded = driver.book.Pick("")
 	driver.bridge = bridgecall.New(bridgecall.Needs{Link: needs.link, GiveUp: driver.Interrupt})
 	driver.salons = driver.salonListener()
 	driver.delivery = delivery.New(delivery.Needs{

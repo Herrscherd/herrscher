@@ -341,20 +341,19 @@ func (h *hub) goLiveLocked(ctx context.Context, sess state.Session) error {
 		defer h.untrackStartup(done)
 		defer close(done)
 		runSession(sctx, h.sessions, acc, h.asked, driverNeeds{
-			name:         sess.Name,
-			incarnation:  sess.Incarnation,
-			agent:        sess.Agent,
-			channel:      sess.ChannelID,
-			following:    audience.Following{Gateways: bound, Levels: sess.NotifyLevels, Salons: sess.Salons},
-			warnings:     h.warnings,
-			language:     liveSessionLanguage(h.st, sess.Name),
-			operator:     h.textLanguage(),
-			publish:      eventTap(h.eventPublisher, sess.Name),
-			gate:         h.gate,
-			terms:        terms,
-			sink:         h.liveSink(ctx, sess),
-			participants: state.ParticipantsPath(h.partDir, sess.Name),
-			metrics:      h.metrics,
+			name:        sess.Name,
+			incarnation: sess.Incarnation,
+			agent:       sess.Agent,
+			channel:     sess.ChannelID,
+			following:   audience.Following{Gateways: bound, Levels: sess.NotifyLevels, Salons: sess.Salons},
+			warnings:    h.warnings,
+			language:    liveSessionLanguage(h.st, sess.Name),
+			operator:    h.textLanguage(),
+			publish:     eventTap(h.eventPublisher, sess.Name),
+			gate:        h.gate,
+			terms:       terms,
+			sink:        h.liveSink(sess),
+			metrics:     h.metrics,
 		})
 		if err := acc.Err(); err != nil {
 			h.acceptFailed(sess.Name, done, err)

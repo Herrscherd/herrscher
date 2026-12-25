@@ -39,9 +39,9 @@ func TestAResumeTokenIsRefusedOnceTheSeedShutsItsGate(t *testing.T) {
 	sess := state.Session{Person: authz.LocalPersonID, Name: "window"}
 	driver, gate := seedDriver(sess, runtime)
 
-	driver.sink.Resume("before")
+	driver.sink.Marks.Finished("turn-1", "before")
 	gate.shut()
-	driver.sink.Resume("during consolidation")
+	driver.sink.Marks.Finished("turn-2", "during consolidation")
 
 	if len(resumed) != 1 || resumed[0] != "before" {
 		t.Fatalf("resumed = %v, want only the token admitted before the gate shut", resumed)

@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -14,12 +13,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgecall"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
+	"github.com/Herrscherd/herrscher/core/internal/session/record"
 	"github.com/Herrscherd/herrscher/core/internal/session/salon"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/session/voice"
-	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/timeline"
-	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 type budgetGate interface {
@@ -48,18 +45,6 @@ func (g *tokenGuard) trips(event contracts.Event) (uint64, bool) {
 	return spent, true
 }
 
-type sessionSink struct {
-	Resume          func(token string)
-	Project         func(project string)
-	Transcript      func(state.TranscriptEntry) error
-	Checkpoint      func(turnID, text string)
-	Usage           func(context.Context, []usage.Record)
-	TurnOpened      func(turnID string)
-	TurnFinished    func(turnID, token string)
-	TurnInterrupted func(turnID string)
-	TurnSettled     func(turnID string)
-}
-
 type sessionDriver struct {
 	driverNeeds
 
@@ -80,11 +65,9 @@ type sessionDriver struct {
 	agreements approvaldesk.Memory
 	signIns    *signinwait.Gate
 
-	seenMu sync.Mutex
-	seen   map[string]bool
-
-	calls    timeline.Recorder
-	turnSpan turnSpan
+	spending sessionSpending
+	book     *record.Book
+	recorded *record.Turn
 }
 
 func (d *sessionDriver) bind(following audience.Following) {

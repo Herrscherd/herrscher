@@ -56,7 +56,7 @@ func unblockTranscript(path string) {
 
 func startBlockedTranscriptWrite(t *testing.T, h *hub, name string) <-chan struct{} {
 	t.Helper()
-	sink := h.liveSink(t.Context(), state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"})
+	sink := h.liveSink(state.Session{Person: authz.LocalPersonID, Name: name, ChannelID: "c1"})
 	written := make(chan struct{})
 	go func() {
 		defer close(written)

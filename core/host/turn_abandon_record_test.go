@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -13,6 +14,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
+var errTraceRefused = errors.New("transcript write refused")
+
 func abandonDriver(h *hub, toBridge, from chan contracts.Event) *sessionDriver {
 	return testDriver(abandonNeeds(h, toBridge, from))
 }
@@ -22,9 +25,8 @@ func abandonNeeds(h *hub, toBridge, from chan contracts.Event) driverNeeds {
 		name: "main",
 		link: bridgelink.New(toBridge, from),
 		sink: sessionSink{
-			Transcript:  func(e state.TranscriptEntry) error { return h.appendTranscript("main", e) },
-			TurnOpened:  func(turnID string) { h.openTurnMark("main", turnID) },
-			TurnSettled: func(turnID string) { h.clearTurnMark("main", turnID) },
+			Transcript: func(e state.TranscriptEntry) error { return h.appendTranscript("main", e) },
+			Marks:      liveMarks{hub: h, session: state.Session{Person: authz.LocalPersonID, Name: "main"}},
 		},
 	}
 }

@@ -290,11 +290,33 @@ func (r oneShotSeedRuntime) sinkThrough(gate *seedGate, sess state.Session) sess
 		}
 	}
 	if r.resume != nil {
-		sink.Resume = func(token string) {
+		sink.Marks = seedMarks{resume: func(token string) {
 			gate.admit(clitext.SeedLateResume, func() { r.resume(sess.Name, token) })
-		}
+		}}
 	}
 	return sink
+}
+
+type seedMarks struct {
+	resume func(token string)
+}
+
+func (seedMarks) Opened(context.Context, string, string) {}
+
+func (m seedMarks) Finished(_, token string) {
+	m.keep(token)
+}
+
+func (m seedMarks) Interrupted(_, token string) {
+	m.keep(token)
+}
+
+func (seedMarks) Settled(string) {}
+
+func (m seedMarks) keep(token string) {
+	if token != "" {
+		m.resume(token)
+	}
 }
 
 func forwardToBridge(ctx context.Context, from <-chan contracts.Event, bridgeIn chan<- contracts.Event) {

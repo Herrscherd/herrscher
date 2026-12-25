@@ -65,7 +65,7 @@ func (d *sessionDriver) submit(ctx context.Context, inbound contracts.Inbound, s
 }
 
 func (d *sessionDriver) submitRead(ctx context.Context, inbound contracts.Inbound, sent exchange.Exchange, read *readledger.Entry) error {
-	d.journal(inbound.AuthorID)
+	d.book.Heard(inbound.AuthorID)
 	atts := d.resolveAttachments(ctx, contracts.Message{
 		ID:          string(inbound.MessageID),
 		Content:     inbound.Text,

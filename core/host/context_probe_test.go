@@ -30,7 +30,8 @@ func TestProbeAnswerIsNotRelayedToGatewaysDuringATurn(t *testing.T) {
 		publish: func(event contracts.Event) { relayed = append(relayed, event) },
 	})
 	answer := probewire.Answer(probewire.Probe("c3"), contracts.Event{T: probewire.EventSizes})
-	if live := d.relayTurnEvent(context.Background(), &tokenGuard{}, answer, 5); live != 5 || len(relayed) != 0 {
-		t.Fatalf("a probe answer during a turn was relayed %+v (live %d)", relayed, live)
+	d.relayTurnEvent(context.Background(), &tokenGuard{}, answer)
+	if len(relayed) != 0 {
+		t.Fatalf("a probe answer during a turn was relayed %+v", relayed)
 	}
 }

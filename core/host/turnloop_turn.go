@@ -11,13 +11,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/memory"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
+	"github.com/Herrscherd/herrscher/core/internal/session/record"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
-	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/probewire"
-	"github.com/Herrscherd/herrscher/core/timeline"
 )
 
 func (d *sessionDriver) pump(ctx context.Context) {
@@ -72,7 +70,6 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item backlog.Item) boo
 	}
 	item.Read.Settle()
 	d.compaction.Measured(0)
-	d.calls = timeline.Recorder{}
 	d.runTurn(ctx, event, guard)
 	d.signature.Clear()
 	d.closeTurn()
@@ -127,6 +124,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item backlog.Item) (con
 		}
 		event.Agent = ""
 		d.signature.Pick(event.TurnID)
+		d.recorded = d.book.Pick(event.TurnID)
 		return event, tokenGuard{}, true
 	}
 	d.voice.Answer(item.Origin)
@@ -154,13 +152,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item backlog.Item) (con
 	d.signature.Open(event.TurnID)
 	event = d.signature.Sign(event)
 	d.openTurn(time.Now().UTC())
-	if d.sink.TurnOpened != nil {
-		d.sink.TurnOpened(event.TurnID)
-	}
-	if d.sink.Checkpoint != nil {
-		d.sink.Checkpoint(event.TurnID, event.Text)
-	}
-	obs.LogCleanup(d.recordEntry("user", event.Origin, item.Exchange, event.Text, event.Text, 0, turnUsage{}))
+	d.recorded = d.book.Open(ctx, record.Prompt{TurnID: event.TurnID, Origin: event.Origin, Exchange: item.Exchange, Text: event.Text})
 	human := contracts.Event{T: eventwire.EventHuman, Who: event.Who, Origin: event.Origin, Text: event.Text, Delegated: event.Delegated}
 	if item.Exchange.FromSession() {
 		d.voice.Publish(human)
@@ -171,9 +163,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item backlog.Item) (con
 }
 
 func (d *sessionDriver) runTurn(ctx context.Context, event contracts.Event, guard tokenGuard) {
-	if d.telemetry.Enabled() {
-		d.turnSpan = d.openTurnSpan()
-	}
+	d.recorded.Begin()
 	d.link.ForgetHangUp()
 	if !d.tellAgentLanguage(ctx) || !d.link.Send(ctx, event) {
 		d.abandon(ctx, event)
@@ -190,26 +180,14 @@ func (d *sessionDriver) tellAgentLanguage(ctx context.Context) bool {
 }
 
 func (d *sessionDriver) abandon(ctx context.Context, event contracts.Event) {
-	d.exportTurn(ctx, otelexport.OutcomeAbandoned, contracts.Event{})
-	if event.T != eventwire.EventInput {
-		return
-	}
-	if ctx.Err() == nil && d.recordInterruption() == nil {
-		d.settleTurn()
-	}
-	d.voice.Show(ctx, contracts.Event{T: eventwire.EventAbandoned})
-}
-
-func (d *sessionDriver) settleTurn() {
-	if d.sink.TurnSettled != nil {
-		d.sink.TurnSettled(d.currentTurnID())
+	d.recorded.Abandon(ctx)
+	if event.T == eventwire.EventInput {
+		d.voice.Show(ctx, contracts.Event{T: eventwire.EventAbandoned})
 	}
 }
 
 func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 	d.metrics.TurnStarted()
-	turnStart := time.Now()
-	live := 0
 	var files outbox.Frame
 	defer func() { d.files.Drop(files) }()
 	for {
@@ -230,10 +208,10 @@ func (d *sessionDriver) awaitTurn(ctx context.Context, guard tokenGuard) bool {
 				continue
 			}
 			if event.T == eventwire.EventReply && event.Done {
-				d.completeTurn(ctx, d.settleRecalls(event), turnStart, live, files)
+				d.completeTurn(ctx, d.settleRecalls(event), files)
 				return true
 			}
-			live = d.relayTurnEvent(ctx, &guard, event, live)
+			d.relayTurnEvent(ctx, &guard, event)
 		}
 	}
 }
@@ -244,19 +222,15 @@ func (d *sessionDriver) settleRecalls(event contracts.Event) contracts.Event {
 	return event
 }
 
-func (d *sessionDriver) relayTurnEvent(ctx context.Context, guard *tokenGuard, event contracts.Event, live int) int {
+func (d *sessionDriver) relayTurnEvent(ctx context.Context, guard *tokenGuard, event contracts.Event) {
 	if historywire.IsFrame(event.T) || probewire.IsFrame(event.T) {
-		return live
+		return
 	}
 	if event.T == eventwire.EventBackendNotice {
 		d.voice.NotifyFromAgent(ctx, event)
-		return live
+		return
 	}
-	d.observeCalls(event)
+	d.recorded.Observe(event)
 	d.voice.Show(ctx, event)
-	if n := promptSize(event); n > 0 {
-		live = n
-	}
 	d.enforceTokenGuard(ctx, guard, event)
-	return live
 }

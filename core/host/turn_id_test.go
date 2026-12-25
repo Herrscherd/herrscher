@@ -8,10 +8,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
-	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -24,31 +22,6 @@ type turnIDPlainGateway struct {
 
 func (g *turnIDPlainGateway) Emit(e contracts.Event) {
 	g.events = append(g.events, e)
-}
-
-func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
-	var got []state.TranscriptEntry
-	d := testDriver(driverNeeds{
-		name: "s",
-		link: bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
-		sink: sessionSink{Transcript: func(e state.TranscriptEntry) error { got = append(got, e); return nil }},
-	})
-	mustStartLink(t.Context(), t, d)
-
-	d.signature.Open("turn-7")
-	obs.LogCleanup(d.recordEntry("assistant", "", exchange.Exchange{}, "hi", "hi", 0, turnUsage{}))
-	d.signature.Clear()
-	obs.LogCleanup(d.recordEntry("notice", "", exchange.Exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
-
-	if len(got) != 2 {
-		t.Fatalf("want 2 entries, got %d", len(got))
-	}
-	if got[0].TurnID != "turn-7" {
-		t.Fatalf("in-turn entry TurnID = %q, want turn-7", got[0].TurnID)
-	}
-	if got[1].TurnID != "" {
-		t.Fatalf("off-turn entry TurnID = %q, want empty", got[1].TurnID)
-	}
 }
 
 func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {

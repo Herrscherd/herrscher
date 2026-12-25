@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
@@ -28,7 +27,7 @@ func interruptionDriver(t *testing.T, partDir string) *sessionDriver {
 }
 
 func finishTurn(d *sessionDriver, text string, outcome contracts.TurnOutcome) {
-	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: text, Done: true, Outcome: outcome, TurnID: "turn-1"}, time.Now(), 0, outbox.Frame{})
+	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: text, Done: true, Outcome: outcome, TurnID: "turn-1"}, outbox.Frame{})
 }
 
 func TestInterruptedTurnWithoutOutputRecordsTheInterruption(t *testing.T) {

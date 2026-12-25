@@ -63,7 +63,7 @@ func TestAnInterruptedReviewerTurnFailsItsReview(t *testing.T) {
 	st := runningReviewState(t)
 	h := hubWarningInto(t, st, t.TempDir(), &warntest.Buffer{})
 	reviewer, _ := st.FindSession(reviewerSession)
-	d := testDriver(driverNeeds{name: "main", sink: h.liveSink(t.Context(), reviewer)})
+	d := testDriver(driverNeeds{name: "main", sink: h.liveSink(reviewer)})
 	d.signature.Open("turn-1")
 	finishTurn(d, "", contracts.TurnInterrupted)
 	requireReviewState(t, st, forge.AgentReviewFailed)

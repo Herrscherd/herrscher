@@ -437,6 +437,14 @@ func TestSeedAndWaitAbandonOnCancel(t *testing.T) {
 	}
 }
 
+func participantJournal(t *testing.T, path string) func(string) {
+	return func(personID string) {
+		if _, err := state.AppendParticipant(discardLogger(), path, personID); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestDriverJournalsParticipants(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := &fanRecorder{}
@@ -445,10 +453,10 @@ func TestDriverJournalsParticipants(t *testing.T) {
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
 		d := testDriver(driverNeeds{
-			name:         "s1",
-			following:    followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
-			link:         bridgelink.New(toBridge, fromBridge),
-			participants: journal,
+			name:      "s1",
+			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+			link:      bridgelink.New(toBridge, fromBridge),
+			sink:      sessionSink{Participant: participantJournal(t, journal)},
 		})
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
@@ -800,7 +808,8 @@ func TestSubmitOnUnknownSessionReportsFalse(t *testing.T) {
 func TestSubmitJournalsTheAuthor(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	dir := t.TempDir()
-	d := testDriver(driverNeeds{name: "s2", participants: filepath.Join(dir, "participants")})
+	participants := filepath.Join(dir, "participants")
+	d := testDriver(driverNeeds{name: "s2", sink: sessionSink{Participant: participantJournal(t, participants)}})
 	sessionTab.register("s2", d)
 	defer sessionTab.unregister("s2", d)
 
@@ -808,7 +817,7 @@ func TestSubmitJournalsTheAuthor(t *testing.T) {
 		t.Fatalf("submit: %v", err)
 	}
 	mustTake(t, d.backlog)
-	b, err := os.ReadFile(d.participants)
+	b, err := os.ReadFile(participants)
 	if err != nil || !strings.Contains(string(b), "42") {
 		t.Fatalf("author id not journalled: %q err=%v", b, err)
 	}

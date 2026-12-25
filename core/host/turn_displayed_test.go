@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
@@ -34,7 +33,7 @@ func newCapturedDriver(gateways []contracts.Gateway, root string) (*sessionDrive
 
 func (c *turnCapture) complete(t *testing.T, d *sessionDriver, reply contracts.Event, frame outbox.Frame) (contracts.Event, state.TranscriptEntry) {
 	t.Helper()
-	d.completeTurn(context.Background(), reply, time.Now(), 0, frame)
+	d.completeTurn(context.Background(), reply, frame)
 	if len(c.replies) != 1 || len(c.entries) != 1 {
 		t.Fatalf("tapped replies = %d, transcript entries = %d, want one each", len(c.replies), len(c.entries))
 	}

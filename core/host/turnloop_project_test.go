@@ -17,7 +17,7 @@ func TestAwaitTurnPersistsSettledProject(t *testing.T) {
 		name: "s",
 		link: bridgelink.New(make(chan contracts.Event, 1), from),
 		sink: sessionSink{
-			Resume:  func(tok string) { gotResume = tok },
+			Marks:   seedMarks{resume: func(tok string) { gotResume = tok }},
 			Project: func(p string) { gotProject = p },
 		},
 	})

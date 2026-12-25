@@ -31,9 +31,6 @@ func TestPickTurnCutBeforeBridgeIsExportedOnceAsAbandoned(t *testing.T) {
 	})
 	flushTelemetry(t, exporter)
 
-	if d.turnSpan != (turnSpan{}) {
-		t.Errorf("turnSpan = %+v after an abandoned turn, want it cleared", d.turnSpan)
-	}
 	var turns []*tracepb.Span
 	for _, span := range collector.all() {
 		if span.GetName() == "invoke_agent alpha" {

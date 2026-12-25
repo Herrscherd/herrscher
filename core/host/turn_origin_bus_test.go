@@ -44,22 +44,3 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 		t.Fatalf("human event on the bus = %+v, want origin passerelle and text bonjour", human)
 	}
 }
-
-func TestAssistantTraceRecordsNoOrigin(t *testing.T) {
-	var entries []state.TranscriptEntry
-	d := testDriver(driverNeeds{
-		name: "s1",
-		link: bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
-		sink: sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
-	})
-	reply := contracts.Event{T: eventwire.EventReply, Text: "salut", Origin: "passerelle", Done: true}
-
-	d.recordTurnTrace(reply, reply, time.Now(), 0)
-
-	if len(entries) != 1 || entries[0].Role != "assistant" {
-		t.Fatalf("entries = %+v, want one assistant entry", entries)
-	}
-	if entries[0].Origin != "" {
-		t.Fatalf("assistant entry carries origin %q, want none", entries[0].Origin)
-	}
-}

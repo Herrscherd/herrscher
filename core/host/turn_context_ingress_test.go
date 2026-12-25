@@ -9,6 +9,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 )
 
 func TestSubmitCarriesTheGatewayTurnContextToTheBridge(t *testing.T) {
@@ -25,7 +26,7 @@ func TestSubmitCarriesTheGatewayTurnContextToTheBridge(t *testing.T) {
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
 			Context:      turn,
-		}, exchange{}); err != nil {
+		}, exchange.Exchange{}); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {
@@ -51,7 +52,7 @@ func TestSubmitWithoutGatewayContextKeepsTurnNil(t *testing.T) {
 			Author:       "jane",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
-		}, exchange{}); err != nil {
+		}, exchange.Exchange{}); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {

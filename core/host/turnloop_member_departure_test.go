@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -58,13 +59,13 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 	})
 	ctx := context.Background()
 
-	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "premier", TurnID: newTurnID()}}); !started {
+	if _, _, started := d.prepareTurn(ctx, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "premier", TurnID: newTurnID()}}); !started {
 		t.Fatal("the first turn was refused while the person was still a member")
 	}
 	if err := st.LeaveOrg(departureOrgName, choiceAlice, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "second", TurnID: newTurnID()}}); started {
+	if _, _, started := d.prepareTurn(ctx, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "second", TurnID: newTurnID()}}); started {
 		t.Fatal("a turn started after the person left the organisation that owns the connection")
 	}
 	if !hasStoppedStatus(tapped, choiceSession) {

@@ -13,7 +13,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -23,13 +25,13 @@ func fullQueueDriver(t *testing.T, enqueueTimeout time.Duration) (*sessionDriver
 	t.Helper()
 	tap := &socketTap{}
 	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record, queueCapacity: 1, enqueueTimeout: enqueueTimeout})
-	mustPush(t, driver.queue, inputFrame("occupe"))
+	mustPush(t, driver.backlog, inputFrame("occupe"))
 	return driver, tap
 }
 
 func TestAFullQueueRefusingASeedFromAnnouncesItOnceWithItsTask(t *testing.T) {
 	driver, tap := fullQueueDriver(t, 10*time.Millisecond)
-	if driver.SeedFrom("tâche refusée", handoffSender{}) {
+	if driver.SeedFrom("tâche refusée", backlog.Handoff{}) {
 		t.Fatal("SeedFrom on a full queue reported a delivery")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche refusée" {
@@ -41,7 +43,7 @@ func TestAFullQueueRefusingASubmitAnnouncesItOnceWhenItsSendIsCancelled(t *testi
 	driver, tap := fullQueueDriver(t, time.Minute)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := driver.submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}, exchange{}); !errors.Is(err, turnqueue.ErrCanceled) {
+	if err := driver.submit(ctx, contracts.Inbound{Author: "leo", Text: "passerelle"}, exchange.Exchange{}); !errors.Is(err, turnqueue.ErrCanceled) {
 		t.Fatalf("submit on a full queue with a cancelled context = %v, want turnqueue.ErrCanceled", err)
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "passerelle" {
@@ -68,7 +70,7 @@ func TestASeedRetriedAgainstAFullQueueIsAnnouncedOnceWhenItIsGivenUp(t *testing.
 	c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
 	ctx, cancel := context.WithTimeout(t.Context(), 400*time.Millisecond)
 	defer cancel()
-	if c.seedWithRetry(ctx, "api", "tâche relancée", handoffSender{}) {
+	if c.seedWithRetry(ctx, "api", "tâche relancée", backlog.Handoff{}) {
 		t.Fatal("seedWithRetry delivered into a full queue")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche relancée" {
@@ -96,7 +98,7 @@ func TestASeedRetriedUntilItsAttemptsRunOutIsAnnouncedOnce(t *testing.T) {
 		sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 		sessions.register("api", driver)
 		c := &coordinator{seed: sessions.SeedAttempt, refuse: sessions.RefuseSeed}
-		if c.seedWithRetry(context.Background(), "api", "tâche épuisée", handoffSender{}) {
+		if c.seedWithRetry(context.Background(), "api", "tâche épuisée", backlog.Handoff{}) {
 			t.Fatal("seedWithRetry delivered into a full queue")
 		}
 		if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "tâche épuisée" {

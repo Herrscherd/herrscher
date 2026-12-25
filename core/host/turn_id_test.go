@@ -9,7 +9,9 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -34,9 +36,9 @@ func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
 	mustStartLink(t.Context(), t, d)
 
 	d.signature.Open("turn-7")
-	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "hi", "hi", 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("assistant", "", exchange.Exchange{}, "hi", "hi", 0, turnUsage{}))
 	d.signature.Clear()
-	obs.LogCleanup(d.recordEntry("notice", "", exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("notice", "", exchange.Exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
 
 	if len(got) != 2 {
 		t.Fatalf("want 2 entries, got %d", len(got))
@@ -91,7 +93,7 @@ func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 	mustStartLink(t.Context(), t, d)
 	ctx := context.Background()
 
-	event, guard, ok := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "bonjour", TurnID: "turn-9"}})
+	event, guard, ok := d.prepareTurn(ctx, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "bonjour", TurnID: "turn-9"}})
 	if !ok {
 		t.Fatal("prepareTurn refused the turn")
 	}

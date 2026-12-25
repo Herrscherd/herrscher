@@ -8,6 +8,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -31,7 +32,7 @@ func abandonNeeds(h *hub, toBridge, from chan contracts.Event) driverNeeds {
 func startTurn(t *testing.T, d *sessionDriver) (contracts.Event, tokenGuard) {
 	t.Helper()
 	mustStartLink(t.Context(), t, d)
-	event, guard, ok := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "question"}})
+	event, guard, ok := d.prepareTurn(context.Background(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "question"}})
 	if !ok {
 		t.Fatal("prepareTurn refused the turn")
 	}
@@ -112,7 +113,7 @@ func TestTurnAbandonedByHostStopLeavesItsMarkForTheNextStart(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	d := abandonDriver(h, make(chan contracts.Event), make(chan contracts.Event))
-	event, guard, ok := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "question"}})
+	event, guard, ok := d.prepareTurn(ctx, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "question"}})
 	if !ok {
 		t.Fatal("prepareTurn refused the turn")
 	}

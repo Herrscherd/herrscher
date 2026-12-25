@@ -41,9 +41,9 @@ func abandonedTexts(events []contracts.Event) []string {
 func TestPumpAbandonsEveryWaitingMessageWhenItStops(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		driver, tap := shutdownDriver(t)
-		mustPush(t, driver.queue, inputFrame("un"))
-		mustPush(t, driver.queue, inputFrame("deux"))
-		waiting := driver.queue.Messages()
+		mustPush(t, driver.backlog, inputFrame("un"))
+		mustPush(t, driver.backlog, inputFrame("deux"))
+		waiting := driver.backlog.Waiting()
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		runPumpToEnd(ctx, driver)
@@ -57,7 +57,7 @@ func TestPumpAbandonsEveryWaitingMessageWhenItStops(t *testing.T) {
 				t.Fatalf("message %s: %d taken and %d dropped events, want exactly one of them", message.ID, taken, dropped)
 			}
 		}
-		if n := driver.queue.Len(); n != 0 {
+		if n := driver.backlog.Len(); n != 0 {
 			t.Fatalf("the queue kept %d messages after the pump stopped", n)
 		}
 	})
@@ -73,9 +73,9 @@ func TestPumpAbandonsTheMessageItTookWhenItsTurnCannotStart(t *testing.T) {
 			driver.pump(ctx)
 			close(done)
 		}()
-		mustPush(t, driver.queue, inputFrame("pris"))
+		mustPush(t, driver.backlog, inputFrame("pris"))
 		synctest.Wait()
-		if n := driver.queue.Len(); n != 0 {
+		if n := driver.backlog.Len(); n != 0 {
 			t.Fatalf("pending = %d, want the pump to have taken the message", n)
 		}
 		cancel()

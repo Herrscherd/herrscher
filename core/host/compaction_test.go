@@ -21,6 +21,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/contextwindow"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/compaction"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -190,7 +191,7 @@ func compactPolicy(t *testing.T, percent int) *compaction.Policy {
 func askCompaction(t *testing.T, d *sessionDriver) {
 	t.Helper()
 	joined, err := d.compaction.Request("", func() bool {
-		return d.enqueue(queued{ev: contracts.Event{T: eventwire.EventCompactNow}}) == nil
+		return d.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventCompactNow}}) == nil
 	})
 	if err != nil || joined {
 		t.Fatalf("compaction request = joined %t, %v, want it queued", joined, err)
@@ -228,7 +229,7 @@ func expectNoFrame(t *testing.T, f *compactFixture) {
 
 func openTurn(t *testing.T, f *compactFixture, tokensIn int) {
 	t.Helper()
-	mustPush(t, f.driver.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}})
+	mustPush(t, f.driver.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}})
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
@@ -287,7 +288,7 @@ func TestCompactionIsNotRunningWhenItsEndIsAnnounced(t *testing.T) {
 
 func TestCompactionNeverOverlapsATurn(t *testing.T) {
 	f := newCompactFixture(t, compactPolicy(t, 92))
-	mustPush(t, f.driver.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}})
+	mustPush(t, f.driver.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "vas-y"}})
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
@@ -367,7 +368,7 @@ func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
 	openTurn(t, f, 150_000)
 	expectNoFrame(t, f)
 	f.percent.Store(50)
-	mustPush(t, f.driver.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "tour coupé"}})
+	mustPush(t, f.driver.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "tour coupé"}})
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}

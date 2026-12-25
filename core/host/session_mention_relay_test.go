@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -53,9 +54,9 @@ func polledMessage(kind, author, content string) contracts.Inbound {
 
 func queuedTexts(d *sessionDriver) []string {
 	var texts []string
-	entries := d.queue.Messages()
+	entries := d.backlog.Waiting()
 	for index := range entries {
-		texts = append(texts, entries[index].Item.ev.Text)
+		texts = append(texts, entries[index].Text)
 	}
 	return texts
 }
@@ -137,10 +138,10 @@ func TestAnAgentMessageOnAPolledChannelIsNeverRoutedByAnAtName(t *testing.T) {
 
 func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 	fx := newRelayFixture(t)
-	if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}}); err != nil {
+	if err := fx.lead.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon"}}); err != nil {
 		t.Fatal(err)
 	}
-	id := fx.lead.queue.Messages()[0].ID
+	id := fx.lead.backlog.Waiting()[0].ID
 	family := queueFamily{sessions: fx.table}
 	if err := family.moveToChild(context.Background(), fx.lead, id, "worker", "relis le diff"); err != nil {
 		t.Fatal(err)
@@ -161,17 +162,17 @@ func TestAQueuedMessageEditedWithAnAtNameMovesToThatChild(t *testing.T) {
 func TestAQueuedMessageWithAFileMovesToTheChildNamedAlone(t *testing.T) {
 	st := mentionState(t)
 	fx := newRelayFixtureOver(t, st)
-	if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
+	if err := fx.lead.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "brouillon", Attachments: []string{"plan.png"}}}); err != nil {
 		t.Fatal(err)
 	}
-	id := fx.lead.queue.Messages()[0].ID
+	id := fx.lead.backlog.Waiting()[0].ID
 	family := queueFamily{store: st, sessions: fx.table, messages: clitext.NewMessages(), lang: fixedLanguage(i18n.English)}
 	input := contracts.Input{Args: map[string]string{paramName: "lead", paramQueueID: id, paramQueueText: "@reviewer"}}
 	if _, err := family.editRun(contracts.WithPrincipal(context.Background(), "chat:1"), input); err != nil {
 		t.Fatal(err)
 	}
-	moved := fx.worker.queue.Messages()
-	if len(moved) != 1 || moved[0].Item.ev.Text != "" || !slices.Equal(moved[0].Item.ev.Attachments, []string{"plan.png"}) {
+	moved := fx.worker.backlog.Waiting()
+	if len(moved) != 1 || moved[0].Text != "" || moved[0].Attachments != 1 {
 		t.Fatalf("worker queue = %+v, want the file moved with an empty text", moved)
 	}
 }
@@ -181,24 +182,24 @@ func TestAQueuedMessageRefusedByItsChildStaysAtItsPlaceInTheParent(t *testing.T)
 		worker.queueCapacity, worker.enqueueTimeout = 1, time.Millisecond
 	})
 	for _, text := range []string{"premier", "second", "troisième"} {
-		if err := fx.lead.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: text}}); err != nil {
+		if err := fx.lead.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: text}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := fx.worker.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
+	if err := fx.worker.backlog.Send(backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "occupé"}}); err != nil {
 		t.Fatal(err)
 	}
-	before := fx.lead.queue.Messages()
+	before := fx.lead.backlog.Waiting()
 	family := queueFamily{sessions: fx.table}
 	if err := family.moveToChild(context.Background(), fx.lead, before[1].ID, "worker", "relis"); err == nil {
 		t.Fatal("a full child accepted the moved message")
 	}
-	after := fx.lead.queue.Messages()
+	after := fx.lead.backlog.Waiting()
 	if len(after) != len(before) {
 		t.Fatalf("parent queue = %v, want the three messages kept", queuedTexts(fx.lead))
 	}
 	for idx := range before {
-		if after[idx].ID != before[idx].ID || after[idx].Item.ev.Text != before[idx].Item.ev.Text {
+		if after[idx].ID != before[idx].ID || after[idx].Text != before[idx].Text {
 			t.Fatalf("parent queue = %v, want the messages in their order with their ids", queuedTexts(fx.lead))
 		}
 	}

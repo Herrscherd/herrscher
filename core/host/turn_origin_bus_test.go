@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -26,7 +27,7 @@ func TestPreparedTurnPutsItsOriginOnTheBusAndTheUserEntry(t *testing.T) {
 		sink:    sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
 	})
 
-	if _, _, ok := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Origin: "passerelle", Text: "bonjour"}}); !ok {
+	if _, _, ok := d.prepareTurn(context.Background(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Origin: "passerelle", Text: "bonjour"}}); !ok {
 		t.Fatal("prepareTurn refused the turn")
 	}
 

@@ -16,7 +16,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
@@ -38,7 +40,7 @@ func backstageRulesHub(t *testing.T) (*hub, string) {
 	h.sessions.readAdmission = h.admitTranscriptRead
 	partDir := t.TempDir()
 	for _, name := range []string{"revue", "release", "w1"} {
-		appendBackstage(t, st, partDir, name, state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: name + " entry", From: "lead", Genre: state.GenreConsigne})
+		appendBackstage(t, st, partDir, name, state.TranscriptEntry{Ts: "2026-01-01T10:00:00Z", Role: "user", Text: name + " entry", From: "lead", Genre: exchange.Brief})
 	}
 	return h, partDir
 }
@@ -163,9 +165,9 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	if err := sendToSession(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), sessions, input); err != nil {
 		t.Fatalf("send from a session: %v", err)
 	}
-	item, ok := d.queue.Take()
-	if !ok || item.exchange != (exchange{from: "lead", genre: state.GenreMessage}) {
-		t.Fatalf("queued exchange = %+v, want from lead, genre message", item.exchange)
+	item, ok := d.backlog.Next()
+	if !ok || item.Exchange != (exchange.Exchange{From: "lead", Genre: exchange.Message}) {
+		t.Fatalf("queued exchange = %+v, want from lead, genre message", item.Exchange)
 	}
 	if _, _, ok := d.prepareTurn(context.Background(), item); !ok {
 		t.Fatal("prepareTurn refused the session message")
@@ -192,12 +194,12 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 	if err := sendToSession(context.Background(), sessions, input); err != nil {
 		t.Fatalf("send from the operator: %v", err)
 	}
-	item, ok := d.queue.Take()
-	if !ok || item.exchange != (exchange{}) || item.ev.Who != "you" {
+	item, ok := d.backlog.Next()
+	if !ok || item.Exchange != (exchange.Exchange{}) || item.Event.Who != "you" {
 		t.Fatalf("queued item = %+v, want no exchange and author you", item)
 	}
-	if item.ev.T != eventwire.EventInput {
-		t.Fatalf("queued event type = %v, want input", item.ev.T)
+	if item.Event.T != eventwire.EventInput {
+		t.Fatalf("queued event type = %v, want input", item.Event.T)
 	}
 }
 
@@ -210,12 +212,12 @@ func TestAbandonedSessionMessageReachesOnlyTheTap(t *testing.T) {
 		link:      bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 1)),
 		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
 	})
-	item := queued{
-		ev:       contracts.Event{T: eventwire.EventInput, Who: "lead", Text: "corrige X"},
-		exchange: exchange{from: "lead", genre: state.GenreMessage},
+	item := backlog.Item{
+		Event:    contracts.Event{T: eventwire.EventInput, Who: "lead", Text: "corrige X"},
+		Exchange: exchange.Exchange{From: "lead", Genre: exchange.Message},
 	}
 
-	d.abandonItem(context.Background(), item)
+	d.backlog.Abandon(context.Background(), item)
 	if len(tapped) == 0 {
 		t.Fatal("the tap did not receive the abandoned session message")
 	}

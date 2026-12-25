@@ -38,7 +38,7 @@ func TestHubPickRefusesAnotherSessionsApprovalEvenWhenItsDriverAccepts(t *testin
 	if h.Pick("beta", approvalview.Pick(p.id, approvaldesk.Once)) {
 		t.Fatal("hub.Pick accepted another session's approval")
 	}
-	if beta.queue.Len() != 0 {
+	if beta.backlog.Len() != 0 {
 		t.Fatal("another session's approval reached that session's driver")
 	}
 	assertSettlement(t, p, false)

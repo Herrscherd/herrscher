@@ -18,8 +18,8 @@ func TestAMessageRetiredBehindAQueuedOneIsNotQueuedAgainAfterARestart(t *testing
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	entries := driver.queue.Messages()
-	if err := driver.dropMessage(context.Background(), entries[1].ID); err != nil {
+	entries := driver.backlog.Waiting()
+	if err := driver.backlog.Drop(context.Background(), entries[1].ID); err != nil {
 		t.Fatalf("dropping m7: %v", err)
 	}
 	restarted := cursorDriver(st, &bytes.Buffer{})
@@ -34,8 +34,8 @@ func TestSettledMessagesPastThePrefixAreDroppedOnceThePrefixPassesThem(t *testin
 	seedCursor(t, st, "m5")
 	driver := cursorDriver(st, &bytes.Buffer{})
 	pollBatches(t, driver, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	entries := driver.queue.Messages()
-	if err := driver.dropMessage(context.Background(), entries[1].ID); err != nil {
+	entries := driver.backlog.Waiting()
+	if err := driver.backlog.Drop(context.Background(), entries[1].ID); err != nil {
 		t.Fatalf("dropping m7: %v", err)
 	}
 	if got := st.SettledReads("alpha", cursorKindA, readChannel); !slices.Equal(got, []string{"m7"}) {
@@ -43,11 +43,11 @@ func TestSettledMessagesPastThePrefixAreDroppedOnceThePrefixPassesThem(t *testin
 	}
 	restarted := cursorDriver(st, &bytes.Buffer{})
 	pollBatches(t, restarted, []contracts.Message{humanMessage("m6"), humanMessage("m7")})
-	item, ok := restarted.queue.Take()
+	item, ok := restarted.backlog.Next()
 	if !ok {
 		t.Fatal("m6 was not queued after the restart")
 	}
-	item.read.Settle()
+	item.Read.Settle()
 	if got := savedCursor(t, st); got != "m7" {
 		t.Fatalf("cursor = %q, want m7 once the prefix passed it", got)
 	}
@@ -109,18 +109,16 @@ func TestAMessageWhoseTurnWasKeptBeforeTheCursorWroteRunsOnceAfterARestart(t *te
 		t.Fatalf("keeping the turn: %v, %v", kept, err)
 	}
 	gate := &lockedGate{reason: pause.Cost}
-	restarted := cursorDriver(st, &bytes.Buffer{})
-	restarted.gate = gate
-	restarted.parked = parkedturns.New(restarted.name, st)
+	restarted := testDriver(driverNeeds{name: "alpha", warnings: &bytes.Buffer{}, cursors: st, kept: st, gate: gate})
 	pollBatches(t, restarted, []contracts.Message{humanMessage("m6")})
 	expectNoItem(t, restarted)
 	if got := savedCursor(t, st); got != "m6" {
 		t.Fatalf("cursor after the restart = %q, want m6 settled from the kept turn", got)
 	}
 	gate.set(0)
-	restarted.resumeParked()
-	if got := awaitItem(t, restarted); got.ev.Text != "m6" {
-		t.Fatalf("relaunched %q, want m6", got.ev.Text)
+	restarted.backlog.Resume()
+	if got := awaitItem(t, restarted); got.Event.Text != "m6" {
+		t.Fatalf("relaunched %q, want m6", got.Event.Text)
 	}
 	expectNoItem(t, restarted)
 }

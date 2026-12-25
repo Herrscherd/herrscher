@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
@@ -58,8 +59,8 @@ func TestDriverEnqueueIsBounded(t *testing.T) {
 				link:           bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event)),
 				enqueueTimeout: 50 * time.Millisecond,
 			})
-			for d.queue.Len() < turnQueueCapacity {
-				mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput}})
+			for d.backlog.Len() < turnQueueCapacity {
+				mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput}})
 			}
 			done := make(chan bool, 1)
 			go func() { done <- tc.call(d) }()

@@ -6,6 +6,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -17,9 +18,9 @@ func TestDriverRecordsTranscript(t *testing.T) {
 		sink: sessionSink{Transcript: func(e state.TranscriptEntry) error { got = append(got, e); return nil }},
 	})
 
-	obs.LogCleanup(d.recordEntry("user", "", exchange{}, "hello", "hello", 0, turnUsage{}))
-	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "hi there", "hi there", 0.02, turnUsage{}))
-	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "", "", 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("user", "", exchange.Exchange{}, "hello", "hello", 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("assistant", "", exchange.Exchange{}, "hi there", "hi there", 0.02, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("assistant", "", exchange.Exchange{}, "", "", 0, turnUsage{}))
 
 	if len(got) != 2 {
 		t.Fatalf("want 2 entries, got %d", len(got))
@@ -43,8 +44,8 @@ func TestDriverRecordsUserOriginOnTheUserEntry(t *testing.T) {
 		sink: sessionSink{Transcript: func(e state.TranscriptEntry) error { got = append(got, e); return nil }},
 	})
 
-	obs.LogCleanup(d.recordEntry("user", "passerelle", exchange{}, "bonjour", "bonjour", 0, turnUsage{}))
-	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "salut", "salut", 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("user", "passerelle", exchange.Exchange{}, "bonjour", "bonjour", 0, turnUsage{}))
+	obs.LogCleanup(d.recordEntry("assistant", "", exchange.Exchange{}, "salut", "salut", 0, turnUsage{}))
 
 	if len(got) != 2 {
 		t.Fatalf("want 2 entries, got %d", len(got))

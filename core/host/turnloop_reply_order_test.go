@@ -1,55 +1,56 @@
 package host
 
 import (
-	"context"
 	"testing"
+	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func TestTerminalReplyIsPublishedBeforeSeedRelease(t *testing.T) {
-	from := make(chan contracts.Event, 1)
-	replyCh := make(chan string, 1)
-	releasedBeforeTerminal := false
-	terminalPublished := false
-	d := testDriver(driverNeeds{
-		name:  "orchestrator",
-		agent: "orchestrator",
-		link:  bridgelink.New(make(chan contracts.Event, 1), from),
-		publish: func(e contracts.Event) {
-			if e.T == eventwire.EventReply && e.Done {
-				terminalPublished = true
-				select {
-				case <-replyCh:
-					releasedBeforeTerminal = true
-				default:
+	synctest.Test(t, func(t *testing.T) {
+		from := make(chan contracts.Event, 1)
+		released := make(chan string, 1)
+		releasedAtPublication := 0
+		published := false
+		d := testDriver(driverNeeds{
+			name:  "orchestrator",
+			agent: "orchestrator",
+			link:  bridgelink.New(make(chan contracts.Event, 1), from),
+			publish: func(event contracts.Event) {
+				if event.T == eventwire.EventReply && event.Done {
+					published = true
+					synctest.Wait()
+					releasedAtPublication = len(released)
 				}
+			},
+		})
+		mustStartLink(t.Context(), t, d)
+		go func() {
+			reply, err := d.backlog.Ask(t.Context(), "dis bonjour", "turn-user")
+			if err != nil {
+				t.Errorf("the seed failed: %v", err)
 			}
-		},
-	})
-	mustStartLink(t.Context(), t, d)
-	d.signature.Open("turn-user")
-	d.pendingReply = &awaitedReply{turnID: "turn-user", reply: replyCh}
+			released <- reply
+		}()
+		synctest.Wait()
+		d.signature.Open("turn-user")
 
-	from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "Bonjour."}
-	if !d.awaitTurn(context.Background(), tokenGuard{}) {
-		t.Fatal("turn abandoned")
-	}
-
-	if !terminalPublished {
-		t.Fatal("terminal reply was never published")
-	}
-	if releasedBeforeTerminal {
-		t.Fatal("seed response was released before terminal publication")
-	}
-	select {
-	case got := <-replyCh:
-		if got != "Bonjour." {
+		from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "Bonjour."}
+		if !d.awaitTurn(t.Context(), tokenGuard{}) {
+			t.Fatal("turn abandoned")
+		}
+		if !published {
+			t.Fatal("terminal reply was never published")
+		}
+		if releasedAtPublication != 0 {
+			t.Fatal("seed response was released before terminal publication")
+		}
+		if got := <-released; got != "Bonjour." {
 			t.Fatalf("released seed response = %q, want %q", got, "Bonjour.")
 		}
-	default:
-		t.Fatal("seed response was not released after the terminal reply")
-	}
+	})
 }

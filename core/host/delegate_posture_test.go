@@ -9,12 +9,13 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func newCappedPostureCoordinator(t *testing.T, leadApprovals, daemonMode string, creator *fakeCreator, events *[]string) *coordinator {
 	t.Helper()
-	seed := func(sess, _ string, _ handoffSender) bool {
+	seed := func(sess, _ string, _ backlog.Handoff) bool {
 		*events = append(*events, "seed:"+sess)
 		return true
 	}

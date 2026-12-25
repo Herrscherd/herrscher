@@ -8,6 +8,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 )
 
 func TestInputEventCarriesTheGatewayItCameFrom(t *testing.T) {
@@ -22,7 +23,7 @@ func TestInputEventCarriesTheGatewayItCameFrom(t *testing.T) {
 			Author:       "you",
 			Text:         "salut",
 			Conversation: contracts.Conversation{Gateway: "gateway-a", ID: "c"},
-		}, exchange{}); err != nil {
+		}, exchange.Exchange{}); err != nil {
 			t.Fatal("submit reported a cancelled context")
 		}
 		select {

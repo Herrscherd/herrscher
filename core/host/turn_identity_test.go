@@ -9,6 +9,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -91,7 +92,7 @@ func TestDriverPreservesSuppliedTurnIdentityAcrossEveryTurnEvent(t *testing.T) {
 	}()
 
 	const supplied = "client.turn-01"
-	reply, err := d.SeedAndWaitWithTurnID(ctx, "do it", supplied)
+	reply, err := d.backlog.Ask(ctx, "do it", supplied)
 	if err != nil || reply != "done" {
 		t.Fatalf("SeedAndWaitWithTurnID = %q, %v, want done, nil", reply, err)
 	}
@@ -116,8 +117,8 @@ func TestDriverAutoTurnIDIsStableWithinTurnAndDifferentAcrossTurns(t *testing.T)
 	defer cancel()
 	go d.pump(ctx)
 
-	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "first"}})
-	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "second"}})
+	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "first"}})
+	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "second"}})
 
 	firstInput := receiveTurnEvent(t, toBridge)
 	if firstInput.TurnID == "" {
@@ -154,7 +155,7 @@ func TestDriverAbandonedEventCarriesTurnIdentity(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "will fail", TurnID: "turn-abandoned"}})
+	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "will fail", TurnID: "turn-abandoned"}})
 	input := receiveTurnEvent(t, toBridge)
 	assertTurnIdentity(t, input, "incarnation-a", "turn-abandoned", "reviewer")
 
@@ -174,7 +175,7 @@ func TestPickReplyOutsideTurnCarriesItsOwnTurnID(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "turn-last"}})
+	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "turn-last"}})
 	_ = receiveTurnEvent(t, toBridge)
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 	human := receiveTurnEvent(t, emitted)
@@ -238,7 +239,7 @@ func TestDriversWithSameNameRemainDistinguishableByIncarnation(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go d.pump(ctx)
-		mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "same-turn"}})
+		mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Text: "task", TurnID: "same-turn"}})
 		_ = receiveTurnEvent(t, toBridge)
 		fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 		if human := receiveTurnEvent(t, emitted); human.T != eventwire.EventHuman {
@@ -267,7 +268,7 @@ func TestDriverSendsAnEmptyLanguageFrameWhenTheSessionHasNoLanguage(t *testing.T
 
 	frames := make(chan contracts.Event, 2)
 	go relayTurnFrames(cancel, toBridge, frames, fromBridge, 2)
-	if _, err := d.SeedAndWaitWithTurnID(ctx, "bonjour", "turn-1"); err != nil {
+	if _, err := d.backlog.Ask(ctx, "bonjour", "turn-1"); err != nil {
 		t.Fatal("the seeded turn must complete")
 	}
 
@@ -289,7 +290,7 @@ func TestDriverTellsTheBridgeTheSessionLanguageBeforeEachTurn(t *testing.T) {
 
 	frames := make(chan contracts.Event, 2)
 	go relayTurnFrames(cancel, toBridge, frames, fromBridge, 2)
-	if _, err := d.SeedAndWaitWithTurnID(ctx, "bonjour", "turn-1"); err != nil {
+	if _, err := d.backlog.Ask(ctx, "bonjour", "turn-1"); err != nil {
 		t.Fatal("the seeded turn must complete")
 	}
 
@@ -325,7 +326,7 @@ func TestBudgetRefusalBeforeATurnCarriesIncarnation(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "refused", TurnID: "turn-refused"}})
+	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "refused", TurnID: "turn-refused"}})
 	paused := receiveTurnEvent(t, emitted)
 	if paused.T != eventwire.EventPaused {
 		t.Fatalf("first event = %s, want paused", paused.T)
@@ -343,7 +344,7 @@ func TestBudgetRefusalAfterATurnCarriesIncarnation(t *testing.T) {
 	defer cancel()
 	go d.pump(ctx)
 
-	mustPush(t, d.queue, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "served", TurnID: "turn-served"}})
+	mustPush(t, d.backlog, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "served", TurnID: "turn-served"}})
 	_ = receiveTurnEvent(t, toBridge)
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "done", Done: true}
 	_ = receiveTurnEvent(t, emitted)

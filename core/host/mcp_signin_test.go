@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/oauthflow"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
@@ -341,7 +342,7 @@ func TestAnOAuthServerWithoutTokenHoldsTheFirstTurn(t *testing.T) {
 		server.Cause, server.Status = "", mcp.StatusPending
 	})
 
-	_, _, ok := fixture.driver.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}})
+	_, _, ok := fixture.driver.prepareTurn(context.Background(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}})
 	if ok {
 		t.Fatal("the first turn ran although its OAuth server has no token")
 	}
@@ -356,7 +357,7 @@ func TestAnOAuthServerWithoutTokenHoldsTheFirstTurn(t *testing.T) {
 func TestTurnPreparationWaitsForASignInBeforeItStarts(t *testing.T) {
 	fixture := newSignInFixture(t, signInTestPerson, signInTestPerson, signInTestWait)
 
-	_, _, ok := fixture.driver.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}})
+	_, _, ok := fixture.driver.prepareTurn(context.Background(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}})
 	if ok {
 		t.Fatal("a turn was prepared while its MCP server was still to sign in")
 	}
@@ -373,7 +374,7 @@ func TestShutdownAbandonsTheSuspendedMessageExplicitly(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	if _, _, ok := fixture.driver.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}}); ok {
+	if _, _, ok := fixture.driver.prepareTurn(ctx, backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "operator", Text: "hello"}}); ok {
 		t.Fatal("a turn was prepared after the daemon stopped")
 	}
 	if !hasAbandonedEvent(*fixture.bus, "hello") {

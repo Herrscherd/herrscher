@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -49,7 +50,7 @@ func TestAMessageRefusedBecauseTheMemberLeftIsAbandoned(t *testing.T) {
 	if err := st.LeaveOrg(departureOrgName, choiceAlice, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, started := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "refusé"}}); started {
+	if _, _, started := d.prepareTurn(context.Background(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "refusé"}}); started {
 		t.Fatal("a turn started after the member left")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "refusé" {
@@ -65,7 +66,7 @@ func TestAMessageRefusedByTheBudgetIsAbandoned(t *testing.T) {
 		publish: tap.record,
 		gate:    reasonGate{reason: pause.Cost},
 	})
-	if _, _, started := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "budget"}}); started {
+	if _, _, started := d.prepareTurn(context.Background(), backlog.Item{Event: contracts.Event{T: eventwire.EventInput, Who: "alice", Text: "budget"}}); started {
 		t.Fatal("a turn started over the budget")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "budget" {

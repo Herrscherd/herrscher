@@ -36,7 +36,7 @@ func TestApprovalPickRefusesAnExpiredApproval(t *testing.T) {
 	if h.Pick("alpha", value) {
 		t.Fatal("hub.Pick accepted an approval past its deadline")
 	}
-	if alpha.queue.Len() != 0 {
+	if alpha.backlog.Len() != 0 {
 		t.Fatal("an expired approval's pick reached the session's driver")
 	}
 	assertSettlement(t, p, false)
@@ -59,7 +59,7 @@ func TestApprovalPickRefusesAnUnknownApproval(t *testing.T) {
 	if h.Pick("alpha", value) {
 		t.Fatal("hub.Pick accepted an unknown approval")
 	}
-	if alpha.queue.Len() != 0 {
+	if alpha.backlog.Len() != 0 {
 		t.Fatal("an unknown approval's pick reached the session's driver")
 	}
 }

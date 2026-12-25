@@ -10,11 +10,11 @@ func TestAReplyTypedInTheSalonReachesTheSession(t *testing.T) {
 	driver := testDriver(driverNeeds{name: "alpha"})
 	reply := contracts.Message{ID: "m1", AuthorName: "Shan", AuthorID: "u1", Content: "oui"}
 	readSalon(t, driver, followProbeKind, newCursorReader(3, nil, []contracts.Message{reply}))
-	item, ok := driver.queue.Take()
+	item, ok := driver.backlog.Next()
 	if !ok {
 		t.Fatal("the reply typed in the salon did not reach the session queue")
 	}
-	if item.ev.Text != "oui" || item.origin != (contracts.Conversation{Gateway: followProbeKind, ID: "S1"}) {
-		t.Fatalf("queued %q from %+v, want the reply from the salon of the gateway", item.ev.Text, item.origin)
+	if item.Event.Text != "oui" || item.Origin != (contracts.Conversation{Gateway: followProbeKind, ID: "S1"}) {
+		t.Fatalf("queued %q from %+v, want the reply from the salon of the gateway", item.Event.Text, item.Origin)
 	}
 }

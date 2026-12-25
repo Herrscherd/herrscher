@@ -58,16 +58,6 @@ func (f *fakeSalons) DiscardGatewaySalon(_ context.Context, _, channelID string)
 	return f.discardErr
 }
 
-type countingGateway struct {
-	kindedGateway
-
-	emitted *int
-}
-
-func (g countingGateway) Emit(contracts.Event) {
-	*g.emitted++
-}
-
 func sessionOf(t *testing.T, st *state.State) state.Session {
 	t.Helper()
 	sess, ok := st.FindSession("alpha")

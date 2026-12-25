@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"io"
+	"slices"
 	"testing"
 	"time"
 
@@ -36,5 +37,21 @@ func TestQuietWindowPassesCompactionStateAndReleasesItsTextAtTheEnd(t *testing.T
 	}
 	if len(gateway.events) != 2 || gateway.events[1].Text != note {
 		t.Fatalf("after the window the gateway got %+v, want the held text", gateway.events)
+	}
+}
+
+func TestASessionThatEndsInTheQuietWindowSaysWhatItNeverShowed(t *testing.T) {
+	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
+	_, driver := quietDriver(t, windowAroundNoon(), gateway)
+	driver.fanOutNotice(t.Context(), accountNotice())
+	ended, end := context.WithCancel(t.Context())
+	end()
+
+	driver.run(ended)
+
+	if !slices.ContainsFunc(gateway.events, func(event contracts.Event) bool {
+		return event.Notice != nil && event.Notice.Code == contracts.CodeHeldNoticesLost
+	}) {
+		t.Fatalf("the ended session sent %+v, want the count of what the quiet window held", gateway.events)
 	}
 }

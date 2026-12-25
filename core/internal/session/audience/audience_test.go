@@ -39,7 +39,7 @@ func TestAGatewayAtAgreementsHearsOnlyWhatNeedsTheOperator(t *testing.T) {
 	}
 }
 
-func TestAPlaceStaysWithItsGatewayWhenOthersLeaveAndComeBack(t *testing.T) {
+func TestAKindKeepsItsPlacesWhenOthersLeaveAndComeBack(t *testing.T) {
 	audience := New("", Following{Gateways: []contracts.GatewaySet{setOf("a"), setOf("b"), setOf("b")}})
 	audience.Bind(Following{Gateways: []contracts.GatewaySet{setOf("b"), setOf("c")}})
 	audience.Bind(Following{Gateways: []contracts.GatewaySet{setOf("c"), setOf("b"), setOf("b"), setOf("a")}})
@@ -139,7 +139,7 @@ func TestAttachmentHostsAreThoseTheFollowersDeclareInLowerCase(t *testing.T) {
 		want map[string]bool
 	}{
 		"several declared":     {[]contracts.GatewaySet{declaring("cdn.example.test", "media.example.test"), declaring()}, map[string]bool{"cdn.example.test": true, "media.example.test": true}},
-		"none declared":        {[]contracts.GatewaySet{declaring()}, map[string]bool{}},
+		"none declared":        {[]contracts.GatewaySet{declaring()}, make(map[string]bool)},
 		"written loosely":      {[]contracts.GatewaySet{declaring("  CDN.Example.Test  ", "", "   ")}, map[string]bool{"cdn.example.test": true}},
 		"an entry without one": {[]contracts.GatewaySet{{Reader: &homeReader{}}, declaring("cdn.example.test")}, map[string]bool{"cdn.example.test": true}},
 	} {

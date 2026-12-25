@@ -22,7 +22,7 @@ func newLongWaitDesk(t *testing.T) (testDesk, *approvaldesk.Desk) {
 		t.Fatalf("AddApprovalRule: %v", err)
 	}
 	st.ApprovalTimeout = "20m"
-	sessionTab.register("s1", &sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
+	sessionTab.register("s1", delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"}))
 	return testDesk{Broker: consentOver(st, approvalTab), store: st, sessions: sessionTab}, approvalTab
 }
 

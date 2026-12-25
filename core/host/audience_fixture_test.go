@@ -1,12 +1,22 @@
 package host
 
 import (
+	"log/slog"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 func followedBy(gateways ...contracts.GatewaySet) *audience.Audience {
 	return audience.New("", audience.Following{Gateways: gateways})
+}
+
+func delivering(driver *sessionDriver) *sessionDriver {
+	if driver.noticeLog == nil {
+		driver.noticeLog = slog.New(slog.DiscardHandler)
+	}
+	driver.deliverThrough(driver.quiet)
+	return driver
 }
 
 func listenTo(driver *sessionDriver, gateways ...contracts.GatewaySet) {
@@ -32,8 +42,8 @@ func shareChannel(driver *sessionDriver, channel string) {
 	driver.deliverThrough(driver.quiet)
 }
 
-func holdToAgreements(driver *sessionDriver, kind string) {
-	driver.audience.Bind(audience.Following{Gateways: followersOf(driver), Levels: map[string]string{kind: audience.LevelAgreements}})
+func holdChatToAgreements(driver *sessionDriver) {
+	driver.audience.Bind(audience.Following{Gateways: followersOf(driver), Levels: map[string]string{"chat": audience.LevelAgreements}})
 }
 
 func pinnedSource(kind, channel string, reader contracts.ChannelReader) audience.Source {

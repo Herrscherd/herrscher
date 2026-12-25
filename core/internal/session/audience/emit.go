@@ -11,7 +11,8 @@ import (
 const postLimit = 2000
 
 // Emit shows an event in a room. It reports false, and shows nothing, when the
-// gateway of the room no longer follows the session.
+// gateway of the room no longer follows the session. A room without a gateway
+// has nothing to show: it is not a refusal.
 func (a *Audience) Emit(ctx context.Context, room Room, event contracts.Event) bool {
 	if a.Released(room.Kind()) {
 		return false

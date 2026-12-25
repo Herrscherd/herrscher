@@ -26,7 +26,7 @@ func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable
 	}
 	queue := testQueue(1)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("api", &sessionDriver{
+	sessions.register("api", delivering(&sessionDriver{
 		audience:       followedBy(),
 		messages:       clitext.NewMessages(),
 		persists:       newPersistWrites(),
@@ -35,7 +35,7 @@ func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable
 		queue:          queue,
 		enqueueTimeout: time.Second,
 		compaction:     compactPolicy(defaultCompactPercent),
-	})
+	}))
 	return store, sessions, queue
 }
 

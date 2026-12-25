@@ -107,7 +107,7 @@ func runRecordedStack(t *testing.T, oak, backend contracts.Compactor) (map[strin
 	}
 	result, err := contracts.RunCompactStack(context.Background(), stages, contracts.CompactRequest{}, nil)
 	var capture usageCapture
-	d := &sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", sink: sessionSink{Usage: capture.add}}
+	d := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", sink: sessionSink{Usage: capture.add}})
 	d.recordCompaction(t.Context(), result.StageStats, notes)
 	failed := make(map[string]string)
 	records := capture.all()

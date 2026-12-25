@@ -2,15 +2,14 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -48,11 +47,14 @@ func relayTurnFrames(cancel context.CancelFunc, toBridge <-chan contracts.Event,
 }
 
 func identifiedTestDriver(to chan<- contracts.Event, from <-chan contracts.Event) (*sessionDriver, <-chan contracts.Event) {
-	d := newSessionDriver(clitext.NewMessages(), "same-name", nil, to, from, io.Discard)
-	d.incarnation = "incarnation-a"
-	d.agent = "reviewer"
 	emitted := make(chan contracts.Event, 32)
-	d.emitTap = func(e contracts.Event) { emitted <- e }
+	d := testDriver(driverNeeds{
+		name:        "same-name",
+		incarnation: "incarnation-a",
+		agent:       "reviewer",
+		link:        bridgelink.New(to, from),
+		publish:     func(e contracts.Event) { emitted <- e },
+	})
 	return d, emitted
 }
 
@@ -210,10 +212,10 @@ func TestOffTurnEventDropsAForgedTurnID(t *testing.T) {
 func TestForgedTurnIDDuringAPickIsReplacedOnEveryGateway(t *testing.T) {
 	plain := &turnIDPlainGateway{}
 	routed := &turnIDRoutedGateway{}
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{
-		{Gateway: plain, Reader: plain},
-		{Gateway: routed, Reader: routed},
-	}, nil, nil, io.Discard)
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: plain, Reader: plain}, contracts.GatewaySet{Gateway: routed, Reader: routed}),
+	})
 	ctx := context.Background()
 
 	pick, _, ok := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventPick, Value: "2"}})

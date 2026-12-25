@@ -63,8 +63,8 @@ func TestGoDeadWaitsForRunSessionTeardown(t *testing.T) {
 func TestOldDriverCannotUnregisterSameNameReplacement(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	name := "registry-" + newTurnID()
-	oldDriver := newSessionDriver(clitext.NewMessages(), name, nil, nil, nil, io.Discard)
-	newDriver := newSessionDriver(clitext.NewMessages(), name, nil, nil, nil, io.Discard)
+	oldDriver := testDriver(driverNeeds{name: name})
+	newDriver := testDriver(driverNeeds{name: name})
 	sessionTab.register(name, oldDriver)
 	t.Cleanup(func() { sessionTab.unregister(name, newDriver) })
 

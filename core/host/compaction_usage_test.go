@@ -105,7 +105,7 @@ func TestRecordCompactionKeepsOnlyValidStageStats(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var capture usageCapture
-			d := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", sink: sessionSink{Usage: capture.add}})
+			d := testDriver(driverNeeds{name: "s1", sink: sessionSink{Usage: capture.add}})
 			d.recordCompaction(t.Context(), tc.runs)
 			assertRecorded(t, capture.all(), tc.want)
 		})
@@ -147,14 +147,14 @@ func jsonOf(t *testing.T, value any) string {
 }
 
 func TestRecordCompactionWithoutUsageSinkDoesNotPanic(t *testing.T) {
-	d := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
+	d := testDriver(driverNeeds{name: "s1"})
 	d.recordCompaction(t.Context(), []compaction.StageRun{{Stats: stageStats("oak", contracts.CompactDone)}})
 }
 
 func TestCompactionStatsReachTheUsageLedgerThroughTheBridge(t *testing.T) {
 	var capture usageCapture
-	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(d *sessionDriver) {
-		d.sink.Usage = capture.add
+	f := newConfiguredCompactFixture(t, backendfixture.Kind, compactPolicy(t, 92), func(needs *driverNeeds) {
+		needs.sink.Usage = capture.add
 	})
 	askCompaction(t, f.driver)
 	nextFrame(t, f)
@@ -192,8 +192,8 @@ func TestCompactionStageOutcomeReachesTheUsageLedger(t *testing.T) {
 			var capture usageCapture
 			stats := stageStats("custom", tc.outcome)
 			settings := withStage(compactSettings(92, "custom", contracts.CompactStageBackend), "custom", measuredStage{stats: &stats, err: tc.err})
-			f := newConfiguredCompactFixture(t, backendfixture.Kind, policyOf(t, settings), func(d *sessionDriver) {
-				d.sink.Usage = capture.add
+			f := newConfiguredCompactFixture(t, backendfixture.Kind, policyOf(t, settings), func(needs *driverNeeds) {
+				needs.sink.Usage = capture.add
 			})
 			askCompaction(t, f.driver)
 			if tc.err == nil {

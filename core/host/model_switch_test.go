@@ -2,14 +2,12 @@ package host
 
 import (
 	"context"
-	"io"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -59,8 +57,7 @@ func TestLiveTermsFollowAModelSwitch(t *testing.T) {
 		t.Fatalf("AddSession: %v", err)
 	}
 	policy := compactPolicy(t, 50)
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
-	d.terms = liveModelTerms(st, switchingModels(t), "s1")
+	d := testDriver(driverNeeds{name: "s1", terms: liveModelTerms(st, switchingModels(t), "s1")})
 	contextLimit := func() int {
 		now := d.modelNow()
 		return policy.LimitFor(now.Vendor, now.Window)
@@ -105,8 +102,7 @@ func TestUnofferedModelWarnsOnceForTheSession(t *testing.T) {
 	if _, err := st.SetBackendTarget("s1", "alpha", "", "gone"); err != nil {
 		t.Fatalf("SetBackendTarget: %v", err)
 	}
-	d := newSessionDriver(clitext.NewMessages(), "s1", nil, nil, nil, io.Discard)
-	d.terms = liveModelTerms(st, switchingModels(t), "s1")
+	d := testDriver(driverNeeds{name: "s1", terms: liveModelTerms(st, switchingModels(t), "s1")})
 	for range 10 {
 		d.modelNow()
 	}

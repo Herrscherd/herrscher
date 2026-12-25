@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -14,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -52,12 +52,16 @@ func newNamedParkingDriver(t *testing.T, name string, gate budgetGate) (*session
 	return parkingDriverOn(st, name, gate)
 }
 
-func parkingDriverOn(st *state.State, name string, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
+func parkingDriverOn(st parkedturns.Store, name string, gate budgetGate) (*sessionDriver, chan contracts.Event, chan contracts.Event) {
 	a := &fanRecorder{}
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), name, []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-	d.gate = gate
+	d := testDriver(driverNeeds{
+		name:      name,
+		following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+		link:      bridgelink.New(toBridge, fromBridge),
+		gate:      gate,
+	})
 	d.parked = parkedturns.New(d.name, st)
 	return d, toBridge, fromBridge
 }

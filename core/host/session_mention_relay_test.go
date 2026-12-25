@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -34,11 +33,8 @@ func newRelayFixtureOver(t *testing.T, st *state.State) *relayFixture {
 	h := mentionHub(t, st, &fx.sent)
 	fx.table = newSessionTable(clitext.NewMessages(), fixedLanguageSource(i18n.English), nil)
 	fx.table.routes = h.routeMention
-	fx.lead = newSessionDriver(clitext.NewMessages(), "lead", nil, nil, nil, io.Discard)
-	fx.lead.emitTap = func(event contracts.Event) { fx.events = append(fx.events, event) }
-	fx.worker = newSessionDriver(clitext.NewMessages(), "worker", nil, nil, nil, io.Discard)
-	fx.lead.sessions = fx.table
-	fx.worker.sessions = fx.table
+	fx.lead = testDriver(driverNeeds{name: "lead", publish: func(event contracts.Event) { fx.events = append(fx.events, event) }, sessions: fx.table, cursors: st})
+	fx.worker = testDriver(driverNeeds{name: "worker", sessions: fx.table})
 	fx.table.register("lead", fx.lead)
 	fx.table.register("worker", fx.worker)
 	return fx

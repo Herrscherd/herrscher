@@ -720,7 +720,7 @@ func TestAListingCutShortSaysSoAndItsJSONStaysTheEntries(t *testing.T) {
 
 func startedSessionDriver(t *testing.T, name string, gateways []contracts.GatewaySet) *sessionDriver {
 	t.Helper()
-	driver := newSessionDriver(clitext.NewMessages(), name, gateways, nil, nil, io.Discard)
+	driver := testDriver(driverNeeds{name: name, following: followedBy(gateways...)})
 	driver.delivery.Start(t.Context())
 	return driver
 }

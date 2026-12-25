@@ -2,17 +2,16 @@ package host
 
 import (
 	"context"
-	"io"
 	"strings"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -50,10 +49,13 @@ func TestASessionOnAnOrgConnectionFinishesItsTurnThenStopsWhenThePersonLeaves(t 
 
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
-	d := newSessionDriver(clitext.NewMessages(), choiceSession, nil, toBridge, fromBridge, io.Discard)
-	d.keepsAccess = sessionKeepsAccess(st, choiceSession)
 	var tapped []contracts.Event
-	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
+	d := testDriver(driverNeeds{
+		name:        choiceSession,
+		link:        bridgelink.New(toBridge, fromBridge),
+		publish:     func(e contracts.Event) { tapped = append(tapped, e) },
+		keepsAccess: sessionKeepsAccess(st, choiceSession),
+	})
 	ctx := context.Background()
 
 	if _, _, started := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Who: choiceAlice, Text: "premier", TurnID: newTurnID()}}); !started {

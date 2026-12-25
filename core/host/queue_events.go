@@ -9,10 +9,10 @@ import (
 )
 
 func (d *sessionDriver) announceQueue(change contracts.QueueOp, messageID string) {
-	if d.emitTap == nil {
+	if d.publish == nil {
 		return
 	}
-	d.emitTap(contracts.Event{T: eventwire.EventQueue, Value: messageID, Queue: &contracts.QueueChange{Op: change}, SessionIncarnation: d.incarnation})
+	d.publish(contracts.Event{T: eventwire.EventQueue, Value: messageID, Queue: &contracts.QueueChange{Op: change}, SessionIncarnation: d.incarnation})
 }
 
 func (d *sessionDriver) abandonDrained(ctx context.Context, drained []queued) {

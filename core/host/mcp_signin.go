@@ -79,8 +79,7 @@ func (n operatorSignInNotice) tell(ctx context.Context, session string, notice c
 	return n.table.tellGatewaysRecorded(ctx, session, notice, abandon, n.ledger)
 }
 
-type signInWatch struct {
-	driver   *sessionDriver
+type signInDesk struct {
 	store    *state.State
 	keeper   *mcpregistry.Keeper
 	arrivals *signinwait.Arrivals
@@ -88,18 +87,30 @@ type signInWatch struct {
 	limit    time.Duration
 }
 
-func (t *sessionTable) attachSignIns(driver *sessionDriver) {
+func (t *sessionTable) signIns() *signInDesk {
 	if t.store == nil {
-		return
+		return nil
 	}
-	driver.signIns = signInWatch{
-		driver:   driver,
+	return &signInDesk{
 		store:    t.store,
 		keeper:   t.keeper,
 		arrivals: t.arrivals,
 		notice:   operatorSignInNotice{table: t, ledger: t.ledger},
 		limit:    mcpregistry.SignInWait,
-	}.gate()
+	}
+}
+
+func (s *signInDesk) gateOf(driver *sessionDriver) *signinwait.Gate {
+	if s == nil {
+		return signinwait.Open()
+	}
+	return signInWatch{signInDesk: s, driver: driver}.gate()
+}
+
+type signInWatch struct {
+	*signInDesk
+
+	driver *sessionDriver
 }
 
 func (w signInWatch) gate() *signinwait.Gate {

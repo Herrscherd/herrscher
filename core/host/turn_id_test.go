@@ -2,15 +2,14 @@ package host
 
 import (
 	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/outbox"
@@ -38,9 +37,12 @@ func (g *turnIDRoutedGateway) EmitTo(_ contracts.Conversation, e contracts.Event
 
 func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
 	var got []state.TranscriptEntry
-	d := newSessionDriver(clitext.NewMessages(), "s", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
+	d := testDriver(driverNeeds{
+		name: "s",
+		link: bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
+		sink: sessionSink{Transcript: func(e state.TranscriptEntry) error { got = append(got, e); return nil }},
+	})
 	mustStartLink(t.Context(), t, d)
-	d.sink.Transcript = func(e state.TranscriptEntry) error { got = append(got, e); return nil }
 
 	d.mark.Open("turn-7")
 	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "hi", "hi", 0, turnUsage{}))
@@ -89,13 +91,13 @@ func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {
 func TestEveryReplyFanOutCarriesItsTurnID(t *testing.T) {
 	plain := &turnIDPlainGateway{}
 	routed := &turnIDRoutedGateway{}
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{
-		{Gateway: plain, Reader: plain},
-		{Gateway: routed, Reader: routed},
-	}, nil, nil, io.Discard)
-	d.mark.Open("turn-7")
 	var tapped []contracts.Event
-	d.emitTap = func(e contracts.Event) { tapped = append(tapped, e) }
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: plain, Reader: plain}, contracts.GatewaySet{Gateway: routed, Reader: routed}),
+		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
+	})
+	d.mark.Open("turn-7")
 
 	ctx := context.Background()
 	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "en cours"}, outbox.Frame{}, false)
@@ -122,10 +124,14 @@ func TestTurnRecordsUserAndAssistantWithTheTurnID(t *testing.T) {
 	var entries []state.TranscriptEntry
 	gateway := &turnIDPlainGateway{}
 	fromBridge := make(chan contracts.Event, 1)
-	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway, Reader: gateway}}, make(chan contracts.Event, 8), fromBridge, io.Discard)
+	d := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway}),
+		link:      bridgelink.New(make(chan contracts.Event, 8), fromBridge),
+		terms:     func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} },
+		sink:      sessionSink{Transcript: func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }},
+	})
 	mustStartLink(t.Context(), t, d)
-	d.sink.Transcript = func(e state.TranscriptEntry) error { entries = append(entries, e); return nil }
-	d.terms = func() modelcatalog.Terms { return modelcatalog.Terms{Rates: spruceRates()} }
 	ctx := context.Background()
 
 	event, guard, ok := d.prepareTurn(ctx, queued{ev: contracts.Event{T: eventwire.EventInput, Text: "bonjour", TurnID: "turn-9"}})

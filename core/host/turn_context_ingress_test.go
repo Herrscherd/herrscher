@@ -2,14 +2,13 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func TestSubmitCarriesTheGatewayTurnContextToTheBridge(t *testing.T) {
@@ -17,8 +16,7 @@ func TestSubmitCarriesTheGatewayTurnContextToTheBridge(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		_, stop := tapping(d)
+		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
 		turn := &contracts.TurnContext{Speaker: contracts.TurnSpeaker{Name: "jane", ID: "42"}}
@@ -46,8 +44,7 @@ func TestSubmitWithoutGatewayContextKeepsTurnNil(t *testing.T) {
 		a := &fanRecorder{}
 		toBridge := make(chan contracts.Event, 4)
 		fromBridge := make(chan contracts.Event, 4)
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-		_, stop := tapping(d)
+		d, _, stop := startTapped(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}), link: bridgelink.New(toBridge, fromBridge)})
 		defer stop()
 
 		if err := d.submit(context.Background(), contracts.Inbound{
@@ -71,8 +68,11 @@ func TestSubmitWithoutGatewayContextKeepsTurnNil(t *testing.T) {
 func TestTurnContextNeverLeavesTheHostInBroadcasts(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := &fanRecorder{}
-		d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, make(chan contracts.Event, 4), make(chan contracts.Event, 4), io.Discard)
-		seen, stop := tapping(d)
+		d, seen, stop := startTapped(driverNeeds{
+			name:      "s1",
+			following: followedBy(contracts.GatewaySet{Gateway: a, Reader: a}),
+			link:      bridgelink.New(make(chan contracts.Event, 4), make(chan contracts.Event, 4)),
+		})
 		defer stop()
 
 		turn := &contracts.TurnContext{Speaker: contracts.TurnSpeaker{Name: "jane"}}

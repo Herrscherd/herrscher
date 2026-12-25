@@ -2,7 +2,6 @@ package host
 
 import (
 	"bytes"
-	"io"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -88,8 +87,7 @@ func TestOutsideTheQuietWindowAccountNoticesReachTheGateway(t *testing.T) {
 func quietDriver(t *testing.T, window approval.QuietHours, gateway contracts.Gateway) (*sessionTable, *sessionDriver) {
 	t.Helper()
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: gateway}}, nil, nil, io.Discard)
-	driver.deliverThrough(quietAtNoon(t, window))
+	driver := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway}), quiet: quietAtNoon(t, window)})
 	table.register("s1", driver)
 	return table, driver
 }
@@ -143,7 +141,6 @@ func (g *emittingNoticeGateway) Emit(event contracts.Event) {
 func TestAFailedCompactionDuringTheQuietWindowSendsNoNoticeToTheGateway(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 	failure := unavailableCompaction(t)
 
 	compactionVoice{driver: driver}.Fail(t.Context(), failure)
@@ -189,7 +186,6 @@ func TestOutsideTheQuietWindowTheUnsentFilesStatusReachesTheGateway(t *testing.T
 func TestQuietWindowHoldsTheRefusedAttachmentTextButNotTheReply(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 	reply := contracts.Event{T: eventwire.EventReply, Done: true, Text: "voici la réponse"}
 
 	driver.fanOutReply(t.Context(), reply, outbox.Frame{Refused: []string{"secret.bin"}}, false)
@@ -211,7 +207,6 @@ func TestQuietWindowHoldsTheRefusedAttachmentTextButNotTheReply(t *testing.T) {
 func TestOutsideTheQuietWindowTheRefusedAttachmentTextReachesTheGateway(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAfterNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 
 	driver.fanOutReply(t.Context(), contracts.Event{T: eventwire.EventReply, Done: true, Text: "voici la réponse"}, outbox.Frame{Refused: []string{"secret.bin"}}, false)
 
@@ -226,7 +221,6 @@ func TestOutsideTheQuietWindowTheRefusedAttachmentTextReachesTheGateway(t *testi
 func TestQuietWindowHoldsANoticeFannedOutToTheGateway(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 
 	driver.fanOutNotice(t.Context(), accountNotice())
 
@@ -262,7 +256,6 @@ func TestAConnectorNoticeNotHeardOutsideTheWindowIsAWarning(t *testing.T) {
 func TestQuietWindowSendsOnlyTheBareCompactionFailureForABridgeGone(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 	failure := hungUpCompaction(t)
 
 	compactionVoice{driver: driver}.Fail(t.Context(), failure)
@@ -275,7 +268,6 @@ func TestQuietWindowSendsOnlyTheBareCompactionFailureForABridgeGone(t *testing.T
 func TestOutsideTheQuietWindowABridgeGoneCarriesItsReason(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAfterNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 	failure := hungUpCompaction(t)
 
 	compactionVoice{driver: driver}.Fail(t.Context(), failure)
@@ -287,9 +279,13 @@ func TestOutsideTheQuietWindowABridgeGoneCarriesItsReason(t *testing.T) {
 
 func TestQuietWindowHoldsAHostStatusOfFanOut(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
-	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	var tapped []contracts.Event
-	driver.emitTap = func(event contracts.Event) { tapped = append(tapped, event) }
+	tap := &socketTap{}
+	driver := testDriver(driverNeeds{
+		name:      "s1",
+		following: followedBy(contracts.GatewaySet{Gateway: gateway}),
+		quiet:     quietAtNoon(t, windowAroundNoon()),
+		publish:   tap.record,
+	})
 
 	driver.fanOutHost(t.Context(), contracts.Event{T: eventwire.EventStatus, Text: "budget atteint"})
 
@@ -298,7 +294,7 @@ func TestQuietWindowHoldsAHostStatusOfFanOut(t *testing.T) {
 			t.Fatalf("a host status reached the gateway during the quiet window: %+v", event)
 		}
 	}
-	if len(tapped) != 1 {
+	if tapped := tap.snapshot(); len(tapped) != 1 {
 		t.Fatalf("the host status reached the events socket %d times, want once: the socket is never held", len(tapped))
 	}
 }
@@ -306,7 +302,6 @@ func TestQuietWindowHoldsAHostStatusOfFanOut(t *testing.T) {
 func TestOutsideTheQuietWindowAHostStatusReachesTheGateway(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAfterNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 
 	driver.fanOutHost(t.Context(), contracts.Event{T: eventwire.EventStatus, Text: "budget atteint"})
 
@@ -321,7 +316,6 @@ func TestOutsideTheQuietWindowAHostStatusReachesTheGateway(t *testing.T) {
 func TestQuietWindowHoldsACompactionProgressDetail(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 
 	compactionVoice{driver: driver}.Say(t.Context(), contracts.Event{T: eventwire.EventStatus, Text: "compactage en cours"})
 
@@ -335,7 +329,6 @@ func TestQuietWindowHoldsACompactionProgressDetail(t *testing.T) {
 func TestQuietWindowLetsTheAgentReplyAndASignInThrough(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 
 	driver.fanOut(t.Context(), contracts.Event{T: eventwire.EventReply, Done: true, Text: "réponse de l'agent"})
 	driver.fanOutNotice(t.Context(), contracts.Notice{Code: contracts.CodeMCPSignInRequired})
@@ -353,7 +346,6 @@ func TestQuietWindowLetsTheAgentReplyAndASignInThrough(t *testing.T) {
 func TestQuietWindowHoldsThePluginNoteOfACompaction(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAroundNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 
 	compactionVoice{driver: driver}.Say(t.Context(), compactionDoneEvent(t, "note du plugin", 0))
 
@@ -367,7 +359,6 @@ func TestQuietWindowHoldsThePluginNoteOfACompaction(t *testing.T) {
 func TestOutsideTheQuietWindowThePluginNoteReachesTheGateway(t *testing.T) {
 	gateway := &emittingNoticeGateway{noticeGateway: newNoticeGateway()}
 	_, driver := quietDriver(t, windowAfterNoon(), gateway)
-	driver.emitTap = func(contracts.Event) {}
 
 	compactionVoice{driver: driver}.Say(t.Context(), compactionDoneEvent(t, "note du plugin", 0))
 

@@ -2,25 +2,27 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 func abandonDriver(h *hub, toBridge, from chan contracts.Event) *sessionDriver {
-	d := newSessionDriver(clitext.NewMessages(), "main", nil, toBridge, from, io.Discard)
-	d.gate = noBudgetGate{}
-	d.sink = sessionSink{
-		Transcript:  func(e state.TranscriptEntry) error { return h.appendTranscript("main", e) },
-		TurnOpened:  func(turnID string) { h.openTurnMark("main", turnID) },
-		TurnSettled: func(turnID string) { h.clearTurnMark("main", turnID) },
-	}
+	d := testDriver(driverNeeds{
+		name: "main",
+		link: bridgelink.New(toBridge, from),
+		gate: noBudgetGate{},
+		sink: sessionSink{
+			Transcript:  func(e state.TranscriptEntry) error { return h.appendTranscript("main", e) },
+			TurnOpened:  func(turnID string) { h.openTurnMark("main", turnID) },
+			TurnSettled: func(turnID string) { h.clearTurnMark("main", turnID) },
+		},
+	})
 	return d
 }
 

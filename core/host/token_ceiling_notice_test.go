@@ -2,18 +2,15 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
 func TestTokenCeilingEventCarriesTheCodeAndItsFigures(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", []contracts.GatewaySet{}, nil, nil, io.Discard)
 	var bus []contracts.Event
-	driver.emitTap = func(event contracts.Event) { bus = append(bus, event) }
+	driver := testDriver(driverNeeds{name: "alpha", publish: func(event contracts.Event) { bus = append(bus, event) }})
 
 	driver.enforceTokenGuard(context.Background(), &tokenGuard{headroom: 20, capped: true}, contracts.Event{TokensIn: 80})
 

@@ -2,21 +2,19 @@ package host
 
 import (
 	"context"
-	"io"
 	"testing"
 	"testing/synctest"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func shutdownDriver(t *testing.T) (*sessionDriver, *socketTap) {
 	t.Helper()
-	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
-	driver.emitTap = tap.record
+	driver := testDriver(driverNeeds{name: "api", link: bridgelink.New(make(chan contracts.Event, 1), make(chan contracts.Event, 1)), publish: tap.record})
 	driver.turn <- struct{}{}
 	return driver, tap
 }

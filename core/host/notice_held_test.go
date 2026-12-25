@@ -35,8 +35,8 @@ func TestTheFirstRegisteredSessionReceivesTheHeldNotice(t *testing.T) {
 	})
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.onRegister = notices.deliverHeld
-	table.register("first", newSessionDriver(clitext.NewMessages(), "first", nil, nil, nil, nil))
-	table.register("second", newSessionDriver(clitext.NewMessages(), "second", nil, nil, nil, nil))
+	table.register("first", testDriver(driverNeeds{name: "first"}))
+	table.register("second", testDriver(driverNeeds{name: "second"}))
 	if !slices.Equal(delivered, []string{"first"}) {
 		t.Fatalf("delivered to %v, want the first registered session only", delivered)
 	}
@@ -71,7 +71,7 @@ func TestASessionRegisteredWhileTheNoticeIsHeldReceivesIt(t *testing.T) {
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.onRegister = notices.deliverHeld
 	sessions := func() []string {
-		table.register("late", newSessionDriver(clitext.NewMessages(), "late", nil, nil, nil, nil))
+		table.register("late", testDriver(driverNeeds{name: "late"}))
 		return nil
 	}
 	unreadableLedgerNotice(notices, sessions)("alpha")

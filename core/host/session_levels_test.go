@@ -2,14 +2,12 @@ package host
 
 import (
 	"context"
-	"io"
 	"slices"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvalview"
@@ -40,8 +38,7 @@ func levelEventTypes(events []contracts.Event) []string {
 
 func TestAgreementsLevelReceivesOnlyEndOfTurnReplies(t *testing.T) {
 	var quiet, loud []contracts.Event
-	d := newSessionDriver(clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud)}, nil, nil, io.Discard)
-	holdChatToAgreements(d)
+	d := testDriver(driverNeeds{name: "alpha", following: chatHeldToAgreements(levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud))})
 
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventThinking, Text: "hmm"})
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "par"})
@@ -57,8 +54,7 @@ func TestAgreementsLevelReceivesOnlyEndOfTurnReplies(t *testing.T) {
 
 func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 	var quiet, loud []contracts.Event
-	d := newSessionDriver(clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud)}, nil, nil, io.Discard)
-	holdChatToAgreements(d)
+	d := testDriver(driverNeeds{name: "alpha", following: chatHeldToAgreements(levelRecordingDep("chat", &quiet), levelRecordingDep("relay", &loud))})
 
 	d.prompter().AskApproval(context.Background(), approvalview.Asked{ID: "ap-level", Request: approval.Request{Tool: approval.VerbTool, Subject: "session send alpha", Shown: "session send alpha"}, Deadline: time.Now().Add(time.Minute)})
 
@@ -72,8 +68,7 @@ func TestAgreementsLevelStillAnnouncesApprovals(t *testing.T) {
 
 func TestAgreementsLevelHoldsPartialReplies(t *testing.T) {
 	var quiet []contracts.Event
-	d := newSessionDriver(clitext.NewMessages(), "alpha", []Deps{levelRecordingDep("chat", &quiet)}, nil, nil, io.Discard)
-	holdChatToAgreements(d)
+	d := testDriver(driverNeeds{name: "alpha", following: chatHeldToAgreements(levelRecordingDep("chat", &quiet))})
 
 	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventReply, Text: "half"})
 

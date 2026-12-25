@@ -3,14 +3,13 @@ package host
 import (
 	"context"
 	"errors"
-	"io"
 	"slices"
 	"testing"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -30,21 +29,26 @@ type settleOrder struct {
 
 func newSettleOrder(refused string) *settleOrder {
 	order := &settleOrder{}
-	d := newSessionDriver(clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
-	d.gate = noBudgetGate{}
+	d := testDriver(driverNeeds{
+		name: "main",
+		link: bridgelink.New(make(chan contracts.Event, 8), make(chan contracts.Event, 8)),
+		gate: noBudgetGate{},
+		sink: sessionSink{
+			Transcript: func(e state.TranscriptEntry) error {
+				step := e.Role
+				if e.Kind == turnInterruptedKind {
+					step = stepInterrupted
+				}
+				if step == refused {
+					return errTraceRefused
+				}
+				order.steps = append(order.steps, step)
+				return nil
+			},
+			TurnSettled: func(string) { order.steps = append(order.steps, stepSettled) },
+		},
+	})
 	d.mark.Open("turn-1")
-	d.sink.Transcript = func(e state.TranscriptEntry) error {
-		step := e.Role
-		if e.Kind == turnInterruptedKind {
-			step = stepInterrupted
-		}
-		if step == refused {
-			return errTraceRefused
-		}
-		order.steps = append(order.steps, step)
-		return nil
-	}
-	d.sink.TurnSettled = func(string) { order.steps = append(order.steps, stepSettled) }
 	order.driver = d
 	return order
 }

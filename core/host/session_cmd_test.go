@@ -41,21 +41,17 @@ func compactCmdFixture(t *testing.T, vendor string) compactCmd {
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "api", Vendor: vendor}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	queue := testQueue(1)
-	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	driver := delivering(&sessionDriver{
-		audience:       followedBy(),
-		messages:       clitext.NewMessages(),
-		persists:       newPersistWrites(),
+	instructions := new(instructedStage)
+	driver := testDriver(driverNeeds{
 		name:           "api",
 		terms:          func() modelcatalog.Terms { return modelcatalog.Terms{Vendor: vendor} },
-		queue:          queue,
+		policy:         policyOf(t, withStage(compactSettings(compaction.DefaultPercent, "oak"), "oak", instructions)),
+		queueCapacity:  1,
 		enqueueTimeout: time.Second,
 	})
-	instructions := new(instructedStage)
-	driver.compactWith(policyOf(t, withStage(compactSettings(compaction.DefaultPercent, "oak"), "oak", instructions)), neverCompacted)
+	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("api", driver)
-	return compactCmd{store: store, sessions: sessions, queue: queue, instructions: instructions}
+	return compactCmd{store: store, sessions: sessions, queue: driver.queue, instructions: instructions}
 }
 
 func (c compactCmd) runQueued(t *testing.T) string {

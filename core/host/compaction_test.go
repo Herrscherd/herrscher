@@ -206,15 +206,6 @@ func compactionDoneEvent(t *testing.T, note string, tokens int) contracts.Event 
 	return contracts.Event{T: eventwire.EventCompactionDone, Value: value, Text: note, Tokens: tokens}
 }
 
-func compactionFailedEvent(t *testing.T, payload eventwire.CompactionFailure) contracts.Event {
-	t.Helper()
-	value, err := protocol.EncodeCompactionFailure(payload)
-	if err != nil {
-		t.Fatalf("EncodeCompactionFailure: %v", err)
-	}
-	return contracts.Event{T: eventwire.EventCompactionFailed, Value: value}
-}
-
 func nextFrame(t *testing.T, f *compactFixture) contracts.Event {
 	t.Helper()
 	select {
@@ -335,7 +326,7 @@ func TestBackendWithoutCompactorIsRefusedBeforeAnySend(t *testing.T) {
 	if got.notice.Code != contracts.CodeCompactUnavailable {
 		t.Fatalf("notice code = %v, want %v", got.notice.Code, contracts.CodeCompactUnavailable)
 	}
-	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
+	requireUnavailable(t, failed)
 	expectNoFrame(t, f)
 }
 
@@ -345,18 +336,18 @@ func TestCompactFailureCodeIsKeptWhenNoGatewayIsLinked(t *testing.T) {
 	})
 	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
-	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
+	requireUnavailable(t, failed)
 	expectNoFrame(t, f)
 }
 
-func requireFailure(t *testing.T, failed contracts.Event, code contracts.Code, reason string) {
+func requireUnavailable(t *testing.T, failed contracts.Event) {
 	t.Helper()
 	payload, err := eventwire.DecodeCompactionFailure(failed.Value)
 	if err != nil {
 		t.Fatalf("compaction_failed value = %q, want a payload: %v", failed.Value, err)
 	}
-	if codeOf(payload.Notice) != uint16(code) || payload.Reason != reason {
-		t.Fatalf("compaction_failed payload = %+v, want code %d and reason %q", payload, code, reason)
+	if codeOf(payload.Notice) != uint16(contracts.CodeCompactUnavailable) || payload.Reason != "" {
+		t.Fatalf("compaction_failed payload = %+v, want code %d without a reason", payload, contracts.CodeCompactUnavailable)
 	}
 }
 

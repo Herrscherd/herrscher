@@ -219,7 +219,7 @@ func TestUnsupportedCompactionFailureTravelsAsANotice(t *testing.T) {
 	if got.notice.Code != contracts.CodeCompactUnavailable {
 		t.Fatalf("notice = %+v, want compact.unavailable", got.notice)
 	}
-	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
+	requireUnavailable(t, failed)
 	if reason := reasonText(t, got.notice); !strings.Contains(reason, `"s1"`) || !strings.Contains(reason, `"otherkind"`) {
 		t.Fatalf("reason = %q, want the session and its vendor", reason)
 	}
@@ -318,7 +318,7 @@ func TestFailurePayloadIsKeptWhenTheFullQueueDropsItsNotice(t *testing.T) {
 	blockNotices(t, f.driver, gateway)
 	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
-	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
+	requireUnavailable(t, failed)
 }
 
 func TestFullNoticeQueueDropsTheNoticeAndTheTurnAdvances(t *testing.T) {
@@ -478,7 +478,7 @@ func TestPostOnlyGatewayAndNoticeSinkEachReceiveTheNoticeOnce(t *testing.T) {
 	})
 	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
-	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
+	requireUnavailable(t, failed)
 	got := awaitNotice(t, sink)
 	if got.notice.Code != contracts.CodeCompactUnavailable {
 		t.Fatalf("notice = %+v, want compact.unavailable", got.notice)
@@ -507,7 +507,7 @@ func TestRefusedFailureNoticeTapsTheFailureOnce(t *testing.T) {
 	askCompaction(t, f.driver)
 	failed := waitEmitted(t, f, eventwire.EventCompactionFailed)
 	awaitCall(t, gateway.calls)
-	requireFailure(t, failed, contracts.CodeCompactUnavailable, "")
+	requireUnavailable(t, failed)
 	awaitRelayedCode(t, gateway.events, eventwire.EventCompactionFailed)
 	if n := len(f.emittedOf(eventwire.EventCompactionFailed)); n != 1 {
 		t.Fatalf("compaction_failed tapped %d times, want exactly once", n)

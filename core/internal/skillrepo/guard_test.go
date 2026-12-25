@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -536,5 +537,57 @@ func TestFetchStopsTheCloneWhenItsGitMetadataOutgrowsTheLimit(t *testing.T) {
 	_, err := Fetch(context.Background(), limits, repo, "", filepath.Join(t.TempDir(), "checkout"))
 	if !errors.Is(err, ErrRepoTooLarge) {
 		t.Fatalf("Fetch = %v, want ErrRepoTooLarge while the clone writes its git metadata", err)
+	}
+}
+
+func fakeGit(t *testing.T, script string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake git is a shell script")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "git")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if found, err := exec.LookPath("git"); err != nil || found != path {
+		t.Fatalf("LookPath(git) = %q, %v, want the fake git %q", found, err, path)
+	}
+}
+
+func TestFetchStopsTheGitProcessWhenTheCheckoutOutgrowsTheLimit(t *testing.T) {
+	witness := filepath.Join(t.TempDir(), "witness")
+	fakeGit(t, `if [ "$1" != clone ]; then exit 1; fi
+for arg; do dir=$arg; done
+mkdir -p "$dir"
+head -c 200000 /dev/zero > "$dir/big"
+sleep 3
+: > "`+witness+`"
+exit 0
+`)
+	limits := DefaultLimits()
+	limits.MaxBytes = 64 << 10
+	_, err := Fetch(context.Background(), limits, "https://example.test/r.git", "", filepath.Join(t.TempDir(), "checkout"))
+	if !errors.Is(err, ErrRepoTooLarge) {
+		t.Fatalf("Fetch = %v, want ErrRepoTooLarge", err)
+	}
+	if _, statErr := os.Stat(witness); statErr == nil {
+		t.Fatal("the git process ran to its end after the checkout outgrew the limit")
+	}
+}
+
+func TestFetchRefusesGitMetadataTooLargeEvenWhenGitExitsCleanly(t *testing.T) {
+	fakeGit(t, `if [ "$1" != clone ]; then exit 1; fi
+for arg; do dir=$arg; done
+mkdir -p "$dir/.git"
+head -c 200000 /dev/zero > "$dir/.git/big"
+exit 0
+`)
+	limits := DefaultLimits()
+	limits.MaxBytes = 64 << 10
+	_, err := Fetch(context.Background(), limits, "https://example.test/r.git", "", filepath.Join(t.TempDir(), "checkout"))
+	if !errors.Is(err, ErrRepoTooLarge) {
+		t.Fatalf("Fetch = %v, want ErrRepoTooLarge rather than a checkout failure", err)
 	}
 }

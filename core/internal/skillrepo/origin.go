@@ -57,7 +57,7 @@ func checkScpLike(origin string) error {
 	address := origin
 	if atSign := strings.LastIndexByte(origin, '@'); atSign >= 0 {
 		user := origin[:atSign]
-		if user == "" || refusedUser(user) {
+		if refusedUser(user) {
 			return ErrOriginRefused
 		}
 		address = origin[atSign+1:]
@@ -70,7 +70,7 @@ func checkScpLike(origin string) error {
 }
 
 func refusedUser(user string) bool {
-	return strings.HasPrefix(user, "-") || strings.ContainsAny(user, ":/")
+	return user == "" || strings.HasPrefix(user, "-") || strings.ContainsAny(user, ":/")
 }
 
 func checkURL(origin string) error {

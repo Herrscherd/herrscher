@@ -499,8 +499,10 @@ that loads.
 ## Following a git repository: `skill repo`
 
 `skill repo follow <origin>` follows a git repository as a source of skills. The origin is a
-local absolute path, or an `https`, `ssh`, `git` or scp-style address. An origin that contains a
-password, a query, a fragment, that starts with `-`, or that is a relative local path is refused.
+local absolute path, or an `https`, `ssh`, `git`, `file` or scp-style address. An origin that
+contains a password, a query, a fragment, that starts with `-`, or that is a relative local path is
+refused. The user part of an address must not be empty, must not start with `-`, and must not
+contain `:` or `/`; otherwise the address is refused.
 `--ref` picks the branch or tag, `--path` the folder of the repository to read, and `--owner` the
 owner of the skills created.
 

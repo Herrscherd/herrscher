@@ -105,13 +105,17 @@ func TestCheckOriginRefusesAddressesThatCouldRunOrLeakCredentials(t *testing.T) 
 		"git@-example.test:r.git",
 		"ssh://git@-example.test/r.git",
 		"ssh://-oProxyCommand=touch@example.test/r.git",
+		"@example.test:r.git",
+		"ssh://@example.test/r.git",
+		"ssh://%2Doption@example.test/r.git",
+		"ssh://a%3Ab@example.test/r.git",
 	}
 	for _, origin := range refused {
 		if err := CheckOrigin(origin); !errors.Is(err, ErrOriginRefused) {
 			t.Errorf("CheckOrigin(%q) = %v, want ErrOriginRefused", origin, err)
 		}
 	}
-	for _, origin := range []string{"https://example.test/r.git", "ssh://git@example.test/r.git", "git@example.test:groupe/r.git", "example.test:groupe/r.git", "/srv/skills.git", "C:\\skills\\r.git", "C:/skills/r.git"} {
+	for _, origin := range []string{"https://example.test/r.git", "https://hote/x", "ssh://git@example.test/r.git", "ssh://git@hote/x", "git@example.test:groupe/r.git", "git@hote:groupe/depot", "example.test:groupe/r.git", "/srv/skills.git", "C:\\skills\\r.git", "C:/skills/r.git"} {
 		if err := CheckOrigin(origin); err != nil {
 			t.Errorf("CheckOrigin(%q) = %v, want nil", origin, err)
 		}

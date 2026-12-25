@@ -32,6 +32,30 @@ func TestRepoListShowsEachFollowsStateAndItsCheck(t *testing.T) {
 	}
 }
 
+func TestRepoListKeepsAFollowWhoseOwnerOrgIsGone(t *testing.T) {
+	skillImportHome(t)
+	st := skillTestStore(t)
+	h := skillTestHub(t, st)
+	repo := skillRepoUpstream(t)
+	lib := skilllibrary.Open(skillLibraryRoot(statePathOf(st)), nil)
+	owner, err := skilllibrary.NewOwner(skilllibrary.OwnerOrg, "gone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	author, err := skilllibrary.NewAuthor(skillTestAlice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.AddFollow(t.Context(), skilllibrary.Follow{Origin: repo, Owner: owner, By: author}); err != nil {
+		t.Fatal(err)
+	}
+
+	list := skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "repo", "list")
+	if !strings.Contains(list, repo) || !strings.Contains(list, "gone") {
+		t.Fatalf("list drops the follow of a gone owner: %q", list)
+	}
+}
+
 func TestRepoCheckShowsAFollowThatCannotBeReadWithItsReason(t *testing.T) {
 	skillImportHome(t)
 	st := skillTestStore(t)

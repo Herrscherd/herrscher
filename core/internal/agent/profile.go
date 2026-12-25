@@ -31,8 +31,6 @@ const (
 	defaultReviewerFile = "default-reviewer"
 )
 
-var defaultFiles = []string{defaultAgentFile, defaultReviewerFile}
-
 var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 // ProfileValueError reports a profile value the store refuses to write, naming the field it belongs to and the value as given.
@@ -265,7 +263,7 @@ func (s *Store) setDefaultLocked(file, name string) error {
 }
 
 func (s *Store) retargetDefaultsLocked(name, newName string) error {
-	for _, file := range defaultFiles {
+	for _, file := range []string{defaultAgentFile, defaultReviewerFile} {
 		current, err := s.readDefaultLocked(file)
 		if err != nil {
 			return err
@@ -280,7 +278,7 @@ func (s *Store) retargetDefaultsLocked(name, newName string) error {
 }
 
 func (s *Store) readDefaultLocked(file string) (string, error) {
-	buf, err := os.ReadFile(filepath.Join(s.root, file))
+	buf, err := os.ReadFile(filepath.Clean(filepath.Join(s.root, file)))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}

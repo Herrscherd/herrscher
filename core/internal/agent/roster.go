@@ -194,14 +194,14 @@ func DefaultInUse(source DefaultSource, log *slog.Logger) string {
 func namedInUse(read func() (string, error), get func(string) (Agent, bool), log *slog.Logger, role string) string {
 	name, err := read()
 	if err != nil {
-		log.Warn(role+" ignored, its file cannot be read", "err", err)
+		log.Warn("default ignored, its file cannot be read", "role", role, "err", err)
 		return ""
 	}
 	if name == "" {
 		return ""
 	}
 	if _, found := get(name); !found {
-		log.Warn(role+" ignored, the agent it names does not exist", "agent", name)
+		log.Warn("default ignored, the agent it names does not exist", "role", role, "agent", name)
 		return ""
 	}
 	return name

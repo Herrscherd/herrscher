@@ -143,9 +143,9 @@ func TestAgentSetDefaultReviewerRefusesAnUnknownAgent(t *testing.T) {
 
 func reviewersOf(agents []shownProfile) []string {
 	var names []string
-	for _, profile := range agents {
-		if profile.DefaultReviewer {
-			names = append(names, profile.Name)
+	for index := range agents {
+		if agents[index].DefaultReviewer {
+			names = append(names, agents[index].Name)
 		}
 	}
 	return names

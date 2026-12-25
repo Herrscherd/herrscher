@@ -29,7 +29,9 @@ const (
 	AxisDocs
 )
 
-var reviewAxes = []ReviewAxis{AxisCI, AxisArchitecture, AxisPerformance, AxisQuality, AxisSecurity, AxisBugs, AxisComments, AxisDocs}
+func reviewAxes() []ReviewAxis {
+	return []ReviewAxis{AxisCI, AxisArchitecture, AxisPerformance, AxisQuality, AxisSecurity, AxisBugs, AxisComments, AxisDocs}
+}
 
 // MarshalText writes the wire word of the axis and refuses a value that is none of the eight.
 func (a ReviewAxis) MarshalText() ([]byte, error) {
@@ -42,7 +44,7 @@ func (a ReviewAxis) MarshalText() ([]byte, error) {
 
 // UnmarshalText reads the wire word of an axis and refuses any other word.
 func (a *ReviewAxis) UnmarshalText(text []byte) error {
-	for _, candidate := range reviewAxes {
+	for _, candidate := range reviewAxes() {
 		if word, _ := candidate.word(); word == string(text) {
 			*a = candidate
 			return nil
@@ -109,7 +111,7 @@ func ParseAxes(text string) ([]AxisRemarks, error) {
 	if strings.TrimSpace(text) == "" {
 		return nil, nil
 	}
-	counts := map[ReviewAxis]int{}
+	counts := make(map[ReviewAxis]int)
 	for _, part := range strings.Split(text, ",") {
 		word, count, found := strings.Cut(strings.TrimSpace(part), "=")
 		if !found {
@@ -126,7 +128,7 @@ func ParseAxes(text string) ([]AxisRemarks, error) {
 		counts[axis] = remarks
 	}
 	axes := make([]AxisRemarks, 0, len(counts))
-	for _, axis := range reviewAxes {
+	for _, axis := range reviewAxes() {
 		if remarks, given := counts[axis]; given {
 			axes = append(axes, AxisRemarks{Axis: axis, Remarks: remarks})
 		}

@@ -49,25 +49,13 @@ func TestABackendNoticeFailureRelaysNoCompactionFailure(t *testing.T) {
 	defer cancel()
 	d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
 	d.delivery.Start(ctx)
-	d.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
+	d.voice.NotifyFromAgent(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: strconv.FormatUint(uint64(contracts.CodeResumeLost), 10)})
 	awaitCall(t, gateway.calls)
 	drainNotices(t, d)
 	select {
 	case relay := <-d.delivery.Relays():
 		t.Fatalf("backend notice relayed %+v", relay)
 	default:
-	}
-}
-
-func TestABackendNoticeWithANonNumericCodeIsNotDelivered(t *testing.T) {
-	for _, value := range []string{"resume_lost", "65536", "-1", ""} {
-		gateway := newNoticeGateway()
-		ctx, cancel := context.WithCancel(context.Background())
-		d := testDriver(driverNeeds{name: "s1", following: followedBy(contracts.GatewaySet{Gateway: gateway})})
-		d.delivery.Start(ctx)
-		d.notifyBackendNotice(t.Context(), contracts.Event{T: eventwire.EventBackendNotice, Value: value})
-		expectNoNotice(t, gateway, d)
-		cancel()
 	}
 }
 

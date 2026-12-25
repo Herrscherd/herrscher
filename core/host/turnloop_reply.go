@@ -7,9 +7,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/eventwire"
-	"github.com/Herrscherd/herrscher/core/internal/session/audience"
-	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -27,7 +24,8 @@ func (d *sessionDriver) completeTurn(ctx context.Context, event contracts.Event,
 	if event.Outcome == contracts.TurnInterrupted && d.sink.TurnInterrupted != nil {
 		d.sink.TurnInterrupted(d.currentTurnID())
 	}
-	shown := d.deliverReply(ctx, event, files)
+	d.observeCalls(event)
+	shown := d.voice.Reply(ctx, event, files)
 	if d.sink.Project != nil && event.Project != "" {
 		d.sink.Project(event.Project)
 	}
@@ -81,71 +79,8 @@ func (d *sessionDriver) deliverPendingReply(turnID, text string) {
 	}
 }
 
-func (d *sessionDriver) fanOut(ctx context.Context, event contracts.Event) {
-	d.fanOutReply(ctx, event, outbox.Frame{}, false)
-}
-
-func (d *sessionDriver) fanOutHost(ctx context.Context, event contracts.Event) {
-	d.fanOutReply(ctx, event, outbox.Frame{}, true)
-}
-
-func (d *sessionDriver) fanOutNotice(ctx context.Context, notice contracts.Notice) {
-	d.fanOut(ctx, contracts.Event{T: eventwire.EventStatus, Notice: &notice})
-}
-
-func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, files outbox.Frame, hostText bool) contracts.Event {
-	if d.saidElsewhere {
-		shown := outfiles.Under(event, d.fileNotices().Elsewhere(files))
-		d.tapEvent(d.stamp(shown))
-		return shown
-	}
-	shown := outfiles.Under(event, d.fileNotices().Missing(files, d.carriesFiles()))
-	d.tapEvent(d.stamp(shown))
-	for _, room := range d.audience.Rooms(audience.ClassOf(event)) {
-		sender, canSend := d.fileSenders[room.Kind()]
-		reply := d.gatewayReply(event, files, canSend)
-		if d.quiet.HoldsEvent(event) || (hostText && d.quiet.Active()) {
-			d.delivery.Hold(ctx, room, reply)
-		} else {
-			d.delivery.Emit(ctx, room, reply)
-		}
-		if canSend {
-			d.sendReplyFiles(ctx, room, sender, files.Files)
-		}
-	}
-	return shown
-}
-
-func (d *sessionDriver) tapEvent(event contracts.Event) {
-	d.observeCalls(event)
-	if d.publish != nil {
-		d.publish(event)
-	}
-}
-
 func (d *sessionDriver) observeCalls(event contracts.Event) {
 	if _, _, err := d.calls.Apply(event); errors.Is(err, timeline.ErrFull) {
 		slog.Warn("turn tool calls past the bound are not kept", "bound", timeline.MaxCalls)
 	}
-}
-
-func (d *sessionDriver) carriesFiles() bool {
-	for _, room := range d.audience.Rooms(audience.Reply) {
-		if _, ok := d.fileSenders[room.Kind()]; ok {
-			return true
-		}
-	}
-	return false
-}
-
-func (d *sessionDriver) deliverReply(ctx context.Context, event contracts.Event, files outbox.Frame) contracts.Event {
-	return d.fanOutReply(ctx, event, d.files.Vet(files), false)
-}
-
-func (d *sessionDriver) gatewayReply(event contracts.Event, files outbox.Frame, canSend bool) contracts.Event {
-	missing := d.fileNotices().Missing(files, canSend)
-	if len(missing) > 0 && d.quiet.Active() {
-		return event
-	}
-	return outfiles.Under(event, missing)
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/outfiles"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
+	"github.com/Herrscherd/herrscher/core/internal/session/voice"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 )
@@ -77,9 +78,14 @@ func newDriver(needs driverNeeds) *sessionDriver {
 	if needs.gate == nil {
 		needs.gate = noBudgetGate{}
 	}
+	if needs.publish == nil {
+		needs.publish = func(contracts.Event) {}
+	}
 	driver := &sessionDriver{
 		driverNeeds: needs,
 		audience:    audience.New(needs.channel, needs.following),
+		tongue:      voice.NewTongue(needs.messages, needs.language, needs.operator),
+		signature:   voice.NewSignature(needs.incarnation, needs.agent),
 		parked:      parkedturns.New(needs.name, needs.kept),
 		turn:        make(chan struct{}, 1),
 		seen:        make(map[string]bool),
@@ -92,11 +98,23 @@ func newDriver(needs driverNeeds) *sessionDriver {
 		Session:  needs.name,
 		Audience: driver.audience,
 		Quiet:    needs.quiet,
-		Stamp:    driver.stamp,
-		Language: driver.textLanguage(),
-		Spoken:   driver.tellLanguage,
+		Stamp:    driver.signature.Stamp,
+		Language: driver.tongue.Language,
+		Spoken:   driver.tongue.Spoken,
 		After:    time.After,
 		Log:      needs.log,
+	})
+	driver.voice = voice.New(voice.Needs{
+		Session:   needs.name,
+		Audience:  driver.audience,
+		Delivery:  driver.delivery,
+		Quiet:     needs.quiet,
+		Signature: driver.signature,
+		Tongue:    driver.tongue,
+		Files:     needs.files,
+		Senders:   needs.fileSenders,
+		Publish:   needs.publish,
+		Log:       needs.log,
 	})
 	driver.compaction = driver.compactionRunner()
 	driver.signIns = needs.signInDesk.gateOf(driver)

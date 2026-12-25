@@ -654,7 +654,7 @@ func TestFanOutPrefersRoutedEventSink(t *testing.T) {
 	rec := &routedRec{}
 	d := testDriver(driverNeeds{name: "s1", channel: "chan-1", following: followedBy(contracts.GatewaySet{Gateway: rec})})
 
-	d.fanOut(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "hi"})
+	d.voice.Show(context.Background(), contracts.Event{T: eventwire.EventChunk, Text: "hi"})
 
 	if len(rec.convs) != 1 {
 		t.Fatalf("EmitTo not called once: %+v", rec.convs)

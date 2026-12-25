@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/salon"
 	"github.com/Herrscherd/herrscher/core/internal/session/signinwait"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
+	"github.com/Herrscherd/herrscher/core/internal/session/voice"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/timeline"
 	"github.com/Herrscherd/herrscher/core/usage"
@@ -65,7 +66,6 @@ type sessionSink struct {
 type sessionDriver struct {
 	driverNeeds
 
-	mark        turnMark
 	turnStartMu sync.Mutex
 	turnStart   time.Time
 	parked      *parkedturns.Book
@@ -73,10 +73,11 @@ type sessionDriver struct {
 	running     atomic.Bool
 	interrupts  atomic.Uint64
 
-	saidElsewhere bool
-
 	delivery   *delivery.Delivery
 	audience   *audience.Audience
+	tongue     *voice.Tongue
+	signature  *voice.Signature
+	voice      *voice.Voice
 	salons     *salon.Listener
 	bridge     *bridgecall.Calls
 	compaction *compaction.Runner

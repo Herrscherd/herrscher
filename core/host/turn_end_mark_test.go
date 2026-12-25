@@ -26,7 +26,7 @@ func completeTurnThenCrash(t *testing.T, text string) (*hub, *state.State, strin
 		gate: noBudgetGate{},
 		sink: sink,
 	})
-	d.mark.Open("turn-1")
+	d.signature.Open("turn-1")
 	d.completeTurn(context.Background(), contracts.Event{T: eventwire.EventReply, Text: text, Done: true, TurnID: "turn-1"}, time.Now(), 0, outbox.Frame{})
 	return h, st, partDir
 }

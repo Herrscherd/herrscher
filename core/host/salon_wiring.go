@@ -34,7 +34,7 @@ func (d *sessionDriver) takeRead(ctx context.Context, inbound contracts.Inbound,
 }
 
 func (d *sessionDriver) warnEmptyReadCursor(channel string) {
-	warnTo(d.messages, d.warnings, d.textLanguage()(), clitext.WarnSessionReadEmpty, map[string]any{clitext.ParamName: d.name, clitext.ParamChannel: channel})
+	warnTo(d.messages, d.warnings, d.tongue.Language(), clitext.WarnSessionReadEmpty, map[string]any{clitext.ParamName: d.name, clitext.ParamChannel: channel})
 }
 
 type readCursors interface {
@@ -69,6 +69,6 @@ func (c salonCursors) Keep(kind, channel, cursor string, settled []string) {
 	end := driver.persists.Begin()
 	defer end()
 	if _, err := driver.cursors.SetReadCursor(driver.name, kind, channel, cursor, settled...); err != nil {
-		warnToCaused(driver.messages, driver.warnings, driver.textLanguage()(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: driver.name})
+		warnToCaused(driver.messages, driver.warnings, driver.tongue.Language(), err, clitext.WarnSessionReadCursor, map[string]any{clitext.ParamName: driver.name})
 	}
 }

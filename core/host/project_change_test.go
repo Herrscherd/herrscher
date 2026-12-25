@@ -76,7 +76,7 @@ func (g *projectRoutedGateway) EmitTo(_ contracts.Conversation, event contracts.
 
 func drainRelays(d *sessionDriver) {
 	for len(d.delivery.Relays()) > 0 {
-		d.delivery.Show(context.Background(), <-d.delivery.Relays(), d.saidElsewhere)
+		d.delivery.Show(context.Background(), <-d.delivery.Relays(), d.voice.Elsewhere())
 	}
 }
 
@@ -114,7 +114,7 @@ func TestProjectEventReachesEveryGatewayStampedWithTheSessionIncarnation(t *test
 func TestProjectEventStillReachesTheGatewaysWhenTheTurnSaidElsewhere(t *testing.T) {
 	gateway := &projectRoutedGateway{}
 	d := testDriver(driverNeeds{name: "demo", following: followedBy(contracts.GatewaySet{Gateway: gateway, Reader: gateway})})
-	d.saidElsewhere = true
+	d.voice.Answer(contracts.Conversation{Gateway: "elsewhere"})
 
 	d.delivery.Relay(t.Context(), contracts.Event{T: eventwire.EventProject, Project: "lib"})
 	drainRelays(d)

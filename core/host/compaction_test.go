@@ -197,28 +197,6 @@ func askCompaction(t *testing.T, d *sessionDriver) {
 	}
 }
 
-func unavailableCompaction(t *testing.T) compaction.Failure {
-	t.Helper()
-	return failedCompaction(t, eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Notice: &contracts.Notice{
-		Code: contracts.CodeCompactUnavailable,
-		Args: []contracts.Arg{contracts.Text("Reason", "the turn queue is full")},
-	}})
-}
-
-func hungUpCompaction(t *testing.T) compaction.Failure {
-	t.Helper()
-	return failedCompaction(t, eventwire.CompactionFailure{Trigger: contracts.TriggerManual, Reason: eventwire.CompactReasonBridgeGone})
-}
-
-func failedCompaction(t *testing.T, payload eventwire.CompactionFailure) compaction.Failure {
-	t.Helper()
-	return compaction.Failure{
-		Event:  compactionFailedEvent(t, payload),
-		Bare:   compactionFailedEvent(t, eventwire.CompactionFailure{Trigger: payload.Trigger}),
-		Notice: payload.Notice,
-	}
-}
-
 func compactionDoneEvent(t *testing.T, note string, tokens int) contracts.Event {
 	t.Helper()
 	value, err := protocol.EncodeCompactionDone(eventwire.CompactionDone{Trigger: contracts.TriggerManual})

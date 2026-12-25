@@ -30,7 +30,7 @@ func TestTerminalReplyIsPublishedBeforeSeedRelease(t *testing.T) {
 		},
 	})
 	mustStartLink(t.Context(), t, d)
-	d.mark.Open("turn-user")
+	d.signature.Open("turn-user")
 	d.pendingReply = &awaitedReply{turnID: "turn-user", reply: replyCh}
 
 	from <- contracts.Event{T: eventwire.EventReply, Done: true, Text: "Bonjour."}

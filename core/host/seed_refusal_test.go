@@ -21,8 +21,8 @@ func refusingDriver(t *testing.T, tap *socketTap) *sessionDriver {
 		needs.publish = tap.record
 	}
 	driver := testDriver(needs)
-	driver.mark.Pick("turn-of-pick")
-	driver.mark.Open("turn-of-active")
+	driver.signature.Pick("turn-of-pick")
+	driver.signature.Open("turn-of-active")
 	mustPush(t, driver.queue, inputFrame("occupant"))
 	return driver
 }

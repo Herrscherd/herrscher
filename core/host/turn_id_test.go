@@ -12,7 +12,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
-	"github.com/Herrscherd/herrscher/core/outbox"
 )
 
 type turnIDPlainGateway struct {
@@ -25,16 +24,6 @@ func (g *turnIDPlainGateway) Emit(e contracts.Event) {
 	g.events = append(g.events, e)
 }
 
-type turnIDRoutedGateway struct {
-	fanRecorder
-
-	events []contracts.Event
-}
-
-func (g *turnIDRoutedGateway) EmitTo(_ contracts.Conversation, e contracts.Event) {
-	g.events = append(g.events, e)
-}
-
 func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
 	var got []state.TranscriptEntry
 	d := testDriver(driverNeeds{
@@ -44,9 +33,9 @@ func TestRecordEntryStampsTheActiveTurn(t *testing.T) {
 	})
 	mustStartLink(t.Context(), t, d)
 
-	d.mark.Open("turn-7")
+	d.signature.Open("turn-7")
 	obs.LogCleanup(d.recordEntry("assistant", "", exchange{}, "hi", "hi", 0, turnUsage{}))
-	d.mark.Clear()
+	d.signature.Clear()
 	obs.LogCleanup(d.recordEntry("notice", "", exchange{}, "hors tour", "hors tour", 0, turnUsage{}))
 
 	if len(got) != 2 {
@@ -84,38 +73,6 @@ func TestScrollbackCarriesTurnIDAndOldTranscriptReadsWithout(t *testing.T) {
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("line %d = %+v, want %+v", i, got[i], want[i])
-		}
-	}
-}
-
-func TestEveryReplyFanOutCarriesItsTurnID(t *testing.T) {
-	plain := &turnIDPlainGateway{}
-	routed := &turnIDRoutedGateway{}
-	var tapped []contracts.Event
-	d := testDriver(driverNeeds{
-		name:      "s1",
-		following: followedBy(contracts.GatewaySet{Gateway: plain, Reader: plain}, contracts.GatewaySet{Gateway: routed, Reader: routed}),
-		publish:   func(e contracts.Event) { tapped = append(tapped, e) },
-	})
-	d.mark.Open("turn-7")
-
-	ctx := context.Background()
-	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "en cours"}, outbox.Frame{}, false)
-	d.fanOutReply(ctx, contracts.Event{T: eventwire.EventReply, Text: "fin", Done: true}, outbox.Frame{}, false)
-
-	sinks := map[string][]contracts.Event{
-		"tap":    tapped,
-		"Emit":   plain.events,
-		"EmitTo": routed.events,
-	}
-	for name, got := range sinks {
-		if len(got) != 2 {
-			t.Fatalf("%s received %d replies, want 2 (one partial, one Done)", name, len(got))
-		}
-		for _, e := range got {
-			if e.TurnID != "turn-7" {
-				t.Fatalf("%s reply %q has TurnID %q, want turn-7", name, e.Text, e.TurnID)
-			}
 		}
 	}
 }

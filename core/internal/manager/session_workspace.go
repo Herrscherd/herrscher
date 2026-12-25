@@ -44,7 +44,7 @@ type placement struct {
 	mcp      agent.MCPSelection
 }
 
-func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *createRequest) (place placement, err error) {
+func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *createRequest) (placement, error) {
 	worktrees, wtRoot, err := h.worktreesOn(req.hostName)
 	if err != nil {
 		return placement{}, err
@@ -68,24 +68,30 @@ func (h *Handler) placeSession(ctx context.Context, input contracts.Input, req *
 	if err != nil {
 		return placement{}, err
 	}
-	defer func() {
-		if err != nil {
-			space.claim.Release()
-		}
-	}()
-	if req.runtime.agent != "" {
-		selection, provisionErr := h.provisionAgent(ctx, req, worktrees, repo, &space)
-		if provisionErr != nil {
-			return placement{}, provisionErr
-		}
-		return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, home: home, space: space, mcp: selection}, nil
-	}
-	selection, err := h.provisionSessionMCP(ctx, req, &space)
-	if err != nil {
-		h.rollbackWorkspace(ctx, worktrees, repo, req.name, space)
+	place := placement{wt: worktrees, repo: repo, project: project, repoName: repoName, home: home, space: space}
+	if err = h.finishPlacement(ctx, req, &place); err != nil {
+		place.space.claim.Release()
 		return placement{}, err
 	}
-	return placement{wt: worktrees, repo: repo, project: project, repoName: repoName, home: home, space: space, mcp: selection}, nil
+	return place, nil
+}
+
+func (h *Handler) finishPlacement(ctx context.Context, req *createRequest, place *placement) error {
+	if req.runtime.agent != "" {
+		selection, err := h.provisionAgent(ctx, req, place.wt, place.repo, &place.space)
+		if err != nil {
+			return err
+		}
+		place.mcp = selection
+		return nil
+	}
+	selection, err := h.provisionSessionMCP(ctx, req, &place.space)
+	if err != nil {
+		h.rollbackWorkspace(ctx, place.wt, place.repo, req.name, place.space)
+		return err
+	}
+	place.mcp = selection
+	return nil
 }
 
 func (h *Handler) placeWorkspace(ctx context.Context, worktrees Worktrees, repo string, home bool, req createRequest) (workspace, error) {

@@ -69,6 +69,7 @@ func TestACreateGivesItsClaimBackOnceTheSessionIsRecorded(t *testing.T) {
 
 type gatedChannelAdmin struct {
 	*fakeChannelAdmin
+
 	entered chan struct{}
 	release chan struct{}
 }
@@ -163,4 +164,16 @@ func TestAResumeIsRefusedWhileAnotherProcessHoldsTheArchivedWorkdir(t *testing.T
 	if sess, _ := h.st.FindSession("gone"); !sess.Archived {
 		t.Fatal("a refused resume must leave the session archived")
 	}
+}
+
+func TestAPlacementThatFailsAfterClaimingGivesTheClaimBack(t *testing.T) {
+	h, wt, project := projectRepoHandler(t)
+	if _, err := h.sessionCreateRun(localCtx(), args("name", "alpha", "project", "app", "agent", "revue")); err == nil {
+		t.Fatal("a create with an unknown agent must fail")
+	}
+	claim, err := wt.Claim(wt.Path(project, "alpha"))
+	if err != nil {
+		t.Fatalf("the failed create kept its claim: %v", err)
+	}
+	claim.Release()
 }

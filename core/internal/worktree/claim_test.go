@@ -89,7 +89,7 @@ func TestASecondReleaseLeavesTheClaimOfAnotherHolderAlone(t *testing.T) {
 	}
 }
 
-func TestTheZeroClaimReleasesNothing(t *testing.T) {
+func TestTheZeroClaimReleasesNothing(*testing.T) {
 	var claim Claim
 	claim.Release()
 	claim.Release()

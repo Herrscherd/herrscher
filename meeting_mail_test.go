@@ -165,29 +165,29 @@ func answerSignIn(ctx context.Context, link string) error {
 	return response.Body.Close()
 }
 
-func signedIn(t *testing.T, statePath, family string, provider *fakeProvider, instance connectors.Instance) connectors.Service {
-	t.Helper()
+func signedIn(tb testing.TB, statePath, family string, provider *fakeProvider, instance connectors.Instance) connectors.Service {
+	tb.Helper()
 	connector, held := terminalConnector(family)
 	if !held {
-		t.Fatalf("this binary holds no %s connector", family)
+		tb.Fatalf("this binary holds no %s connector", family)
 	}
 	service := host.ConnectorTerminalService(statePath, connector).WithOAuthClient(&http.Client{Transport: provider})
 	answered := make(chan error, 1)
-	link := func(link string) { go func() { answered <- answerSignIn(t.Context(), link) }() }
-	if err := service.ConnectOAuth(t.Context(), instance, link, connectors.OAuthPages{}, nil); err != nil {
-		t.Fatalf("sign %s in: %v", instance.Name, err)
+	link := func(link string) { go func() { answered <- answerSignIn(tb.Context(), link) }() }
+	if err := service.ConnectOAuth(tb.Context(), instance, link, connectors.OAuthPages{}, nil); err != nil {
+		tb.Fatalf("sign %s in: %v", instance.Name, err)
 	}
 	if err := <-answered; err != nil {
-		t.Fatalf("answer the sign in of %s: %v", instance.Name, err)
+		tb.Fatalf("answer the sign in of %s: %v", instance.Name, err)
 	}
 	return service
 }
 
-func throughProvider(t *testing.T, provider *fakeProvider) {
-	t.Helper()
+func throughProvider(tb testing.TB, provider *fakeProvider) {
+	tb.Helper()
 	previous := http.DefaultTransport
 	http.DefaultTransport = provider
-	t.Cleanup(func() { http.DefaultTransport = previous })
+	tb.Cleanup(func() { http.DefaultTransport = previous })
 }
 
 func TestAMeetingIsAnnouncedWithTheMailsOfTheRealMailConnector(t *testing.T) {
@@ -205,10 +205,10 @@ func TestAMeetingIsAnnouncedWithTheMailsOfTheRealMailConnector(t *testing.T) {
 
 	ctx, stop := context.WithTimeout(t.Context(), meetingWait)
 	defer stop()
-	announced := make(chan string, 1)
+	var announced []string
 	calendar.WithPeerFamilies([]*contracts.Connector{mailbox.Connector()}).RunNotifies(ctx,
 		func(_ string, notice contracts.OperatorNotice) bool {
-			announced <- fmt.Sprintf("%s %v %v", notice.Key, notice.Params["Title"], notice.Params["Mails"])
+			announced = append(announced, fmt.Sprintf("%s %v %v", notice.Key, notice.Params["Title"], notice.Params["Mails"]))
 			stop()
 			return true
 		},
@@ -216,12 +216,7 @@ func TestAMeetingIsAnnouncedWithTheMailsOfTheRealMailConnector(t *testing.T) {
 			t.Errorf("notify %s: %v", instance, err)
 			stop()
 		})
-	select {
-	case got := <-announced:
-		if want := "calendar.notice.meeting_prep " + meetingTitle + " 1"; got != want {
-			t.Fatalf("notice = %q, want %q", got, want)
-		}
-	default:
-		t.Fatal("the meeting was not announced")
+	if want := []string{"calendar.notice.meeting_prep " + meetingTitle + " 1"}; !slices.Equal(announced, want) {
+		t.Fatalf("announced = %q, want %q", announced, want)
 	}
 }

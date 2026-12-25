@@ -146,6 +146,8 @@ func table() []shelf {
 		}},
 		{placement{layer: domain, context: "settings"}, []string{"core/internal/settings"}},
 		{placement{layer: commands, context: "settings"}, []string{"core/internal/settings/settingscmd"}},
+		{placement{layer: domain, context: "ui"}, []string{"core/internal/ui"}},
+		{placement{layer: commands, context: "ui"}, []string{"core/internal/ui/uicmd"}},
 		{placement{layer: domain, context: "memory"}, []string{"core/internal/memory", "core/scope"}},
 		{placement{layer: commands, context: "memory"}, []string{"core/internal/memory/memorycmd"}},
 		{placement{layer: domain, context: "session"}, []string{

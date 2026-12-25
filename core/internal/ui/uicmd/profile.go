@@ -17,7 +17,7 @@ type profileView struct {
 
 func viewOfProfile(profile ui.Content) profileView {
 	view := profileView{Revision: profile.Revision()}
-	if json.Valid(profile) {
+	if profile.Readable() {
 		view.Profile = json.RawMessage(profile)
 	} else {
 		view.Unreadable = len(profile) > 0

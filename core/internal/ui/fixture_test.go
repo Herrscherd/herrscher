@@ -30,11 +30,11 @@ func caller(person string) context.Context {
 }
 
 func installed(leaves []contracts.Facts, plugins ...contracts.Plugin) Installed {
-	return Installed{
-		Plugins:    func() []contracts.Plugin { return plugins },
-		Connectors: func() []string { return nil },
-		Commands:   func() []contracts.Facts { return leaves },
-	}
+	return NewInstalled(
+		func() []contracts.Plugin { return plugins },
+		func() []string { return nil },
+		func() []contracts.Facts { return leaves },
+	)
 }
 
 func newTestApps(t *testing.T, plugins ...contracts.Plugin) *Apps {

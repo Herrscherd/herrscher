@@ -3,6 +3,7 @@ package ui
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 )
 
 // Content is a stored document, byte for byte; nil is a document that does not exist.
@@ -13,6 +14,9 @@ func (c Content) Revision() string {
 	sum := sha256.Sum256(c)
 	return hex.EncodeToString(sum[:])
 }
+
+// Readable reports whether the content is a JSON value, the only thing the app can read back.
+func (c Content) Readable() bool { return json.Valid(c) }
 
 // Expected is the revision a writer read before changing a document; the zero value expects nothing.
 type Expected struct {

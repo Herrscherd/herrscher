@@ -20,11 +20,7 @@ const (
 )
 
 func mountUI(reg *cli.Registry, options Options, store *state.State, stateDir string, connectors func() []string) (*ui.Interfaces, error) {
-	installed := ui.Installed{
-		Plugins:    contracts.Default.Plugins,
-		Connectors: connectors,
-		Commands:   func() []contracts.Facts { return reg.Index().Leaves() },
-	}
+	installed := ui.NewInstalled(contracts.Default.Plugins, connectors, func() []contracts.Facts { return reg.Index().Leaves() })
 	log := operatorLogger(options.Warnings)
 	apps := ui.NewApps(filepath.Join(stateDir, uiAppsDir), personIn(store), installed, log)
 	interfaces := ui.NewInterfaces(installed, apps, log)

@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -61,7 +60,7 @@ func (p *Profiles) Set(ctx context.Context, profile Content, expected Expected) 
 	switch {
 	case len(profile) > profileMaxBytes:
 		return ErrProfileTooLarge
-	case !json.Valid(profile):
+	case !profile.Readable():
 		return ErrProfileNotJSON
 	}
 	path, err := p.pathOf(ctx)

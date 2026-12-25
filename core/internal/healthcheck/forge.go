@@ -85,8 +85,8 @@ func forgeRun(open forgeOpener, host contracts.ForgeHost, origin string, probeRe
 }
 
 func checkoutAccess(ctx context.Context, forge contracts.Forge, host contracts.ForgeHost, origin string) (string, *contracts.RepoPermission, error) {
-	ref, err := contracts.ParseRepoRef(origin)
-	if err != nil || ref.Host() != host {
+	ref, hosted := repoHostedBy(host, origin)
+	if !hosted {
 		return "", nil, nil
 	}
 	name := ref.Namespace() + "/" + ref.Name()
@@ -95,4 +95,9 @@ func checkoutAccess(ctx context.Context, forge contracts.Forge, host contracts.F
 		return name, nil, err
 	}
 	return name, &permission, nil
+}
+
+func repoHostedBy(host contracts.ForgeHost, origin string) (contracts.ForgeRepoRef, bool) {
+	ref, err := contracts.ParseRepoRef(origin)
+	return ref, err == nil && ref.Host() == host
 }

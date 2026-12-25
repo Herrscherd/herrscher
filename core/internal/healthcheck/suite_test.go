@@ -135,17 +135,17 @@ func TestADeepRequestTellsTheToolsTheServerAnswered(t *testing.T) {
 		needs.AskSelfTools = func(context.Context) (int, error) { return 17, nil }
 	})
 	for _, tt := range []struct {
-		name string
-		ctx  context.Context
-		deep bool
-		want int
+		name   string
+		caller authz.Principal
+		deep   bool
+		want   int
 	}{
-		{name: "shallow", ctx: t.Context(), want: 3},
-		{name: "deep", ctx: t.Context(), deep: true, want: 17},
-		{name: "deep from a session", ctx: authz.WithPrincipal(t.Context(), authz.Principal{Session: "s1"}), deep: true, want: 3},
+		{name: "shallow", want: 3},
+		{name: "deep", deep: true, want: 17},
+		{name: "deep from a session", caller: authz.Principal{Session: "s1"}, deep: true, want: 3},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			check := checkNamed(t, suite.Run(tt.ctx, Request{Deep: tt.deep}), health.GroupCore, health.ServiceSelfTools)
+			check := checkNamed(t, suite.Run(authz.WithPrincipal(t.Context(), tt.caller), Request{Deep: tt.deep}), health.GroupCore, health.ServiceSelfTools)
 			if check.Facts.SelfTools == nil || check.Facts.SelfTools.Tools != tt.want {
 				t.Fatalf("self tools = %+v, want %d tools", check.Facts.SelfTools, tt.want)
 			}
@@ -192,12 +192,12 @@ func TestARejectedInterfaceIsDegradedWithItsReason(t *testing.T) {
 	}
 }
 
-func watchingSuite(t *testing.T, clock *manualClock, forge contracts.Forge, creds contracts.ForgeCredentials, opened *contracts.ForgeCredentials) *Suite {
+func watchingSuite(t *testing.T, clock *manualClock, forge contracts.Forge, creds contracts.ForgeCredentials, opening func(contracts.ForgeCredentials)) *Suite {
 	t.Helper()
 	registerOnly(t, contracts.Plugin{
 		Manifest: contracts.Manifest{Kind: testForgeKind, Category: contracts.CategoryForge},
 		Forge: func(_ context.Context, _ contracts.PluginConfig, _ contracts.ForgeHost, given contracts.ForgeCredentials) (contracts.Forge, error) {
-			*opened = given
+			opening(given)
 			return forge, nil
 		},
 	})
@@ -210,8 +210,7 @@ func watchingSuite(t *testing.T, clock *manualClock, forge contracts.Forge, cred
 func TestAWatchingClientReusesTheForgeAnswerFromOneRequestToTheNext(t *testing.T) {
 	clock := &manualClock{now: time.Date(2026, 11, 24, 9, 0, 0, 0, time.UTC)}
 	forge := connectedAs(4000)
-	var opened contracts.ForgeCredentials
-	suite := watchingSuite(t, clock, forge, stubConnectionCredentials{}, &opened)
+	suite := watchingSuite(t, clock, forge, stubConnectionCredentials{}, func(contracts.ForgeCredentials) {})
 	for range 3 {
 		check := checkNamed(t, suite.Run(t.Context(), Request{Watching: true, Origin: testOrigin}), health.GroupForge, "octo")
 		if check.Facts.Forge == nil || check.Facts.Forge.Repo != "octo/herrscher" {
@@ -231,7 +230,7 @@ func TestAWatchingClientReusesTheForgeAnswerFromOneRequestToTheNext(t *testing.T
 func TestForgeCredentialsReachTheForge(t *testing.T) {
 	var opened contracts.ForgeCredentials
 	creds := stubConnectionCredentials{}
-	watchingSuite(t, &manualClock{now: time.Now()}, connectedAs(4000), creds, &opened).Run(t.Context(), Request{})
+	watchingSuite(t, &manualClock{now: time.Now()}, connectedAs(4000), creds, func(given contracts.ForgeCredentials) { opened = given }).Run(t.Context(), Request{})
 	if opened != creds {
 		t.Errorf("forge opened with %v, want the connection's own credentials", opened)
 	}

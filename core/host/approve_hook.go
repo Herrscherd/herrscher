@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/control"
@@ -151,11 +152,9 @@ func RunApprovalHook(ctx context.Context, layout RuntimeLayout, owner *clitext.M
 	if err != nil {
 		return refuseHookWithText(owner, out, errOut, lang, errorText(owner, lang, err))
 	}
-	target := func() string {
-		return commandSocketTargetFrom(layout, func() string { return served })
-	}
+	target := func() string { return daemonlink.CommandTarget(layout, served) }
 	return runPermissionHook(ctx, owner, stdin, out, errOut, target, HookAnswerWait(), func(c context.Context, argv []string) (string, bool, error) {
-		return dispatchToOperatorDaemon(c, owner, layout, target(), argv)
+		return daemonlink.Forward(c, layout, target(), argv)
 	}, rtkRewriter(options.RTK))
 }
 

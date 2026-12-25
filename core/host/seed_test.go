@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/accounts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -247,7 +248,7 @@ func TestRunOneShotSeedCommandForwardsToLiveCoordinator(t *testing.T) {
 	if got != "réponse live" {
 		t.Fatalf("reply = %q, want %q", got, "réponse live")
 	}
-	if want := CommandSocketPathIn(layout, "instance-test"); gotPath != want {
+	if want := daemonlink.CommandPath(layout, "instance-test"); gotPath != want {
 		t.Fatalf("command path = %q, want %q", gotPath, want)
 	}
 	wantArgv := []string{"session", "seed", "--name", "orchestrator", "--task", "lecture seule", "--turn-id", "turn-test"}

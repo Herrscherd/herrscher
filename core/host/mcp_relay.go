@@ -15,7 +15,7 @@ import (
 // RunMCPRelay serves the stdio side of a relay for the named OAuth server, forwarding to its upstream URL.
 func RunMCPRelay(ctx context.Context, layout RuntimeLayout, owner *clitext.Messages, requests io.Reader, out io.Writer, name, upstream string) error {
 	headers := func(ctx context.Context, renew bool) (map[string]string, error) {
-		return FetchMCPHeaders(ctx, layout, owner, name, renew)
+		return FetchMCPHeaders(ctx, layout, name, renew)
 	}
 	lang := clitext.ClientLanguage()
 	describe := func(err error) string {

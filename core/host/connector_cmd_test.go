@@ -25,6 +25,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/eventjournal"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/organisation"
@@ -36,7 +37,7 @@ type connRig struct {
 
 	fake         *connectorstest.Fake
 	stopServing  context.CancelFunc
-	served       commandAcceptor
+	served       daemonsocket.Serving
 	catalog      connectors.Catalog
 	worktree     string
 	hub          *hub
@@ -107,7 +108,7 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := mountSessionFamily(reg, watch); err != nil {
+	if err = mountSessionFamily(reg, watch); err != nil {
 		t.Fatal(err)
 	}
 	eventSockets := eventsocket.New(journal, time.Now)
@@ -125,9 +126,16 @@ func newConnectorRigServed(t *testing.T, connector *contracts.Connector, entry c
 	socket := testSocketPath(t, "s1.sock")
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	served := acceptCommands(ctx, openTestCommandSocket(ctx, t, isolatedRuntimeDir(t), socket), asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()}, defaultCommandReadTimeout, serverJoinBudget, func(budget time.Duration) {
-		t.Errorf("command handler overran its join budget of %v", budget)
-	})
+	listener, err := daemonsocket.Listen(ctx, isolatedRuntimeDir(t), socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &daemonsocket.Server{
+		Commands:   asSession{disp: h, session: "s1", lang: h.sessionLanguageSource("s1"), messages: clitext.NewMessages()},
+		JoinBudget: commandGuard,
+		OnOverrun:  func(budget time.Duration) { t.Errorf("command handler overran its join budget of %v", budget) },
+	}
+	served := server.Serve(ctx, listener)
 	return connRig{
 		escalationRig: escalationRig{store: st, approvals: approvalTab, sessions: sessionTab, socket: socket, events: events},
 		catalog:       catalog,

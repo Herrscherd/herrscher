@@ -17,11 +17,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/gitenv"
 	"github.com/Herrscherd/herrscher/core/health"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
-	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 	"github.com/Herrscherd/herrscher/core/selftools"
@@ -172,9 +172,6 @@ func SelfToolsCallWait() time.Duration {
 	return agent.SelfToolsCallWait(approval.HookWait)
 }
 
-// SessionCommandSocketVar names the variable that carries a session's own command socket, the only one the self tools may dial.
-const SessionCommandSocketVar = control.CommandSocketVar
-
 func measuredSelfTools(reg *cli.Registry, configured config.Config, getenv func(string) string, drift *selfToolsDrift) func() health.SelfTools {
 	return func() health.SelfTools {
 		asked := getenv(EnvSelfToolsExpose)
@@ -219,7 +216,7 @@ const selfToolsProbeWait = 10 * time.Second
 var errSelfToolsSilent = localized.NewSentinel(clitext.HostFaultSelfToolsSilent, "herrscher mcp answered, but listed no tool")
 
 func selfToolsEnv(socket string) []string {
-	return append(gitenv.Environ(), SessionCommandSocketVar+"="+socket)
+	return append(gitenv.Environ(), envx.CommandSocketVar+"="+socket)
 }
 
 func askSelfToolsServer(ctx context.Context, socket string) (int, error) {

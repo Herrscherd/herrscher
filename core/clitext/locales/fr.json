@@ -4102,11 +4102,6 @@
     "other": "socket de commande : réponse vide"
   },
   {
-    "id": "cli.host.fault.command_socket_absent",
-    "description": "Erreur d'une commande hôte rendue à l'opérateur (command socket absent)",
-    "other": "aucun démon n'écoute la socket de commande"
-  },
-  {
     "id": "cli.host.fault.approval_not_owned",
     "description": "Erreur d'une commande hôte rendue à l'opérateur (approval not owned)",
     "other": "l'approbation appartient à une autre session"

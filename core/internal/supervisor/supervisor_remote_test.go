@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -112,7 +113,7 @@ func TestRemoteBridgeSendsItsEnvironmentOnStdin(t *testing.T) {
 	if !strings.Contains(block, "TMPDIR=/tmp\n") {
 		t.Fatalf("stdin block misses TMPDIR: %q", block)
 	}
-	if !strings.Contains(block, control.CommandSocketVar+"=/tmp/herrscher-1000/herrscher-command-inst.s1.sock\n") {
+	if !strings.Contains(block, envx.CommandSocketVar+"=/tmp/herrscher-1000/herrscher-command-inst.s1.sock\n") {
 		t.Fatalf("stdin block misses the command socket path: %q", block)
 	}
 	if !strings.Contains(block, control.SessionVar+"=s1\n") {

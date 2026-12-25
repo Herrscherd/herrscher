@@ -3,6 +3,8 @@ package host
 import (
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/daemonlink"
+	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 	"github.com/Herrscherd/herrscher/core/internal/testsupport/runtimetest"
 )
@@ -24,4 +26,14 @@ func testRuntime(t *testing.T) RuntimeLayout {
 
 func noMultiplexingLayout() RuntimeLayout {
 	return RuntimeLayout{}
+}
+
+func socketAnswers(t *testing.T, layout RuntimeLayout, path string) bool {
+	t.Helper()
+	conn, err := daemonlink.Dial(t.Context(), layout, path)
+	if err != nil {
+		return false
+	}
+	obs.CloseRead(conn)
+	return true
 }

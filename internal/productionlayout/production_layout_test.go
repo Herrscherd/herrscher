@@ -15,8 +15,6 @@ import (
 const (
 	moduleRoot          = "../.."
 	entryPointFile      = "main.go"
-	unixWrappersFile    = "core/host/cmdsocket_unix.go"
-	windowsWrappersFile = "core/host/cmdsocket_windows.go"
 	runtimeDirFile      = "core/host/runtime_dir.go"
 	runtimedirPackage   = "core/internal/runtimedir/"
 	hostPackageDir      = "core/host/"
@@ -28,10 +26,6 @@ const (
 	productionLayout    = "Production"
 	runtimedirAt        = "At"
 	hostRuntimeAt       = "RuntimeAt"
-	commandSocketCall   = "CommandSocketPath"
-	eventsSocketCall    = "EventsSocketPath"
-	contractTestFile    = "core/host/cmdsocket_path_unix_test.go"
-	contractTestFunc    = "TestPublicSocketPathsShareOneDirectory"
 	testFileSuffix      = "_test.go"
 	testSupportPackages = "core/internal/testsupport/"
 	nodeModulesDirName  = "node_modules"
@@ -44,20 +38,12 @@ type sourceFile struct {
 	tree *ast.File
 }
 
-func TestProductionRuntimeIsReachedOnlyFromTheEntryPointAndTheUnixWrappers(t *testing.T) {
+func TestProductionRuntimeIsReachedOnlyFromTheEntryPoint(t *testing.T) {
 	reportAll(t, productionRuntimeViolations(parseModule(t)))
 }
 
 func TestTheProductionLayoutConstructorIsUsedOnlyByTheRuntimeDirectory(t *testing.T) {
 	reportAll(t, productionLayoutViolations(parseModule(t)))
-}
-
-func TestTestsNeverCallTheProductionSocketWrappers(t *testing.T) {
-	reportAll(t, testWrapperViolations(parseModule(t)))
-}
-
-func TestProductionCodeNeverCallsTheProductionSocketWrappers(t *testing.T) {
-	reportAll(t, productionWrapperViolations(parseModule(t)))
 }
 
 func TestTheRuntimeDirectoryExportsNoRootsOrResolver(t *testing.T) {
@@ -82,7 +68,7 @@ func productionRuntimeViolations(files []sourceFile) []string {
 			continue
 		}
 		out = append(out, namedIdents(file, file.tree, isName(productionRuntime),
-			fmt.Sprintf("references ProductionRuntime; only %s, %s and %s may", entryPointFile, unixWrappersFile, runtimeDirFile))...)
+			fmt.Sprintf("references ProductionRuntime; only %s and %s may", entryPointFile, runtimeDirFile))...)
 	}
 	return out
 }
@@ -201,35 +187,6 @@ func productionLayoutViolations(files []sourceFile) []string {
 	return out
 }
 
-func testWrapperViolations(files []sourceFile) []string {
-	var out []string
-	for _, file := range files {
-		if !strings.HasSuffix(file.rel, testFileSuffix) {
-			continue
-		}
-		for _, decl := range file.tree.Decls {
-			if isContractTest(file.rel, decl) {
-				continue
-			}
-			out = append(out, namedIdents(file, decl, isSocketWrapper,
-				fmt.Sprintf("a test must pass an explicit Layout; only %s may use the production wrappers", contractTestFunc))...)
-		}
-	}
-	return out
-}
-
-func productionWrapperViolations(files []sourceFile) []string {
-	var out []string
-	for _, file := range files {
-		if strings.HasSuffix(file.rel, testFileSuffix) || productionWrapperAllowed(file.rel) {
-			continue
-		}
-		out = append(out, namedIdents(file, file.tree, isSocketWrapper,
-			fmt.Sprintf("calls a production socket wrapper; only %s, %s and %s may name it, production code takes an explicit Layout", entryPointFile, unixWrappersFile, windowsWrappersFile))...)
-	}
-	return out
-}
-
 func runtimedirSurfaceViolations(files []sourceFile) []string {
 	var out []string
 	for _, file := range files {
@@ -281,10 +238,6 @@ func isName(want string) func(string) bool {
 	return func(name string) bool { return name == want }
 }
 
-func isSocketWrapper(name string) bool {
-	return name == commandSocketCall || name == eventsSocketCall
-}
-
 func namedIdents(file sourceFile, root ast.Node, match func(string) bool, reason string) []string {
 	var out []string
 	ast.Inspect(root, func(n ast.Node) bool {
@@ -297,24 +250,7 @@ func namedIdents(file sourceFile, root ast.Node, match func(string) bool, reason
 }
 
 func productionRuntimeAllowed(rel string) bool {
-	switch rel {
-	case entryPointFile, unixWrappersFile, runtimeDirFile:
-		return true
-	}
-	return false
-}
-
-func productionWrapperAllowed(rel string) bool {
-	switch rel {
-	case entryPointFile, unixWrappersFile, windowsWrappersFile:
-		return true
-	}
-	return false
-}
-
-func isContractTest(rel string, decl ast.Decl) bool {
-	fn, ok := decl.(*ast.FuncDecl)
-	return ok && rel == contractTestFile && fn.Name.Name == contractTestFunc
+	return rel == entryPointFile || rel == runtimeDirFile
 }
 
 func (f sourceFile) position(pos token.Pos) string {

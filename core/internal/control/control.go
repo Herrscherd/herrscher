@@ -3,32 +3,11 @@
 package control
 
 import (
-	"strings"
-
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
 )
 
-// SafeSessionName folds a session name down to what is safe in a filename:
-// every character outside letters, digits, "-" and "_" becomes "-". Both the
-// supervisor (which passes a socket path to the bridge) and the daemon (which
-// accepts on it) derive their paths through here, so the same session name
-// always names the same socket.
-//
-// Exported because core/host derives a per-session command socket the same way,
-// and two foldings that could drift is two names for one socket.
-func SafeSessionName(session string) string {
-	return strings.Map(func(char rune) rune {
-		switch {
-		case char >= 'a' && char <= 'z', char >= 'A' && char <= 'Z', char >= '0' && char <= '9', char == '-', char == '_':
-			return char
-		default:
-			return '-'
-		}
-	}, session)
-}
-
 func instancePrefix(instanceID string) string {
-	return SafeSessionName(instanceID) + instanceSeparator
+	return runtimedir.SafeName(instanceID) + instanceSeparator
 }
 
 const instanceSeparator = "."
@@ -39,7 +18,7 @@ const instanceSeparator = "."
 // daemons forwarding a session of one name to one host would otherwise fight
 // over the same path.
 func RemoteSocketPath(remoteDir, instanceID, session string) string {
-	return runtimedir.Name(remoteDir, "herrscher-control-"+instancePrefix(instanceID)+SafeSessionName(session))
+	return runtimedir.Name(remoteDir, "herrscher-control-"+instancePrefix(instanceID)+runtimedir.SafeName(session))
 }
 
 // RemoteCommandSocketPath is where a remote session's `herrscher <verb>` dials
@@ -56,13 +35,8 @@ func RemoteSocketPath(remoteDir, instanceID, session string) string {
 // the first session's agent off from the daemon. One path per session costs a
 // socket file and makes both failures unrepresentable.
 func RemoteCommandSocketPath(remoteDir, instanceID, session string) string {
-	return runtimedir.Name(remoteDir, "herrscher-command-"+instancePrefix(instanceID)+SafeSessionName(session))
+	return runtimedir.Name(remoteDir, "herrscher-command-"+instancePrefix(instanceID)+runtimedir.SafeName(session))
 }
-
-// CommandSocketVar is how the far side learns that path: it cannot derive a
-// per-session name from the instance id alone, so the launch states it in the
-// environment the bridge reads on stdin and passes to everything it spawns.
-const CommandSocketVar = "HERRSCHER_COMMAND_SOCKET"
 
 // SessionVar tells a process spawned inside a session which session it belongs
 // to. The approval hook needs it: a vendor CLI's own session id is the

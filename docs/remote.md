@@ -406,7 +406,7 @@ ssh build1 herrscher proxy events     # NDJSON stream of events
 
 The command socket takes the same line as on this machine: a JSON object with
 `argv`, and optionally `token` and `lang`, then one answer line. The events socket
-takes the cursor line that `SubscribeSessionEvents` writes first, the session and
+takes the cursor line that `daemonlink.Subscribe` writes first, the session and
 the sequence number already seen, then streams. The proxy never reads these
 messages: it copies bytes in both directions. It finds the sockets of the daemon
 serving the remote user's state by its own rule: the id stored in that state wins,
@@ -427,7 +427,7 @@ message that the route is not available there and exit status 1: a named pipe in
 byte mode cannot end its write side, so the daemon would never see the end of
 input. The remote machine is the one that runs `herrscher proxy`, and remote hosts
 are provisioned with sh, so the limit does not stop a Windows client from dialling
-a Unix daemon with `host.DialProxy`.
+a Unix daemon with `daemonproxy.Dial`.
 
 Ending a channel:
 
@@ -442,7 +442,7 @@ Ending a channel:
   not answer on this machine and exits with status 1. The client learns the
   daemon is absent from that exit status, not from a socket that hangs.
 
-Go code that opens the route calls `host.DialProxy(ctx, target, bin, channel)`. It
+Go code that opens the route calls `daemonproxy.Dial(ctx, target, bin, channel)`. It
 starts `ssh <target> <bin> proxy <channel>`, where `bin` is the binary that
 `host add` recorded in `~/.herrscher/bin`, so the login PATH does not matter. An
 empty `bin` falls back to `herrscher` on the login PATH. The returned connection

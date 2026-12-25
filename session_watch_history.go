@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/sessionturns"
@@ -169,7 +170,7 @@ func (f *sessionFollow) hide(turnID string) {
 	f.hidden[turnID] = true
 }
 
-func (f *sessionFollow) hides(event *host.DaemonEvent) bool {
+func (f *sessionFollow) hides(event *daemonlink.Event) bool {
 	if event.T == eventwire.EventHuman {
 		f.muteUntagged = false
 	}

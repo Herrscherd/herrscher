@@ -87,7 +87,6 @@ const (
 	HostFaultMemoryRecallsUnreadable      = "cli.host.fault.memory_recalls_unreadable"
 	HostFaultMemoryRecallsNotCleared      = "cli.host.fault.memory_recalls_not_cleared"
 	HostFaultCommandSocketEmpty           = "cli.host.fault.command_socket_empty"
-	HostFaultCommandSocketAbsent          = "cli.host.fault.command_socket_absent"
 	HostFaultApprovalNotOwned             = "cli.host.fault.approval_not_owned"
 	HostFaultApprovalPickMalformed        = "cli.host.fault.approval_pick_malformed"
 	HostFaultProtocolMismatch             = "cli.host.fault.protocol_mismatch"
@@ -283,7 +282,6 @@ func hostErrKeys() map[Key][]string {
 		HostFaultMemoryRecallsUnreadable:      {ParamPath},
 		HostFaultMemoryRecallsNotCleared:      nil,
 		HostFaultCommandSocketEmpty:           nil,
-		HostFaultCommandSocketAbsent:          nil,
 		HostFaultApprovalNotOwned:             nil,
 		HostFaultApprovalPickMalformed:        nil,
 		HostFaultProtocolMismatch:             nil,

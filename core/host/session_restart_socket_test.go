@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -32,7 +33,7 @@ func TestRestartOnTheSameNameReclaimsTheCommandSocket(t *testing.T) {
 		t.Fatal("the released command socket never finished its join")
 	}
 
-	probe, err := (&net.Dialer{}).DialContext(t.Context(), "unix", SessionCommandSocketPathIn(h.runtime, h.instanceID, name))
+	probe, err := (&net.Dialer{}).DialContext(t.Context(), "unix", daemonlink.SessionCommandPath(h.runtime, h.instanceID, name))
 	if err != nil {
 		t.Fatalf("the restarted command socket disappeared when the released one finished: %v", err)
 	}

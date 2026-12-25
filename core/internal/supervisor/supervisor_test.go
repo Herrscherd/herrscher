@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/control"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -418,12 +419,12 @@ func TestBridgeIsGivenItsOwnSessionSocket(t *testing.T) {
 	}
 	var got string
 	for _, kv := range cmd.Env {
-		if v, ok := strings.CutPrefix(kv, control.CommandSocketVar+"="); ok {
+		if v, ok := strings.CutPrefix(kv, envx.CommandSocketVar+"="); ok {
 			got = v
 		}
 	}
 	if got != "/tmp/herrscher-command-alt-s-s1.sock" {
-		t.Fatalf("%s = %q, want the socket this daemon serves for this session", control.CommandSocketVar, got)
+		t.Fatalf("%s = %q, want the socket this daemon serves for this session", envx.CommandSocketVar, got)
 	}
 }
 
@@ -452,7 +453,7 @@ func TestBridgeOmitsAnUnknownCommandSocket(t *testing.T) {
 		t.Fatalf("bridgeCommand: %v", err)
 	}
 	for _, kv := range cmd.Env {
-		if strings.HasPrefix(kv, control.CommandSocketVar+"=") {
+		if strings.HasPrefix(kv, envx.CommandSocketVar+"=") {
 			t.Fatalf("env names a socket nobody set: %q", kv)
 		}
 	}

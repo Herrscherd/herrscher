@@ -19,12 +19,8 @@ import (
 var ErrStateLockBusy = localized.NewSentinel(clitext.HostFaultStateLockBusy, "the state lock is held by another process (a daemon starting, or another herrscher command) and no daemon answered on the command socket: retry in a moment")
 
 var (
-	errCommandSocketEmpty          = localized.NewSentinel(clitext.HostFaultCommandSocketEmpty, "command socket: empty response")
-	errCommandSocketAbsent         = localized.NewSentinel(clitext.HostFaultCommandSocketAbsent, "no daemon listens on the command socket")
 	errApprovalNotOwned            = localized.NewSentinel(clitext.HostFaultApprovalNotOwned, "approval belongs to another session")
 	errApprovalPickMalformed       = localized.NewSentinel(clitext.HostFaultApprovalPickMalformed, "approval pick is malformed")
-	errProtocolMismatch            = localized.NewSentinel(clitext.HostFaultProtocolMismatch, "command socket: daemon speaks another protocol version")
-	errEventProtocolMismatch       = localized.NewSentinel(clitext.HostFaultEventProtocolMismatch, "events socket: daemon speaks another protocol version")
 	errDaemonRequired              = localized.NewSentinel(clitext.HostFaultDaemonRequired, "this command needs the running herrscher daemon, and none answered on the command socket")
 	errNoGatewayPlugin             = localized.NewSentinel(clitext.HostFaultNoGatewayPlugin, "no gateway plugin registered")
 	errGatewayFactoryEmpty         = localized.NewSentinel(clitext.HostFaultGatewayFactoryEmpty, "factory returned no gateway")
@@ -154,29 +150,6 @@ func (e *noTurnInFlightError) Error() string {
 	return fmt.Sprintf("session %q has no turn in flight", e.Session)
 }
 
-type commandSocketError struct {
-	Message string
-	output  string
-}
-
-func (e *commandSocketError) Error() string {
-	return e.Message
-}
-
-func (e *commandSocketError) PartialOutput() string {
-	return e.output
-}
-
-type noticedSocketError struct {
-	commandSocketError
-
-	notice contracts.Notice
-}
-
-func (e *noticedSocketError) Notice() contracts.Notice {
-	return e.notice
-}
-
 type pluginRefusedError struct {
 	Kind   string
 	Reason error
@@ -244,24 +217,6 @@ func (e *pluginMemoryFamilyError) Error() string {
 
 func (e *pluginMemoryFamilyError) Phrase(messages *clitext.Messages, lang i18n.Language) string {
 	return messages.For(lang).Text(clitext.PluginMemoryFamilyClosed, map[string]any{clitext.ParamVaultPath: e.Path, clitext.ParamFamilies: e.Families})
-}
-
-type daemonNotRunningError struct {
-	Socket string
-}
-
-func (e *daemonNotRunningError) Error() string {
-	if e.Socket == "" {
-		return errDaemonInstanceUnrecorded.Error()
-	}
-	return "no herrscher daemon is listening on " + e.Socket
-}
-
-func (e *daemonNotRunningError) Unwrap() error {
-	if e.Socket == "" {
-		return errDaemonInstanceUnrecorded
-	}
-	return nil
 }
 
 type noGatewayError struct {

@@ -13,26 +13,27 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
-func watchEvent(seq uint64, session string, event contracts.Event) host.DaemonEvent {
-	return host.DaemonEvent{Event: event, Session: session, Seq: seq}
+func watchEvent(seq uint64, session string, event contracts.Event) daemonlink.Event {
+	return daemonlink.Event{Event: event, Session: session, Seq: seq}
 }
 
 type scriptedDaemon struct {
-	streams [][]host.DaemonEvent
+	streams [][]daemonlink.Event
 	cursors []protocol.EventCursor
 }
 
-func (d *scriptedDaemon) subscribe(_ context.Context, cursor protocol.EventCursor) (<-chan host.DaemonEvent, error) {
+func (d *scriptedDaemon) subscribe(_ context.Context, cursor protocol.EventCursor) (<-chan daemonlink.Event, error) {
 	d.cursors = append(d.cursors, cursor)
-	var events []host.DaemonEvent
+	var events []daemonlink.Event
 	if len(d.streams) > 0 {
 		events, d.streams = d.streams[0], d.streams[1:]
 	}
-	stream := make(chan host.DaemonEvent, len(events))
+	stream := make(chan daemonlink.Event, len(events))
 	for idx := range events {
 		stream <- events[idx]
 	}
@@ -48,13 +49,13 @@ func followedFrom(t *testing.T, asJSON bool, daemon *scriptedDaemon) (string, er
 	return out.String(), err
 }
 
-func followed(t *testing.T, asJSON bool, live ...host.DaemonEvent) (string, error) {
+func followed(t *testing.T, asJSON bool, live ...daemonlink.Event) (string, error) {
 	t.Helper()
-	return followedFrom(t, asJSON, &scriptedDaemon{streams: [][]host.DaemonEvent{live}})
+	return followedFrom(t, asJSON, &scriptedDaemon{streams: [][]daemonlink.Event{live}})
 }
 
-func control(session, kind, value string) host.DaemonEvent {
-	return host.DaemonEvent{Event: contracts.Event{T: kind, Value: value}, Session: session}
+func control(session, kind, value string) daemonlink.Event {
+	return daemonlink.Event{Event: contracts.Event{T: kind, Value: value}, Session: session}
 }
 
 func TestParseWatchArgs(t *testing.T) {
@@ -93,7 +94,7 @@ func TestFollowSessionDropsWhatItAlreadyShowed(t *testing.T) {
 	}
 	var seqs []uint64
 	for line := range strings.Lines(out) {
-		var event host.DaemonEvent
+		var event daemonlink.Event
 		if err := json.Unmarshal([]byte(line), &event); err != nil {
 			t.Fatalf("line %q: %v", line, err)
 		}
@@ -112,7 +113,7 @@ func TestFollowSessionTellsTheSeqToResumeFrom(t *testing.T) {
 }
 
 func TestFollowSessionResumesAfterDroppedLines(t *testing.T) {
-	daemon := &scriptedDaemon{streams: [][]host.DaemonEvent{
+	daemon := &scriptedDaemon{streams: [][]daemonlink.Event{
 		{watchEvent(7, "a", contracts.Event{T: eventwire.EventHuman, Who: "shan", Text: "q"}), control("", eventwire.EventGap, eventwire.GapDropped)},
 		{watchEvent(8, "a", contracts.Event{T: eventwire.EventClosed})},
 	}}
@@ -126,7 +127,7 @@ func TestFollowSessionResumesAfterDroppedLines(t *testing.T) {
 
 func TestFollowSessionKeepsTheLinesACoordinationEventOvertook(t *testing.T) {
 	delegated := contracts.Event{T: eventwire.EventReply, Done: true, Coordination: &contracts.CoordinationEvent{Kind: "delegated"}}
-	daemon := &scriptedDaemon{streams: [][]host.DaemonEvent{
+	daemon := &scriptedDaemon{streams: [][]daemonlink.Event{
 		{
 			watchEvent(9, "a", delegated),
 			watchEvent(7, "a", contracts.Event{T: eventwire.EventChunk, Text: "x"}),
@@ -141,7 +142,7 @@ func TestFollowSessionKeepsTheLinesACoordinationEventOvertook(t *testing.T) {
 	}
 	var seqs []uint64
 	for line := range strings.Lines(out) {
-		var event host.DaemonEvent
+		var event daemonlink.Event
 		if err := json.Unmarshal([]byte(line), &event); err != nil {
 			t.Fatalf("line %q: %v", line, err)
 		}
@@ -255,7 +256,7 @@ func TestFollowSessionPrintsAProjectChange(t *testing.T) {
 
 func TestFollowSessionStopsWhenTheDaemonSpeaksAnotherProtocol(t *testing.T) {
 	refusal := errors.New("events socket: daemon speaks another protocol version")
-	daemon := &scriptedDaemon{streams: [][]host.DaemonEvent{{watchEvent(1, "a", contracts.Event{T: eventwire.EventChunk, Text: "hi"}), {Err: refusal}}}}
+	daemon := &scriptedDaemon{streams: [][]daemonlink.Event{{watchEvent(1, "a", contracts.Event{T: eventwire.EventChunk, Text: "hi"}), {Err: refusal}}}}
 	_, err := followedFrom(t, false, daemon)
 	if !errors.Is(err, refusal) {
 		t.Fatalf("follow err = %v, want the protocol refusal", err)

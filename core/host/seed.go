@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/bridge"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -92,7 +93,7 @@ func runOneShotSeedCommand(ctx context.Context, hostState *state.State, name, ta
 		if runtime.timeout > 0 {
 			argv = append(argv, "--timeout", runtime.timeout.String())
 		}
-		if reply, handled, err := forward(ctx, commandSocketTarget(layout, instID), argv); handled {
+		if reply, handled, err := forward(ctx, daemonlink.CommandTarget(layout, instID), argv); handled {
 			return reply, err
 		}
 	}

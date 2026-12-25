@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/daemonsocket"
 	"github.com/Herrscherd/herrscher/core/internal/schedule"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
@@ -140,7 +141,7 @@ func TestCommandsFollowsTheLiveLanguageAfterSetLang(t *testing.T) {
 	}
 }
 
-func missingScheduleRemoval(t *testing.T, disp dispatcher, name string) string {
+func missingScheduleRemoval(t *testing.T, disp daemonsocket.Dispatcher, name string) string {
 	t.Helper()
 	_, err := disp.Dispatch(WithLocalOperator(t.Context()), []string{"schedule", "rm", "--name", name})
 	if err == nil {

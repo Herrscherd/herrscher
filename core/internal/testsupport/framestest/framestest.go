@@ -1,4 +1,4 @@
-// Package framestest shows event frames in the messages and the comparisons of the tests.
+// Package framestest renders the frames of the event stream as text, so a test can compare them and print them.
 package framestest
 
 import (

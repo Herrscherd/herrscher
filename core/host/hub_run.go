@@ -19,6 +19,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/config"
 	"github.com/Herrscherd/herrscher/core/connectors"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/envx"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connlog"
@@ -340,7 +341,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 		Forges:    checkedForges(forges),
 		SelfTools: selfTools,
 		AskSelfTools: func(ctx context.Context) (int, error) {
-			return askSelfToolsServer(ctx, CommandSocketPathIn(options.Runtime, instID))
+			return askSelfToolsServer(ctx, daemonlink.CommandPath(options.Runtime, instID))
 		},
 		Interfaces:  deps.uiRejected,
 		RTK:         measuredRTK,

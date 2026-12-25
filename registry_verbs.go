@@ -44,7 +44,7 @@ func runVault(ctx context.Context, layout host.RuntimeLayout, messages *clitext.
 		return runForwarded(ctx, layout, messages, vaultcmd.FamilyName, args)
 	}
 	forward := func(ctx context.Context, argv []string) (string, bool, error) {
-		return forwardUnknownVerb(ctx, layout, messages, argv)
+		return forwardUnknownVerb(ctx, layout, argv)
 	}
 	reply, handled, err := vaultcmd.ExportFile(ctx, messages, lang, forward, input)
 	if !handled {

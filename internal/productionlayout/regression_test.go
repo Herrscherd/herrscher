@@ -23,32 +23,6 @@ func expectViolations(t *testing.T, got []string, want int) {
 	}
 }
 
-func TestRegressionProductionHelperCallingTheWrapperIsFlagged(t *testing.T) {
-	files := []sourceFile{fixture(t, "core/host/helper.go", `package host
-
-func helperSocket() string { return CommandSocketPath("instance-1") }
-`)}
-	expectViolations(t, productionWrapperViolations(files), 1)
-}
-
-func TestRegressionWrapperFileMayNameTheWrappers(t *testing.T) {
-	files := []sourceFile{fixture(t, unixWrappersFile, `package host
-
-func CommandSocketPath(id string) string { return EventsSocketPath(id) }
-`)}
-	expectViolations(t, productionWrapperViolations(files), 0)
-}
-
-func TestRegressionTestCallingTheWrapperIsFlagged(t *testing.T) {
-	files := []sourceFile{fixture(t, "core/host/socket_test.go", `package host
-
-import "testing"
-
-func TestSocket(t *testing.T) { _ = CommandSocketPath("instance-1") }
-`)}
-	expectViolations(t, testWrapperViolations(files), 1)
-}
-
 func TestRegressionHiddenDirectoriesAreWalked(t *testing.T) {
 	if skippedDir("../../.probe", ".probe") {
 		t.Fatal("a hidden directory is skipped, so a Go file inside it escapes every rule")

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/connectors/connectorstest"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/host"
 )
 
@@ -70,7 +71,7 @@ func uniqueDefaultInstance() string {
 
 func serveDefaultForward(t *testing.T, layout host.RuntimeLayout, instance string) <-chan []string {
 	t.Helper()
-	ln := listenCommandSocket(t, host.CommandSocketPathIn(layout, instance))
+	ln := listenCommandSocket(t, daemonlink.CommandPath(layout, instance))
 	received := make(chan []string, 1)
 	go func() {
 		conn, err := ln.Accept()

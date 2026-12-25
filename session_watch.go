@@ -17,6 +17,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/protocol"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/host"
 	"github.com/Herrscherd/herrscher/core/timeline"
@@ -41,7 +42,7 @@ type watchOptions struct {
 	asJSON    bool
 }
 
-type eventSubscriber func(ctx context.Context, cursor protocol.EventCursor) (<-chan host.DaemonEvent, error)
+type eventSubscriber func(ctx context.Context, cursor protocol.EventCursor) (<-chan daemonlink.Event, error)
 
 func runAttach(ctx context.Context, layout host.RuntimeLayout, messages *clitext.Messages, args []string) error {
 	return runSessionWatch(ctx, layout, messages, watchVerb, args)
@@ -81,8 +82,8 @@ func runSessionWatch(ctx context.Context, layout host.RuntimeLayout, messages *c
 	if err != nil {
 		return host.LocalizeError(messages, lang, err)
 	}
-	subscribe := func(ctx context.Context, cursor protocol.EventCursor) (<-chan host.DaemonEvent, error) {
-		return host.SubscribeSessionEvents(ctx, messages, layout, instance, cursor)
+	subscribe := func(ctx context.Context, cursor protocol.EventCursor) (<-chan daemonlink.Event, error) {
+		return daemonlink.Subscribe(ctx, layout, instance, cursor)
 	}
 	follow := sessionFollow{view: newWatchView(os.Stdout, messages, lang, opts.asJSON), cursor: cursor}
 	if selector != nil {
@@ -175,7 +176,7 @@ func (f *sessionFollow) attach(ctx context.Context, subscribe eventSubscriber) (
 	return f.follow(ctx, stream)
 }
 
-func (f *sessionFollow) follow(ctx context.Context, stream <-chan host.DaemonEvent) (followStep, error) {
+func (f *sessionFollow) follow(ctx context.Context, stream <-chan daemonlink.Event) (followStep, error) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -203,7 +204,7 @@ func (f *sessionFollow) resumeCursor() protocol.EventCursor {
 	return protocol.EventCursor{Session: f.cursor.Session, Since: &seen}
 }
 
-func (f *sessionFollow) takeOvertaking(event *host.DaemonEvent) error {
+func (f *sessionFollow) takeOvertaking(event *daemonlink.Event) error {
 	if event.Seq <= f.seen || f.overtaken[event.Seq] {
 		return nil
 	}
@@ -217,7 +218,7 @@ func (f *sessionFollow) takeOvertaking(event *host.DaemonEvent) error {
 	return f.view.show(event)
 }
 
-func (f *sessionFollow) take(event *host.DaemonEvent) (followStep, error) {
+func (f *sessionFollow) take(event *daemonlink.Event) (followStep, error) {
 	if event.T == eventwire.EventGap && event.Value == eventwire.GapDropped {
 		return stepResume, nil
 	}
@@ -265,7 +266,7 @@ func newWatchView(out io.Writer, messages *clitext.Messages, lang i18n.Language,
 	return &watchView{out: out, messages: messages, lang: lang, asJSON: asJSON}
 }
 
-func (p *watchView) show(event *host.DaemonEvent) error {
+func (p *watchView) show(event *daemonlink.Event) error {
 	if p.asJSON {
 		line, err := json.Marshal(event)
 		if err != nil {
@@ -277,7 +278,7 @@ func (p *watchView) show(event *host.DaemonEvent) error {
 	return p.render(event)
 }
 
-func (p *watchView) render(event *host.DaemonEvent) error {
+func (p *watchView) render(event *daemonlink.Event) error {
 	if p.calls.Replays(event.Event) {
 		return nil
 	}
@@ -324,7 +325,7 @@ func (p *watchView) render(event *host.DaemonEvent) error {
 	return nil
 }
 
-func (p *watchView) settleCalls(event *host.DaemonEvent) error {
+func (p *watchView) settleCalls(event *daemonlink.Event) error {
 	calls, err := p.calls.Settle(event.Event, timeline.AtToolDone)
 	if errors.Is(err, timeline.ErrFull) {
 		if lineErr := p.line(clitext.ToolBound, clitext.Params{clitext.ParamLimit: timeline.MaxCalls}); lineErr != nil {
@@ -347,14 +348,14 @@ func (p *watchView) printCalls(calls []timeline.Call) error {
 	return nil
 }
 
-func (p *watchView) closed(event *host.DaemonEvent) error {
+func (p *watchView) closed(event *daemonlink.Event) error {
 	if event.Value == eventwire.ClosedRenamed {
 		return p.line(clitext.SessionWatchRenamed, clitext.Params{clitext.ParamName: event.Session, clitext.ParamTo: event.Text})
 	}
 	return p.line(clitext.SessionWatchClosed, clitext.Params{clitext.ParamName: event.Session})
 }
 
-func (p *watchView) caughtUp(event *host.DaemonEvent) error {
+func (p *watchView) caughtUp(event *daemonlink.Event) error {
 	switch event.Value {
 	case eventwire.CaughtUpIdle:
 		return p.line(clitext.SessionWatchIdle, clitext.Params{clitext.ParamName: event.Session})
@@ -364,7 +365,7 @@ func (p *watchView) caughtUp(event *host.DaemonEvent) error {
 	return nil
 }
 
-func (p *watchView) reply(event *host.DaemonEvent) error {
+func (p *watchView) reply(event *daemonlink.Event) error {
 	if !p.streamed && event.Text != "" {
 		if err := p.raw(event.Text + "\n"); err != nil {
 			return err

@@ -182,32 +182,3 @@ func TestUnfollowStopsThePollerOfTheReleasedGateway(t *testing.T) {
 		t.Fatalf("after unfollow: %d cancels and %d pollers left, want 1 and 0", cancelled, len(driver.listeners.running))
 	}
 }
-
-type notifyCountingGateway struct {
-	kindedGateway
-
-	notified *int
-}
-
-func (g notifyCountingGateway) Notify(context.Context, contracts.Conversation, i18n.Language, contracts.Notice) (contracts.MessageID, error) {
-	*g.notified++
-	return "", nil
-}
-
-func TestAnInFlightNoticeIsNotSentToAReleasedGateway(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
-	notified := 0
-	gateway := notifyCountingGateway{kindedGateway: kindedGateway{kind: followProbeKind}, notified: &notified}
-	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{{Gateway: gateway}}})
-	driver.bind(audience.Following{})
-
-	driver.deliverNotice(context.Background(), noticeDelivery{
-		sink:   gateway,
-		conv:   contracts.Conversation{Gateway: followProbeKind, ID: "S"},
-		lang:   func() i18n.Language { return i18n.English },
-		notice: contracts.Notice{Code: 1},
-	})
-	if notified != 0 {
-		t.Fatalf("a notice in flight reached a released gateway %d times, want 0", notified)
-	}
-}

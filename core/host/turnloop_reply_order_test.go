@@ -15,7 +15,7 @@ func TestTerminalReplyIsPublishedBeforeSeedRelease(t *testing.T) {
 	d := newSessionDriver(clitext.NewMessages(), "orchestrator", nil, make(chan contracts.Event, 1), from, io.Discard)
 	mustStartLink(t.Context(), t, d)
 	d.agent = "orchestrator"
-	d.activeTurnID = "turn-user"
+	d.mark.Open("turn-user")
 	replyCh := make(chan string, 1)
 	d.pendingReply = &awaitedReply{turnID: "turn-user", reply: replyCh}
 	releasedBeforeTerminal := false

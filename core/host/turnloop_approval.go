@@ -98,9 +98,5 @@ func emitApprovalEvent(gateway contracts.Gateway, conv contracts.Conversation, e
 
 func (d *sessionDriver) remindApproval(ctx context.Context, approvalID string) {
 	notice := contracts.Notice{Code: contracts.CodeApprovalReminder, Args: []contracts.Arg{contracts.Text(clitext.ParamName, d.name), contracts.Text("Approval", approvalID)}}
-	for _, room := range d.audience.Rooms(audience.Agreement) {
-		if room.Gateway != nil {
-			d.enqueueNotice(ctx, room, notice, true)
-		}
-	}
+	d.delivery.TellAgreement(ctx, notice)
 }

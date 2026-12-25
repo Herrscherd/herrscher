@@ -88,7 +88,7 @@ func TestKeptTurnWhoseRemovalFailsDoesNotRun(t *testing.T) {
 	if _, _, ok := d.prepareTurn(context.Background(), item); ok {
 		t.Fatal("turn ran although its kept entry could not be removed")
 	}
-	if d.activeTurnID != "" {
+	if _, opened := d.mark.Current(); opened {
 		t.Fatal("a turn opened although its kept entry stayed in the store")
 	}
 	if d.parked.Claimable() || len(d.parked.Waiting()) != 1 {

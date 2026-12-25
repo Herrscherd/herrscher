@@ -107,7 +107,7 @@ func flushTelemetry(t *testing.T, exporter otelexport.Exporter) {
 }
 
 func telemetryDriver(exporter otelexport.Exporter, terms func() modelcatalog.Terms) *sessionDriver {
-	return &sessionDriver{
+	return delivering(&sessionDriver{
 		audience:  followedBy(),
 		messages:  clitext.NewMessages(),
 		persists:  newPersistWrites(),
@@ -117,7 +117,7 @@ func telemetryDriver(exporter otelexport.Exporter, terms func() modelcatalog.Ter
 		terms:     terms,
 		gate:      noBudgetGate{},
 		metrics:   metrics.NewRegistry(),
-	}
+	})
 }
 
 func banyanTerms() modelcatalog.Terms {

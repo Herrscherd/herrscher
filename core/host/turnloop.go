@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
@@ -77,13 +78,11 @@ type sessionSink struct {
 }
 
 type sessionDriver struct {
-	held           heldTexts
 	name           string
 	renewLease     func(session string)
 	incarnation    string
 	agent          string
-	activeTurnID   string
-	pickTurnID     string
+	mark           turnMark
 	turnStartMu    sync.Mutex
 	turnStart      time.Time
 	parked         *parkedturns.Book
@@ -95,9 +94,8 @@ type sessionDriver struct {
 	historyCalls   atomic.Uint64
 	outboxRoot     string
 	saidElsewhere  bool
-	notices        chan noticeDelivery
+	delivery       *delivery.Delivery
 	quiet          quiet.Gate
-	relays         chan relayedEvent
 	noticeLog      *slog.Logger
 	audience       *audience.Audience
 	listeners      listeners
@@ -190,7 +188,7 @@ func (q queued) Resumed() bool {
 func (d *sessionDriver) bind(following audience.Following) {
 	d.audience.Bind(following)
 	d.listeners.Reconcile(d.audience.Sources)
-	d.reportStranded()
+	d.delivery.Followed()
 }
 
 func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.GatewaySet, toBridge chan<- contracts.Event, fromBridge <-chan contracts.Event, warnings io.Writer) *sessionDriver {
@@ -204,9 +202,6 @@ func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.G
 		turn:       make(chan struct{}, 1),
 		seen:       make(map[string]bool),
 		stageSpent: make(map[string]bool),
-		held:       heldTexts{done: make(chan struct{}), undeliveredSignal: make(chan struct{}, 1)},
-		notices:    make(chan noticeDelivery, noticeQueueCapacity),
-		relays:     make(chan relayedEvent, noticeQueueCapacity),
 		drops:      newDropQueue(),
 		noticeLog:  obs.Stderr(false),
 		gate:       noBudgetGate{},
@@ -217,5 +212,20 @@ func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.G
 		compactionWait: compactionCallTimeout,
 	}
 	driver.queue = turnqueue.New[queued](turnQueueCapacity, time.Now, driver.announceQueue)
+	driver.deliverThrough(quiet.Gate{})
 	return driver
+}
+
+func (d *sessionDriver) deliverThrough(gate quiet.Gate) {
+	d.quiet = gate
+	d.delivery = delivery.New(delivery.Needs{
+		Session:  d.name,
+		Audience: d.audience,
+		Quiet:    gate,
+		Stamp:    d.stamp,
+		Language: d.textLanguage(),
+		Spoken:   d.tellLanguage,
+		After:    time.After,
+		Log:      d.noticeLog,
+	})
 }

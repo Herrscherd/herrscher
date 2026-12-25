@@ -97,7 +97,6 @@ func (t *sessionTable) oneShotPersists() *inflight.Writes {
 
 func (t *sessionTable) register(name string, driver *sessionDriver) {
 	t.mu.Lock()
-	driver.quiet = t.quiet
 	t.m[name] = driver
 	onRegister := t.onRegister
 	t.mu.Unlock()
@@ -324,7 +323,7 @@ func (t *sessionTable) Notify(ctx context.Context, session string, notice contra
 	if driver == nil {
 		return false
 	}
-	driver.tellAllGateways(ctx, notice)
+	driver.delivery.Tell(ctx, notice)
 	return true
 }
 
@@ -341,13 +340,13 @@ func (t *sessionTable) remindApproval(ctx context.Context, session, approvalID s
 
 func (t *sessionTable) tellGateways(ctx context.Context, session string, notice contracts.Notice) {
 	if driver := t.lookup(session); driver != nil {
-		driver.tellAllGateways(ctx, notice)
+		driver.delivery.Tell(ctx, notice)
 	}
 }
 
 func (t *sessionTable) relayToGateways(ctx context.Context, session string, event contracts.Event) {
 	if driver := t.lookup(session); driver != nil {
-		driver.relayToGateways(ctx, event)
+		driver.delivery.Relay(ctx, event)
 	}
 }
 

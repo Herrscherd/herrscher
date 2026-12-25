@@ -1,4 +1,4 @@
-package host
+package delivery
 
 import (
 	"slices"
@@ -22,26 +22,26 @@ func kindedGatedSet(kind string, gate chan struct{}) (contracts.GatewaySet, *gat
 	return contracts.GatewaySet{Gateway: kindedGatedGateway{gatedRecordingGateway: inner, kind: kind}}, inner
 }
 
-func roomOf(driver *sessionDriver, kind string) audience.Room {
-	rooms := driver.audience.Rooms(audience.Stream)
+func roomOf(driver *Delivery, kind string) audience.Room {
+	rooms := driver.needs.Audience.Rooms(audience.Stream)
 	return rooms[slices.IndexFunc(rooms, func(room audience.Room) bool { return room.Kind() == kind })]
 }
 
-func awaitFlightAt(t *testing.T, driver *sessionDriver, index int) {
+func awaitFlightAt(t *testing.T, driver *Delivery, index int) {
 	t.Helper()
 	awaitWithin(t, func() bool {
-		driver.held.mu.Lock()
-		defer driver.held.mu.Unlock()
-		return driver.held.inFlight[index]
+		driver.mu.Lock()
+		defer driver.mu.Unlock()
+		return driver.inFlight[index]
 	})
 }
 
-func awaitFreeAt(t *testing.T, driver *sessionDriver, index int) {
+func awaitFreeAt(t *testing.T, driver *Delivery, index int) {
 	t.Helper()
 	awaitWithin(t, func() bool {
-		driver.held.mu.Lock()
-		defer driver.held.mu.Unlock()
-		return !driver.held.inFlight[index]
+		driver.mu.Lock()
+		defer driver.mu.Unlock()
+		return !driver.inFlight[index]
 	})
 }
 
@@ -52,14 +52,14 @@ func TestRemovingAGatewayKeepsTheLossesAndTheFlightOfTheOthers(t *testing.T) {
 	t.Cleanup(release)
 	setB, gatewayB := kindedGatedSet("b", blockedGate)
 	setC, gatewayC := kindedGatedSet("c", openGate())
-	driver := gatedDriver(setA, setB, setC)
+	driver := deliveryTo(setA, setB, setC)
 
 	blocked := roomOf(driver, "b")
-	go driver.emitLoss(t.Context(), blocked, 1)
+	go driver.countAfterStop(t.Context(), blocked, 1)
 	awaitFlightAt(t, driver, blocked.Place)
 
 	driver.countUndelivered(roomOf(driver, "c"), 1)
-	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{setB, setC}})
+	follow(driver, setB, setC)
 
 	if moved := roomOf(driver, "b"); moved.Place != blocked.Place {
 		t.Fatalf("gateway b moved from place %d to %d when a is removed, its flight and losses would follow the wrong gateway", blocked.Place, moved.Place)

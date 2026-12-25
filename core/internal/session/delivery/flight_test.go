@@ -1,8 +1,7 @@
-package host
+package delivery
 
 import (
 	"bytes"
-	"io"
 	"log/slog"
 	"slices"
 	"strings"
@@ -11,8 +10,6 @@ import (
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-
-	"github.com/Herrscherd/herrscher/core/clitext"
 )
 
 const flightGuard = 2500 * time.Millisecond
@@ -59,10 +56,6 @@ func openGate() chan struct{} {
 	return gate
 }
 
-func gatedDriver(gateways ...contracts.GatewaySet) *sessionDriver {
-	return newSessionDriver(clitext.NewMessages(), "s1", gateways, nil, nil, io.Discard)
-}
-
 func awaitWithin(t *testing.T, condition func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(flightGuard)
@@ -74,33 +67,33 @@ func awaitWithin(t *testing.T, condition func() bool) {
 	}
 }
 
-func awaitInFlight(t *testing.T, driver *sessionDriver) {
+func awaitInFlight(t *testing.T, driver *Delivery) {
 	t.Helper()
 	awaitWithin(t, func() bool {
-		driver.held.mu.Lock()
-		defer driver.held.mu.Unlock()
-		return driver.held.inFlight[firstGateway]
+		driver.mu.Lock()
+		defer driver.mu.Unlock()
+		return driver.inFlight[firstGateway]
 	})
 }
 
-func awaitIdle(t *testing.T, driver *sessionDriver) {
+func awaitIdle(t *testing.T, driver *Delivery) {
 	t.Helper()
 	awaitWithin(t, func() bool {
-		driver.held.mu.Lock()
-		defer driver.held.mu.Unlock()
-		return !driver.held.inFlight[firstGateway]
+		driver.mu.Lock()
+		defer driver.mu.Unlock()
+		return !driver.inFlight[firstGateway]
 	})
 }
 
 func TestLossesCountedWhileAGatewayIsBusyAreAnnouncedAsOneTotal(t *testing.T) {
 	gateway := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
-	driver := gatedDriver(contracts.GatewaySet{Gateway: gateway})
-	go driver.emitLoss(t.Context(), roomAt(0, gateway), 1)
+	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	go driver.countAfterStop(t.Context(), roomAt(0, gateway), 1)
 	awaitInFlight(t, driver)
 
 	fillNoticeQueue(driver)
 	for range 3 {
-		driver.notifyGateways(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
+		driver.Notify(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
 	}
 	driver.flushUndelivered(t.Context())
 	close(gateway.gate)
@@ -120,7 +113,7 @@ func TestABusyGatewayDoesNotDelayAHealthyOneOutsideTheStop(t *testing.T) {
 	blocked := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	t.Cleanup(func() { close(blocked.gate) })
 	healthy := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: openGate()}
-	driver := gatedDriver(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
+	driver := deliveryTo(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
 	driver.countUndelivered(roomAt(0, blocked), 1)
 	go driver.flushUndelivered(t.Context())
 	awaitInFlight(t, driver)
@@ -136,7 +129,7 @@ func TestABusyGatewayDoesNotDelayAHealthyOneAtTheStop(t *testing.T) {
 	blocked := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	t.Cleanup(func() { close(blocked.gate) })
 	healthy := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: openGate()}
-	driver := gatedDriver(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
+	driver := deliveryTo(contracts.GatewaySet{Gateway: blocked}, contracts.GatewaySet{Gateway: healthy})
 	driver.countUndelivered(roomAt(0, blocked), 1)
 	go driver.flushUndelivered(t.Context())
 	awaitInFlight(t, driver)
@@ -144,7 +137,7 @@ func TestABusyGatewayDoesNotDelayAHealthyOneAtTheStop(t *testing.T) {
 
 	returned := make(chan struct{})
 	go func() {
-		driver.stopHeld(t.Context())
+		driver.Stop(t.Context())
 		close(returned)
 	}()
 	awaitWithin(t, func() bool { return len(healthy.undeliveredCounts()) == 1 })
@@ -162,15 +155,15 @@ func TestAStopLogsAGatewayStillBusyWithItsCountOnce(t *testing.T) {
 	gateway := &gatedRecordingGateway{noticeGateway: newNoticeGateway(), gate: make(chan struct{})}
 	t.Cleanup(func() { close(gateway.gate) })
 	var logs bytes.Buffer
-	driver := gatedDriver(contracts.GatewaySet{Gateway: gateway})
-	driver.noticeLog = slog.New(slog.NewTextHandler(&logs, nil))
-	go driver.emitLoss(t.Context(), roomAt(0, gateway), 1)
+	driver := deliveryTo(contracts.GatewaySet{Gateway: gateway})
+	driver.log = slog.New(slog.NewTextHandler(&logs, nil))
+	go driver.countAfterStop(t.Context(), roomAt(0, gateway), 1)
 	awaitInFlight(t, driver)
 
 	fillNoticeQueue(driver)
-	driver.notifyGateways(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
-	driver.notifyGateways(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
-	driver.stopHeld(t.Context())
+	driver.Notify(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
+	driver.Notify(t.Context(), contracts.Notice{Code: contracts.CodeCompacted}, nil)
+	driver.Stop(t.Context())
 
 	if got := strings.Count(logs.String(), "previous report is still with the gateway"); got != 1 {
 		t.Fatalf("refusals logged %d times, want once: %q", got, logs.String())

@@ -1,12 +1,27 @@
 package host
 
 import (
+	"log/slog"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 )
 
 func followedBy(gateways ...contracts.GatewaySet) *audience.Audience {
 	return audience.New("", audience.Following{Gateways: gateways})
+}
+
+func delivering(driver *sessionDriver) *sessionDriver {
+	if driver.noticeLog == nil {
+		driver.noticeLog = slog.New(slog.DiscardHandler)
+	}
+	driver.deliverThrough(driver.quiet)
+	return driver
+}
+
+func listenTo(driver *sessionDriver, gateways ...contracts.GatewaySet) {
+	driver.audience = followedBy(gateways...)
+	driver.deliverThrough(driver.quiet)
 }
 
 func roomAt(place int, gateway contracts.Gateway) audience.Room {
@@ -24,16 +39,11 @@ func followersOf(driver *sessionDriver) []contracts.GatewaySet {
 
 func shareChannel(driver *sessionDriver, channel string) {
 	driver.audience = audience.New(channel, audience.Following{Gateways: followersOf(driver)})
+	driver.deliverThrough(driver.quiet)
 }
 
 func holdChatToAgreements(driver *sessionDriver) {
 	driver.audience.Bind(audience.Following{Gateways: followersOf(driver), Levels: map[string]string{"chat": audience.LevelAgreements}})
-}
-
-func releaseGateway(driver *sessionDriver, gone contracts.Gateway) {
-	staying := followersOf(driver)
-	driver.audience.Bind(audience.Following{Gateways: append(followersOf(driver), contracts.GatewaySet{Gateway: gone})})
-	driver.audience.Bind(audience.Following{Gateways: staying})
 }
 
 func pinnedSource(kind, channel string, reader contracts.ChannelReader) audience.Source {

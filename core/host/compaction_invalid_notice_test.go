@@ -27,7 +27,7 @@ func (e invalidArgsNoticeError) Notice() contracts.Notice {
 }
 
 func TestNoticeWithInvalidArgumentsFallsBackToTheReason(t *testing.T) {
-	driver := &sessionDriver{audience: followedBy(), name: "api", messages: clitext.NewMessages()}
+	driver := delivering(&sessionDriver{audience: followedBy(), name: "api", messages: clitext.NewMessages()})
 	event := driver.compactionFailure(contracts.TriggerManual, invalidArgsNoticeError{cause: bridgelink.ErrGone})
 	payload, err := eventwire.DecodeCompactionFailure(event.Value)
 	if err != nil {

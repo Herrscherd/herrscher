@@ -167,6 +167,7 @@ func table() []shelf {
 			"core/internal/schedule/scheduler",
 			"core/internal/session/audience",
 			"core/internal/session/bridgelink",
+			"core/internal/session/delivery",
 			"core/internal/session/parkedturns",
 			"core/internal/session/pause",
 			"core/internal/session/readledger",

@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpcmd"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
+	"github.com/Herrscherd/herrscher/core/internal/session/delivery"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -101,7 +102,7 @@ type operatorSignInNotice struct {
 func (n operatorSignInNotice) post(ctx context.Context, session string, notice contracts.Notice, abandon operatorpost.Wait) func(context.Context) bool {
 	posted := make(chan func(context.Context) bool, 1)
 	go func() {
-		postCtx, cancel := context.WithTimeout(ctx, noticeTimeout)
+		postCtx, cancel := context.WithTimeout(ctx, delivery.NoticeWait)
 		defer cancel()
 		withdraw, _, err := n.table.postToOperator(postCtx, session, notice, abandon, n.ledger)
 		if err != nil {

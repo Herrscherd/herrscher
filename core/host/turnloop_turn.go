@@ -33,12 +33,8 @@ func (d *sessionDriver) pump(ctx context.Context) {
 			return
 		case <-d.drops.wakeup():
 			d.flushDrops(ctx)
-		case relay := <-d.relays:
-			if ctx.Err() != nil {
-				d.countAfterStop(ctx, relay.room, unreadCount(relay))
-				continue
-			}
-			d.relayEvent(ctx, relay)
+		case relay := <-d.delivery.Relays():
+			d.delivery.Show(ctx, relay, d.saidElsewhere)
 		case <-d.queue.Wakeup():
 			item, ok := d.nextQueued()
 			if ok && !d.handleQueued(ctx, item) {
@@ -93,8 +89,7 @@ func (d *sessionDriver) handleQueued(ctx context.Context, item queued) bool {
 	d.turnReading = 0
 	d.calls = timeline.Recorder{}
 	d.runTurn(ctx, event, guard)
-	d.activeTurnID = ""
-	d.pickTurnID = ""
+	d.mark.Clear()
 	d.closeTurn()
 	d.maybeAutoCompact(ctx)
 	d.releaseTurn()
@@ -147,11 +142,10 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 		event.SessionIncarnation = ""
 		event.TurnID = ""
 		if event.T == eventwire.EventPick {
-			d.pickTurnID = newTurnID()
-			event.TurnID = d.pickTurnID
+			event.TurnID = newTurnID()
 		}
 		event.Agent = ""
-		d.activeTurnID = ""
+		d.mark.Pick(event.TurnID)
 		return event, tokenGuard{}, true
 	}
 	if !d.accessKept() {
@@ -177,7 +171,7 @@ func (d *sessionDriver) prepareTurn(ctx context.Context, item queued) (contracts
 	}
 	event.SessionIncarnation = d.incarnation
 	event.Agent = d.agent
-	d.activeTurnID = event.TurnID
+	d.mark.Open(event.TurnID)
 	d.openTurn(time.Now().UTC())
 	if d.sink.TurnOpened != nil {
 		d.sink.TurnOpened(event.TurnID)

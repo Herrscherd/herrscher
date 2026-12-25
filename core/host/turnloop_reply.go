@@ -107,9 +107,9 @@ func (d *sessionDriver) fanOutReply(ctx context.Context, event contracts.Event, 
 		sender, canSend := d.fileSenders[room.Kind()]
 		reply := d.gatewayReply(event, files, canSend)
 		if d.quiet.HoldsEvent(event) || (hostText && d.quiet.Active()) {
-			d.holdAndEmitState(ctx, relayedEvent{room: room, event: reply})
+			d.delivery.Hold(ctx, room, reply)
 		} else {
-			d.emitTo(ctx, room, d.stamp(reply))
+			d.delivery.Emit(ctx, room, reply)
 		}
 		if canSend {
 			d.sendReplyFiles(ctx, room, sender, files.Files)

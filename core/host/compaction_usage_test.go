@@ -113,7 +113,7 @@ func TestRecordCompactionKeepsOnlyValidStageStats(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var capture usageCapture
-			d := &sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", sink: sessionSink{Usage: capture.add}}
+			d := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", sink: sessionSink{Usage: capture.add}})
 			d.recordCompaction(t.Context(), tc.stats, nil)
 			assertRecorded(t, capture.all(), tc.want)
 		})
@@ -155,7 +155,7 @@ func jsonOf(t *testing.T, value any) string {
 }
 
 func TestRecordCompactionWithoutUsageSinkDoesNotPanic(t *testing.T) {
-	d := &sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"}
+	d := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
 	d.recordCompaction(t.Context(), []contracts.CompactStats{stageStats("oak", contracts.CompactDone)}, nil)
 }
 

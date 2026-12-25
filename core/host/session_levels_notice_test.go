@@ -69,7 +69,7 @@ func TestAgreementsLevelKeepsOperatorLinkOutOfReach(t *testing.T) {
 		t.Fatalf("all-level gateway received %d operator links, want 1: %v", len(private), private)
 	}
 
-	quietOnly := &sessionDriver{name: "beta", audience: audience.New("", audience.Following{Gateways: []contracts.GatewaySet{{Gateway: &namedOperatorGateway{kind: "chat"}}}, Levels: map[string]string{"chat": audience.LevelAgreements}})}
+	quietOnly := delivering(&sessionDriver{name: "beta", audience: audience.New("", audience.Following{Gateways: []contracts.GatewaySet{{Gateway: &namedOperatorGateway{kind: "chat"}}}, Levels: map[string]string{"chat": audience.LevelAgreements}})})
 	if quietOnly.postsForOperator() {
 		t.Fatal("a session whose only operator gateway is at agreements level reports that it reaches the operator, want false")
 	}

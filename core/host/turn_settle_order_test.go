@@ -32,7 +32,7 @@ func newSettleOrder(refused string) *settleOrder {
 	order := &settleOrder{}
 	d := newSessionDriver(clitext.NewMessages(), "main", nil, make(chan contracts.Event, 8), make(chan contracts.Event, 8), io.Discard)
 	d.gate = noBudgetGate{}
-	d.activeTurnID = "turn-1"
+	d.mark.Open("turn-1")
 	d.sink.Transcript = func(e state.TranscriptEntry) error {
 		step := e.Role
 		if e.Kind == turnInterruptedKind {

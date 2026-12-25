@@ -11,13 +11,14 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func TestCompactionEndsAtTheCeilingWithTheTypedError(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
-	fromBridge := make(chan contracts.Event, turnFrameHardLimit+16)
+	fromBridge := make(chan contracts.Event, bridgelink.Ceiling+16)
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	d.compactionWait = time.Minute
 
 	done := make(chan error, 1)
@@ -31,13 +32,13 @@ func TestCompactionEndsAtTheCeilingWithTheTypedError(t *testing.T) {
 		t.Fatal("the compaction request never reached the bridge")
 	}
 
-	for i := range turnFrameHardLimit {
+	for i := range bridgelink.Ceiling {
 		fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: strconv.Itoa(i)}
 	}
 	select {
 	case err := <-done:
-		if !errors.Is(err, errTurnQueueFullAfterSend) {
-			t.Fatalf("compaction error = %v, want errTurnQueueFullAfterSend", err)
+		if !errors.Is(err, bridgelink.ErrFullAfterSend) {
+			t.Fatalf("compaction error = %v, want bridgelink.ErrFullAfterSend", err)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("the compaction stayed blocked at the turn queue ceiling until its deadline")
@@ -46,18 +47,29 @@ func TestCompactionEndsAtTheCeilingWithTheTypedError(t *testing.T) {
 	fromBridge <- contracts.Event{T: compactwire.EventResult, Text: "late", Done: true}
 	fromBridge <- contracts.Event{T: eventwire.EventBackendNotice, Text: "after"}
 	deadline := time.After(2 * time.Second)
-	for want := range turnFrameHardLimit + 1 {
+	for want := range bridgelink.Ceiling + 1 {
 		wanted := "after"
-		if want < turnFrameHardLimit {
+		if want < bridgelink.Ceiling {
 			wanted = strconv.Itoa(want)
 		}
 		select {
-		case frame := <-d.inbox:
+		case frame := <-d.link.Frames():
 			if frame.Text != wanted {
 				t.Fatalf("turn frame %d = %q, want %q: frames reordered or the late answer leaked", want, frame.Text, wanted)
 			}
 		case <-deadline:
-			t.Fatalf("only %d of %d turn frames reached the inbox after the ceiling", want, turnFrameHardLimit+1)
+			t.Fatalf("only %d of %d turn frames reached the inbox after the ceiling", want, bridgelink.Ceiling+1)
 		}
+	}
+}
+
+func TestDemuxStoppedHasItsOwnCompactReason(t *testing.T) {
+	reason, ok := knownCompactFailure(bridgelink.ErrStopped)
+	if !ok || reason != eventwire.CompactReasonDemuxStopped {
+		t.Fatalf("knownCompactFailure(bridgelink.ErrStopped) = %q, %v, want %q, true", reason, ok, eventwire.CompactReasonDemuxStopped)
+	}
+	key, ok := compactNoteKey("compaction.demux_stopped")
+	if !ok || key != clitext.HostFaultDemuxStopped {
+		t.Fatalf("compactNoteKey(demux_stopped) = %q, %v, want %q, true", key, ok, clitext.HostFaultDemuxStopped)
 	}
 }

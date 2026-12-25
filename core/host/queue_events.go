@@ -15,13 +15,13 @@ func (d *sessionDriver) announceQueue(change contracts.QueueOp, messageID string
 	d.emitTap(contracts.Event{T: eventwire.EventQueue, Value: messageID, Queue: &contracts.QueueChange{Op: change}, SessionIncarnation: d.incarnation})
 }
 
-func (d *sessionDriver) abandonDrained(ctx context.Context, drained []*pendingInput) {
-	for _, entry := range drained {
-		if entry.item.parkID != "" {
-			d.unclaimParked(entry.item.parkID)
+func (d *sessionDriver) abandonDrained(ctx context.Context, drained []queued) {
+	for index := range drained {
+		if drained[index].parkID != "" {
+			d.parked.Release(drained[index].parkID)
 			continue
 		}
-		d.retireItem(ctx, entry.item)
+		d.retireItem(ctx, drained[index])
 	}
 }
 
@@ -43,7 +43,7 @@ func (d *sessionDriver) retireUnstarted(ctx context.Context, item queued) {
 }
 
 func (d *sessionDriver) abandonItem(ctx context.Context, item queued) {
-	defer item.read.settle()
+	defer item.read.Settle()
 	if item.ev.T != eventwire.EventInput {
 		return
 	}

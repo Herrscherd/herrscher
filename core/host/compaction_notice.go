@@ -12,8 +12,9 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
-	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func (d *sessionDriver) failCompaction(ctx context.Context, trigger contracts.CompactTrigger, err error) {
@@ -23,19 +24,17 @@ func (d *sessionDriver) failCompaction(ctx context.Context, trigger contracts.Co
 		return
 	}
 	notice, queueable := d.renderableNotice(err)
-	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
-		if d.quiet.active() {
-			d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))
-			return
+	for _, room := range d.audience.Rooms(audience.Stream) {
+		if d.quiet.Active() {
+			d.delivery.Emit(ctx, room, d.quietFailure(trigger))
+			continue
 		}
-		if queueable {
-			if outcome := d.queueNotice(ctx, index, gateway, notice, d.failedFallback(trigger, notice)); outcome == noticeQueued || outcome == noticeHeld {
-				d.emitToGateway(ctx, index, gateway, d.stamp(d.quietFailure(trigger)))
-				return
-			}
+		if queueable && d.delivery.Offer(ctx, room, notice, d.failedFallback(trigger, notice)) {
+			d.delivery.Emit(ctx, room, d.quietFailure(trigger))
+			continue
 		}
-		d.emitToGateway(ctx, index, gateway, d.stamp(event))
-	})
+		d.delivery.Emit(ctx, room, event)
+	}
 }
 
 func (d *sessionDriver) renderableNotice(err error) (contracts.Notice, bool) {
@@ -111,7 +110,7 @@ func (d *sessionDriver) compactionDone(trigger contracts.CompactTrigger, notice 
 
 func knownCompactFailure(err error) (string, bool) {
 	switch {
-	case errors.Is(err, errBridgeGone):
+	case errors.Is(err, bridgelink.ErrGone):
 		return eventwire.CompactReasonBridgeGone, true
 	case errors.Is(err, errNoCompactorFactory):
 		return eventwire.CompactReasonNoCompactorFactory, true
@@ -125,11 +124,11 @@ func knownCompactFailure(err error) (string, bool) {
 		return eventwire.CompactReasonHistoryTimeout, true
 	case errors.Is(err, errCompactionTimeout):
 		return eventwire.CompactReasonCompactionTimeout, true
-	case errors.Is(err, errTurnQueueFull):
+	case errors.Is(err, bridgelink.ErrFull):
 		return eventwire.CompactReasonTurnQueueFull, true
-	case errors.Is(err, errTurnQueueFullAfterSend):
+	case errors.Is(err, bridgelink.ErrFullAfterSend):
 		return eventwire.CompactReasonTurnQueueFullAfterSend, true
-	case errors.Is(err, errDemuxStopped):
+	case errors.Is(err, bridgelink.ErrStopped):
 		return eventwire.CompactReasonDemuxStopped, true
 	case errors.Is(err, historywire.ErrHistoryTooLarge):
 		return eventwire.CompactReasonHistoryTooLarge, true
@@ -145,42 +144,12 @@ func (d *sessionDriver) announceCompaction(ctx context.Context, trigger contract
 		d.fanOutHost(ctx, d.compactionDone(trigger, nil, result.Note, tokens))
 		return
 	}
-	d.notifyGateways(ctx, result.Notice, d.compactedFallback(trigger, result.Notice, tokens))
+	d.delivery.Notify(ctx, result.Notice, d.compactedFallback(trigger, result.Notice, tokens))
 	d.fanOut(ctx, d.compactionDone(trigger, nil, "", tokens))
 }
 
 func isKnownNotice(notice contracts.Notice) bool {
 	return slices.Contains(contracts.Codes(), notice.Code)
-}
-
-type noticeDelivery struct {
-	sink      contracts.NoticeSink
-	conv      contracts.Conversation
-	lang      languageSource
-	notice    contracts.Notice
-	index     int
-	gateway   contracts.GatewaySet
-	fallback  func() contracts.Event
-	agreement bool
-	released  bool
-}
-
-type relayedEvent struct {
-	index           int
-	gateway         contracts.GatewaySet
-	event           contracts.Event
-	bypassElsewhere bool
-	notice          *contracts.Notice
-	released        bool
-	lost            int
-}
-
-func (d *sessionDriver) notifyGateways(ctx context.Context, notice contracts.Notice, fallback func() contracts.Event) {
-	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
-		if d.queueNotice(ctx, index, gateway, notice, fallback) == noticeFull {
-			d.countUndelivered(index, gateway, 1)
-		}
-	})
 }
 
 func (d *sessionDriver) notifyBackendNotice(ctx context.Context, event contracts.Event) {
@@ -189,27 +158,8 @@ func (d *sessionDriver) notifyBackendNotice(ctx context.Context, event contracts
 		d.noticeLog.Warn("backend notice dropped, its code is not a number", keySession, d.name, "value", event.Value)
 		return
 	}
-	d.notifyGateways(ctx, contracts.Notice{Code: contracts.Code(code)}, nil)
+	d.delivery.Notify(ctx, contracts.Notice{Code: contracts.Code(code)}, nil)
 	d.tapEvent(d.stamp(event))
-}
-
-func (d *sessionDriver) tellAllGateways(ctx context.Context, notice contracts.Notice) {
-	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
-		if gateway.Gateway == nil {
-			return
-		}
-		d.enqueueNotice(ctx, index, gateway, notice, false)
-	})
-}
-
-func (d *sessionDriver) enqueueNotice(ctx context.Context, index int, gateway contracts.GatewaySet, notice contracts.Notice, agreement bool) {
-	sink, ok := contracts.Degrade(gateway.Gateway).(contracts.NoticeSink)
-	if !ok {
-		return
-	}
-	if d.sendNoticeDelivery(ctx, noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.tellLanguage, notice: notice, index: index, gateway: gateway, agreement: agreement}) == noticeFull {
-		d.countUndelivered(index, gateway, 1)
-	}
 }
 
 func (d *sessionDriver) tellLanguage() i18n.Language {
@@ -217,136 +167,4 @@ func (d *sessionDriver) tellLanguage() i18n.Language {
 		return lang
 	}
 	return i18n.English
-}
-
-func (d *sessionDriver) queueNotice(ctx context.Context, index int, gateway contracts.GatewaySet, notice contracts.Notice, fallback func() contracts.Event) noticeSend {
-	sink, ok := gateway.Gateway.(contracts.NoticeSink)
-	if !ok {
-		return noticeDropped
-	}
-	return d.sendNoticeDelivery(ctx, noticeDelivery{sink: sink, conv: d.noticeConversation(gateway), lang: d.textLanguage(), notice: notice, index: index, gateway: gateway, fallback: fallback})
-}
-
-func (d *sessionDriver) noticeConversation(gateway contracts.GatewaySet) contracts.Conversation {
-	return contracts.Conversation{Gateway: gateway.Gateway.Manifest().Kind, ID: d.renderChannel(gateway)}
-}
-
-type noticeSend int
-
-const (
-	noticeQueued noticeSend = iota
-	noticeHeld
-	noticeDropped
-	noticeFull
-)
-
-func (d *sessionDriver) sendNoticeDelivery(ctx context.Context, delivery noticeDelivery) noticeSend {
-	if d.quiet.holds(delivery.notice, delivery.agreement) {
-		d.holdNotice(ctx, delivery)
-		return noticeHeld
-	}
-	queued, closed := d.offerNotice(delivery)
-	switch {
-	case queued:
-		return noticeQueued
-	case closed:
-		d.noticeLog.Warn("notice arrived after the session stopped, counted as lost", keySession, d.name, "code", delivery.notice.Code)
-		d.countAfterStop(ctx, delivery.index, delivery.gateway, 1)
-		return noticeDropped
-	default:
-		d.noticeLog.Warn("notice dropped, the gateway's queue is full", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway)
-		return noticeFull
-	}
-}
-
-func (d *sessionDriver) deliverNotices(ctx context.Context) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case delivery := <-d.notices:
-			if ctx.Err() != nil {
-				d.countAfterStop(ctx, delivery.index, delivery.gateway, 1)
-				continue
-			}
-			d.deliverNotice(ctx, delivery)
-		}
-	}
-}
-
-func (d *sessionDriver) deliverNotice(parent context.Context, delivery noticeDelivery) {
-	if d.releasedKind(delivery.conv.Gateway) {
-		d.noticeLog.Warn("notice for a gateway no longer followed not sent", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway)
-		d.countReleasedDrop(1)
-		return
-	}
-	if !delivery.released && d.quiet.holds(delivery.notice, delivery.agreement) {
-		d.holdNotice(parent, delivery)
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), noticeTimeout)
-	defer cancel()
-	_, err := delivery.sink.Notify(ctx, delivery.conv, delivery.lang(), delivery.notice)
-	if err == nil || errors.Is(err, contracts.ErrNoticeFallbackPosted) {
-		return
-	}
-	if delivery.fallback == nil {
-		d.noticeLog.Warn("notice not delivered", keySession, d.name, "code", delivery.notice.Code, "gateway", delivery.conv.Gateway, "err", err)
-		if delivery.released {
-			d.relayNotice(ctx, relayedEvent{index: delivery.index, gateway: delivery.gateway, released: true, bypassElsewhere: true, lost: 1})
-		}
-		return
-	}
-	obs.LogCleanup(err)
-	d.relayNotice(ctx, relayedEvent{index: delivery.index, gateway: delivery.gateway, event: delivery.fallback(), notice: &delivery.notice})
-}
-
-func (d *sessionDriver) relayNotice(ctx context.Context, relay relayedEvent) {
-	queued, closed := d.queueRelay(relay)
-	switch {
-	case queued:
-	case closed:
-		d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
-	default:
-		select {
-		case d.relays <- relay:
-		case <-d.heldDone():
-			d.countAfterStop(ctx, relay.index, relay.gateway, unreadCount(relay))
-		}
-	}
-}
-
-func (d *sessionDriver) relayToGateways(ctx context.Context, event contracts.Event) {
-	d.eachGatewayFor(deliveryStream, func(index int, gateway contracts.GatewaySet) {
-		if gateway.Gateway == nil {
-			return
-		}
-		relay := relayedEvent{index: index, gateway: gateway, event: event, bypassElsewhere: true}
-		queued, closed := d.queueRelay(relay)
-		switch {
-		case queued:
-		case closed:
-			d.noticeLog.Warn("event arrived after the session stopped, counted as lost", keySession, d.name, "event", event.T)
-			d.countAfterStop(ctx, index, gateway, unreadCount(relay))
-		default:
-			d.noticeLog.Warn("event dropped, the relay queue is full", keySession, d.name, "event", event.T, "gateway", gateway.Gateway.Manifest().Kind)
-			if lost := lostTexts(event); lost > 0 {
-				d.countUndelivered(index, gateway, lost)
-			}
-		}
-	})
-}
-
-func (d *sessionDriver) relayEvent(ctx context.Context, relay relayedEvent) {
-	if d.saidElsewhere && !relay.bypassElsewhere {
-		return
-	}
-	if relay.lost > 0 {
-		d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(heldLossEvent(relay.lost)))
-		return
-	}
-	if !relay.released && d.heldRelay(ctx, relay) {
-		return
-	}
-	d.emitToGateway(ctx, relay.index, relay.gateway, d.stamp(relay.event))
 }

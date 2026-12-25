@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
 func TestSessionIncarnationIsStableUntilRecreation(t *testing.T) {
@@ -274,7 +276,7 @@ func TestSetBudgetWritesAllFieldsAndPersists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	must(t, st.AddSessionInSlot(Session{Name: "alpha", CostCap: 5, PausedReason: PausedCost}, nil))
+	must(t, st.AddSessionInSlot(Session{Name: "alpha", CostCap: 5, PausedReason: pause.Cost}, nil))
 
 	if err := st.SetBudget("alpha", 20, 1000, 30, 2000, 0); err != nil {
 		t.Fatalf("SetBudget: %v", err)
@@ -291,7 +293,7 @@ func TestSetBudgetWritesAllFieldsAndPersists(t *testing.T) {
 		t.Fatalf("paused reason = %v, want cleared", got.PausedReason)
 	}
 
-	if err := st.SetBudget("ghost", 1, 1, 1, 1, PausedCost); err != nil {
+	if err := st.SetBudget("ghost", 1, 1, 1, 1, pause.Cost); err != nil {
 		t.Fatalf("SetBudget on unknown session should be a no-op, got err: %v", err)
 	}
 }

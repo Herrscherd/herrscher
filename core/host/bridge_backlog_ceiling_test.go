@@ -12,6 +12,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
@@ -20,7 +21,7 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
 	demuxCtx, stopDemux := context.WithCancel(context.Background())
 	defer stopDemux()
-	mustStartDemux(demuxCtx, t, d)
+	mustStartLink(demuxCtx, t, d)
 
 	compactCtx, cancelCompact := context.WithCancel(context.Background())
 	defer cancelCompact()
@@ -35,7 +36,7 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 		t.Fatal("the compaction request never reached the bridge")
 	}
 
-	const sent = turnFrameHardLimit + 500
+	const sent = bridgelink.Ceiling + 500
 	var accepted atomic.Int64
 	taken := make(chan struct{}, sent)
 	stop := make(chan struct{})
@@ -52,12 +53,12 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 		}
 	}()
 	awaitSignal(t, taken, "the reader took the frames up to the ceiling", func() bool {
-		return accepted.Load() >= int64(turnFrameHardLimit)
+		return accepted.Load() >= int64(bridgelink.Ceiling)
 	})
 	select {
 	case err := <-compactErr:
-		if !errors.Is(err, errTurnQueueFullAfterSend) {
-			t.Fatalf("compaction error = %v, want errTurnQueueFullAfterSend", err)
+		if !errors.Is(err, bridgelink.ErrFullAfterSend) {
+			t.Fatalf("compaction error = %v, want bridgelink.ErrFullAfterSend", err)
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("the compaction stayed blocked at the turn queue ceiling")
@@ -65,8 +66,8 @@ func TestCompactionExchangeStopsReadingAtTheCeiling(t *testing.T) {
 	awaitSignal(t, taken, "the reader stopped on the full channel", func() bool {
 		return len(fromBridge) == cap(fromBridge)
 	})
-	if got := accepted.Load(); got > int64(turnFrameHardLimit+cap(fromBridge)) {
-		t.Fatalf("%d frames accepted during an unanswered compaction, want at most %d: the backlog has no ceiling", got, turnFrameHardLimit+cap(fromBridge))
+	if got := accepted.Load(); got > int64(bridgelink.Ceiling+cap(fromBridge)) {
+		t.Fatalf("%d frames accepted during an unanswered compaction, want at most %d: the backlog has no ceiling", got, bridgelink.Ceiling+cap(fromBridge))
 	}
 }
 
@@ -74,7 +75,7 @@ func TestCompactionWithoutAnswerReturnsItsDeadline(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(clitext.NewMessages(), "s1", nil, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	d.compactionWait = 50 * time.Millisecond
 
 	done := make(chan error, 1)

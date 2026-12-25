@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -35,7 +36,7 @@ func (t *sessionTable) hasRelaunchableDayParked() bool {
 	}
 	t.mu.Unlock()
 	for _, driver := range drivers {
-		if driver.hasRelaunchableDayParked() {
+		if driver.parked.ClaimableAfter(pause.DayCost) {
 			return true
 		}
 	}

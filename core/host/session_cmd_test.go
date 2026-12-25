@@ -13,19 +13,21 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
 )
 
-func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable, *inputQueue) {
+func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable, *turnqueue.Queue[queued]) {
 	t.Helper()
 	store := state.NewState(filepath.Join(t.TempDir(), "state.json"))
 	if err := store.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "api", Vendor: vendor}, nil); err != nil {
 		t.Fatalf("AddSession: %v", err)
 	}
-	queue := newInputQueue(1)
+	queue := testQueue(1)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
-	sessions.register("api", &sessionDriver{
+	sessions.register("api", delivering(&sessionDriver{
+		audience:       followedBy(),
 		messages:       clitext.NewMessages(),
 		persists:       newPersistWrites(),
 		name:           "api",
@@ -33,7 +35,7 @@ func compactCmdFixture(t *testing.T, vendor string) (*state.State, *sessionTable
 		queue:          queue,
 		enqueueTimeout: time.Second,
 		compaction:     compactPolicy(defaultCompactPercent),
-	})
+	}))
 	return store, sessions, queue
 }
 
@@ -44,7 +46,7 @@ func TestCompactQueuesAManualCompactionWithItsInstruction(t *testing.T) {
 	if _, err := compactSession(WithLocalOperator(context.Background()), clitext.NewMessages(), i18n.French, store, sessions, input); err != nil {
 		t.Fatalf("compactSession: %v", err)
 	}
-	got, _ := queue.take()
+	got, _ := queue.Take()
 	if got.ev.T != eventwire.EventCompactNow {
 		t.Fatalf("queued event = %q, want %q", got.ev.T, eventwire.EventCompactNow)
 	}
@@ -64,7 +66,7 @@ func TestCompactRefusesBackendWithoutCompactor(t *testing.T) {
 	if !errors.Is(err, errCompactUnsupported) {
 		t.Fatalf("compactSession error = %v, want errCompactUnsupported", err)
 	}
-	if queue.pending() != 0 {
+	if queue.Len() != 0 {
 		t.Fatalf("a refused compaction must not reach the turn queue")
 	}
 }
@@ -115,7 +117,7 @@ func TestCompactRequestsForOneSessionAreMerged(t *testing.T) {
 	if out == "" {
 		t.Fatal("second request was queued again without telling the operator it was merged")
 	}
-	if n := queue.pending(); n != 1 {
+	if n := queue.Len(); n != 1 {
 		t.Fatalf("queue holds %d compactions for one session, want 1", n)
 	}
 	mustTake(t, queue)
@@ -126,7 +128,7 @@ func TestCompactRequestsForOneSessionAreMerged(t *testing.T) {
 	if _, err := compactSession(ctx, clitext.NewMessages(), i18n.French, store, sessions, request("after")); err != nil {
 		t.Fatalf("request after the queued one ran: %v", err)
 	}
-	if n := queue.pending(); n != 1 {
+	if n := queue.Len(); n != 1 {
 		t.Fatalf("a request after the pending one was taken queued %d items, want 1", n)
 	}
 }
@@ -139,7 +141,7 @@ func TestCompactAcceptsCedarWhenItDeclaresCompactor(t *testing.T) {
 	if _, err := compactSession(context.Background(), clitext.NewMessages(), i18n.French, store, sessions, input); err != nil {
 		t.Fatalf("compactSession: %v", err)
 	}
-	if got, _ := queue.take(); got.ev.T != eventwire.EventCompactNow {
+	if got, _ := queue.Take(); got.ev.T != eventwire.EventCompactNow {
 		t.Fatalf("queued event = %q, want %q", got.ev.T, eventwire.EventCompactNow)
 	}
 }

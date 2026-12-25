@@ -115,7 +115,7 @@ func TestRefusedSessionComesLiveWhenItsOldBridgeSettles(t *testing.T) {
 
 	stillStopping.Store(false)
 	close(settled)
-	awaitClosed(t, h.relaunches.settled(), "the relaunch of the refused session never finished")
+	awaitClosed(t, h.relaunches.Settled(), "the relaunch of the refused session never finished")
 	if !h.isLive(name) {
 		t.Fatal("the refused session did not come live after its old bridge settled, and no command was sent")
 	}
@@ -146,7 +146,7 @@ func TestRefusedSessionIsNotRelaunchedAfterTheHubCloses(t *testing.T) {
 	h.stopLive()
 	stillStopping.Store(false)
 	close(settled)
-	awaitClosed(t, h.relaunches.settled(), "the relaunch of the refused session never finished")
+	awaitClosed(t, h.relaunches.Settled(), "the relaunch of the refused session never finished")
 
 	if h.isLive(name) {
 		t.Fatal("a hub closed while the session was refused relaunched it")

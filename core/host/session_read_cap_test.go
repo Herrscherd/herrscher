@@ -6,22 +6,23 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
 func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")
-	gate := &lockedGate{reason: state.PausedCost}
+	gate := &lockedGate{reason: pause.Cost}
 	driver := cursorDriver(st, &bytes.Buffer{})
 	driver.gate = gate
-	driver.parkStore = st
+	driver.parked = parkedturns.New(driver.name, st)
 	pollBatches(driver, []contracts.Message{humanMessage("m6")})
-	item, ok := driver.queue.take()
+	item, ok := driver.queue.Take()
 	if !ok {
 		t.Fatal("the read message was not queued")
 	}
-	driver.refuseTurn(context.Background(), item, state.PausedCost)
+	driver.refuseTurn(context.Background(), item, pause.Cost)
 	kept := st.ParkedTurns("alpha")
 	if len(kept) != 1 || kept[0].MessageID != "m6" {
 		t.Fatalf("the kept turn carries %+v, want the message m6 it came from", kept)
@@ -32,7 +33,7 @@ func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
 
 	restarted := cursorDriver(st, &bytes.Buffer{})
 	restarted.gate = gate
-	restarted.parkStore = st
+	restarted.parked = parkedturns.New(restarted.name, st)
 	restarted.resumeParked()
 	expectNoItem(t, restarted)
 	gate.set(0)

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,8 +25,6 @@ const (
 	paramFollowLvl  = "level"
 	followMirror    = "mirror"
 	followTransfer  = "transfer"
-	followLevelAll  = "all"
-	followAgreement = "agreements"
 	followNextStart = "next-start"
 	followLive      = "live"
 )
@@ -115,7 +114,7 @@ func (t *sessionTable) openFollowSalon(ctx context.Context, store *state.State, 
 	if !ok {
 		return "", errFollowGateway
 	}
-	return t.salons.OpenGatewaySalon(ctx, kind, gatewayChannel(dep), store.QualifiedName(name))
+	return t.salons.OpenGatewaySalon(ctx, kind, audience.HomeChannel(dep), store.QualifiedName(name))
 }
 
 func (t *sessionTable) lockFollow(name string) func() {
@@ -234,7 +233,7 @@ func followReply(store *state.State, name string, result followResult, live bool
 func gatewayLevels(sess state.Session) map[string]string {
 	levels := make(map[string]string, len(sess.Gateways))
 	for _, kind := range sess.BoundGateways() {
-		levels[kind] = valueOr(sess.NotifyLevels[kind], followLevelAll)
+		levels[kind] = valueOr(sess.NotifyLevels[kind], audience.LevelAll)
 	}
 	return levels
 }
@@ -258,8 +257,8 @@ func followRequestOf(store *state.State, input contracts.Input) (followRequest, 
 	if mode != followMirror && mode != followTransfer {
 		return followRequest{}, errFollowMode
 	}
-	level := valueOr(input.Get(paramFollowLvl), followLevelAll)
-	if level != followLevelAll && level != followAgreement {
+	level := valueOr(input.Get(paramFollowLvl), audience.LevelAll)
+	if level != audience.LevelAll && level != audience.LevelAgreements {
 		return followRequest{}, errFollowLevel
 	}
 	kind, err := knownGateway(input.Get(paramGateway))

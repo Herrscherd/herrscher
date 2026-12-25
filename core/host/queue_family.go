@@ -12,6 +12,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -92,11 +94,11 @@ type queueListing struct {
 }
 
 func (d *sessionDriver) queueViews() []queueView {
-	kept := d.unclaimedParked()
-	entries := d.queue.snapshot()
+	kept := d.parked.Waiting()
+	entries := d.queue.Messages()
 	views := make([]queueView, 0, len(kept)+len(entries))
 	for index := range kept {
-		views = append(views, keptView(kept[index]))
+		views = append(views, keptView(&kept[index]))
 	}
 	for index := range entries {
 		views = append(views, queuedView(entries[index]))
@@ -104,26 +106,26 @@ func (d *sessionDriver) queueViews() []queueView {
 	return views
 }
 
-func keptView(item queued) queueView {
+func keptView(turn *parkedturns.Turn) queueView {
 	return queueView{
-		ID:          item.parkID,
-		Author:      item.ev.Who,
-		Origin:      item.ev.Origin,
-		Preview:     clitext.Excerpt(item.ev.Text),
-		Attachments: len(item.ev.Attachments),
+		ID:          turn.ID,
+		Author:      turn.Event.Who,
+		Origin:      turn.Event.Origin,
+		Preview:     clitext.Excerpt(turn.Event.Text),
+		Attachments: len(turn.Event.Attachments),
 		Kept:        true,
 	}
 }
 
-func queuedView(entry pendingInput) queueView {
+func queuedView(entry turnqueue.Entry[queued]) queueView {
 	return queueView{
-		ID:          entry.id,
-		Author:      entry.item.ev.Who,
-		Origin:      entry.item.ev.Origin,
-		Since:       entry.since.UTC().Format(time.RFC3339),
-		Preview:     clitext.Excerpt(entry.item.ev.Text),
-		Attachments: len(entry.item.ev.Attachments),
-		Kept:        entry.item.parkID != "",
+		ID:          entry.ID,
+		Author:      entry.Item.ev.Who,
+		Origin:      entry.Item.ev.Origin,
+		Since:       entry.Since.UTC().Format(time.RFC3339),
+		Preview:     clitext.Excerpt(entry.Item.ev.Text),
+		Attachments: len(entry.Item.ev.Attachments),
+		Kept:        entry.Item.parkID != "",
 	}
 }
 
@@ -159,7 +161,7 @@ func (f queueFamily) dropRun(ctx context.Context, input contracts.Input) (contra
 	}
 	driver := f.sessions.lookup(name)
 	if driver == nil {
-		return contracts.Result{}, f.refusal(errQueueNotWaiting, messageID)
+		return contracts.Result{}, f.refusal(turnqueue.ErrNotWaiting, messageID)
 	}
 	if err := driver.dropMessage(ctx, messageID); err != nil {
 		return contracts.Result{}, f.refusal(err, messageID)
@@ -175,10 +177,10 @@ func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contra
 	}
 	driver := f.sessions.lookup(name)
 	if driver == nil {
-		return contracts.Result{}, f.refusal(errQueueNotWaiting, messageID)
+		return contracts.Result{}, f.refusal(turnqueue.ErrNotWaiting, messageID)
 	}
 	text := input.Get(paramQueueText)
-	child, rest, routed, err := f.sessions.mentionOf(ctx, name, text, driver.queue.carriesAttachments(messageID))
+	child, rest, routed, err := f.sessions.mentionOf(ctx, name, text, driver.carriesAttachments(messageID))
 	if err != nil {
 		return contracts.Result{}, err
 	}
@@ -195,25 +197,26 @@ func (f queueFamily) editRun(ctx context.Context, input contracts.Input) (contra
 func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, messageID, child, rest string) error {
 	target := f.sessions.lookup(child)
 	if target == nil {
-		return errQueueNotWaiting
+		return turnqueue.ErrNotWaiting
 	}
-	entry, idx, err := driver.queue.withdraw(messageID)
+	withdrawn, err := driver.queue.Withdraw(messageID)
 	if err != nil {
 		return err
 	}
-	if err := driver.forgetParked(entry.item.parkID); err != nil {
-		driver.queue.restore(idx, entry)
+	item := withdrawn.Item()
+	if err := driver.parked.Forget(item.parkID); err != nil {
+		withdrawn.Restore(item)
 		return err
 	}
-	entry.item = entry.item.unparked()
-	moved := entry.item
+	item = item.unparked()
+	moved := item
 	moved.ev.Text = rest
 	if err := target.enqueueAttempt(moved); err != nil {
-		driver.queue.restore(idx, entry)
+		withdrawn.Restore(item)
 		return err
 	}
-	driver.queue.announceMoved(messageID)
-	moved.read.settle()
+	withdrawn.Confirm()
+	moved.read.Settle()
 	driver.ackMention(ctx, child)
 	return nil
 }
@@ -221,12 +224,17 @@ func (f queueFamily) moveToChild(ctx context.Context, driver *sessionDriver, mes
 func (f queueFamily) refusal(err error, messageID string) error {
 	lang := f.lang()
 	switch {
-	case errors.Is(err, errQueueGuaranteedDrop):
+	case errors.Is(err, turnqueue.ErrGuaranteed):
 		return cli.Phrase(f.messages.Line(lang, clitext.HostFaultQueueGuaranteedDrop, nil), err)
 	case errors.Is(err, errQueueKeptNotSaved):
 		return cli.Phrase(f.messages.Line(lang, clitext.HostFaultQueueKeptNotSaved, nil), err)
-	case errors.Is(err, errQueueNotWaiting):
+	case errors.Is(err, turnqueue.ErrNotWaiting):
 		return cli.Phrase(f.messages.Line(lang, clitext.HostFaultQueueNotWaiting, clitext.Params{clitext.ParamID: messageID}), err)
 	}
 	return err
+}
+
+func (d *sessionDriver) carriesAttachments(messageID string) bool {
+	item, err := d.queue.Message(messageID)
+	return err == nil && len(item.ev.Attachments) > 0
 }

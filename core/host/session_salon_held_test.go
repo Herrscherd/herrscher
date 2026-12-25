@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -14,7 +15,7 @@ func TestFollowOfASalonAnotherSessionHoldsArchivesNothing(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "beta"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.FollowSessionGateway("beta", followProbeKind, followLevelAll, followProbeKind+"-salon-1", false); err != nil {
+	if _, err := st.FollowSessionGateway("beta", followProbeKind, audience.LevelAll, followProbeKind+"-salon-1", false); err != nil {
 		t.Fatal(err)
 	}
 	_, err := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage)).Run(context.Background(), followArgs(nil))

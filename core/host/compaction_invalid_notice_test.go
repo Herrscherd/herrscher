@@ -7,6 +7,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 type invalidArgsNoticeError struct {
@@ -26,8 +27,8 @@ func (e invalidArgsNoticeError) Notice() contracts.Notice {
 }
 
 func TestNoticeWithInvalidArgumentsFallsBackToTheReason(t *testing.T) {
-	driver := &sessionDriver{name: "api", messages: clitext.NewMessages()}
-	event := driver.compactionFailure(contracts.TriggerManual, invalidArgsNoticeError{cause: errBridgeGone})
+	driver := delivering(&sessionDriver{audience: followedBy(), name: "api", messages: clitext.NewMessages()})
+	event := driver.compactionFailure(contracts.TriggerManual, invalidArgsNoticeError{cause: bridgelink.ErrGone})
 	payload, err := eventwire.DecodeCompactionFailure(event.Value)
 	if err != nil {
 		t.Fatalf("decode compaction failure: %v", err)

@@ -27,6 +27,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpweight"
@@ -380,11 +381,11 @@ func warnMCPPending(warn io.Writer, messages *clitext.Messages, lang languageSou
 }
 
 type persistTracker struct {
-	persists *persistWrites
+	persists *inflight.Writes
 }
 
 func (t persistTracker) Begin() func() {
-	return t.persists.begin()
+	return t.persists.Begin()
 }
 
 func launchListedVendor(ctx context.Context, models *modelcatalog.Discovery, vendor, modelID, cmd string) (string, error) {

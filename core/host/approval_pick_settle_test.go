@@ -29,7 +29,7 @@ func TestSessionPickReportsAnApprovalAlreadySettled(t *testing.T) {
 func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
-	alpha := &sessionDriver{messages: clitext.NewMessages(), name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
+	alpha := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), name: "alpha", queue: testQueue(1), enqueueTimeout: time.Second})
 	sessionTab.register("alpha", alpha)
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 	mustAnswerApprovalPick(t, approvalTab, "alpha", approvalview.Pick(p.id, approvaldesk.Refused))
@@ -38,7 +38,7 @@ func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 	if h.Pick("alpha", approvalview.Pick(p.id, approvaldesk.Once)) {
 		t.Fatal("hub.Pick accepted an approval already settled")
 	}
-	if alpha.queue.pending() != 0 {
+	if alpha.queue.Len() != 0 {
 		t.Fatal("a settled approval's pick reached the session's driver")
 	}
 }
@@ -46,7 +46,7 @@ func TestHubPickRefusesAnApprovalAlreadySettled(t *testing.T) {
 func TestHubPickRefusesAMalformedApprovalPick(t *testing.T) {
 	sessionTab := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvalTab := testApprovals(t, servedTo(sessionTab))
-	alpha := &sessionDriver{messages: clitext.NewMessages(), name: "alpha", queue: newInputQueue(1), enqueueTimeout: time.Second}
+	alpha := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), name: "alpha", queue: testQueue(1), enqueueTimeout: time.Second})
 	sessionTab.register("alpha", alpha)
 	p := askAndWait(t, approvalTab, "alpha", approval.Request{Tool: "Bash"})
 
@@ -55,7 +55,7 @@ func TestHubPickRefusesAMalformedApprovalPick(t *testing.T) {
 		if h.Pick("alpha", value) {
 			t.Fatalf("value %q: hub.Pick accepted a malformed approval pick", value)
 		}
-		if alpha.queue.pending() != 0 {
+		if alpha.queue.Len() != 0 {
 			t.Fatalf("value %q: a malformed approval pick reached the session's driver", value)
 		}
 		assertSettlement(t, p, false)

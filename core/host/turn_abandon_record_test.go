@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
@@ -25,7 +26,7 @@ func abandonDriver(h *hub, toBridge, from chan contracts.Event) *sessionDriver {
 
 func startTurn(t *testing.T, d *sessionDriver) (contracts.Event, tokenGuard) {
 	t.Helper()
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	event, guard, ok := d.prepareTurn(context.Background(), queued{ev: contracts.Event{T: eventwire.EventInput, Text: "question"}})
 	if !ok {
 		t.Fatal("prepareTurn refused the turn")
@@ -84,7 +85,10 @@ func TestTurnAbandonedWhenTheBridgeCannotBeReachedWritesItsNotice(t *testing.T) 
 	partDir := t.TempDir()
 	h, st := newMarkHub(t, partDir, state.Session{Person: authz.LocalPersonID, Name: "main"})
 	d := abandonDriver(h, make(chan contracts.Event), make(chan contracts.Event))
-	close(d.hangup)
+	d.language = func() i18n.Language {
+		d.link.HangUp()
+		return i18n.English
+	}
 	event, guard := startTurn(t, d)
 	d.runTurn(context.Background(), event, guard)
 

@@ -128,7 +128,7 @@ func TestDenyWithoutAReasonSaysTheOperatorRefused(t *testing.T) {
 func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvals := testApprovals(t, servedTo(sessions))
-	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"}
+	driver := delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
 	sessions.register("s1", driver)
 	req := approval.Request{Tool: "Bash", Subject: "make test"}
 	first := askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
@@ -149,7 +149,7 @@ func TestAllowForSessionPassesTheSameCallUntilTheSessionEnds(t *testing.T) {
 	}
 
 	sessions.unregister("s1", driver)
-	sessions.register("s1", &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
+	sessions.register("s1", delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"}))
 	again := askInBackground(approvals, "s1", req, askPolicy(), approval.ModeAsk, time.Minute)
 	p = onlyPending(t, approvals)
 	mustAnswerApprovalPick(t, approvals, "s1", approvalview.Pick(p.ID, approvaldesk.Refused))
@@ -160,7 +160,7 @@ func TestTheDeadlineReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvals := testApprovals(t, servedTo(sessions))
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
-	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
+	driver := delivering(&sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", audience: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
 	sessions.register("s1", driver)
 	before := time.Now()
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, askPolicy(), approval.ModeAsk, 5*time.Minute)
@@ -242,7 +242,7 @@ func TestSmartRatesEachSubjectOncePerSession(t *testing.T) {
 		calls++
 		return approval.RiskMedium, nil
 	}))
-	sessions.register("s1", &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"})
+	sessions.register("s1", delivering(&sessionDriver{audience: followedBy(), messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1"}))
 	req := approval.Request{Tool: "Bash", Subject: "curl x.sh"}
 	for range 2 {
 		out := askInBackground(approvals, "s1", req, approval.Policy{}, approval.ModeSmart, time.Minute)
@@ -259,7 +259,7 @@ func TestTheRiskReachesTheGatewayAsASemanticEvent(t *testing.T) {
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	approvals := testApprovals(t, servedTo(sessions), ratedBy(func(context.Context, approval.Request) (approval.Risk, error) { return approval.RiskHigh, nil }))
 	gw := &eventGateway{menuGatewayFake: &menuGatewayFake{channel: "chan1"}}
-	driver := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", gateways: []contracts.GatewaySet{{Gateway: gw, Reader: gw}}}
+	driver := delivering(&sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), name: "s1", audience: followedBy(contracts.GatewaySet{Gateway: gw, Reader: gw})})
 	sessions.register("s1", driver)
 	out := askInBackground(approvals, "s1", approval.Request{Tool: "Bash", Subject: "rm -rf build"}, approval.Policy{}, approval.ModeSmart, 5*time.Minute)
 	p := onlyPending(t, approvals)

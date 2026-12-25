@@ -214,7 +214,7 @@ linters:
       - path: ^core/internal/agent/budget\.go$
         linters: [gosec]
         text: "^G703:"
-      - path: ^core/host/operator_posts\.go$
+      - path: ^core/internal/operatorpost/book\.go$
         linters: [gosec]
         text: "^G703:"
       - path: ^core/vault/vaultcmd/export_file\.go$

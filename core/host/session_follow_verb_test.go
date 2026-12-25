@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -34,7 +35,7 @@ func followVerbFixture(t *testing.T, live bool, bound []string) (*state.State, *
 }
 
 func followArgs(overrides map[string]string) contracts.Input {
-	args := map[string]string{paramName: "alpha", paramGateway: followProbeKind, paramFollowMode: followMirror, paramFollowLvl: followLevelAll}
+	args := map[string]string{paramName: "alpha", paramGateway: followProbeKind, paramFollowMode: followMirror, paramFollowLvl: audience.LevelAll}
 	for key, value := range overrides {
 		args[key] = value
 	}
@@ -94,7 +95,7 @@ func TestFollowRefusesASessionLinkedToNoPerson(t *testing.T) {
 func TestFollowReportsTheTypedNotifyLevelOfEachGateway(t *testing.T) {
 	st, table := followVerbFixture(t, false, nil)
 	cmd := sessionLeafFor("follow", sessionFollowLeaf(testSessionLeafNames(), st, table, followLanguage))
-	if _, err := cmd.Run(context.Background(), followArgs(map[string]string{paramFollowLvl: followAgreement})); err != nil {
+	if _, err := cmd.Run(context.Background(), followArgs(map[string]string{paramFollowLvl: audience.LevelAgreements})); err != nil {
 		t.Fatal(err)
 	}
 	reply, err := cmd.Run(context.Background(), followArgs(nil))
@@ -102,8 +103,8 @@ func TestFollowReportsTheTypedNotifyLevelOfEachGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	levels := followReplyOf(t, reply).Levels
-	if got := levels[followProbeKind]; got != followLevelAll {
-		t.Fatalf("the level of the probe gateway is %q after a follow at all, want %q", got, followLevelAll)
+	if got := levels[followProbeKind]; got != audience.LevelAll {
+		t.Fatalf("the level of the probe gateway is %q after a follow at all, want %q", got, audience.LevelAll)
 	}
 	if len(levels) != 1 {
 		t.Fatalf("levels = %v, want one entry per bound gateway", levels)

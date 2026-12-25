@@ -3,7 +3,6 @@ package host
 import (
 	"context"
 	"strconv"
-	"strings"
 	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -14,26 +13,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
-func attachmentHosts(gws []contracts.GatewaySet) map[string]bool {
-	var hosts map[string]bool
-	for _, gateway := range gws {
-		if gateway.Gateway == nil {
-			continue
-		}
-		for _, attachmentHost := range gateway.Gateway.Manifest().AttachmentHosts {
-			attachmentHost = strings.ToLower(strings.TrimSpace(attachmentHost))
-			if attachmentHost == "" {
-				continue
-			}
-			if hosts == nil {
-				hosts = make(map[string]bool)
-			}
-			hosts[attachmentHost] = true
-		}
-	}
-	return hosts
-}
-
 func (d *sessionDriver) journal(authorID string) {
 	if d.participants == "" || authorID == "" {
 		return
@@ -43,7 +22,7 @@ func (d *sessionDriver) journal(authorID string) {
 	d.seen[authorID] = true
 	d.seenMu.Unlock()
 	if first {
-		end := d.persists.begin()
+		end := d.persists.Begin()
 		defer end()
 		_, appendErr := state.AppendParticipant(d.noticeLog, d.participants, authorID)
 		obs.LogCleanup(appendErr)
@@ -54,7 +33,7 @@ func (d *sessionDriver) resolveAttachments(ctx context.Context, message contract
 	if len(message.Attachments) == 0 {
 		return nil
 	}
-	return bridge.ResolveAttachments(ctx, Logger(false).With("component", "bridge"), nil, message, d.name, d.attachmentAllowlist())
+	return bridge.ResolveAttachments(ctx, Logger(false).With("component", "bridge"), nil, message, d.name, d.audience.AttachmentHosts())
 }
 
 type turnUsage struct {
@@ -162,10 +141,8 @@ func (d *sessionDriver) recordInterruption() error {
 }
 
 func (d *sessionDriver) currentTurnID() string {
-	if d.activeTurnID != "" {
-		return d.activeTurnID
-	}
-	return d.pickTurnID
+	turnID, _ := d.mark.Current()
+	return turnID
 }
 
 func (d *sessionDriver) enforceTokenGuard(ctx context.Context, guard *tokenGuard, e contracts.Event) {

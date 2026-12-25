@@ -26,6 +26,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devicelink"
 	"github.com/Herrscherd/herrscher/core/internal/health"
 	"github.com/Herrscherd/herrscher/core/internal/healthcheck"
+	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/issuetrigger"
 	"github.com/Herrscherd/herrscher/core/internal/issuewebhook"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -280,8 +281,8 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	sessions.store = store
 	sessions.relief.oldest = options.usage.OldestDaySpend
 	go sessions.runDayRelief(ctx)
-	sessions.quiet = noticeGate{store: store, now: time.Now}
-	sessions.ledger = newOperatorPostLedger(partDir).withQuiet(sessions.quiet)
+	sessions.quiet = quietGateOf(store, time.Now, runAfter)
+	sessions.ledger = operatorLedgerIn(partDir)
 	sessions.recalls = openMemoryRecalls(options.StatePath, log)
 	go sessions.recalls.Run(ctx)
 	defer sessions.recalls.FlushLogged(context.WithoutCancel(ctx))
@@ -366,6 +367,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	resolveGateways := options.gatewayResolver(gws)
 	withdrawCtx, cancelWithdraw := context.WithTimeout(ctx, connectors.WithdrawWait)
 	deps.connectors.withdrawLeft(withdrawCtx, resolveGateways, unreadableLedgerNotice(deps.notices, func() []string { return sessionNames(store) }), undrawnLedgerNotice(deps.notices, func() []string { return sessionNames(store) }))
+	sessions.withdrawLeftPosts(withdrawCtx, resolveGateways())
 	cancelWithdraw()
 	deps.notices.bindOperator(runningHub.operatorChannel())
 	syncStopped := make(chan struct{})
@@ -485,16 +487,12 @@ type namedStop struct {
 }
 
 func awaitStopsWithin(budget time.Duration, stops ...namedStop) []string {
-	ctx, cancel := context.WithTimeout(context.Background(), budget)
+	window, cancel := inflight.NewWindow(budget, budget)
 	defer cancel()
 	var unfinished []string
 	for _, stop := range stops {
-		select {
-		case <-stop.done:
-		case <-ctx.Done():
-			if !isClosed(stop.done) {
-				unfinished = append(unfinished, stop.name)
-			}
+		if !window.Finished(stop.done) {
+			unfinished = append(unfinished, stop.name)
 		}
 	}
 	return unfinished

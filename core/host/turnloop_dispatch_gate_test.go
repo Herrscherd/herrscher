@@ -12,11 +12,11 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
 type fixedGate struct {
-	reason   state.PauseReason
+	reason   pause.Reason
 	headroom uint64
 	capped   bool
 }
@@ -33,7 +33,7 @@ func TestDispatchRefusedWhilePaused(t *testing.T) {
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: state.PausedCost}
+	d.gate = fixedGate{reason: pause.Cost}
 	tap := newEmitRecorder()
 	d.emitTap = tap.record
 
@@ -84,7 +84,7 @@ func TestPausedReachesEmitTap(t *testing.T) {
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: state.PausedCost}
+	d.gate = fixedGate{reason: pause.Cost}
 	tap := newEmitRecorder()
 	d.emitTap = tap.record
 
@@ -105,7 +105,7 @@ func TestRefusedInputAcknowledgedNotSilentlyDropped(t *testing.T) {
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
 
-	d.gate = fixedGate{reason: state.PausedCost}
+	d.gate = fixedGate{reason: pause.Cost}
 	tap := newEmitRecorder()
 	d.emitTap = tap.record
 

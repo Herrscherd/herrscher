@@ -9,13 +9,14 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/operatorpost"
 )
 
 type noticeFunc func(session string, notice contracts.Notice)
 
 type operatorChannel struct {
 	reaches  func(session string) bool
-	post     func(ctx context.Context, session string, notice contracts.Notice, ledger *operatorPostLedger) (func(context.Context) bool, bool, error)
+	post     func(ctx context.Context, session string, notice contracts.Notice, ledger *operatorpost.Ledger) (func(context.Context) bool, bool, error)
 	tell     func(ctx context.Context, session string, notice contracts.Notice)
 	language func(session string) i18n.Language
 }
@@ -93,13 +94,13 @@ func (s *noticeSlot) reachesOperator(session string) bool {
 	return channel.reaches != nil && channel.post != nil && channel.reaches(session)
 }
 
-func (s *noticeSlot) postToOperator(ctx context.Context, session string, notice contracts.Notice, ledger *operatorPostLedger) (func(context.Context) bool, bool, error) {
+func (s *noticeSlot) postToOperator(ctx context.Context, session string, notice contracts.Notice, ledger *operatorpost.Ledger) (func(context.Context) bool, bool, error) {
 	channel := s.operatorFor()
 	if channel.post == nil {
 		return func(context.Context) bool { return true }, false, nil
 	}
 	withdraw, posted, err := channel.post(ctx, session, notice, ledger)
-	if errors.Is(err, errLinkUnrecorded) {
+	if errors.Is(err, operatorpost.ErrLinkUnrecorded) {
 		s.send(session, contracts.Notice{Code: contracts.CodeConnectorLinkUnrecorded})
 	}
 	return withdraw, posted, err

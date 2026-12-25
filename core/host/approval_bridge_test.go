@@ -49,7 +49,7 @@ func startDaemonSide(t *testing.T, daemonSide *control.Conn, approvals bridgeApp
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go serveConn(ctx, daemonSide, nil, make(chan contracts.Event), make(chan struct{}, 1), approvals)
+	go serveConn(ctx, daemonSide, nil, make(chan contracts.Event), func() {}, approvals)
 }
 
 func deskApprovals(asker contracts.ApprovalAsker) bridgeApprovals {

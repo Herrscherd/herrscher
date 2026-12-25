@@ -18,6 +18,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 )
 
 type sessionIdentity struct {
@@ -27,6 +29,7 @@ type sessionIdentity struct {
 	language    func() i18n.Language
 	operator    languageSource
 	levels      map[string]string
+	salons      map[string]string
 }
 
 // RunSession drives a session without a declared identity until ctx is done.
@@ -52,7 +55,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.recalls = sessions.recalls
 	driver.incarnation = identity.incarnation
 	driver.agent = identity.agent
-	driver.channel = channel
+	driver.audience = audience.New(channel, audience.Following{Gateways: gws, Levels: identity.levels, Salons: identity.salons})
 	driver.outboxRoot = sessions.outboxRoot
 	driver.outboundMaxBytes = sessions.outboundMaxBytes
 	driver.telemetry = sessions.telemetry
@@ -64,7 +67,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.terms = identity.terms
 	driver.language = identity.language
 	driver.operator = identity.operator
-	driver.levels = identity.levels
+	driver.deliverThrough(sessions.quiet)
 	sessions.attachCompaction(driver, name)
 	if gate != nil {
 		driver.gate = gate
@@ -77,7 +80,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.notice = operatorSignInNotice{table: sessions, ledger: sessions.ledger}
 	driver.signInWait = mcpregistry.SignInWait
 	if sessions.store != nil {
-		driver.parkStore = sessions.store
+		driver.parked = parkedturns.New(name, sessions.store)
 	}
 	driver.onDayCapParked = sessions.wakeDayRelief
 	sessions.register(name, driver)
@@ -98,21 +101,16 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 			if !ok {
 				return
 			}
-			serveConn(ctx, conn, toBridge, fromBridge, driver.hangup, approvals)
+			serveConn(ctx, conn, toBridge, fromBridge, driver.link.HangUp, approvals)
 		}
 	}
 }
 
-func serveConn(ctx context.Context, conn *control.Conn, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event, hangup chan<- struct{}, approvals bridgeApprovals) {
+func serveConn(ctx context.Context, conn *control.Conn, toBridge <-chan contracts.Event, fromBridge chan<- contracts.Event, hangUp func(), approvals bridgeApprovals) {
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	defer obs.CloseRead(conn)
-	defer func() {
-		select {
-		case hangup <- struct{}{}:
-		default:
-		}
-	}()
+	defer hangUp()
 
 	go func() {
 		obs.LogCleanup(conn.Scan(func(event contracts.Event) error {

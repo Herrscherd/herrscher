@@ -13,6 +13,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/session/audience"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -55,16 +56,6 @@ func (f *fakeSalons) DiscardGatewaySalon(_ context.Context, _, channelID string)
 	}
 	f.discarded = append(f.discarded, channelID)
 	return f.discardErr
-}
-
-type countingGateway struct {
-	kindedGateway
-
-	emitted *int
-}
-
-func (g countingGateway) Emit(contracts.Event) {
-	*g.emitted++
 }
 
 func sessionOf(t *testing.T, st *state.State) state.Session {
@@ -168,40 +159,6 @@ func TestTransferFailureKeepsTheGatewaysAndArchivesTheNewSalon(t *testing.T) {
 	}
 }
 
-func TestRenderChannelUsesTheSalonOfTheGateway(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
-	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}}
-	driver.bind([]contracts.GatewaySet{gateway}, nil, map[string]string{followProbeKind: "S1"})
-	if got := driver.renderChannel(gateway); got != "S1" {
-		t.Fatalf("the channel of a gateway with a salon is %q, want S1", got)
-	}
-}
-
-func TestEmitStopsAtAGatewayReleasedByUnfollow(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
-	emitted := 0
-	gateway := contracts.GatewaySet{Gateway: countingGateway{kindedGateway: kindedGateway{kind: followProbeKind}, emitted: &emitted}}
-	event := contracts.Event{T: "text"}
-
-	driver.bind([]contracts.GatewaySet{gateway}, nil, nil)
-	driver.emitToGateway(context.Background(), 0, gateway, event)
-	if emitted != 1 {
-		t.Fatalf("a bound gateway received %d events, want 1", emitted)
-	}
-
-	driver.bind(nil, nil, nil)
-	driver.emitToGateway(context.Background(), 0, gateway, event)
-	if emitted != 1 {
-		t.Fatalf("a released gateway received an event, total %d", emitted)
-	}
-
-	driver.bind([]contracts.GatewaySet{gateway}, nil, nil)
-	driver.emitToGateway(context.Background(), 0, gateway, event)
-	if emitted != 2 {
-		t.Fatalf("a gateway followed again received %d events in total, want 2", emitted)
-	}
-}
-
 type stubChannelReader struct {
 	contracts.ChannelReader
 }
@@ -211,48 +168,17 @@ func (*stubChannelReader) DefaultChannel() string { return "HOME" }
 func TestUnfollowStopsThePollerOfTheReleasedGateway(t *testing.T) {
 	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
 	cancelled := 0
-	driver.bindMu.Lock()
-	driver.startPoll = func(pollKey, string) context.CancelFunc {
+	driver.listeners.Listen(driver.audience.Sources, func(audience.Source) context.CancelFunc {
 		return func() { cancelled++ }
-	}
-	driver.bindMu.Unlock()
+	})
 	gateway := contracts.GatewaySet{Gateway: kindedGateway{kind: followProbeKind}, Reader: &stubChannelReader{}}
 
-	driver.bind([]contracts.GatewaySet{gateway}, nil, nil)
-	if len(driver.pollers) != 1 || cancelled != 0 {
-		t.Fatalf("a followed gateway has %d pollers and %d cancels, want 1 and 0", len(driver.pollers), cancelled)
+	driver.bind(audience.Following{Gateways: []contracts.GatewaySet{gateway}})
+	if len(driver.listeners.running) != 1 || cancelled != 0 {
+		t.Fatalf("a followed gateway has %d pollers and %d cancels, want 1 and 0", len(driver.listeners.running), cancelled)
 	}
-	driver.bind(nil, nil, nil)
-	if cancelled != 1 || len(driver.pollers) != 0 {
-		t.Fatalf("after unfollow: %d cancels and %d pollers left, want 1 and 0", cancelled, len(driver.pollers))
-	}
-}
-
-type notifyCountingGateway struct {
-	kindedGateway
-
-	notified *int
-}
-
-func (g notifyCountingGateway) Notify(context.Context, contracts.Conversation, i18n.Language, contracts.Notice) (contracts.MessageID, error) {
-	*g.notified++
-	return "", nil
-}
-
-func TestAnInFlightNoticeIsNotSentToAReleasedGateway(t *testing.T) {
-	driver := newSessionDriver(clitext.NewMessages(), "alpha", nil, nil, nil, nil)
-	notified := 0
-	gateway := notifyCountingGateway{kindedGateway: kindedGateway{kind: followProbeKind}, notified: &notified}
-	driver.bind([]contracts.GatewaySet{{Gateway: gateway}}, nil, nil)
-	driver.bind(nil, nil, nil)
-
-	driver.deliverNotice(context.Background(), noticeDelivery{
-		sink:   gateway,
-		conv:   contracts.Conversation{Gateway: followProbeKind, ID: "S"},
-		lang:   func() i18n.Language { return i18n.English },
-		notice: contracts.Notice{Code: 1},
-	})
-	if notified != 0 {
-		t.Fatalf("a notice in flight reached a released gateway %d times, want 0", notified)
+	driver.bind(audience.Following{})
+	if cancelled != 1 || len(driver.listeners.running) != 0 {
+		t.Fatalf("after unfollow: %d cancels and %d pollers left, want 1 and 0", cancelled, len(driver.listeners.running))
 	}
 }

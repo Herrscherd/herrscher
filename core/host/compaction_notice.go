@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/historywire"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/redact"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 func (d *sessionDriver) failCompaction(ctx context.Context, trigger contracts.CompactTrigger, err error) {
@@ -111,7 +112,7 @@ func (d *sessionDriver) compactionDone(trigger contracts.CompactTrigger, notice 
 
 func knownCompactFailure(err error) (string, bool) {
 	switch {
-	case errors.Is(err, errBridgeGone):
+	case errors.Is(err, bridgelink.ErrGone):
 		return eventwire.CompactReasonBridgeGone, true
 	case errors.Is(err, errNoCompactorFactory):
 		return eventwire.CompactReasonNoCompactorFactory, true
@@ -125,11 +126,11 @@ func knownCompactFailure(err error) (string, bool) {
 		return eventwire.CompactReasonHistoryTimeout, true
 	case errors.Is(err, errCompactionTimeout):
 		return eventwire.CompactReasonCompactionTimeout, true
-	case errors.Is(err, errTurnQueueFull):
+	case errors.Is(err, bridgelink.ErrFull):
 		return eventwire.CompactReasonTurnQueueFull, true
-	case errors.Is(err, errTurnQueueFullAfterSend):
+	case errors.Is(err, bridgelink.ErrFullAfterSend):
 		return eventwire.CompactReasonTurnQueueFullAfterSend, true
-	case errors.Is(err, errDemuxStopped):
+	case errors.Is(err, bridgelink.ErrStopped):
 		return eventwire.CompactReasonDemuxStopped, true
 	case errors.Is(err, historywire.ErrHistoryTooLarge):
 		return eventwire.CompactReasonHistoryTooLarge, true

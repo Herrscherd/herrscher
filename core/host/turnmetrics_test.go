@@ -16,14 +16,14 @@ func TestTurnMetricsCountStartCompleteAbandon(t *testing.T) {
 	toBridge := make(chan contracts.Event, 4)
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: a, Reader: a}}, toBridge, fromBridge, io.Discard)
-	mustStartDemux(t.Context(), t, d)
+	mustStartLink(t.Context(), t, d)
 	m := metrics.NewRegistry()
 	d.metrics = m
 
 	fromBridge <- contracts.Event{T: eventwire.EventReply, Text: "ok", Done: true}
 	d.awaitTurn(context.Background(), tokenGuard{})
 
-	d.hangup <- struct{}{}
+	d.link.HangUp()
 	d.awaitTurn(context.Background(), tokenGuard{})
 
 	s := m.Snapshot()

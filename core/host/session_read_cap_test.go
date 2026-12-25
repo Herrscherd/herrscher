@@ -17,7 +17,7 @@ func TestATurnKeptByTheCapRunsOnceAfterARestart(t *testing.T) {
 	driver.gate = gate
 	driver.parkStore = st
 	pollBatches(driver, []contracts.Message{humanMessage("m6")})
-	item, ok := driver.queue.take()
+	item, ok := driver.queue.Take()
 	if !ok {
 		t.Fatal("the read message was not queued")
 	}

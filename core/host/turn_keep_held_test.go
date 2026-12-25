@@ -12,6 +12,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -152,7 +153,7 @@ func TestInterruptRemovesRelaunchedQueuedTurnWithNotice(t *testing.T) {
 	if d.hasParked() {
 		t.Fatal("relaunched turn still kept after an interrupt")
 	}
-	item, ok := d.queue.take()
+	item, ok := d.queue.Take()
 	if !ok || item.ev.Text != "plain" {
 		t.Fatalf("after interrupt = %q, %v; want the ordinary message kept", item.ev.Text, ok)
 	}
@@ -180,8 +181,8 @@ func TestKeptTurnIsListedAndDroppedByIdentifier(t *testing.T) {
 	if got := countAbandoned(sink); got != 1 {
 		t.Fatalf("abandoned notices = %d, want 1 at removal", got)
 	}
-	if err := d.dropMessage(context.Background(), id); !errors.Is(err, errQueueNotWaiting) {
-		t.Fatalf("second drop = %v, want errQueueNotWaiting", err)
+	if err := d.dropMessage(context.Background(), id); !errors.Is(err, turnqueue.ErrNotWaiting) {
+		t.Fatalf("second drop = %v, want turnqueue.ErrNotWaiting", err)
 	}
 }
 
@@ -279,11 +280,11 @@ func relayWithRelaunchedKeptTurn(t *testing.T, store func(*state.State) parkedTu
 		t.Fatal("the refused turn was not kept")
 	}
 	fx.lead.resumeParked()
-	waiting := fx.lead.queue.snapshot()
-	if len(waiting) != 1 || waiting[0].item.parkID == "" {
+	waiting := fx.lead.queue.Messages()
+	if len(waiting) != 1 || waiting[0].Item.parkID == "" {
 		t.Fatalf("parent queue = %v, want the relaunched kept turn", queuedTexts(fx.lead))
 	}
-	return fx, st, waiting[0].id
+	return fx, st, waiting[0].ID
 }
 
 func TestAKeptTurnMovedToAChildIsNoLongerKeptByItsParent(t *testing.T) {
@@ -294,8 +295,8 @@ func TestAKeptTurnMovedToAChildIsNoLongerKeptByItsParent(t *testing.T) {
 	if kept := st.ParkedTurns("lead"); len(kept) != 0 {
 		t.Fatalf("the parent still keeps %v and would run the moved turn again", kept)
 	}
-	moved := fx.worker.queue.snapshot()
-	if len(moved) != 1 || moved[0].item.parkID != "" || moved[0].item.resumed || fx.worker.supersededResume(moved[0].item) {
+	moved := fx.worker.queue.Messages()
+	if len(moved) != 1 || moved[0].Item.parkID != "" || moved[0].Item.resumed || fx.worker.supersededResume(moved[0].Item) {
 		t.Fatalf("child queue = %+v, want one ordinary turn", moved)
 	}
 }
@@ -308,8 +309,8 @@ func TestAKeptTurnTheStoreCannotForgetIsNotMovedToAChild(t *testing.T) {
 	if moved := queuedTexts(fx.worker); len(moved) != 0 {
 		t.Fatalf("child queue = %v, want nothing", moved)
 	}
-	waiting := fx.lead.queue.snapshot()
-	if len(waiting) != 1 || waiting[0].id != messageID || waiting[0].item.parkID == "" {
+	waiting := fx.lead.queue.Messages()
+	if len(waiting) != 1 || waiting[0].ID != messageID || waiting[0].Item.parkID == "" {
 		t.Fatalf("parent queue = %+v, want the kept turn unchanged", waiting)
 	}
 }
@@ -349,7 +350,7 @@ func TestACapRaisedWhileATurnIsBeingKeptRelaunchesItOnce(t *testing.T) {
 		t.Fatal("the relaunch never finished")
 	}
 	d.resumeParked()
-	if waiting := d.queue.pending(); waiting != 1 {
+	if waiting := d.queue.Len(); waiting != 1 {
 		t.Fatalf("the kept turn waits %d times in the queue, want once", waiting)
 	}
 }
@@ -427,12 +428,12 @@ func TestQueueDropKeepsTheTurnWhenTheStoreRefuses(t *testing.T) {
 	d.parkStore = store
 	d.park(inputItem("kept"), state.PausedCost)
 	d.resumeParked()
-	id := d.queue.snapshot()[0].id
+	id := d.queue.Messages()[0].ID
 	err := d.dropMessage(context.Background(), id)
 	if !errors.Is(err, errQueueKeptNotSaved) {
 		t.Fatalf("drop = %v, want errQueueKeptNotSaved", err)
 	}
-	if waiting := d.queue.pending(); waiting != 1 {
+	if waiting := d.queue.Len(); waiting != 1 {
 		t.Fatalf("queued after the refusal = %d, want the turn kept in the queue", waiting)
 	}
 	if got := countAbandoned(sink); got != 0 {
@@ -465,7 +466,7 @@ func TestInterruptRemovalRetriedAtTheNextTriggerDoesNotReturnAfterRestart(t *tes
 	}
 	restarted, _ := recordedParkingDriver(openParkingState(t, path, "s1"), &switchGate{})
 	restarted.resumeParkedOnTrigger()
-	if restarted.queue.pending() != 0 || restarted.hasUnclaimedParked() {
+	if restarted.queue.Len() != 0 || restarted.hasUnclaimedParked() {
 		t.Fatal("the interrupted turn came back after a restart")
 	}
 }
@@ -475,7 +476,7 @@ func TestEditOfARelaunchedKeptTurnSurvivesARestart(t *testing.T) {
 	d, _ := recordedParkingDriver(openParkingState(t, path, "s1"), &switchGate{})
 	d.park(inputItem("old"), state.PausedCost)
 	d.resumeParked()
-	id := d.queue.snapshot()[0].id
+	id := d.queue.Messages()[0].ID
 	if err := d.editQueued(id, "new"); err != nil {
 		t.Fatalf("edit = %v", err)
 	}
@@ -493,11 +494,11 @@ func TestEditOfAKeptTurnWhoseStoreRefusesChangesNothing(t *testing.T) {
 	d.parkStore = store
 	d.park(inputItem("old"), state.PausedCost)
 	d.resumeParked()
-	id := d.queue.snapshot()[0].id
+	id := d.queue.Messages()[0].ID
 	if err := d.editQueued(id, "new"); !errors.Is(err, errQueueKeptNotSaved) {
 		t.Fatalf("edit = %v, want errQueueKeptNotSaved", err)
 	}
-	if text := d.queue.snapshot()[0].item.ev.Text; text != "old" {
+	if text := d.queue.Messages()[0].Item.ev.Text; text != "old" {
 		t.Fatalf("queued text = %q, want the unchanged text", text)
 	}
 }
@@ -524,8 +525,8 @@ func TestDropOfAKeptTurnBeingRelaunchedIsRefused(t *testing.T) {
 	d.park(inputItem("kept"), state.PausedCost)
 	listed := d.unclaimedParked()
 	d.claimParked()
-	if err := d.dropStoredUnclaimed(context.Background(), listed[0]); !errors.Is(err, errQueueNotWaiting) {
-		t.Fatalf("drop of a turn being relaunched = %v, want errQueueNotWaiting", err)
+	if err := d.dropStoredUnclaimed(context.Background(), listed[0]); !errors.Is(err, turnqueue.ErrNotWaiting) {
+		t.Fatalf("drop of a turn being relaunched = %v, want turnqueue.ErrNotWaiting", err)
 	}
 	if len(st.ParkedTurns("s1")) != 1 || countAbandoned(sink) != 0 {
 		t.Fatal("the relaunched turn was dropped")

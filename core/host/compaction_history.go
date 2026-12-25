@@ -9,6 +9,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 const historyCallTimeout = 2 * time.Minute
@@ -59,18 +60,13 @@ func (d *sessionDriver) nextCallID() string {
 }
 
 func (d *sessionDriver) historyThroughBridge(ctx context.Context, request contracts.Event, accept func(contracts.Event) (bool, error)) error {
-	waiter := d.replies.open(request.Who)
-	defer d.replies.forget(request.Who)
-	return d.exchangeWithBridge(ctx, bridgeCall{
-		request:   request,
-		replies:   waiter.in,
-		full:      waiter.full,
-		timeout:   historyCallTimeout,
-		cause:     errHistoryTimeout,
-		ended:     historyCallEnded,
-		interrupt: true,
-		overflow:  errTurnQueueFullAfterSend,
-		answer: func(frame contracts.Event) (bool, error) {
+	return d.link.Exchange(ctx, bridgelink.Call{
+		Request:      request,
+		Timeout:      historyCallTimeout,
+		TimeoutCause: errHistoryTimeout,
+		Ended:        historyCallEnded,
+		GivenUp:      d.Interrupt,
+		Answer: func(frame contracts.Event) (bool, error) {
 			return d.historyAnswer(request, frame, accept)
 		},
 	})

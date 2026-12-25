@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/compactwire"
@@ -210,19 +211,14 @@ func (d *sessionDriver) compactThroughBridge(ctx context.Context, req contracts.
 	if err != nil {
 		return contracts.CompactResult{}, err
 	}
-	waiter := d.replies.open(callID)
-	defer d.replies.forget(callID)
 	var result contracts.CompactResult
-	err = d.exchangeWithBridge(ctx, bridgeCall{
-		request:   frame,
-		replies:   waiter.in,
-		full:      waiter.full,
-		timeout:   d.compactionWait,
-		cause:     errCompactionTimeout,
-		ended:     compactionCallEnded,
-		interrupt: true,
-		overflow:  errTurnQueueFullAfterSend,
-		answer: func(reply contracts.Event) (bool, error) {
+	err = d.link.Exchange(ctx, bridgelink.Call{
+		Request:      frame,
+		Timeout:      d.compactionWait,
+		TimeoutCause: errCompactionTimeout,
+		Ended:        compactionCallEnded,
+		GivenUp:      d.Interrupt,
+		Answer: func(reply contracts.Event) (bool, error) {
 			switch reply.T {
 			case compactwire.EventResult:
 				decoded, decodeErr := d.decodeCompactResult(reply)

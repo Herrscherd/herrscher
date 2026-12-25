@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -64,7 +65,7 @@ func (f *compactFixture) relayAnswers(ctx context.Context, bridge chan<- contrac
 		case <-ctx.Done():
 			return
 		case event := <-f.from:
-			if isCompactionFrame(event.T) {
+			if slices.Contains([]string{compactwire.EventProgress, compactwire.EventResult, compactwire.EventError}, event.T) {
 				f.mu.Lock()
 				event.Who = f.callID
 				f.mu.Unlock()
@@ -404,7 +405,7 @@ func TestCompactionEventsCarryTokensOnlyWhenMeasured(t *testing.T) {
 }
 
 func TestMergedRequestIsNotAcceptedWhenTheFirstEnqueueFails(t *testing.T) {
-	queue := newInputQueue(1)
+	queue := testQueue(1)
 	mustPush(t, queue, queued{ev: contracts.Event{T: eventwire.EventInput}})
 	d := &sessionDriver{messages: clitext.NewMessages(), persists: newPersistWrites(), queue: queue, enqueueTimeout: 100 * time.Millisecond}
 	first := make(chan [2]bool, 1)
@@ -426,7 +427,7 @@ func TestMergedRequestIsNotAcceptedWhenTheFirstEnqueueFails(t *testing.T) {
 	if got := <-first; got[0] || got[1] {
 		t.Fatalf("first request = merged %t accepted %t, want refused", got[0], got[1])
 	}
-	if n := queue.pending(); n != 1 {
+	if n := queue.Len(); n != 1 {
 		t.Fatalf("queue holds %d items, want only the filler", n)
 	}
 }
@@ -459,7 +460,7 @@ func TestAbortedTurnDoesNotReuseThePreviousReading(t *testing.T) {
 	if in := nextFrame(t, f); in.T != eventwire.EventInput {
 		t.Fatalf("frame = %+v, want the input turn", in)
 	}
-	close(f.driver.hangup)
+	f.driver.link.HangUp()
 	expectNoFrame(t, f)
 	if started := f.emittedOf(eventwire.EventCompactionStarted); len(started) != 0 {
 		t.Fatalf("an aborted turn started a compaction on the reading of the previous turn: %+v", started)

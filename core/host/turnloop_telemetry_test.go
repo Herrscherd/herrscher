@@ -26,6 +26,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/otelexport"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -109,6 +110,7 @@ func telemetryDriver(exporter otelexport.Exporter, terms func() modelcatalog.Ter
 	return &sessionDriver{
 		messages:  clitext.NewMessages(),
 		persists:  newPersistWrites(),
+		link:      bridgelink.New(nil, nil),
 		name:      "alpha",
 		telemetry: exporter,
 		terms:     terms,

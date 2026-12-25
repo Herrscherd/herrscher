@@ -10,6 +10,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 )
 
 func guaranteedDriver() *sessionDriver {
@@ -22,15 +23,15 @@ func TestQueueRefusesToDropAHandoffSentWithSeedFrom(t *testing.T) {
 	if !driver.SeedFrom("tâche de spawn", handoffSender{delegated: true}) {
 		t.Fatal("SeedFrom refused on an empty queue")
 	}
-	id := driver.queue.snapshot()[0].id
+	id := driver.queue.Messages()[0].ID
 	out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
 	if out != "" {
 		t.Fatalf("a refused command answered %q", out)
 	}
-	if !errors.Is(err, errQueueGuaranteedDrop) {
-		t.Fatalf("drop of a handoff = %v, want errQueueGuaranteedDrop", err)
+	if !errors.Is(err, turnqueue.ErrGuaranteed) {
+		t.Fatalf("drop of a handoff = %v, want turnqueue.ErrGuaranteed", err)
 	}
-	if n := driver.queue.pending(); n != 1 {
+	if n := driver.queue.Len(); n != 1 {
 		t.Fatalf("the refused handoff left the queue with %d entries, want 1", n)
 	}
 }
@@ -47,16 +48,16 @@ func TestQueueRefusesToDropAnAwaitedSeedSentWithSeedAndWait(t *testing.T) {
 			done <- err
 		}()
 		synctest.Wait()
-		if driver.queue.pending() != 1 {
+		if driver.queue.Len() != 1 {
 			t.Fatal("the awaited seed never reached the queue")
 		}
-		id := driver.queue.snapshot()[0].id
+		id := driver.queue.Messages()[0].ID
 		out, err := fx.run("queue", "drop", "--name", "api", "--id", id)
 		if out != "" {
 			t.Fatalf("a refused command answered %q", out)
 		}
-		if !errors.Is(err, errQueueGuaranteedDrop) {
-			t.Fatalf("drop of an awaited seed = %v, want errQueueGuaranteedDrop", err)
+		if !errors.Is(err, turnqueue.ErrGuaranteed) {
+			t.Fatalf("drop of an awaited seed = %v, want turnqueue.ErrGuaranteed", err)
 		}
 		cancel()
 		if err := <-done; !errors.Is(err, errSeedTimeout) {

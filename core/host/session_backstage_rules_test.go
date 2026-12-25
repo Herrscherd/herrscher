@@ -154,7 +154,7 @@ func TestSessionSendFromASessionCarriesItsExchange(t *testing.T) {
 	if err := sendToSession(authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead")), sessions, input); err != nil {
 		t.Fatalf("send from a session: %v", err)
 	}
-	item, ok := d.queue.take()
+	item, ok := d.queue.Take()
 	if !ok || item.exchange != (exchange{from: "lead", genre: state.GenreMessage}) {
 		t.Fatalf("queued exchange = %+v, want from lead, genre message", item.exchange)
 	}
@@ -183,7 +183,7 @@ func TestSessionSendFromAnOperatorKeepsTheHumanPath(t *testing.T) {
 	if err := sendToSession(context.Background(), sessions, input); err != nil {
 		t.Fatalf("send from the operator: %v", err)
 	}
-	item, ok := d.queue.take()
+	item, ok := d.queue.Take()
 	if !ok || item.exchange != (exchange{}) || item.ev.Who != "you" {
 		t.Fatalf("queued item = %+v, want no exchange and author you", item)
 	}

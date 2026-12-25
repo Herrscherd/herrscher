@@ -188,7 +188,7 @@ func TestApproveDefaultsResumesAParkedTurnWhenTheDayCapRises(t *testing.T) {
 	if _, err := reg.Dispatch(context.Background(), []string{"approve", "defaults", "--day-cost", "40"}); err != nil {
 		t.Fatalf("approve defaults --day-cost: %v", err)
 	}
-	if _, ok := d.queue.take(); !ok {
+	if _, ok := d.queue.Take(); !ok {
 		t.Fatal("parked turn not resumed when the day cap rose")
 	}
 }

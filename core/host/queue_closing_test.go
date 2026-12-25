@@ -5,11 +5,13 @@ import (
 	"io"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -18,15 +20,14 @@ func closingDriver(t *testing.T) (*sessionDriver, *socketTap) {
 	driver := newSessionDriver(clitext.NewMessages(), "api", nil, make(chan contracts.Event, 1), make(chan contracts.Event, 1), io.Discard)
 	tap := &socketTap{}
 	driver.emitTap = tap.record
-	driver.queue = newInputQueue(1)
-	driver.queue.changed = driver.announceQueue
+	driver.queue = turnqueue.New[queued](1, time.Now, driver.announceQueue)
 	return driver, tap
 }
 
 func assertClosedError(t *testing.T, err error) {
 	t.Helper()
-	if !errors.Is(err, errQueueClosed) {
-		t.Fatalf("refusal = %v, want errQueueClosed", err)
+	if !errors.Is(err, turnqueue.ErrClosed) {
+		t.Fatalf("refusal = %v, want turnqueue.ErrClosed", err)
 	}
 	keyed, ok := errors.AsType[localized.SentinelError](err)
 	if !ok || keyed.Key() != clitext.HostFaultQueueClosed {
@@ -45,10 +46,10 @@ func TestAMessageParkedAcrossTheClosingIsAbandonedWithATypedError(t *testing.T) 
 			parked <- driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "parké"}})
 		}()
 		synctest.Wait()
-		if driver.queue.parkedPushers() != 1 {
+		if driver.queue.Blocked() != 1 {
 			t.Fatal("the second message did not park on the full queue")
 		}
-		driver.abandonDrained(t.Context(), driver.queue.drain())
+		driver.abandonDrained(t.Context(), driver.queue.Close())
 		assertClosedError(t, <-parked)
 		if err := driver.enqueue(queued{ev: contracts.Event{T: eventwire.EventInput, Who: "leo", Text: "après"}}); err != nil {
 			assertClosedError(t, err)
@@ -73,7 +74,7 @@ func TestASessionSendAfterTheClosingIsRefusedWithTheClosingNotNotFound(t *testin
 	driver, tap := closingDriver(t)
 	sessions := newSessionTable(clitext.NewMessages(), nil, nil)
 	sessions.register("api", driver)
-	driver.abandonDrained(t.Context(), driver.queue.drain())
+	driver.abandonDrained(t.Context(), driver.queue.Close())
 	err := sessions.Submit(t.Context(), "api", contracts.Inbound{Author: "leo", Text: "passerelle"})
 	assertClosedError(t, err)
 	if _, missing := errors.AsType[*NotFoundError](err); missing {

@@ -88,12 +88,12 @@ func TestParkedTurnWaitsWhileTheCapStillTrips(t *testing.T) {
 	d, _, _ := newParkingDriver(t, gate)
 	d.park(inputItem("hello"), state.PausedCost)
 	d.resumeParked()
-	if _, ok := d.queue.take(); ok {
+	if _, ok := d.queue.Take(); ok {
 		t.Fatal("parked turn resumed while the cap still trips")
 	}
 	gate.reason = 0
 	d.resumeParked()
-	item, ok := d.queue.take()
+	item, ok := d.queue.Take()
 	if !ok || !item.resumed || item.ev.Text != "hello" {
 		t.Fatalf("resumed item = %+v, %v; want the parked hello marked resumed", item, ok)
 	}
@@ -111,10 +111,10 @@ func TestParkedTurnResumesOnlyOnce(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	if _, ok := d.queue.take(); !ok {
+	if _, ok := d.queue.Take(); !ok {
 		t.Fatal("parked turn not resumed")
 	}
-	if _, ok := d.queue.take(); ok {
+	if _, ok := d.queue.Take(); ok {
 		t.Fatal("parked turn resumed twice by two simultaneous raises")
 	}
 }
@@ -126,7 +126,7 @@ func TestParkedTurnsResumeInArrivalOrder(t *testing.T) {
 	d.park(inputItem("three"), state.PausedCost)
 	d.resumeParked()
 	for _, want := range []string{"one", "two", "three"} {
-		item, ok := d.queue.take()
+		item, ok := d.queue.Take()
 		if !ok || item.ev.Text != want {
 			t.Fatalf("relaunched %q, %v; want %q next", item.ev.Text, ok, want)
 		}
@@ -152,12 +152,12 @@ func TestRelaunchedTurnsGoBeforeTheMessagesThatArrivedLater(t *testing.T) {
 	d, _, _ := newParkingDriver(t, &switchGate{})
 	d.park(inputItem("alice"), state.PausedCost)
 	d.park(inputItem("bob"), state.PausedCost)
-	if err := d.queue.push(nil, inputItem("carol"), nil); err != nil {
+	if err := d.queue.Push(nil, inputItem("carol"), nil); err != nil {
 		t.Fatal(err)
 	}
 	d.resumeParked()
 	for _, want := range []string{"alice", "bob", "carol"} {
-		item, ok := d.queue.take()
+		item, ok := d.queue.Take()
 		if !ok || item.ev.Text != want {
 			t.Fatalf("took %q, %v; want %q next", item.ev.Text, ok, want)
 		}
@@ -171,7 +171,7 @@ func TestMessageArrivingWhileTheCapHoldsQueuesBehindTheParkedTurn(t *testing.T) 
 	if err := d.enqueue(inputItem("new")); err != nil {
 		t.Fatal(err)
 	}
-	if item, ok := d.queue.take(); !ok || item.ev.Text != "new" {
+	if item, ok := d.queue.Take(); !ok || item.ev.Text != "new" {
 		t.Fatalf("took %+v, %v; want the new message while the cap holds", item, ok)
 	}
 	if !d.hasParked() {
@@ -179,7 +179,7 @@ func TestMessageArrivingWhileTheCapHoldsQueuesBehindTheParkedTurn(t *testing.T) 
 	}
 	gate.reason = 0
 	d.resumeParked()
-	if item, ok := d.queue.take(); !ok || item.ev.Text != "old" {
+	if item, ok := d.queue.Take(); !ok || item.ev.Text != "old" {
 		t.Fatalf("took %+v, %v; want the parked old message first once the cap lifts", item, ok)
 	}
 }
@@ -198,7 +198,7 @@ func TestResumedTurnSupersededOnlyByAnInterrupt(t *testing.T) {
 	d, _, _ := newParkingDriver(t, &switchGate{})
 	d.park(inputItem("old"), state.PausedCost)
 	d.resumeParked()
-	item, _ := d.queue.take()
+	item, _ := d.queue.Take()
 	if d.supersededResume(item) {
 		t.Fatal("fresh resumed turn reported as superseded")
 	}
@@ -273,13 +273,13 @@ func TestTableResumesParkedTurnOnlyForLiveSessions(t *testing.T) {
 	d.park(inputItem("hello"), state.PausedCost)
 
 	table.ResumeParkedTurn("s1")
-	if _, ok := d.queue.take(); ok {
+	if _, ok := d.queue.Take(); ok {
 		t.Fatal("parked turn of an archived session was resumed")
 	}
 
 	st.Sessions[0].Archived = false
 	table.ResumeParkedTurn("s1")
-	if _, ok := d.queue.take(); !ok {
+	if _, ok := d.queue.Take(); !ok {
 		t.Fatal("parked turn of a live session was not resumed")
 	}
 }
@@ -294,10 +294,10 @@ func TestTableResumesEveryParkedTurnAfterADayCapChange(t *testing.T) {
 	second.park(inputItem("two"), state.PausedCost)
 
 	table.resumeParkedTurns()
-	if _, ok := first.queue.take(); !ok {
+	if _, ok := first.queue.Take(); !ok {
 		t.Fatal("session a not resumed after the day cap changed")
 	}
-	if _, ok := second.queue.take(); !ok {
+	if _, ok := second.queue.Take(); !ok {
 		t.Fatal("session b not resumed after the day cap changed")
 	}
 }
@@ -320,7 +320,7 @@ func TestRefusedTurnIsParkedUntilTheCapLifts(t *testing.T) {
 	}
 	gate.reason = 0
 	d.resumeParked()
-	item, ok := d.queue.take()
+	item, ok := d.queue.Take()
 	if !ok || item.ev.Text != "hello" {
 		t.Fatalf("relaunched %+v, %v; want the refused hello once the cap lifts", item, ok)
 	}

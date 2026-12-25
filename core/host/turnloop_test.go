@@ -286,7 +286,7 @@ func TestDriverEmitsAbandonedOnHangup(t *testing.T) {
 		if got := <-toBridge; got.T != eventwire.EventInput || got.Text != "hello" {
 			t.Fatalf("driver wrote %+v, want input/hello", got)
 		}
-		d.hangup <- struct{}{}
+		d.link.HangUp()
 
 		requireSettled(t, func() bool {
 			rec.mu.Lock()
@@ -367,7 +367,7 @@ func TestSeedEnqueuesInput(t *testing.T) {
 	if !sessionTab.Seed("beta", "finir le module") {
 		t.Fatal("Seed should return true for a live session")
 	}
-	if q, ok := d.queue.take(); ok {
+	if q, ok := d.queue.Take(); ok {
 		if q.ev.T != eventwire.EventInput || q.ev.Text != "finir le module" || q.ev.Who != "handoff" {
 			t.Fatalf("unexpected frame: %+v", q.ev)
 		}
@@ -745,7 +745,7 @@ func TestSubmitEnqueuesAnInputFrame(t *testing.T) {
 	if sessionTab.Submit(t.Context(), "s1", contracts.Inbound{Author: "leo", Text: "fix the login bug"}) != nil {
 		t.Fatal("Submit reported no live session for a registered driver")
 	}
-	if q, ok := d.queue.take(); ok {
+	if q, ok := d.queue.Take(); ok {
 		if q.ev.T != eventwire.EventInput || q.ev.Who != "leo" || q.ev.Text != "fix the login bug" {
 			t.Fatalf("queued %+v, want an input frame from leo", q.ev)
 		}

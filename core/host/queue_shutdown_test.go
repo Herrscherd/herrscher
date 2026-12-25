@@ -45,7 +45,7 @@ func TestPumpAbandonsEveryWaitingMessageWhenItStops(t *testing.T) {
 		driver, tap := shutdownDriver(t)
 		mustPush(t, driver.queue, inputFrame("un"))
 		mustPush(t, driver.queue, inputFrame("deux"))
-		waiting := driver.queue.snapshot()
+		waiting := driver.queue.Messages()
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		runPumpToEnd(ctx, driver)
@@ -53,13 +53,13 @@ func TestPumpAbandonsEveryWaitingMessageWhenItStops(t *testing.T) {
 			t.Fatalf("abandoned %q, want both waiting messages in order", got)
 		}
 		for _, message := range waiting {
-			taken := countQueueOps(tap.snapshot(), message.id, contracts.QueueTaken)
-			dropped := countQueueOps(tap.snapshot(), message.id, contracts.QueueDropped)
+			taken := countQueueOps(tap.snapshot(), message.ID, contracts.QueueTaken)
+			dropped := countQueueOps(tap.snapshot(), message.ID, contracts.QueueDropped)
 			if taken+dropped != 1 {
-				t.Fatalf("message %s: %d taken and %d dropped events, want exactly one of them", message.id, taken, dropped)
+				t.Fatalf("message %s: %d taken and %d dropped events, want exactly one of them", message.ID, taken, dropped)
 			}
 		}
-		if n := driver.queue.pending(); n != 0 {
+		if n := driver.queue.Len(); n != 0 {
 			t.Fatalf("the queue kept %d messages after the pump stopped", n)
 		}
 	})
@@ -77,7 +77,7 @@ func TestPumpAbandonsTheMessageItTookWhenItsTurnCannotStart(t *testing.T) {
 		}()
 		mustPush(t, driver.queue, inputFrame("pris"))
 		synctest.Wait()
-		if n := driver.queue.pending(); n != 0 {
+		if n := driver.queue.Len(); n != 0 {
 			t.Fatalf("pending = %d, want the pump to have taken the message", n)
 		}
 		cancel()

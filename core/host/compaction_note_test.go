@@ -11,6 +11,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -40,7 +41,7 @@ func TestCompactionNotesNameTheStageThatFailed(t *testing.T) {
 		},
 		{
 			name:    "a known error is recorded as its class",
-			oak:     statsCompactor{stats: &failedOak, err: errBridgeGone},
+			oak:     statsCompactor{stats: &failedOak, err: bridgelink.ErrGone},
 			backend: statsCompactor{stats: &doneBackend},
 			wantErr: true,
 			want:    map[string]string{"oak": "compaction.bridge_gone"},
@@ -83,7 +84,7 @@ func TestAFreeTextNoteReadsAsAnUnknownFailure(t *testing.T) {
 }
 
 func TestEveryFailureClassHasAHealthText(t *testing.T) {
-	errs := []error{errBridgeGone, errNoCompactorFactory, errNilCompactor, errNoCompactorPlugin, historywire.ErrNoHistoryEditor, errHistoryTimeout, historywire.ErrHistoryTooLarge, errTooManyEdits, errors.New("unclassified")}
+	errs := []error{bridgelink.ErrGone, errNoCompactorFactory, errNilCompactor, errNoCompactorPlugin, historywire.ErrNoHistoryEditor, errHistoryTimeout, historywire.ErrHistoryTooLarge, errTooManyEdits, errors.New("unclassified")}
 	for _, err := range errs {
 		class := failureClass(err)
 		if _, ok := compactNoteKey(class); !ok {

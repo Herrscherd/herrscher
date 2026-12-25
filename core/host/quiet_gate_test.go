@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/outbox"
 )
@@ -344,7 +345,7 @@ func TestQuietWindowSendsOnlyTheBareCompactionFailureForABridgeGone(t *testing.T
 	driver.emitTap = func(contracts.Event) {}
 	bare := driver.quietFailure(contracts.TriggerManual)
 
-	driver.failCompaction(t.Context(), contracts.TriggerManual, errBridgeGone)
+	driver.failCompaction(t.Context(), contracts.TriggerManual, bridgelink.ErrGone)
 
 	if len(gateway.events) != 1 || gateway.events[0].Value != bare.Value {
 		t.Fatalf("a bridge_gone failure during the quiet window sent %v, want only the bare failure", gateway.events)
@@ -357,7 +358,7 @@ func TestOutsideTheQuietWindowABridgeGoneCarriesItsReason(t *testing.T) {
 	driver.emitTap = func(contracts.Event) {}
 	bare := driver.quietFailure(contracts.TriggerManual)
 
-	driver.failCompaction(t.Context(), contracts.TriggerManual, errBridgeGone)
+	driver.failCompaction(t.Context(), contracts.TriggerManual, bridgelink.ErrGone)
 
 	if len(gateway.events) != 1 || gateway.events[0].Value == bare.Value {
 		t.Fatalf("outside the quiet window the bridge_gone failure sent %v, want the failure with its reason", gateway.events)

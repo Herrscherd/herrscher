@@ -16,6 +16,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/compactwire"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/historywire"
+	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
 )
 
 const prunerEnv = "PRUNER_API_KEY"
@@ -138,9 +139,9 @@ func TestHangupDuringAHistoryReadReleasesTheStage(t *testing.T) {
 	f, runs, _ := historyFixture(t, true)
 	f.driver.requestCompaction("", contracts.Conversation{})
 	expectFrameOf(t, f, historywire.EventRead)
-	close(f.driver.hangup)
-	if run := nextRun(t, runs); !errors.Is(run.err, errBridgeGone) {
-		t.Fatalf("stage error = %v, want errBridgeGone", run.err)
+	f.driver.link.HangUp()
+	if run := nextRun(t, runs); !errors.Is(run.err, bridgelink.ErrGone) {
+		t.Fatalf("stage error = %v, want bridgelink.ErrGone", run.err)
 	}
 	expectNoFrame(t, f)
 }

@@ -30,6 +30,7 @@ func (account) Invalidate(context.Context, contracts.ForgeHost) {}
 
 type accountForge struct {
 	contracts.Forge
+
 	account account
 }
 

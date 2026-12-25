@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -30,7 +31,7 @@ func (g dayCapGate) Check(session string) manager.BudgetCheck {
 		g.log.Warn("day cost cap checked on a partial usage ledger", "err", err)
 	}
 	if spent >= defaults.DayCost {
-		verdict.Reason = state.PausedDayCost
+		verdict.Reason = pause.DayCost
 	}
 	return verdict
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/quiet"
 	"github.com/Herrscherd/herrscher/core/internal/session/bridgelink"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
 	"github.com/Herrscherd/herrscher/core/internal/session/turnqueue"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -83,13 +84,9 @@ type sessionDriver struct {
 	agent          string
 	activeTurnID   string
 	pickTurnID     string
-	stateMu        sync.Mutex
+	turnStartMu    sync.Mutex
 	turnStart      time.Time
-	parkStore      parkedTurnStore
-	parkedClaims   map[string]bool
-	heldParked     map[string]bool
-	removedParked  map[string]bool
-	parkEpoch      atomic.Uint64
+	parked         *parkedturns.Book
 	onDayCapParked func()
 	turn           chan struct{}
 	running        atomic.Bool
@@ -185,7 +182,7 @@ type queued struct {
 	read       *readledger.Entry
 	resumed    bool
 	parkID     string
-	parkEpoch  uint64
+	parkRound  uint64
 }
 
 func (q queued) Listed() bool {
@@ -236,6 +233,7 @@ func newSessionDriver(messages *clitext.Messages, name string, gws []contracts.G
 		name:       name,
 		gateways:   gws,
 		link:       bridgelink.New(toBridge, fromBridge),
+		parked:     parkedturns.New(name, nil),
 		turn:       make(chan struct{}, 1),
 		renderers:  make(map[string]*gatewayRenderer),
 		seen:       make(map[string]bool),

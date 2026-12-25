@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/internal/atomicfile"
 )
 
@@ -145,27 +146,27 @@ func leadSession(t *testing.T, s *State) Session {
 
 func TestSetPausedReasonRollsBackWhenTheWriteFails(t *testing.T) {
 	s := newStateWithLead(t)
-	must(t, s.SetPausedReason("lead", PausedCost))
+	must(t, s.SetPausedReason("lead", pause.Cost))
 	s.write = failEveryWrite
 
 	if err := s.SetPausedReason("lead", 0); !errors.Is(err, errInjectedSave) {
 		t.Fatalf("SetPausedReason = %v, want the save failure", err)
 	}
-	if got := leadSession(t, s).PausedReason; got != PausedCost {
+	if got := leadSession(t, s).PausedReason; got != pause.Cost {
 		t.Fatalf("paused reason after a failed save = %v, want cost", got)
 	}
 }
 
 func TestSetBudgetRollsBackWhenTheWriteFails(t *testing.T) {
 	s := newStateWithLead(t)
-	must(t, s.SetBudget("lead", 5, 100, 7, 200, PausedCost))
+	must(t, s.SetBudget("lead", 5, 100, 7, 200, pause.Cost))
 	s.write = failEveryWrite
 
 	if err := s.SetBudget("lead", 9, 900, 9, 900, 0); !errors.Is(err, errInjectedSave) {
 		t.Fatalf("SetBudget = %v, want the save failure", err)
 	}
 	got := leadSession(t, s)
-	if got.CostCap != 5 || got.TokenCap != 100 || got.CohortCostCap != 7 || got.CohortTokenCap != 200 || got.PausedReason != PausedCost {
+	if got.CostCap != 5 || got.TokenCap != 100 || got.CohortCostCap != 7 || got.CohortTokenCap != 200 || got.PausedReason != pause.Cost {
 		t.Fatalf("budget after a failed save = %+v, want the caps of the last successful write", got)
 	}
 }

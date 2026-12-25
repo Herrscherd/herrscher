@@ -9,6 +9,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,15 +25,15 @@ func TestBudgetReason(t *testing.T) {
 		cohortTokens   uint64
 		cohortCostCap  float64
 		cohortTokenCap uint64
-		want           state.PauseReason
+		want           pause.Reason
 	}{
 		{name: "under all caps", sc: 1, st: 100, cc: 5, tkCap: 1000, want: 0},
-		{name: "cost cap tripped", sc: 6, st: 100, cc: 5, tkCap: 1000, want: state.PausedCost},
-		{name: "token cap tripped", sc: 1, st: 2000, cc: 5, tkCap: 1000, want: state.PausedTokens},
+		{name: "cost cap tripped", sc: 6, st: 100, cc: 5, tkCap: 1000, want: pause.Cost},
+		{name: "token cap tripped", sc: 1, st: 2000, cc: 5, tkCap: 1000, want: pause.Tokens},
 		{name: "uncapped never trips", sc: 999, st: 999999, want: 0},
-		{name: "cohort cost tripped", sc: 1, st: 10, cohortCost: 12, cohortCostCap: 10, want: state.PausedCohortCost},
-		{name: "cohort tokens tripped", sc: 1, st: 10, cohortTokens: 5000, cohortTokenCap: 4000, want: state.PausedCohortTokens},
-		{name: "session wins over cohort", sc: 6, cc: 5, cohortCost: 12, cohortCostCap: 10, want: state.PausedCost},
+		{name: "cohort cost tripped", sc: 1, st: 10, cohortCost: 12, cohortCostCap: 10, want: pause.CohortCost},
+		{name: "cohort tokens tripped", sc: 1, st: 10, cohortTokens: 5000, cohortTokenCap: 4000, want: pause.CohortTokens},
+		{name: "session wins over cohort", sc: 6, cc: 5, cohortCost: 12, cohortCostCap: 10, want: pause.Cost},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -56,11 +57,11 @@ func TestSessionBudgetGate_CheckTrips(t *testing.T) {
 
 	gate := h.BudgetGate()
 	reason := gate.Check("game").Reason
-	if reason != state.PausedCost {
-		t.Fatalf("reason = %v, want %v", reason, state.PausedCost)
+	if reason != pause.Cost {
+		t.Fatalf("reason = %v, want %v", reason, pause.Cost)
 	}
 	sess, ok := st.FindSession("game")
-	if !ok || sess.PausedReason != state.PausedCost {
+	if !ok || sess.PausedReason != pause.Cost {
 		t.Fatalf("PausedReason not persisted: ok=%v sess=%+v", ok, sess)
 	}
 }
@@ -221,7 +222,7 @@ func TestSessionBudgetGate_SubscriptionTokensFollowTheSwitch(t *testing.T) {
 	if err := st.SetExecutionDefaults(approval.ExecutionDefaults{Subagents: true, Subscriptions: true}); err != nil {
 		t.Fatal(err)
 	}
-	if on := h.BudgetGate().Check("game"); on.Reason != state.PausedTokens {
+	if on := h.BudgetGate().Check("game"); on.Reason != pause.Tokens {
 		t.Fatalf("switch on: reason = %q, want tokens", on.Reason)
 	}
 }
@@ -256,7 +257,7 @@ func TestSessionBudgetGate_SubscriptionCohortTokensFollowTheSwitch(t *testing.T)
 		t.Fatal(err)
 	}
 	on := h.BudgetGate().Check("parent")
-	if on.Reason != state.PausedCohortTokens || on.Headroom != 0 {
+	if on.Reason != pause.CohortTokens || on.Headroom != 0 {
 		t.Fatalf("switch on: check = %+v, want cohort_tokens with no headroom", on)
 	}
 }

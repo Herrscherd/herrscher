@@ -1,6 +1,7 @@
 package manager
 
 import (
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
@@ -9,18 +10,18 @@ func budgetReason(sessionCost float64, sessionTokens uint64,
 	costCap float64, tokenCap uint64,
 	cohortCost float64, cohortTokens uint64,
 	cohortCostCap float64, cohortTokenCap uint64,
-) state.PauseReason {
+) pause.Reason {
 	if costCap > 0 && sessionCost >= costCap {
-		return state.PausedCost
+		return pause.Cost
 	}
 	if tokenCap > 0 && sessionTokens >= tokenCap {
-		return state.PausedTokens
+		return pause.Tokens
 	}
 	if cohortCostCap > 0 && cohortCost >= cohortCostCap {
-		return state.PausedCohortCost
+		return pause.CohortCost
 	}
 	if cohortTokenCap > 0 && cohortTokens >= cohortTokenCap {
-		return state.PausedCohortTokens
+		return pause.CohortTokens
 	}
 	return 0
 }
@@ -49,7 +50,7 @@ type sessionUsage struct {
 
 // BudgetCheck is the verdict on a live session: why it is capped, and the headroom left before its cap.
 type BudgetCheck struct {
-	Reason   state.PauseReason
+	Reason   pause.Reason
 	Headroom uint64
 	Capped   bool
 }

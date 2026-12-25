@@ -6,6 +6,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/internal/forge"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 )
 
 // ErrAccountChanged reports an account change refused because the session changed while the change was being decided.
@@ -98,7 +99,7 @@ func (s *State) requireProjectPinLocked(sess Session, project string) error {
 }
 
 // SetPausedReason records why a session halted; the zero reason clears it, resuming the session.
-func (s *State) SetPausedReason(name string, reason PauseReason) error {
+func (s *State) SetPausedReason(name string, reason pause.Reason) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
@@ -113,7 +114,7 @@ func (s *State) SetPausedReason(name string, reason PauseReason) error {
 }
 
 // HoldPausedReason records reason only when the session has no pause yet, so a budget pause keeps its own reason.
-func (s *State) HoldPausedReason(name string, reason PauseReason) error {
+func (s *State) HoldPausedReason(name string, reason pause.Reason) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
@@ -128,7 +129,7 @@ func (s *State) HoldPausedReason(name string, reason PauseReason) error {
 }
 
 // LiftPausedReason clears the pause only while it still holds reason, so a budget pause set meanwhile survives.
-func (s *State) LiftPausedReason(name string, reason PauseReason) error {
+func (s *State) LiftPausedReason(name string, reason pause.Reason) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {
@@ -146,7 +147,7 @@ func (s *State) LiftPausedReason(name string, reason PauseReason) error {
 // in one write. Mirrors SetResumeToken/SetPausedReason's locking + persistence.
 // Used by session set-budget so raising a cap (which clears PausedReason)
 // survives restart. A missing session is a no-op.
-func (s *State) SetBudget(name string, costCap float64, tokenCap uint64, cohortCostCap float64, cohortTokenCap uint64, pausedReason PauseReason) error {
+func (s *State) SetBudget(name string, costCap float64, tokenCap uint64, cohortCostCap float64, cohortTokenCap uint64, pausedReason pause.Reason) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for idx := range s.Sessions {

@@ -8,6 +8,8 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -98,21 +100,21 @@ func TestARelayedMentionAloneSettlesTheCursor(t *testing.T) {
 func TestAMessageWhoseTurnWasKeptBeforeTheCursorWroteRunsOnceAfterARestart(t *testing.T) {
 	st := cursorState(t, nil)
 	seedCursor(t, st, "m5")
-	turn := state.ParkedTurn{
+	turn := parkedturns.Turn{
 		ID:            "park-m6",
 		Event:         contracts.Event{T: eventwire.EventInput, Text: "m6"},
 		OriginGateway: cursorKindA,
 		OriginID:      readChannel,
 		MessageID:     "m6",
-		Refusal:       state.PausedCost,
+		Refusal:       pause.Cost,
 	}
-	if kept, err := st.AddParkedTurn("alpha", turn, maxParkedTurns); err != nil || !kept {
+	if kept, err := st.AddParkedTurn("alpha", turn, parkedturns.Limit); err != nil || !kept {
 		t.Fatalf("keeping the turn: %v, %v", kept, err)
 	}
-	gate := &lockedGate{reason: state.PausedCost}
+	gate := &lockedGate{reason: pause.Cost}
 	restarted := cursorDriver(st, &bytes.Buffer{})
 	restarted.gate = gate
-	restarted.parkStore = st
+	restarted.parked = parkedturns.New(restarted.name, st)
 	pollBatches(restarted, []contracts.Message{humanMessage("m6")})
 	expectNoItem(t, restarted)
 	if got := savedCursor(t, st); got != "m6" {

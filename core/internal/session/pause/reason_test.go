@@ -1,7 +1,6 @@
-package state
+package pause
 
 import (
-	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -10,25 +9,9 @@ import (
 	"testing"
 )
 
-func TestEveryPauseReasonSurvivesTheStateFile(t *testing.T) {
-	for _, reason := range PauseReasons() {
-		data, err := json.Marshal(Session{Name: "s", PausedReason: reason})
-		if err != nil {
-			t.Fatalf("marshal %v: %v", reason, err)
-		}
-		var back Session
-		if err := json.Unmarshal(data, &back); err != nil {
-			t.Fatalf("unmarshal %v: %v", reason, err)
-		}
-		if back.PausedReason != reason {
-			t.Fatalf("round trip of %v = %v", reason, back.PausedReason)
-		}
-	}
-}
-
-func TestEveryPauseReasonHasItsOwnText(t *testing.T) {
-	seen := make(map[string]PauseReason)
-	for _, reason := range PauseReasons() {
+func TestEveryReasonHasItsOwnText(t *testing.T) {
+	seen := make(map[string]Reason)
+	for _, reason := range Reasons() {
 		text := reason.String()
 		if text == "" || strings.HasPrefix(text, "pause(") {
 			t.Fatalf("%d has no text of its own: %q", reason, text)
@@ -40,13 +23,13 @@ func TestEveryPauseReasonHasItsOwnText(t *testing.T) {
 	}
 }
 
-func TestPauseReasonsListsEveryDeclaredConstant(t *testing.T) {
-	if declared := declaredPauseReasonConstants(t); declared != len(PauseReasons()) {
-		t.Fatalf("%d pause reason constants declared, %d listed by PauseReasons", declared, len(PauseReasons()))
+func TestReasonsListsEveryDeclaredConstant(t *testing.T) {
+	if declared := declaredReasonConstants(t); declared != len(Reasons()) {
+		t.Fatalf("%d pause reason constants declared, %d listed by Reasons", declared, len(Reasons()))
 	}
 }
 
-func declaredPauseReasonConstants(t *testing.T) int {
+func declaredReasonConstants(t *testing.T) int {
 	t.Helper()
 	entries, err := os.ReadDir(".")
 	if err != nil {
@@ -64,13 +47,13 @@ func declaredPauseReasonConstants(t *testing.T) int {
 			t.Fatalf("parse %s: %v", name, err)
 		}
 		for _, decl := range file.Decls {
-			count += countPauseReasonSpecs(decl)
+			count += countReasonSpecs(decl)
 		}
 	}
 	return count
 }
 
-func countPauseReasonSpecs(decl ast.Decl) int {
+func countReasonSpecs(decl ast.Decl) int {
 	gen, ok := decl.(*ast.GenDecl)
 	if !ok || gen.Tok != token.CONST {
 		return 0
@@ -83,7 +66,7 @@ func countPauseReasonSpecs(decl ast.Decl) int {
 			continue
 		}
 		if value.Type != nil {
-			typed = isIdentNamed(value.Type, "PauseReason")
+			typed = isIdentNamed(value.Type, "Reason")
 		} else if len(value.Values) > 0 {
 			typed = false
 		}
@@ -99,11 +82,11 @@ func isIdentNamed(expr ast.Expr, name string) bool {
 	return ok && ident.Name == name
 }
 
-func TestParsePauseReasonRefusesUnknownText(t *testing.T) {
-	if _, err := ParsePauseReason("budget"); err == nil {
+func TestParseRefusesUnknownText(t *testing.T) {
+	if _, err := Parse("budget"); err == nil {
 		t.Fatal("unknown text parsed as a pause reason")
 	}
-	if reason, err := ParsePauseReason(""); err != nil || reason != 0 {
+	if reason, err := Parse(""); err != nil || reason != 0 {
 		t.Fatalf("empty text = %v, %v; want the zero reason", reason, err)
 	}
 }

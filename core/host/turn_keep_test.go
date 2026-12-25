@@ -11,13 +11,15 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
+	"github.com/Herrscherd/herrscher/core/internal/session/pause"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
 type lockedGate struct {
 	mu     sync.Mutex
-	reason state.PauseReason
+	reason pause.Reason
 }
 
 func (g *lockedGate) Check(string) manager.BudgetCheck {
@@ -26,7 +28,7 @@ func (g *lockedGate) Check(string) manager.BudgetCheck {
 	return manager.BudgetCheck{Reason: g.reason}
 }
 
-func (g *lockedGate) set(reason state.PauseReason) {
+func (g *lockedGate) set(reason pause.Reason) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.reason = reason
@@ -114,7 +116,7 @@ func recordedParkingDriver(st *state.State, gate budgetGate) (*sessionDriver, *s
 	fromBridge := make(chan contracts.Event, 4)
 	d := newSessionDriver(clitext.NewMessages(), "s1", []contracts.GatewaySet{{Gateway: sink, Reader: sink}}, toBridge, fromBridge, nil)
 	d.gate = gate
-	d.parkStore = st
+	d.parked = parkedturns.New(d.name, st)
 	return d, sink
 }
 
@@ -143,16 +145,16 @@ func startDayRelief(t *testing.T, table *sessionTable) (context.CancelFunc, <-ch
 
 func TestParkedTurnsSurviveADaemonRestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	gate := &lockedGate{reason: state.PausedCost}
+	gate := &lockedGate{reason: pause.Cost}
 	first, _, _ := parkingDriverOn(openParkingState(t, path, "s1"), "s1", gate)
 	for _, text := range []string{"one", "two", "three"} {
-		first.park(inputItem(text), state.PausedCost)
+		first.park(inputItem(text), pause.Cost)
 	}
 
 	restarted, _, _ := parkingDriverOn(openParkingState(t, path, "s1"), "s1", gate)
 	restarted.resumeParked()
 	expectNoItem(t, restarted)
-	if got := len(restarted.durableParked()); got != 3 {
+	if got := len(restarted.parked.All()); got != 3 {
 		t.Fatalf("kept turns after restart = %d, want 3", got)
 	}
 
@@ -168,23 +170,23 @@ func TestParkedTurnsSurviveADaemonRestart(t *testing.T) {
 
 func TestRestartKeepsTheBoundOfKeptTurns(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	gate := &lockedGate{reason: state.PausedCost}
+	gate := &lockedGate{reason: pause.Cost}
 	first, _, _ := parkingDriverOn(openParkingState(t, path, "s1"), "s1", gate)
-	for range maxParkedTurns {
-		first.park(inputItem("kept"), state.PausedCost)
+	for range parkedturns.Limit {
+		first.park(inputItem("kept"), pause.Cost)
 	}
 	restarted, _, _ := parkingDriverOn(openParkingState(t, path, "s1"), "s1", gate)
-	if restarted.park(inputItem("overflow"), state.PausedCost) {
+	if restarted.park(inputItem("overflow"), pause.Cost) {
 		t.Fatal("a turn beyond the bound is kept after a restart")
 	}
-	if got := len(restarted.durableParked()); got != maxParkedTurns {
-		t.Fatalf("kept turns after restart = %d, want %d", got, maxParkedTurns)
+	if got := len(restarted.parked.All()); got != parkedturns.Limit {
+		t.Fatalf("kept turns after restart = %d, want %d", got, parkedturns.Limit)
 	}
 }
 
 func TestRelaunchedTurnIsNotRelaunchedAgainWhileLive(t *testing.T) {
 	d, _, _ := newParkingDriver(t, &lockedGate{})
-	d.park(inputItem("hello"), state.PausedCost)
+	d.park(inputItem("hello"), pause.Cost)
 	d.resumeParked()
 	d.resumeParked()
 	awaitItem(t, d)
@@ -193,9 +195,9 @@ func TestRelaunchedTurnIsNotRelaunchedAgainWhileLive(t *testing.T) {
 
 func TestTurnNotAcceptedBeforeACrashIsRelaunchedOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	gate := &lockedGate{reason: state.PausedCost}
+	gate := &lockedGate{reason: pause.Cost}
 	first, _, _ := parkingDriverOn(openParkingState(t, path, "s1"), "s1", gate)
-	first.park(inputItem("hello"), state.PausedCost)
+	first.park(inputItem("hello"), pause.Cost)
 	gate.set(0)
 	first.resumeParked()
 	awaitItem(t, first)
@@ -211,9 +213,9 @@ func TestTurnNotAcceptedBeforeACrashIsRelaunchedOnce(t *testing.T) {
 
 func TestAcceptedTurnIsNotRelaunchedAfterARestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	gate := &lockedGate{reason: state.PausedCost}
+	gate := &lockedGate{reason: pause.Cost}
 	first, _, _ := parkingDriverOn(openParkingState(t, path, "s1"), "s1", gate)
-	first.park(inputItem("hello"), state.PausedCost)
+	first.park(inputItem("hello"), pause.Cost)
 	gate.set(0)
 	first.resumeParked()
 	item := awaitItem(t, first)
@@ -222,7 +224,7 @@ func TestAcceptedTurnIsNotRelaunchedAfterARestart(t *testing.T) {
 	restarted, _, _ := parkingDriverOn(openParkingState(t, path, "s1"), "s1", gate)
 	restarted.resumeParked()
 	expectNoItem(t, restarted)
-	if got := len(restarted.durableParked()); got != 0 {
+	if got := len(restarted.parked.All()); got != 0 {
 		t.Fatalf("accepted turn still kept after restart: %d", got)
 	}
 }
@@ -230,12 +232,12 @@ func TestAcceptedTurnIsNotRelaunchedAfterARestart(t *testing.T) {
 func TestClosedSessionNoticesItsKeptTurns(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	st := openParkingState(t, path, "s1")
-	gate := &lockedGate{reason: state.PausedCost}
+	gate := &lockedGate{reason: pause.Cost}
 	d, sink := recordedParkingDriver(st, gate)
 	table := newSessionTable(clitext.NewMessages(), nil, nil)
 	table.store = st
 	table.register("s1", d)
-	d.park(inputItem("hello"), state.PausedCost)
+	d.park(inputItem("hello"), pause.Cost)
 
 	notifyKept := table.keptTurnsAbandonment("s1")
 	table.unregister("s1", d)
@@ -263,9 +265,9 @@ func TestClosedSessionNoticesItsKeptTurns(t *testing.T) {
 func TestDayChangeRelaunchesTheDayCappedTurnAtTheBoundary(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
-	gate := &lockedGate{reason: state.PausedDayCost}
+	gate := &lockedGate{reason: pause.DayCost}
 	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
-	d.park(inputItem("hello"), state.PausedDayCost)
+	d.park(inputItem("hello"), pause.DayCost)
 	startDayRelief(t, table)
 
 	if got := awaitArmed(t, clock); got != usage.Range24h.Span()-time.Hour {
@@ -281,15 +283,15 @@ func TestDayChangeRelaunchesTheDayCappedTurnAtTheBoundary(t *testing.T) {
 func TestDayChangeDoesNotRelaunchASessionCappedTurn(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
-	gate := &lockedGate{reason: state.PausedCost}
+	gate := &lockedGate{reason: pause.Cost}
 	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
-	d.park(inputItem("hello"), state.PausedCost)
+	d.park(inputItem("hello"), pause.Cost)
 	startDayRelief(t, table)
 
 	assertNoArm(t, clock)
 	clock.advance(usage.Range24h.Span())
 	expectNoItem(t, d)
-	if got := len(d.durableParked()); got != 1 {
+	if got := len(d.parked.All()); got != 1 {
 		t.Fatalf("session-capped turn kept = %d, want 1", got)
 	}
 }
@@ -297,16 +299,16 @@ func TestDayChangeDoesNotRelaunchASessionCappedTurn(t *testing.T) {
 func TestDayChangeKeepsTurnParkedWhileSessionCapStillTrips(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
-	gate := &lockedGate{reason: state.PausedDayCost}
+	gate := &lockedGate{reason: pause.DayCost}
 	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
-	d.park(inputItem("hello"), state.PausedDayCost)
+	d.park(inputItem("hello"), pause.DayCost)
 	startDayRelief(t, table)
 
 	awaitArmed(t, clock)
-	gate.set(state.PausedCost)
+	gate.set(pause.Cost)
 	clock.advance(usage.Range24h.Span())
 	expectNoItem(t, d)
-	if got := len(d.durableParked()); got != 1 {
+	if got := len(d.parked.All()); got != 1 {
 		t.Fatalf("turn kept = %d, want 1 while the session cap trips", got)
 	}
 }
@@ -314,9 +316,9 @@ func TestDayChangeKeepsTurnParkedWhileSessionCapStillTrips(t *testing.T) {
 func TestRaiseAndDayChangeTogetherRelaunchOnce(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
-	gate := &lockedGate{reason: state.PausedDayCost}
+	gate := &lockedGate{reason: pause.DayCost}
 	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
-	d.park(inputItem("hello"), state.PausedDayCost)
+	d.park(inputItem("hello"), pause.DayCost)
 	startDayRelief(t, table)
 
 	awaitArmed(t, clock)
@@ -339,9 +341,9 @@ func TestRaiseAndDayChangeTogetherRelaunchOnce(t *testing.T) {
 func TestDayReliefStopsWithTheDaemon(t *testing.T) {
 	now := time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC)
 	clock := newManualClock(now)
-	gate := &lockedGate{reason: state.PausedDayCost}
+	gate := &lockedGate{reason: pause.DayCost}
 	table, d := dayCapTable(t, filepath.Join(t.TempDir(), "state.json"), gate, clock, now.Add(-time.Hour))
-	d.park(inputItem("hello"), state.PausedDayCost)
+	d.park(inputItem("hello"), pause.DayCost)
 	cancel, done := startDayRelief(t, table)
 
 	awaitArmed(t, clock)

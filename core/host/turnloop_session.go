@@ -18,6 +18,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/mcp/mcpregistry"
 	"github.com/Herrscherd/herrscher/core/internal/metrics"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
+	"github.com/Herrscherd/herrscher/core/internal/session/parkedturns"
 )
 
 type sessionIdentity struct {
@@ -77,7 +78,7 @@ func runSessionIdentified(ctx context.Context, sessions *sessionTable, name, cha
 	driver.notice = operatorSignInNotice{table: sessions, ledger: sessions.ledger}
 	driver.signInWait = mcpregistry.SignInWait
 	if sessions.store != nil {
-		driver.parkStore = sessions.store
+		driver.parked = parkedturns.New(name, sessions.store)
 	}
 	driver.onDayCapParked = sessions.wakeDayRelief
 	sessions.register(name, driver)

@@ -44,7 +44,8 @@ func claimPath(path string) (Claim, error) {
 		return Claim{}, nil
 	}
 	dir := filepath.Join(filepath.Dir(filepath.Dir(canonical)), claimsDir)
-	if err = os.MkdirAll(dir, claimsDirMode); err != nil {
+	err = os.MkdirAll(dir, claimsDirMode)
+	if err != nil {
 		return Claim{}, err
 	}
 	root, err := os.OpenRoot(dir)

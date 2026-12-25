@@ -616,7 +616,8 @@ func (h *hub) Resume(name string) error {
 		return err
 	}
 	defer claim.Release()
-	if err = h.admitWorkdir(sess); err != nil {
+	err = h.admitWorkdir(sess)
+	if err != nil {
 		return err
 	}
 	waiting, stopWaiting := h.untilStopped()

@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 )
 
 // ReachUserCommands appends ~/.local/bin, where the vendor CLIs install themselves, to the PATH of this process. An ssh
@@ -25,5 +24,5 @@ func withUserCommands(path, home string) string {
 	if slices.Contains(filepath.SplitList(path), userCommands) {
 		return path
 	}
-	return strings.Join([]string{path, userCommands}, string(os.PathListSeparator))
+	return path + string(os.PathListSeparator) + userCommands
 }

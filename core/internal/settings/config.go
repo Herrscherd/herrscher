@@ -53,7 +53,8 @@ func (c *Config) edit(key string, change func(*config.Document, string) error) (
 	if err != nil {
 		return Edited{}, err
 	}
-	if err := change(&doc, key); err != nil {
+	err = change(&doc, key)
+	if err != nil {
 		return Edited{}, err
 	}
 	backup, err := doc.Write(path)

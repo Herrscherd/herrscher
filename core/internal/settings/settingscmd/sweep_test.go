@@ -1,6 +1,7 @@
 package settingscmd
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -80,7 +81,7 @@ func TestConfigSetTellsWhereTheCommentedFileWasSetAside(t *testing.T) {
 	if !strings.Contains(reply, aside) {
 		t.Fatalf("config set replied %q, want it to name %s", reply, aside)
 	}
-	if held, readErr := os.ReadFile(filepath.Clean(aside)); readErr != nil || string(held) != string(commented) {
+	if held, readErr := os.ReadFile(filepath.Clean(aside)); readErr != nil || !bytes.Equal(held, commented) {
 		t.Fatalf("the file set aside holds %q, %v, want the commented one", held, readErr)
 	}
 }

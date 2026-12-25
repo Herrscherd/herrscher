@@ -9,22 +9,20 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
-	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
 )
 
-func TestEnvMissingKeyKeepsItsFrenchTextThroughRender(t *testing.T) {
+func TestEnvMissingKeyKeepsItsFrenchText(t *testing.T) {
 	_, envFile := useEnvState(t)
 	_, err := runEnvVerb(t, envFile, "get", map[string]string{paramKey: "HERRSCHER_FOO"})
 	messages := clitext.NewMessages()
-	_, rendered := cli.Render(messages, contracts.Result{}, err, false, i18n.French)
-	text, textErr := messages.Text(i18n.French, "cli.host.fault.env_no_such_key", nil)
+	want, textErr := messages.Text(i18n.French, "cli.host.fault.env_no_such_key", nil)
 	if textErr != nil {
 		t.Fatal(textErr)
 	}
-	if rendered == nil || rendered.Error() != text {
-		t.Fatalf("fr render of a missing key = %v, want the catalog text %q", rendered, text)
+	if got, translated := messages.ErrorText(i18n.French, err); !translated || got != want {
+		t.Fatalf("a missing key reads %q in French (translated %t), want the catalog text %q", got, translated, want)
 	}
 }
 

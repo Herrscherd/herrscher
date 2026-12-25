@@ -24,12 +24,11 @@ func addQuietSession(t *testing.T, st *state.State, names ...string) {
 }
 
 func TestAProjectionRetireThatOutlastsItsBoundDoesNotBlockTheClose(t *testing.T) {
-	defer func(bound time.Duration) { projectionRetireBound = bound }(projectionRetireBound)
-	projectionRetireBound = 50 * time.Millisecond
 	h, _, _, _, _, st := newTestHandler(t, "")
+	h.projectionRetireBound = 50 * time.Millisecond
 	addQuietSession(t, st, "quiet", "other")
 	otherUsable := make(chan bool, 1)
-	h.SetProjectionRetire(func(ctx context.Context, session string) ([]string, error) {
+	h.SetProjectionRetire(func(ctx context.Context, _ string) ([]string, error) {
 		go func() {
 			_, ok := st.FindSession("other")
 			otherUsable <- ok

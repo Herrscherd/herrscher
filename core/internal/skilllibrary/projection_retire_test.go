@@ -227,7 +227,11 @@ func TestRetireWaitsForTheProjectionLockOnlyUntilItsContextEnds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
 	unlock, err := filelock.AcquireIn(context.Background(), root, ".lock-alpha")
 	if err != nil {
 		t.Fatal(err)

@@ -16,7 +16,19 @@ func removableRoot(t *testing.T) *os.Root {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = root.Close() })
+	t.Cleanup(func() {
+		if closeErr := root.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	release, err := AcquireAndRemoveIn(context.Background(), root, "probe.lock")
+	if errors.Is(err, ErrUnsupportedPlatform) {
+		t.Skip("this platform has no file lock")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
 	return root
 }
 

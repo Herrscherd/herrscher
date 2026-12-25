@@ -197,6 +197,7 @@ func abandonedSessions(root *os.Root) ([]string, error) {
 	}
 	return sessions, nil
 }
+
 func sessionOfEntry(entry fs.DirEntry) (string, bool) {
 	name := entry.Name()
 	switch {

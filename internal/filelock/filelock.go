@@ -66,14 +66,15 @@ func AcquireAndRemoveIn(ctx context.Context, root *os.Root, name string) (func()
 	}
 	for {
 		release, state, err := attemptRemovableIn(root, name)
-		if err != nil {
+		if err == nil {
+			if state == lockHeld {
+				return release, nil
+			}
+			if state == lockStale {
+				continue
+			}
+		} else if !isPendingDeletion(err) {
 			return nil, err
-		}
-		if state == lockHeld {
-			return release, nil
-		}
-		if state == lockStale {
-			continue
 		}
 		select {
 		case <-ctx.Done():
@@ -91,12 +92,15 @@ func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 	for {
 		release, state, err := attemptRemovableIn(root, name)
 		if err != nil {
+			if isPendingDeletion(err) {
+				return nil, false, nil
+			}
 			return nil, false, err
 		}
-		switch state {
-		case lockHeld:
+		if state == lockHeld {
 			return release, true, nil
-		case lockBusy:
+		}
+		if state == lockBusy {
 			return nil, false, nil
 		}
 	}

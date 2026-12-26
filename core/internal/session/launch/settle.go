@@ -25,7 +25,7 @@ type Settlement struct {
 func (c *Chooser) Settle(ctx context.Context, runtime Runtime, payment Payment) Settlement {
 	settled := Settlement{Runtime: runtime, Account: payment.Planned}
 	exhausted := false
-	if payment.Host == "" && payment.Asked == "" && !c.agentHoldsAccount(runtime.Agent) {
+	if payment.Host == "" && payment.Asked == "" && c.needs.Accounts.MaySwitch() && !c.agentHoldsAccount(runtime.Agent) {
 		settled, exhausted = c.balance(ctx, settled)
 	}
 	profile := c.profile(runtime.Agent)

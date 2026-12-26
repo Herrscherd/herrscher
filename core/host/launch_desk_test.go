@@ -105,13 +105,12 @@ func TestEveryChoiceOfAccountHasItsLaunchOutcome(t *testing.T) {
 	}
 }
 
-func TestWithTheAccountFallbackOffASessionKeepsItsAccount(t *testing.T) {
-	accounts := launchAccounts{store: state.NewState(filepath.Join(t.TempDir(), "state.json"))}
-	if got, want := accounts.Balance(t.Context(), "banyan", "work"), (launch.Balance{Outcome: launch.Kept, From: "work"}); got != want {
-		t.Fatalf("balance = %+v, want %+v", got, want)
+func TestAccountsSwitchOnlyWithTheAccountFallbackOn(t *testing.T) {
+	if (launchAccounts{}).MaySwitch() {
+		t.Fatal("accounts may switch although the account fallback is off")
 	}
-	if accounts.CallerHasOwnKey(WithLocalOperator(t.Context()), "banyan") {
-		t.Fatal("a key was looked up although no account is ever balanced")
+	if !(launchAccounts{fallback: newAccountFallback(nil)}).MaySwitch() {
+		t.Fatal("accounts may not switch although the account fallback is on")
 	}
 }
 

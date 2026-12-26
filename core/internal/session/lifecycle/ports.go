@@ -17,6 +17,13 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
+const (
+	// StopGrace is how long the backend of a session is given to stop by itself.
+	StopGrace = 5 * time.Second
+	// RoomWait is how long a session waits for a free place on its machine.
+	RoomWait = 10 * time.Minute
+)
+
 // Sessions reads the recorded sessions and the defaults a new one takes.
 type Sessions interface {
 	Find(name string) (Session, bool)

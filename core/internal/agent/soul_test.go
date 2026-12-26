@@ -13,17 +13,17 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-func soulStoreWith(t *testing.T, name, soul string) *Store {
+func soulStoreWith(t *testing.T, soul string) *Store {
 	t.Helper()
 	s := NewStore(t.TempDir())
-	if _, err := s.Create(CreateSpec{Name: name, Soul: soul}); err != nil {
+	if _, err := s.Create(CreateSpec{Name: "alice", Soul: soul}); err != nil {
 		t.Fatal(err)
 	}
 	return s
 }
 
 func TestSoulHistoryListsTheNewestVersionFirst(t *testing.T) {
-	s := soulStoreWith(t, "alice", "first")
+	s := soulStoreWith(t, "first")
 	if err := s.SetSoul("alice", "second"); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestSoulHistoryListsTheNewestVersionFirst(t *testing.T) {
 }
 
 func TestSoulHistoryIdenticalRewriteAddsNothing(t *testing.T) {
-	s := soulStoreWith(t, "alice", "same")
+	s := soulStoreWith(t, "same")
 	if err := s.SetSoul("alice", "same"); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestSoulHistoryIdenticalRewriteAddsNothing(t *testing.T) {
 }
 
 func TestSoulHistoryKeepsFiftyVersionsDroppingTheOldest(t *testing.T) {
-	s := soulStoreWith(t, "alice", "v0")
+	s := soulStoreWith(t, "v0")
 	for index := 1; index <= 60; index++ {
 		if err := s.SetSoul("alice", fmt.Sprintf("v%d", index)); err != nil {
 			t.Fatal(err)
@@ -70,7 +70,7 @@ func TestSoulHistoryKeepsFiftyVersionsDroppingTheOldest(t *testing.T) {
 }
 
 func TestSoulRetryAfterAStopWritesNoDuplicate(t *testing.T) {
-	s := soulStoreWith(t, "alice", "before")
+	s := soulStoreWith(t, "before")
 	if err := s.SetSoul("alice", "after"); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestSharedSoulRefusesAnyOtherName(t *testing.T) {
 }
 
 func TestSharedSoulIsWrittenAtTheAgentsRoot(t *testing.T) {
-	s := soulStoreWith(t, "alice", "s")
+	s := soulStoreWith(t, "s")
 	if err := s.SetSharedSoul(userFile, "prefers Go"); err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestSharedSoulIsWrittenAtTheAgentsRoot(t *testing.T) {
 }
 
 func TestSharedSoulCountsTheAgents(t *testing.T) {
-	s := soulStoreWith(t, "alice", "s")
+	s := soulStoreWith(t, "s")
 	if _, err := s.Create(CreateSpec{Name: "bob", Soul: "s"}); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestSharedSoulCountsTheAgents(t *testing.T) {
 }
 
 func TestSharedSoulEmptyTextRemovesIt(t *testing.T) {
-	s := soulStoreWith(t, "alice", "s")
+	s := soulStoreWith(t, "s")
 	if err := s.SetSharedSoul(userFile, "shared"); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestSharedSoulOverBudgetIsRefused(t *testing.T) {
 }
 
 func TestConcurrentSoulsAllReachTheHistory(t *testing.T) {
-	s := soulStoreWith(t, "alice", "v0")
+	s := soulStoreWith(t, "v0")
 	const writers = 12
 	var writing sync.WaitGroup
 	for index := range writers {

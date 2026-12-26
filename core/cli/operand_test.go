@@ -11,12 +11,11 @@ import (
 
 func operandRegistry(t *testing.T, received *contracts.Input) *cli.Registry {
 	t.Helper()
-	run := func(_ context.Context, input contracts.Input) (contracts.Result, error) {
-		*received = input
-		return contracts.Result{}, nil
-	}
 	leaf := func(verb string) contracts.LeafNode {
-		return contracts.Leaf(mustName(verb), contracts.EffectWrite, run).Param("name", "", true).Operand().Param("value", "", false).Operand()
+		return contracts.Leaf(mustName(verb), contracts.EffectWrite, func(_ context.Context, input contracts.Input) (contracts.Result, error) {
+			*received = input
+			return contracts.Result{}, nil
+		}).Param("name", "", true).Operand().Param("value", "", false).Operand()
 	}
 	return build(t, contracts.Family(mustName("box"), contracts.RoleOperator,
 		leaf("fill"),

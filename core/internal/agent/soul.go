@@ -87,23 +87,23 @@ func encodeSoulHistory(versions []SoulVersion) ([]byte, error) {
 	return buf, nil
 }
 
-func appendSoulVersion(versions []SoulVersion, soul string, at time.Time) []SoulVersion {
+func appendSoulVersion(versions []SoulVersion, soul string, writtenAt time.Time) []SoulVersion {
 	if len(versions) > 0 && versions[len(versions)-1].Soul == soul {
 		return versions
 	}
-	appended := append(slices.Clone(versions), SoulVersion{Soul: soul, CreatedAt: at.UTC()})
+	appended := append(slices.Clone(versions), SoulVersion{Soul: soul, CreatedAt: writtenAt.UTC()})
 	if excess := len(appended) - MaxSoulVersions; excess > 0 {
 		return appended[excess:]
 	}
 	return appended
 }
 
-func recordSoul(home, soul string, at time.Time) error {
+func recordSoul(home, soul string, writtenAt time.Time) error {
 	versions, err := readSoulHistory(home)
 	if err != nil {
 		return err
 	}
-	updated := appendSoulVersion(versions, soul, at)
+	updated := appendSoulVersion(versions, soul, writtenAt)
 	if slices.Equal(updated, versions) {
 		return nil
 	}

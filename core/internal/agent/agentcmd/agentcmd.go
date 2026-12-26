@@ -61,18 +61,12 @@ type runner func(ctx context.Context, input contracts.Input) (contracts.Result, 
 // Mount adds the agent commands built from needs to reg.
 func Mount(reg *cli.Registry, needs Needs) error {
 	agents := commands{Needs: needs}
-	node, err := agents.family()
-	if err != nil {
+	node, nodeErr := agents.family()
+	soul, soulErr := agents.soulFamily()
+	if err := errors.Join(nodeErr, soulErr); err != nil {
 		return err
 	}
-	if err := reg.MountNative(node); err != nil {
-		return err
-	}
-	soul, err := agents.soulFamily()
-	if err != nil {
-		return err
-	}
-	return reg.MountNative(soul)
+	return errors.Join(reg.MountNative(node), reg.MountNative(soul))
 }
 
 func (c commands) family() (contracts.FamilyNode, error) {

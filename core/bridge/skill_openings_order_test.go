@@ -15,10 +15,12 @@ import (
 )
 
 type blockingOpeningSink struct {
+	entered chan struct{}
 	release chan struct{}
 }
 
 func (s *blockingOpeningSink) Record(context.Context, []skillopening.Opening) error {
+	close(s.entered)
 	<-s.release
 	return nil
 }
@@ -40,7 +42,7 @@ type skillCallBackend struct {
 func (b skillCallBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent func(contracts.BackendEvent)) (string, error) {
 	if onEvent != nil {
 		onEvent(contracts.BackendEvent{Kind: backendKindTool, Tool: "skill", ToolCall: startedSkillToolCall("c1", b.skill)})
-		onEvent(contracts.BackendEvent{Kind: backendKindTool, Tool: "skill", ToolCall: finishedSkillToolCall("c1", contracts.ToolCallSucceeded)})
+		onEvent(contracts.BackendEvent{Kind: backendKindToolDone, ToolCall: finishedSkillToolCall("c1", contracts.ToolCallSucceeded)})
 	}
 	return "ok", nil
 }
@@ -48,7 +50,7 @@ func (b skillCallBackend) Respond(_ context.Context, _ contracts.Prompt, onEvent
 func (skillCallBackend) Close() error { return nil }
 
 func TestTheReplyGoesOutWhileTheOpeningRegistryIsStuck(t *testing.T) {
-	sink := &blockingOpeningSink{release: make(chan struct{})}
+	sink := &blockingOpeningSink{entered: make(chan struct{}), release: make(chan struct{})}
 	var releaseOnce sync.Once
 	release := func() { releaseOnce.Do(func() { close(sink.release) }) }
 	t.Cleanup(release)
@@ -70,6 +72,11 @@ func TestTheReplyGoesOutWhileTheOpeningRegistryIsStuck(t *testing.T) {
 	}
 	release()
 	<-finished
+	select {
+	case <-sink.entered:
+	default:
+		t.Fatal("the opening registry was never asked to record the skill opened in the turn")
+	}
 }
 
 func TestAFailedSyncKeepsTheSkillsItProvided(t *testing.T) {

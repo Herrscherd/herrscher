@@ -87,7 +87,7 @@ func TestOnlyARefusedSeedIsAnnounced(t *testing.T) {
 	})
 }
 
-func TestAnInterruptionStopsTheRunningTurnAndTheMessagesBehindIt(t *testing.T) {
+func TestAnInterruptionStopsTheRunningTurnAndLeavesTheMessageBehindIt(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fx := newFixture()
 		fx.start(t)
@@ -100,9 +100,25 @@ func TestAnInterruptionStopsTheRunningTurnAndTheMessagesBehindIt(t *testing.T) {
 			t.Fatalf("the agent heard %+v, want an interruption", stopped)
 		}
 		fx.say(contracts.Event{T: eventwire.EventReply, Done: true, Outcome: contracts.TurnInterrupted})
+		if next := fx.hearing(t); next.Text != "behind" {
+			t.Fatalf("the agent heard %+v, want the message behind the turn", next)
+		}
+	})
+}
+
+func TestAnInterruptionDuringACompactionGivesUpTheMessagesBehindIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		fx.compacting = fx.Interrupt
+		fx.send(t, backlog.Item{Event: contracts.Event{T: eventwire.EventCompactNow}})
+		fx.send(t, message("behind"))
+		fx.start(t)
+		if stopped := fx.hearing(t); stopped.T != eventwire.EventInterrupt {
+			t.Fatalf("the agent heard %+v, want an interruption", stopped)
+		}
 		fx.hearsNothing(t)
 		if got := fx.abandoned(); !slices.Equal(got, []string{"behind"}) {
-			t.Fatalf("abandoned %q, want the message behind the turn", got)
+			t.Fatalf("abandoned %q, want the message behind the compaction", got)
 		}
 	})
 }

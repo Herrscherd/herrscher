@@ -48,7 +48,7 @@ func newFixture() *fixture {
 		Trace:       func(_ context.Context, trace Trace) { fx.step("traced"); fx.traces = append(fx.traces, trace) },
 		Participant: func(personID string) { fx.people = append(fx.people, personID) },
 		Now:         func() time.Time { return fx.now },
-		Log:         slog.New(slog.NewTextHandler(fx.logs, nil)),
+		Log:         slog.New(slog.NewTextHandler(fx.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
 	return fx
 }

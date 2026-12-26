@@ -18,25 +18,26 @@ const Family = "agent"
 const agentResource = contracts.Resource(Family)
 
 const (
-	verbCreate          = "create"
-	verbDelete          = "delete"
-	verbList            = "list"
-	verbRename          = "rename"
-	verbSetAccount      = "set-account"
-	verbSetAvatar       = "set-avatar"
-	verbSetBudget       = "set-budget"
-	verbSetColor        = "set-color"
-	verbSetDefault      = "set-default"
-	verbSetDescription  = "set-description"
-	verbSetFallback     = "set-fallback"
-	verbSetHost         = "set-host"
-	verbSetLanguage     = "set-language"
-	verbSetMemoryBudget = "set-memory-budget"
-	verbSetModel        = "set-model"
-	verbSetReply        = "set-reply"
-	verbSetSoul         = "set-soul"
-	verbSetTags         = "set-tags"
-	verbShow            = "show"
+	verbCreate             = "create"
+	verbDelete             = "delete"
+	verbList               = "list"
+	verbRename             = "rename"
+	verbSetAccount         = "set-account"
+	verbSetAvatar          = "set-avatar"
+	verbSetBudget          = "set-budget"
+	verbSetColor           = "set-color"
+	verbSetDefault         = "set-default"
+	verbSetDefaultReviewer = "set-default-reviewer"
+	verbSetDescription     = "set-description"
+	verbSetFallback        = "set-fallback"
+	verbSetHost            = "set-host"
+	verbSetLanguage        = "set-language"
+	verbSetMemoryBudget    = "set-memory-budget"
+	verbSetModel           = "set-model"
+	verbSetReply           = "set-reply"
+	verbSetSoul            = "set-soul"
+	verbSetTags            = "set-tags"
+	verbShow               = "show"
 )
 
 // Needs is everything the commands are built from. Language is the language of the operator.
@@ -113,6 +114,8 @@ func (c commands) family() (contracts.FamilyNode, error) {
 			Param(string(agent.CapSkillsMenu), clitext.CmdParamAgentSkillsMenu, false).
 			Param(string(agent.CapSkillsExpansion), clitext.CmdParamAgentSkillsExpansion, false),
 		change(verbSetDefault, c.setDefault).
+			Param(paramName, clitext.CmdParamAgentName, false),
+		change(verbSetDefaultReviewer, c.setDefaultReviewer).
 			Param(paramName, clitext.CmdParamAgentName, false),
 	)
 	return node, errors.Join(failures...)

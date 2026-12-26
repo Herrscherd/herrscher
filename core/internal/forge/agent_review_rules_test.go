@@ -53,7 +53,7 @@ func TestAnOutcomeLeavesTheReviewItComesFromUntouched(t *testing.T) {
 	review := forge.AgentReview{Commit: reviewedCommit, State: forge.AgentReviewRunning}
 	decidedAt := time.Unix(1, 0)
 
-	decided := review.Decided(forge.AgentReviewChanges, "rename it", decidedAt)
+	decided := review.Decided(forge.AgentReviewChanges, "rename it", nil, decidedAt)
 
 	if decided.State != forge.AgentReviewChanges || decided.Summary != "rename it" || !decided.At.Equal(decidedAt) || decided.Commit != reviewedCommit {
 		t.Fatalf("decided review = %+v", decided)

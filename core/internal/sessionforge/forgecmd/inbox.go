@@ -26,6 +26,8 @@ type inboxView struct {
 	Author       string      `json:"author"`
 	LatestReview string      `json:"latestReview"`
 	AwaitsUser   bool        `json:"awaitsUser"`
+	Title        string      `json:"title"`
+	Mine         *bool       `json:"mine,omitempty"`
 	Review       *reviewView `json:"review,omitempty"`
 }
 
@@ -38,7 +40,7 @@ type fileView struct {
 
 func (c commands) inbox(name naming) contracts.LeafNode {
 	return contracts.Leaf(name(verbInbox), contracts.EffectRead, func(ctx context.Context, _ contracts.Input) (contracts.Result, error) {
-		waiting := c.Desk.Inbox(func(session string) bool { return c.Listed(ctx, session) })
+		waiting := c.Desk.Inbox(ctx, func(session string) bool { return c.Listed(ctx, session) })
 		views := make([]inboxView, 0, len(waiting))
 		for index := range waiting {
 			views = append(views, viewOfWaiting(waiting[index]))
@@ -60,6 +62,8 @@ func viewOfWaiting(waiting sessionforge.Waiting) inboxView {
 		Author:       record.Author,
 		LatestReview: string(record.LatestReview),
 		AwaitsUser:   waiting.AwaitsUser,
+		Title:        record.Title,
+		Mine:         waiting.Mine,
 		Review:       viewOfReview(record.Review, record.HeadSHA),
 	}
 }

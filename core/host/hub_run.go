@@ -300,6 +300,7 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}
 	specs := renderedSpecs(reg, options.Language, log)
 	drift := bindSelfToolsDrift(store)
+	retireOrphanSkillProjections(ctx, store, options.StatePath, log)
 	selfTools := measuredSelfTools(reg, cfg, envx.Getenv, drift)
 	measured := selfTools()
 	verbOf := func(path []string) authz.Verb { return verbFacts(reg.Index(), options.pluginWrites, path) }

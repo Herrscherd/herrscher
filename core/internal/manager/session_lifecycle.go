@@ -57,6 +57,7 @@ func (h *Handler) closeNamed(ctx context.Context, name string, force bool) (cont
 	if err := h.persisted(func() error { return h.removeSession(sess) }); err != nil {
 		return contracts.Result{}, sessionCloseUnsavedError(h.messages, h.currentLanguage(), name, err)
 	}
+	note += h.retireProjectionOf(ctx, name)
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveParticipantJournal(state.ParticipantsPath(h.partDir, name)) }), "remove participants of "+name)
 	h.warnIfFailed(h.persisted(func() error { return state.RemoveTranscript(state.TranscriptPath(h.partDir, name)) }), "remove transcript of "+name)
 	h.folds.Forget(state.TranscriptPath(h.partDir, name))
@@ -153,7 +154,7 @@ func (h *Handler) sessionRenameRun(ctx context.Context, input contracts.Input) (
 		}
 		return contracts.Result{}, h.causedBy(clitext.HostErrPersist, clitext.Params{}, err)
 	}
-	note := ""
+	note := h.retireProjectionOf(ctx, name)
 	if err := h.persisted(func() error {
 		return state.MoveSessionFile(state.TranscriptPath(h.partDir, name), state.TranscriptPath(h.partDir, target))
 	}); err != nil {

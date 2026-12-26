@@ -53,10 +53,10 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 		{"draft stays with the agent", forge.PullRequestRecord{Revision: "r1", Draft: true, Merge: contracts.MergeStateClean, Checks: contracts.ChecksPassed}, reviewersAt("r1"), false},
 		{"blocked waits on checks or reviews", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateBlocked}, reviewersAt("r1"), false},
 		{"conflicting waits on the agent", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateConflicting}, reviewersAt("r1"), false},
-		{"clean with a failed check waits on the agent", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksFailed}, reviewersAt("r1"), false},
-		{"clean with a pending check waits", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPending}, reviewersAt("r1"), false},
-		{"clean with an action-required check waits", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksActionRequired}, reviewersAt("r1"), false},
-		{"clean with unknown checks waits", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksUnknown}, reviewersAt("r1"), false},
+		{"clean with a failed check still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksFailed}, reviewersAt("r1"), true},
+		{"clean with a pending check still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksPending}, reviewersAt("r1"), true},
+		{"clean with an action-required check still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksActionRequired}, reviewersAt("r1"), true},
+		{"clean with unknown checks still awaits the user", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksUnknown}, reviewersAt("r1"), true},
 		{"clean without any check is ready", forge.PullRequestRecord{Revision: "r1", Merge: contracts.MergeStateClean, Checks: contracts.ChecksNone}, approvedAt, true},
 		{"a changes request from a reviewer hands it back to the agent", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerChangesRequested)), false},
 		{"a changes request among approvals still hands it back", ready, reviewersAt("r1", reviewerIn("ana", contracts.ReviewerApproved), reviewerIn("bo", contracts.ReviewerChangesRequested)), false},
@@ -75,5 +75,39 @@ func TestAwaitsUserIsTheReadyToMergeRule(t *testing.T) {
 				t.Fatalf("awaitsUser = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestMineFollowsTheConnectedLogin(t *testing.T) {
+	opened := forge.PullRequestRecord{Revision: "r1", Author: "Alice-Bot"}
+	cases := []struct {
+		name     string
+		record   forge.PullRequestRecord
+		viewer   string
+		wantMine *bool
+	}{
+		{"the connected login is compared without regard to case", opened, "alice-bot", boolPtr(true)},
+		{"another login is not mine", opened, "ana", boolPtr(false)},
+		{"an unknown login leaves mine absent", opened, "", nil},
+		{"an unknown author leaves mine absent", forge.PullRequestRecord{Revision: "r1"}, "ana", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assertOptional(t, "mine", mineOf(tc.record, tc.viewer), tc.wantMine)
+		})
+	}
+}
+
+func boolPtr(value bool) *bool {
+	return &value
+}
+
+func assertOptional(t *testing.T, name string, got, want *bool) {
+	t.Helper()
+	switch {
+	case want == nil && got != nil:
+		t.Fatalf("%s = %v, want absent", name, *got)
+	case want != nil && (got == nil || *got != *want):
+		t.Fatalf("%s = %v, want %v", name, got, *want)
 	}
 }

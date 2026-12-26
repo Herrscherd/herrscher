@@ -14,6 +14,7 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/forgeport"
 	"github.com/Herrscherd/herrscher/core/identity"
@@ -440,7 +441,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	}
 	turn.emitFiles(ctx, sink)
 	out = withSkillNotice(aff.log, finishTurnReply(ctx, orch, eng, strings.TrimSpace(out), opened), aff.skillErr, lang)
-	summary := mark.Finish(ctx, time.Now())
+	summary := mark.Finish(ctx, time.Now(), calls.tests.Verdict(err == nil && !ctrl.wasInterrupted()))
 	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject, Summary: &summary})
 	recordOpenings(ctx, aff, event, opened)
 	observeTurn(ctx, aff.log, orch, &prompt, out)
@@ -506,6 +507,7 @@ type toolCallGuard struct {
 	refused    int
 	firstError error
 	log        *slog.Logger
+	tests      turnsummary.TestRuns
 }
 
 func validateToolCall(event contracts.BackendEvent) error {
@@ -532,6 +534,15 @@ func (g *toolCallGuard) receive(event contracts.BackendEvent) contracts.BackendE
 	}
 	call := *event.ToolCall
 	call.At = time.Now().UTC()
+	if call.Command != "" {
+		masked := cli.RedactCommand(call.Command)
+		g.tests.Observe(contracts.ToolCall{ID: call.ID, Tool: call.Tool, State: call.State, Command: masked})
+		event.Detail = cli.RedactCommand(event.Detail)
+		call.Detail = cli.RedactCommand(call.Detail)
+		call.Command = timeline.BoundCommand(masked)
+	} else {
+		g.tests.Observe(call)
+	}
 	event.ToolCall = &call
 	return event
 }

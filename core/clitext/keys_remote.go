@@ -9,9 +9,12 @@ const (
 	RemoteNoRemote       = "cli.remote.no_remote"
 	RemotePackAgent      = "cli.remote.pack_agent"
 	RemoteRivalMemories  = "cli.remote.rival_memories"
+	RemoteSilent         = "cli.remote.silent"
 	RemoteStageAgent     = "cli.remote.stage_agent"
+	RemoteTooLate        = "cli.remote.too_late"
 	RemoteUnavailable    = "cli.remote.unavailable"
 	RemoteUnsafeMember   = "cli.remote.unsafe_member"
+	RemoteWaiting        = "cli.remote.waiting"
 )
 
 // Parameters of the refusal of two memories that announce themselves at once.
@@ -29,8 +32,11 @@ func remoteKeys() map[Key][]string {
 		RemoteNoRemote:       nil,
 		RemotePackAgent:      {ParamName},
 		RemoteRivalMemories:  {ParamFirst, ParamSecond},
+		RemoteSilent:         {ParamInstance, ParamListen},
 		RemoteStageAgent:     {ParamName},
+		RemoteTooLate:        {ParamInstance, ParamListen},
 		RemoteUnavailable:    {ParamAttempts, ParamElapsed},
 		RemoteUnsafeMember:   {ParamMember, ParamRoot},
+		RemoteWaiting:        nil,
 	}
 }

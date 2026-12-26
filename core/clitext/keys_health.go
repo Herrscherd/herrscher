@@ -53,6 +53,8 @@ const (
 	HealthRTKFacts            = "cli.health.facts.rtk"
 	HealthRTKUserHook         = "cli.health.facts.rtk_user_hook"
 	HealthRTKAbsent           = "cli.health.facts.rtk_absent"
+	HealthRemoteServed        = "cli.health.facts.remote_memory"
+	HealthRemoteUnreachable   = "cli.health.facts.remote_memory_unreachable"
 )
 
 func healthKeys() map[Key][]string {
@@ -109,5 +111,7 @@ func healthKeys() map[Key][]string {
 		HealthRTKFacts:                     {ParamVersion},
 		HealthRTKUserHook:                  {ParamVersion},
 		HealthRTKAbsent:                    nil,
+		HealthRemoteServed:                 {ParamInstance, ParamListen},
+		HealthRemoteUnreachable:            nil,
 	}
 }

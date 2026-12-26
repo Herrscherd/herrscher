@@ -38,6 +38,10 @@ type announcer struct {
 
 func (a announcer) String() string { return fmt.Sprintf("%q (%q)", a.instance, a.addr) }
 
+func (a announcer) params() clitext.Params {
+	return clitext.Params{clitext.ParamInstance: a.instance, clitext.ParamListen: a.addr}
+}
+
 func announcerOf(announcement transport.Announcement) announcer {
 	return announcer{instance: announcement.InstanceID, addr: announcement.GrpcAddr}
 }
@@ -66,6 +70,8 @@ type heardMemory struct {
 }
 
 type listening struct {
+	speaker     announcer
+	refusal     func() error
 	start, stop func()
 }
 
@@ -122,7 +128,7 @@ func (w *remoteWatch) follow(announcement transport.Announcement) {
 	defer w.mu.Unlock()
 	now, speaker := time.Now(), announcerOf(announcement)
 	if w.served != nil {
-		maps.DeleteFunc(w.hearings, func(_ announcer, heard hearing) bool { return heard.goneBy(now) })
+		w.forgetGone(now)
 	}
 	if speaker != announcerOf(w.current.announced) {
 		w.current.since = now
@@ -140,6 +146,17 @@ func (w *remoteWatch) follow(announcement transport.Announcement) {
 	if w.served != nil {
 		w.reportSecondMemories()
 	}
+}
+
+func (w *remoteWatch) forgetGone(now time.Time) {
+	maps.DeleteFunc(w.hearings, func(_ announcer, heard hearing) bool { return heard.goneBy(now) })
+}
+
+func (w *remoteWatch) rivalsNow(speaker announcer) *rivals {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.forgetGone(time.Now())
+	return w.rivalsOf(speaker)
 }
 
 func (w *remoteWatch) reportSecondMemories() {
@@ -219,6 +236,9 @@ func (r *Resolver) awaitMemory(ctx context.Context, watch *remoteWatch) (transpo
 		}
 		select {
 		case <-ctx.Done():
+			if heard.found() {
+				return transport.Announcement{}, r.messages.CausedFailure(i18n.English, ctx.Err(), clitext.RemoteTooLate, announcerOf(heard.announced).params())
+			}
 			return transport.Announcement{}, r.noMemory(ctx.Err())
 		case <-settled:
 		case <-watch.arrived:
@@ -241,11 +261,23 @@ func (r *Resolver) noMemory(cause error) error {
 }
 
 func (r *Resolver) listenWhileServing(speaker announcer, watch *remoteWatch, stop func()) {
-	if r.keepListening == nil || r.instance != "" {
+	if r.keepListening == nil {
 		stop()
 		return
 	}
+	if r.instance != "" {
+		stop()
+		r.keepListening(listening{speaker: speaker, refusal: func() error { return nil }, start: func() {}, stop: func() {}})
+		return
+	}
 	r.keepListening(listening{
+		speaker: speaker,
+		refusal: func() error {
+			if clash := watch.rivalsNow(speaker); clash != nil {
+				return r.rivalMemories(*clash)
+			}
+			return nil
+		},
 		start: func() { watch.serve(speaker, func(second announcer) { r.warnSecondMemory(speaker, second) }) },
 		stop: func() {
 			watch.release()

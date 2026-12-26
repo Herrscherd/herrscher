@@ -61,10 +61,10 @@ func Begin(ctx context.Context, dir string) Mark {
 	return mark
 }
 
-// Finish summarizes the turn that ended at ended, reading only local git state within a bounded delay.
-func (m Mark) Finish(ctx context.Context, ended time.Time) contracts.TurnSummary {
+// Finish summarizes the turn that ended at ended, with the tests verdict given, reading only local git state within a bounded delay.
+func (m Mark) Finish(ctx context.Context, ended time.Time, tests contracts.TestsVerdict) contracts.TurnSummary {
 	duration := ended.Sub(m.started).Milliseconds()
-	summary := contracts.TurnSummary{DurationMs: &duration}
+	summary := contracts.TurnSummary{DurationMs: &duration, Tests: tests}
 	if m.dir == "" {
 		return summary
 	}

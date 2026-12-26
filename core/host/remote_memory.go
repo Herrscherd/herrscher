@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"slices"
@@ -44,7 +45,7 @@ func NewRemoteMemory(messages *clitext.Messages, resolver func() (*Resolver, err
 		if err != nil {
 			return nil, err
 		}
-		resolver.requireAnswer()
+		resolver.dialMemory = remote.demandAnswer(resolver.dialMemory)
 		resolver.keepListening = remote.listenUntilDropped
 		return resolver, nil
 	})
@@ -60,6 +61,22 @@ func (r *RemoteMemory) Close() error {
 }
 
 func (r *RemoteMemory) borrow(ctx context.Context) (contracts.Memory, io.Closer, error) {
+	link, loan, err := r.open(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	return link.mem, loan, nil
+}
+
+func (r *RemoteMemory) open(ctx context.Context) (*memoryLink, io.Closer, error) {
+	link, loan, err := r.openInTurn(ctx)
+	if err != nil && errors.Is(ctx.Err(), context.Canceled) {
+		return nil, nil, ctx.Err()
+	}
+	return link, loan, err
+}
+
+func (r *RemoteMemory) openInTurn(ctx context.Context) (*memoryLink, io.Closer, error) {
 	asked := time.Now()
 	resolver, err := r.resolver()
 	if err != nil {
@@ -67,16 +84,17 @@ func (r *RemoteMemory) borrow(ctx context.Context) (contracts.Memory, io.Closer,
 	}
 	err = r.turn.LockContext(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, r.messages.CausedFailure(i18n.English, err, clitext.RemoteWaiting, nil)
 	}
 	defer r.turn.Unlock()
-	if r.link != nil {
-		silence := checkAnswer(ctx, r.link.mem)
+	if link := r.link; link != nil {
+		silence := checkAnswer(ctx, link.mem)
 		if silence == nil {
-			return r.link.mem, r.link.lend(), nil
+			loan := link.lend()
+			return link, loan, nil
 		}
 		if ctx.Err() != nil {
-			return nil, nil, ctx.Err()
+			return nil, nil, r.silent(link.speaker, ctx.Err())
 		}
 		r.dropLink()
 	}
@@ -94,11 +112,14 @@ func (r *RemoteMemory) borrow(ctx context.Context) (contracts.Memory, io.Closer,
 	if !found {
 		return nil, nil, errNoMemoryPlugin
 	}
-	r.link = newMemoryLink(mem)
+	link := newMemoryLink(mem)
 	if r.listening != nil {
+		link.speaker, link.refusal = r.listening.speaker, r.listening.refusal
 		r.listening.start()
 	}
-	return mem, r.link.lend(), nil
+	r.link = link
+	loan := link.lend()
+	return link, loan, nil
 }
 
 func (r *RemoteMemory) listenUntilDropped(opened listening) {
@@ -129,7 +150,9 @@ func (r *RemoteMemory) explain(cause error) error {
 }
 
 type memoryLink struct {
-	mem contracts.Memory
+	mem     contracts.Memory
+	speaker announcer
+	refusal func() error
 
 	mu        sync.Mutex
 	borrowers int
@@ -137,7 +160,7 @@ type memoryLink struct {
 }
 
 func newMemoryLink(mem contracts.Memory) *memoryLink {
-	return &memoryLink{mem: mem}
+	return &memoryLink{mem: mem, refusal: func() error { return nil }}
 }
 
 func (l *memoryLink) lend() io.Closer {
@@ -176,19 +199,29 @@ func (l *memoryLoan) Close() error {
 	return nil
 }
 
-func (r *Resolver) requireAnswer() {
-	dial := r.dialMemory
-	r.dialMemory = func(ctx context.Context) (contracts.Memory, error) {
+func (r *RemoteMemory) demandAnswer(dial func(context.Context) (contracts.Memory, error)) func(context.Context) (contracts.Memory, error) {
+	return func(ctx context.Context) (contracts.Memory, error) {
 		mem, err := dial(ctx)
 		if err != nil {
 			return nil, err
 		}
 		if silence := silenceOf(ctx, mem); silence != nil {
 			obs.LogCleanup(mem.Close())
-			return nil, silence
+			return nil, r.silent(r.heard(), silence)
 		}
 		return mem, nil
 	}
+}
+
+func (r *RemoteMemory) heard() announcer {
+	if r.listening == nil {
+		return announcer{}
+	}
+	return r.listening.speaker
+}
+
+func (r *RemoteMemory) silent(speaker announcer, cause error) error {
+	return r.messages.CausedFailure(i18n.English, cause, clitext.RemoteSilent, speaker.params())
 }
 
 func checkAnswer(ctx context.Context, mem contracts.Memory) error {

@@ -155,3 +155,22 @@ func TestLocalResolveSkipsRetrySeam(t *testing.T) {
 		t.Fatalf("local path must not call the remote retry seam, got %d calls", calls)
 	}
 }
+
+func TestRemoteResolveDoesNotTryAgainOnceItsCallerIsGone(t *testing.T) {
+	r := newResolver(clitext.NewMessages(), true, "")
+	r.SetLogger(slog.New(slog.DiscardHandler))
+	ctx, cancel := context.WithCancel(t.Context())
+	r.sleep = func(time.Duration) <-chan time.Time {
+		cancel()
+		return nil
+	}
+	refusal := errors.New("transient")
+	var calls int
+	r.dialMemory = func(context.Context) (contracts.Memory, error) {
+		calls++
+		return nil, refusal
+	}
+	if _, _, err := r.Memory(ctx, remotePlugin(), func(string) string { return "" }); !errors.Is(err, refusal) || calls != 1 {
+		t.Fatalf("Memory = %v after %d attempt(s), want the first failure and no attempt for a caller that left", err, calls)
+	}
+}

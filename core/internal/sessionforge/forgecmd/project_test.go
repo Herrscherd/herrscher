@@ -25,15 +25,21 @@ func (f *fakeIssueForge) Connection(context.Context) (contracts.ForgeConnection,
 type fakePullForge struct {
 	contracts.Forge
 
-	pulls []contracts.PullRequestSummary
+	pulls  []contracts.PullRequestSummary
+	closed []contracts.PullRequestSummary
+	asked  []contracts.PullRequestQuery
 }
 
 func (f *fakePullForge) Connection(context.Context) (contracts.ForgeConnection, error) {
 	return contracts.ForgeConnection{Login: "Alice"}, nil
 }
 
-func (f *fakePullForge) OpenPullRequests(_ context.Context, _ contracts.ForgeRepoRef, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
-	return forgefake.PageAt([][]contracts.PullRequestSummary{f.pulls}, page.Cursor), nil
+func (f *fakePullForge) PullRequests(_ context.Context, _ contracts.ForgeRepoRef, query contracts.PullRequestQuery, page contracts.PageRequest) (contracts.Page[contracts.PullRequestSummary], error) {
+	f.asked = append(f.asked, query)
+	if slices.Contains(query.Listed(), contracts.PullRequestOpen) {
+		return forgefake.PageAt([][]contracts.PullRequestSummary{f.pulls}, page.Cursor), nil
+	}
+	return forgefake.PageAt([][]contracts.PullRequestSummary{f.closed}, page.Cursor), nil
 }
 
 const forgeProject = "work"
@@ -86,10 +92,14 @@ func TestForgeIssuesListsOpenIssuesOfTheProjectRepositoryWithoutASession(t *test
 			Assignees     []string `json:"assignees"`
 			AssignedToYou *bool    `json:"assignedToYou"`
 		} `json:"issues"`
-		Truncated bool `json:"truncated"`
+		Truncated  bool `json:"truncated"`
+		SentInFull bool `json:"sentInFull"`
 	}
 	if err := json.Unmarshal([]byte(out), &listing); err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if !listing.SentInFull {
+		t.Fatalf("listing = %s, want sentInFull when the forge is readable", out)
 	}
 	if len(listing.Issues) != 1 || listing.Issues[0].Number != 3 || listing.Truncated {
 		t.Fatalf("listing = %+v, want only issue 3, not truncated", listing)
@@ -97,9 +107,73 @@ func TestForgeIssuesListsOpenIssuesOfTheProjectRepositoryWithoutASession(t *test
 	if issue := listing.Issues[0]; issue.Assignees == nil || issue.AssignedToYou != nil {
 		t.Errorf("issue = %+v, want an empty assignees list and no assignedToYou without a connected account", issue)
 	}
-	if len(fake.queries) != 1 {
-		t.Fatalf("the forge was asked %d times, want one page", len(fake.queries))
+	if len(fake.queries) != 2 || fake.queries[0].State != contracts.IssueOpen || fake.queries[1].State != contracts.IssueClosed || fake.queries[1].UpdatedSince.IsZero() {
+		t.Fatalf("the forge was asked %+v, want the open issues then the closed ones since a date", fake.queries)
 	}
+}
+
+func TestForgePullsAddsTheRecentlyClosedWithTheirRealState(t *testing.T) {
+	merged := pullInState(t, 8, contracts.PullRequestMerged)
+	closed := pullInState(t, 9, contracts.PullRequestClosed)
+	fake := &fakePullForge{pulls: []contracts.PullRequestSummary{pullInState(t, 7, contracts.PullRequestOpen)}, closed: []contracts.PullRequestSummary{merged, closed}}
+	reg := forgeRegistry(t, fake)
+
+	out, err := runForge(t, reg, "pulls", "--project=work", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listing struct {
+		PullRequests []struct {
+			Number int    `json:"number"`
+			State  string `json:"state"`
+		} `json:"pullRequests"`
+		SentInFull bool `json:"sentInFull"`
+	}
+	if err := json.Unmarshal([]byte(out), &listing); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if !listing.SentInFull {
+		t.Fatalf("listing = %s, want sentInFull when the forge is readable", out)
+	}
+	want := []struct {
+		number int
+		state  string
+	}{{7, "open"}, {8, "merged"}, {9, "closed"}}
+	if len(listing.PullRequests) != len(want) {
+		t.Fatalf("listing = %s, want open then merged then closed", out)
+	}
+	for index, pull := range listing.PullRequests {
+		if pull.Number != want[index].number || pull.State != want[index].state {
+			t.Errorf("pull %d = #%d %s, want #%d %s", index, pull.Number, pull.State, want[index].number, want[index].state)
+		}
+	}
+	if len(fake.asked) != 2 || !slices.Equal(fake.asked[0].Listed(), []contracts.PullRequestState{contracts.PullRequestOpen}) {
+		t.Fatalf("the forge was asked %+v, want the open pull requests first", fake.asked)
+	}
+	if slices.Contains(fake.asked[1].Listed(), contracts.PullRequestOpen) {
+		t.Errorf("the closed listing asked for the open pull requests too: %+v", fake.asked[1])
+	}
+}
+
+func pullInState(t *testing.T, number int, state contracts.PullRequestState) contracts.PullRequestSummary {
+	t.Helper()
+	head, err := contracts.ParseBranchName("feat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := contracts.ParseBranchName("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := contracts.NewPullRequestRef(forgefake.Repo(t), number)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pull, err := contracts.NewPullRequestSummary(contracts.PullRequestFields{Ref: ref, State: state, Head: head, Base: base, Checks: contracts.ChecksUnknown})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pull
 }
 
 func TestForgePullsListsOpenPullRequestsThroughTheListingPort(t *testing.T) {
@@ -119,6 +193,7 @@ func TestForgePullsListsOpenPullRequestsThroughTheListingPort(t *testing.T) {
 		Ref:       ref,
 		Title:     "Add",
 		URL:       "https://forge.example.test/acme/widget/pull/7",
+		State:     contracts.PullRequestOpen,
 		Head:      head,
 		Base:      base,
 		Author:    "bob",

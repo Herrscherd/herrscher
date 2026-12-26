@@ -200,7 +200,8 @@ api_retry: once it is taken, a stream that ends is a failed turn, with the text
 so far on stdout and no second attempt.
 On Unix, when a session closes or a one-shot turn returns, the claude backend kills the
 whole process group of the CLI, so a process the CLI started outlives it only if it left
-that group itself (setsid). On Windows the backend kills only the CLI process.
+that group itself (setsid). On Windows, stopping a CLI that still runs kills its
+process tree. When the CLI ended by itself, the processes it started are left running.
 
 A single unrecognised word stays a verb, so a typo is still a typo. Use `-p` to
 force a one-word task.

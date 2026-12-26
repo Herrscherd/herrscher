@@ -368,27 +368,31 @@ func TestOneShotTurnIsEmptyWhenStdinIsEmptyOutsideTheProbe(t *testing.T) {
 	}
 }
 
-func TestAuthStatusProbeConsumesNoTurn(t *testing.T) {
+func TestAuthStatusProbeSaysSignedInWithoutATurn(t *testing.T) {
 	probes := map[string][]string{
 		"bare":       {"auth", "status"},
 		"with flags": {"auth", "status", "--json"},
 	}
 	for name, probe := range probes {
 		t.Run(name, func(t *testing.T) {
-			assertProbeConsumesNoTurn(t, probe)
+			assertSignedInWithoutATurn(t, probe)
 		})
 	}
 }
 
-func assertProbeConsumesNoTurn(t *testing.T, probe []string) {
+func assertSignedInWithoutATurn(t *testing.T, probe []string) {
 	t.Helper()
 	files := scriptFiles(t, "text A\n---\ntext B\n")
 	probeReplay, err := openReplay(files, probe)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if callErr := probeReplay.oneShot(strings.NewReader(""), io.Discard, probe); callErr != nil {
+	var status bytes.Buffer
+	if callErr := probeReplay.oneShot(strings.NewReader(""), &status, probe); callErr != nil {
 		t.Fatal(callErr)
+	}
+	if got := strings.TrimSpace(status.String()); got != `{"loggedIn":true}` {
+		t.Fatalf("the probe %q answered %s, want a signed-in status", probe, got)
 	}
 	turnArgs := []string{"-p"}
 	turnReplay, err := openReplay(files, turnArgs)

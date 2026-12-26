@@ -1,7 +1,6 @@
 package host
 
 import (
-	"os"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -17,15 +16,6 @@ func declareWorkspaceBackend(t *testing.T) {
 	contracts.Default = contracts.Registry{}
 	backendfixture.Declare(&contracts.Default)
 	backendfixture.DeclareVendors(&contracts.Default)
-}
-
-func readHostFile(t *testing.T, path string) string {
-	t.Helper()
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(raw)
 }
 
 func noMCPRegistry() agent.MCPSource {

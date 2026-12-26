@@ -6,10 +6,9 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
 )
 
-var (
-	HostFault      = hostFault
-	RequireBackend = requireBackend
-)
+func HostFault(err error) error { return hostFault(err) }
+
+func RequireBackend(session Session) error { return requireBackend(session) }
 
 type Bounds struct {
 	Check   time.Duration

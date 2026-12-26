@@ -140,8 +140,8 @@ func (f Facade) Run(ctx context.Context, args []string) error {
 }
 
 func (f Facade) move(ctx context.Context, input contracts.Input) error {
-	op, repo, owner, path := input.Get(paramOp), input.Get(paramRepo), input.Get(paramInstance), input.Get(paramWorktree)
-	onWorktree := !f.NeedsNoWorktree(op)
+	step, repo, owner, path := input.Get(paramOp), input.Get(paramRepo), input.Get(paramInstance), input.Get(paramWorktree)
+	onWorktree := !f.NeedsNoWorktree(step)
 	if onWorktree && (repo == "" || path == "") {
 		return &MissingFlagsError{Order: facadeMove}
 	}
@@ -152,7 +152,7 @@ func (f Facade) move(ctx context.Context, input contracts.Input) error {
 		return ErrForeignPath
 	}
 	return f.Move(ctx, MoveStep{
-		Op:       op,
+		Op:       step,
 		Worktree: path,
 		Backend:  input.Get(paramBackend),
 		Token:    input.Get(paramToken),

@@ -25,11 +25,11 @@ func RunWorktree(ctx context.Context, messages *clitext.Messages, args []string)
 	return worktreeFacade(messages, clitext.ClientLanguage(), os.Stdin, os.Stdout).Run(ctx, args)
 }
 
-func worktreeFacade(messages *clitext.Messages, lang i18n.Language, in io.Reader, out io.Writer) worktreecmd.Facade {
+func worktreeFacade(messages *clitext.Messages, lang i18n.Language, input io.Reader, out io.Writer) worktreecmd.Facade {
 	return worktreecmd.Facade{
 		Messages:      messages,
 		ValidInstance: instance.ValidID,
-		In:            in,
+		In:            input,
 		Out:           out,
 		Materialize: func(ctx context.Context, worktree string, files io.Reader) error {
 			return shipmentError(messages, lang, shipment.Unpack(ctx, worktree, files))
@@ -37,7 +37,7 @@ func worktreeFacade(messages *clitext.Messages, lang i18n.Language, in io.Reader
 		ProvisionServers: func(ctx context.Context, worktree string, servers io.Reader) error {
 			return shipmentError(messages, lang, shipment.UnpackServers(ctx, sessionWorkspaces, worktree, servers))
 		},
-		NeedsNoWorktree: func(op string) bool { return sessionmove.Op(op) == sessionmove.OpAccount },
+		NeedsNoWorktree: func(step string) bool { return sessionmove.Op(step) == sessionmove.OpAccount },
 		Move: func(ctx context.Context, step worktreecmd.MoveStep) error {
 			home, err := os.UserHomeDir()
 			if err != nil {
@@ -47,7 +47,7 @@ func worktreeFacade(messages *clitext.Messages, lang i18n.Language, in io.Reader
 			if err != nil {
 				return err
 			}
-			return sessionmove.Serve(ctx, request, in, out, os.Stderr)
+			return sessionmove.Serve(ctx, request, input, out, os.Stderr)
 		},
 	}
 }

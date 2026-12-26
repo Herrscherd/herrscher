@@ -216,8 +216,9 @@ func TestTheFacadeMovesOnlyASessionWorktreeOfTheInstance(t *testing.T) {
 	if err := world.run(t, foreign...); !errors.Is(err, worktreecmd.ErrForeignPath) || len(world.steps) != 0 {
 		t.Fatalf("err = %v after %v, want ErrForeignPath and no step", err, world.steps)
 	}
-	owned := filepath.Join("/srv", "proj", ".herrscher-sessions", "alice", "s1")
-	if err := world.run(t, "move", "--op", "apply", "--repo", filepath.Join("/srv", "proj"), "--instance", "alice", "--worktree", owned, "--manifest", "{}"); err != nil {
+	repo := filepath.Join(t.TempDir(), "proj")
+	owned := filepath.Join(repo, ".herrscher-sessions", "alice", "s1")
+	if err := world.run(t, "move", "--op", "apply", "--repo", repo, "--instance", "alice", "--worktree", owned, "--manifest", "{}"); err != nil {
 		t.Fatal(err)
 	}
 	if err := world.run(t, "move", "--op", checkedStep, "--instance", "alice", "--backend", "oak", "--profile", "pro"); err != nil {

@@ -51,10 +51,8 @@ func accountNeeds(t *testing.T, st *state.State, messages *clitext.Messages) Acc
 func accountSessions(t *testing.T) *state.State {
 	t.Helper()
 	st := state.NewState(filepath.Join(t.TempDir(), "state.json"))
-	for _, sess := range []state.Session{
-		{Person: authz.LocalPersonID, Name: "here", Vendor: backendfixture.Kind, Account: "perso"},
-		{Person: authz.LocalPersonID, Name: "away", Vendor: backendfixture.Kind, Host: "box", Account: "perso"},
-	} {
+	for name, host := range map[string]string{"here": "", "away": "box"} {
+		sess := state.Session{Person: authz.LocalPersonID, Name: name, Vendor: backendfixture.Kind, Host: host, Account: "perso"}
 		if err := st.AddSessionInSlot(sess, nil); err != nil {
 			t.Fatal(err)
 		}

@@ -585,8 +585,9 @@ already made: the daemon does not listen after opening.
 
 A session started while two memories announce themselves runs without memory, as it
 does when no memory answers, and the log of the daemon warns with the two names.
-This lasts until one of the two stops or `HERRSCHER_MEMORY_INSTANCE` names the right
-one.
+`herrscher health remote-memory` gives the same reason: the memory is down when the
+daemon has none either, degraded when it still holds its own. This lasts until one
+of the two stops or `HERRSCHER_MEMORY_INSTANCE` names the right one.
 
 Everything that reads or writes the memory goes through that one: the sessions, the
 `memory` commands, `skill list`, `skill promote`, the skill watch and a one-shot

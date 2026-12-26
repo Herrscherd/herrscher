@@ -182,10 +182,21 @@ A gateway the daemon does not run reads as off, and so does a memory plugin that
 not the one in use: the first local memory plugin with a factory is the live one,
 so in remote mode (`HERRSCHER_REMOTE=memory`) the local memories show off.
 
+In remote mode the memory group also has a `remote-memory` line, for the memory that
+really serves the daemon. It is asked over the connection the daemon already keeps,
+and that connection is opened when there is none yet. The line says which instance
+serves and at which address. It is down, with its reason, when that connection cannot
+be opened: two memories announce themselves, none does, or the one that serves cannot
+be reached or stops answering. It is degraded when the daemon keeps its memory while a
+second one announces itself. In both cases a session started meanwhile opens a
+connection of its own, meets the same refusal and runs without memory.
+
 `herrscher health <service>` shows one service, or every account of it, with its
 cause and the remedy when there is one, for instance the login command to run.
 A service is named by its plugin, or by `plugin:account` for one account of a
 backend. `--json` prints the same snapshot as structured data for a script. A gateway or backend check carries `display_name` and `logo` when its plugin declares them in its manifest, and omits them otherwise.
+The `remote-memory` check carries a `remote_memory` object: `instance` and `addr` when a memory serves the daemon, and `reason`
+when it is down or degraded, with the `key` of its sentence in the catalogue, its `params` and the `cause`.
 A backend check also carries a `backend` object: `enabled` (whether `backends.<vendor>.enabled` leaves the backend on, absent when the configuration cannot be read), `login`
 (`connected` or `signed_out`, present only when the probe found out) and `cli` with its `command`, its `path` on this
 host (omitted when the command does not resolve) and its `origin` (`env` when the environment sets the command, `default`

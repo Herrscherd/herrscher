@@ -107,7 +107,7 @@ func startRemoteMemory(t *testing.T, mem contracts.Memory, opts ...grpc.ServerOp
 		t.Fatalf("listen: %v", err)
 	}
 	gs := grpc.NewServer(opts...)
-	serveSkeleton(t, gs, func(r *transport.PluginRouter) error { return transport.RegisterMemorySkeleton(r, mem) })
+	transport.RegisterMemorySkeleton(gs, mem)
 	go func() { obs.LogCleanup(gs.Serve(lis)) }()
 	t.Cleanup(gs.Stop)
 

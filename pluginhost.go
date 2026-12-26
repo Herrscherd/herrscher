@@ -126,9 +126,7 @@ func hostMemory(ctx context.Context, messages *clitext.Messages, lang i18n.Langu
 	if err != nil {
 		return err
 	}
-	if serveErr := serveMemory(server, mem); serveErr != nil {
-		return serveErr
-	}
+	transport.RegisterMemorySkeleton(server, mem)
 
 	conn, err := host.ConnectNATS(service.natsURL)
 	if err != nil {
@@ -139,12 +137,4 @@ func hostMemory(ctx context.Context, messages *clitext.Messages, lang i18n.Langu
 	go announceEvery(ctx, conn, memoryAnnouncement(manifest, mem, lis.Addr().String(), service.instanceID), service.announceKey)
 	go func() { <-ctx.Done(); server.GracefulStop() }()
 	return server.Serve(lis)
-}
-
-func serveMemory(server *grpc.Server, mem contracts.Memory) error {
-	router, err := transport.NewPluginRouter(server)
-	if err != nil {
-		return err
-	}
-	return transport.RegisterMemorySkeleton(router, mem)
 }

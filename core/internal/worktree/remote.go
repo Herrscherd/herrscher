@@ -17,6 +17,44 @@ import (
 // InventorySub is the verb a host answers with the worktrees of the repositories it is given.
 const InventorySub = "inventory"
 
+// DiscardSub is the verb a host answers by removing one of its worktrees.
+const DiscardSub = "discard"
+
+// InventoryRequest is what a host reads its worktrees with: the repositories of its projects and the sessions placed on it.
+type InventoryRequest struct {
+	Repos     []string          `json:"repos"`
+	Occupants []OccupantRequest `json:"occupants"`
+}
+
+// OccupantRequest is a session of this machine placed on a host.
+type OccupantRequest struct {
+	Session  string `json:"session"`
+	Path     string `json:"path"`
+	Archived bool   `json:"archived"`
+}
+
+// DiscardRequest is what a host removes a worktree with.
+type DiscardRequest struct {
+	InventoryRequest
+	Path  string `json:"path"`
+	Force bool   `json:"force"`
+}
+
+// DiscardReply is the answer of a host to a removal: removed, or the refusal and what it is about.
+type DiscardReply struct {
+	Removed bool   `json:"removed,omitempty"`
+	Refused string `json:"refused,omitempty"`
+	About   string `json:"about,omitempty"`
+}
+
+func wireOccupants(occupants []Occupant) []OccupantRequest {
+	wire := make([]OccupantRequest, 0, len(occupants))
+	for _, occupant := range occupants {
+		wire = append(wire, OccupantRequest{Session: occupant.Session, Path: occupant.Path, Archived: occupant.Archived})
+	}
+	return wire
+}
+
 const (
 	flagInstance = "--instance"
 	flagName     = "--name"
@@ -209,8 +247,8 @@ func (r *Remote) materialize(ctx context.Context, flags []string, payload io.Rea
 }
 
 // ListWorktrees returns the JSON the host answers for the worktrees of this instance in repos, sent on standard input.
-func (r *Remote) ListWorktrees(ctx context.Context, repos []string) ([]byte, error) {
-	payload, err := json.Marshal(inventoryPayload{Repos: repos})
+func (r *Remote) ListWorktrees(ctx context.Context, repos []string, occupants []Occupant) ([]byte, error) {
+	payload, err := json.Marshal(InventoryRequest{Repos: repos, Occupants: wireOccupants(occupants)})
 	if err != nil {
 		return nil, err
 	}
@@ -221,9 +259,39 @@ func (r *Remote) ListWorktrees(ctx context.Context, repos []string) ([]byte, err
 	return out, nil
 }
 
-type inventoryPayload struct {
-	Repos []string `json:"repos"`
+// Discard removes the worktree at path on the remote host with the facts of this machine about it. The host refuses what
+// a local removal refuses, and the refusal comes back as the same [RefusedError].
+func (r *Remote) Discard(ctx context.Context, repos []string, occupants []Occupant, path string, force bool) error {
+	payload, err := json.Marshal(DiscardRequest{
+		InventoryRequest: InventoryRequest{Repos: repos, Occupants: wireOccupants(occupants)},
+		Path:             path,
+		Force:            force,
+	})
+	if err != nil {
+		return err
+	}
+	var out DiscardReply
+	if err := r.exchange(ctx, []string{subWorktree, DiscardSub, flagInstance, r.instanceID}, bytes.NewReader(payload), &out); err != nil {
+		return err
+	}
+	if out.Refused != "" {
+		refusal, known := refusalNamed(out.Refused)
+		if !known {
+			return r.discardUnreadable(out.Refused)
+		}
+		return refuse(refusal, out.About)
+	}
+	if !out.Removed {
+		return r.discardUnreadable("")
+	}
+	return nil
 }
+
+func (r *Remote) discardUnreadable(value string) error {
+	return NewFailure(r.messages, clitext.WorktreeRemoteUnreadable, clitext.Params{clitext.ParamCommand: subWorktree + " " + DiscardSub, clitext.ParamWhere: r.run.Describe(), clitext.ParamOutput: strconv.Quote(value)}, nil)
+}
+
+// InventorySub is the verb a host answers with the worktrees of the repositories it is given.
 
 func (r *Remote) call(ctx context.Context, argv []string, into any) error {
 	return r.exchange(ctx, argv, nil, into)

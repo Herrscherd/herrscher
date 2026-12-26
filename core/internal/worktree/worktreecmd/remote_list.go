@@ -3,19 +3,18 @@ package worktreecmd
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"sync"
-	"time"
+	"unicode"
 
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
-const (
-	remoteListParallelism = 4
-	remoteListBound       = 30 * time.Second
-)
+const remoteListParallelism = 4
 
 type remoteListing struct {
 	host      string
@@ -48,9 +47,7 @@ func (c commands) withHosts(ctx context.Context, local worktreesView) worktreesV
 }
 
 func (c commands) listHost(ctx context.Context, host string, projects []string) remoteListing {
-	bounded, cancel := context.WithTimeout(ctx, remoteListBound)
-	defer cancel()
-	raw, listErr := c.remotes.List(bounded, host, projects)
+	raw, listErr := c.remotes.List(ctx, host, c.holdingsOn(host, projects))
 	if listErr != nil {
 		return remoteListing{host: host, err: listErr}
 	}
@@ -58,19 +55,35 @@ func (c commands) listHost(ctx context.Context, host string, projects []string) 
 	if decodeErr := json.Unmarshal(raw, &listed); decodeErr != nil {
 		return remoteListing{host: host, err: decodeErr}
 	}
-	for index := range listed.Worktrees {
-		listed.Worktrees[index].Host = host
-		listed.Worktrees[index].Session = c.sessionOn(host, listed.Worktrees[index].Path)
-	}
-	return remoteListing{host: host, worktrees: listed.Worktrees}
+	return remoteListing{host: host, worktrees: trustedOn(host, listed.Worktrees)}
 }
 
-func (c commands) sessionOn(host, path string) *string {
-	session, held := c.inventory.SessionOn(host, path)
-	if !held {
-		return nil
+func (c commands) holdingsOn(host string, projects []string) worktree.Holdings {
+	return worktree.Holdings{Projects: projects, Occupants: c.inventory.OccupantsOn(host)}
+}
+
+func trustedOn(host string, found []worktreeView) []worktreeView {
+	kept := make([]worktreeView, 0, len(found))
+	for _, view := range found {
+		if !trusted(view) {
+			continue
+		}
+		view.Host = host
+		kept = append(kept, view)
 	}
-	return sessionOrNone(session)
+	return kept
+}
+
+func trusted(found worktreeView) bool {
+	if !filepath.IsAbs(found.Path) {
+		return false
+	}
+	for _, field := range []string{found.Path, found.Repo, found.Branch, found.Base} {
+		if strings.IndexFunc(field, unicode.IsControl) >= 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func (c commands) merge(local worktreesView, listings []remoteListing) worktreesView {

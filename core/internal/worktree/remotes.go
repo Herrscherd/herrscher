@@ -8,21 +8,15 @@ import (
 // Remotes reaches the declared hosts and the worktrees they hold.
 type Remotes interface {
 	Names() []string
-	List(ctx context.Context, host string, projects []string) ([]byte, error)
-	RemoveAt(ctx context.Context, host, repo, path string, force bool) error
+	List(ctx context.Context, host string, held Holdings) ([]byte, error)
+	Discard(ctx context.Context, host string, held Holdings, path string, force bool) error
 }
 
-// DeleteOnHost removes the worktree at path on host, refusing what a local removal refuses.
-func (i *Inventory) DeleteOnHost(ctx context.Context, remotes Remotes, host, path string, force bool) error {
-	if session, held := i.heldOn(host, path); held {
-		return refuse(RefusedOccupied, session)
-	}
-	return remotes.RemoveAt(ctx, host, repositoryOfSessionPath(path), path, force)
-}
-
-// SessionOn returns the session of this machine holding the worktree at path on host.
-func (i *Inventory) SessionOn(host, path string) (string, bool) {
-	return i.heldOn(host, path)
+// Holdings is what a host reads its worktrees with: the repositories of the projects of this machine, and the sessions
+// of this machine placed on the host.
+type Holdings struct {
+	Projects  []string
+	Occupants []Occupant
 }
 
 // ProjectNames returns the sorted, distinct names of the projects and repositories of the workspace.
@@ -35,15 +29,13 @@ func (i *Inventory) ProjectNames() []string {
 	return slices.Compact(names)
 }
 
-func (i *Inventory) heldOn(host, path string) (string, bool) {
-	wanted := Placement{Host: host, Path: path}
+// OccupantsOn returns the sessions of this machine placed on host, as the host reads them.
+func (i *Inventory) OccupantsOn(host string) []Occupant {
+	var placed []Occupant
 	for _, occupant := range i.workspaces.Occupants() {
-		if !occupant.holdsOn(host) {
-			continue
-		}
-		if (Placement{Host: occupant.Host, Path: occupant.Path}).Same(wanted) {
-			return occupant.Session, true
+		if occupant.Host == host {
+			placed = append(placed, Occupant{Session: occupant.Session, Path: occupant.Path, Archived: occupant.Archived})
 		}
 	}
-	return "", false
+	return placed
 }

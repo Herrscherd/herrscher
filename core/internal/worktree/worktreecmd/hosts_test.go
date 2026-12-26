@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 	"github.com/Herrscherd/herrscher/core/internal/worktree/worktreecmd"
 )
 
@@ -22,27 +24,28 @@ type noHosts struct{}
 
 func (noHosts) Names() []string { return nil }
 
-func (noHosts) List(context.Context, string, []string) ([]byte, error) {
+func (noHosts) List(context.Context, string, worktree.Holdings) ([]byte, error) {
 	return nil, errors.New("no declared host")
 }
 
-func (noHosts) RemoveAt(context.Context, string, string, string, bool) error {
+func (noHosts) Discard(context.Context, string, worktree.Holdings, string, bool) error {
 	return errors.New("no declared host")
 }
 
 type fakeHosts struct {
-	mu      sync.Mutex
-	answers map[string]string
-	down    map[string]bool
-	asked   []string
-	removed []string
+	mu        sync.Mutex
+	answers   map[string]string
+	down      map[string]bool
+	asked     []string
+	discarded []string
+	refusal   error
 }
 
 func (f *fakeHosts) Names() []string {
 	return slices.Sorted(maps.Keys(f.answers))
 }
 
-func (f *fakeHosts) List(_ context.Context, host string, _ []string) ([]byte, error) {
+func (f *fakeHosts) List(_ context.Context, host string, _ worktree.Holdings) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.asked = append(f.asked, host)
@@ -52,11 +55,11 @@ func (f *fakeHosts) List(_ context.Context, host string, _ []string) ([]byte, er
 	return []byte(f.answers[host]), nil
 }
 
-func (f *fakeHosts) RemoveAt(_ context.Context, host, _, path string, _ bool) error {
+func (f *fakeHosts) Discard(_ context.Context, host string, _ worktree.Holdings, path string, force bool) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.removed = append(f.removed, host+" "+path)
-	return nil
+	f.discarded = append(f.discarded, host+" "+path+" "+strconv.FormatBool(force))
+	return f.refusal
 }
 
 func textOf(t *testing.T, registry *cli.Registry, line string) string {
@@ -121,8 +124,38 @@ func TestDeleteOnAHostGoesThroughTheHosts(t *testing.T) {
 	path := "/srv/alpha/work/.herrscher-sessions/ab12/s1"
 
 	requireAnswer(t, answer(t, registry, "delete --host=alpha --path="+path), `{"deleted":true,"path":"`+path+`"}`)
-	if !slices.Equal(hosts.removed, []string{"alpha " + path}) {
-		t.Fatalf("removed %v, want the worktree on alpha", hosts.removed)
+	if !slices.Equal(hosts.discarded, []string{"alpha " + path + " false"}) {
+		t.Fatalf("discarded %v, want the worktree on alpha without force", hosts.discarded)
+	}
+}
+
+func TestDeleteOnAHostReturnsTheRefusalOfTheHost(t *testing.T) {
+	refusal := &worktree.RefusedError{Refusal: worktree.RefusedUncommitted, Subject: "/srv/alpha/work/.herrscher-sessions/ab12/s1"}
+	hosts := &fakeHosts{answers: map[string]string{"alpha": alphaInventory}, refusal: refusal}
+	registry := registryWithHosts(t, newSingleRepository(t), &fakeRules{}, hosts)
+
+	_, err := run(t, registry, "delete --host=alpha --path="+refusal.Subject)
+	if err == nil || !strings.Contains(err.Error(), "uncommitted") {
+		t.Fatalf("the refusal of alpha is not said: %v", err)
+	}
+}
+
+func TestListDropsTheEntriesOfAHostThatAreNotTrusted(t *testing.T) {
+	reply := `{"worktrees":[` +
+		`{"path":"relative/s1","repo":"/srv/alpha/work","branch":"session/s1"},` +
+		`{"path":"/srv/alpha/work/.herrscher-sessions/ab12/s2","repo":"/srv/alpha/work","branch":"session/s2\u001b[2J"},` +
+		`{"path":"/srv/alpha/work/.herrscher-sessions/ab12/s3","repo":"/srv/alpha/work","branch":"session/s3","base":"main\nx"},` +
+		`{"path":"/srv/alpha/work/.herrscher-sessions/ab12/s4","repo":"/srv/alpha/work","branch":"session/s4","base":"main"}` +
+		`]}`
+	hosts := &fakeHosts{answers: map[string]string{"alpha": reply}}
+	registry := registryWithHosts(t, newSingleRepository(t), &fakeRules{}, hosts)
+
+	worktrees, ok := answer(t, registry, "list")["worktrees"].([]any)
+	if !ok || len(worktrees) != 1 {
+		t.Fatalf("worktrees = %v, want only the trusted entry", worktrees)
+	}
+	if path := worktrees[0].(map[string]any)["path"]; path != "/srv/alpha/work/.herrscher-sessions/ab12/s4" {
+		t.Fatalf("kept %v, want s4", path)
 	}
 }
 

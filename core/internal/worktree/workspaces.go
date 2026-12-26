@@ -11,11 +11,7 @@ type Occupant struct {
 }
 
 func (o Occupant) holds() bool {
-	return o.holdsOn("")
-}
-
-func (o Occupant) holdsOn(host string) bool {
-	return !o.Archived && o.Path != "" && o.Host == host
+	return !o.Archived && o.Path != "" && o.Host == ""
 }
 
 // Project is a project of the workspace and the names of the repositories it adds to its own folder.

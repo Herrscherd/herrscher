@@ -43,7 +43,7 @@ func RunWorktree(ctx context.Context, messages *clitext.Messages, args []string)
 	if sub == worktreeSubMove {
 		return runWorktreeMove(ctx, messages, input)
 	}
-	needsRepo := sub != worktreeSubMaterialize && sub != worktreeSubInventory
+	needsRepo := sub != worktreeSubMaterialize && !readsRequest(sub)
 	needsName := worktreeNamed(sub)
 	if (needsRepo && input.Get(worktreeParamRepo) == "") || (needsName && input.Get(paramName) == "") {
 		return &worktreeFlagsError{Sub: sub}
@@ -64,6 +64,7 @@ const (
 	worktreeSubMaterialize = "materialize"
 	worktreeSubDropBranch  = "drop-branch"
 	worktreeSubInventory   = worktree.InventorySub
+	worktreeSubDiscard     = worktree.DiscardSub
 )
 
 const (
@@ -103,7 +104,7 @@ func worktreeDeclarationOf(sub string) (worktreeDeclaration, bool) {
 		return worktreeDeclaration{values: []string{worktreeParamRepo, worktreeParamInstance, worktreeParamWorktree, worktreeParamOp, worktreeParamBackend, worktreeParamToken, worktreeParamManifest, worktreeParamProfile, worktreeParamTarget, worktreeParamCopy}}, true
 	case worktreeSubMaterialize:
 		return worktreeDeclaration{values: []string{worktreeParamWorktree}, flags: []string{worktreeParamMCP}}, true
-	case worktreeSubInventory:
+	case worktreeSubInventory, worktreeSubDiscard:
 		return worktreeDeclaration{values: []string{worktreeParamInstance}}, true
 	}
 	return worktreeDeclaration{}, false
@@ -118,12 +119,16 @@ func IsWorktreeFacade(args []string) bool {
 	return declared
 }
 
+func readsRequest(sub string) bool {
+	return sub == worktreeSubInventory || sub == worktreeSubDiscard
+}
+
 func worktreeNamed(sub string) bool {
-	return sub != worktreeSubMaterialize && sub != worktreeSubDropBranch && sub != worktreeSubInventory
+	return sub != worktreeSubMaterialize && sub != worktreeSubDropBranch && !readsRequest(sub)
 }
 
 func namespacedWorktreeSub(sub string) bool {
-	return sub == worktreeSubCreate || sub == worktreeSubPreExisting || sub == worktreeSubRemove || sub == worktreeSubInventory
+	return sub == worktreeSubCreate || sub == worktreeSubPreExisting || sub == worktreeSubRemove || readsRequest(sub)
 }
 
 func worktreeLeaf(sub string, declaration worktreeDeclaration) (contracts.LeafNode, error) {
@@ -170,7 +175,9 @@ func runWorktreeSub(ctx context.Context, messages *clitext.Messages, sub string,
 		}
 		return emitJSON(map[string]bool{"dropped": dropped})
 	case worktreeSubInventory:
-		return inventoryWorktrees(ctx, messages, input.Get(worktreeParamInstance), os.Stdin)
+		return inventoryWorktrees(ctx, messages, input.Get(worktreeParamInstance), os.Stdin, os.Stdout)
+	case worktreeSubDiscard:
+		return discardWorktree(ctx, messages, input.Get(worktreeParamInstance), os.Stdin, os.Stdout)
 	case worktreeSubMaterialize:
 		if input.Bool(worktreeParamMCP) {
 			return provisionWorktreeMCP(ctx, messages, clitext.ClientLanguage(), input.Get(worktreeParamWorktree), os.Stdin)

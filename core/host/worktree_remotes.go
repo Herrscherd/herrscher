@@ -4,8 +4,10 @@ import (
 	"context"
 	"slices"
 
+	"github.com/Herrscherd/herrscher/core/internal/fleet"
 	"github.com/Herrscherd/herrscher/core/internal/projects"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
 type hostRemotes struct {
@@ -23,22 +25,28 @@ func (r hostRemotes) Names() []string {
 	return names
 }
 
-func (r hostRemotes) List(ctx context.Context, name string, projectNames []string) ([]byte, error) {
+func (r hostRemotes) List(ctx context.Context, name string, held worktree.Holdings) ([]byte, error) {
+	bounded, cancel := context.WithTimeout(ctx, fleet.AccountsLimit)
+	defer cancel()
 	host, remote, err := r.placer.remoteOn(name)
 	if err != nil {
 		return nil, err
 	}
+	return remote.ListWorktrees(bounded, repoDirectories(host, held.Projects), held.Occupants)
+}
+
+func (r hostRemotes) Discard(ctx context.Context, name string, held worktree.Holdings, path string, force bool) error {
+	host, remote, err := r.placer.remoteOn(name)
+	if err != nil {
+		return err
+	}
+	return remote.Discard(ctx, repoDirectories(host, held.Projects), held.Occupants, path, force)
+}
+
+func repoDirectories(host fleet.Host, projectNames []string) []string {
 	repos := make([]string, 0, len(projectNames))
 	for _, projectName := range projectNames {
 		repos = append(repos, projects.RepoDirectory(host.Workspace, projectName))
 	}
-	return remote.ListWorktrees(ctx, repos)
-}
-
-func (r hostRemotes) RemoveAt(ctx context.Context, name, repo, path string, force bool) error {
-	_, remote, err := r.placer.remoteOn(name)
-	if err != nil {
-		return err
-	}
-	return remote.RemoveAt(ctx, repo, path, force)
+	return repos
 }

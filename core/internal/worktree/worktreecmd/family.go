@@ -147,7 +147,7 @@ func (c commands) deleteAt(ctx context.Context, host, path string, force bool) e
 	if host == "" {
 		return c.inventory.DeleteWorktree(ctx, path, force)
 	}
-	return c.inventory.DeleteOnHost(ctx, c.remotes, host, path, force)
+	return c.remotes.Discard(ctx, host, c.holdingsOn(host, c.inventory.ProjectNames()), path, force)
 }
 
 func onRepository(leaf contracts.LeafNode) contracts.LeafNode {

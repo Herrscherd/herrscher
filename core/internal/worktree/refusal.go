@@ -25,6 +25,7 @@ const (
 	RefusedOccupied        Refusal = "the worktree is held by a session"
 	RefusedBrokenWorktree  Refusal = "the folder is not a worktree git reads"
 	RefusedOrphanCommit    Refusal = "HEAD is a commit that no branch or tag reaches"
+	RefusedUncommitted     Refusal = "the worktree has uncommitted changes"
 	RefusedReserved        Refusal = "a session is being placed on the worktree right now"
 	RefusedForbidden       Refusal = "the branch is forbidden to agents by the worktree rules of the project"
 )
@@ -42,4 +43,12 @@ func (e *RefusedError) Error() string {
 
 func refuse(refusal Refusal, subject string) error {
 	return &RefusedError{Refusal: refusal, Subject: subject}
+}
+
+func refusalNamed(value string) (Refusal, bool) {
+	switch refusal := Refusal(value); refusal {
+	case RefusedOccupied, RefusedWorktreePath, RefusedBrokenWorktree, RefusedOrphanCommit, RefusedUncommitted, RefusedReserved:
+		return refusal, true
+	}
+	return "", false
 }

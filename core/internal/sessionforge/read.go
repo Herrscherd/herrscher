@@ -119,7 +119,10 @@ func (d *Desk) readShown(ctx context.Context, name string) (Shown, error) {
 	if _, _, err := d.grantVerifiedOrigin(ctx, tree, contracts.EffectRead); err != nil {
 		return Shown{}, err
 	}
-	viewer := d.connectedLogin(ctx, sess, make(map[contracts.ForgeRepoRef]string))
+	accountCtx, cancel := context.WithTimeout(ctx, d.needs.AccountLimit)
+	reads := accountReads{desk: d, logins: make(map[contracts.ForgeRepoRef]string)}
+	viewer := reads.connectedLogin(ctx, accountCtx, sess)
+	cancel()
 	return Shown{Record: sess.PullRequest, Reviewers: sess.Reviewers, Viewer: viewer}, nil
 }
 

@@ -2616,6 +2616,11 @@
     "other": "afficher la transcription enregistrée d'une session (défilement) ; --json pour l'app"
   },
   {
+    "id": "cli.help.cmd.session.relaunch",
+    "description": "Help of the command session relaunch",
+    "other": "relancer une session sur l'âme que son agent porte maintenant, dans son propre worktree, son hôte et son compte (la conversation reprend quand le moteur peut la reprendre)"
+  },
+  {
     "id": "cli.help.cmd.session.resume",
     "description": "Help of the command session resume",
     "other": "reprendre une session archivée : retirer l'archive et redémarrer le pont (elle revit avec sa transcription et son jeton de reprise enregistrés)"
@@ -2629,6 +2634,36 @@
     "id": "cli.help.param.session.effort.level",
     "description": "Help of the level param of the command session effort",
     "other": "niveau d'effort que le modèle de la session propose (voir `herrscher models list`)"
+  },
+  {
+    "id": "cli.session.relaunch.kept",
+    "description": "Confirmation de relance d'une session quand la conversation est gardée",
+    "other": "la session {{.Name}} est relancée sur son âme actuelle (conversation gardée)"
+  },
+  {
+    "id": "cli.session.relaunch.fresh",
+    "description": "Confirmation de relance d'une session quand le moteur repart à zéro",
+    "other": "la session {{.Name}} est relancée sur son âme actuelle (sans reprise)"
+  },
+  {
+    "id": "cli.session.relaunch.prepare_kept",
+    "description": "Erreur de relance d'une session quand son dossier n'a pas pu être préparé, la session reste en l'état",
+    "other": "dossier non préparé (la session {{.Name}} reste en marche comme avant)"
+  },
+  {
+    "id": "cli.session.relaunch.archived",
+    "description": "Refus de relance d'une session archivée",
+    "other": "la session {{.Name}} est archivée, reprends-la avant de la relancer"
+  },
+  {
+    "id": "cli.session.relaunch.no_agent",
+    "description": "Refus de relance d'une session qui ne fait tourner aucun agent",
+    "other": "la session {{.Name}} ne fait tourner aucun agent, elle n'a donc pas d'âme à livrer"
+  },
+  {
+    "id": "cli.session.relaunch.queued",
+    "description": "Refus de relance pendant que des tours attendent dans la file de la session",
+    "other": "la session {{.Name}} a des tours en attente dans sa file : attends qu'ils passent, puis réessaie"
   },
   {
     "id": "cli.session.effort.set",

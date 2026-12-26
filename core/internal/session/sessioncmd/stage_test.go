@@ -30,6 +30,7 @@ import (
 type stagedAgents interface {
 	Get(name string) (agent.Agent, bool)
 	Default() (string, error)
+	Soul(name string) (string, error)
 }
 
 type stagedClaims struct {

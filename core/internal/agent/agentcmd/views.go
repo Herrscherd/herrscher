@@ -64,17 +64,18 @@ type skillsBudgetView struct {
 type shownView struct {
 	profileView
 
-	Name         string           `json:"name"`
-	Tags         []string         `json:"tags"`
-	Backend      string           `json:"backend"`
-	Soul         string           `json:"soul"`
-	Reply        string           `json:"reply"`
-	Channels     []string         `json:"channels"`
-	Tokens       map[string]bool  `json:"tokens"`
-	ContextDelta string           `json:"contextDelta"`
-	StablePrefix string           `json:"stablePrefix"`
-	MemoryBudget memoryBudgetView `json:"memoryBudget"`
-	SkillsBudget skillsBudgetView `json:"skillsBudget"`
+	Name         string              `json:"name"`
+	Tags         []string            `json:"tags"`
+	Backend      string              `json:"backend"`
+	Soul         string              `json:"soul"`
+	Reply        string              `json:"reply"`
+	Channels     []string            `json:"channels"`
+	Tokens       map[string]bool     `json:"tokens"`
+	ContextDelta string              `json:"contextDelta"`
+	StablePrefix string              `json:"stablePrefix"`
+	MemoryBudget memoryBudgetView    `json:"memoryBudget"`
+	SkillsBudget skillsBudgetView    `json:"skillsBudget"`
+	SoulSessions []agent.SoulSession `json:"soulSessions"`
 }
 
 func (c commands) list(_ context.Context, _ contracts.Input) (contracts.Result, error) {
@@ -101,7 +102,7 @@ func (c commands) listText(agents []agent.Listed) string {
 	return out.String()
 }
 
-func (c commands) show(_ context.Context, input contracts.Input) (contracts.Result, error) {
+func (c commands) show(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	name, err := namedAgent(input)
 	if err != nil {
 		return contracts.Result{}, err
@@ -110,7 +111,20 @@ func (c commands) show(_ context.Context, input contracts.Input) (contracts.Resu
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	return rendered(viewOfProfile(&profile), c.showText(&profile)), nil
+	stale, err := c.Agents.SoulSessions(ctx, name)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	view := viewOfProfile(&profile)
+	view.SoulSessions = nonNilSouls(stale)
+	return rendered(view, c.showText(&profile)), nil
+}
+
+func nonNilSouls(stale []agent.SoulSession) []agent.SoulSession {
+	if stale == nil {
+		return []agent.SoulSession{}
+	}
+	return stale
 }
 
 func (c commands) showText(profile *agent.Profile) string {

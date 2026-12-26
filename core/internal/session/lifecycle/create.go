@@ -82,6 +82,7 @@ func (d *Desk) Create(ctx context.Context, wanted Wanted) (Created, error) {
 	if err != nil {
 		return Created{}, errors.Join(err, d.Places.Undo(ctx, placed))
 	}
+	planned.session.SoulFingerprint = provisioned.SoulFingerprint
 	gap := d.gapOf(planned.session, provisioned.HookErr)
 	if err := d.record(ctx, planned, placed, room); err != nil {
 		return Created{}, err

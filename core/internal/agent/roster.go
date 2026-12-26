@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"cmp"
+	"context"
 	"log/slog"
 	"maps"
 	"slices"
@@ -16,6 +18,7 @@ type RosterNeeds struct {
 	KnowsHost      func(host string) bool
 	FallbackVendor func(modelID string) (string, error)
 	SessionsOf     func(agent string) []string
+	SoulSessionsOf func(ctx context.Context, agent, fingerprint string) []SoulSession
 	Log            *slog.Logger
 }
 
@@ -142,6 +145,17 @@ func (r *Roster) Delete(name string) ([]string, error) {
 		return nil, err
 	}
 	return linked, nil
+}
+
+// SoulSessions lists the sessions of the agent called name whose soul differs from the one it holds now, sorted by name.
+func (r *Roster) SoulSessions(ctx context.Context, name string) ([]SoulSession, error) {
+	soul, err := r.needs.Store.Soul(name)
+	if err != nil {
+		return nil, &UnreadableError{Part: PartSoul, Name: name, Err: err}
+	}
+	stale := slices.Clone(r.needs.SoulSessionsOf(ctx, name, SoulFingerprint(soul)))
+	slices.SortFunc(stale, func(left, right SoulSession) int { return cmp.Compare(left.Name, right.Name) })
+	return stale, nil
 }
 
 // SetDefault makes an agent the one a session runs when it names none. An empty name leaves no default.

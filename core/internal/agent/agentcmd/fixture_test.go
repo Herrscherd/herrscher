@@ -1,6 +1,7 @@
 package agentcmd_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -62,6 +63,7 @@ func newDesk(t *testing.T, tokenHolders ...string) *desk {
 			KnowsHost:      func(host string) bool { return host == knownHost },
 			FallbackVendor: vendorOf,
 			SessionsOf:     func(name string) []string { return opened.sessions[name] },
+			SoulSessionsOf: func(context.Context, string, string) []agent.SoulSession { return nil },
 			Log:            slog.New(slog.DiscardHandler),
 		}),
 	})

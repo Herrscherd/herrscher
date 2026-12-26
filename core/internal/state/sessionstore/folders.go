@@ -9,9 +9,10 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/session/lifecycle"
 )
 
-// AgentProfiles reads what an agent sets for its sessions.
+// AgentProfiles reads what an agent sets for its sessions, and the persona it gives them.
 type AgentProfiles interface {
 	Get(name string) (agent.Agent, bool)
+	Soul(name string) (string, error)
 }
 
 // Agents gives the settings of the agents to the life of the sessions.
@@ -23,6 +24,12 @@ type Agents struct {
 func (a Agents) Profile(name string) (lifecycle.Profile, bool) {
 	known, found := a.Profiles.Get(name)
 	return profileOf(known), found
+}
+
+// SoulFingerprint returns the fingerprint of the persona the agent named name holds now.
+func (a Agents) SoulFingerprint(name string) (string, error) {
+	soul, err := a.Profiles.Soul(name)
+	return agent.SoulFingerprint(soul), err
 }
 
 func profileOf(known agent.Agent) lifecycle.Profile {
@@ -53,7 +60,7 @@ func (f Folders) Provision(ctx context.Context, asked lifecycle.Provisioning) (l
 	})
 	selection := outcome.Selection
 	servers := lifecycle.ServerChoice{Applied: selection.Applied, Role: selection.Role, Kept: selection.Kept, Dropped: selection.Dropped}
-	return lifecycle.Provisioned{Servers: servers, HookErr: outcome.HookErr}, err
+	return lifecycle.Provisioned{Servers: servers, HookErr: outcome.HookErr, SoulFingerprint: outcome.SoulFingerprint}, err
 }
 
 // Refresh writes the folder of a recorded session again.

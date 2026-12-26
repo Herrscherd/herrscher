@@ -32,6 +32,7 @@ func sessionLevels() map[string]contracts.Level {
 		"session archive":            contracts.LevelWrite,
 		"session rename":             contracts.LevelWrite,
 		"session resume":             contracts.LevelWrite,
+		"session relaunch":           contracts.LevelWrite,
 		"session interrupt":          contracts.LevelWrite,
 		"session seen":               contracts.LevelWrite,
 		"session commit":             contracts.LevelWrite,

@@ -71,6 +71,7 @@ type fakeSup struct {
 	startedCmds      []string
 	restarted        []supervisor.Session
 	stopErrs         []error
+	onRestart        func()
 }
 
 func (f *fakeSup) StartWithin(s supervisor.Session, _ time.Duration) error {
@@ -90,6 +91,9 @@ func (f *fakeSup) StopWithin(name string, _ time.Duration) error {
 }
 
 func (f *fakeSup) RestartWithin(s supervisor.Session, grace time.Duration) error {
+	if f.onRestart != nil {
+		f.onRestart()
+	}
 	f.restarted = append(f.restarted, s)
 	if err := f.StopWithin(s.Name, grace); err != nil {
 		return err

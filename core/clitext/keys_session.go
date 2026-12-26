@@ -96,6 +96,12 @@ const (
 	SessionRead                   = "cli.session.read"
 	SessionSince                  = "cli.session.since"
 	SessionTurnInFlight           = "cli.session.turn_in_flight"
+	SessionRelaunchedKept         = "cli.session.relaunch.kept"
+	SessionRelaunchedFresh        = "cli.session.relaunch.fresh"
+	SessionRelaunchPrepareKept    = "cli.session.relaunch.prepare_kept"
+	SessionRelaunchArchived       = "cli.session.relaunch.archived"
+	SessionRelaunchNoAgent        = "cli.session.relaunch.no_agent"
+	SessionRelaunchQueued         = "cli.session.relaunch.queued"
 )
 
 func sessionKeys() map[Key][]string {
@@ -194,5 +200,11 @@ func sessionKeys() map[Key][]string {
 		SessionRead:                   nil,
 		SessionSince:                  {ParamRaw},
 		SessionTurnInFlight:           {ParamName},
+		SessionRelaunchedKept:         {ParamName},
+		SessionRelaunchedFresh:        {ParamName},
+		SessionRelaunchPrepareKept:    {ParamName},
+		SessionRelaunchArchived:       {ParamName},
+		SessionRelaunchNoAgent:        {ParamName},
+		SessionRelaunchQueued:         {ParamName},
 	}
 }

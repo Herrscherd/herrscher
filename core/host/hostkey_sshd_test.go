@@ -161,12 +161,24 @@ func startTestSSHDWithHostKey(t *testing.T, keyArgs ...string) *testSSHD {
 
 func waitForAgentSocket(t *testing.T, path string) {
 	t.Helper()
-	if !holdsWithin(t, pollEvery(t, 20*time.Millisecond), sshdReadyWait, func() bool {
-		_, err := os.Stat(path)
-		return err == nil
-	}) {
-		t.Fatalf("ssh-agent did not create %s", path)
+	if !acceptsWithin(t, "unix", path) {
+		t.Fatalf("ssh-agent did not listen on %s", path)
 	}
+}
+
+func acceptsWithin(t *testing.T, network, address string) bool {
+	t.Helper()
+	var dialer net.Dialer
+	return holdsWithin(t, pollEvery(t, 20*time.Millisecond), sshdReadyWait, func() bool {
+		conn, err := dialer.DialContext(t.Context(), network, address)
+		if err != nil {
+			return false
+		}
+		if closeErr := conn.Close(); closeErr != nil {
+			t.Log(closeErr)
+		}
+		return true
+	})
 }
 
 func (s *testSSHD) writeConfig(t *testing.T) {
@@ -208,18 +220,7 @@ func (s *testSSHD) start(t *testing.T) {
 	cmd.Stderr = &logs
 	startDaemon(t, cmd)
 	s.cmd = cmd
-	var dialer net.Dialer
-	listening := holdsWithin(t, pollEvery(t, 20*time.Millisecond), sshdReadyWait, func() bool {
-		conn, err := dialer.DialContext(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(s.port)))
-		if err != nil {
-			return false
-		}
-		if closeErr := conn.Close(); closeErr != nil {
-			t.Log(closeErr)
-		}
-		return true
-	})
-	if !listening {
+	if !acceptsWithin(t, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(s.port))) {
 		t.Fatalf("sshd did not listen on %d: %s", s.port, logs.String())
 	}
 }

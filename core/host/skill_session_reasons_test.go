@@ -56,7 +56,7 @@ func brokenSessionReasons(t *testing.T) *state.State {
 func TestSkillSessionReasonsAreShownBesideHealthySkills(t *testing.T) {
 	h := skillTestHub(t, brokenSessionReasons(t))
 	list := skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "list", "--session", "lead")
-	for _, want := range []string{"web", "cond", "loaded", "its condition cannot be checked", "cannot be read"} {
+	for _, want := range []string{"loaded", "its condition cannot be checked"} {
 		if !strings.Contains(list, want) {
 			t.Fatalf("skill list --session = %q, want %q", list, want)
 		}
@@ -68,6 +68,69 @@ func TestSkillSessionReasonsAreShownBesideHealthySkills(t *testing.T) {
 	cond := skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "show", "cond", "--session", "lead")
 	if !strings.Contains(cond, "its condition cannot be checked") {
 		t.Fatalf("skill show cond --session = %q, want the unknown condition", cond)
+	}
+}
+
+func TestSkillListSessionGivesEachSkillItsOwnReason(t *testing.T) {
+	h := skillTestHub(t, brokenSessionReasons(t))
+	encoded := skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "list", "--session", "lead", "--json")
+	var rows []struct {
+		Name   string `json:"name"`
+		Reason string `json:"reason"`
+		Cause  string `json:"cause"`
+	}
+	if err := json.Unmarshal([]byte(encoded), &rows); err != nil {
+		t.Fatalf("%s does not decode: %v", encoded, err)
+	}
+	reasons := map[string]string{}
+	causes := map[string]string{}
+	for _, row := range rows {
+		reasons[row.Name], causes[row.Name] = row.Reason, row.Cause
+	}
+	for name, want := range map[string]string{"web": "active", "cond": "condition_unknown", "broken": "unreadable"} {
+		if reasons[name] != want {
+			t.Errorf("reason of %s = %q, want %q", name, reasons[name], want)
+		}
+	}
+	if causes["cond"] == "" || causes["broken"] == "" {
+		t.Errorf("causes = %v, want one beside the unknown condition and the unreadable record", causes)
+	}
+}
+
+func TestSkillShowSessionNamesTheUnreadableProjection(t *testing.T) {
+	st := brokenSessionReasons(t)
+	h := skillTestHub(t, st)
+	encoded := skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "show", "web", "--session", "lead", "--json")
+	var view struct {
+		Reason          string `json:"reason"`
+		ProjectionRoot  string `json:"projectionRoot"`
+		ProjectionFault string `json:"projectionFault"`
+	}
+	if err := json.Unmarshal([]byte(encoded), &view); err != nil {
+		t.Fatalf("%s does not decode: %v", encoded, err)
+	}
+	if view.Reason != "active" {
+		t.Errorf("reason = %q, want active beside the unreadable projection", view.Reason)
+	}
+	root := filepath.Join(skillProjectionBase(statePathOf(st)), "lead")
+	if view.ProjectionRoot != root || view.ProjectionFault == "" {
+		t.Errorf("projection = %q %q, want %s with its fault", view.ProjectionRoot, view.ProjectionFault, root)
+	}
+	text := skillTestMustRun(t, h, authz.LocalPrincipal, "skill", "show", "web", "--session", "lead")
+	if !strings.Contains(text, root) {
+		t.Errorf("skill show web --session = %q, want the unreadable root %s", text, root)
+	}
+}
+
+func TestSkillShowSessionOfAnUnreadableRecordGivesItsCause(t *testing.T) {
+	h := skillTestHub(t, brokenSessionReasons(t))
+	_, plain := skillTestRun(t, h, authz.LocalPrincipal, "skill", "show", "broken")
+	_, inSession := skillTestRun(t, h, authz.LocalPrincipal, "skill", "show", "broken", "--session", "lead")
+	if plain == nil || inSession == nil || plain.Error() != inSession.Error() {
+		t.Fatalf("skill show broken = %v, with --session = %v, want the same cause", plain, inSession)
+	}
+	if !strings.Contains(inSession.Error(), "broken") {
+		t.Fatalf("skill show broken --session = %v, want the damaged skill named", inSession)
 	}
 }
 

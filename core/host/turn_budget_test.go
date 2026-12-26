@@ -45,6 +45,7 @@ func TestAKeptTurnOpensOnlyOnceTheStoreForgotIt(t *testing.T) {
 				needs.link = agent.link()
 				d := testDriver(needs)
 				keepRefusedTurn(t, d, "hello", pause.Cost)
+				d.backlog.Resume()
 				startDriver(t.Context(), t, d)
 				synctest.Wait()
 				if opened := len(agent.heard) != 0; opened == refuse {
@@ -95,6 +96,7 @@ func TestInterruptWhileARelaunchedTurnWaitsForTheSlotDiscardsIt(t *testing.T) {
 		if !claimed {
 			t.Fatal("the turn slot is busy")
 		}
+		d.backlog.Resume()
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		startDriver(ctx, t, d)

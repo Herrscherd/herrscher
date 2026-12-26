@@ -52,9 +52,9 @@ func (a standInAgent) during(t *testing.T, d *sessionDriver, item backlog.Item, 
 	return heard
 }
 
-func (a standInAgent) answers(t *testing.T, d *sessionDriver, item backlog.Item, frames ...contracts.Event) contracts.Event {
+func (a standInAgent) answers(t *testing.T, d *sessionDriver, item backlog.Item, frames ...contracts.Event) {
 	t.Helper()
-	return a.during(t, d, item, func() {
+	a.during(t, d, item, func() {
 		for index := range frames {
 			a.says <- frames[index]
 		}

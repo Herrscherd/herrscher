@@ -286,10 +286,18 @@ func TestRunHubOneTurn(t *testing.T) {
 		t.Fatalf("emitted %+v, want %+v", sink.events, want)
 	}
 	for i := range want {
-		if !sameEvent(sink.events[i], want[i]) {
+		if !sameEvent(withoutSummary(sink.events[i]), want[i]) {
 			t.Errorf("event %d = %+v, want %+v", i, sink.events[i], want[i])
 		}
 	}
+	if reply := sink.events[1]; reply.Summary == nil || reply.Summary.DurationMs == nil {
+		t.Fatalf("the reply closing the turn carries no summary duration: %+v", reply.Summary)
+	}
+}
+
+func withoutSummary(event contracts.Event) contracts.Event {
+	event.Summary = nil
+	return event
 }
 
 func TestRunHubTurnEventsPreserveInputIdentity(t *testing.T) {
@@ -323,7 +331,7 @@ func TestRunHubEmptyReplyStillTerminates(t *testing.T) {
 
 	runHubTurns(context.Background(), testLogger(), in, sink, fakeBackend{reply: ""})
 
-	if len(sink.events) == 0 || !sameEvent(sink.events[len(sink.events)-1], contracts.Event{T: eventwire.EventReply, Done: true, Injected: nothingInjected()}) {
+	if len(sink.events) == 0 || !sameEvent(withoutSummary(sink.events[len(sink.events)-1]), contracts.Event{T: eventwire.EventReply, Done: true, Injected: nothingInjected()}) {
 		t.Fatalf("empty reply must still emit a terminal reply{done}; got %+v", sink.events)
 	}
 }

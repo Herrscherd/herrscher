@@ -13319,6 +13319,11 @@
     "other": "list the messages waiting in the queue of a session, with their identifiers"
   },
   {
+    "id": "cli.help.cmd.notice.list",
+    "description": "Help of the command notice list",
+    "other": "list the recent announcements of the sessions, the newest last"
+  },
+  {
     "id": "cli.help.cmd.queue.drop",
     "description": "Help of the command queue drop",
     "other": "remove a message still waiting in the queue of a session, before its turn takes it"
@@ -13362,6 +13367,16 @@
     "id": "cli.host.fault.queue_kept_not_saved",
     "description": "Error of a queue command, the kept turn could not be written to the store so the command changed nothing",
     "other": "the kept turn could not be written to the store, nothing was changed"
+  },
+  {
+    "id": "cli.notice.list.empty",
+    "description": "Reply of the command notice list, no announcement is recent",
+    "other": "no recent announcement"
+  },
+  {
+    "id": "cli.notice.list.row",
+    "description": "One row of the command notice list, When, Name and Notice",
+    "other": "{{.When}} {{.Name}} {{.Notice}}"
   },
   {
     "id": "cli.queue.list.empty",

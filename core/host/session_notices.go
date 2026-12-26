@@ -2,18 +2,29 @@ package host
 
 import (
 	"log/slog"
+	"slices"
 	"sync"
+	"time"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
 )
 
-const pendingNoticeLimit = 256
+const (
+	pendingNoticeLimit = 256
+	recentNoticeLimit  = 200
+)
 
 type pendingNotice struct {
 	session string
 	event   contracts.Event
+}
+
+type recentNotice struct {
+	session string
+	at      time.Time
+	notice  contracts.Notice
 }
 
 type sessionNotices struct {
@@ -21,6 +32,7 @@ type sessionNotices struct {
 	publish func(session string, event contracts.Event)
 	pending []pendingNotice
 	lost    int
+	recent  []recentNotice
 }
 
 func (n *sessionNotices) bind(publish func(session string, event contracts.Event)) {
@@ -59,11 +71,31 @@ func (n *sessionNotices) emit(session string, event contracts.Event) {
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	n.remember(session, event)
 	if n.publish == nil {
 		n.hold(session, event)
 		return
 	}
 	n.publish(session, event)
+}
+
+func (n *sessionNotices) remember(session string, event contracts.Event) {
+	if event.T != eventwire.EventNotice || event.Notice == nil {
+		return
+	}
+	if len(n.recent) == recentNoticeLimit {
+		n.recent = slices.Delete(n.recent, 0, 1)
+	}
+	n.recent = append(n.recent, recentNotice{session: session, at: time.Now(), notice: *event.Notice})
+}
+
+func (n *sessionNotices) recentNotices() []recentNotice {
+	if n == nil {
+		return nil
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return slices.Clone(n.recent)
 }
 
 func (n *sessionNotices) hold(session string, event contracts.Event) {

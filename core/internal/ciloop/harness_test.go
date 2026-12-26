@@ -64,7 +64,7 @@ func newHarnessOn(t *testing.T, st *state.State) *harness {
 			h.notices = append(h.notices, notice)
 			return true
 		},
-		Red:     func(name string, _ contracts.PullRequest) { h.red = append(h.red, name) },
+		Red:     func(name string, _ contracts.PullRequest, _ ciloop.Red) { h.red = append(h.red, name) },
 		Entropy: &sequenceEntropy{next: 0x61},
 		Limit:   readLimit,
 	})

@@ -202,6 +202,7 @@ func table() []shelf {
 			"core/internal/sessionmove", "core/internal/sessionmove/relocation",
 			"core/internal/supervisor",
 			"core/internal/transcripts",
+			"core/internal/turnsummary",
 			"core/sessionturns",
 		}},
 		{placement{layer: domain, context: "notice"}, []string{"core/internal/operatorpost", "core/internal/quiet"}},

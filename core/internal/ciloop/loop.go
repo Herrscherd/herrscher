@@ -32,7 +32,7 @@ type Needs struct {
 	Sessions Sessions
 	Seed     func(session, task string) bool
 	Notify   func(session string, notice contracts.Notice) bool
-	Red      func(session string, pull contracts.PullRequest)
+	Red      func(session string, pull contracts.PullRequest, red Red)
 	Entropy  io.Reader
 	Limit    time.Duration
 }
@@ -115,7 +115,7 @@ func (l *Loop) fix(ctx context.Context, turn exchange) {
 		return
 	}
 	if l.deliver(turn, turn.reserved(attempt), text) {
-		l.needs.Red(turn.session, turn.pull)
+		l.needs.Red(turn.session, turn.pull, failure.report())
 	}
 }
 

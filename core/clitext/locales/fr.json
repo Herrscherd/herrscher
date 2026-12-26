@@ -13319,6 +13319,11 @@
     "other": "lister les messages en attente dans la file d'une session, avec leurs identifiants"
   },
   {
+    "id": "cli.help.cmd.notice.list",
+    "description": "Aide de la commande notice list",
+    "other": "lister les annonces récentes des sessions, les plus récentes en dernier"
+  },
+  {
     "id": "cli.help.cmd.queue.drop",
     "description": "Aide de la commande queue drop",
     "other": "retirer un message encore en attente dans la file d'une session, avant que son tour le prenne"
@@ -13362,6 +13367,16 @@
     "id": "cli.host.fault.queue_kept_not_saved",
     "description": "Erreur d'une commande de file, le tour gardé n'a pas pu être écrit dans le stockage, la commande n'a rien modifié",
     "other": "le tour gardé n'a pas pu être écrit dans le stockage, rien n'a été modifié"
+  },
+  {
+    "id": "cli.notice.list.empty",
+    "description": "Réponse de la commande notice list, aucune annonce n'est récente",
+    "other": "aucune annonce récente"
+  },
+  {
+    "id": "cli.notice.list.row",
+    "description": "Une ligne de la commande notice list, When, Name et Notice",
+    "other": "{{.When}} {{.Name}} {{.Notice}}"
   },
   {
     "id": "cli.queue.list.empty",

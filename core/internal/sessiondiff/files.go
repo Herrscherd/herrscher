@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 )
 
 const (
@@ -66,7 +67,7 @@ func selectFiles(scanner *bufio.Scanner, dir, query string, selection *fileSelec
 
 func onDisk(full string) (bool, error) {
 	_, err := os.Lstat(full)
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return false, nil
 	}
 	if err != nil {

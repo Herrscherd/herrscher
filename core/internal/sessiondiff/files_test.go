@@ -43,6 +43,22 @@ func TestListFilesLeavesOutATrackedFileDeletedFromDisk(t *testing.T) {
 	}
 }
 
+func TestListFilesLeavesOutATrackedFileWhoseFolderBecameAFile(t *testing.T) {
+	dir := newRepo(t)
+	folder := filepath.Join(dir, "pkg")
+	writeFile(t, filepath.Join(folder, "x.go"), "package pkg\n")
+	runGit(t, dir, "add", "-A")
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, folder, "plain\n")
+
+	got := listFiles(t, dir, "", testFileLimit).Files
+	if want := []string{"a.txt", "pkg"}; !slices.Equal(got, want) {
+		t.Fatalf("files = %q, want %q", got, want)
+	}
+}
+
 func TestListFilesEmptyListIsNotNull(t *testing.T) {
 	dir := newRepo(t)
 	if err := os.Remove(filepath.Join(dir, "a.txt")); err != nil {

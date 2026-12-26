@@ -717,7 +717,7 @@
   {
     "id": "cli.account.usage",
     "description": "Ligne d'usage de herrscher account, avec ses sous-commandes",
-    "other": "usage : herrscher account list | add <vendor> <nom> | remove <vendor> <nom> | default <vendor> <nom>"
+    "other": "usage : herrscher account list | add <vendor> <nom> [--host <hôte>] | remove <vendor> <nom> | default <vendor> <nom>"
   },
   {
     "id": "cli.account.resolve_home",
@@ -758,6 +758,11 @@
     "id": "cli.account.login_failed",
     "description": "Erreur : la connexion du fournisseur pour un nouveau profil a échoué, et son dossier est conservé",
     "other": "connexion {{.Vendor}} pour {{.Name}} échouée, le dossier du profil est conservé, relancez add ou supprimez-le"
+  },
+  {
+    "id": "cli.account.host_login_failed",
+    "description": "Erreur : la connexion d'un compte sur un hôte a échoué ou n'a pas pu s'ouvrir, le message de ssh ou de l'hôte s'est affiché juste avant",
+    "other": "la connexion de {{.Vendor}}/{{.Name}} sur l'hôte {{.Host}} a échoué ou n'a pas pu s'ouvrir"
   },
   {
     "id": "cli.account.added",
@@ -2315,6 +2320,11 @@
     "other": "dire si un hôte peut porter une session : ssh, herrscher, workspace, git"
   },
   {
+    "id": "cli.help.cmd.host.accounts",
+    "description": "Help of the command host accounts",
+    "other": "lister les comptes de fournisseur connectés sur les hôtes, avec leur état"
+  },
+  {
     "id": "cli.help.cmd.host.provision",
     "description": "Help of the command host provision",
     "other": "reconstruire et réinstaller herrscher sur un hôte depuis la source configurée"
@@ -2449,6 +2459,16 @@
     "id": "cli.help.param.host.check.name",
     "description": "Help of the --name param of the command host check",
     "other": "nom de l'hôte ; accepte aussi un argument nu"
+  },
+  {
+    "id": "cli.help.param.host.accounts.name",
+    "description": "Help of the --name param of the command host accounts",
+    "other": "nom de l'hôte, tous les hôtes si absent ; accepte aussi un argument nu"
+  },
+  {
+    "id": "cli.help.param.account.add.host",
+    "description": "Help of the --host param of the command account add",
+    "other": "hôte enregistré sur lequel connecter le compte, cette machine si absent"
   },
   {
     "id": "cli.help.cmd.schedule.add",
@@ -3816,6 +3836,16 @@
     "id": "cli.host.fault.remote_profile_absent",
     "description": "Erreur d'un changement de compte de session vérifié sur une autre machine qui n'a pas le profil",
     "other": "le compte n'est pas configuré sur l'autre machine : créez-le là-bas et connectez-vous, puis réessayez"
+  },
+  {
+    "id": "cli.host.fault.account_disconnected",
+    "description": "Raison donnée par un hôte qui refuse un de ses comptes, écrite dans le journal du daemon",
+    "other": "la CLI du fournisseur sur cette machine dit que le compte n'est pas connecté"
+  },
+  {
+    "id": "cli.host.fault.host_account",
+    "description": "Refus d'un compte que son hôte n'a pas connecté, avec la commande qui le connecte",
+    "other": "le compte {{.Name}} de {{.Vendor}} n'est pas connecté sur {{.Host}} : lancez `herrscher account add {{.Vendor}} {{.Name}} --host {{.Host}}`, puis réessayez"
   },
   {
     "id": "cli.host.fault.remote_account",
@@ -8320,6 +8350,16 @@
     "other": "le herrscher installé ne répond pas à --help"
   },
   {
+    "id": "cli.host.accounts.unreadable",
+    "description": "Note of host accounts, the herrscher of the host did not give a list that can be read, its technical cause follows",
+    "other": "le herrscher de l'hôte n'a pas donné la liste de ses comptes"
+  },
+  {
+    "id": "cli.host.accounts.no_host",
+    "description": "Reply of host accounts when no host is registered",
+    "other": "aucun hôte enregistré"
+  },
+  {
     "id": "cli.host.check.drift",
     "description": "Note of host check, the provisioned version differs from the source checkout",
     "other": "installé {{.Version}} mais les sources sont à {{.Source}} : lancez `host provision {{.Host}}`"
@@ -11179,6 +11219,16 @@
     "other": "les propositions en attente ne peuvent pas être écrites dans leur registre"
   },
   {
+    "id": "cli.host.fault.connector_posted_notices_read",
+    "description": "Erreur signalée quand les notices publiées et pas encore acquittées ne peuvent pas être lues",
+    "other": "les notices publiées en attente d'acquittement ne peuvent pas être lues dans leur registre"
+  },
+  {
+    "id": "cli.host.fault.connector_posted_notices_write",
+    "description": "Erreur signalée quand les notices publiées et pas encore acquittées ne peuvent pas être écrites",
+    "other": "les notices publiées en attente d'acquittement ne peuvent pas être écrites dans leur registre"
+  },
+  {
     "id": "cli.host.fault.connector_proposals_full",
     "description": "Refus montré à une session qui propose alors que la famille tient déjà le maximum de propositions en attente",
     "one": "la famille tient déjà {{.Count}} proposition en attente : gardez-la ou ignorez-la avant d'en proposer une autre",
@@ -12032,6 +12082,11 @@
     "id": "cli.session.banner.no_project",
     "description": "Ligne annonçant une session créée sans projet, affichée avant la bannière de la session",
     "other": "aucun projet pour l'instant : la session travaille dans un dossier neutre, rattachez-la avec herrscher session open-project"
+  },
+  {
+    "id": "cli.session.banner.host",
+    "description": "Ligne annonçant une session créée sur un hôte, affichée avant la bannière de la session",
+    "other": "tourne sur l'hôte {{.Host}} : ses fichiers, ses commandes et son compte ({{.Account}}) sont ceux de cet hôte"
   },
   {
     "id": "cli.agent.self_bin_unnamed",

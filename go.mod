@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	filippo.io/age v1.4.0
 	github.com/Herrscherd/herrscher-antigravity-backend v0.7.0
-	github.com/Herrscherd/herrscher-calendar v0.11.0
+	github.com/Herrscherd/herrscher-calendar v0.12.0
 	github.com/Herrscherd/herrscher-claude-backend v0.31.0
 	github.com/Herrscherd/herrscher-codex-backend v0.20.0
 	github.com/Herrscherd/herrscher-contracts v0.130.0

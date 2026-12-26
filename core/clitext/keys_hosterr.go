@@ -8,6 +8,8 @@ import (
 const (
 	HostFaultConversationAccount          = "cli.host.fault.conversation_account"
 	HostFaultRemoteProfileAbsent          = "cli.host.fault.remote_profile_absent"
+	HostFaultHostAccount                  = "cli.host.fault.host_account"
+	HostFaultAccountDisconnected          = "cli.host.fault.account_disconnected"
 	HostFaultRemoteAccount                = "cli.host.fault.remote_account"
 	HostFaultSessionTurn                  = "cli.host.fault.session_turn"
 	HostFaultBackendCLIMissing            = "cli.host.fault.backend_cli_missing"
@@ -200,6 +202,8 @@ func hostErrKeys() map[Key][]string {
 	return map[Key][]string{
 		HostFaultConversationAccount:          nil,
 		HostFaultRemoteProfileAbsent:          nil,
+		HostFaultHostAccount:                  {ParamVendor, ParamName, ParamHost},
+		HostFaultAccountDisconnected:          nil,
 		HostFaultRemoteAccount:                nil,
 		HostFaultSessionTurn:                  nil,
 		HostFaultBackendCLIMissing:            nil,

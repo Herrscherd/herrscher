@@ -190,9 +190,9 @@ func nativeHome(vendor string) string {
 func (a *usageAccounts) targets() []usage.Target {
 	profiles := a.profiles()
 	var targets []usage.Target
-	backends := contracts.Default.Backends()
-	for index := range backends {
-		plugin := backends[index]
+	installed := contracts.Default.Backends()
+	for index := range installed {
+		plugin := installed[index]
 		if plugin.Limits == nil {
 			continue
 		}
@@ -257,14 +257,14 @@ func keyHintOf(kind string, getenv func(string) string) string {
 }
 
 func limitReader(plugin contracts.Plugin, getenv func(string) string, models *modelcatalog.Discovery) contracts.LimitReader {
-	backends := contracts.Default.Backends()
+	installed := contracts.Default.Backends()
 	return func(ctx context.Context, access contracts.ProbeAccess) (contracts.LimitReport, error) {
 		cfg, err := contracts.Resolve(plugin.Manifest.Config, getenv)
 		if err != nil {
 			return contracts.LimitReport{}, err
 		}
 		access.Config = cfg
-		return plugin.Limits(ctx, models.ProbeAccess(backends, plugin.Manifest.Kind, access))
+		return plugin.Limits(ctx, models.ProbeAccess(installed, plugin.Manifest.Kind, access))
 	}
 }
 

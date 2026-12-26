@@ -20,7 +20,7 @@ var (
 	errConnectionMoveRight = localized.NewSentinel(clitext.HostFaultConnectionMove, "herrscher: moving a connection needs its owner, or an admin of the organisation that owns it: a share never moves one")
 )
 
-func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, relay *relay.Hub, connID, target string) (string, error) {
+func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.Language, store *state.State, routes *relay.Hub, connID, target string) (string, error) {
 	org, err := orgTargetOf(messages, target)
 	if err != nil {
 		return "", err
@@ -41,7 +41,7 @@ func moveConnection(ctx context.Context, messages *clitext.Messages, lang i18n.L
 		}
 		return "", connection.Explain(messages, err, connID)
 	}
-	relay.RevokeConnection(connID)
+	routes.RevokeConnection(connID)
 	return messages.For(lang).Text(clitext.HostConnectionMoved, clitext.Params{clitext.ParamID: connID, clitext.ParamOwner: organisation.Owner(org)}), nil
 }
 

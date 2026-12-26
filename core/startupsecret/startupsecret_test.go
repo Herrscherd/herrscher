@@ -59,7 +59,7 @@ func TestEnvPairsCarryTheWholeSecretOrNothing(t *testing.T) {
 	if got := half.EnvPairs(); len(got) != 0 {
 		t.Errorf("EnvPairs() of half a secret = %v, want empty", got)
 	}
-	if got := capturedFrom(map[string]string{}, AnnounceKeyVar).EnvPairs(); len(got) != 0 {
+	if got := capturedFrom(make(map[string]string), AnnounceKeyVar).EnvPairs(); len(got) != 0 {
 		t.Errorf("EnvPairs() without a secret = %v, want empty", got)
 	}
 }

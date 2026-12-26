@@ -89,6 +89,7 @@ func governedReads() []string {
 		"forge issues",
 		"forge pulls",
 		"worktree list",
+		"worktree rules",
 	}
 }
 
@@ -220,6 +221,7 @@ func governedLevels() map[string]contracts.Level {
 	m["worktree attach"] = contracts.LevelWrite
 	m["worktree delete"] = contracts.LevelAdmin
 	m["worktree prune-merged"] = contracts.LevelAdmin
+	m["worktree set-rules"] = contracts.LevelWrite
 	return m
 }
 

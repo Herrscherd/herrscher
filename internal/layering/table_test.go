@@ -189,6 +189,7 @@ func table() []shelf {
 			"core/internal/session/coordination",
 			"core/internal/session/delivery",
 			"core/internal/session/exchange",
+			"core/internal/session/following",
 			"core/internal/session/handover",
 			"core/internal/session/home",
 			"core/internal/session/launch",

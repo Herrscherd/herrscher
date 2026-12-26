@@ -320,7 +320,6 @@ func serveHub(ctx context.Context, messages *clitext.Messages, gws []Deps, close
 	}))
 	sessions.outboundMaxBytes = cfg.EffectiveOutboundMaxBytes()
 	sessions.fileSenders = outfiles.SendersOf(closers)
-	sessions.salons = deps.homes
 	defer deps.announced.Wait()
 	forges, err := deps.connectors.forgeConnections(ctx)
 	if err != nil {

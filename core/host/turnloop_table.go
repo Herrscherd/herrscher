@@ -51,9 +51,6 @@ type sessionTable struct {
 	keeper        *mcpregistry.Keeper
 	relay         relay.Hub
 	readAdmission func(ctx context.Context, session string) error
-	salons        gatewaySalons
-	followGate    sync.Mutex
-	followLocks   map[string]*sync.Mutex
 	routes        mentionResolver
 	mentionReads  mentionFacts
 

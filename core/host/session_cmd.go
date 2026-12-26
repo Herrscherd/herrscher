@@ -58,8 +58,6 @@ func addSessionVerbs(reg *cli.Registry, messages *clitext.Messages, lang languag
 		sessionSendLeaf(name, sessions),
 		sessionPickLeaf(name, messages, lang, access, approvals, sessions),
 		sessionSeenLeaf(name, seen),
-		sessionFollowLeaf(name, store, sessions, lang),
-		sessionUnfollowLeaf(name, store, sessions, lang),
 	}
 	lot = append(lot, coordinationCommands(name, lang, store, sessions, warnings, seedCoord)...)
 	if err := errors.Join(failures...); err != nil {

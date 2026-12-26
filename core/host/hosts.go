@@ -65,11 +65,11 @@ func newHostDesk(messages *clitext.Messages, options Options, store *state.State
 	})
 }
 
-func mountHosts(reg *cli.Registry, messages *clitext.Messages, options Options, store *state.State) error {
+func mountHosts(reg *cli.Registry, messages *clitext.Messages, options Options, desk *fleet.Desk) error {
 	family, err := fleetcmd.Family(fleetcmd.Needs{
 		Messages:       messages,
 		Lang:           options.live.Get,
-		Desk:           newHostDesk(messages, options, store),
+		Desk:           desk,
 		ProvisionLimit: hostProvisionLimit,
 		TailnetPort:    func() (int, error) { return configuredTailnetPort(messages) },
 	})

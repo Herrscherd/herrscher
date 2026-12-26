@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Herrscherd/herrscher/core/backendfixture"
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove"
@@ -128,6 +129,14 @@ type world struct {
 	restarts    []string
 	handed      int
 
+	agent        relocation.Agent
+	agentKnown   bool
+	turnStarted  time.Time
+	turnRunning  bool
+	lastTurn     time.Duration
+	turnMeasured bool
+	now          time.Time
+
 	writerErr error
 	pending   bool
 	carried   sessionmove.Uncommitted
@@ -164,6 +173,8 @@ func (w *world) mover(lifetime context.Context) *relocation.Mover {
 			}
 		},
 		ApprovalPending: func(string) bool { return w.pending },
+		Turns:           w,
+		Now:             func() time.Time { return w.now },
 		Uncommitted: func(context.Context, string) (sessionmove.Uncommitted, error) {
 			return w.carried, w.carryErr
 		},
@@ -251,6 +262,24 @@ func (w *world) HandOver(context.Context, string) bool {
 	return !w.refusesHand
 }
 
+func (w *world) AgentOn(context.Context, relocation.Session, string) (relocation.Agent, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.agent, w.agentKnown
+}
+
+func (w *world) TurnStartedAt(string) (time.Time, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.turnStarted, w.turnRunning
+}
+
+func (w *world) LastTurn(string) (time.Duration, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.lastTurn, w.turnMeasured
+}
+
 func (w *world) Allow(relocation.Session, string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -317,5 +346,10 @@ func (w *world) requireOnOrigin(t *testing.T) {
 func onOriginAs(backend string) relocation.Session {
 	session := onOrigin()
 	session.Backend = backend
+	return session
+}
+
+func withoutToken(session relocation.Session) relocation.Session {
+	session.ResumeToken = ""
 	return session
 }

@@ -86,15 +86,16 @@ func (d *Desk) Start(ctx context.Context, name string) error {
 	}
 	defer release()
 	if d.reachable(ctx, host) {
-		return cmp.Or(d.recordAnswer(name, false), error(ErrAlreadyReachable))
+		return cmp.Or(d.recordAnswer(name, false, 0), error(ErrAlreadyReachable))
 	}
+	began := d.now()
 	if failure := d.runStart(ctx, host.StartCommand); failure != nil {
 		return failure
 	}
 	if !d.waitForAnswer(ctx, host) {
 		return ErrStillSilent
 	}
-	return d.recordAnswer(name, true)
+	return d.recordAnswer(name, true, d.now().Sub(began))
 }
 
 func (d *Desk) claimStart(name string) (func(), bool) {
@@ -136,7 +137,7 @@ func (d *Desk) waitForAnswer(ctx context.Context, host Host) bool {
 	}
 }
 
-func (d *Desk) recordAnswer(name string, started bool) error {
+func (d *Desk) recordAnswer(name string, started bool, took time.Duration) error {
 	now := d.now().UTC()
 	_, err := d.hosts.UpdateHost(name, func(current *Host) error {
 		answers := true
@@ -144,6 +145,8 @@ func (d *Desk) recordAnswer(name string, started bool) error {
 		current.ReachableAt = &now
 		if started {
 			current.StartAt = &now
+			seconds := int(took.Round(time.Second).Seconds())
+			current.StartSeconds = &seconds
 		}
 		return nil
 	})

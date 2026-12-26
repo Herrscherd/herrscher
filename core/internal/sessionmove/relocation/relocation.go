@@ -83,8 +83,15 @@ type Sides struct {
 type Hosts interface {
 	Allow(session Session, host string) error
 	AllowAccount(ctx context.Context, session Session, host string) error
+	AgentOn(ctx context.Context, session Session, host string) (Agent, bool)
 	Reserve(ctx context.Context, host string) (release func(), err error)
 	Sides(session Session, host string) (Sides, error)
+}
+
+// TurnClock gives when the turn in progress of a session started and how long its last turn took.
+type TurnClock interface {
+	TurnStartedAt(name string) (time.Time, bool)
+	LastTurn(name string) (time.Duration, bool)
 }
 
 // Needs is what a Mover works with. CheckWriter refuses a caller who may not act on a session. PostponedFailed tells the
@@ -93,6 +100,8 @@ type Hosts interface {
 type Needs struct {
 	Sessions        Sessions
 	Hosts           Hosts
+	Turns           TurnClock
+	Now             func() time.Time
 	CheckWriter     func(ctx context.Context, session string) error
 	PostponedFailed func(ctx context.Context, request Request, cause error)
 	ApprovalPending func(session string) bool
@@ -124,6 +133,9 @@ type Mover struct {
 
 // New returns the mover that works with needs. The moves it postpones are cancelled with lifetime.
 func New(lifetime context.Context, needs Needs) *Mover {
+	if needs.Now == nil {
+		needs.Now = time.Now
+	}
 	return &Mover{needs: needs, postponed: newPostponedMoves(lifetime)}
 }
 

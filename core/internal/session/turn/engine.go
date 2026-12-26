@@ -132,7 +132,7 @@ func (e *Engine) handle(ctx context.Context, item backlog.Item) bool {
 	e.needs.Compaction.Measured(0)
 	taken.run(ctx)
 	e.needs.Signature.Clear()
-	e.slot.close()
+	e.slot.close(e.needs.Now())
 	e.needs.Compaction.Automatic(ctx)
 	return true
 }
@@ -150,6 +150,11 @@ func (e *Engine) Working() bool {
 // StartedAt gives the instant the running turn was opened, and whether one is.
 func (e *Engine) StartedAt() (time.Time, bool) {
 	return e.slot.openedAt()
+}
+
+// LastTurn gives how long the last turn of the session took from its opening to its end, and whether one has ended.
+func (e *Engine) LastTurn() (time.Duration, bool) {
+	return e.slot.lastTurn()
 }
 
 // Activity gives the last thought or status of the running turn, and whether it has one.

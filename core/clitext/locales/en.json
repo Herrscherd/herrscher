@@ -15449,6 +15449,91 @@
     "other": "skill {{.Name}} imported as version {{.Version}}; the source folder was not modified, moved or deleted"
   },
   {
+    "id": "cli.help.param.skill.session",
+    "description": "Help of the --session flag of skill list and skill show",
+    "other": "show the reasons the skills have in this session and the copies of its projection changed by hand (local operator only)"
+  },
+  {
+    "id": "cli.host.fault.skill_session_local",
+    "description": "Error of a skill command for a caller who is not the local operator",
+    "other": "the reasons a skill has in a session are shown to the local operator only"
+  },
+  {
+    "id": "cli.host.fault.skill_session_unknown",
+    "description": "Error of a skill command for an unknown session name",
+    "other": "unknown session: {{.Name}}"
+  },
+  {
+    "id": "cli.host.skill_lib.copy_edited",
+    "description": "Line of a skill in a session whose copy a person changed by hand",
+    "other": "copy changed by hand in this session, no longer updated: {{.Name}} at {{.Path}}"
+  },
+  {
+    "id": "cli.host.skill_lib.copy_kept",
+    "description": "Line of a copy kept aside for a session",
+    "other": "copy kept aside for this session: {{.Path}}"
+  },
+  {
+    "id": "cli.host.skill_lib.copy",
+    "description": "cli.host.skill_lib.copy",
+    "other": "copy in {{.Root}}: {{.State}}"
+  },
+  {
+    "id": "cli.host.skill_lib.root_unreadable",
+    "description": "cli.host.skill_lib.root_unreadable",
+    "other": "root {{.Root}} cannot be read: {{.Reason}}"
+  },
+  {
+    "id": "cli.host.skill_lib.use_agent",
+    "description": "cli.host.skill_lib.use_agent",
+    "other": "used by agent {{.Agent}}"
+  },
+  {
+    "id": "cli.host.skill_lib.use_default",
+    "description": "cli.host.skill_lib.use_default",
+    "other": "used by the sessions without agent"
+  },
+  {
+    "id": "cli.host.skill_lib.use_always",
+    "description": "cli.host.skill_lib.use_always",
+    "other": "always"
+  },
+  {
+    "id": "cli.host.skill_lib.use_when",
+    "description": "cli.host.skill_lib.use_when",
+    "other": "when {{.When}} exists in the session folder"
+  },
+  {
+    "id": "cli.host.skill_reason.active",
+    "description": "cli.host.skill_reason.active",
+    "other": "loaded"
+  },
+  {
+    "id": "cli.host.skill_reason.not_activated",
+    "description": "cli.host.skill_reason.not_activated",
+    "other": "not activated"
+  },
+  {
+    "id": "cli.host.skill_reason.condition_unmet",
+    "description": "cli.host.skill_reason.condition_unmet",
+    "other": "its condition is not met in the session folder"
+  },
+  {
+    "id": "cli.host.skill_reason.unreadable",
+    "description": "cli.host.skill_reason.unreadable",
+    "other": "its record cannot be read"
+  },
+  {
+    "id": "cli.host.skill_reason.not_visible",
+    "description": "cli.host.skill_reason.not_visible",
+    "other": "the person of this session does not see this skill"
+  },
+  {
+    "id": "cli.host.skill_reason.condition_unknown",
+    "description": "cli.host.skill_reason.condition_unknown",
+    "other": "its condition cannot be checked: {{.Reason}}"
+  },
+  {
     "id": "cli.host.skill_lib.promoted",
     "description": "cli.host.skill_lib.promoted",
     "other": "skill {{.Name}} promoted as version {{.Version}} from {{.Key}}; the memory was not modified"

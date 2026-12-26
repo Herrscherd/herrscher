@@ -65,11 +65,13 @@ func SkillProjectionOf(ctx context.Context, statePath, dir, session string) brid
 	return projection
 }
 
-func sessionStandings(statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
+type standingsReader func(lib *skilllibrary.Library, uses []skilllibrary.Activation, dir string, visible func(skilllibrary.Owner) bool) ([]skilllibrary.Standing, error)
+
+func sessionStandings(read standingsReader, statePath, dir, session string, live *state.State) ([]skilllibrary.Standing, error) {
 	found, _ := live.FindSession(session)
 	actor, actorErr := actorOfPrincipal(live, authz.SessionPrincipal(session))
 	circles := skillCircles{store: live}
-	standings, err := skilllibrary.Standings(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
+	standings, err := read(skilllibrary.Open(skillLibraryRoot(statePath), nil), live.SkillActivationsFor(found.Agent, found.Parent), dir, func(owner skilllibrary.Owner) bool {
 		return actor.Linked() && circles.Reads(actor, owner)
 	})
 	return standings, errors.Join(actorErr, err)
@@ -82,7 +84,7 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 		if err != nil {
 			return bridge.ProjectionReport{}, err
 		}
-		standings, listErr := sessionStandings(statePath, dir, session, live)
+		standings, listErr := sessionStandings(skilllibrary.Standings, statePath, dir, session, live)
 		if standings == nil {
 			return bridge.ProjectionReport{}, listErr
 		}
@@ -91,6 +93,31 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 		report, projectErr := lib.Project(ctx, skilllibrary.Projection{Base: skillProjectionBase(statePath), Session: session, Incarnation: incarnation, Dirs: declaration.SkillsDirs(), Live: sessionLiveAs(statePath, session, incarnation)}, standings)
 		return bridge.ProjectionReport{Diverged: report.Diverged, SetAside: report.SetAside, Unseen: unseenSkills(standings)}, errors.Join(listErr, projectErr)
 	}
+}
+
+func sessionSkillsOf(statePath, session string) (skilllibrary.SessionSkills, bool, error) {
+	live, err := state.ReadState(statePath)
+	if err != nil {
+		return skilllibrary.SessionSkills{}, false, err
+	}
+	found, known := live.FindSession(session)
+	if !known {
+		return skilllibrary.SessionSkills{}, false, nil
+	}
+	standings, err := sessionStandings(skilllibrary.ReadStandings, statePath, seedRunDir(found), session, live)
+	if err != nil {
+		return skilllibrary.SessionSkills{}, true, err
+	}
+	edits, fault := projectionEdits(skillProjectionBase(statePath), session)
+	return skilllibrary.SessionSkills{Standings: standings, Edits: edits, Fault: fault}, true, nil
+}
+
+func projectionEdits(base, session string) ([]skilllibrary.ProjectionEdit, *skilllibrary.RootFault) {
+	edits, err := skilllibrary.InspectProjection(base, session)
+	if err != nil {
+		return nil, &skilllibrary.RootFault{Root: filepath.Join(base, session), Err: err}
+	}
+	return edits, nil
 }
 
 func sessionLive(statePath, session string) func() (bool, error) {

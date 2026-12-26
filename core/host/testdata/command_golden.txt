@@ -237,7 +237,7 @@ node	skill activate	read_only=false	access=skill/administrer	reach=all=false own
 node	skill create	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=owner,note,body,from
 node	skill edit	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=note,body,from,expect
 node	skill import	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=owner,note,from
-node	skill list	read_only=true	access=-	reach=all=true own=true other=true	params=limit
+node	skill list	read_only=true	access=-	reach=all=true own=true other=true	params=limit,session
 node	skill promote	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=owner,note,as
 node	skill proposal	read_only=true	access=skill/lire	reach=all=false own=true other=false	params=file
 node	skill proposals	read_only=true	access=skill/lire	reach=all=false own=true other=false	params=
@@ -249,7 +249,7 @@ node	skill repo list	read_only=true	access=skill/lire	reach=all=false own=true o
 node	skill repo unfollow	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=
 node	skill revert	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=to*,note
 node	skill share	read_only=false	access=skill/écrire	reach=all=false own=true other=false	params=owner*
-node	skill show	read_only=true	access=skill/lire	reach=all=false own=true other=false	params=
+node	skill show	read_only=true	access=skill/lire	reach=all=false own=true other=false	params=session
 node	skill versions	read_only=true	access=skill/lire	reach=all=false own=true other=false	params=
 node	ui apps delete	read_only=false	access=ui/écrire	reach=all=false own=true other=false	params=id*,if-revision
 node	ui apps get	read_only=true	access=-	reach=all=false own=true other=false	params=id*
@@ -2958,8 +2958,8 @@ argv	skill edit	json=false	skill edit --note golden-value --body golden-value --
 argv	skill edit	json=true	skill edit --note golden-value --body golden-value --from golden-value --expect golden-value --json
 argv	skill import	json=false	skill import --owner golden-value --note golden-value --from golden-value
 argv	skill import	json=true	skill import --owner golden-value --note golden-value --from golden-value --json
-argv	skill list	json=false	skill list --limit golden-value
-argv	skill list	json=true	skill list --limit golden-value --json
+argv	skill list	json=false	skill list --limit golden-value --session golden-value
+argv	skill list	json=true	skill list --limit golden-value --session golden-value --json
 argv	skill promote	json=false	skill promote --owner golden-value --note golden-value --as golden-value
 argv	skill promote	json=true	skill promote --owner golden-value --note golden-value --as golden-value --json
 argv	skill proposal	json=false	skill proposal --file golden-value
@@ -2982,8 +2982,8 @@ argv	skill revert	json=false	skill revert --to golden-value --note golden-value
 argv	skill revert	json=true	skill revert --to golden-value --note golden-value --json
 argv	skill share	json=false	skill share --owner golden-value
 argv	skill share	json=true	skill share --owner golden-value --json
-argv	skill show	json=false	skill show
-argv	skill show	json=true	skill show --json
+argv	skill show	json=false	skill show --session golden-value
+argv	skill show	json=true	skill show --session golden-value --json
 argv	skill versions	json=false	skill versions
 argv	skill versions	json=true	skill versions --json
 argv	ui apps delete	json=false	ui apps delete --id golden-value --if-revision golden-value
@@ -3542,6 +3542,7 @@ shown	skill import	owner	masked=false	canary=true
 shown	skill import	note	masked=false	canary=true
 shown	skill import	from	masked=false	canary=true
 shown	skill list	limit	masked=false	canary=true
+shown	skill list	session	masked=false	canary=true
 shown	skill promote	owner	masked=false	canary=true
 shown	skill promote	note	masked=false	canary=true
 shown	skill promote	as	masked=false	canary=true
@@ -3558,6 +3559,7 @@ shown	skill repo follow	yes	masked=false	canary=true
 shown	skill revert	to	masked=false	canary=true
 shown	skill revert	note	masked=false	canary=true
 shown	skill share	owner	masked=false	canary=true
+shown	skill show	session	masked=false	canary=true
 shown	ui apps delete	id	masked=false	canary=true
 shown	ui apps delete	if-revision	masked=false	canary=true
 shown	ui apps get	id	masked=false	canary=true
@@ -4103,6 +4105,7 @@ novalue	skill edit	expect	en=skill edit: flag --expect needs a value	fr=skill ed
 novalue	skill import	owner	en=skill import: flag --owner needs a value	fr=skill import : l'option --owner attend une valeur
 novalue	skill import	note	en=skill import: flag --note needs a value	fr=skill import : l'option --note attend une valeur
 novalue	skill import	from	en=skill import: flag --from needs a value	fr=skill import : l'option --from attend une valeur
+novalue	skill list	session	en=skill list: flag --session needs a value	fr=skill list : l'option --session attend une valeur
 novalue	skill promote	owner	en=skill promote: flag --owner needs a value	fr=skill promote : l'option --owner attend une valeur
 novalue	skill promote	note	en=skill promote: flag --note needs a value	fr=skill promote : l'option --note attend une valeur
 novalue	skill promote	as	en=skill promote: flag --as needs a value	fr=skill promote : l'option --as attend une valeur
@@ -4119,6 +4122,7 @@ novalue	skill revert	to	en=skill revert: flag --to needs a value	fr=skill revert
 novalue	skill revert	note	en=skill revert: flag --note needs a value	fr=skill revert : l'option --note attend une valeur
 missing	skill share	en=skill share: missing required --owner	fr=skill share : --owner est obligatoire
 novalue	skill share	owner	en=skill share: flag --owner needs a value	fr=skill share : l'option --owner attend une valeur
+novalue	skill show	session	en=skill show: flag --session needs a value	fr=skill show : l'option --session attend une valeur
 missing	ui apps delete	en=ui apps delete: missing required --id	fr=ui apps delete : --id est obligatoire
 novalue	ui apps delete	id	en=ui apps delete: flag --id needs a value	fr=ui apps delete : l'option --id attend une valeur
 novalue	ui apps delete	if-revision	en=ui apps delete: flag --if-revision needs a value	fr=ui apps delete : l'option --if-revision attend une valeur
@@ -4478,7 +4482,7 @@ help	en	  skill activate [--name <name>] [--agent <agent>] [--default] [--when <
 help	en	  skill create [--owner <owner>] [--note <note>] [--body <body>] [--from <from>]: create a skill in the library from a body or from a local folder
 help	en	  skill edit [--note <note>] [--body <body>] [--from <from>] [--expect <expect>]: write a new version of a skill of the library
 help	en	  skill import [--owner <owner>] [--note <note>] [--from <from>]: list the skills that can be imported from the installed roots, or import one of them into the library as a copy
-help	en	  skill list [--limit]: list the skills agents wrote for themselves, with their state, approval and last use
+help	en	  skill list [--limit] [--session <session>]: list the skills agents wrote for themselves, with their state, approval and last use
 help	en	  skill promote [--owner <owner>] [--note <note>] [--as <as>]: copy a skill learned in the memory into the library as a new skill, the memory staying unchanged
 help	en	  skill proposal [--file <file>]: show one proposal with its differences from the current version
 help	en	  skill proposals: list the open proposals of the skills you can see
@@ -4490,7 +4494,7 @@ help	en	  skill repo list: list the followed git repositories of skills
 help	en	  skill repo unfollow: stop following the repository whose number is given: its skills stay in the library
 help	en	  skill revert --to <to> [--note <note>]: write a new version that copies an older version of a skill of the library
 help	en	  skill share --owner <owner>: move a skill of the library to another owner
-help	en	  skill show: show a skill of the library: its header, description, other files and body
+help	en	  skill show [--session <session>]: show a skill of the library: its header, description, other files and body
 help	en	  skill versions: list the versions of a skill of the library, newest first
 help	en	  ui apps delete --id <id> [--if-revision <if-revision>]: delete an app of the person
 help	en	  ui apps get --id <id>: print one app of the person with its revision: {"revision": ..., "app": ...}
@@ -4750,7 +4754,7 @@ help	fr	  skill activate [--name <name>] [--agent <agent>] [--default] [--when <
 help	fr	  skill create [--owner <owner>] [--note <note>] [--body <body>] [--from <from>]: créer une compétence dans la bibliothèque à partir d'un corps ou d'un dossier local
 help	fr	  skill edit [--note <note>] [--body <body>] [--from <from>] [--expect <expect>]: écrire une nouvelle version d'une compétence de la bibliothèque
 help	fr	  skill import [--owner <owner>] [--note <note>] [--from <from>]: lister les compétences importables depuis les racines installées, ou en importer une dans la bibliothèque comme copie
-help	fr	  skill list [--limit]: lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage
+help	fr	  skill list [--limit] [--session <session>]: lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage
 help	fr	  skill promote [--owner <owner>] [--note <note>] [--as <as>]: copier une compétence apprise dans la mémoire vers la bibliothèque comme nouvelle compétence, la mémoire restant inchangée
 help	fr	  skill proposal [--file <file>]: montrer une proposition avec ses différences par rapport à la version courante
 help	fr	  skill proposals: lister les propositions ouvertes des skills que vous voyez
@@ -4762,7 +4766,7 @@ help	fr	  skill repo list: lister les dépôts git de skills suivis
 help	fr	  skill repo unfollow: arrêter de suivre le dépôt dont le numéro est donné : ses skills restent dans la bibliothèque
 help	fr	  skill revert --to <to> [--note <note>]: écrire une nouvelle version qui reprend une version plus ancienne d'une compétence de la bibliothèque
 help	fr	  skill share --owner <owner>: transférer une compétence de la bibliothèque à un autre propriétaire
-help	fr	  skill show: afficher une compétence de la bibliothèque : en-tête, description, autres fichiers et corps
+help	fr	  skill show [--session <session>]: afficher une compétence de la bibliothèque : en-tête, description, autres fichiers et corps
 help	fr	  skill versions: lister les versions d'une compétence de la bibliothèque, la plus récente d'abord
 help	fr	  ui apps delete --id <id> [--if-revision <if-revision>]: supprime une app de la personne
 help	fr	  ui apps get --id <id>: affiche une app de la personne avec sa révision : {"revision": ..., "app": ...}
@@ -5022,7 +5026,7 @@ specs-json	en	[{"path":["skill","activate"],"help":"make a library skill active 
 specs-json	en	[{"path":["skill","create"],"help":"create a skill in the library from a body or from a local folder","params":[{"name":"owner","help":"the owner of the skill: me (default), project:\u003cname\u003e or org:\u003cname\u003e","value":true,"shown":"plain"},{"name":"note","help":"a note for the new version","value":true,"shown":"plain"},{"name":"body","help":"the text of SKILL.md, instead of --from","value":true,"shown":"plain"},{"name":"from","help":"a folder of the daemon's disk holding the skill: local operator only","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","edit"],"help":"write a new version of a skill of the library","params":[{"name":"note","help":"a note for the new version","value":true,"shown":"plain"},{"name":"body","help":"the text of SKILL.md, instead of --from","value":true,"shown":"plain"},{"name":"from","help":"a folder of the daemon's disk holding the skill: local operator only","value":true,"shown":"plain"},{"name":"expect","help":"the version the edit replaces: refused when the skill has moved on","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","import"],"help":"list the skills that can be imported from the installed roots, or import one of them into the library as a copy","params":[{"name":"owner","help":"the owner of the skill: me (default), project:\u003cname\u003e or org:\u003cname\u003e","value":true,"shown":"plain"},{"name":"note","help":"a note for the new version","value":true,"shown":"plain"},{"name":"from","help":"a folder of the daemon's disk holding the skill: local operator only","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
-specs-json	en	[{"path":["skill","list"],"help":"list the skills agents wrote for themselves, with their state, approval and last use","params":[{"name":"limit","help":"max learned skills shown (default 50); library rows are never cut","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
+specs-json	en	[{"path":["skill","list"],"help":"list the skills agents wrote for themselves, with their state, approval and last use","params":[{"name":"limit","help":"max learned skills shown (default 50); library rows are never cut","shown":"plain"},{"name":"session","help":"show the reasons the skills have in this session and the copies of its projection changed by hand (local operator only)","value":true,"shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	en	[{"path":["skill","promote"],"help":"copy a skill learned in the memory into the library as a new skill, the memory staying unchanged","params":[{"name":"owner","help":"the owner of the skill: me (default), project:\u003cname\u003e or org:\u003cname\u003e","value":true,"shown":"plain"},{"name":"note","help":"a note for the new version","value":true,"shown":"plain"},{"name":"as","help":"the name the skill takes in the library (the last part of the key by default)","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","proposal"],"help":"show one proposal with its differences from the current version","params":[{"name":"file","help":"the file of the proposal to read whole, a path inside the skill","value":true,"shown":"plain"}],"effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","proposals"],"help":"list the open proposals of the skills you can see","effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
@@ -5034,7 +5038,7 @@ specs-json	en	[{"path":["skill","repo","list"],"help":"list the followed git rep
 specs-json	en	[{"path":["skill","repo","unfollow"],"help":"stop following the repository whose number is given: its skills stay in the library","effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":180000000000}]
 specs-json	en	[{"path":["skill","revert"],"help":"write a new version that copies an older version of a skill of the library","params":[{"name":"to","help":"the version to bring back","required":true,"value":true,"shown":"plain"},{"name":"note","help":"a note for the new version","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","share"],"help":"move a skill of the library to another owner","params":[{"name":"owner","help":"the owner of the skill: me (default), project:\u003cname\u003e or org:\u003cname\u003e","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
-specs-json	en	[{"path":["skill","show"],"help":"show a skill of the library: its header, description, other files and body","effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
+specs-json	en	[{"path":["skill","show"],"help":"show a skill of the library: its header, description, other files and body","params":[{"name":"session","help":"show the reasons the skills have in this session and the copies of its projection changed by hand (local operator only)","value":true,"shown":"plain"}],"effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
 specs-json	en	[{"path":["skill","versions"],"help":"list the versions of a skill of the library, newest first","effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
 specs-json	en	[{"path":["ui","apps","delete"],"help":"delete an app of the person","params":[{"name":"id","help":"The app identifier: 1 to 48 lowercase letters, digits and hyphens, not starting or ending with a hyphen","required":true,"value":true,"shown":"plain"},{"name":"if-revision","help":"save only if the stored profile still has this revision, the one ui prefs get printed","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"ui","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["ui","apps","get"],"help":"print one app of the person with its revision: {\"revision\": ..., \"app\": ...}","params":[{"name":"id","help":"The app identifier: 1 to 48 lowercase letters, digits and hyphens, not starting or ending with a hyphen","required":true,"value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
@@ -5294,7 +5298,7 @@ specs-json	fr	[{"path":["skill","activate"],"help":"rendre une compétence de la
 specs-json	fr	[{"path":["skill","create"],"help":"créer une compétence dans la bibliothèque à partir d'un corps ou d'un dossier local","params":[{"name":"owner","help":"le propriétaire de la skill : me (par défaut), project:\u003cnom\u003e ou org:\u003cnom\u003e","value":true,"shown":"plain"},{"name":"note","help":"une note pour la nouvelle version","value":true,"shown":"plain"},{"name":"body","help":"le texte de SKILL.md, à la place de --from","value":true,"shown":"plain"},{"name":"from","help":"un dossier du disque du démon contenant la skill : opérateur local seulement","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","edit"],"help":"écrire une nouvelle version d'une compétence de la bibliothèque","params":[{"name":"note","help":"une note pour la nouvelle version","value":true,"shown":"plain"},{"name":"body","help":"le texte de SKILL.md, à la place de --from","value":true,"shown":"plain"},{"name":"from","help":"un dossier du disque du démon contenant la skill : opérateur local seulement","value":true,"shown":"plain"},{"name":"expect","help":"la version remplacée : refusé si la skill a changé entre-temps","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","import"],"help":"lister les compétences importables depuis les racines installées, ou en importer une dans la bibliothèque comme copie","params":[{"name":"owner","help":"le propriétaire de la skill : me (par défaut), project:\u003cnom\u003e ou org:\u003cnom\u003e","value":true,"shown":"plain"},{"name":"note","help":"une note pour la nouvelle version","value":true,"shown":"plain"},{"name":"from","help":"un dossier du disque du démon contenant la skill : opérateur local seulement","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
-specs-json	fr	[{"path":["skill","list"],"help":"lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage","params":[{"name":"limit","help":"nombre maximal de skills appris affichés (défaut 50) ; les skills de la bibliothèque ne sont jamais coupés","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
+specs-json	fr	[{"path":["skill","list"],"help":"lister les compétences que les agents se sont écrites, avec leur état, leur approbation et leur dernier usage","params":[{"name":"limit","help":"nombre maximal de skills appris affichés (défaut 50) ; les skills de la bibliothèque ne sont jamais coupés","shown":"plain"},{"name":"session","help":"montrer les raisons qu'ont les compétences dans cette session et les copies de sa projection modifiées à la main (opérateur local seulement)","value":true,"shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	fr	[{"path":["skill","promote"],"help":"copier une compétence apprise dans la mémoire vers la bibliothèque comme nouvelle compétence, la mémoire restant inchangée","params":[{"name":"owner","help":"le propriétaire de la skill : me (par défaut), project:\u003cnom\u003e ou org:\u003cnom\u003e","value":true,"shown":"plain"},{"name":"note","help":"une note pour la nouvelle version","value":true,"shown":"plain"},{"name":"as","help":"le nom que la skill prend dans la bibliothèque (dernier segment de la clé par défaut)","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","proposal"],"help":"montrer une proposition avec ses différences par rapport à la version courante","params":[{"name":"file","help":"le fichier de la proposition à lire en entier, chemin dans le skill","value":true,"shown":"plain"}],"effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","proposals"],"help":"lister les propositions ouvertes des skills que vous voyez","effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
@@ -5306,7 +5310,7 @@ specs-json	fr	[{"path":["skill","repo","list"],"help":"lister les dépôts git d
 specs-json	fr	[{"path":["skill","repo","unfollow"],"help":"arrêter de suivre le dépôt dont le numéro est donné : ses skills restent dans la bibliothèque","effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":180000000000}]
 specs-json	fr	[{"path":["skill","revert"],"help":"écrire une nouvelle version qui reprend une version plus ancienne d'une compétence de la bibliothèque","params":[{"name":"to","help":"la version à rétablir","required":true,"value":true,"shown":"plain"},{"name":"note","help":"une note pour la nouvelle version","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","share"],"help":"transférer une compétence de la bibliothèque à un autre propriétaire","params":[{"name":"owner","help":"le propriétaire de la skill : me (par défaut), project:\u003cnom\u003e ou org:\u003cnom\u003e","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"skill","Level":"écrire"},"bound":60000000000}]
-specs-json	fr	[{"path":["skill","show"],"help":"afficher une compétence de la bibliothèque : en-tête, description, autres fichiers et corps","effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
+specs-json	fr	[{"path":["skill","show"],"help":"afficher une compétence de la bibliothèque : en-tête, description, autres fichiers et corps","params":[{"name":"session","help":"montrer les raisons qu'ont les compétences dans cette session et les copies de sa projection modifiées à la main (opérateur local seulement)","value":true,"shown":"plain"}],"effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
 specs-json	fr	[{"path":["skill","versions"],"help":"lister les versions d'une compétence de la bibliothèque, la plus récente d'abord","effect":"read","access":{"Resource":"skill","Level":"lire"},"bound":60000000000}]
 specs-json	fr	[{"path":["ui","apps","delete"],"help":"supprime une app de la personne","params":[{"name":"id","help":"l'identifiant de l'app, en minuscules, chiffres et tirets","required":true,"value":true,"shown":"plain"},{"name":"if-revision","help":"n'enregistrer que si le profil gardé a encore cette révision, celle renvoyée par ui prefs get","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"ui","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["ui","apps","get"],"help":"affiche une app de la personne avec sa révision : {\"revision\": ..., \"app\": ...}","params":[{"name":"id","help":"l'identifiant de l'app, en minuscules, chiffres et tirets","required":true,"value":true,"shown":"plain"}],"effect":"read","bound":60000000000}]
@@ -5330,7 +5334,7 @@ specs-json	fr	[{"path":["worktree","delete"],"help":"retirer le worktree d'un ch
 specs-json	fr	[{"path":["worktree","delete-branch"],"help":"supprime une branche locale déjà fusionnée dans la base, refusé si elle est extraite dans un worktree ou non fusionnée","params":[{"name":"project","help":"nom du projet de l'espace de travail","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"nom du dépôt de l'espace de travail, par défaut le dépôt du projet","shown":"plain"},{"name":"branch","help":"nom de la branche locale à supprimer","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"dossier","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["worktree","list"],"help":"liste les worktrees gérés par herrscher, avec leur session, branche, base, tête, modifications non commitées et état de fusion","effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["worktree","prune-merged"],"help":"supprime les branches locales déjà fusionnées dans la base, après confirmation par l'empreinte de la liste","params":[{"name":"project","help":"nom du projet de l'espace de travail","required":true,"value":true,"shown":"plain"},{"name":"repo","help":"nom du dépôt de l'espace de travail, par défaut le dépôt du projet","shown":"plain"},{"name":"confirm","help":"empreinte de la liste des branches à supprimer, telle qu'affichée sans cet indicateur","value":true,"shown":"plain"}],"effect":"admin","access":{"Resource":"dossier","Level":"administrer"},"bound":60000000000}]
-exposure	core-total	tools=19	bytes=11770
+exposure	core-total	tools=19	bytes=11955
 exposure	account add	core=false
 exposure	account default	core=false
 exposure	account list	core=false

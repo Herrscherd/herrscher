@@ -94,3 +94,21 @@ func containsSkill(entries []skilllibrary.Activation, name string) bool {
 		return entry.Name == name
 	})
 }
+
+// SkillUsesAll returns, for every skill that some set cites, the sets that cite it, read in one pass over the state.
+func (s *State) SkillUsesAll() map[string][]skilllibrary.SkillUse {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	byName := make(map[string][]skilllibrary.SkillUse)
+	for agentName, entries := range s.SkillAgentUse {
+		addUses(byName, agentName, entries)
+	}
+	addUses(byName, "", s.SkillDefaultUse)
+	return byName
+}
+
+func addUses(byName map[string][]skilllibrary.SkillUse, agentName string, entries []skilllibrary.Activation) {
+	for _, entry := range entries {
+		byName[entry.Name] = append(byName[entry.Name], skilllibrary.SkillUse{Agent: agentName, Condition: entry.Condition})
+	}
+}

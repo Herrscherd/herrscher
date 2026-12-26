@@ -496,6 +496,49 @@ is active in a session only once `skill activate` adds it to that session's set 
 "Activating library skills"), so right after a promotion the learned skill is still the only one
 that loads.
 
+## Where a skill is used and where its copies are
+
+`skill show <name>` and `skill list` tell the operator of this machine where a library skill is
+used and where copies of it sit outside the library. Both are reserved to the local operator: a
+linked person and a session get neither the roots nor the paths, and the fields are absent from
+`--json` rather than empty.
+
+- Uses: each agent that activates the skill, with its condition (`always`, or `when <file>
+  exists in the session folder`), and the sessions without agent when the default set holds it.
+  Activations are shown only to the local operator, who sees every agent: no agent is hidden from
+  them, and none is left out of the count.
+- Copies: each folder of an installed or configured root that holds a skill of the same name,
+  with the same states as `skill import` (identical, older, diverged, unreadable). The roots are
+  read only for the local operator, after that check: a command from anyone else never opens them.
+  A root that cannot be read is reported with its reason without failing the command. Nothing is
+  written to a root: the copies are only described.
+
+### Reasons in a session: `--session <name>`
+
+`skill show <name> --session <name>` and `skill list --session <name>` add what the skills say in
+one session: the reason each library skill has there, and the copies of that session's projection
+that a person changed by hand.
+
+- Reason: `active`, `not_activated` (the skill is not activated for the session), `condition_unmet`,
+  `unreadable` (its record cannot be read), `not_visible` (the session's person does not see the
+  skill), or `condition_unknown` (the session folder cannot be checked). An unknown condition is
+  never reported as unmet: its cause is given beside it. A skill whose condition cannot be checked
+  or whose record cannot be read is a reason of its own, and the other skills are still reported.
+  In `--json` the stable name is `reason` and the cause is `cause`; the text gives the translated
+  phrase. `skill show` has no content to give for a skill whose record cannot be read: it fails with
+  that cause, with or without `--session`.
+- Edits: a copy of the session's projection that a person changed by hand is reported with its
+  path, and herrscher no longer updates it. The copies kept aside for the session, under
+  `.kept/<session>`, appear only in `skill list --session`, with their path; `skill show` does not
+  list them.
+- A projection whose manifest or copies cannot be read does not hide the reasons: `skill list
+  --session` shows its root with the fault in a row that has a `path` and no `name`, and `skill
+  show --session` names the same fault.
+- The reading only reads. It takes no lock, creates no directory and writes no manifest, so the
+  projection stays byte for byte as it was. A session without projection has no edit.
+- Only the local operator can ask. For anyone else the command is refused with the same message
+  whether the session exists or not. For the operator, an unknown session is an error.
+
 ## Following a git repository: `skill repo`
 
 `skill repo follow <origin>` follows a git repository as a source of skills. The origin is a
@@ -506,7 +549,7 @@ contain `:` or `/`; otherwise the address is refused.
 `--ref` picks the branch or tag, `--path` the folder of the repository to read, and `--owner` the
 owner of the skills created.
 
-`follow`, `list`, `unfollow` and `check` need the owner role (the operator) and never run for a session.
+`follow`, `list`, `unfollow` and `check` need the owner role and never run for a session.
 
 The address, the branch or tag and the folder are checked before anything is cloned or recorded, so
 a refused address leaves no trace, and its secret is never written or shown. Without `--yes`,
@@ -530,12 +573,27 @@ while the upstream content stays the same. A local skill that is not followed an
 name is reported as a collision, and nothing is written for it.
 
 - `skill repo list` shows the follows, with their identifier, origin, ref, folder, owner, the
-  instant of the last check, and the commit seen then.
+  instant of the last check, the commit seen then, and the reason of the last check that failed.
 - `skill repo check [identifier] [--yes]` re-reads one follow, or all of them. Changed skills
   become proposals with or without `--yes`. New skills are only announced, and are created only
   with `--yes`.
 - `skill repo unfollow <identifier>` stops the follow. The skills already created stay in the
   library, unlinked from the repository.
+
+The daemon also reviews the followed repositories on its own. A follow whose last check is 24 hours
+old or more is checked again, shortly after the daemon starts and then every ten minutes, one
+repository at a time. The period is fixed, and a restart keeps it, since it is counted from the
+last check recorded for the follow. A check that fails counts as a check: the reason is kept, and
+the repository is not read again before the next 24 hours. A `skill repo check` by hand counts too.
+If the check ran but its record cannot be written, the daemon does not try that follow again before
+24 hours have passed, so the warning is logged at most once per follow in that time; a restart
+forgets this and tries again.
+The review does exactly what `skill repo check` does without `--yes`: changed skills become
+proposals, and new skills are only announced in the output of a check, never created and never
+sent anywhere. No current version moves, and nothing notifies anyone. A review that finds the lock
+held by a command ends that pass without recording anything, and tries again on its next pass.
+When the daemon stops, a clone in progress is cut at once: that cut is not recorded as a failure,
+and the repository is read again on the next start.
 
 A followed skill that no longer exists upstream is reported as missing. It is neither deleted nor
 modified.
@@ -613,15 +671,17 @@ incarnation that is no longer the session's touches nothing, and so does a sync 
 cannot be read. If `.kept` or `.kept/<session>` is a symbolic link or a file, the sync that needs it
 fails with an error and moves nothing, so no copy is written outside the projection.
 
-A manifest that cannot be parsed is set aside with the session directory under `.kept` and reported,
-and nothing is erased. The sync then projects into an empty directory in the same turn. If the
-manifest cannot be set aside, the sync fails and projects nothing.
+A manifest that cannot be parsed is set aside under `.kept` and reported, with the copies of the session
+directory, and nothing is erased. The session directory itself stays in place and is reused: the sync
+then projects into it in the same turn. If the manifest cannot be set aside, the sync fails and projects
+nothing. If the copies cannot be retired either, the whole session directory is set aside as well, so
+the turn reads none of it.
 
 When a session is closed, its projection is retired in the same way and its directory, manifest and
 lock are removed. The wait for the projection lock is bounded to 5 seconds per session, both at a
 close and when the daemon starts and sweeps the projections of sessions gone while it was stopped. A
-projection that cannot be retired within the bound is logged and left in place, and the next start
-retries it. A lock file that the system refuses to open for more than 2 seconds makes the sync fail
+close does not fail on that bound: a projection that cannot be retired within it is logged and left in
+place, and the next start retries it. A lock file that the system refuses to open for more than 2 seconds makes the sync fail
 with that error, instead of waiting for the sync's own deadline.
 
 Copies in the session's own roots (repo, `~/.claude/skills`, config roots) are left byte for byte

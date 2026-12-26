@@ -78,7 +78,6 @@ func acquireRemovable(ctx context.Context, attempt func() (func(), lockState, er
 		case err == nil && state == lockHeld:
 			return release, nil
 		case err == nil && state == lockStale:
-			continue
 		case err == nil:
 			denials.reset()
 		case !denied(err):
@@ -109,12 +108,12 @@ func (d *removalDenials) reset() {
 	d.since = time.Time{}
 }
 
-// TryAcquireAndRemoveIn takes the exclusive lock of the file name inside root without waiting. It returns the function that removes the file and then releases the lock, and true, or false when another holder has the lock. An error opening the file is returned. A holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so two holders never share a removed file.
+// TryAcquireAndRemoveIn takes the exclusive lock of the file name inside root without waiting. It returns the function that removes the file and then releases the lock, and true, or false when another holder has the lock or the name is replaced at every one of a few attempts. An error opening the file is returned. A holder that opened the file before another one removed it finds the name gone or replaced, and opens it again, so two holders never share a removed file.
 func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 	if err := localname.Check(name); err != nil {
 		return nil, false, err
 	}
-	for {
+	for range tryAcquireAttempts {
 		release, state, err := attemptRemovableIn(root, name)
 		if err != nil {
 			return nil, false, err
@@ -126,7 +125,10 @@ func TryAcquireAndRemoveIn(root *os.Root, name string) (func(), bool, error) {
 			return nil, false, nil
 		}
 	}
+	return nil, false, nil
 }
+
+const tryAcquireAttempts = 8
 
 type lockState int
 

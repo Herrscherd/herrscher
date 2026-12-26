@@ -12,6 +12,7 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
@@ -21,16 +22,23 @@ import (
 const timeLayout = "2006-01-02 15:04"
 
 type skillView struct {
-	Name        string    `json:"name"`
-	Owner       string    `json:"owner"`
-	Source      string    `json:"source"`
-	Version     int       `json:"version"`
-	Author      string    `json:"author"`
-	At          time.Time `json:"at"`
-	Digest      string    `json:"digest"`
-	Description string    `json:"description"`
-	Files       []string  `json:"files"`
-	Body        string    `json:"body"`
+	reasonFields
+
+	Name            string     `json:"name"`
+	Owner           string     `json:"owner"`
+	Source          string     `json:"source"`
+	Version         int        `json:"version"`
+	Author          string     `json:"author"`
+	At              time.Time  `json:"at"`
+	Digest          string     `json:"digest"`
+	Description     string     `json:"description"`
+	Files           []string   `json:"files"`
+	Body            string     `json:"body"`
+	Uses            []setView  `json:"uses,omitempty"`
+	Copies          []copyView `json:"copies,omitempty"`
+	Edits           []editView `json:"edits,omitempty"`
+	ProjectionRoot  string     `json:"projectionRoot,omitempty"`
+	ProjectionFault string     `json:"projectionFault,omitempty"`
 }
 
 type versionView struct {
@@ -55,7 +63,12 @@ func (c commands) show(ctx context.Context, input contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, err
 	}
-	skill, content, err := c.Desk.Open(c.reader(ctx), name)
+	actor := c.reader(ctx)
+	session, err := c.sessionFrom(actor, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	skill, content, err := c.Desk.Open(actor, name)
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
@@ -63,6 +76,9 @@ func (c commands) show(ctx context.Context, input contracts.Input) (contracts.Re
 	view, err := c.skillViewOf(skill, content.FS())
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
+	}
+	if err := c.placeSkill(actor, &view, session); err != nil {
+		return contracts.Result{}, c.storageFault(name, err)
 	}
 	lang := c.Language()
 	return cli.Rendered(view, func(*clitext.Messages, i18n.Language) (string, error) {
@@ -88,6 +104,22 @@ func (c commands) skillViewOf(skill skilllibrary.Skill, content fs.FS) (skillVie
 		Files:       cli.Rows(filesBeside(content)),
 		Body:        string(body),
 	}, nil
+}
+
+func (c commands) placeSkill(actor authz.Actor, view *skillView, session skilllibrary.SessionSkills) error {
+	copies, err := c.Desk.CopiesIn(actor, c.knownRoots)
+	if err != nil {
+		return err
+	}
+	view.Uses = setViews(c.Desk.UsesOf(actor, view.Name))
+	view.Copies = copyViews(copies.Found, view.Name)
+	view.reasonFields = reasonsByName(session.Standings)[view.Name]
+	view.Edits = editViews(session.Edits, view.Name)
+	if session.Fault != nil {
+		view.ProjectionRoot = session.Fault.Root
+		view.ProjectionFault = session.Fault.Err.Error()
+	}
+	return nil
 }
 
 func filesBeside(content fs.FS) []string {
@@ -116,6 +148,21 @@ func (c commands) skillText(lang i18n.Language, view skillView) string {
 	}
 	if len(view.Files) > 0 {
 		lines = append(lines, c.escapedText(lang, clitext.HostSkillLibFiles, clitext.Params{clitext.ParamFiles: strings.Join(view.Files, ", ")}))
+	}
+	for _, use := range view.Uses {
+		lines = append(lines, c.useText(lang, use))
+	}
+	for _, copied := range view.Copies {
+		lines = append(lines, c.copyText(lang, copied))
+	}
+	if view.reason != 0 {
+		lines = append(lines, c.reasonText(lang, view.reasonFields))
+	}
+	for _, edit := range view.Edits {
+		lines = append(lines, c.editText(lang, edit))
+	}
+	if view.ProjectionFault != "" {
+		lines = append(lines, c.escapedText(lang, clitext.HostSkillLibRootUnreadable, clitext.Params{clitext.ParamRoot: view.ProjectionRoot, clitext.ParamReason: view.ProjectionFault}))
 	}
 	if view.Body != "" {
 		lines = append(lines, "", escapedLines(view.Body))

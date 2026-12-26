@@ -11,9 +11,24 @@ import (
 const checksPageLimit = 5
 
 type redCheck struct {
-	check contracts.Check
-	log   string
-	found bool
+	check    contracts.Check
+	log      string
+	found    bool
+	failed   int
+	total    int
+	complete bool
+}
+
+// Red describes the red checks of a pull request head: Check is the name of the first failed check, and Failed and Total count the failed checks and all checks when Counted is true.
+type Red struct {
+	Check   string
+	Failed  int
+	Total   int
+	Counted bool
+}
+
+func (r redCheck) report() Red {
+	return Red{Check: r.check.Name, Failed: r.failed, Total: r.total, Counted: r.complete}
 }
 
 func (l *Loop) checksState(ctx context.Context, turn exchange) (contracts.ChecksState, bool) {
@@ -73,16 +88,27 @@ func requiredState(checks []contracts.Check, required []contracts.RequiredCheck,
 }
 
 func findRedCheck(ctx context.Context, client contracts.Forge, pull contracts.PullRequest) (redCheck, error) {
-	checks, _, err := readPages(ctx, client, pull)
+	checks, complete, err := readPages(ctx, client, pull)
 	if err != nil {
 		return redCheck{}, err
 	}
+	failure := redCheck{total: len(checks), complete: complete}
+	first := -1
 	for index := range checks {
-		if contracts.SummarizeChecks([]contracts.Check{checks[index]}) == contracts.ChecksFailed {
-			return withLog(ctx, client, checks[index]), nil
+		if contracts.SummarizeChecks([]contracts.Check{checks[index]}) != contracts.ChecksFailed {
+			continue
+		}
+		failure.failed++
+		if first < 0 {
+			first = index
 		}
 	}
-	return redCheck{}, nil
+	if first < 0 {
+		return failure, nil
+	}
+	found := withLog(ctx, client, checks[first])
+	found.failed, found.total, found.complete = failure.failed, failure.total, failure.complete
+	return found, nil
 }
 
 func withLog(ctx context.Context, client contracts.Forge, check contracts.Check) redCheck {

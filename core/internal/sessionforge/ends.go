@@ -104,12 +104,15 @@ func (d *Desk) claimAndAnnounceEnd(name string, record forge.PullRequestRecord) 
 }
 
 func endNotice(name string, record forge.PullRequestRecord) contracts.Notice {
-	code := contracts.CodeSessionPRClosed
-	if record.State == contracts.PullRequestMerged {
-		code = contracts.CodeSessionPRMerged
-	}
-	return contracts.Notice{Code: code, Args: []contracts.Arg{
+	args := []contracts.Arg{
 		contracts.Text(clitext.ParamName, termpaint.Escape(name).String()),
 		contracts.Text(clitext.ParamNumber, strconv.Itoa(record.Number)),
-	}}
+	}
+	if record.State != contracts.PullRequestMerged {
+		return contracts.Notice{Code: contracts.CodeSessionPRClosed, Args: args}
+	}
+	if record.Title != "" {
+		args = append(args, contracts.Text(clitext.ParamTitle, termpaint.Escape(record.Title).String()))
+	}
+	return contracts.Notice{Code: contracts.CodeSessionPRMerged, Args: args}
 }

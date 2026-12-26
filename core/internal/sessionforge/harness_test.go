@@ -91,7 +91,7 @@ func seedingWatcher(needs sessionforge.Needs, st *state.State, seed func(session
 		Sessions: st,
 		Seed:     seed,
 		Notify:   func(string, contracts.Notice) bool { return true },
-		Red:      func(string, contracts.PullRequest) {},
+		Red:      func(string, contracts.PullRequest, ciloop.Red) {},
 		Entropy:  rand.Reader,
 		Limit:    needs.Limit,
 	}))

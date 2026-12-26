@@ -277,4 +277,7 @@ func TestARedPullRequestIsReportedOnceAndOnlyWhenTheNudgeIsDelivered(t *testing.
 	if len(h.red) != 1 || h.red[0] != session {
 		t.Fatalf("red reports = %q, want one for the head", h.red)
 	}
+	if want := (ciloop.Red{Check: "unit", Failed: 1, Total: 1, Counted: true}); h.reds[0] != want {
+		t.Fatalf("red report = %+v, want %+v", h.reds[0], want)
+	}
 }

@@ -13319,6 +13319,11 @@
     "other": "list the messages waiting in the queue of a session, with their identifiers"
   },
   {
+    "id": "cli.help.cmd.notice.list",
+    "description": "Help of the command notice list",
+    "other": "list the recent announcements of the sessions and the end of their last completed turn, the newest last"
+  },
+  {
     "id": "cli.help.cmd.queue.drop",
     "description": "Help of the command queue drop",
     "other": "remove a message still waiting in the queue of a session, before its turn takes it"
@@ -13362,6 +13367,42 @@
     "id": "cli.host.fault.queue_kept_not_saved",
     "description": "Error of a queue command, the kept turn could not be written to the store so the command changed nothing",
     "other": "the kept turn could not be written to the store, nothing was changed"
+  },
+  {
+    "id": "cli.notice.list.empty",
+    "description": "Reply of the command notice list, no announcement is recent",
+    "other": "no recent announcement"
+  },
+  {
+    "id": "cli.notice.list.row",
+    "description": "One row of the command notice list, When, Name and Notice",
+    "other": "{{.When}} {{.Name}} {{.Notice}}"
+  },
+  {
+    "id": "cli.notice.list.turn",
+    "description": "One row of the command notice list for the end of a turn, When, Name, Files, Duration and Ready",
+    "other": "{{.When}} {{.Name}} turn ended, {{.Files}}, {{.Duration}} ms, {{.Ready}}"
+  },
+  {
+    "id": "cli.notice.turn.files",
+    "description": "Files changed by a turn, Count is their number",
+    "one": "{{.Count}} changed file",
+    "other": "{{.Count}} changed files"
+  },
+  {
+    "id": "cli.notice.turn.files_unknown",
+    "description": "Files of a turn not counted because the worktree could not be read",
+    "other": "files not counted"
+  },
+  {
+    "id": "cli.notice.turn.ready",
+    "description": "A turn ended with a clean worktree and commits to push",
+    "other": "ready to push"
+  },
+  {
+    "id": "cli.notice.turn.not_ready",
+    "description": "A turn ended with changes left or nothing to push",
+    "other": "not ready to push"
   },
   {
     "id": "cli.queue.list.empty",

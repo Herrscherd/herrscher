@@ -10,9 +10,12 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
+	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/ciloop"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/skills"
+	"github.com/Herrscherd/herrscher/core/termpaint"
 	"github.com/Herrscherd/herrscher/core/usage"
 )
 
@@ -148,9 +151,16 @@ func (w *skillWatch) observe(hits []contracts.Node) {
 	}
 }
 
-func checksRedNotice(name string, pull contracts.PullRequest) contracts.Notice {
-	return contracts.Notice{Code: contracts.CodeSessionChecksRed, Args: []contracts.Arg{
-		contracts.Text("Name", name),
-		contracts.Text("Number", strconv.Itoa(pull.Ref.Number())),
-	}}
+func checksRedNotice(name string, pull contracts.PullRequest, red ciloop.Red) contracts.Notice {
+	args := []contracts.Arg{
+		contracts.Text(clitext.ParamName, name),
+		contracts.Text(clitext.ParamNumber, strconv.Itoa(pull.Ref.Number())),
+	}
+	if red.Check != "" {
+		args = append(args, contracts.Text(clitext.ParamCheck, termpaint.Escape(red.Check).String()))
+	}
+	if red.Counted {
+		args = append(args, contracts.Text(clitext.ParamFailed, strconv.Itoa(red.Failed)), contracts.Text(clitext.ParamTotal, strconv.Itoa(red.Total)))
+	}
+	return contracts.Notice{Code: contracts.CodeSessionChecksRed, Args: args}
 }

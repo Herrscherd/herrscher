@@ -8,20 +8,22 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 )
 
-func (h *hub) failureNotice(name string, stage supervisor.Stage, cause error) (contracts.Notice, bool) {
+func (h *hub) failureNotice(sess state.Session, stage supervisor.Stage, cause error) (contracts.Notice, bool) {
 	if stage == supervisor.StageExited {
-		return h.exitNotice(name, cause)
+		return h.exitNotice(sess, cause)
 	}
-	return contracts.Notice{Code: sessionFailureCode(stage), Args: []contracts.Arg{contracts.Text(clitext.ParamName, name), contracts.Text(clitext.ParamDetail, cause.Error())}}, true
+	return contracts.Notice{Code: sessionFailureCode(stage), Args: []contracts.Arg{contracts.Text(clitext.ParamName, sess.Name), contracts.Text(clitext.ParamDetail, cause.Error())}}, true
 }
 
-func (h *hub) exitNotice(name string, cause error) (contracts.Notice, bool) {
+func (h *hub) exitNotice(sess state.Session, cause error) (contracts.Notice, bool) {
+	name := sess.Name
 	var ceiling *supervisor.MemoryCeilingError
 	if errors.As(cause, &ceiling) {
-		return memoryCeilingNotice(name, ceiling), true
+		return memoryCeilingNotice(sess, ceiling), true
 	}
 	lang := h.sessionLanguageSource(name)()
 	detail, err := h.messages.Text(lang, clitext.SessionBridgeExited, clitext.Params{clitext.ParamName: name, clitext.ParamDetail: cause.Error()})
@@ -32,9 +34,14 @@ func (h *hub) exitNotice(name string, cause error) (contracts.Notice, bool) {
 	return contracts.Notice{Code: contracts.CodeUnexpected, Args: []contracts.Arg{contracts.Text(clitext.ParamDetail, detail)}}, true
 }
 
-func memoryCeilingNotice(name string, ceiling *supervisor.MemoryCeilingError) contracts.Notice {
-	if ceiling.Bounded {
-		return contracts.Notice{Code: contracts.CodeMemoryCeilingLimit, Args: []contracts.Arg{contracts.Text(clitext.ParamName, name), contracts.Text(clitext.ParamLimit, strconv.FormatUint(ceiling.Limit, 10))}}
+func memoryCeilingNotice(sess state.Session, ceiling *supervisor.MemoryCeilingError) contracts.Notice {
+	args := []contracts.Arg{contracts.Text(clitext.ParamName, sess.Name)}
+	if sess.Host != "" {
+		args = append(args, contracts.Text(clitext.ParamHost, sess.Host))
 	}
-	return contracts.Notice{Code: contracts.CodeMemoryCeiling, Args: []contracts.Arg{contracts.Text(clitext.ParamName, name)}}
+	if ceiling.Bounded {
+		args = append(args, contracts.Text(clitext.ParamLimit, strconv.FormatUint(ceiling.Limit, 10)))
+		return contracts.Notice{Code: contracts.CodeMemoryCeilingLimit, Args: args}
+	}
+	return contracts.Notice{Code: contracts.CodeMemoryCeiling, Args: args}
 }

@@ -182,8 +182,8 @@ func (m *Mover) carry(ctx context.Context, request Request) (Receipt, error) {
 	if err != nil {
 		return Receipt{}, err
 	}
-	if err = m.check(session, request.Host); err != nil {
-		return Receipt{}, err
+	if refused := m.check(session, request.Host); refused != nil {
+		return Receipt{}, refused
 	}
 	leave, err := m.needs.Hosts.Reserve(ctx, request.Host)
 	if err != nil {
@@ -194,8 +194,8 @@ func (m *Mover) carry(ctx context.Context, request Request) (Receipt, error) {
 	if err != nil {
 		return Receipt{}, err
 	}
-	if err = m.needs.Hosts.AllowAccount(ctx, session, request.Host); err != nil {
-		return Receipt{}, err
+	if refused := m.needs.Hosts.AllowAccount(ctx, session, request.Host); refused != nil {
+		return Receipt{}, refused
 	}
 	destination := Place{Host: request.Host, Worktree: sides.Worktree}
 	if session.resumable() {

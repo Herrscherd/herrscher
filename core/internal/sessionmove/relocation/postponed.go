@@ -39,9 +39,9 @@ func (p *postponedMoves) start(ctx context.Context, session string, move func(ct
 	p.waiting[session] = true
 	p.running.Go(func() {
 		defer p.forget(session)
-		ctx, cancel := p.outlive(ctx)
+		lasting, cancel := p.outlive(ctx)
 		defer cancel()
-		move(ctx)
+		move(lasting)
 	})
 	return nil
 }

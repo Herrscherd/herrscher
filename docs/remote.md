@@ -103,6 +103,27 @@ herrscher host set build1 --allow-project app
 herrscher host set build1 --allow-all-projects
 ```
 
+An ephemeral host is a machine that is started on demand, for instance a cloud
+instance. It takes a start command, run on the daemon's machine without a shell:
+
+```bash
+herrscher host add build1 --ssh me@build1 --workspace /srv/work \
+  --host-key SHA256:... --allow-all-projects --ephemeral true \
+  --start-command "gcloud compute instances start build1"
+herrscher host start build1
+```
+
+- `--start-command` takes the words of the command, split on blanks. Quotes group
+  the words that hold a blank, and a backslash escapes the next character. An
+  unclosed quote is refused, and the command is never echoed back. It needs
+  `--ephemeral true`, and `--start-command ""` on `host set` clears it.
+- `host start` runs the command, then waits for the host to answer for about two
+  minutes. It does nothing when the host already answers, and it refuses a second
+  start of the same host while one is running. A command that exits with an error
+  is reported with its exit code and its output, with the secrets masked.
+- `host list --json` marks a host that can be started with `"startable": true`.
+  The start command itself never appears in the list.
+
 - `host add` needs a project choice: `--allow-project` with the projects the host
   may run, or `--allow-all-projects` to allow every project on purpose. Without
   either, it is refused. `--allow-project` takes a comma-separated list of project

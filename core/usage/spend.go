@@ -55,19 +55,20 @@ func (k AccountKey) Matches(vendor, account string) bool {
 // Spend is what the records of a period cost and carry, in total and split by account
 // and by model.
 type Spend struct {
-	Cost     float64        `json:"cost"`
-	Sessions int            `json:"sessions"`
-	Tokens   Tokens         `json:"tokens"`
-	Buckets  []Bucket       `json:"buckets"`
-	Accounts []Share        `json:"accounts,omitempty"`
-	Models   []Share        `json:"models,omitempty"`
-	Projects []ProjectShare `json:"projects,omitempty"`
-	Rows     []SessionRow   `json:"sessionRows,omitempty"`
-	Tools    []ToolRow      `json:"toolOutputs,omitempty"`
-	Split    CostSplit      `json:"split,omitzero"`
-	Saved    float64        `json:"saved,omitempty"`
-	Unpriced []string       `json:"unpriced,omitempty"`
-	Stages   []StageUsage   `json:"stages,omitempty"`
+	Cost         float64        `json:"cost"`
+	Sessions     int            `json:"sessions"`
+	Tokens       Tokens         `json:"tokens"`
+	Buckets      []Bucket       `json:"buckets"`
+	Accounts     []Share        `json:"accounts,omitempty"`
+	Models       []Share        `json:"models,omitempty"`
+	Projects     []ProjectShare `json:"projects,omitempty"`
+	Rows         []SessionRow   `json:"sessionRows,omitempty"`
+	Tools        []ToolRow      `json:"toolOutputs,omitempty"`
+	Split        CostSplit      `json:"split,omitzero"`
+	Saved        float64        `json:"saved,omitempty"`
+	Unpriced     []string       `json:"unpriced,omitempty"`
+	Stages       []StageUsage   `json:"stages,omitempty"`
+	PreviousCost *float64       `json:"previousCost,omitempty"`
 }
 
 // Tokens counts the tokens of a period by type.
@@ -85,8 +86,9 @@ func (t Tokens) Total() int64 {
 
 // Bucket is the cost of one hour, for a 24 h period, or of one day otherwise.
 type Bucket struct {
-	Start time.Time `json:"start"`
-	Cost  float64   `json:"cost"`
+	Start  time.Time `json:"start"`
+	Cost   float64   `json:"cost"`
+	Vendor string    `json:"vendor,omitempty"`
 }
 
 // ProjectShare is the cost and tokens of one project, the sessions without a project grouped under the empty name.
@@ -115,6 +117,7 @@ func Summarize(records []Record, rng Range, now time.Time, key AccountKey) Spend
 		spend:    Spend{Buckets: make([]Bucket, count)},
 		start:    start,
 		step:     step,
+		vendors:  make([]map[string]float64, count),
 		sessions: make(map[string]bool),
 		unpriced: make(map[string]bool),
 		accounts: make(map[AccountKey]Share),
@@ -138,6 +141,7 @@ type spendTotals struct {
 	spend    Spend
 	start    time.Time
 	step     time.Duration
+	vendors  []map[string]float64
 	sessions map[string]bool
 	unpriced map[string]bool
 	accounts map[AccountKey]Share
@@ -157,6 +161,7 @@ func (t *spendTotals) add(record *Record) {
 	}
 	if at := bucketIndex(t.start, t.step, record.Time); at >= 0 && at < len(spend.Buckets) {
 		spend.Buckets[at].Cost += record.Cost
+		t.addVendorCost(at, record.Vendor, record.Cost)
 	}
 	account := AccountKey{Vendor: record.Vendor, Account: record.Account}
 	accountShare := t.accounts[account]
@@ -176,7 +181,17 @@ func (t *spendTotals) add(record *Record) {
 	t.projects[record.Project] = projectShare
 }
 
+func (t *spendTotals) addVendorCost(at int, vendor string, cost float64) {
+	if t.vendors[at] == nil {
+		t.vendors[at] = make(map[string]float64)
+	}
+	t.vendors[at][vendor] += cost
+}
+
 func (t *spendTotals) done() Spend {
+	for index := range t.spend.Buckets {
+		t.spend.Buckets[index].Vendor = leadingVendor(t.vendors[index])
+	}
 	t.spend.Sessions = len(t.sessions)
 	t.spend.Accounts = sortedShares(t.accounts)
 	t.spend.Models = sortedShares(t.models)
@@ -248,4 +263,14 @@ func bucketIndex(start time.Time, step time.Duration, when time.Time) int {
 	year, month, dayOfMonth := when.In(start.Location()).Date()
 	midnight := time.Date(year, month, dayOfMonth, 0, 0, 0, 0, start.Location())
 	return int(math.Round(float64(midnight.Sub(start)) / float64(day)))
+}
+
+func leadingVendor(costs map[string]float64) string {
+	leader, leaderCost := "", 0.0
+	for _, vendor := range slices.Sorted(maps.Keys(costs)) {
+		if vendor != "" && costs[vendor] > leaderCost {
+			leader, leaderCost = vendor, costs[vendor]
+		}
+	}
+	return leader
 }

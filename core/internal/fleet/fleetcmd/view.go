@@ -16,12 +16,46 @@ import (
 const bytesPerGiB = 1 << 30
 
 type hostListing struct {
-	hosts   []fleet.Host
-	running []int
+	hosts         []fleet.Host
+	running       []int
+	local         fleet.LocalMeasures
+	localSessions int
+}
+
+type hostRecord struct {
+	fleet.Host
+	Sessions  int  `json:"sessions"`
+	Startable bool `json:"startable,omitempty"`
+}
+
+type localRecord struct {
+	Name            string   `json:"name"`
+	Local           bool     `json:"local"`
+	Sessions        int      `json:"sessions"`
+	Load            *float64 `json:"load,omitempty"`
+	Cores           *int     `json:"cores,omitempty"`
+	MemoryBytes     *uint64  `json:"memorybytes,omitempty"`
+	MemoryUsedBytes *uint64  `json:"memoryusedbytes,omitempty"`
 }
 
 func (l hostListing) MarshalJSON() ([]byte, error) {
-	return json.Marshal(l.hosts)
+	records := make([]any, 0, len(l.hosts)+1)
+	records = append(records, localRecord{
+		Name:            fleet.Local,
+		Local:           true,
+		Sessions:        l.localSessions,
+		Load:            l.local.Load,
+		Cores:           l.local.Cores,
+		MemoryBytes:     l.local.MemoryBytes,
+		MemoryUsedBytes: l.local.MemoryUsedBytes,
+	})
+	for index := range l.hosts {
+		host := l.hosts[index]
+		startable := host.Startable()
+		host.StartCommand = nil
+		records = append(records, hostRecord{Host: host, Sessions: l.running[index], Startable: startable})
+	}
+	return json.Marshal(records)
 }
 
 func (l hostListing) RenderText(messages *clitext.Messages, lang i18n.Language) (string, error) {

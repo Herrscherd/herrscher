@@ -1,12 +1,14 @@
 package approvalview
 
 import (
+	"context"
 	"strings"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -93,7 +95,7 @@ func ParsePick(value string) (string, approvaldesk.Answer, bool) {
 }
 
 // AnswerPick gives desk the answer that a person picked in session. It returns false when the value answers no request.
-func AnswerPick(messages *clitext.Messages, desk *approvaldesk.Desk, session, value string) (bool, error) {
+func AnswerPick(messages *clitext.Messages, desk *approvaldesk.Desk, session, value string, remote bool) (bool, error) {
 	if !IsPick(value) {
 		return false, nil
 	}
@@ -104,10 +106,17 @@ func AnswerPick(messages *clitext.Messages, desk *approvaldesk.Desk, session, va
 	if waiting, found := desk.Find(requestID); found && waiting.Session != session {
 		return false, clitext.RefuseNamed(messages, ErrPickNotOwned, clitext.ApprovalPickNotOwned, contracts.CodeApprovalPickNotOwned, session)
 	}
+	answer.Remote = remote
 	if !desk.Settle(requestID, answer) {
 		return false, NotWaiting(messages, requestID)
 	}
 	return true, nil
+}
+
+// RemoteOrigin reports whether the call came from outside this machine's own local or session principals, which is a remote origin for the grants count.
+func RemoteOrigin(ctx context.Context) bool {
+	caller := authz.PrincipalFrom(ctx)
+	return caller.ID != "" && caller.ID != authz.LocalPrincipal && caller.Session == "" && !strings.HasPrefix(caller.ID, authz.SessionPrefix) && !caller.OnlyClaimed()
 }
 
 // NotWaiting refuses the answer to a request that waits no more.

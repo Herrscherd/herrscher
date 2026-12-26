@@ -179,8 +179,10 @@ It uses it for meetings too: shortly before a meeting starts, one notice gives
 its title, its start, the sessions you linked to it and the number of recent
 mails about it. Those mails come only from the [mail](mail.md) instances named
 in the `mail_instances` setting of the calendar, which the plugin reaches
-through the host. The conditions a mail must meet are in the documentation of
-the plugin.
+through the host. When that search could not cover every guest or every mail,
+the notice says it was partial. A meeting announced then moved or cancelled
+before its start has its notice withdrawn. The conditions a mail must meet are
+in the documentation of the plugin.
 
 Two choices are deliberate. The notice goes to the first session that reaches
 the operator, in the order the host lists them, and not to every session, so

@@ -69,6 +69,18 @@ func awaitHearing(t *testing.T, beats []beat) (transport.Announcement, error) {
 	return announced, err
 }
 
+func assertToldInBothLanguages(t *testing.T, refusal error, instances ...string) {
+	t.Helper()
+	for lang, want := range map[i18n.Language]string{i18n.English: "two memories announce themselves", i18n.French: "deux mémoires s'annoncent"} {
+		told := LocalizeError(clitext.NewMessages(), lang, refusal).Error()
+		for _, part := range append([]string{want, "HERRSCHER_MEMORY_INSTANCE"}, instances...) {
+			if !strings.Contains(told, part) {
+				t.Errorf("told %q in %v, want it to name %q", told, lang, part)
+			}
+		}
+	}
+}
+
 func TestTwoAnnouncedMemoriesAreRefused(t *testing.T) {
 	for name, second := range map[string]string{"under two names": farInstance, "under one name": localInstance} {
 		t.Run(name, func(t *testing.T) {
@@ -91,14 +103,7 @@ func TestTwoAnnouncedMemoriesAreRefused(t *testing.T) {
 			if !errors.Is(err, errRivalMemories) || dials != 1 {
 				t.Fatalf("refused with %v after %d attempt(s), want the two memories named at once", err, dials)
 			}
-			for lang, want := range map[i18n.Language]string{i18n.English: "two memories announce themselves", i18n.French: "deux mémoires s'annoncent"} {
-				told := LocalizeError(clitext.NewMessages(), lang, err).Error()
-				for _, part := range []string{want, localInstance, second, "HERRSCHER_MEMORY_INSTANCE"} {
-					if !strings.Contains(told, part) {
-						t.Errorf("told %q in %v, want it to name %q", told, lang, part)
-					}
-				}
-			}
+			assertToldInBothLanguages(t, err, localInstance, second)
 		})
 	}
 }

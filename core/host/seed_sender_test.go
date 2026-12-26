@@ -1,0 +1,60 @@
+package host
+
+import (
+	"context"
+	"sync"
+	"testing"
+
+	contracts "github.com/Herrscherd/herrscher-contracts"
+	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
+	"github.com/Herrscherd/herrscher/core/internal/state"
+)
+
+func TestASeedRunBySessionCarriesThatSessionAsSender(t *testing.T) {
+	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
+	ctx := authz.WithPrincipal(context.Background(), authz.SessionPrincipal("lead"))
+	if from := seedHumanFrom(t, ctx, sess); from != "lead" {
+		t.Fatalf("seed run by session lead: human event from = %q, want lead", from)
+	}
+}
+
+func TestASeedRunByTheOperatorCarriesNoSender(t *testing.T) {
+	sess := state.Session{Person: authz.LocalPersonID, Name: "solo", ChannelID: "channel"}
+	ctx := WithLocalOperator(context.Background())
+	if from := seedHumanFrom(t, ctx, sess); from != "" {
+		t.Fatalf("seed run by the operator: human event from = %q, want none", from)
+	}
+}
+
+func seedHumanFrom(t *testing.T, ctx context.Context, sess state.Session) string {
+	t.Helper()
+	var mu sync.Mutex
+	var events []contracts.Event
+	runtime := oneShotSeedRuntime{
+		asked:    seedDesk(t),
+		persists: newPersistWrites(),
+		messages: clitext.NewMessages(),
+		backend: func(context.Context, state.Session) (contracts.Backend, error) {
+			return seedBackend{reply: "réponse"}, nil
+		},
+		publish: func(_ string, event contracts.Event) {
+			mu.Lock()
+			defer mu.Unlock()
+			events = append(events, event)
+		},
+	}
+	if _, err := runOneShotSeedWithIDRuntime(ctx, sess, "tâche", newTurnID(), nil, runtime); err != nil {
+		t.Fatalf("runOneShotSeedWith: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for idx := range events {
+		if events[idx].T == eventwire.EventHuman {
+			return events[idx].From
+		}
+	}
+	t.Fatalf("no human event among %+v", events)
+	return ""
+}

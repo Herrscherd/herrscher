@@ -98,3 +98,17 @@ func TestGrantedCountsTheApprovalsOfTheDay(t *testing.T) {
 		t.Errorf("counted the day of %s, want %s", rig.settings.day, want)
 	}
 }
+
+func TestTheListGivesTheRuleAllowAlwaysWouldWrite(t *testing.T) {
+	desk := deskWithACallOf(t, "s1")
+	rig := newRig(t, i18n.English, func(needs *approvecmd.Needs) {
+		needs.Desk = desk
+		needs.Answerer = func(context.Context) approval.Answerer {
+			return approval.Answerer{Holder: authz.Human(authz.RoleOperator)}
+		}
+	})
+	shown := rig.must(t, i18n.English, "list", "--json")
+	if !strings.Contains(shown, `"always_rule":"allow Bash(make)"`) {
+		t.Fatalf("list --json = %s, want the always rule of the call", shown)
+	}
+}

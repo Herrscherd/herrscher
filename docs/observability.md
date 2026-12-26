@@ -160,6 +160,11 @@ shows whether that variable is set, by its name only (`TYPESAFE_API_KEY`), never
 value, with the time and outcome of its last successful run and the time and note of
 its last failed one.
 
+In `health --json`, a check of a backend or a gateway carries the `short_name` its
+module declares, and `thread_per_agent` only when the module opens one thread per
+agent. Both are omitted when the module declares nothing: no `short_name` key is
+written for an empty name, and `thread_per_agent` is never written as `false`.
+
 The forge line checks the GitHub connection: where the token comes from and the
 login it belongs to, the permission the account has on the repository of the
 current directory (the session worktree when an agent runs it), and the requests

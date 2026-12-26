@@ -46,7 +46,7 @@ func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 	table.gateways = []Deps{kindedDep("chat"), kindedDep("relay")}
 	table.register("alpha", driver)
 
-	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", false); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", "", false); err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
 	if !table.Rebind(st, "alpha") {
@@ -56,7 +56,7 @@ func TestRebindFollowsTheStoreOnALiveSession(t *testing.T) {
 		t.Fatalf("after mirror the driver is bound to %v, want chat and relay", got)
 	}
 
-	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAgreements, "", true); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAgreements, "", "", true); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
 	table.Rebind(st, "alpha")
@@ -121,13 +121,13 @@ func TestRebindStartsAndStopsThePollersOfTheBoundGateways(t *testing.T) {
 	go driver.run(ctx)
 	waitForReads(t, chat)
 
-	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", false); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", "", false); err != nil {
 		t.Fatalf("mirror: %v", err)
 	}
 	table.Rebind(st, "alpha")
 	waitForReads(t, relay)
 
-	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", true); err != nil {
+	if _, err := st.FollowSessionGateway("alpha", "relay", audience.LevelAll, "", "", true); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
 	table.Rebind(st, "alpha")

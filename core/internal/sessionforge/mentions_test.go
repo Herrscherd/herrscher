@@ -12,6 +12,7 @@ import (
 
 type mentionForge struct {
 	contracts.Forge
+
 	issue   contracts.Issue
 	pull    contracts.PullRequest
 	checks  []contracts.Check
@@ -32,7 +33,7 @@ func (f mentionForge) Checks(context.Context, contracts.ForgeRepoRef, contracts.
 
 func mentionRepo(t *testing.T) contracts.ForgeRepoRef {
 	t.Helper()
-	repo, err := contracts.ParseRepoRef("github.com/herrscherd/herrscher")
+	repo, err := contracts.ParseRepoRef("forge.example/herrscherd/herrscher")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,8 +18,8 @@ func shellCall(id, command string, outcome contracts.ToolCallState) []contracts.
 func verdictOfCalls(calls ...[]contracts.ToolCall) contracts.TestsVerdict {
 	var runs turnsummary.TestRuns
 	for _, call := range calls {
-		for _, transition := range call {
-			runs.Observe(transition)
+		for i := range call {
+			runs.Observe(call[i])
 		}
 	}
 	return runs.Verdict(true)
@@ -248,6 +248,8 @@ func TestQuotedTextNeitherRunsTestsNorSplitsTheCommand(t *testing.T) {
 		`cd core && bash -c "go test ./...; true"`:       "",
 		`bash -lc "go test ./... ; echo \"still fine\""`: "",
 		`go test ./... &`:                                "",
+		`echo skipped # && go test ./...`:                "",
+		`echo $(false && go test ./...)`:                 "",
 	} {
 		if got := verdictOfRun(t, command, contracts.ToolCallSucceeded); got != want {
 			t.Errorf("%q verdict %q, want %q", command, got, want)

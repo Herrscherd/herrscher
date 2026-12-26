@@ -48,7 +48,9 @@ func TestMentionsAreReadWithTheRightsOfTheirAuthor(t *testing.T) {
 		author  string
 		gateway string
 		want    string
+		unknown bool
 	}{
+		{name: "gateway that names nobody", gateway: "chat", unknown: true},
 		{name: "operator writing for a gateway", author: authz.LocalPersonID, gateway: "chat", want: authz.LocalPrincipal},
 		{name: "operator without a gateway", author: authz.LocalPersonID, want: authz.LocalPrincipal},
 		{name: "person of a gateway", author: "42", gateway: "chat", want: "chat:42"},
@@ -56,7 +58,11 @@ func TestMentionsAreReadWithTheRightsOfTheirAuthor(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			inbound := contracts.Inbound{AuthorID: tc.author, Conversation: contracts.Conversation{Gateway: tc.gateway}}
-			if got := authz.PrincipalFrom(asAuthor(operator, inbound)).ID; got != tc.want {
+			reader, known := asAuthor(operator, inbound)
+			if known == tc.unknown {
+				t.Fatalf("author known = %v, want %v", known, !tc.unknown)
+			}
+			if got := authz.PrincipalFrom(reader).ID; known && got != tc.want {
 				t.Fatalf("principal = %q, want %q", got, tc.want)
 			}
 		})

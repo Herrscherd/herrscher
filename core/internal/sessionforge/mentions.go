@@ -48,7 +48,7 @@ func MentionsIn(text string) []Mention {
 }
 
 func mentionExpression() *regexp.Regexp {
-	return regexp.MustCompile(`([\p{L}\p{N}_./-]*)#([0-9]+)`)
+	return regexp.MustCompile(`([\p{L}\p{N}_./-]*)#(\d+)`)
 }
 
 func mentionAt(text string, location []int) (Mention, bool) {
@@ -83,15 +83,15 @@ func containsRune(set string, char rune) bool {
 }
 
 // MentionFacts reads what the forge says of the items a message names, the ones it can read in time, in the order written. locate finds the clone of the repository a mention designates.
-func (d *Desk) MentionFacts(ctx context.Context, mentions []Mention, locate func(ctx context.Context, place string) (string, error)) []contracts.TurnMention {
+func (d *Desk) MentionFacts(ctx context.Context, mentions []Mention, locate func(ctx context.Context, place string) (string, bool)) []contracts.TurnMention {
 	ctx, cancel := context.WithTimeout(ctx, mentionPatience)
 	defer cancel()
 	read := make([]*contracts.TurnMention, len(mentions))
 	var running sync.WaitGroup
 	for index, mention := range mentions {
 		running.Go(func() {
-			dir, err := locate(ctx, mention.Place)
-			if err != nil {
+			dir, found := locate(ctx, mention.Place)
+			if !found {
 				return
 			}
 			tracker, err := d.projectOrigin(ctx, dir)
@@ -181,8 +181,8 @@ func (o origin) checksOf(ctx context.Context, head contracts.CommitSHA) []contra
 		return nil
 	}
 	turnChecks := make([]contracts.TurnCheck, 0, len(checks))
-	for _, check := range checks {
-		turnChecks = append(turnChecks, contracts.TurnCheck{Name: clipText(check.Name, mentionCheckNameBytes), State: checkMentionState(check)})
+	for i := range checks {
+		turnChecks = append(turnChecks, contracts.TurnCheck{Name: clipText(checks[i].Name, mentionCheckNameBytes), State: checkMentionState(checks[i])})
 	}
 	return turnChecks
 }

@@ -151,8 +151,10 @@ oldest first. It is a JSON array with one entry per announcement, or per turn en
 - `tests` is the verdict on the last test run of the turn, read from the command of its
   shell call, the same whether the shell runs it directly or through `sh`, `bash`, `zsh`
   or `dash` with `-c`. It is `passed` when that call succeeded and the command is a chain
-  of `&&` with no pipe, `;`, `||`, `&` or newline, and `failed` when that call failed and
-  no other command of the turn ran besides `cd`. In every other case, including a pipe,
+  of `&&` with no pipe, `;`, `||`, `&`, comment, subshell or newline, and `failed` when
+  that call failed and held no other command besides `cd`. Quoted text is neither a
+  command nor a separator. The verdict is the one the runner's exit gives: a filter that
+  selects no test passes when the runner says so. In every other case, including a pipe,
   an interrupted turn, or a run that never ended, the verdict is empty: a silence is
   better than a wrong verdict. The recognised runners are `go test`, `cargo test`,
   `cargo nextest`, `npm|pnpm|yarn|bun test` and `run test`, `vitest`, `jest`, `pytest`,
@@ -800,8 +802,10 @@ At most five items are read per message, each once, in the order written. They
 are read together, and the message waits at most three seconds for them. An item
 the forge does not answer in time, that does not exist, or whose project is not
 known, adds nothing, and the message is sent as it was written. The facts are
-read with the rights of the person who wrote the message. A message from another
-session is not concerned.
+read with the rights of the person who wrote the message, and nothing is read
+when the gateway does not say who that is. When the checks of an open pull
+request could not be read, or when it has none, the agent is told that none was
+read. A message from another session is not concerned.
 
 The facts go in the conversation block of the turn, under the line that says
 they come from the forge. Titles, descriptions and check names are written by

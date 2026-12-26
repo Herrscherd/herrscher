@@ -149,7 +149,7 @@ func mentionLines(mentions []contracts.TurnMention) []string {
 	for _, mention := range mentions {
 		lines = append(lines, fmt.Sprintf("- %s %s#%s, %s: %s", mention.Kind, mention.Repo, strconv.Itoa(mention.Number), mention.State, mention.Title))
 		lines = append(lines, prefixLines("  > ", mention.Body)...)
-		if len(mention.Checks) > 0 {
+		if mention.Kind == contracts.MentionPullRequest && mention.State == contracts.MentionOpen {
 			lines = append(lines, "  Checks: "+checksOf(mention.Checks)+".")
 		}
 	}
@@ -157,6 +157,9 @@ func mentionLines(mentions []contracts.TurnMention) []string {
 }
 
 func checksOf(checks []contracts.TurnCheck) string {
+	if len(checks) == 0 {
+		return "none read"
+	}
 	parts := make([]string, 0, len(checks))
 	for _, check := range checks {
 		parts = append(parts, check.Name+" ("+string(check.State)+")")

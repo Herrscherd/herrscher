@@ -89,8 +89,8 @@ func shellFinished(id string) contracts.Event {
 func ceilingOpenDuringShell(t *testing.T, events ...contracts.Event) contracts.Notice {
 	t.Helper()
 	h := exitHub()
-	for _, event := range events {
-		h.shells.observe("alpha", event)
+	for i := range events {
+		h.shells.observe("alpha", events[i])
 	}
 	cause := &supervisor.MemoryCeilingError{Cause: exitOf(t, "kill -9 $$")}
 	notice, ok := h.exitNotice(state.Session{Name: "alpha"}, cause)
@@ -129,6 +129,17 @@ func TestACeilingDoesNotNameAShellCallThatFinished(t *testing.T) {
 
 func TestACeilingDoesNotNameAShellCallThatReplacedAnotherWhenTheReplacedFinishes(t *testing.T) {
 	notice := ceilingOpenDuringShell(t, shellStarted("c1", "sleep 1"), shellStarted("c2", "go test ./..."), shellFinished("c1"))
+	if args := requireArgNames(t, notice, "Name", "Command"); args["Command"] != "go test ./..." {
+		t.Fatalf("the ceiling names command %q, want the still running one", args["Command"])
+	}
+}
+
+func TestACeilingAfterAnUnknownCallFinishedNamesNothing(t *testing.T) {
+	requireArgNames(t, ceilingOpenDuringShell(t, shellFinished("c1")), "Name")
+}
+
+func TestACeilingNamesTheShellStillRunningWhenALaterOneFinished(t *testing.T) {
+	notice := ceilingOpenDuringShell(t, shellStarted("c1", "go test ./..."), shellStarted("c2", "ls"), shellFinished("c2"))
 	if args := requireArgNames(t, notice, "Name", "Command"); args["Command"] != "go test ./..." {
 		t.Fatalf("the ceiling names command %q, want the still running one", args["Command"])
 	}

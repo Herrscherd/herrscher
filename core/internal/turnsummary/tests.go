@@ -9,7 +9,10 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-const quotedText = '_'
+const (
+	quotedText  = '_'
+	testCommand = "test"
+)
 
 // TestRuns follows the shell calls of one turn and keeps the last one that runs tests.
 type TestRuns struct {
@@ -81,21 +84,21 @@ type quoteReader struct {
 	escaped bool
 }
 
-func (q *quoteReader) read(r rune) {
+func (q *quoteReader) read(char rune) {
 	switch {
 	case q.escaped:
 		q.escaped = false
-	case r == '\\' && q.quote != '\'':
+	case char == '\\' && q.quote != '\'':
 		q.escaped = true
 		if q.quote == 0 {
 			q.outside.WriteRune(quotedText)
 		}
-	case q.quote == 0 && (r == '\'' || r == '"'):
-		q.quote = r
+	case q.quote == 0 && (char == '\'' || char == '"'):
+		q.quote = char
 		q.outside.WriteRune(quotedText)
 	case q.quote == 0:
-		q.outside.WriteRune(r)
-	case r == q.quote:
+		q.outside.WriteRune(char)
+	case char == q.quote:
 		q.quote = 0
 	}
 }
@@ -125,7 +128,7 @@ func countRuns(script string) (int, int) {
 }
 
 func plainChain(script string) bool {
-	return !strings.ContainsAny(script, "|;\n\r") && !strings.Contains(strings.ReplaceAll(script, "&&", ""), "&")
+	return !strings.ContainsAny(script, "|;\n\r#()`") && !strings.Contains(strings.ReplaceAll(script, "&&", ""), "&")
 }
 
 func commandParts(script string) []string {
@@ -135,11 +138,11 @@ func commandParts(script string) []string {
 }
 
 func unquoted(command string) string {
-	return strings.Map(func(r rune) rune {
-		if r == '\'' || r == '"' {
+	return strings.Map(func(char rune) rune {
+		if char == '\'' || char == '"' {
 			return ' '
 		}
-		return r
+		return char
 	}, command)
 }
 
@@ -253,11 +256,11 @@ func isRunner(name string, args []string) bool {
 func subcommands(name string) [][]string {
 	switch name {
 	case "cargo":
-		return [][]string{{"test"}, {"nextest"}}
+		return [][]string{{testCommand}, {"nextest"}}
 	case "go", "mvn", "gradle", "gradlew", "dotnet", "make":
-		return [][]string{{"test"}}
+		return [][]string{{testCommand}}
 	case "npm", "pnpm", "yarn", "bun":
-		return [][]string{{"test"}, {"run", "test"}}
+		return [][]string{{testCommand}, {"run", testCommand}}
 	}
 	return nil
 }

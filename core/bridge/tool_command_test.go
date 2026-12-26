@@ -21,8 +21,8 @@ func finishedShell(state contracts.ToolCallState) contracts.BackendEvent {
 
 func receiveAll(guard *toolCallGuard, events ...contracts.BackendEvent) contracts.BackendEvent {
 	var got contracts.BackendEvent
-	for _, event := range events {
-		got = guard.receive(event)
+	for i := range events {
+		got = guard.receive(events[i])
 	}
 	return got
 }

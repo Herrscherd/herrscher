@@ -1,6 +1,7 @@
 package host
 
 import (
+	"slices"
 	"sync"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -15,7 +16,7 @@ type openShell struct {
 
 type openShells struct {
 	mu       sync.Mutex
-	sessions map[string]openShell
+	sessions map[string][]openShell
 }
 
 func (o *openShells) observe(session string, event contracts.Event) {
@@ -34,24 +35,29 @@ func (o *openShells) observe(session string, event contracts.Event) {
 		}
 		return
 	}
-	if o.sessions[session].id == event.ToolCall.ID {
-		delete(o.sessions, session)
+	running, open := o.sessions[session]
+	if !open {
+		return
 	}
+	o.sessions[session] = slices.DeleteFunc(running, func(shell openShell) bool { return shell.id == event.ToolCall.ID })
 }
 
 func (o *openShells) start(session string, shell openShell) {
 	if o.sessions == nil {
-		o.sessions = make(map[string]openShell)
+		o.sessions = make(map[string][]openShell)
 	}
-	o.sessions[session] = shell
+	o.sessions[session] = append(o.sessions[session], shell)
 }
 
 func (o *openShells) take(session string) string {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	command := o.sessions[session].command
+	running := o.sessions[session]
 	delete(o.sessions, session)
-	return command
+	if len(running) == 0 {
+		return ""
+	}
+	return running[len(running)-1].command
 }
 
 func (h *hub) shellTap(session string) func(contracts.Event) {
@@ -59,8 +65,8 @@ func (h *hub) shellTap(session string) func(contracts.Event) {
 	if publish == nil {
 		return nil
 	}
-	return func(e contracts.Event) {
-		h.shells.observe(session, e)
-		publish(e)
+	return func(event contracts.Event) {
+		h.shells.observe(session, event)
+		publish(event)
 	}
 }

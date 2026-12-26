@@ -2,7 +2,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"slices"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -12,10 +11,8 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
-var errMentionPlaceUnknown = errors.New("mention place unknown")
-
 type mentionFacts interface {
-	MentionFacts(ctx context.Context, mentions []sessionforge.Mention, locate func(ctx context.Context, place string) (string, error)) []contracts.TurnMention
+	MentionFacts(ctx context.Context, mentions []sessionforge.Mention, locate func(ctx context.Context, place string) (string, bool)) []contracts.TurnMention
 }
 
 func (t *sessionTable) mentionsOf(session string) func(context.Context, contracts.Inbound) []contracts.TurnMention {
@@ -29,23 +26,31 @@ func (t *sessionTable) readMentions(ctx context.Context, session string, inbound
 	if len(mentions) == 0 || t.mentionReads == nil || t.store == nil {
 		return nil
 	}
+	reader, known := asAuthor(ctx, inbound)
+	if !known {
+		return nil
+	}
 	workspaces := recordedWorkspaces{store: t.store}
 	own := t.store.SessionProjectName(session)
-	return t.mentionReads.MentionFacts(asAuthor(ctx, inbound), mentions, func(ctx context.Context, place string) (string, error) {
+	return t.mentionReads.MentionFacts(reader, mentions, func(ctx context.Context, place string) (string, bool) {
 		target, ok := mentionTarget(workspaces.Projects(), own, place)
 		if !ok {
-			return "", errMentionPlaceUnknown
+			return "", false
 		}
-		return worktree.LocateRepository(ctx, workspaces, target)
+		repoDir, err := worktree.LocateRepository(ctx, workspaces, target)
+		return repoDir, err == nil
 	})
 }
 
-func asAuthor(ctx context.Context, inbound contracts.Inbound) context.Context {
+func asAuthor(ctx context.Context, inbound contracts.Inbound) (context.Context, bool) {
 	gateway := inbound.Conversation.Gateway
-	if gateway == "" || inbound.AuthorID == "" || inbound.AuthorID == authz.LocalPersonID {
-		return ctx
+	if gateway == "" || inbound.AuthorID == authz.LocalPersonID {
+		return ctx, true
 	}
-	return authz.WithPrincipal(ctx, authz.Principal{ID: gateway + ":" + inbound.AuthorID})
+	if inbound.AuthorID == "" {
+		return ctx, false
+	}
+	return authz.WithPrincipal(ctx, authz.Principal{ID: gateway + ":" + inbound.AuthorID}), true
 }
 
 func mentionTarget(known []worktree.Project, own, place string) (worktree.Target, bool) {

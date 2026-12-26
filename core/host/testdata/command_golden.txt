@@ -4398,7 +4398,7 @@ help	en	  memory search --text <text> [--raw] [--limit]: full-text search the me
 help	en	  memory unlink --from <from> --to <to>: remove the edge from→to between two memory nodes
 help	en	  models list [--state <state>] [--all]: list the models every compiled backend offers, under the active route policy, with their source; --all adds the hidden ones; --json for the app
 help	en	  models refresh [--state <state>]: ask every backend for its live model list now and store it; a failed backend keeps its last known list
-help	en	  notice list: list the recent announcements of the sessions, the newest last
+help	en	  notice list: list the recent announcements of the sessions and the end of their last completed turn, the newest last
 help	en	  org create: create an organisation; you become its admin
 help	en	  org invite [--role <role>]: create a single-use invitation link to an organisation; only its admins can
 help	en	  org join: join an organisation with an invitation token
@@ -4674,7 +4674,7 @@ help	fr	  memory search --text <text> [--raw] [--limit]: recherche plein texte d
 help	fr	  memory unlink --from <from> --to <to>: supprimer le lien from→to entre deux nœuds de mémoire
 help	fr	  models list [--state <state>] [--all]: lister les modèles proposés par chaque backend compilé, selon la politique de routage active, avec leur source ; --all ajoute les cachés ; --json pour l'app
 help	fr	  models refresh [--state <state>]: demander maintenant à chaque backend sa liste de modèles et la stocker ; un backend en échec garde sa dernière liste connue
-help	fr	  notice list: lister les annonces récentes des sessions, les plus récentes en dernier
+help	fr	  notice list: lister les annonces récentes des sessions et la fin de leur dernier tour abouti, les plus récentes en dernier
 help	fr	  org create: crée une organisation ; vous en devenez l'admin
 help	fr	  org invite [--role <role>]: crée un lien d'invitation à usage unique pour une organisation ; seuls ses admins le peuvent
 help	fr	  org join: rejoint une organisation avec un jeton d'invitation
@@ -4950,7 +4950,7 @@ specs-json	en	[{"path":["memory","search"],"help":"full-text search the memory v
 specs-json	en	[{"path":["memory","unlink"],"help":"remove the edge from→to between two memory nodes","params":[{"name":"from","help":"source node key","required":true,"value":true,"shown":"plain"},{"name":"to","help":"target node key","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"memory","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["models","list"],"help":"list the models every compiled backend offers, under the active route policy, with their source; --all adds the hidden ones; --json for the app","params":[{"name":"state","help":"daemon state file whose model cache is read (default: the daemon default)","value":true,"shown":"plain"},{"name":"all","help":"also list the hidden models, marked hidden, which still resolve when requested","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	en	[{"path":["models","refresh"],"help":"ask every backend for its live model list now and store it; a failed backend keeps its last known list","params":[{"name":"state","help":"daemon state file whose model cache is written (default: the daemon default)","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"models","Level":"écrire"},"bound":120000000000}]
-specs-json	en	[{"path":["notice","list"],"help":"list the recent announcements of the sessions, the newest last","effect":"read","bound":60000000000}]
+specs-json	en	[{"path":["notice","list"],"help":"list the recent announcements of the sessions and the end of their last completed turn, the newest last","effect":"read","bound":60000000000}]
 specs-json	en	[{"path":["org","create"],"help":"create an organisation; you become its admin","effect":"write","access":{"Resource":"org","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["org","invite"],"help":"create a single-use invitation link to an organisation; only its admins can","params":[{"name":"role","help":"the role of the invitee: admin, membre or member (membre by default)","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"org","Level":"écrire"},"bound":60000000000}]
 specs-json	en	[{"path":["org","join"],"help":"join an organisation with an invitation token","effect":"write","bound":60000000000}]
@@ -5226,7 +5226,7 @@ specs-json	fr	[{"path":["memory","search"],"help":"recherche plein texte dans le
 specs-json	fr	[{"path":["memory","unlink"],"help":"supprimer le lien from→to entre deux nœuds de mémoire","params":[{"name":"from","help":"clé du nœud source","required":true,"value":true,"shown":"plain"},{"name":"to","help":"clé du nœud cible","required":true,"value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"memory","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["models","list"],"help":"lister les modèles proposés par chaque backend compilé, selon la politique de routage active, avec leur source ; --all ajoute les cachés ; --json pour l'app","params":[{"name":"state","help":"fichier d'état du démon dont le cache de modèles est lu (par défaut : celui du démon)","value":true,"shown":"plain"},{"name":"all","help":"lister aussi les modèles cachés, marqués comme tels, qui restent résolus si on les demande","shown":"plain"}],"effect":"read","tool":true,"bound":60000000000}]
 specs-json	fr	[{"path":["models","refresh"],"help":"demander maintenant à chaque backend sa liste de modèles et la stocker ; un backend en échec garde sa dernière liste connue","params":[{"name":"state","help":"fichier d'état du démon dont le cache de modèles est écrit (par défaut : celui du démon)","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"models","Level":"écrire"},"bound":120000000000}]
-specs-json	fr	[{"path":["notice","list"],"help":"lister les annonces récentes des sessions, les plus récentes en dernier","effect":"read","bound":60000000000}]
+specs-json	fr	[{"path":["notice","list"],"help":"lister les annonces récentes des sessions et la fin de leur dernier tour abouti, les plus récentes en dernier","effect":"read","bound":60000000000}]
 specs-json	fr	[{"path":["org","create"],"help":"crée une organisation ; vous en devenez l'admin","effect":"write","access":{"Resource":"org","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["org","invite"],"help":"crée un lien d'invitation à usage unique pour une organisation ; seuls ses admins le peuvent","params":[{"name":"role","help":"le rôle de l'invité : admin, membre ou member (membre par défaut)","value":true,"shown":"plain"}],"effect":"write","access":{"Resource":"org","Level":"écrire"},"bound":60000000000}]
 specs-json	fr	[{"path":["org","join"],"help":"rejoint une organisation avec un jeton d'invitation","effect":"write","bound":60000000000}]

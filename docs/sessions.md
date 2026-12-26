@@ -119,6 +119,57 @@ a gateway to fill it in.
   or when that last reply has no date in its transcript entry: an older date is never
   kept for a newer reply.
 
+## Recent announcements: `notice list`
+
+`herrscher notice list --json` gives the announcements the daemon made recently, the
+oldest first. It is a JSON array with one entry per announcement, or per turn end:
+
+```json
+[
+  {"session":"alpha","at":"2026-12-26T10:00:00Z","notice":{"Code":"...","Args":[],"KeptBranch":false}},
+  {"session":"alpha","at":"2026-12-26T10:12:00Z","summary":{"files":2,"duration_ms":41000,"ready_to_push":true}}
+]
+```
+
+- `session` names the session the announcement is about. A fleet notice, such as a
+  host that went offline, has an empty `session`.
+- `at` is the instant the daemon recorded the entry, in RFC 3339 UTC.
+- `notice` is the typed notice the daemon announced, in the same shape as the events
+  socket. It is omitted on a turn entry.
+- `summary` is the end of a session's last completed turn. It is omitted on an
+  announcement. Its fields are `files` (the number of files the turn changed, omitted
+  when the worktree could not be read), `duration_ms` (the duration of the turn) and
+  `ready_to_push` (`true` when the worktree is clean, the branch has an `origin` remote
+  and commits that are not on any remote). `ready_to_push` is `false` on a repository
+  without an `origin` remote and on a detached HEAD.
+
+A session's `summary` replaces its previous one, so the list keeps at most one turn
+entry per session. An interrupted or failed turn is not recorded: the entry of the last
+turn that completed stays. The count of files only includes the files the turn changed:
+those it committed, plus those it touched among the files that were already modified
+when the turn began.
+
+The list keeps the last 200 entries, counting announcements and turn entries together,
+and drops the oldest first. It lives in the daemon's memory only, so a restart of the
+daemon empties it.
+
+Who sees what:
+
+- A caller running as a session sees only the entries of its own subtree.
+- A person sees the entries whose owner is that person. The owner of an announcement is
+  the person the session concerned acts for, stored when the announcement is made. A
+  deleted session's announcement keeps its owner.
+- The owner role sees every entry, including fleet notices and entries without an owner.
+- A fleet notice without a session is seen by every caller that is not a session, as on
+  the events socket. An entry without an owner is seen only by the owner role.
+
+The announcements carry the facts that the desktop notification centre shows. A red
+check (`session.checks_red`) names the first failed check (`Check`) and, when the whole
+listing was read, the number of failed checks (`Failed`) and of checks (`Total`). A
+merged pull request (`session.pr_merged`) carries its title (`Title`) when it has one.
+A memory ceiling (`memory.ceiling`, or `memory.ceiling_limit` when the session has a
+bound) carries the host of the session (`Host`) when it has one.
+
 ## Reading a session's changes
 
 `herrscher session changes --name <session> --json` returns the diff of the

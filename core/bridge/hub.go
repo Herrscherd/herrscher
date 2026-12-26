@@ -382,7 +382,7 @@ func finishTurnReply(ctx context.Context, orch contracts.Orchestrator, eng *skil
 }
 
 func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts.Backend, orch contracts.Orchestrator, event contracts.Event, ctrl *turnController, eng *skills.Engine, aff affordances, pin *scopePin, lang i18n.Language) error {
-	started := time.Now()
+	mark := turnsummary.Begin(ctx, aff.workdir)
 	recallTokens, recallErr := aff.recallBudget()
 	if refusal := budgetRefusal(aff.skillErr, recallErr); refusal != nil {
 		return refuseBudget(aff.log, sink, event, refusal, aff, lang)
@@ -440,7 +440,7 @@ func runOneTurn(ctx context.Context, sink contracts.EventSink, backend contracts
 	}
 	turn.emitFiles(ctx, sink)
 	out = withSkillNotice(aff.log, finishTurnReply(ctx, orch, eng, strings.TrimSpace(out), opened), aff.skillErr, lang)
-	summary := turnsummary.Read(ctx, aff.workdir, started, time.Now())
+	summary := mark.Finish(ctx, time.Now())
 	sink.Emit(contracts.Event{T: eventwire.EventReply, Text: out, Done: true, Outcome: turnOutcome(ctrl, failure), Cost: usage.cost, Tokens: usage.outTok, TokensIn: usage.inTok, CacheRead: usage.cacheRd, CacheCreate: usage.cacheCr, Injected: injected.sizesWithKeys(), Resume: resumeToken(backend), Project: settledProject, Summary: &summary})
 	recordOpenings(ctx, aff, event, opened)
 	observeTurn(ctx, aff.log, orch, &prompt, out)

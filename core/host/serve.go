@@ -248,9 +248,10 @@ func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID strin
 		obs.CloseRead(eventsListener)
 		return nil, err
 	}
-	hubCore.eventPublisher = events.Publish
 	hubCore.eventSocket = events
 	hubCore.sessions.notices.bind(events.Publish)
+	hubCore.sessions.notices.withOwners(hubCore.st.PersonOfSession)
+	hubCore.eventPublisher = hubCore.sessions.notices.emit
 	eventsReleased := events.Serve(ctx, eventsListener)
 	server := daemonsocket.Server{Commands: hubCore.operatorCommands(), JoinBudget: hubCore.teardownGrace, OnOverrun: hubCore.warnCommandHandlerOverrun}
 	return allReleased(eventsReleased, server.Serve(ctx, commandsListener).Released), nil

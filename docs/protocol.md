@@ -118,6 +118,8 @@ The `value` of each event type is described per type in the schema: an approval 
 
 The `project` event says that the project of a session changed: `project` carries the new project and `notice` the `session.project_set` notice that a gateway or a terminal renders in its language. Its `value` is empty. The daemon writes it only after the change is saved, and never when the project stays the same, the move is refused or the save fails.
 
+The final `reply` event of a turn carries `summary` when the turn completed: the same `TurnSummary` object as in `herrscher notice list`, with `files` (omitted when the worktree could not be read), `duration_ms` (omitted when unknown) and `ready_to_push`. An interrupted or failed turn carries no summary. The `notice` events of the daemon carry the facts of their code: a red check names `Check`, `Failed` and `Total`, a merged pull request names its `Title` when it has one, and a memory ceiling names the `Host` of the session when it has one. The `notice list` command, which keeps the last 200 of these announcements and turn ends in the daemon's memory, is described in [sessions](sessions.md#recent-announcements-notice-list).
+
 The history and compaction exchanges between the daemon and its bridge (`history_*`, `compact`, `compact_now`, `compact_progress`, `compact_result` and `compact_error`) never reach the events socket: a client does not see them, and the schema does not describe them.
 
 `outbound_files` carries the files a turn produced for a gateway to send. Its `value` lists each file by `name` and `content_type`, and the names of the files the daemon refused. It never carries a path, neither the directory of the turn nor the path of a file, so a client of the socket cannot read the files from it.

@@ -25,16 +25,17 @@ func TestAnUncountedRedChecksNoticeLeavesTheCountsOut(t *testing.T) {
 }
 
 func TestTheRecentNoticesKeepTheLastTwoHundredInOrder(t *testing.T) {
+	const bound = 200
 	notices := &sessionNotices{}
-	for index := range recentNoticeLimit + 1 {
+	for index := range bound + 1 {
 		notices.Announce(fmt.Sprintf("s%d", index), contracts.Notice{Code: contracts.CodeSessionPRMerged})
 	}
 	recent := notices.recentNotices()
-	if len(recent) != recentNoticeLimit {
-		t.Fatalf("kept %d notices, want %d", len(recent), recentNoticeLimit)
+	if len(recent) != bound {
+		t.Fatalf("kept %d notices, want %d", len(recent), bound)
 	}
-	if recent[0].session != "s1" || recent[len(recent)-1].session != fmt.Sprintf("s%d", recentNoticeLimit) {
-		t.Fatalf("kept %q to %q, want s1 to s%d", recent[0].session, recent[len(recent)-1].session, recentNoticeLimit)
+	if recent[0].session != "s1" || recent[len(recent)-1].session != fmt.Sprintf("s%d", bound) {
+		t.Fatalf("kept %q to %q, want s1 to s%d", recent[0].session, recent[len(recent)-1].session, bound)
 	}
 }
 

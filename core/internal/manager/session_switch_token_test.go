@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 )
 
 func switchTo(h *Handler, vendor, cmd, model string) error {
@@ -38,7 +38,7 @@ func TestSwitchWithinTheVendorSendsNoHandoffWhenTheConversationIsKept(t *testing
 	}
 	seeded := 0
 	h.SetSeeder(func(string, string) bool { seeded++; return true })
-	if err := state.AppendTranscript(quietLog(), state.TranscriptPath(h.PartDir(), "s1"), state.TranscriptEntry{Role: "user", Text: "hello"}); err != nil {
+	if err := transcripts.Append(quietLog(), transcripts.Path(h.PartDir(), "s1"), transcripts.Entry{Role: "user", Text: "hello"}); err != nil {
 		t.Fatal(err)
 	}
 

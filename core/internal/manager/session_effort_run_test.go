@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 )
 
 func effortRun(h *Handler, effort string) error {
@@ -81,8 +83,8 @@ func TestSessionEffortOnAnUnknownSessionIsNotFound(t *testing.T) {
 	h, _, _ := switchGuardHandler(t, nil, nil)
 
 	_, err := h.sessionEffortRun(context.Background(), args("name", "nope", "effort", "high"))
-	var notFound *SessionNotFoundError
+	var notFound *roster.NotFoundError
 	if !errors.As(err, &notFound) {
-		t.Fatalf("err = %v, want SessionNotFoundError", err)
+		t.Fatalf("err = %v, want roster.NotFoundError", err)
 	}
 }

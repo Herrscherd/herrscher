@@ -7,6 +7,7 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/launchcmd"
+	"github.com/Herrscherd/herrscher/core/internal/session/roster"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -24,7 +25,7 @@ func (h *Handler) sessionEffortRun(_ context.Context, input contracts.Input) (co
 	defer release()
 	prior, exists := h.st.FindSession(name)
 	if !exists {
-		return contracts.Result{}, &SessionNotFoundError{Name: name}
+		return contracts.Result{}, &roster.NotFoundError{Name: name}
 	}
 	effort := input.Get(effortParam)
 	if refusal := h.checkEffort(launchcmd.WithEffort(prior.Cmd, ""), prior.ModelID, effort); refusal != nil {
@@ -47,7 +48,7 @@ func (h *Handler) setSessionCmd(name, cmd string) error {
 			return err
 		}
 		if !found {
-			return &SessionNotFoundError{Name: name}
+			return &roster.NotFoundError{Name: name}
 		}
 		return nil
 	})

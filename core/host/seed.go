@@ -175,7 +175,8 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		telemetry:   runtime.sessions.telemetryExporter(),
 		renewLease:  func() { runtime.sessions.renewLease(sess.Name) },
 	})
-	defer runtime.sessions.watched(driver)()
+	forgetDriver := runtime.sessions.watched(driver)
+	defer forgetDriver()
 	defer awaitOneShotWrites(runtime.messages, oneShot, runtime.warnings, runtime.languageOf(sess))
 	defer gate.shut()
 	pumpCtx, pumpCancel := context.WithCancel(seedCtx)

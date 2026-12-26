@@ -261,6 +261,8 @@ func (w *world) Sides(_ relocation.Session, host string) (relocation.Sides, erro
 
 func (w *world) requireUntouched(t *testing.T) {
 	t.Helper()
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if steps := w.steps.told(); len(steps) != 0 || len(w.restarts) != 0 || w.reserved != 0 {
 		t.Fatalf("a refused move acted: steps %v, restarts %v, places %d", steps, w.restarts, w.reserved)
 	}
@@ -271,6 +273,8 @@ func (w *world) requireUntouched(t *testing.T) {
 
 func (w *world) requireOnOrigin(t *testing.T) {
 	t.Helper()
+	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.session != onOriginAs(w.session.Backend) {
 		t.Fatalf("session = %+v, want it back on its origin", w.session)
 	}

@@ -114,16 +114,10 @@ func TestAnAttemptedTaskIsRefusedInSilence(t *testing.T) {
 	})
 }
 
-func TestTheTableReachesTheTurnAndTheFollowersOfASession(t *testing.T) {
+func TestTheTableTellsWhatTheRunningTurnDoes(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fx := newFixture("alpha", plain)
-		table := tableOf(fx)
-		fx.start(t)
-		if !table.Seed("alpha", "relis") {
-			t.Fatal("the task was not taken")
-		}
-		synctest.Wait()
-		fx.hears(t, "relis")
+		table := tableInATurn(t, fx)
 		if _, open := table.TurnStartedAt("alpha"); !open {
 			t.Fatal("the running turn has no start")
 		}
@@ -132,6 +126,21 @@ func TestTheTableReachesTheTurnAndTheFollowersOfASession(t *testing.T) {
 		if got, busy := table.ActivityOf("alpha"); !busy || got != "lecture du dépôt" {
 			t.Fatalf("activity = %q (%v), want the status of the running turn", got, busy)
 		}
+		fx.says <- contracts.Event{T: eventwire.EventReply, Text: "relu", Done: true}
+		synctest.Wait()
+		if _, open := table.TurnStartedAt("alpha"); open {
+			t.Fatal("the ended turn is still open")
+		}
+		if got, busy := table.ActivityOf("alpha"); busy {
+			t.Fatalf("activity = %q after the turn, want nothing", got)
+		}
+	})
+}
+
+func TestTheTableReachesTheFollowersOfASession(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture("alpha", plain)
+		table := tableInATurn(t, fx)
 		if !table.Tell(t.Context(), "alpha", contracts.Notice{Code: contracts.CodeSessionProjectSet}) {
 			t.Fatal("the notice reached no session")
 		}
@@ -145,16 +154,22 @@ func TestTheTableReachesTheTurnAndTheFollowersOfASession(t *testing.T) {
 		}
 		fx.says <- contracts.Event{T: eventwire.EventReply, Text: "relu", Done: true}
 		synctest.Wait()
-		if _, open := table.TurnStartedAt("alpha"); open {
-			t.Fatal("the ended turn is still open")
-		}
-		if got, busy := table.ActivityOf("alpha"); busy {
-			t.Fatalf("activity = %q after the turn, want nothing", got)
-		}
 		if got := fx.screen.texts(eventwire.EventProject); !slices.Equal(got, []string{"lib"}) {
 			t.Fatalf("the followers received the project events %v, want lib", got)
 		}
 	})
+}
+
+func tableInATurn(t *testing.T, fx *fixture) *Table {
+	t.Helper()
+	table := tableOf(fx)
+	fx.start(t)
+	if !table.Seed("alpha", "relis") {
+		t.Fatal("the task was not taken")
+	}
+	synctest.Wait()
+	fx.hears(t, "relis")
+	return table
 }
 
 func TestTheInterruptionOfASessionReachesItsAgent(t *testing.T) {

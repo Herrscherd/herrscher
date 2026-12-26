@@ -10,6 +10,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/checkpoint/checkpointcmd"
 	"github.com/Herrscherd/herrscher/core/internal/localreview/localreviewcmd"
+	"github.com/Herrscherd/herrscher/core/internal/session/sessioncmd"
 	"github.com/Herrscherd/herrscher/core/internal/sessiongit/gitcmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/modelcatalog"
@@ -46,7 +47,7 @@ func sessionRepoCommands(messages *clitext.Messages, lang languageSource, store 
 	}
 	var failures []error
 	name := func(text string) contracts.Name { return cli.TreeName(text, &failures) }
-	backstage := backstageVerb(name, store, partDir, sessions)
+	backstage := sessioncmd.Backstage(name, newBackstage(store, partDir, sessions))
 	if len(failures) > 0 {
 		return nil, errors.Join(failures...)
 	}

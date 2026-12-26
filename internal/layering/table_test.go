@@ -181,6 +181,7 @@ func table() []shelf {
 			"core/internal/schedule/scheduler",
 			"core/internal/session/account",
 			"core/internal/session/audience",
+			"core/internal/session/backstage",
 			"core/internal/session/backlog",
 			"core/internal/session/bridgecall",
 			"core/internal/session/bridgelink",

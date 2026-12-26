@@ -45,7 +45,7 @@ func accountKeys() map[Key][]string {
 		AccountRemoved:           {ParamVendor, ParamName},
 		AccountLabeled:           {ParamVendor, ParamName, ParamLabel},
 		AccountUnlabeled:         {ParamVendor, ParamName},
-		AccountLabelInvalid:      {ParamCount},
+		AccountLabelInvalid:      {ParamMax},
 		AccountResolveHome:       nil,
 		AccountDefault:           {ParamVendor, ParamName},
 		DefaultMarker:            nil,

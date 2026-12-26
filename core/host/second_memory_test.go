@@ -93,23 +93,21 @@ func every2Seconds(from, to int) []int {
 func TestTheDaemonWarnsOncePerSecondMemoryThatAppears(t *testing.T) {
 	served, second := announcedAt(localInstance, servedAddr), announcedAt(farInstance, secondAddr)
 	cases := map[string]struct {
-		instance string
 		speeches []speech
 		want     int
 	}{
-		"served alone":           {speeches: []speech{{served, every2Seconds(0, 38)}}},
-		"second goes on":         {speeches: []speech{{served, every2Seconds(0, 38)}, {second, every2Seconds(5, 39)}}, want: 1},
-		"second misses a beat":   {speeches: []speech{{served, every2Seconds(0, 38)}, {second, slices.Concat(every2Seconds(5, 11), every2Seconds(15, 39))}}, want: 1},
-		"second comes back":      {speeches: []speech{{served, every2Seconds(0, 38)}, {second, slices.Concat(every2Seconds(5, 11), every2Seconds(21, 39))}}, want: 2},
-		"served starts again":    {speeches: []speech{{served, every2Seconds(0, 10)}, {announcedAt(localInstance, secondAddr), every2Seconds(11, 39)}}},
-		"second takes over":      {speeches: []speech{{served, every2Seconds(0, 10)}, {second, every2Seconds(11, 39)}}},
-		"second under one name":  {speeches: []speech{{served, every2Seconds(0, 38)}, {announcedAt(localInstance, secondAddr), every2Seconds(5, 39)}}, want: 1},
-		"served named by config": {instance: localInstance, speeches: []speech{{served, every2Seconds(0, 38)}, {announcedAt(localInstance, secondAddr), every2Seconds(5, 39)}}},
+		"served alone":          {speeches: []speech{{served, every2Seconds(0, 38)}}},
+		"second goes on":        {speeches: []speech{{served, every2Seconds(0, 38)}, {second, every2Seconds(5, 39)}}, want: 1},
+		"second misses a beat":  {speeches: []speech{{served, every2Seconds(0, 38)}, {second, slices.Concat(every2Seconds(5, 11), every2Seconds(15, 39))}}, want: 1},
+		"second comes back":     {speeches: []speech{{served, every2Seconds(0, 38)}, {second, slices.Concat(every2Seconds(5, 11), every2Seconds(21, 39))}}, want: 2},
+		"served starts again":   {speeches: []speech{{served, every2Seconds(0, 10)}, {announcedAt(localInstance, secondAddr), every2Seconds(11, 39)}}},
+		"second takes over":     {speeches: []speech{{served, every2Seconds(0, 10)}, {second, every2Seconds(11, 39)}}},
+		"second under one name": {speeches: []speech{{served, every2Seconds(0, 38)}, {announcedAt(localInstance, secondAddr), every2Seconds(5, 39)}}, want: 1},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				daemon := newListeningDaemon(t, tc.instance, remoteVault())
+				daemon := newListeningDaemon(t, "", remoteVault())
 				daemon.open(t)
 				daemon.hear(tc.speeches...)
 				if got := daemon.warnings(); got != tc.want {

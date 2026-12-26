@@ -48,3 +48,17 @@ func TestAMemoryWithoutATitleShowsAnExcerptOfItsBody(t *testing.T) {
 		})
 	}
 }
+
+func TestTheCountOfAnAgentLeavesOutItsNeighbours(t *testing.T) {
+	held := &readOnlyMemory{found: []contracts.Node{
+		{Key: "agents/bob", Kind: contracts.KindDecision},
+		{Key: "agents/bob/notes/tone", Kind: contracts.KindDecision},
+		{Key: "agents/bobby/notes/tone", Kind: contracts.KindDecision},
+		{Key: "agents/bob/skills/greet", Kind: contracts.KindSkill},
+		{Key: "projects/bob", Kind: contracts.KindProject},
+	}}
+	count, err := memory.CountOfAgent(t.Context(), held, "bob")
+	if err != nil || count != 2 {
+		t.Fatalf("count = %d, %v, want the two memories of bob", count, err)
+	}
+}

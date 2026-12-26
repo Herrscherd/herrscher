@@ -65,12 +65,14 @@ func (d *Desk) Switch(ctx context.Context, wanted Switch) (Switched, error) {
 	if err != nil {
 		return Switched{}, err
 	}
-	if prepareErr := d.prepareFolder(ctx, session); prepareErr != nil {
-		return Switched{}, d.abandonSwitch(prior, prepareErr)
+	soul, err := d.prepareFolder(ctx, session)
+	if err != nil {
+		return Switched{}, d.abandonSwitch(prior, err)
 	}
 	if restartErr := d.Processes.Restart(session.Name); restartErr != nil {
 		return Switched{}, d.undoRestart(prior, restartErr, d.Settings.RestoreRuntime(prior))
 	}
+	d.keepSoul(ctx, session.Name, soul)
 	return Switched{Carried: d.carry(ctx, session, wanted.Handoff), Gap: d.gapOf(session, nil)}, nil
 }
 
@@ -86,13 +88,37 @@ func (d *Desk) carry(ctx context.Context, session Session, handoff HandoffMode) 
 	return CarriedUnconfirmed
 }
 
-func (d *Desk) prepareFolder(ctx context.Context, session Session) error {
-	err := d.refreshFolder(ctx, session.Name)
-	if err == nil || d.needsItsFolder(session, err) {
-		return err
+func (d *Desk) prepareFolder(ctx context.Context, session Session) (string, error) {
+	soul, err := d.deliverSoul(ctx, session)
+	if err == nil {
+		return soul, nil
+	}
+	if !errors.Is(err, ErrFileRefused) && d.needsItsFolder(session, err) {
+		return "", err
 	}
 	d.Log.WarnContext(ctx, "workspace not fully prepared", "session", session.Name, "err", err)
-	return nil
+	return session.SoulFingerprint, nil
+}
+
+func (d *Desk) deliverSoul(ctx context.Context, session Session) (string, error) {
+	soul, unreadable := d.soulOf(session)
+	if err := d.Folders.Refresh(ctx, session.Name); err != nil {
+		return "", err
+	}
+	return soul, unreadable
+}
+
+func (d *Desk) soulOf(session Session) (string, error) {
+	if session.Runtime.Agent == "" || session.Folder == "" {
+		return "", nil
+	}
+	return d.Agents.SoulFingerprint(session.Runtime.Agent)
+}
+
+func (d *Desk) keepSoul(ctx context.Context, session, soul string) {
+	if err := d.Settings.SetSoulFingerprint(session, soul); err != nil {
+		d.Log.WarnContext(ctx, "soul of the session not recorded", "session", session, "err", err)
+	}
 }
 
 func (d *Desk) refreshFolder(ctx context.Context, session string) error {

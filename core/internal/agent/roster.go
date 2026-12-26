@@ -1,6 +1,8 @@
 package agent
 
 import (
+	"cmp"
+	"context"
 	"log/slog"
 	"maps"
 	"slices"
@@ -8,15 +10,17 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 )
 
-// RosterNeeds is everything a Roster is built from. Gateways names the running gateways, KnowsHost says whether sessions can run on a host, FallbackVendor names the vendor that serves a fallback model and refuses a model no vendor has, and SessionsOf names the sessions that run an agent. Voices may be nil.
+// RosterNeeds is everything a Roster is built from. Gateways names the running gateways, KnowsHost says whether sessions can run on a host, FallbackVendor names the vendor that serves a fallback model and refuses a model no vendor has, SessionsOf names the sessions that run an agent, SoulSessionsOf names those that kept a soul other than the one of the given fingerprint, and PullRequestAgentsOf names the agents that run a session holding a pull request. Voices may be nil.
 type RosterNeeds struct {
-	Store          *Store
-	Voices         *Directory
-	Gateways       func() []string
-	KnowsHost      func(host string) bool
-	FallbackVendor func(modelID string) (string, error)
-	SessionsOf     func(agent string) []string
-	Log            *slog.Logger
+	Store               *Store
+	Voices              *Directory
+	Gateways            func() []string
+	KnowsHost           func(host string) bool
+	FallbackVendor      func(modelID string) (string, error)
+	SessionsOf          func(agent string) []string
+	SoulSessionsOf      func(ctx context.Context, agent, fingerprint string) []SoulSession
+	PullRequestAgentsOf func() []string
+	Log                 *slog.Logger
 }
 
 // Roster is the set of agents an operator manages. It names every agent by its slug.
@@ -38,16 +42,18 @@ type Listed struct {
 	DefaultReviewer bool
 }
 
-// Profile is everything the roster knows of one agent. Tokens says, for each gateway, whether the agent has its own bot there.
+// Profile is everything the roster knows of one agent. Tokens says, for each gateway, whether the agent has its own bot there. SessionCount counts every session the agent runs, archived ones included. Reviews names the other agents with a pull request in one of their sessions, and is set only on the default reviewer.
 type Profile struct {
-	Agent    Agent
-	Soul     string
-	Reply    contracts.ReplyRule
-	Channels []Channel
-	Tokens   map[string]bool
-	Memory   MemoryBudget
-	Skills   SkillsBudget
-	Default  bool
+	Agent        Agent
+	Soul         string
+	Reply        contracts.ReplyRule
+	Channels     []Channel
+	Tokens       map[string]bool
+	Memory       MemoryBudget
+	Skills       SkillsBudget
+	Default      bool
+	SessionCount int
+	Reviews      []string
 }
 
 // Create adds the agent spec declares.
@@ -88,11 +94,34 @@ func (r *Roster) Profile(name string) (Profile, error) {
 	if err != nil {
 		return Profile{}, &UnreadableError{Part: PartSoul, Name: name, Err: err}
 	}
-	profile := Profile{Agent: current, Soul: soul, Tokens: r.tokens(name), Default: r.defaultName() == name}
+	profile := Profile{Agent: current, Soul: soul, Tokens: r.tokens(name), Default: r.defaultName() == name, SessionCount: len(r.needs.SessionsOf(name))}
 	if err := r.readVoice(name, &profile); err != nil {
 		return Profile{}, &UnreadableError{Part: PartVoice, Name: name, Err: err}
 	}
+	if r.reviewerName() == name {
+		profile.Reviews = r.reviewsOf(name)
+	}
 	return profile, nil
+}
+
+func (r *Roster) reviewsOf(name string) []string {
+	others := slices.DeleteFunc(slices.Clone(r.needs.PullRequestAgentsOf()), func(other string) bool { return other == name })
+	return slices.Sorted(slices.Values(others))
+}
+
+// SoulHistory returns the versions of the persona of an agent, the current one first.
+func (r *Roster) SoulHistory(name string) ([]SoulVersion, error) {
+	return r.needs.Store.SoulHistory(name)
+}
+
+// SharedSoul returns the shared text every agent receives, found false when none is set.
+func (r *Roster) SharedSoul() (SharedSoul, bool, error) {
+	return r.needs.Store.SharedSoul()
+}
+
+// SetSharedSoul writes or, with an empty text, removes the shared text every agent receives.
+func (r *Roster) SetSharedSoul(name, text string) error {
+	return r.needs.Store.SetSharedSoul(name, text)
 }
 
 func (r *Roster) readVoice(name string, profile *Profile) error {
@@ -142,6 +171,17 @@ func (r *Roster) Delete(name string) ([]string, error) {
 		return nil, err
 	}
 	return linked, nil
+}
+
+// SoulSessions lists the sessions of the agent called name whose soul differs from the one it holds now, sorted by name.
+func (r *Roster) SoulSessions(ctx context.Context, name string) ([]SoulSession, error) {
+	soul, err := r.needs.Store.Soul(name)
+	if err != nil {
+		return nil, &UnreadableError{Part: PartSoul, Name: name, Err: err}
+	}
+	stale := slices.Clone(r.needs.SoulSessionsOf(ctx, name, SoulFingerprint(soul)))
+	slices.SortFunc(stale, func(left, right SoulSession) int { return cmp.Compare(left.Name, right.Name) })
+	return stale, nil
 }
 
 // SetDefault makes an agent the one a session runs when it names none. An empty name leaves no default.

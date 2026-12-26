@@ -3,6 +3,7 @@ package memory
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"strings"
 	"unicode"
@@ -65,6 +66,21 @@ func Catalogue(nodes []contracts.Node) []Entry {
 		return cmp.Compare(left.Key, right.Key)
 	})
 	return entries
+}
+
+// CountOfAgent returns how many memories of held belong to the agent called name.
+func CountOfAgent(ctx context.Context, held contracts.Memory, name string) (int, error) {
+	nodes, err := held.Search(ctx, contracts.Query{Kinds: Kinds()})
+	if err != nil {
+		return 0, err
+	}
+	own, count := AgentPrefix+name, 0
+	for _, entry := range Catalogue(nodes) {
+		if entry.Key == own || strings.HasPrefix(entry.Key, own+"/") {
+			count++
+		}
+	}
+	return count, nil
 }
 
 func scopeOf(key string) (Scope, bool) {

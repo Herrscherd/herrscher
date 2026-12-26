@@ -54,7 +54,7 @@ func namedLeaves(build func(name leafNamer) []contracts.Command) ([]contracts.Co
 	return commands, nil
 }
 
-// LifecycleCommands returns the commands that open, close, archive, resume and switch a session.
+// LifecycleCommands returns the commands that open, close, archive, resume, relaunch and switch a session.
 func LifecycleCommands(needs LifecycleNeeds) ([]contracts.Command, error) {
 	return namedLeaves(func(name leafNamer) []contracts.Command {
 		return []contracts.Command{
@@ -72,6 +72,11 @@ func LifecycleCommands(needs LifecycleNeeds) ([]contracts.Command, error) {
 				Param(paramName, clitext.CmdParamSessionName, true),
 			contracts.Leaf(name("resume"), contracts.EffectWrite, needs.resume).
 				Bound(lifecycle.RoomWait+lifecycle.StopGrace).
+				Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
+				Access(authz.SessionResource).SessionParam(paramName).
+				Param(paramName, clitext.CmdParamSessionName, true),
+			contracts.Leaf(name("relaunch"), contracts.EffectWrite, needs.relaunch).
+				Bound(needs.WriteLimit).
 				Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
 				Access(authz.SessionResource).SessionParam(paramName).
 				Param(paramName, clitext.CmdParamSessionName, true),
@@ -236,4 +241,26 @@ func (n LifecycleNeeds) renamedText(renamed lifecycle.Renamed) string {
 		text += "\n" + n.text(clitext.SessionScheduleOwnsSession, clitext.Params{clitext.ParamSchedule: quoted(renamed.Schedule), clitext.ParamName: from})
 	}
 	return text
+}
+
+type relaunchedView struct {
+	Name                string `json:"name"`
+	ResumesConversation bool   `json:"resumesConversation"`
+}
+
+func (n LifecycleNeeds) relaunch(ctx context.Context, input contracts.Input) (contracts.Result, error) {
+	name, given := input.Lookup(paramName)
+	if !given {
+		return contracts.Result{}, errMissingName
+	}
+	relaunched, err := n.Desk.Relaunch(ctx, name)
+	if err != nil {
+		return contracts.Result{}, err
+	}
+	var key clitext.Key = clitext.SessionRelaunchedFresh
+	if relaunched.ResumesConversation {
+		key = clitext.SessionRelaunchedKept
+	}
+	view := relaunchedView{Name: name, ResumesConversation: relaunched.ResumesConversation}
+	return shown(view, n.text(key, clitext.Params{clitext.ParamName: name})), nil
 }

@@ -324,6 +324,17 @@ func (s *State) SetSessionLanguage(name, lang string) (bool, error) {
 	return false, nil
 }
 
+// SetSoulFingerprint records the fingerprint of the soul a session was given, found false when no session has that name.
+func (s *State) SetSoulFingerprint(name, fingerprint string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx, ok := s.sessionIndexLocked(name)
+	if !ok {
+		return false, nil
+	}
+	return true, setAndSaveLocked(s, &s.Sessions[idx].SoulFingerprint, fingerprint)
+}
+
 // SetSessionCmd stores the launch command of the named session, which carries its effort, and keeps its resume token. It reports false when no session has the name.
 func (s *State) SetSessionCmd(name, cmd string) (bool, error) {
 	s.mu.Lock()

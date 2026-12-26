@@ -186,7 +186,7 @@ func (w Workspaces) inputFor(profile Agent, selection MCPSelection, worktree, he
 }
 
 func (a Agent) userNotes(worktree string) (string, bool, error) {
-	raw, err := os.ReadFile(filepath.Join(a.Home, userFile))
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(a.Home), userFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", false, nil
 	}

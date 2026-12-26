@@ -29,6 +29,14 @@ var (
 	ErrFileRefused = localized.CauseError("a file of the person kept the session folder from being written")
 	// ErrBackendUndeclared is returned when the backend of a session is not declared by any plugin.
 	ErrBackendUndeclared = localized.CauseError("the backend of the session is not declared")
+	// ErrRelaunchArchived is returned when a session is relaunched while it is archived.
+	ErrRelaunchArchived = localized.CauseError("the session is archived: resume it before relaunching it")
+	// ErrRelaunchNoAgent is returned when a session that runs no agent is relaunched, since it has no soul to deliver.
+	ErrRelaunchNoAgent = localized.CauseError("the session runs no agent, so it has no soul to deliver")
+	// ErrRelaunchNoFolder is returned when a session that works in the repository itself is relaunched, since no soul is written there.
+	ErrRelaunchNoFolder = localized.CauseError("the session has no folder of its own, so no soul is delivered to it")
+	// ErrRelaunchQueued is returned when a session is relaunched while turns wait in its queue.
+	ErrRelaunchQueued = localized.CauseError("the session has turns waiting in its queue")
 )
 
 // ExistsError reports a session asked under a name that is already taken.

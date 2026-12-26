@@ -18,6 +18,7 @@ func usageKeys() []usageKey {
 		{errMissingRequired, clitext.ParamMissing},
 		{errUnknownFlag, clitext.FlagUnknown},
 		{errFlagNeedsValue, clitext.FlagNeedsValue},
+		{errOperandUnknown, clitext.OperandUnexpected},
 	}
 }
 

@@ -129,6 +129,11 @@ func (r Records) RestoreRuntime(prior lifecycle.Session) error {
 	})
 }
 
+// SetSoulFingerprint records the persona a session was last launched with.
+func (r Records) SetSoulFingerprint(session, fingerprint string) error {
+	return r.changeListed(session, func() (bool, error) { return r.Store.SetSoulFingerprint(session, fingerprint) })
+}
+
 // SetApprovals records the approval mode of a session.
 func (r Records) SetApprovals(session, mode string) error {
 	return r.write(func() error { return r.Store.SetSessionApprovals(session, mode) })

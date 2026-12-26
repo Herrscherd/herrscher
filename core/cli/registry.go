@@ -27,6 +27,7 @@ var (
 	errMissingRequired = errors.New("missing required")
 	errUnknownFlag     = errors.New("unknown flag")
 	errFlagNeedsValue  = errors.New("needs a value")
+	errOperandUnknown  = errors.New("unexpected operand")
 	errMissingKey      = localized.NewSentinel(clitext.CliTreeFaultKeyMissing, "a mounted command has no declared help key")
 	errUntextKey       = localized.NewSentinel(clitext.CliTreeFaultKeyText, "a help key of a mounted command has no text in every language")
 )
@@ -72,8 +73,12 @@ func (r *Registry) shownParams(path []string) map[string]contracts.Shown {
 	if !ok || len(rest) > 0 {
 		return nil
 	}
+	return shownOf(leaf.Facts().Params)
+}
+
+func shownOf(params []contracts.Param) map[string]contracts.Shown {
 	shown := make(map[string]contracts.Shown)
-	for _, param := range leaf.Facts().Params {
+	for _, param := range params {
 		shown[param.Name] = param.Shown
 	}
 	return shown
@@ -425,6 +430,9 @@ func (r *Registry) parse(facts contracts.Facts, rest []string) (contracts.Input,
 		return input, err
 	}
 	bindSessionOperand(facts.SessionParam, &input)
+	if err := r.bindOperands(facts, &input); err != nil {
+		return input, err
+	}
 	return input, r.missingRequired(facts, input.Args)
 }
 
@@ -433,6 +441,25 @@ func bindSessionOperand(name string, input *contracts.Input) {
 		return
 	}
 	input.Args[name] = input.Rest[0]
+}
+
+func (r *Registry) bindOperands(facts contracts.Facts, input *contracts.Input) error {
+	declared := false
+	for _, param := range facts.Params {
+		if !param.Operand {
+			continue
+		}
+		declared = true
+		if _, given := input.Args[param.Name]; given || len(input.Rest) == 0 {
+			continue
+		}
+		input.Args[param.Name], input.Rest = input.Rest[0], input.Rest[1:]
+	}
+	if !declared || len(input.Rest) == 0 {
+		return nil
+	}
+	extra := redactPositional(shownOf(facts.Params), input.Rest[0], true)
+	return usageFailure(r.messages, errOperandUnknown, clitext.Params{clitext.ParamCommand: key(facts.Path), clitext.ParamName: strconv.Quote(extra)})
 }
 
 func (r *Registry) parseTokens(facts contracts.Facts, rest []string) (contracts.Input, error) {

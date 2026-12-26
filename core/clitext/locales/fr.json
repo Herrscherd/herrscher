@@ -185,6 +185,11 @@
     "other": "{{.Command}} : l'option --{{.Name}} attend une valeur"
   },
   {
+    "id": "cli.operand.unexpected",
+    "description": "Erreur pour un argument donné sans option dont la commande n'a pas l'usage",
+    "other": "{{.Command}} : argument inattendu {{.Name}}"
+  },
+  {
     "id": "cli.first_run.hint",
     "description": "Printed by a bare herrscher on a machine with no settings and no state",
     "other": "rien n'est encore configuré : lancez {{.Command}} dans un terminal pour choisir les backends et vous connecter"
@@ -1730,11 +1735,6 @@
     "other": "tour de {{.Name}} interrompu"
   },
   {
-    "id": "cli.session.no_turn",
-    "description": "Refus de session interrupt : Name nomme une session qui n'a aucun tour en cours",
-    "other": "la session « {{.Name}} » n'a aucun tour en cours"
-  },
-  {
     "id": "cli.session.compact.merged_kept",
     "description": "Réponse de session compact sans consigne quand une compaction est déjà en file : la consigne en file est conservée",
     "other": "compaction de \"{{.Name}}\" déjà en file : fusionnée avec la demande en attente, la consigne en file est conservée"
@@ -2621,6 +2621,11 @@
     "other": "afficher la transcription enregistrée d'une session (défilement) ; --json pour l'app"
   },
   {
+    "id": "cli.help.cmd.session.relaunch",
+    "description": "Help of the command session relaunch",
+    "other": "relancer une session sur l'âme que son agent porte maintenant, dans son propre worktree, son hôte et son compte (la conversation reprend quand le moteur peut la reprendre)"
+  },
+  {
     "id": "cli.help.cmd.session.resume",
     "description": "Help of the command session resume",
     "other": "reprendre une session archivée : retirer l'archive et redémarrer le pont (elle revit avec sa transcription et son jeton de reprise enregistrés)"
@@ -2634,6 +2639,41 @@
     "id": "cli.help.param.session.effort.level",
     "description": "Help of the level param of the command session effort",
     "other": "niveau d'effort que le modèle de la session propose (voir `herrscher models list`)"
+  },
+  {
+    "id": "cli.session.relaunch.kept",
+    "description": "Confirmation de relance d'une session quand la conversation est gardée",
+    "other": "la session {{.Name}} est relancée sur son âme actuelle (conversation gardée)"
+  },
+  {
+    "id": "cli.session.relaunch.fresh",
+    "description": "Confirmation de relance d'une session quand le moteur repart à zéro",
+    "other": "la session {{.Name}} est relancée sur son âme actuelle (sans reprise)"
+  },
+  {
+    "id": "cli.session.relaunch.prepare_kept",
+    "description": "Erreur de relance d'une session quand son dossier n'a pas pu être préparé, la session reste en l'état",
+    "other": "dossier non préparé (la session {{.Name}} reste en marche comme avant)"
+  },
+  {
+    "id": "cli.session.relaunch.archived",
+    "description": "Refus de relance d'une session archivée",
+    "other": "la session {{.Name}} est archivée, reprends-la avant de la relancer"
+  },
+  {
+    "id": "cli.session.relaunch.no_agent",
+    "description": "Refus de relance d'une session qui ne fait tourner aucun agent",
+    "other": "la session {{.Name}} ne fait tourner aucun agent, elle n'a donc pas d'âme à livrer"
+  },
+  {
+    "id": "cli.session.relaunch.no_folder",
+    "description": "Refus de relance d'une session qui travaille dans le dépôt lui-même",
+    "other": "la session {{.Name}} travaille dans le dépôt lui-même, où aucune âme n'est écrite"
+  },
+  {
+    "id": "cli.session.relaunch.queued",
+    "description": "Refus de relance pendant que des tours attendent dans la file de la session",
+    "other": "la session {{.Name}} a des tours en attente dans sa file : attends qu'ils passent, puis réessaie"
   },
   {
     "id": "cli.session.effort.set",
@@ -16743,5 +16783,65 @@
     "id": "cli.session.push.forbidden",
     "description": "Erreur : la session est sur une branche interdite aux agents par les règles de worktree",
     "other": "la session {{.Name}} est sur une branche interdite aux agents par les règles de worktree : elle n'est pas poussée"
+  },
+  {
+    "id": "cli.help.param.soul.set_shared.name",
+    "description": "Aide du paramètre --name de la commande soul set-shared",
+    "other": "nom du fichier partagé, seul USER.md"
+  },
+  {
+    "id": "cli.help.param.soul.set_shared.soul",
+    "description": "Aide du paramètre --soul de la commande soul set-shared",
+    "other": "le texte partagé ; un texte vide le supprime"
+  },
+  {
+    "id": "cli.host.agent.soul_history_empty",
+    "description": "Réponse d'une commande hôte, aucune version d'âme enregistrée",
+    "other": "aucune version d'âme enregistrée"
+  },
+  {
+    "id": "cli.host.agent.shared_soul_empty",
+    "description": "Réponse d'une commande hôte, aucune âme partagée",
+    "other": "aucune âme partagée"
+  },
+  {
+    "id": "cli.host.agent.shared_soul_set",
+    "description": "Réponse d'une commande hôte, âme partagée mise à jour",
+    "other": "âme partagée {{.Name}} mise à jour (valable pour les nouvelles sessions)."
+  },
+  {
+    "id": "cli.host.agent.shared_soul_cleared",
+    "description": "Réponse d'une commande hôte, âme partagée supprimée",
+    "other": "âme partagée {{.Name}} supprimée."
+  },
+  {
+    "id": "cli.host.err.shared_soul_name",
+    "description": "Réponse d'une commande hôte, erreur nom d'âme partagée",
+    "other": "seul le fichier partagé USER.md peut être défini, pas {{.Name}}"
+  },
+  {
+    "id": "cli.usage.soul.verbs",
+    "description": "Ligne d'usage : les verbes de l'âme",
+    "other": "texte d'âme partagé livré à chaque agent (USER.md)"
+  },
+  {
+    "id": "cli.help.cmd.agent.soul.history",
+    "description": "Aide de la commande agent soul history",
+    "other": "les versions de l'âme d'un agent, la plus récente d'abord ; --json pour une sortie lisible par machine"
+  },
+  {
+    "id": "cli.help.cmd.soul.shared",
+    "description": "Aide de la commande soul shared",
+    "other": "le texte partagé que reçoit chaque agent (USER.md) ; --json pour une sortie lisible par machine"
+  },
+  {
+    "id": "cli.help.cmd.soul.set_shared",
+    "description": "Aide de la commande soul set-shared",
+    "other": "définir le texte partagé que reçoit chaque agent (seul USER.md) ; un --soul vide le supprime"
+  },
+  {
+    "id": "cli.session.no_turn",
+    "description": "Refus de session interrupt : Name nomme une session qui n'a aucun tour en cours",
+    "other": "la session « {{.Name}} » n'a aucun tour en cours"
   }
 ]

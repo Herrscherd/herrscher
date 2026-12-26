@@ -1,9 +1,5 @@
 package main
 
-import (
-	"time"
-)
-
 const (
 	argJSON            = "--json"
 	argName            = "--name"

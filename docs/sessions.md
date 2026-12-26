@@ -618,6 +618,16 @@ left under `.herrscher-sessions/<instance>/` with no session appears as an orpha
 with `"session": null`. A plain directory there that is not a worktree of the
 repository is skipped.
 
+Each entry carries a `host` field: `""` for this machine, and the name of the
+declared host for a worktree read on that host. The declared hosts are read in
+parallel, each within 30 seconds, and only their worktrees are read: a host
+never answers for the hosts it declares. A host that does not answer is named in
+`"unreachable"`, sorted, and that key is absent when every host answered. The
+sessions of this machine placed on a host are sent with the request, so a worktree
+of that host is named with its session, archived or not, and is not free, as it
+would be locally. A worktree of a host whose path is not absolute, or whose path,
+repo, branch, base, head or session holds a control character, is dropped from the answer.
+
 ```json
 {"worktrees": [
   {"path": "/repo/.herrscher-sessions/ab12/alpha", "repo": "/repo",
@@ -716,7 +726,14 @@ is not atomic with it.
 
 `herrscher worktree delete --path=<chemin> [--force] --json` removes one worktree
 of a project. The path must be exactly the `path` that `worktree list` gives for
-it. The branch of the worktree is kept: the command never deletes a branch.
+it. With `--host=<nom>`, the worktree is removed on that declared host instead,
+and the path is the one that the host gives in its `worktree list`; an unknown
+host is refused with a localized message. The host runs the same removal as a
+local one, with the sessions of this machine placed on it: a worktree held by a
+session is refused even with `--force`, and so are a path that the host does not
+list, a broken folder, a HEAD that no branch or tag reaches, and a dirty worktree
+unless `--force` is given. The refusal comes back with the same localized reason.
+The branch of the worktree is kept: the command never deletes a branch.
 It is an admin verb: an owner or an operator runs it, a member or a viewer is
 refused, and every session and steward is refused whatever its role
 (`never-for-session`), as with `prune-merged`. Its answer is
@@ -1307,6 +1324,19 @@ session, so an operator sees what a session will use. A file holding a rule that
 is not one of the three is an error: the directory logs it and the agent answers
 nowhere, so a bad file cannot make an agent talk everywhere.
 
+`herrscher agent soul history <name> --json` returns the versions of the persona
+as `[{"soul","createdAt"}]`, the newest first. Each `set-soul` that changes the
+persona keeps the version it replaces, up to 50 versions per agent (the oldest
+is dropped first). Rewriting the same text adds nothing. Anyone who can read
+`agent show` can read the history.
+
+The user notes are one shared text, `USER.md`, at the root of the agents folder,
+delivered to every agent in each session under the `AGENT_USER_BUDGET` cap.
+`herrscher soul shared --json` returns `[{"name":"USER.md","agents":N,"soul":"…"}]`,
+or `[]` when none is set. `herrscher soul set-shared --name USER.md --soul "…"`
+sets it (operator role); an empty `--soul` removes it, and any other name is
+refused. No agent can be named `USER.md`.
+
 The bot token of an agent on a gateway is a daemon secret, not a file of the
 agent's folder. Its name is the gateway kind and the agent name in capitals, with
 dashes turned into underscores, followed by `_BOT_TOKEN_`: `DISCORD_BOT_TOKEN_RIN`,
@@ -1330,6 +1360,11 @@ takes `--json`.
   and is cleared by a delete. A delete does not stop the sessions that carry
   the agent's name: its reply lists them, and they keep that name until they
   are closed.
+- `agent create` and `agent set-soul` take the name as a first operand
+  (`herrscher agent create pixel --tags art`, `herrscher agent set-soul rin --soul "…"`),
+  and `agent set-avatar` takes the name then the value
+  (`herrscher agent set-avatar pixel 🎨`). `--name` still works. Giving the name
+  twice with different values is refused.
 - `agent set-description`, `set-color`, `set-avatar`, `set-language`,
   `set-tags`, `set-model`, `set-host` and `set-account` each take `<name>` and
   `--value`. An empty value clears the field. `set-color` takes `#rrggbb`.
@@ -1384,7 +1419,11 @@ takes `--json`.
 when none is set), `fallbackVendor` (empty when none is set), `sessionCostBudget` (dollars, `0` when none is set),
 `default`, `memoryBudget` (`recallTokens`), `skillsBudget` (`menuTokens`,
 `expansionTokens`), and the reply, channels, soul and token state described
-above. `agent list --json` returns one row per agent with `name`, `home`,
+above. It also returns `createdAt` (RFC 3339, the moment the agent was made,
+absent when unknown), `sessionCount` (every session of the agent, archived ones
+included) and `reviews`: for the default reviewer only, the sorted names of the
+other agents that run a session holding a pull request, `[]` for any other agent.
+`agent list --json` returns one row per agent with `name`, `home`,
 `tags`, `backend`, `soul`, `description`, `color`, `avatar`, `language`,
 `model`, `host`, `account`, `accountFallback`, `default` and `defaultReviewer`
 (true for the one agent that is the default reviewer, false for the others).

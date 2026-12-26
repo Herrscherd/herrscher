@@ -122,8 +122,8 @@ func TestListAnswersEveryFieldOfAWorktree(t *testing.T) {
 	delete(readable, "size")
 	delete(readable, "freeSince")
 	head := gitenvtest.Git(t, free, "rev-parse", "HEAD")
-	requireAnswer(t, readable, `{"ahead":0,"base":"main","baseStale":false,"behind":0,"branch":"feat","broken":false,"dirty":false,"head":"`+head+`","merged":true,"missing":false,"path":"`+free+`","repo":"`+workspace.repo()+`","session":null,"sizeComplete":true,"unpushed":1}`)
-	requireAnswer(t, worktrees[1], `{"ahead":null,"base":"","baseStale":false,"behind":null,"branch":"","broken":false,"dirty":false,"freeSince":null,"head":"","merged":null,"missing":true,"path":"`+missing+`","repo":"`+workspace.repo()+`","session":"gone","size":null,"sizeComplete":null,"unpushed":null}`)
+	requireAnswer(t, readable, `{"ahead":0,"host":"","base":"main","baseStale":false,"behind":0,"branch":"feat","broken":false,"dirty":false,"head":"`+head+`","merged":true,"missing":false,"path":"`+free+`","repo":"`+workspace.repo()+`","session":null,"sizeComplete":true,"unpushed":1}`)
+	requireAnswer(t, worktrees[1], `{"ahead":null,"host":"","base":"","baseStale":false,"behind":null,"branch":"","broken":false,"dirty":false,"freeSince":null,"head":"","merged":null,"missing":true,"path":"`+missing+`","repo":"`+workspace.repo()+`","session":"gone","size":null,"sizeComplete":null,"unpushed":null}`)
 }
 
 func TestListAnswersAnEmptyArrayWithoutWorktrees(t *testing.T) {

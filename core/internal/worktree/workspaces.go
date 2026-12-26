@@ -1,16 +1,17 @@
 package worktree
 
-// Occupant is a session of this machine: the worktree it runs in, empty when it has none, and the repository it was
-// opened on, empty when it names none.
+// Occupant is a session: the worktree it runs in, empty when it has none, the repository it was opened on, empty when
+// it names none, and the host it runs on, empty for this machine.
 type Occupant struct {
 	Session    string
 	Path       string
 	Repository string
 	Archived   bool
+	Host       string
 }
 
 func (o Occupant) holds() bool {
-	return !o.Archived && o.Path != ""
+	return !o.Archived && o.Path != "" && o.Host == ""
 }
 
 // Project is a project of the workspace and the names of the repositories it adds to its own folder.
@@ -30,6 +31,6 @@ type Workspaces interface {
 	CheckRepository(project, repository string) error
 	// Projects returns every project of the workspace.
 	Projects() []Project
-	// Occupants returns every session of this machine, archived ones included.
+	// Occupants returns every session, on this machine or another host, archived ones included.
 	Occupants() []Occupant
 }

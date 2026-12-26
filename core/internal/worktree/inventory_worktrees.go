@@ -110,6 +110,9 @@ func (i *Inventory) occupiedPlaces() ([]place, map[string]bool, map[string]bool)
 	occupied := make(map[string]bool)
 	repositories := make(map[string]bool)
 	for _, occupant := range i.workspaces.Occupants() {
+		if occupant.Host != "" {
+			continue
+		}
 		if occupant.Path != "" {
 			path := filepath.Clean(occupant.Path)
 			repository := repositoryOfSessionPath(path)

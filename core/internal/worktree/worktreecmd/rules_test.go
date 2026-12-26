@@ -35,13 +35,18 @@ func (f *fakeRules) SetWorktreeRules(_ context.Context, _ string, update worktre
 
 func registryWithRules(t *testing.T, workspaces worktree.Workspaces, rules worktreecmd.ProjectRules) *cli.Registry {
 	t.Helper()
+	return registryWithHosts(t, workspaces, rules, noHosts{})
+}
+
+func registryWithHosts(t *testing.T, workspaces worktree.Workspaces, rules worktreecmd.ProjectRules, remotes worktree.Remotes) *cli.Registry {
+	t.Helper()
 	messages := clitext.NewMessages()
 	inventory := worktree.NewInventory(worktree.InventoryNeeds{
 		Workspaces: workspaces,
 		Checkouts:  worktree.NewWorktreer(messages, fixtureInstance),
 		Log:        slog.New(slog.DiscardHandler),
 	})
-	node, err := worktreecmd.Family(inventory, rules, messages, func() i18n.Language { return i18n.English })
+	node, err := worktreecmd.Family(inventory, remotes, rules, messages, func() i18n.Language { return i18n.English })
 	if err != nil {
 		t.Fatal(err)
 	}

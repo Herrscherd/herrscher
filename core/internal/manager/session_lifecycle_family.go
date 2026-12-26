@@ -71,7 +71,7 @@ func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 			Access(authz.SessionResource).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true),
 		contracts.Leaf(name("switch"), contracts.EffectAdmin, h.sessionSwitchRun).
-			Bound(MCPOperationTimeout).
+			Bound(h.folders.WriteLimit()).
 			Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
 			Access(authz.SessionResource).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true).
@@ -80,7 +80,7 @@ func (h *Handler) SessionLifecycleCommands() ([]contracts.Command, error) {
 			Param("model", clitext.CmdParamSessionSwitchModel, false).
 			Param("handoff", clitext.CmdParamSessionSwitchHandoff, false),
 		contracts.Leaf(name("effort"), contracts.EffectAdmin, h.sessionEffortRun).
-			Bound(MCPOperationTimeout).
+			Bound(h.folders.WriteLimit()).
 			Role(contracts.RoleOperator).Sessions(contracts.SessionAsks).Stewards(contracts.SessionAll).
 			Access(authz.SessionResource).SessionParam(nameParam).
 			Param(nameParam, clitext.CmdParamSessionName, true).

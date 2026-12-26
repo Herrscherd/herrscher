@@ -11,10 +11,8 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/session/home"
 	"github.com/Herrscherd/herrscher/core/internal/state"
-	"github.com/Herrscherd/herrscher/core/internal/transcripts"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 )
 
@@ -229,9 +227,8 @@ func newTestHandler(t *testing.T, channelKind string) (*Handler, *fakeChannelAdm
 	st := state.NewState(t.TempDir() + "/s.json")
 	st.ApplyDefaults(nil, "", "")
 	st.InstanceID = testInstance
-	agents := agent.NewStore(t.TempDir())
-	h := NewHandler(clitext.NewMessages(), homesOf(home.Needs{Home: d}), sup, wt, fg, agents, st, nil, noCallGated("agent exposes no permission hook"), t.TempDir(), []string{"chat"}, registrySource(st), transcripts.NewCache(quietLog()))
-	launchWorld(h)
+	h := handlerOver(t, homesOf(home.Needs{Home: d}), sup, wt, st)
+	h.fg = fg
 	return h, d, sup, wt, fg, st
 }
 

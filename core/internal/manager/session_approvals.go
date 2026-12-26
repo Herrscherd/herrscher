@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
@@ -46,7 +47,7 @@ func (h *Handler) unhookedNote(name, hostName, agentName, worktree string) strin
 
 func (h *Handler) hookFailedNote(name string, err error) string {
 	detail := err.Error()
-	if key, params, ok := MaterializeProblem(err, ""); ok {
+	if key, params, ok := agent.MaterializeProblem(err, ""); ok {
 		detail = h.text(key, params)
 	}
 	return "\n\n" + h.text(clitext.SessionApprovalsHookFailed, clitext.Params{clitext.ParamName: name}) + h.causeDetail(localized.CauseError(detail))

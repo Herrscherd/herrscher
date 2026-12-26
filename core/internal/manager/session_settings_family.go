@@ -22,7 +22,7 @@ func (h *Handler) SessionSettingsCommands() ([]contracts.Command, error) {
 			Param(nameParam, clitext.CmdParamSessionName, true).
 			Param("to", clitext.CmdParamSessionRenameTo, true),
 		contracts.Leaf(name("set-mode"), contracts.EffectAdmin, h.sessionSetModeRun).Role(contracts.RoleOperator).Access(authz.SessionResource).SessionParam(nameParam).
-			Bound(MCPOperationTimeout).HumanDecides(decidesByPerson).
+			Bound(h.folders.WriteLimit()).HumanDecides(decidesByPerson).
 			Param(nameParam, clitext.CmdParamSessionName, true).
 			Param("mode", clitext.CmdParamSessionSetModeMode, true),
 	}

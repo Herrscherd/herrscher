@@ -1,4 +1,4 @@
-package manager
+package provision_test
 
 import (
 	"context"
@@ -9,12 +9,11 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/internal/agent"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
-type stallingMCPHosts struct {
-	*fakeHosts
+type stallingHosts struct {
+	*farHosts
 
 	stalls    int
 	mu        sync.Mutex
@@ -22,7 +21,7 @@ type stallingMCPHosts struct {
 	deadlines []time.Time
 }
 
-func (s *stallingMCPHosts) MaterializeMCP(ctx context.Context, name, kind string, selection agent.MCPSelection, worktreePath string) error {
+func (s *stallingHosts) MaterializeMCP(ctx context.Context, name, kind string, selection agent.MCPSelection, worktreePath string) error {
 	s.mu.Lock()
 	s.calls++
 	call := s.calls
@@ -33,17 +32,17 @@ func (s *stallingMCPHosts) MaterializeMCP(ctx context.Context, name, kind string
 		<-ctx.Done()
 		return ctx.Err()
 	}
-	return s.fakeHosts.MaterializeMCP(ctx, name, kind, selection, worktreePath)
+	return s.farHosts.MaterializeMCP(ctx, name, kind, selection, worktreePath)
 }
 
 func TestChangeMCPUseSharesOneOperationDeadlineAndRollsBackWithItsOwnBudget(t *testing.T) {
-	h, st := refreshHandler(t)
-	h.mcpBudget = 50 * time.Millisecond
-	hosts := &stallingMCPHosts{fakeHosts: &fakeHosts{name: "far"}, stalls: 2}
-	h.SetHosts(hosts)
-	addRefreshSession(t, st, state.Session{Person: authz.LocalPersonID, Name: "s1", Host: "far", Worktree: t.TempDir()})
-	addRefreshSession(t, st, state.Session{Person: authz.LocalPersonID, Name: "s2", Host: "far", Worktree: t.TempDir()})
-	err := h.ChangeMCPUse(t.Context(), func() error { return st.SetMCPDefaultUse("alpha", true) })
+	bench := newBench(t, "")
+	bench.needs.Budget = 50 * time.Millisecond
+	hosts := &stallingHosts{farHosts: &farHosts{}, stalls: 2}
+	bench.needs.Hosts = hosts
+	bench.add(t, state.Session{Name: "s1", Host: "far", Worktree: t.TempDir()})
+	bench.add(t, state.Session{Name: "s2", Host: "far", Worktree: t.TempDir()})
+	err := bench.desk().ChangeMCPUse(t.Context(), func() error { return bench.store.SetMCPDefaultUse("alpha", true) })
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("ChangeMCPUse = %v, want the operation deadline reported", err)
 	}
@@ -58,7 +57,7 @@ func TestChangeMCPUseSharesOneOperationDeadlineAndRollsBackWithItsOwnBudget(t *t
 	if !hosts.deadlines[2].After(hosts.deadlines[0]) {
 		t.Fatalf("rollback deadline %v is not after the operation deadline %v", hosts.deadlines[2], hosts.deadlines[0])
 	}
-	if names := st.ActiveMCPNames("", "", "s1"); slices.Contains(names, "alpha") {
+	if names := bench.store.ActiveMCPNames("", "", "s1"); slices.Contains(names, "alpha") {
 		t.Fatalf("alpha still active for s1 after rollback: %v", names)
 	}
 }

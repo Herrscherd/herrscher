@@ -13,10 +13,10 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
@@ -69,11 +69,11 @@ func TestApproveAskIsNeverAnnouncedAndHoldsTheApprovalWait(t *testing.T) {
 	if !ok {
 		t.Fatal("approve mode is not mounted")
 	}
-	if want := manager.MCPOperationTimeout + manager.MCPRefreshMargin; mode.Bound != want {
+	if want := provision.OperationTimeout + provision.RefreshMargin; mode.Bound != want {
 		t.Errorf("approve mode bound = %v, want the refresh bound %v", mode.Bound, want)
 	}
-	if mode.Bound <= manager.MCPOperationTimeout {
-		t.Errorf("approve mode bound = %v must exceed the MCP operation timeout %v, the hub must not cut the refresh", mode.Bound, manager.MCPOperationTimeout)
+	if mode.Bound <= provision.OperationTimeout {
+		t.Errorf("approve mode bound = %v must exceed the MCP operation timeout %v, the hub must not cut the refresh", mode.Bound, provision.OperationTimeout)
 	}
 }
 

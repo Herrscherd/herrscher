@@ -333,6 +333,32 @@ The verb only reads. It writes nothing to the state file and notifies nobody.
 Git is called without a shell, and a base starting with a dash is refused rather
 than read as an option.
 
+## Listing a session's files
+
+`herrscher session files --name <session> --json` lists the paths of the
+session's worktree that git tracks or would add: tracked files, and untracked
+files that are not ignored. A file deleted from disk but still in the index is
+left out. Paths are relative to the worktree root, use `/` as separator, are
+sorted and have no duplicate. The answer is
+`{"files": ["core/contracts/schema.go", ...], "truncated": false}`, with `files`
+an empty list, never null, when nothing matches.
+
+`--query <text>` keeps the paths that contain the text, without regard to case.
+Names that start with the text come first, then names that contain it, then
+paths that only contain it; each group is sorted alphabetically. Without
+`--query` the list is sorted alphabetically.
+
+`--limit <n>` caps the list: 200 paths by default, 1000 at most. `truncated` is
+true when some matching paths were left out. The verb reads the file list as a
+stream and keeps no more than the cap per group, so a large repository costs
+bounded memory.
+
+Text output, without `--json`, prints one path per line, with control characters
+and invisible characters escaped. A session on another host is refused, and a
+session whose directory is not a git repository gets the same refusals as
+`session changes`. The verb only reads: it writes nothing to the state file and
+notifies nobody.
+
 ## Committing and pushing a session's branch
 
 `herrscher session commit --name <session> --message <text> --all` commits the

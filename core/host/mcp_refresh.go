@@ -9,7 +9,8 @@ import (
 
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
+	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
 
@@ -19,21 +20,21 @@ type mcpRefresher interface {
 
 func (s mcpSessions) ChangeMCPUse(ctx context.Context, change func() error) error {
 	err := s.refresher.ChangeMCPUse(ctx, change)
-	if rollback, ok := errors.AsType[*manager.MCPRollbackError](err); ok {
+	if rollback, ok := errors.AsType[*provision.RollbackError](err); ok {
 		return s.rollbackFailure(rollback)
 	}
-	if refresh, ok := errors.AsType[*manager.MCPRefreshError](err); ok {
+	if refresh, ok := errors.AsType[*provision.RefreshError](err); ok {
 		return s.refreshFailure(refresh)
 	}
 	return err
 }
 
-func (s mcpSessions) refreshFailure(refresh *manager.MCPRefreshError) error {
+func (s mcpSessions) refreshFailure(refresh *provision.RefreshError) error {
 	lang := i18n.Resolve(s.lang())
 	return cli.Phrase(s.refreshText(lang, refresh), refresh)
 }
 
-func (s mcpSessions) refreshText(lang i18n.Language, refresh *manager.MCPRefreshError) string {
+func (s mcpSessions) refreshText(lang i18n.Language, refresh *provision.RefreshError) string {
 	params := clitext.Params{clitext.ParamSession: refresh.Session}
 	header, err := s.messages.Text(lang, clitext.MCPErrRefresh, params)
 	if err != nil {
@@ -42,7 +43,7 @@ func (s mcpSessions) refreshText(lang i18n.Language, refresh *manager.MCPRefresh
 	return header + ": " + s.problemText(lang, refresh.Err)
 }
 
-func (s mcpSessions) rollbackFailure(rollback *manager.MCPRollbackError) error {
+func (s mcpSessions) rollbackFailure(rollback *provision.RollbackError) error {
 	lang := i18n.Resolve(s.lang())
 	text, err := s.messages.Text(lang, clitext.MCPErrRollback, nil)
 	if err != nil {
@@ -65,10 +66,10 @@ func (s mcpSessions) problemText(lang i18n.Language, err error) string {
 		}
 		return strings.Join(parts, "; ")
 	}
-	if refresh, ok := errors.AsType[*manager.MCPRefreshError](err); ok {
+	if refresh, ok := errors.AsType[*provision.RefreshError](err); ok {
 		return s.refreshText(lang, refresh)
 	}
-	key, params, ok := manager.MaterializeProblem(err, "")
+	key, params, ok := agent.MaterializeProblem(err, "")
 	if !ok {
 		return err.Error()
 	}

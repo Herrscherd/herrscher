@@ -2,35 +2,20 @@ package manager
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/backendfixture"
-	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/launch"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/testsupport/foldertest"
 	"github.com/Herrscherd/herrscher/core/localized"
 )
-
-func preparedDocument(t *testing.T, dir string) backendfixture.Workspace {
-	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(dir, backendfixture.WorkspaceFile))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var document backendfixture.Workspace
-	if err := json.Unmarshal(raw, &document); err != nil {
-		t.Fatal(err)
-	}
-	return document
-}
 
 func requirePreparedFor(t *testing.T, document backendfixture.Workspace, kind string, hooked bool) {
 	t.Helper()
@@ -51,7 +36,8 @@ func gateLikeTheFixtures(vendor string) error {
 
 func twoAgentHandler(t *testing.T) (*Handler, *state.State) {
 	t.Helper()
-	h, st := refreshHandler(t)
+	h, _, _, _, _, st := newTestHandler(t, "")
+	foldertest.DeclareServers(t, st, "roblox")
 	store := agent.NewStore(t.TempDir())
 	for _, kind := range []string{"banyan", "cypress"} {
 		if _, err := store.Create(agent.CreateSpec{Name: "of-" + kind, Soul: "SOUL OF " + kind, Backend: kind}); err != nil {
@@ -78,16 +64,16 @@ func TestProvisionAgentPreparesTheBackendTheSessionLaunches(t *testing.T) {
 		h, _ := twoAgentHandler(t)
 		dir := t.TempDir()
 		req := &createRequest{name: "child", runtime: launch.Runtime{Agent: tc.agent, Vendor: tc.vendor}, mode: "strict"}
-		if _, err := h.provisionAgent(t.Context(), req, &fakeWT{}, "repo", &workspace{path: dir}); err != nil {
+		if err := h.finishPlacement(t.Context(), req, &placement{wt: &fakeWT{}, repo: "repo", space: workspace{path: dir}}); err != nil {
 			t.Fatal(err)
 		}
-		document := preparedDocument(t, dir)
+		document := foldertest.Read(t, dir)
 		want := tc.vendor
 		if want == "" {
 			want = "banyan"
 		}
 		requirePreparedFor(t, document, want, tc.hooked)
-		if !strings.HasPrefix(document.Persona, "SOUL OF ") || !servesSelfTools(t, dir) || len(mcpServerNames(t, dir)) != 1 {
+		if !strings.HasPrefix(document.Persona, "SOUL OF ") || !foldertest.ServesSelfTools(t, dir) || len(foldertest.ServerNames(t, dir)) != 1 {
 			t.Fatalf("%s on %s: workspace = %+v, want the persona, the MCP server and the self tools", tc.agent, want, document)
 		}
 		warned := strings.Contains(h.approvalsNote(*req, workspace{path: dir}), "ungated")
@@ -112,7 +98,7 @@ func TestSessionSwitchPreparesTheBackendItSwitchesTo(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			requirePreparedFor(t, preparedDocument(t, dir), step.vendor, step.hooked)
+			requirePreparedFor(t, foldertest.Read(t, dir), step.vendor, step.hooked)
 			if warned := strings.Contains(out, "ungated"); warned == step.hooked {
 				t.Fatalf("switch to %s replied %q although hooked = %v", step.vendor, out, step.hooked)
 			}
@@ -163,7 +149,7 @@ func TestASessionThatAsksForApprovalsRecordsTheBackendItLaunches(t *testing.T) {
 		h, _ := twoAgentHandler(t)
 		launchWorld(h).Commands = map[string]string{"": "banyan"}
 		req := &createRequest{name: "s1", mode: mode}
-		if _, err := h.provisionSessionMCP(t.Context(), req, &workspace{path: t.TempDir()}); err != nil {
+		if err := h.finishPlacement(t.Context(), req, &placement{wt: &fakeWT{}, space: workspace{path: t.TempDir()}}); err != nil {
 			t.Fatal(err)
 		}
 		if req.runtime.Vendor != want {
@@ -181,7 +167,7 @@ func TestHookApprovalsWritesTheHookOfAnApprovalModeSetElsewhere(t *testing.T) {
 	if note := h.HookApprovals(t.Context(), "s1"); note != "" {
 		t.Fatalf("HookApprovals = %q, want no warning", note)
 	}
-	requirePreparedFor(t, preparedDocument(t, dir), "banyan", true)
+	requirePreparedFor(t, foldertest.Read(t, dir), "banyan", true)
 }
 
 func TestASessionWithoutAgentIsHookedOnlyOnceItAsksForApprovals(t *testing.T) {
@@ -190,15 +176,15 @@ func TestASessionWithoutAgentIsHookedOnlyOnceItAsksForApprovals(t *testing.T) {
 	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "s1", Vendor: "banyan", Worktree: dir}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.RefreshMCP(t.Context(), "s1"); err != nil {
+	if err := h.folders.Refresh(t.Context(), "s1"); err != nil {
 		t.Fatal(err)
 	}
-	requirePreparedFor(t, preparedDocument(t, dir), "banyan", false)
+	requirePreparedFor(t, foldertest.Read(t, dir), "banyan", false)
 	out, err := plain(h.sessionSetModeRun(t.Context(), args("name", "s1", "mode", "strict")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	requirePreparedFor(t, preparedDocument(t, dir), "banyan", true)
+	requirePreparedFor(t, foldertest.Read(t, dir), "banyan", true)
 	if strings.Contains(out, "ungated") {
 		t.Fatalf("set-mode replied %q for a session it gated", out)
 	}
@@ -234,44 +220,5 @@ func TestSessionCreateSaysWhenTheHookCannotBeWritten(t *testing.T) {
 	}
 	if !strings.Contains(out, "the hook could not be written") {
 		t.Fatalf("create replied %q, want the hook failure", out)
-	}
-}
-
-func TestRefreshMCPKeepsTheNoticeOfTheServersLeftOut(t *testing.T) {
-	h, st := refreshHandler(t)
-	h.agents = storeWithProfiles(t, `{"worker": ["alpha"]}`)
-	dir := t.TempDir()
-	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "lead"}, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.AddSessionInSlot(state.Session{Person: authz.LocalPersonID, Name: "child", Parent: "lead", Agent: "roblox", Vendor: "banyan", Language: "fr", Worktree: dir}, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.RefreshMCP(t.Context(), "child"); err != nil {
-		t.Fatal(err)
-	}
-	if persona := preparedDocument(t, dir).Persona; !strings.Contains(persona, "écarte beta") {
-		t.Fatalf("persona = %q, want the notice of the dropped server in the session's language", persona)
-	}
-}
-
-func storeWithProfiles(t *testing.T, profiles string) *agent.Store {
-	t.Helper()
-	store := agent.NewStore(t.TempDir())
-	created, err := store.Create(agent.CreateSpec{Name: "roblox", Soul: "PERSONA", Backend: "banyan"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(created.Home, "mcp-profiles.json"), []byte(profiles), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return store
-}
-
-func TestAnUnsupportedServerIsNamedInTheOperatorsLanguage(t *testing.T) {
-	err := &contracts.UnsupportedServerError{Backend: "Cedar", Server: "docs", Transport: "http"}
-	key, params, ok := MaterializeProblem(err, "")
-	if !ok || key != clitext.HostErrMCPTransport || params[clitext.ParamServer] != "docs" || params[clitext.ParamProvider] != "Cedar" {
-		t.Fatalf("MaterializeProblem = %q, %v, %v", key, params, ok)
 	}
 }

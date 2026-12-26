@@ -22,6 +22,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/instance"
 	"github.com/Herrscherd/herrscher/core/internal/access/accesscmd"
 	"github.com/Herrscherd/herrscher/core/internal/agent"
+	"github.com/Herrscherd/herrscher/core/internal/agent/provision"
 	"github.com/Herrscherd/herrscher/core/internal/approval"
 	"github.com/Herrscherd/herrscher/core/internal/approval/approvaldesk"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
@@ -45,6 +46,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/sessionmove/relocation"
 	"github.com/Herrscherd/herrscher/core/internal/settings"
 	"github.com/Herrscherd/herrscher/core/internal/state"
+	"github.com/Herrscherd/herrscher/core/internal/state/provisionview"
 	"github.com/Herrscherd/herrscher/core/internal/state/sessionview"
 	"github.com/Herrscherd/herrscher/core/internal/supervisor"
 	"github.com/Herrscherd/herrscher/core/internal/transcripts"
@@ -67,6 +69,7 @@ type hostDeps struct {
 	voices     *agent.Directory
 	asked      *consent.Broker
 	handler    *manager.Handler
+	folders    *provision.Desk
 	homes      *home.Desk
 	seedCoord  *coordinatorSlot
 	forge      *sessionforge.Desk
@@ -192,10 +195,20 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 		warnings:       options.Warnings,
 	})
 	homes := admins.desk(sessions.messages)
-	hdl := newManagerHandler(sessions.messages, homes, options, partDir, hostState, sup, worktrees, agents, chooser, sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)), folds)
-	wireManagerHandler(hdl, placer, sessions, options.workspaces)
 	asked := newConsent(sessions.messages, options.languageSource(), options.Warnings, hostState, agents, approvals)
-	hdl.SetTrackedConsent(asked.AllowsTracked)
+	folders := provision.New(provision.Needs{
+		Agents:     agents,
+		Sessions:   provisionview.Sessions{Store: hostState, Vendors: chooser, Gated: approval.Gates(ungatedBackend).Gated},
+		Hosts:      placer,
+		Source:     sessionMCPSource(mcpregistry.NewCatalog(hostState, keeper)),
+		Workspaces: options.workspaces,
+		Consent:    asked.AllowsTracked,
+		Messages:   sessions.messages,
+		Language:   options.live.Get,
+		Log:        operatorLogger(options.Warnings),
+	})
+	hdl := newManagerHandler(sessions.messages, homes, options, partDir, hostState, sup, worktrees, agents, chooser, sessionFolders{desk: folders}, folds)
+	wireManagerHandler(hdl, placer, sessions)
 	warnMCPPending(options.Warnings, sessions.messages, options.live.Get, hostState)
 	wireSupervisor(sup, options.Runtime, hostState, instID, sessions)
 	access := newConnectionAccess(sessions.messages, hostState, directory, sessions, time.Now)
@@ -257,7 +270,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	moves := newSessionMover(ctx, moveAssembly{messages: sessions.messages, lang: options.live.Get, store: hostState, sessions: sessions, supervisor: sup, placer: placer, accounts: hostDesk, partDir: partDir, approvals: approvals})
 	mcpServers := newMCPRegistry(
 		mcpAgents{messages: sessions.messages, lang: options.live.Get, agents: agents},
-		mcpSessions{messages: sessions.messages, lang: options.live.Get, store: hostState, table: sessions, refresher: hdl},
+		mcpSessions{messages: sessions.messages, lang: options.live.Get, store: hostState, table: sessions, refresher: folders},
 		keeper, mcpMeasurer,
 	)
 	err = mountMCPFamily(reg, sessions.messages, options.live.Get, mcpServers)
@@ -301,7 +314,7 @@ func buildRegistry(ctx context.Context, admins channelAdmins, options Options, h
 	}
 	hdl.SetForges(forgeCloner{forges: hosted, store: hostState})
 	localizeCommandErrors(sessions.messages, reg, hostState, options.live)
-	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, handler: hdl, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, folds: folds, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
+	return hostDeps{wt: worktrees, agents: agents, voices: voices, asked: asked, handler: hdl, folders: folders, homes: homes, seedCoord: seedCoord, forge: desk, schedSlot: schedSlot, folds: folds, notices: notices, connectors: hosted, directory: directory, access: access, moves: moves, budget: budgets, uiRejected: rejectedInterfaces(interfaces)}, nil
 }
 
 func addStateCommands(reg *cli.Registry, sessions *sessionTable, options Options, hostState *state.State, agents *agent.Store, approvals *approvaldesk.Desk, asked *consent.Broker, access *connection.Access, schedSlot *schedulerSlot, desk *sessionforge.Desk, hosts *fleet.Desk, hook hookWriter, handler *manager.Handler, commands []contracts.Command, ends accountEndOf, budgets *budget.Budget) error {
@@ -379,17 +392,16 @@ func newRegistry(messages *clitext.Messages) *cli.Registry {
 	return reg
 }
 
-func newManagerHandler(messages *clitext.Messages, homes *home.Desk, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, agents *agent.Store, chooser *launch.Chooser, mcpSource manager.MCPSourceOf, folds *transcripts.Cache) *manager.Handler {
-	hdl := manager.NewHandler(messages, homes, sup, worktrees, forgeCloner{}, agents, hostState, chooser, approval.Gates(ungatedBackend), partDir, options.DefaultGateways, mcpSource, folds)
+func newManagerHandler(messages *clitext.Messages, homes *home.Desk, options Options, partDir string, hostState *state.State, sup *supervisor.Supervisor, worktrees manager.Worktrees, agents *agent.Store, chooser *launch.Chooser, folders manager.Folders, folds *transcripts.Cache) *manager.Handler {
+	hdl := manager.NewHandler(messages, homes, sup, worktrees, forgeCloner{}, agents, hostState, chooser, approval.Gates(ungatedBackend), partDir, options.DefaultGateways, folders, folds)
 	hdl.SetLanguageSource(withOperatorLanguage(options).live.Get)
 	hdl.SetProjectionRetire(skillProjectionRetirer(options.StatePath))
 	return hdl
 }
 
-func wireManagerHandler(hdl *manager.Handler, placer hostPlacer, sessions *sessionTable, workspaces agent.Workspaces) {
+func wireManagerHandler(hdl *manager.Handler, placer hostPlacer, sessions *sessionTable) {
 	hdl.SetSeeder(sessions.attemptSeeder())
 	hdl.SetSeedRefusal(sessions.refuser())
-	hdl.SetWorkspaces(workspaces)
 	hdl.SetHosts(placer)
 	hdl.SetSessionClaim(sessions.ClaimTurnSlot)
 	hdl.SetSessionStart(sessions.BeginStart)

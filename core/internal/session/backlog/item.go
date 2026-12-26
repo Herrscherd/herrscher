@@ -37,14 +37,21 @@ type Handoff struct {
 // HandedOver is a task another session, or the host, gives to the session.
 func HandedOver(task, turnID string, handoff Handoff) Item {
 	return Item{
-		Event:    contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: turnID, Delegated: handoff.Delegated},
+		Event:    contracts.Event{T: eventwire.EventInput, Who: authorHandoff, Text: task, TurnID: turnID, Delegated: handoff.Delegated, From: handoff.Exchange.From},
 		Exchange: handoff.Exchange,
 		MustRun:  true,
 	}
 }
 
-func seed(task, turnID string) Item {
-	return Item{Event: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: task, TurnID: turnID}, MustRun: true}
+// Seed is a task whose reply is awaited. From names the session that gives it, and is empty when a person does.
+type Seed struct {
+	Task   string
+	TurnID string
+	From   string
+}
+
+func (s Seed) item() Item {
+	return Item{Event: contracts.Event{T: eventwire.EventInput, Who: authorSeed, Text: s.Task, TurnID: s.TurnID, From: s.From}, MustRun: true}
 }
 
 // Listed reports whether the item is shown among the waiting messages.

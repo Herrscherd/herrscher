@@ -19,7 +19,7 @@ type outcome struct {
 func askTask(ctx context.Context, fx *fixture) <-chan outcome {
 	done := make(chan outcome, 1)
 	go func() {
-		reply, err := fx.Ask(ctx, "task", "turn-1")
+		reply, err := fx.Ask(ctx, Seed{Task: "task", TurnID: "turn-1"})
 		done <- outcome{reply, err}
 	}()
 	synctest.Wait()
@@ -56,6 +56,23 @@ func TestAnAskedTaskEndsWithItsOwnOutcome(t *testing.T) {
 	}
 }
 
+func TestAnAskedTaskNamesTheSessionThatGivesIt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fx := newFixture()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go func() {
+			if _, err := fx.Ask(ctx, Seed{Task: "task", TurnID: "turn-1", From: "lead"}); !errors.Is(err, ErrTimeout) {
+				t.Errorf("ask = %v, want ErrTimeout", err)
+			}
+		}()
+		synctest.Wait()
+		if asked := expectNext(t, fx, "task")[0]; asked.Event.From != "lead" {
+			t.Errorf("the task comes from %q, want lead", asked.Event.From)
+		}
+	})
+}
+
 func TestATaskNobodyAnswersTimesOut(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fx := newFixture()
@@ -71,7 +88,7 @@ func TestATaskNobodyAnswersTimesOut(t *testing.T) {
 func TestATaskAClosedSessionRefusesIsAbandoned(t *testing.T) {
 	fx := newFixture()
 	fx.Close(t.Context())
-	if _, err := fx.Ask(t.Context(), "task", "turn-1"); !errors.Is(err, turnqueue.ErrClosed) {
+	if _, err := fx.Ask(t.Context(), Seed{Task: "task", TurnID: "turn-1"}); !errors.Is(err, turnqueue.ErrClosed) {
 		t.Fatalf("ask = %v, want ErrClosed", err)
 	}
 	expectTexts(t, "abandoned", fx.screen.texts(eventwire.EventAbandoned), "task")

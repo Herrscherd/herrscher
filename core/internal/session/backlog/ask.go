@@ -51,9 +51,9 @@ func (a *awaitedReply) answer(turnID, text string) {
 }
 
 // Ask adds a task and waits for the reply of its turn.
-func (b *Backlog) Ask(ctx context.Context, task, turnID string) (string, error) {
-	expected := b.awaited.expect(turnID)
-	item := seed(task, turnID)
+func (b *Backlog) Ask(ctx context.Context, seed Seed) (string, error) {
+	expected := b.awaited.expect(seed.TurnID)
+	item := seed.item()
 	item.interrupts = b.interrupts.Load()
 	if err := b.queue.Push(ctx.Done(), item, nil); err != nil {
 		b.abandon(ctx, item)

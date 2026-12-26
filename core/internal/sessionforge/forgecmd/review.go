@@ -21,16 +21,19 @@ const (
 	paramAgent   = "agent"
 	paramVerdict = "verdict"
 	paramSummary = "summary"
+	paramAxes    = "axes"
 )
 
 type reviewView struct {
-	Session string    `json:"session"`
-	Agent   string    `json:"agent"`
-	Commit  string    `json:"commit"`
-	State   string    `json:"state"`
-	Summary string    `json:"summary,omitempty"`
-	At      time.Time `json:"at"`
-	Stale   bool      `json:"stale"`
+	Session string              `json:"session"`
+	Agent   string              `json:"agent"`
+	Commit  string              `json:"commit"`
+	State   string              `json:"state"`
+	Summary string              `json:"summary,omitempty"`
+	Remarks *int                `json:"remarks,omitempty"`
+	Axes    []forge.AxisRemarks `json:"axes,omitempty"`
+	At      time.Time           `json:"at"`
+	Stale   bool                `json:"stale"`
 }
 
 func (c commands) review(name naming) contracts.LeafNode {
@@ -50,7 +53,8 @@ func (c commands) verdict(name naming) contracts.LeafNode {
 	return c.writePull(name(verbVerdict), c.recordVerdict).Sessions(contracts.SessionOwn).
 		ValueParam(paramVerdict, clitext.CmdParamSessionPRVerdict, true).
 		ValueParam(paramHead, clitext.CmdParamSessionPRHead, true).
-		ValueParam(paramSummary, clitext.CmdParamSessionPRSummary, true)
+		ValueParam(paramSummary, clitext.CmdParamSessionPRSummary, true).
+		ValueParam(paramAxes, clitext.CmdParamSessionPRAxes, false)
 }
 
 func (c commands) recordVerdict(ctx context.Context, asked request) (contracts.Result, error) {
@@ -58,6 +62,7 @@ func (c commands) recordVerdict(ctx context.Context, asked request) (contracts.R
 		Head:    asked.Get(paramHead),
 		Verdict: asked.Get(paramVerdict),
 		Summary: asked.Get(paramSummary),
+		Axes:    asked.Get(paramAxes),
 	})
 	if err != nil {
 		return contracts.Result{}, err
@@ -76,7 +81,7 @@ func viewOfReview(review *forge.AgentReview, head string) *reviewView {
 	if review == nil {
 		return nil
 	}
-	return &reviewView{
+	view := &reviewView{
 		Session: review.Session,
 		Agent:   review.Agent,
 		Commit:  review.Commit,
@@ -85,6 +90,12 @@ func viewOfReview(review *forge.AgentReview, head string) *reviewView {
 		At:      review.At,
 		Stale:   review.Stale(head),
 	}
+	if review.Axes != nil {
+		remarks := forge.TotalRemarks(review.Axes)
+		view.Remarks = &remarks
+		view.Axes = review.Axes
+	}
+	return view
 }
 
 func (c commands) withReview(language i18n.Language, text string, review *forge.AgentReview, head string) (string, error) {

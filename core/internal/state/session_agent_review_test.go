@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -130,27 +131,64 @@ func TestFinishAgentReviewAcceptsOneVerdictFromTheReviewerOnTheReviewedCommit(t 
 	at := time.Unix(9, 0)
 	incarnation := s.SessionIncarnation("rev")
 
-	if ok, err := s.FinishAgentReview("main", "other", incarnation, "aaa", forge.AgentReviewApproved, "fine", at); ok || err != nil {
+	if ok, err := s.FinishAgentReview("main", "other", incarnation, "aaa", forge.AgentReviewApproved, "fine", nil, at); ok || err != nil {
 		t.Fatalf("verdict from another session = %v, %v, want refused", ok, err)
 	}
-	if ok, err := s.FinishAgentReview("main", "rev", incarnation, "bbb", forge.AgentReviewApproved, "fine", at); ok || err != nil {
+	if ok, err := s.FinishAgentReview("main", "rev", incarnation, "bbb", forge.AgentReviewApproved, "fine", nil, at); ok || err != nil {
 		t.Fatalf("verdict on another commit = %v, %v, want refused", ok, err)
 	}
-	if ok, err := s.FinishAgentReview("main", "rev", incarnation, "aaa", forge.AgentReviewRunning, "fine", at); ok || !errors.Is(err, forge.ErrAgentReviewState) {
+	if ok, err := s.FinishAgentReview("main", "rev", incarnation, "aaa", forge.AgentReviewRunning, "fine", nil, at); ok || !errors.Is(err, forge.ErrAgentReviewState) {
 		t.Fatalf("verdict running = %v, %v, want forge.ErrAgentReviewState", ok, err)
 	}
-	ok, err := s.FinishAgentReview("main", "rev", incarnation, "aaa", forge.AgentReviewChanges, "fix the bug", at)
+	ok, err := s.FinishAgentReview("main", "rev", incarnation, "aaa", forge.AgentReviewChanges, "fix the bug", nil, at)
 	must(t, err)
 	if !ok {
 		t.Fatal("verdict from the reviewer on the reviewed commit refused")
 	}
-	if ok, err := s.FinishAgentReview("main", "rev", incarnation, "aaa", forge.AgentReviewApproved, "again", at); ok || err != nil {
+	if ok, err := s.FinishAgentReview("main", "rev", incarnation, "aaa", forge.AgentReviewApproved, "again", nil, at); ok || err != nil {
 		t.Fatalf("second verdict = %v, %v, want refused", ok, err)
 	}
 	final, _ := s.FindSession("main")
 	if final.AgentReview.State != forge.AgentReviewChanges || final.AgentReview.Summary != "fix the bug" {
 		t.Fatalf("stored review = %+v, want changes with its summary", final.AgentReview)
 	}
+}
+
+func TestAgentReviewAxesAreReplacedByTheNextVerdict(t *testing.T) {
+	s, path := reviewSetup(t)
+	incarnation := s.SessionIncarnation("rev")
+	at := time.Unix(9, 0)
+
+	must(t, s.SetAgentReview("main", runningReview(s)))
+	ok, err := s.FinishAgentReview("main", "rev", incarnation, "aaa", forge.AgentReviewChanges, "fix the bug", []forge.AxisRemarks{{Axis: forge.AxisBugs, Remarks: 1}}, at)
+	must(t, err)
+	if !ok {
+		t.Fatal("first verdict refused")
+	}
+	if got := storedAxes(t, path); !slices.Equal(got, []forge.AxisRemarks{{Axis: forge.AxisBugs, Remarks: 1}}) {
+		t.Fatalf("axes on disk after the first verdict = %v, want bugs=1", got)
+	}
+
+	must(t, s.SetAgentReview("main", runningReview(s)))
+	ok, err = s.FinishAgentReview("main", "rev", incarnation, "aaa", forge.AgentReviewApproved, "fine", []forge.AxisRemarks{{Axis: forge.AxisQuality, Remarks: 2}}, at)
+	must(t, err)
+	if !ok {
+		t.Fatal("second verdict refused")
+	}
+	if got := storedAxes(t, path); !slices.Equal(got, []forge.AxisRemarks{{Axis: forge.AxisQuality, Remarks: 2}}) {
+		t.Fatalf("axes on disk after the second verdict = %v, want quality=2 alone", got)
+	}
+}
+
+func storedAxes(t *testing.T, path string) []forge.AxisRemarks {
+	t.Helper()
+	reloaded, err := LoadState(path)
+	must(t, err)
+	sess, _ := reloaded.FindSession("main")
+	if sess.AgentReview == nil {
+		t.Fatal("no agent review on disk")
+	}
+	return sess.AgentReview.Axes
 }
 
 func TestRecordPullRequestKeepsTheAgentReviewAcrossAReload(t *testing.T) {
@@ -185,7 +223,7 @@ func TestRecordPullRequestDropsAStoredAgentReviewOfAnotherPullRequest(t *testing
 func TestFinishAgentReviewRefusesAReviewerOfAnotherIncarnation(t *testing.T) {
 	s, _ := reviewSetup(t)
 	must(t, s.SetAgentReview("main", runningReview(s)))
-	if ok, err := s.FinishAgentReview("main", "rev", s.SessionIncarnation("rev")+"-replaced", "aaa", forge.AgentReviewApproved, "fine", time.Unix(9, 0)); ok || err != nil {
+	if ok, err := s.FinishAgentReview("main", "rev", s.SessionIncarnation("rev")+"-replaced", "aaa", forge.AgentReviewApproved, "fine", nil, time.Unix(9, 0)); ok || err != nil {
 		t.Fatalf("verdict from another incarnation of the reviewer = %v, %v, want refused", ok, err)
 	}
 }
@@ -218,7 +256,7 @@ func TestFailAgentReviewByFailsTheRunningReviewOfAReviewerWhoEndedItsTurnWithout
 	if ok, err := s.FailAgentReviewBy("rev", s.SessionIncarnation("rev")); ok || err != nil {
 		t.Fatalf("second turn end = %v, %v, want nothing changed", ok, err)
 	}
-	if ok, err := s.FinishAgentReview("main", "rev", s.SessionIncarnation("rev"), "aaa", forge.AgentReviewApproved, "late", time.Unix(9, 0)); ok || err != nil {
+	if ok, err := s.FinishAgentReview("main", "rev", s.SessionIncarnation("rev"), "aaa", forge.AgentReviewApproved, "late", nil, time.Unix(9, 0)); ok || err != nil {
 		t.Fatalf("late verdict on a failed review = %v, %v, want refused", ok, err)
 	}
 }
@@ -226,7 +264,7 @@ func TestFailAgentReviewByFailsTheRunningReviewOfAReviewerWhoEndedItsTurnWithout
 func TestFailAgentReviewByKeepsAReviewerWhoGaveItsVerdict(t *testing.T) {
 	s, _ := reviewSetup(t)
 	must(t, s.SetAgentReview("main", runningReview(s)))
-	if ok, err := s.FinishAgentReview("main", "rev", s.SessionIncarnation("rev"), "aaa", forge.AgentReviewApproved, "fine", time.Unix(9, 0)); !ok || err != nil {
+	if ok, err := s.FinishAgentReview("main", "rev", s.SessionIncarnation("rev"), "aaa", forge.AgentReviewApproved, "fine", nil, time.Unix(9, 0)); !ok || err != nil {
 		t.Fatalf("verdict = %v, %v, want recorded", ok, err)
 	}
 	if ok, err := s.FailAgentReviewBy("rev", s.SessionIncarnation("rev")); ok || err != nil {

@@ -57,7 +57,7 @@ func TestAFullQueueRefusingASeedAndWaitAnnouncesItOnceWhenItsSendIsCancelled(t *
 	driver, tap := fullQueueDriver(t, time.Minute)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := driver.Backlog.Ask(ctx, "attendue", newTurnID()); err == nil {
+	if _, err := driver.Backlog.Ask(ctx, backlog.Seed{Task: "attendue", TurnID: newTurnID()}); err == nil {
 		t.Fatal("SeedAndWait on a full queue with a cancelled context reported an answer")
 	}
 	if got := abandonedTexts(tap.snapshot()); len(got) != 1 || got[0] != "attendue" {

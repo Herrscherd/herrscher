@@ -8,6 +8,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 )
@@ -33,6 +34,36 @@ func TestASubmittedMessageReachesTheAgentWithItsAuthorAndItsFiles(t *testing.T) 
 			t.Fatalf("resolved %+v, want the message that carries the file", fx.resolved)
 		}
 	})
+}
+
+func TestAMessageShowsItsGatewayAuthorOrTheSessionThatSentIt(t *testing.T) {
+	for name, test := range map[string]struct {
+		authorID, from       string
+		wantAuthor, wantFrom string
+	}{
+		"a person on a gateway": {authorID: "42", wantAuthor: "42"},
+		"a person on this host": {authorID: authz.LocalPersonID},
+		"another session":       {authorID: "42", from: "lead", wantFrom: "lead"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				fx := newFixture()
+				fx.start(t)
+				inbound := contracts.Inbound{Author: "tester", AuthorID: test.authorID, Text: "hello"}
+				if err := fx.Submit(t.Context(), inbound, exchange.Exchange{From: test.from, Genre: exchange.Message}, nil); err != nil {
+					t.Fatal(err)
+				}
+				synctest.Wait()
+				if asked := fx.hearing(t); asked.AuthorID != test.wantAuthor || asked.From != test.wantFrom {
+					t.Fatalf("the agent heard author %q from %q, want author %q from %q", asked.AuthorID, asked.From, test.wantAuthor, test.wantFrom)
+				}
+				shown := fx.shown(eventwire.EventHuman)
+				if len(shown) != 1 || shown[0].Who != "tester" || shown[0].AuthorID != test.wantAuthor || shown[0].From != test.wantFrom {
+					t.Fatalf("messages published = %+v, want one with author %q from %q", shown, test.wantAuthor, test.wantFrom)
+				}
+			})
+		})
+	}
 }
 
 func TestAMessageWithoutFilesResolvesNone(t *testing.T) {

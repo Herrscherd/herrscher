@@ -46,7 +46,7 @@ func TestQueueRefusesToDropAnAwaitedSeedSentWithSeedAndWait(t *testing.T) {
 		defer cancel()
 		done := make(chan error, 1)
 		go func() {
-			_, err := driver.Backlog.Ask(ctx, "tâche attendue", newTurnID())
+			_, err := driver.Backlog.Ask(ctx, backlog.Seed{Task: "tâche attendue", TurnID: newTurnID()})
 			done <- err
 		}()
 		synctest.Wait()

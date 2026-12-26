@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/record"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
@@ -173,7 +174,7 @@ func TestAReplyIsShownBeforeTheTaskThatWaitsForItIsAnswered(t *testing.T) {
 		}
 		fx.start(t)
 		go func() {
-			text, err := fx.backlog.Ask(t.Context(), "greet", "turn-asked")
+			text, err := fx.backlog.Ask(t.Context(), backlog.Seed{Task: "greet", TurnID: "turn-asked"})
 			if err != nil {
 				t.Errorf("the task failed: %v", err)
 			}

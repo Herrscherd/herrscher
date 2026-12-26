@@ -58,7 +58,7 @@ type handoffDeps struct {
 	account        func(name string) string
 	brief          handoffBrief
 	create         func(ctx context.Context, in contracts.Input) (string, error)
-	send           func(ctx context.Context, target, author, text string) error
+	send           func(ctx context.Context, target, from, text string) error
 	keepConnection func(source, target string) error
 	limit          *handoffLimiter
 	checkAccount   func(input contracts.Input) error
@@ -142,8 +142,8 @@ func sessionHandoffCmd(name func(string) contracts.Name, lang languageSource, re
 			res, err := reg.Run(ctx, []string{nsSession, verbCreate}, input)
 			return cli.Render(sessions.messages, res, err, input.JSON, i18n.English)
 		},
-		send: func(ctx context.Context, target, author, text string) error {
-			return sendToSession(ctx, sessions, contracts.Input{Args: map[string]string{paramName: target, "author": author, "text": text}})
+		send: func(ctx context.Context, target, from, text string) error {
+			return sessions.sendFromSession(ctx, target, from, text)
 		},
 		keepConnection: keepSourceConnection(store),
 		limit:          newHandoffLimiter(time.Now),
@@ -335,7 +335,7 @@ func retryFlag(key, value string) string {
 }
 
 func (d handoffDeps) deliver(ctx context.Context, source, target, reply, brief, account string) (string, error) {
-	if err := d.send(ctx, target, "session "+source, handoffMessage(source, brief)); err != nil {
+	if err := d.send(ctx, target, source, handoffMessage(source, brief)); err != nil {
 		return "", d.messages.CausedFailure(i18n.English, err, clitext.HandoffNotDelivered, map[string]any{clitext.ParamName: target})
 	}
 	return handoffReport(d.messages, d.replyLang(source), source, target, reply, brief, account), nil

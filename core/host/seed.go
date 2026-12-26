@@ -15,6 +15,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/daemonlink"
 	"github.com/Herrscherd/herrscher/core/eventwire"
 	"github.com/Herrscherd/herrscher/core/internal/approval/consent"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/connection"
 	"github.com/Herrscherd/herrscher/core/internal/inflight"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -201,7 +202,7 @@ func runOneShotSeedWithIDRuntime(ctx context.Context, sess state.Session, task, 
 		}
 		stopForward()
 	}
-	reply, replyErr := driver.Backlog.Ask(seedCtx, task, turnID)
+	reply, replyErr := driver.Backlog.Ask(seedCtx, backlog.Seed{Task: task, TurnID: turnID, From: authz.PrincipalFrom(ctx).Session})
 	if replyErr == nil {
 		driver.Engine.AwaitRest(seedCtx)
 	}

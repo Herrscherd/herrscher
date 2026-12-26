@@ -7,6 +7,7 @@ import (
 	contracts "github.com/Herrscherd/herrscher-contracts"
 
 	"github.com/Herrscherd/herrscher/core/eventwire"
+	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/session/exchange"
 	"github.com/Herrscherd/herrscher/core/internal/session/readledger"
@@ -25,11 +26,20 @@ func (e *Engine) Submit(ctx context.Context, inbound contracts.Inbound, sent exc
 			Text:        inbound.Text,
 			Attachments: e.attachmentsOf(ctx, inbound),
 			Turn:        inbound.Context,
+			AuthorID:    gatewayAuthor(inbound, sent),
+			From:        sent.From,
 		},
 		Origin:   inbound.Conversation,
 		Exchange: sent,
 		Read:     read,
 	})
+}
+
+func gatewayAuthor(inbound contracts.Inbound, sent exchange.Exchange) string {
+	if sent.FromSession() || inbound.AuthorID == authz.LocalPersonID {
+		return ""
+	}
+	return inbound.AuthorID
 }
 
 func (e *Engine) attachmentsOf(ctx context.Context, inbound contracts.Inbound) []string {

@@ -105,6 +105,10 @@ type remoteAccounts struct {
 	bounds accountBounds
 }
 
+func newRemoteAccounts(remote sessionmove.RemoteWorktree) remoteAccounts {
+	return remoteAccounts{remote: remote, bounds: defaultAccountBounds()}
+}
+
 func (r remoteAccounts) check(ctx context.Context, profile string) error {
 	ctx, cancel := context.WithTimeout(ctx, r.bounds.check)
 	defer cancel()
@@ -162,6 +166,10 @@ func listSessionAccounts(messages *clitext.Messages, lang i18n.Language, store *
 	if !ok {
 		return "", &NotFoundError{Kind: kindSession, Name: name}
 	}
+	text := messages.For(lang)
+	if !usesLocalAccounts(&sess) {
+		return text.Text(clitext.SessionAccountsOfHost, clitext.Params{clitext.ParamHost: sess.Host, clitext.ParamAccount: accountLabel(text, sess.Account)}), nil
+	}
 	root, err := accountRoot(messages, BackendRequest{})
 	if err != nil {
 		return "", err
@@ -170,7 +178,6 @@ func listSessionAccounts(messages *clitext.Messages, lang i18n.Language, store *
 	if err != nil {
 		return "", err
 	}
-	text := messages.For(lang)
 	lines := []string{sess.Vendor + ": " + text.Text(clitext.AccountNativeLabel, nil)}
 	for _, profile := range profiles {
 		if profile.Vendor != sess.Vendor {

@@ -10,7 +10,6 @@ import (
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
 	"github.com/Herrscherd/herrscher/core/skills"
 )
@@ -28,6 +27,7 @@ const (
 	sharingApproved = "approved"
 	sharingPrivate  = "private"
 	neverSeen       = "never"
+	originKept      = "kept"
 )
 
 type row struct {
@@ -50,29 +50,38 @@ type row struct {
 	Source      string     `json:"source,omitempty"`
 	Uses        []setView  `json:"uses,omitempty"`
 	Copies      []copyView `json:"copies,omitempty"`
-	Reason      string     `json:"reason,omitempty"`
+	Edits       []editView `json:"edits,omitempty"`
+	Fault       string     `json:"fault,omitempty"`
+	reasonFields
 }
 
 func (c commands) list(ctx context.Context, input contracts.Input) (contracts.Result, error) {
 	return c.Lend(ctx, func(held contracts.Memory) (contracts.Result, error) {
 		settings := c.Settings()
+		actor := c.reader(ctx)
+		session, err := c.sessionFrom(actor, input)
+		if err != nil {
+			return contracts.Result{}, err
+		}
 		learned, err := held.Search(ctx, contracts.Query{Kinds: []contracts.NodeKind{contracts.KindSkill}, IncludeArchived: true})
 		if err != nil {
 			return contracts.Result{}, err
 		}
-		actor := c.reader(ctx)
 		library, err := c.Desk.List(actor)
 		if err != nil {
 			return contracts.Result{}, c.storageFault("", err)
 		}
-		copies, err := c.Desk.CopiesIn(actor, c.knownRoots())
+		copies, err := c.Desk.CopiesIn(actor, c.knownRoots)
 		if err != nil {
 			return contracts.Result{}, c.storageFault("", err)
 		}
 		limit := cli.Limit(input, paramLimit, cli.ListLimit)
 		kept := c.libraryRows(library)
-		c.placeRows(actor, kept, copies)
+		c.placeRows(kept, library.Uses, copies, session)
 		kept = append(kept, rootRows(copies.Roots)...)
+		if session != nil {
+			kept = append(kept, keptRows(session.Edits)...)
+		}
 		rows := append(sessionRows(learned, settings, limit), kept...)
 		for _, name := range library.Damaged {
 			rows = append(rows, row{Name: name, Label: name, Origin: originLibrary, Unreadable: true})
@@ -176,20 +185,37 @@ func (c commands) libraryRows(library skilllibrary.Listing) []row {
 	return rows
 }
 
-func (c commands) placeRows(actor authz.Actor, rows []row, copies skilllibrary.Copies) {
+func (c commands) placeRows(rows []row, uses map[string][]skilllibrary.SkillUse, copies skilllibrary.Copies, session *skilllibrary.SessionSkills) {
+	var standings map[string]skilllibrary.Standing
+	if session != nil {
+		standings = standingsByName(session.Standings)
+	}
 	for index := range rows {
-		uses, err := c.Desk.UsesOf(actor, rows[index].Name)
-		if err == nil {
-			rows[index].Uses = setViews(uses)
+		name := rows[index].Name
+		rows[index].Uses = setViews(uses[name])
+		rows[index].Copies = copyViews(copies.Found, name)
+		if standing, held := standings[name]; held {
+			rows[index].reasonFields = standingFields(standing)
 		}
-		rows[index].Copies = copyViews(copies.Found, rows[index].Name)
+		if session != nil {
+			rows[index].Edits = editViews(session.Edits, name)
+		}
 	}
 }
 
 func rootRows(faults []skilllibrary.RootFault) []row {
 	rows := make([]row, 0, len(faults))
 	for _, fault := range faults {
-		rows = append(rows, row{Name: fault.Root, Label: fault.Root, Origin: originRoot, Unreadable: true, Path: fault.Root, Reason: fault.Err.Error()})
+		rows = append(rows, row{Name: fault.Root, Label: fault.Root, Origin: originRoot, Unreadable: true, Path: fault.Root, Fault: fault.Err.Error()})
+	}
+	return rows
+}
+
+func keptRows(edits []skilllibrary.ProjectionEdit) []row {
+	views := keptViews(edits)
+	rows := make([]row, 0, len(views))
+	for _, view := range views {
+		rows = append(rows, row{Name: view.Name, Label: view.Name, Origin: originKept, Path: view.Path})
 	}
 	return rows
 }
@@ -219,7 +245,11 @@ func (c commands) listText(lang i18n.Language, learned []contracts.Node, library
 	for index := range library {
 		found := &library[index]
 		if found.Origin == originRoot {
-			lines = append(lines, c.escapedText(lang, clitext.HostSkillLibRootUnreadable, clitext.Params{clitext.ParamRoot: found.Path, clitext.ParamReason: found.Reason}))
+			lines = append(lines, c.escapedText(lang, clitext.HostSkillLibRootUnreadable, clitext.Params{clitext.ParamRoot: found.Path, clitext.ParamReason: found.Fault}))
+			continue
+		}
+		if found.Origin == originKept {
+			lines = append(lines, c.keptText(lang, found.Path))
 			continue
 		}
 		key := clitext.Key(clitext.HostSkillLibListRow)
@@ -232,6 +262,12 @@ func (c commands) listText(lang i18n.Language, learned []contracts.Node, library
 		}
 		for _, copied := range found.Copies {
 			lines = append(lines, "\t"+c.copyText(lang, copied))
+		}
+		if found.reason != 0 {
+			lines = append(lines, "\t"+c.reasonText(lang, found.reasonFields))
+		}
+		for _, edit := range found.Edits {
+			lines = append(lines, "\t"+c.editText(lang, edit))
 		}
 	}
 	for _, name := range damaged {

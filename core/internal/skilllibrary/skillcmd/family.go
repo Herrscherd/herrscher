@@ -11,6 +11,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/clitext"
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/skilllibrary"
+	"github.com/Herrscherd/herrscher/core/internal/skillrepo"
 )
 
 // FamilyName is the word every skill command starts with.
@@ -52,12 +53,18 @@ const (
 	paramDefault = "default"
 	paramWhen    = "when"
 	paramOff     = "off"
+	paramSession = "session"
 )
 
 // Settings is what the configuration says of skills. Offered is false when sessions are given none.
 type Settings struct {
 	Offered bool
 	Roots   []string
+}
+
+// Sessions reads what the skills say in one session. The bool is false when the session is unknown.
+type Sessions interface {
+	SessionSkills(session string) (skilllibrary.SessionSkills, bool, error)
 }
 
 // Projects names the projects that own skills.
@@ -75,6 +82,8 @@ type Needs struct {
 	Lend     contracts.MemoryLender
 	Settings func() Settings
 	Projects Projects
+	Repos    *skillrepo.Service
+	Sessions Sessions
 }
 
 type commands struct {
@@ -100,8 +109,10 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 	node := contracts.Family(
 		cli.TreeName(FamilyName, &failures), contracts.RoleViewer,
 		reads(verbList, verbs.list).Core(true).Reach(contracts.UIReachAll()).
-			Param(paramLimit, clitext.CmdParamSkillListLimit, false),
-		reads(verbShow, verbs.show).Access(resource),
+			Param(paramLimit, clitext.CmdParamSkillListLimit, false).
+			ValueParam(paramSession, clitext.CmdParamSkillSession, false),
+		reads(verbShow, verbs.show).Access(resource).
+			ValueParam(paramSession, clitext.CmdParamSkillSession, false),
 		reads(verbVersions, verbs.versions).Access(resource),
 		writes(verbCreate, verbs.create).
 			ValueParam(paramOwner, clitext.CmdParamSkillOwner, false).
@@ -145,6 +156,7 @@ func Family(needs Needs) (contracts.FamilyNode, error) {
 			Param(paramDefault, clitext.CmdParamSkillDefault, false).
 			ValueParam(paramWhen, clitext.CmdParamSkillWhen, false).
 			Param(paramOff, clitext.CmdParamSkillOff, false),
+		repoGroup(verbs, &failures),
 	).Plugins(true)
 	if len(failures) > 0 {
 		return contracts.FamilyNode{}, errors.Join(failures...)

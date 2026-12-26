@@ -95,22 +95,20 @@ func containsSkill(entries []skilllibrary.Activation, name string) bool {
 	})
 }
 
-// SkillUsesOf returns the sets that cite the skill called name: the agents' sets, by agent name, and the default set, whose Agent is empty.
-func (s *State) SkillUsesOf(name string) []skilllibrary.SkillUse {
+// SkillUsesAll returns, for every skill that some set cites, the sets that cite it, read in one pass over the state.
+func (s *State) SkillUsesAll() map[string][]skilllibrary.SkillUse {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var uses []skilllibrary.SkillUse
+	byName := make(map[string][]skilllibrary.SkillUse)
 	for agentName, entries := range s.SkillAgentUse {
-		uses = appendUses(uses, agentName, entries, name)
+		addUses(byName, agentName, entries)
 	}
-	return appendUses(uses, "", s.SkillDefaultUse, name)
+	addUses(byName, "", s.SkillDefaultUse)
+	return byName
 }
 
-func appendUses(uses []skilllibrary.SkillUse, agentName string, entries []skilllibrary.Activation, name string) []skilllibrary.SkillUse {
+func addUses(byName map[string][]skilllibrary.SkillUse, agentName string, entries []skilllibrary.Activation) {
 	for _, entry := range entries {
-		if entry.Name == name {
-			uses = append(uses, skilllibrary.SkillUse{Agent: agentName, Condition: entry.Condition})
-		}
+		byName[entry.Name] = append(byName[entry.Name], skilllibrary.SkillUse{Agent: agentName, Condition: entry.Condition})
 	}
-	return uses
 }

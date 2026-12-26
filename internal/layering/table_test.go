@@ -120,7 +120,7 @@ func table() []shelf {
 		}},
 		{placement{layer: domain, context: "access"}, []string{"core/internal/access", "core/internal/approval", "core/internal/approval/approvaldesk", "core/internal/approval/approvalprompt", "core/internal/approval/approvalview", "core/internal/approval/consent", "core/internal/approval/riskmodel"}},
 		{placement{layer: commands, context: "access"}, []string{"core/internal/access/accesscmd", "core/internal/approval/approvalhook", "core/internal/approval/approvecmd"}},
-		{placement{layer: domain, context: "agent"}, []string{"core/internal/agent", "core/internal/skilllibrary", "core/skills"}},
+		{placement{layer: domain, context: "agent"}, []string{"core/internal/agent", "core/internal/skilllibrary", "core/internal/skillrepo", "core/skills"}},
 		{placement{layer: commands, context: "agent"}, []string{"core/internal/agent/agentcmd", "core/internal/skilllibrary/skillcmd"}},
 		{placement{layer: commands, context: "device"}, []string{"core/internal/devices/devicescmd", "core/internal/fleet/fleetcmd"}},
 		{placement{layer: domain, context: "connection"}, []string{"core/accounts", "core/connectors", "core/internal/connection", "core/internal/connlog", "core/keyproxy"}},

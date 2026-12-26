@@ -22,6 +22,8 @@ type proposalView struct {
 	At      time.Time `json:"at"`
 	Note    string    `json:"note"`
 	Origin  string    `json:"origin"`
+	Follow  int       `json:"follow,omitempty"`
+	Commit  string    `json:"commit,omitempty"`
 	Status  string    `json:"status"`
 	Decider string    `json:"decider,omitempty"`
 	Reason  string    `json:"reason,omitempty"`
@@ -77,6 +79,8 @@ func proposalViewOf(prop skilllibrary.Proposal) proposalView {
 		At:      prop.At,
 		Note:    prop.Note,
 		Origin:  string(prop.Origin),
+		Follow:  prop.Follow,
+		Commit:  prop.Commit,
 		Status:  string(prop.Status),
 		Reason:  prop.Reason,
 		Version: prop.Version,
@@ -163,6 +167,9 @@ func (c commands) reviewText(lang i18n.Language, view reviewView) string {
 			clitext.ParamWhen:    pending.At.Format(timeLayout),
 			clitext.ParamNote:    pending.Note,
 		}))
+		if pending.Origin == string(skilllibrary.OriginRepo) {
+			lines = append(lines, c.escapedText(lang, clitext.HostSkillLibProposalFromRepo, clitext.Params{clitext.ParamCommit: pending.Commit}))
+		}
 	}
 	for _, fault := range view.Unreadable {
 		lines = append(lines, c.unreadableText(lang, fault))
@@ -235,6 +242,9 @@ func (c commands) proposalText(lang i18n.Language, view proposalDetailView) stri
 	}
 	if view.Decider != "" {
 		lines = append(lines, c.escapedText(lang, clitext.HostSkillLibProposalDecision, clitext.Params{clitext.ParamStatus: view.Status, clitext.ParamAuthor: view.Decider}))
+	}
+	if view.Origin == string(skilllibrary.OriginRepo) {
+		lines = append(lines, c.escapedText(lang, clitext.HostSkillLibProposalFromRepo, clitext.Params{clitext.ParamCommit: view.Commit}))
 	}
 	if view.Reason != "" {
 		lines = append(lines, c.escapedText(lang, clitext.HostSkillLibProposalReason, clitext.Params{clitext.ParamReason: view.Reason}))

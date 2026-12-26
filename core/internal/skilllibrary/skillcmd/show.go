@@ -34,6 +34,8 @@ type skillView struct {
 	Body        string     `json:"body"`
 	Uses        []setView  `json:"uses,omitempty"`
 	Copies      []copyView `json:"copies,omitempty"`
+	Edits       []editView `json:"edits,omitempty"`
+	reasonFields
 }
 
 type versionView struct {
@@ -59,6 +61,10 @@ func (c commands) show(ctx context.Context, input contracts.Input) (contracts.Re
 		return contracts.Result{}, err
 	}
 	actor := c.reader(ctx)
+	session, err := c.sessionFrom(actor, input)
+	if err != nil {
+		return contracts.Result{}, err
+	}
 	skill, content, err := c.Desk.Open(actor, name)
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
@@ -68,7 +74,7 @@ func (c commands) show(ctx context.Context, input contracts.Input) (contracts.Re
 	if err != nil {
 		return contracts.Result{}, c.fault(name, 0, err)
 	}
-	if err := c.placeSkill(actor, &view); err != nil {
+	if err := c.placeSkill(actor, &view, session); err != nil {
 		return contracts.Result{}, c.storageFault(name, err)
 	}
 	lang := c.Language()
@@ -97,17 +103,19 @@ func (c commands) skillViewOf(skill skilllibrary.Skill, content fs.FS) (skillVie
 	}, nil
 }
 
-func (c commands) placeSkill(actor authz.Actor, view *skillView) error {
-	uses, err := c.Desk.UsesOf(actor, view.Name)
+func (c commands) placeSkill(actor authz.Actor, view *skillView, session *skilllibrary.SessionSkills) error {
+	copies, err := c.Desk.CopiesIn(actor, c.knownRoots)
 	if err != nil {
 		return err
 	}
-	copies, err := c.Desk.CopiesIn(actor, c.knownRoots())
-	if err != nil {
-		return err
-	}
-	view.Uses = setViews(uses)
+	view.Uses = setViews(c.Desk.UsesOf(actor, view.Name))
 	view.Copies = copyViews(copies.Found, view.Name)
+	if session != nil {
+		if standing, held := standingsByName(session.Standings)[view.Name]; held {
+			view.reasonFields = standingFields(standing)
+		}
+		view.Edits = editViews(session.Edits, view.Name)
+	}
 	return nil
 }
 
@@ -143,6 +151,12 @@ func (c commands) skillText(lang i18n.Language, view skillView) string {
 	}
 	for _, copied := range view.Copies {
 		lines = append(lines, c.copyText(lang, copied))
+	}
+	if view.reason != 0 {
+		lines = append(lines, c.reasonText(lang, view.reasonFields))
+	}
+	for _, edit := range view.Edits {
+		lines = append(lines, c.editText(lang, edit))
 	}
 	if view.Body != "" {
 		lines = append(lines, "", escapedLines(view.Body))

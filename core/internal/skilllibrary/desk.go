@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"slices"
 
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
@@ -41,10 +42,11 @@ type Listed struct {
 	Unreadable  bool
 }
 
-// Listing is the part of the library the actor can read. Damaged names the skills whose record is unreadable, for the local operator only.
+// Listing is the part of the library the actor can read. Damaged names the skills whose record is unreadable, and Uses the sets that cite each skill, both for the local operator only.
 type Listing struct {
 	Skills  []Listed
 	Damaged []string
+	Uses    map[string][]SkillUse
 }
 
 func (d *Desk) rightsOf(actor authz.Actor) rights {
@@ -61,6 +63,12 @@ func veiled(actor authz.Actor, err error) error {
 		return ErrUnknownSkill
 	}
 	return err
+}
+
+// Permits returns the permit for creating a skill the actor may write, and the permit for changing a skill the actor may read and write.
+func (d *Desk) Permits(actor authz.Actor) (Permit, Permit) {
+	r := d.rightsOf(actor)
+	return r.create, r.change
 }
 
 // Reads reports whether the actor can read the skills of owner.
@@ -102,6 +110,7 @@ func (d *Desk) List(actor authz.Actor) (Listing, error) {
 	var listing Listing
 	if actor.IsLocal() {
 		listing.Damaged = found.damaged()
+		listing.Uses = d.usesByName()
 	}
 	allowed := d.rightsOf(actor)
 	for _, skill := range found.skills {
@@ -110,6 +119,14 @@ func (d *Desk) List(actor authz.Actor) (Listing, error) {
 		}
 	}
 	return listing, nil
+}
+
+func (d *Desk) usesByName() map[string][]SkillUse {
+	byName := d.needs.Uses.SkillUsesAll()
+	for name := range byName {
+		slices.SortFunc(byName[name], compareUses)
+	}
+	return byName
 }
 
 func (d *Desk) listed(skill Skill) Listed {

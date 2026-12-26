@@ -93,6 +93,24 @@ func SkillProjectionSync(ctx context.Context, statePath, dir, session string) fu
 	}
 }
 
+// SessionSkillsOf reads what the skills say in the session named session, without writing anything: the standing of every library skill, its conditions checked in the directory the session runs in, and the copies of its projection a person changed. The bool is false for a session the state does not know.
+func SessionSkillsOf(statePath, session string) (skilllibrary.SessionSkills, bool, error) {
+	live, err := state.ReadState(statePath)
+	if err != nil {
+		return skilllibrary.SessionSkills{}, false, err
+	}
+	found, known := live.FindSession(session)
+	if !known {
+		return skilllibrary.SessionSkills{}, false, nil
+	}
+	standings, listErr := sessionStandings(statePath, seedRunDir(found), session, live)
+	if standings == nil {
+		return skilllibrary.SessionSkills{}, true, listErr
+	}
+	edits, editErr := skilllibrary.InspectProjection(skillProjectionBase(statePath), session, declaration.SkillsDirs(), standings)
+	return skilllibrary.SessionSkills{Standings: standings, Edits: edits}, true, errors.Join(listErr, editErr)
+}
+
 func sessionLive(statePath, session string) func() (bool, error) {
 	return func() (bool, error) {
 		live, err := state.ReadState(statePath)

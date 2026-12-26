@@ -55,11 +55,12 @@ const (
 	ReasonConditionUnknown
 )
 
-// Standing is the state of one skill of the library for one session: active with its current version, or the reason it is not.
+// Standing is the state of one skill of the library for one session: active with its current version, or the reason it is not. Cause is the error that left its condition unknown, and nil otherwise.
 type Standing struct {
 	Name    string
 	Reason  Reason
 	Current Version
+	Cause   error
 }
 
 // Reasons lists every reason a library skill can have in a session.
@@ -132,6 +133,7 @@ func standingOf(skill Skill, conditions map[string]string, probe *conditionProbe
 	switch {
 	case err != nil:
 		standing.Reason = ReasonConditionUnknown
+		standing.Cause = err
 		return standing, fmt.Errorf("condition of skill %s: %w", skill.Name(), err)
 	case !met:
 		standing.Reason = ReasonConditionUnmet

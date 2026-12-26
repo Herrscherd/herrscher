@@ -76,6 +76,7 @@ type AgentReview struct {
 	Commit      string           `json:"commit"`
 	State       AgentReviewState `json:"state"`
 	Summary     string           `json:"summary,omitempty"`
+	Axes        []AxisRemarks    `json:"axes,omitempty"`
 	At          time.Time        `json:"at"`
 }
 
@@ -133,10 +134,11 @@ func (r *AgentReview) Failed() *AgentReview {
 }
 
 // Decided returns the review with the verdict of its reviewer.
-func (r *AgentReview) Decided(verdict AgentReviewState, summary string, decidedAt time.Time) *AgentReview {
+func (r *AgentReview) Decided(verdict AgentReviewState, summary string, axes []AxisRemarks, decidedAt time.Time) *AgentReview {
 	decided := *r
 	decided.State = verdict
 	decided.Summary = summary
+	decided.Axes = axes
 	decided.At = decidedAt
 	return &decided
 }

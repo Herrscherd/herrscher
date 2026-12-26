@@ -76,6 +76,50 @@ const (
 	HostSkillReasonUnreadable       = "cli.host.skill_reason.unreadable"
 	HostSkillReasonNotVisible       = "cli.host.skill_reason.not_visible"
 	HostSkillReasonConditionUnknown = "cli.host.skill_reason.condition_unknown"
+	CmdParamSkillSession            = "cli.help.param.skill.session"
+	HostFaultSkillSessionLocal      = "cli.host.fault.skill_session_local"
+	HostFaultSkillSessionUnknown    = "cli.host.fault.skill_session_unknown"
+	HostSkillLibCopyEdited          = "cli.host.skill_lib.copy_edited"
+	HostSkillLibCopyKept            = "cli.host.skill_lib.copy_kept"
+	CmdParamSkillRepoPath           = "cli.help.param.skill.repo_path"
+	CmdParamSkillRepoRef            = "cli.help.param.skill.repo_ref"
+	CmdParamSkillRepoYes            = "cli.help.param.skill.repo_yes"
+	HostSkillRepoFollowed           = "cli.host.skill_repo.followed"
+	HostSkillRepoUnfollowed         = "cli.host.skill_repo.unfollowed"
+	HostSkillRepoChecked            = "cli.host.skill_repo.checked"
+	HostSkillRepoNone               = "cli.host.skill_repo.none"
+	HostSkillRepoRow                = "cli.host.skill_repo.row"
+	HostSkillRepoDryRun             = "cli.host.skill_repo.dry_run"
+	HostSkillRepoCreated            = "cli.host.skill_repo.created"
+	HostSkillRepoAnnounced          = "cli.host.skill_repo.announced"
+	HostSkillRepoProposed           = "cli.host.skill_repo.proposed"
+	HostSkillRepoUnchanged          = "cli.host.skill_repo.unchanged"
+	HostSkillRepoCollision          = "cli.host.skill_repo.collision"
+	HostSkillRepoRefused            = "cli.host.skill_repo.refused"
+	HostSkillRepoWarned             = "cli.host.skill_repo.warned"
+	HostSkillRepoMissing            = "cli.host.skill_repo.missing"
+	HostSkillRepoAdopted            = "cli.host.skill_repo.adopted"
+	HostSkillRepoDefaultRef         = "cli.host.skill_repo.default_ref"
+	HostSkillRepoWholeRepo          = "cli.host.skill_repo.whole_repo"
+	HostSkillRepoNever              = "cli.host.skill_repo.never"
+	HostSkillRepoNotRead            = "cli.host.skill_repo.not_read"
+	HostSkillRepoFailed             = "cli.host.skill_repo.failed"
+	HostFaultSkillRepoOrigin        = "cli.host.fault.skill_repo_origin"
+	HostFaultSkillRepoRef           = "cli.host.fault.skill_repo_ref"
+	HostFaultSkillRepoPath          = "cli.host.fault.skill_repo_path"
+	HostFaultSkillRepoCheckout      = "cli.host.fault.skill_repo_checkout"
+	HostFaultSkillRepoLarge         = "cli.host.fault.skill_repo_large"
+	HostFaultSkillRepoUnknown       = "cli.host.fault.skill_repo_unknown"
+	HostFaultSkillRepoLocal         = "cli.host.fault.skill_repo_local"
+	HostFaultSkillRepoLimit         = "cli.host.fault.skill_repo_limit"
+	HostFaultSkillRepoDuplicate     = "cli.host.fault.skill_repo_duplicate"
+	HostFaultSkillRepoID            = "cli.host.fault.skill_repo_id"
+	HostFaultSkillRepoRelative      = "cli.host.fault.skill_repo_relative"
+	HostFaultSkillRepoBusy          = "cli.host.fault.skill_repo_busy"
+	HostFaultSkillRepoOriginMissing = "cli.host.fault.skill_repo_origin_missing"
+	HostFaultSkillRepoIDMissing     = "cli.host.fault.skill_repo_id_missing"
+	HostFaultSkillRepoSkipped       = "cli.host.fault.skill_repo_skipped"
+	ParamCommit                     = "Commit"
 	ParamSkills                     = "Skills"
 	ParamDescription                = "Description"
 	ParamFiles                      = "Files"
@@ -157,5 +201,48 @@ func skillLibraryKeys() map[Key][]string {
 		HostSkillReasonUnreadable:       nil,
 		HostSkillReasonNotVisible:       nil,
 		HostSkillReasonConditionUnknown: {ParamReason},
+		CmdParamSkillSession:            nil,
+		HostFaultSkillSessionLocal:      nil,
+		HostFaultSkillSessionUnknown:    {ParamName},
+		HostSkillLibCopyEdited:          {ParamName, ParamPath},
+		HostSkillLibCopyKept:            {ParamPath},
+		CmdParamSkillRepoPath:           nil,
+		CmdParamSkillRepoRef:            nil,
+		CmdParamSkillRepoYes:            nil,
+		HostSkillRepoFollowed:           {ParamID, ParamCommit},
+		HostSkillRepoUnfollowed:         {ParamID},
+		HostSkillRepoChecked:            {ParamID, ParamCommit},
+		HostSkillRepoNone:               nil,
+		HostSkillRepoRow:                {ParamID, ParamOrigin, ParamRef, ParamPath, ParamOwner, ParamWhen, ParamCommit},
+		HostSkillRepoAdopted:            {ParamNames},
+		HostSkillRepoDefaultRef:         nil,
+		HostSkillRepoWholeRepo:          nil,
+		HostSkillRepoNever:              nil,
+		HostSkillRepoNotRead:            nil,
+		HostSkillRepoFailed:             {ParamRow, ParamError},
+		HostSkillRepoDryRun:             nil,
+		HostSkillRepoCreated:            {ParamNames},
+		HostSkillRepoAnnounced:          {ParamNames},
+		HostSkillRepoProposed:           {ParamNames},
+		HostSkillRepoUnchanged:          {ParamNames},
+		HostSkillRepoCollision:          {ParamNames},
+		HostSkillRepoRefused:            {ParamName, ParamReason},
+		HostSkillRepoWarned:             {ParamName, ParamReason},
+		HostSkillRepoMissing:            {ParamNames},
+		HostFaultSkillRepoOrigin:        nil,
+		HostFaultSkillRepoRef:           nil,
+		HostFaultSkillRepoPath:          nil,
+		HostFaultSkillRepoCheckout:      nil,
+		HostFaultSkillRepoLarge:         nil,
+		HostFaultSkillRepoUnknown:       {ParamID},
+		HostFaultSkillRepoLocal:         nil,
+		HostFaultSkillRepoLimit:         nil,
+		HostFaultSkillRepoDuplicate:     nil,
+		HostFaultSkillRepoID:            nil,
+		HostFaultSkillRepoRelative:      nil,
+		HostFaultSkillRepoBusy:          nil,
+		HostFaultSkillRepoOriginMissing: nil,
+		HostFaultSkillRepoIDMissing:     nil,
+		HostFaultSkillRepoSkipped:       nil,
 	}
 }

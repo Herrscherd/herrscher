@@ -108,6 +108,8 @@ func deskPhrases() []phrase {
 		{matches: is(sessionforge.ErrReviewDecided), key: clitext.SessionPRVerdictDecided, params: number},
 		{matches: is(sessionforge.ErrReviewHead), key: clitext.SessionPRVerdictHeadMismatch, params: reviewedHead},
 		{matches: is(sessionforge.ErrVerdictUnknown), key: clitext.SessionPRVerdictUnknown, params: value},
+		{matches: is(forge.ErrAxisUnknown), key: clitext.SessionPRAxisUnknown, params: value},
+		{matches: is(forge.ErrAxisInvalid), key: clitext.SessionPRAxisInvalid, params: value},
 		{matches: is(sessionforge.ErrSummaryNeeded), key: clitext.SessionPRVerdictSummaryNeeded},
 		{matches: is(sessionforge.ErrSummaryLong), key: clitext.SessionPRVerdictSummaryLong, params: summaryLimit},
 		{matches: is(sessionforge.ErrNothingToEnd), key: clitext.SessionEndNoPR, params: name},

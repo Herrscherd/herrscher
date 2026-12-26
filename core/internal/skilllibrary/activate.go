@@ -28,13 +28,12 @@ type Uses interface {
 	SkillDefaultUseHas(name string) bool
 	SetSkillAgentUse(agent string, activation Activation, use bool) (bool, error)
 	SetSkillDefaultUse(activation Activation, use bool) error
-	SkillUsesOf(name string) []SkillUse
+	SkillUsesAll() map[string][]SkillUse
 }
 
-// Agents says which agents exist, and which of them the actor may see.
+// Agents says which agents exist.
 type Agents interface {
 	Has(name string) bool
-	Visible(actor authz.Actor, name string) bool
 }
 
 // UseChange switches a skill on or off for an agent, or for every agent that chose no skill when Agent is empty.

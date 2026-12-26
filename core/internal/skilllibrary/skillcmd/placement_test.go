@@ -62,22 +62,3 @@ func TestTheActivationOfASkillIsShownToTheOperatorOnly(t *testing.T) {
 		t.Fatalf("show JSON for alice = %s, want no uses", encoded)
 	}
 }
-
-func TestAHiddenAgentIsNeitherNamedNorCounted(t *testing.T) {
-	b := newBench(t)
-	shareWithOperator(t, b)
-	b.mustRun(t, alice, "create", "notes", "--owner", "org:"+acme, "--body="+markdown("notes", "library"))
-	if _, err := b.uses.SetSkillAgentUse("writer", skilllibrary.Activation{Name: "notes"}, true); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.uses.SetSkillAgentUse(hiddenAgent, skilllibrary.Activation{Name: "notes"}, true); err != nil {
-		t.Fatal(err)
-	}
-	shown := b.mustRun(t, local, "show", "notes")
-	if strings.Contains(shown, hiddenAgent) {
-		t.Fatalf("show = %q names the hidden agent", shown)
-	}
-	if strings.Count(shown, "used by") != 1 {
-		t.Fatalf("show = %q, want one agent counted", shown)
-	}
-}

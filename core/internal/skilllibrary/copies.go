@@ -28,8 +28,8 @@ type Copies struct {
 	Roots []RootFault
 }
 
-// CopiesIn compares every library skill with the copies found under roots, each root read once. Only the local operator gets copies, as the roots and their paths are the operator's; anyone else gets none. A root that does not exist holds nothing, and a root that cannot be read is reported without failing the others. Nothing is written under the roots.
-func (d *Desk) CopiesIn(actor authz.Actor, roots []string) (Copies, error) {
+// CopiesIn compares every library skill with the copies found under the roots that roots names, each root read once; roots is called only for the local operator. Only the local operator gets copies, as the roots and their paths are the operator's; anyone else gets none. A root that does not exist holds nothing, and a root that cannot be read is reported without failing the others. Nothing is written under the roots.
+func (d *Desk) CopiesIn(actor authz.Actor, roots func() []string) (Copies, error) {
 	if !actor.IsLocal() {
 		return Copies{}, nil
 	}
@@ -42,8 +42,8 @@ func (d *Desk) CopiesIn(actor authz.Actor, roots []string) (Copies, error) {
 		held[skill.Name()] = true
 	}
 	var copies Copies
-	seen := make(map[string]bool, len(roots))
-	for _, root := range roots {
+	seen := make(map[string]bool)
+	for _, root := range roots() {
 		if seen[root] {
 			continue
 		}

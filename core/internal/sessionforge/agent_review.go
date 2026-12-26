@@ -59,6 +59,7 @@ type AgentVerdict struct {
 	Head    string
 	Verdict string
 	Summary string
+	Axes    string
 }
 
 // RequestReview starts a session of agent that reviews the pull request of the session name.
@@ -157,12 +158,12 @@ func (d *Desk) RecordVerdict(reviewer, name string, given AgentVerdict) (int, fo
 	if !review.Running() {
 		return 0, 0, refuse(ErrReviewDecided, Facts{Number: number})
 	}
-	verdict, summary, err := given.on(review.Commit)
+	verdict, summary, axes, err := given.on(review.Commit)
 	if err != nil {
 		return 0, 0, err
 	}
 	incarnation := d.needs.Store.SessionIncarnation(reviewer)
-	recorded, err := d.needs.Store.FinishAgentReview(author, reviewer, incarnation, review.Commit, verdict, summary, d.needs.Clock.Now())
+	recorded, err := d.needs.Store.FinishAgentReview(author, reviewer, incarnation, review.Commit, verdict, summary, axes, d.needs.Clock.Now())
 	if err != nil {
 		return 0, 0, err
 	}
@@ -172,23 +173,35 @@ func (d *Desk) RecordVerdict(reviewer, name string, given AgentVerdict) (int, fo
 	return number, verdict, nil
 }
 
-func (v AgentVerdict) on(reviewed string) (forge.AgentReviewState, string, error) {
+func (v AgentVerdict) on(reviewed string) (forge.AgentReviewState, string, []forge.AxisRemarks, error) {
 	head := strings.TrimSpace(v.Head)
 	if head != reviewed {
-		return 0, "", refuse(ErrReviewHead, Facts{Head: head, Reviewed: reviewed})
+		return 0, "", nil, refuse(ErrReviewHead, Facts{Head: head, Reviewed: reviewed})
 	}
 	verdict, ok := parseAgentVerdict(v.Verdict)
 	if !ok {
-		return 0, "", refuse(ErrVerdictUnknown, Facts{Value: v.Verdict})
+		return 0, "", nil, refuse(ErrVerdictUnknown, Facts{Value: v.Verdict})
 	}
 	summary := strings.TrimSpace(v.Summary)
 	if summary == "" {
-		return 0, "", ErrSummaryNeeded
+		return 0, "", nil, ErrSummaryNeeded
 	}
 	if utf8.RuneCountInString(summary) > MaxReviewSummary {
-		return 0, "", ErrSummaryLong
+		return 0, "", nil, ErrSummaryLong
 	}
-	return verdict, summary, nil
+	axes, err := forge.ParseAxes(v.Axes)
+	if err != nil {
+		return 0, "", nil, refuseAxis(err)
+	}
+	return verdict, summary, axes, nil
+}
+
+func refuseAxis(err error) error {
+	var malformed *forge.AxisError
+	if errors.As(err, &malformed) {
+		return refuse(err, Facts{Value: malformed.Word})
+	}
+	return err
 }
 
 func parseAgentVerdict(word string) (forge.AgentReviewState, bool) {

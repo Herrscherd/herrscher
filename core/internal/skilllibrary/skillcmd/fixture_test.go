@@ -94,17 +94,17 @@ func (u uses) SetSkillDefaultUse(activation skilllibrary.Activation, use bool) e
 	return nil
 }
 
-func (u uses) SkillUsesOf(name string) []skilllibrary.SkillUse {
-	var found []skilllibrary.SkillUse
+func (u uses) SkillUsesAll() map[string][]skilllibrary.SkillUse {
+	byName := make(map[string][]skilllibrary.SkillUse)
 	for agent, kept := range u.byAgent {
-		if activation, held := kept[name]; held {
-			found = append(found, skilllibrary.SkillUse{Agent: agent, Condition: activation.Condition})
+		for name, activation := range kept {
+			byName[name] = append(byName[name], skilllibrary.SkillUse{Agent: agent, Condition: activation.Condition})
 		}
 	}
-	if activation, held := u.byDefault[name]; held {
-		found = append(found, skilllibrary.SkillUse{Condition: activation.Condition})
+	for name, activation := range u.byDefault {
+		byName[name] = append(byName[name], skilllibrary.SkillUse{Condition: activation.Condition})
 	}
-	return found
+	return byName
 }
 
 func turn(kept map[string]skilllibrary.Activation, activation skilllibrary.Activation, use bool) {
@@ -115,16 +115,20 @@ func turn(kept map[string]skilllibrary.Activation, activation skilllibrary.Activ
 	delete(kept, activation.Name)
 }
 
-const hiddenAgent = "hidden"
-
 type agents []string
 
 func (a agents) Has(name string) bool {
 	return slices.Contains(a, name)
 }
 
-func (a agents) Visible(_ authz.Actor, name string) bool {
-	return name != hiddenAgent
+type sessions struct {
+	byName map[string]skilllibrary.SessionSkills
+	err    error
+}
+
+func (s *sessions) SessionSkills(name string) (skilllibrary.SessionSkills, bool, error) {
+	found, known := s.byName[name]
+	return found, known, s.err
 }
 
 type memory struct {
@@ -172,6 +176,7 @@ type bench struct {
 	circles  circles
 	projects projects
 	uses     uses
+	sessions *sessions
 	memory   memory
 	settings Settings
 }
@@ -196,6 +201,7 @@ func newBench(t *testing.T) *bench {
 		library:  skilllibrary.Open(root, nil),
 		circles:  make(circles),
 		uses:     uses{byDefault: make(map[string]skilllibrary.Activation), byAgent: make(map[string]map[string]skilllibrary.Activation)},
+		sessions: &sessions{byName: make(map[string]skilllibrary.SessionSkills)},
 		memory:   holding(),
 		settings: Settings{Offered: true},
 	}
@@ -206,7 +212,7 @@ func newBench(t *testing.T) *bench {
 			Library: b.library,
 			Circles: b.circles,
 			Uses:    b.uses,
-			Agents:  agents{"writer", hiddenAgent},
+			Agents:  agents{"writer"},
 		}),
 		Acting: acting,
 		Lend: func(_ context.Context, use func(contracts.Memory) (contracts.Result, error)) (contracts.Result, error) {
@@ -214,6 +220,7 @@ func newBench(t *testing.T) *bench {
 		},
 		Settings: func() Settings { return b.settings },
 		Projects: b,
+		Sessions: b.sessions,
 	})
 	if err != nil {
 		t.Fatal(err)

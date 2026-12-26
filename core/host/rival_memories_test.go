@@ -60,8 +60,9 @@ func TestTwoAnnouncedMemoriesAreRefused(t *testing.T) {
 			}
 			mem, _, err := resolver.Memory(t.Context(), remotePlugin(), func(string) string { return "" })
 			if err == nil {
-				defer obs.LogCleanup(mem.Close())
-				t.Fatalf("resolved %q without a word on the other memory", firstKey(t.Context(), t, mem))
+				read := firstKey(t.Context(), t, mem)
+				obs.LogCleanup(mem.Close())
+				t.Fatalf("resolved %q without a word on the other memory", read)
 			}
 			if !errors.Is(err, errRivalMemories) || dials != 1 {
 				t.Fatalf("refused with %v after %d attempt(s), want the two memories named at once", err, dials)

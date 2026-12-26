@@ -18,6 +18,8 @@ func TestASessionIsCountedFromWhatTheStateKeeps(t *testing.T) {
 		{Name: "home", Vendor: "banyan", Account: "home", MemoryProject: "alpha"},
 		{Name: "old", Vendor: "banyan", MemoryProject: "gamma", Archived: true},
 		{Name: "none", Vendor: "banyan"},
+		{Name: "away", Vendor: "banyan", Host: "box", MemoryProject: "delta"},
+		{Name: "away-home", Vendor: "banyan", Host: "box", Account: "home", MemoryProject: "epsilon"},
 	}
 	counts := projectCountsByAccount(sessions, []accounts.Profile{{Vendor: "banyan", Name: "work", Default: true}})
 	want := map[usage.AccountKey]int{

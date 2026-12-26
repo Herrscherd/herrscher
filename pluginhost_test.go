@@ -104,7 +104,7 @@ func TestPluginHostHelpNeverShowsTheNATSURL(t *testing.T) {
 }
 
 func TestPluginHostAnnouncesTheCapabilitiesOfTheMemoryItServes(t *testing.T) {
-	t.Setenv("OBSIDIAN_VAULT", t.TempDir())
+	registerHostedMemory(t)
 	t.Setenv("HERRSCHER_BIND", "")
 	key, err := announceKeyFromSecret(longAnnounceKey, testMessages())
 	if err != nil {
@@ -125,11 +125,11 @@ func TestPluginHostAnnouncesTheCapabilitiesOfTheMemoryItServes(t *testing.T) {
 	select {
 	case got := <-announced:
 		want := transport.Announcement{
-			Kind:       "obsidian",
+			Kind:       "fake",
 			Category:   contracts.CategoryMemory,
 			GrpcAddr:   got.GrpcAddr,
 			InstanceID: "memory-0",
-			Memory:     transport.MemoryCapabilities{Provisioner: true, Locator: true, Deleter: true},
+			Memory:     transport.MemoryCapabilities{Provisioner: true, Deleter: true},
 		}
 		if got != want {
 			t.Errorf("announcement = %+v, want %+v", got, want)
@@ -143,6 +143,28 @@ func TestPluginHostAnnouncesTheCapabilitiesOfTheMemoryItServes(t *testing.T) {
 	if err := <-served; err != nil {
 		t.Fatalf("plugin-host = %v, want a clean stop", err)
 	}
+}
+
+type hostedMemory struct {
+	contracts.Memory
+	contracts.Provisioner
+	contracts.Deleter
+}
+
+func (hostedMemory) Record(context.Context, contracts.Node) error { return nil }
+func (hostedMemory) Close() error                                 { return nil }
+
+func registerHostedMemory(t *testing.T) {
+	t.Helper()
+	saved := contracts.Default
+	t.Cleanup(func() { contracts.Default = saved })
+	contracts.Default = contracts.Registry{}
+	contracts.Default.Register(contracts.Plugin{
+		Manifest: contracts.Manifest{Kind: "fake", Category: contracts.CategoryMemory},
+		Memory: func(context.Context, contracts.PluginConfig) (contracts.Memory, error) {
+			return hostedMemory{}, nil
+		},
+	})
 }
 
 func startBroker(t *testing.T) string {

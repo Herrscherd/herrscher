@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Herrscherd/herrscher/core/internal/approval"
+
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
 	"github.com/Herrscherd/herrscher/core/cli"
@@ -37,7 +39,7 @@ func TestManagerNoticesCarryTheirCodeArgsAndEnglishText(t *testing.T) {
 		},
 		{
 			name:     "unknown approval mode",
-			err:      &UnknownApprovalModeError{Mode: "yolo"},
+			err:      &approval.UnknownModeError{Mode: "yolo"},
 			text:     `unknown approval mode "yolo": ask, accept-edits, plan, auto, bypass, strict or smart`,
 			wantCode: contracts.CodeUnknownApprovalMode,
 			wantArgs: []string{"Mode/1=yolo", "Modes/4=[ask accept-edits plan auto bypass strict smart]"},

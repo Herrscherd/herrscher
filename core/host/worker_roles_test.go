@@ -21,7 +21,15 @@ import (
 )
 
 func leadForRoles() state.Session {
-	return state.Session{Person: authz.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}
+	lead := leadSession()
+	lead.Person = authz.LocalPersonID
+	return lead
+}
+
+func roleWorld(lifecycle coordinatedLifecycle, target agent.Agent) *coordinationWorld {
+	world := newCoordinationWorld(lifecycle, leadForRoles())
+	world.hire(target)
+	return world
 }
 
 func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *testing.T) {
@@ -36,23 +44,22 @@ func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *te
 		{agent.WorkerModelsDuplicateRole, "worker-models of agent scripter, line 2: this role is already set above", "worker-models de l'agent scripter, ligne 2 : ce rôle est déjà défini plus haut"},
 	}
 	for _, tc := range cases {
-		cr := &fakeCreator{}
-		var seeded []string
+		lifecycle := &fakeLifecycle{}
 		target := agent.Agent{
 			Name:            "scripter",
 			Backend:         "cedar",
 			WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Line: 2, Reason: tc.reason},
 		}
-		c := newRoleCoordinator(cr, target, leadForRoles(), &seeded)
+		world := roleWorld(lifecycle, target)
 
-		_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+		_, err := world.coordinator().Delegate(t.Context(), contracts.DelegateRequest{
 			FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 		})
 		if err == nil {
 			t.Fatalf("reason %s must refuse the delegation", tc.reason)
 		}
-		if cr.spec.Name != "" || len(seeded) != 0 {
-			t.Fatalf("reason %s must create nothing: spec %q seeded %v", tc.reason, cr.spec.Name, seeded)
+		if lifecycle.created != 0 || len(world.journal.events) != 0 {
+			t.Fatalf("reason %s must create nothing: created %d events %v", tc.reason, lifecycle.created, world.journal.events)
 		}
 		if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, tc.en) {
 			t.Fatalf("English error for %s = %q, want it to contain %q", tc.reason, got, tc.en)
@@ -64,23 +71,22 @@ func TestDelegateAsRoleRefusesEachMalformedWorkerModelsLineInBothLanguages(t *te
 }
 
 func TestDelegateAsRoleRefusesAnUnreadableWorkerModelsWithItsCause(t *testing.T) {
-	cr := &fakeCreator{}
-	var seeded []string
+	lifecycle := &fakeLifecycle{}
 	target := agent.Agent{
 		Name:            "scripter",
 		Backend:         "cedar",
 		WorkerModelsErr: &agent.WorkerModelsError{Path: "worker-models", Err: &fs.PathError{Op: "open", Path: "worker-models", Err: fs.ErrPermission}},
 	}
-	c := newRoleCoordinator(cr, target, leadForRoles(), &seeded)
+	world := roleWorld(lifecycle, target)
 
-	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+	_, err := world.coordinator().Delegate(t.Context(), contracts.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 	})
 	if err == nil {
 		t.Fatal("an unreadable worker-models file must refuse the role delegation")
 	}
-	if cr.spec.Name != "" || len(seeded) != 0 {
-		t.Fatalf("unreadable roles must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
+	if lifecycle.created != 0 || len(world.journal.events) != 0 {
+		t.Fatalf("unreadable roles must create nothing: created %d events %v", lifecycle.created, world.journal.events)
 	}
 	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, "worker-models of agent scripter cannot be read: permission denied") {
 		t.Fatalf("English error does not name the agent and cause: %q", got)
@@ -201,35 +207,6 @@ func TestUnreadableWorkerModelsCauseIsLocalizedAndCarriesNoOSText(t *testing.T) 
 	}
 }
 
-func TestDelegateAsRoleWithoutVendorRefusesTheModelBeforeCreating(t *testing.T) {
-	cr := &fakeCreator{}
-	var seeded []string
-	c := newRoleCoordinator(cr,
-		agent.Agent{Name: "scripter", WorkerModels: map[string]string{"research": "gum-mini"}},
-		state.Session{Person: authz.LocalPersonID, Name: "lead", Project: "proj", Worktree: "/wt/lead"},
-		&seeded)
-
-	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
-		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
-	})
-	if err == nil {
-		t.Fatal("a role model with no resolvable vendor must be refused, not started unchecked")
-	}
-	if cr.spec.Name != "" || len(seeded) != 0 {
-		t.Fatalf("refused role must create nothing: spec %q seeded %v", cr.spec.Name, seeded)
-	}
-	english := errorText(clitext.NewMessages(), i18n.English, err)
-	if !strings.Contains(english, "as scripter/research (model gum-mini): no backend resolves, so the model cannot be checked") {
-		t.Fatalf("English error does not name the agent, role and model without a backend: %q", english)
-	}
-	if strings.Contains(english, "unknown model") {
-		t.Fatalf("English error blames the model although the vendor is what is missing: %q", english)
-	}
-	if got := errorText(clitext.NewMessages(), i18n.French, err); !strings.Contains(got, "en scripter/research (modèle gum-mini) : aucun backend ne se résout, le modèle ne peut donc pas être vérifié") {
-		t.Fatalf("French error does not name the agent, role and model without a backend: %q", got)
-	}
-}
-
 func TestRoleModelRefusedByValidateModelChoiceCreatesNothing(t *testing.T) {
 	registerPlugins(t, fakePlugins())
 	models := listedModels(t, fakePlugins())
@@ -241,19 +218,16 @@ func TestRoleModelRefusedByValidateModelChoiceCreatesNothing(t *testing.T) {
 		created++
 		return contracts.DataResult(in.Args["name"]), nil
 	})
-	var seeded []string
-	c := newRoleCoordinator(h,
-		agent.Agent{Name: "scripter", Backend: "beta", WorkerModels: map[string]string{"research": "a-native"}},
-		leadForRoles(), &seeded)
+	world := roleWorld(h, agent.Agent{Name: "scripter", Backend: "beta", WorkerModels: map[string]string{"research": "a-native"}})
 
-	_, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+	_, err := world.coordinator().Delegate(t.Context(), contracts.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 	})
 	if err == nil {
 		t.Fatal("a role model of another backend must be refused")
 	}
-	if created != 0 || len(seeded) != 0 {
-		t.Fatalf("refused role must create no session: created %d seeded %v", created, seeded)
+	if created != 0 || len(world.journal.events) != 0 {
+		t.Fatalf("refused role must create no session: created %d events %v", created, world.journal.events)
 	}
 	if got := errorText(clitext.NewMessages(), i18n.English, err); !strings.Contains(got, `model "a-native" belongs to backend "alpha"`) {
 		t.Fatalf("English error does not name the owner backend: %q", got)
@@ -279,12 +253,9 @@ func TestRoleModelReachesSessionCreationThroughTheHub(t *testing.T) {
 func TestDelegatedRoleWorkerCarriesItsModelThroughTheRealHub(t *testing.T) {
 	var got contracts.Input
 	h := hubWith(t, []string{nsSession, "create"}, &got)
-	var seeded []string
-	c := newRoleCoordinator(h,
-		agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}},
-		leadForRoles(), &seeded)
+	world := roleWorld(h, agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}})
 
-	worker, err := c.Delegate(context.Background(), contracts.DelegateRequest{
+	worker, err := world.coordinator().Delegate(t.Context(), contracts.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 	})
 	if err != nil {
@@ -446,4 +417,64 @@ func unreadableCauses(t *testing.T, root string, lang i18n.Language) map[string]
 	t.Helper()
 	_, causes := rosterAt(t, root).AgentsAndUnreadableWorkerRoles(lang)
 	return causes
+}
+
+func TestRosterReportsTheCauseOfUnreadableWorkerRoles(t *testing.T) {
+	root := t.TempDir()
+	store := agent.NewStore(root)
+	broken, err := store.Create(agent.CreateSpec{Name: "broken", Backend: "cedar"})
+	if err != nil {
+		t.Fatalf("seed broken: %v", err)
+	}
+	if err = os.Mkdir(filepath.Join(broken.Home, "worker-models"), 0o755); err != nil {
+		t.Fatalf("make unreadable worker-models: %v", err)
+	}
+	if _, err = store.Create(agent.CreateSpec{Name: "scripter", Backend: "cedar"}); err != nil {
+		t.Fatalf("seed scripter: %v", err)
+	}
+
+	causes := unreadableCauses(t, root, i18n.English)
+	if len(causes) != 1 || !strings.Contains(causes["broken"], "worker-models of agent broken") {
+		t.Fatalf("unreadable causes = %v, want exactly the broken agent", causes)
+	}
+}
+
+func TestRosterAgentsListsOneRowPerReadableRole(t *testing.T) {
+	root := t.TempDir()
+	store := agent.NewStore(root)
+	scripter, err := store.Create(agent.CreateSpec{Name: "scripter", Backend: "cedar", Tags: []string{"script"}})
+	if err != nil {
+		t.Fatalf("seed scripter: %v", err)
+	}
+	if err = os.WriteFile(filepath.Join(scripter.Home, "worker-models"), []byte("research=gum-mini\naudit=gum-big\n"), 0o644); err != nil {
+		t.Fatalf("write worker-models: %v", err)
+	}
+	broken, err := store.Create(agent.CreateSpec{Name: "broken", Backend: "cedar"})
+	if err != nil {
+		t.Fatalf("seed broken: %v", err)
+	}
+	if err = os.Mkdir(filepath.Join(broken.Home, "worker-models"), 0o755); err != nil {
+		t.Fatalf("make unreadable worker-models: %v", err)
+	}
+
+	var rows []contracts.AgentInfo
+	for _, row := range NewRoster(clitext.NewMessages(), root).Agents() {
+		if row.Name == "scripter" || row.Name == "broken" {
+			rows = append(rows, row)
+		}
+	}
+	want := []contracts.AgentInfo{
+		{Name: "broken", Backend: "cedar"},
+		{Name: "scripter", Backend: "cedar", Tags: []string{"script"}},
+		{Name: "scripter", Backend: "cedar", Tags: []string{"script"}, Role: "audit", Model: "gum-big"},
+		{Name: "scripter", Backend: "cedar", Tags: []string{"script"}, Role: "research", Model: "gum-mini"},
+	}
+	if len(rows) != len(want) {
+		t.Fatalf("roster rows = %+v, want %+v", rows, want)
+	}
+	for idx := range want {
+		if rows[idx].Name != want[idx].Name || rows[idx].Role != want[idx].Role || rows[idx].Model != want[idx].Model {
+			t.Fatalf("row %d = %+v, want %+v", idx, rows[idx], want[idx])
+		}
+	}
 }

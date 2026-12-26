@@ -14,6 +14,7 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/authz"
 	"github.com/Herrscherd/herrscher/core/internal/checkout"
 	"github.com/Herrscherd/herrscher/core/internal/prwatch"
+	"github.com/Herrscherd/herrscher/core/internal/session/coordination"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge"
 	"github.com/Herrscherd/herrscher/core/internal/sessionforge/forgecmd"
 	"github.com/Herrscherd/herrscher/core/internal/state"
@@ -88,17 +89,12 @@ func newForgeDesk(sessions *sessionTable, options Options, store *state.State, c
 	})
 }
 
-type recordingCoordinator interface {
-	DelegateRecording(ctx context.Context, req contracts.DelegateRequest, beforeSeed func(reviewer string) error) (string, error)
-}
-
 func (s *coordinatorSlot) delegateReview(ctx context.Context, request contracts.DelegateRequest, beforeSeed func(reviewer string) error) (string, error) {
-	coord, ok := s.coord.(recordingCoordinator)
-	if !ok {
+	if s.coord == nil {
 		return "", sessionforge.ErrNoCoordinator
 	}
-	reviewer, err := coord.DelegateRecording(ctx, request, beforeSeed)
-	if unknown, found := errors.AsType[*UnknownError](err); found && unknown.Kind == kindAgent {
+	reviewer, err := s.coord.DelegateRecording(ctx, request, beforeSeed)
+	if _, unknown := errors.AsType[*coordination.UnknownAgentError](err); unknown {
 		return "", sessionforge.ErrUnknownAgent
 	}
 	return reviewer, err

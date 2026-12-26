@@ -315,6 +315,7 @@ const (
 	ParamTo          = "To"
 	ParamSeq         = "Seq"
 	ParamSchedule    = "Schedule"
+	ParamDone        = "Done"
 	ParamTotal       = "Total"
 	ParamPID         = "PID"
 	ParamSocket      = "Socket"

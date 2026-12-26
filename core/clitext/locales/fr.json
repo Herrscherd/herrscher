@@ -4378,11 +4378,6 @@
     "other": "un délégué ne peut pas tourner sous un mode d'approbation plus permissif que la session qui le délègue"
   },
   {
-    "id": "cli.host.fault.seed_timed_out",
-    "description": "Le semis d'une session coordonnée n'a pas abouti à temps et la session a été retirée",
-    "other": "le semis de la session a expiré"
-  },
-  {
     "id": "cli.host.fault.still_stopping",
     "description": "L'ancien pont d'une session est encore en arrêt quand un nouveau démarrage le demande dans la grâce",
     "other": "l'ancien pont de cette session est encore en arrêt"
@@ -13084,11 +13079,6 @@
     "other": "--expected doit être un nombre entier de workers"
   },
   {
-    "id": "cli.host.fault.coordination_no_posture",
-    "description": "session delegate a reçu --approvals mais le coordinateur de cet hôte ne peut pas fixer le mode d'approbation d'un ouvrier",
-    "other": "cet hôte ne peut pas fixer le mode d'approbation d'un ouvrier, --approvals est donc refusé"
-  },
-  {
     "id": "cli.host.fault.posture_hook",
     "description": "Le hook d'approbation d'un ouvrier n'a pas pu être écrit après la pose de son mode, l'ouvrier est donc refermé",
     "other": "le mode d'approbation de l'ouvrier n'a pas pu être appliqué, l'ouvrier a donc été refermé"
@@ -14405,6 +14395,21 @@
     "id": "cli.resume.postponed",
     "description": "Statut d'une session dont la reprise après redémarrage n'a pas eu lieu dans ce passage, Name est la session",
     "other": "session {{.Name}} n'a pas repris après le redémarrage : elle reste en attente et reprend au prochain démarrage"
+  },
+  {
+    "id": "cli.coordination.report",
+    "description": "Un worker annonce à son lead que son travail est committé ; Worker nomme le worker, Branch sa branche, Done et Total disent où en est la cohorte, Summary est le résumé du worker",
+    "other": "{{.Worker}} a terminé sur {{.Branch}} ({{.Done}}/{{.Total}}): {{.Summary}}"
+  },
+  {
+    "id": "cli.coordination.report_all_delivered",
+    "description": "Un worker annonce à son lead que son travail est committé ; Worker nomme le worker, Branch sa branche, Done et Total disent où en est la cohorte, Summary est le résumé du worker ; la cohorte n'est pas fixée et tous ses workers actuels ont livré",
+    "other": "{{.Worker}} a terminé sur {{.Branch}} ({{.Done}}/{{.Total}}): {{.Summary}}, tous les workers ont livré"
+  },
+  {
+    "id": "cli.coordination.report_complete",
+    "description": "Un worker annonce à son lead que son travail est committé ; Worker nomme le worker, Branch sa branche, Done et Total disent où en est la cohorte, Summary est le résumé du worker ; la cohorte est fixée et ce worker était le dernier attendu",
+    "other": "{{.Worker}} a terminé sur {{.Branch}} ({{.Done}}/{{.Total}}): {{.Summary}}, cohorte complète"
   },
   {
     "id": "cli.coordination.report_delivered",

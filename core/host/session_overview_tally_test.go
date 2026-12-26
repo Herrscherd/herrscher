@@ -68,7 +68,7 @@ func TestOverviewIsUnknownAndFlaggedWhenAReviewCannotBeReadWithinItsBudget(t *te
 	newSource := func() overviewSource {
 		return overviewSource{
 			st:        st,
-			branches:  &fakeWTC{},
+			branches:  fakeBranches{},
 			partDir:   partDir,
 			sessions:  newSessionTable(clitext.NewMessages(), nil, nil),
 			approvals: testApprovals(t),

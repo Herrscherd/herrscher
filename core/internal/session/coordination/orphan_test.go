@@ -1,35 +1,27 @@
-package host
+package coordination
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher-contracts/i18n"
+
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/agent"
 	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
-	"github.com/Herrscherd/herrscher/core/internal/state"
 )
 
 var errCloseRefused = errors.New("le retrait de la session a été refusé")
 
-func cancelledContext() context.Context {
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-	return ctx
-}
-
-func orphanCoordinator(closer *fakeCloser, agents fakeAgents, sessions []state.Session) *coordinator {
+func orphanCoordinator(closer *fakeCloser, agents fakeAgents, sessions []Session) *Coordinator {
 	seed := func(string, string, backlog.Handoff) bool { return false }
-	return newCoordinator(clitext.NewMessages(), &fakeCreator{}, agents, &fakeWTC{clean: true}, fakeSessions{list: sessions}, closer, seed)
+	return newCoordinator(&fakeCreator{}, agents, &fakeWorktrees{clean: true}, fakeSessions{list: sessions}, closer, seed)
 }
 
 func assertOrphanedSession(t *testing.T, err error, session string) {
 	t.Helper()
-	orphan, found := errors.AsType[*orphanedSessionError](err)
+	orphan, found := errors.AsType[*OrphanedSessionError](err)
 	if !found {
 		t.Fatalf("error %v does not report the orphaned session", err)
 	}
@@ -39,15 +31,14 @@ func assertOrphanedSession(t *testing.T, err error, session string) {
 	if !errors.Is(err, errCloseRefused) {
 		t.Fatalf("rollback cause not reachable through errors.Is: %v", err)
 	}
-	if !errors.Is(err, errSeedTimedOut) {
+	if !timedOut(err) {
 		t.Fatalf("seed cause not reachable through errors.Is: %v", err)
 	}
-	owner := clitext.NewMessages()
-	english := LocalizeError(owner, i18n.English, err).Error()
+	english := said(i18n.English, err)
 	if !strings.Contains(english, `session "`+session+`" is still running`) || !strings.Contains(english, "herrscher session close "+session) {
 		t.Fatalf("English error does not name the orphan and the command to close it: %q", english)
 	}
-	french := LocalizeError(owner, i18n.French, err).Error()
+	french := said(i18n.French, err)
 	if !strings.Contains(french, `la session "`+session+`" reste en marche`) || !strings.Contains(french, "herrscher session close "+session) {
 		t.Fatalf("French error does not name the orphan and the command to close it: %q", french)
 	}
@@ -56,9 +47,9 @@ func assertOrphanedSession(t *testing.T, err error, session string) {
 func TestHandoffReportsOrphanWhenRollbackFails(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
 	c := orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
-		[]state.Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha"}})
+		[]Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha"}})
 
-	name, err := c.Handoff(cancelledContext(), contracts.HandoffRequest{
+	name, err := c.Handoff(cancelledContext(t), contracts.HandoffRequest{
 		FromSession: "alpha", ToAgent: "scripter", Task: "finir le module",
 	})
 	if err == nil {
@@ -76,9 +67,9 @@ func TestHandoffReportsOrphanWhenRollbackFails(t *testing.T) {
 func TestDelegateReportsOrphanWhenRollbackFails(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
 	c := orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
-		[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}})
+		[]Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}})
 
-	worker, err := c.Delegate(cancelledContext(), contracts.DelegateRequest{
+	worker, err := c.Delegate(cancelledContext(t), contracts.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter", Task: "écris le module",
 	})
 	if err == nil {
@@ -92,11 +83,11 @@ func TestDelegateReportsOrphanWhenRollbackFails(t *testing.T) {
 
 func TestDelegateAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
-	target := agent.Agent{Name: "scripter", Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}}
-	c := orphanCoordinator(closer, fakeAgents{profiles: map[string]agent.Agent{target.Name: target}},
-		[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}})
+	target := Agent{Name: "scripter", Backend: "cedar", Roles: map[string]string{"research": "gum-mini"}}
+	c := orphanCoordinator(closer, fakeAgents{profiles: map[string]Agent{target.Name: target}},
+		[]Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead", Vendor: "banyan"}})
 
-	worker, err := c.Delegate(cancelledContext(), contracts.DelegateRequest{
+	worker, err := c.Delegate(cancelledContext(t), contracts.DelegateRequest{
 		FromSession: "lead", ToAgent: "scripter/research", Task: "lis",
 	})
 	if err == nil {
@@ -110,11 +101,11 @@ func TestDelegateAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 
 func TestRouteReportsOrphanWhenRollbackFails(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
-	roster := []agent.Agent{{Name: "netter", Tags: []string{"network"}}}
+	roster := []Agent{{Name: "netter", Tags: []string{"network"}}}
 	c := orphanCoordinator(closer, fakeAgents{roster: roster},
-		[]state.Session{{Name: "lead", Project: "p", Worktree: "/wt/lead"}})
+		[]Session{{Name: "lead", Project: "p", Worktree: "/wt/lead"}})
 
-	chosen, session, err := c.Route(cancelledContext(), contracts.RouteRequest{
+	chosen, session, err := c.Route(cancelledContext(t), contracts.RouteRequest{
 		FromSession: "lead", Task: "un module network",
 	})
 	if err == nil {
@@ -128,11 +119,11 @@ func TestRouteReportsOrphanWhenRollbackFails(t *testing.T) {
 
 func TestRouteAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
-	roster := []agent.Agent{{Name: "netter", Tags: []string{"network"}, Backend: "cedar", WorkerModels: map[string]string{"research": "gum-mini"}}}
+	roster := []Agent{{Name: "netter", Tags: []string{"network"}, Backend: "cedar", Roles: map[string]string{"research": "gum-mini"}}}
 	c := orphanCoordinator(closer, fakeAgents{roster: roster},
-		[]state.Session{{Name: "lead", Project: "p", Worktree: "/wt/lead", Vendor: "banyan"}})
+		[]Session{{Name: "lead", Project: "p", Worktree: "/wt/lead", Vendor: "banyan"}})
 
-	chosen, session, err := c.Route(cancelledContext(), contracts.RouteRequest{
+	chosen, session, err := c.Route(cancelledContext(t), contracts.RouteRequest{
 		FromSession: "lead", Task: "un module network", Role: "research",
 	})
 	if err == nil {
@@ -147,9 +138,9 @@ func TestRouteAsRoleReportsOrphanWhenRollbackFails(t *testing.T) {
 func TestFanOutRollbackFailureDoesNotSealTheCohort(t *testing.T) {
 	closer := &fakeCloser{err: errCloseRefused}
 	c := orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
-		[]state.Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}})
+		[]Session{{Name: "lead", Project: "proj", Worktree: "/wt/lead"}})
 
-	spawned, err := c.FanOut(cancelledContext(), contracts.FanOutRequest{
+	spawned, err := c.FanOut(cancelledContext(t), contracts.FanOutRequest{
 		FromSession: "lead", ToAgent: "scripter", Tasks: []string{"a", "b"},
 	})
 	if err == nil {
@@ -158,8 +149,8 @@ func TestFanOutRollbackFailureDoesNotSealTheCohort(t *testing.T) {
 	if len(spawned) != 0 {
 		t.Fatalf("fan-out reported %v as delivered workers", spawned)
 	}
-	if _, sealed := c.expected["lead"]; sealed {
-		t.Fatalf("the cohort was sealed to %d although no worker was spawned", c.expected["lead"])
+	if _, sealed := c.cohorts.expected["lead"]; sealed {
+		t.Fatalf("the cohort was sealed to %d although no worker was spawned", c.cohorts.expected["lead"])
 	}
 	assertOrphanedSession(t, err, "lead-scripter")
 }
@@ -167,9 +158,9 @@ func TestFanOutRollbackFailureDoesNotSealTheCohort(t *testing.T) {
 func TestRollbackThatSucceedsReportsOnlyTheSeedTimeout(t *testing.T) {
 	closer := &fakeCloser{}
 	c := orphanCoordinator(closer, fakeAgents{known: map[string]bool{"scripter": true}},
-		[]state.Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha"}})
+		[]Session{{Name: "alpha", Project: "game", Worktree: "/wt/alpha"}})
 
-	name, err := c.Handoff(cancelledContext(), contracts.HandoffRequest{
+	name, err := c.Handoff(cancelledContext(t), contracts.HandoffRequest{
 		FromSession: "alpha", ToAgent: "scripter", Task: "finir le module",
 	})
 	if err == nil {
@@ -178,19 +169,19 @@ func TestRollbackThatSucceedsReportsOnlyTheSeedTimeout(t *testing.T) {
 	if name != "" {
 		t.Fatalf("handoff returned %q next to its error", name)
 	}
-	if _, found := errors.AsType[*orphanedSessionError](err); found {
+	if _, found := errors.AsType[*OrphanedSessionError](err); found {
 		t.Fatalf("a rolled back session was reported as orphaned: %v", err)
 	}
-	if !errors.Is(err, errSeedTimedOut) {
+	if !timedOut(err) {
 		t.Fatalf("seed timeout not reachable through errors.Is: %v", err)
 	}
 	const frenchSeedTimeout = `la session "alpha-scripter" a été créée, le semis a expiré : retour en arrière effectué`
 	messages := clitext.NewMessages()
-	seedText := (&seedTimedOutError{messages: messages, Session: "alpha-scripter"}).Phrase(messages, i18n.French)
+	seedText := (&seedTimedOutError{Session: "alpha-scripter"}).Phrase(messages, i18n.French)
 	if seedText != frenchSeedTimeout {
 		t.Fatalf("seed timeout rendered %q in French, want %q", seedText, frenchSeedTimeout)
 	}
-	french := LocalizeError(messages, i18n.French, err).Error()
+	french := said(i18n.French, err)
 	if !strings.Contains(french, frenchSeedTimeout) {
 		t.Fatalf("a rolled back session was not announced in French: %q", french)
 	}

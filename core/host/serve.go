@@ -26,7 +26,6 @@ import (
 	"github.com/Herrscherd/herrscher/core/internal/devices/devicescmd"
 	"github.com/Herrscherd/herrscher/core/internal/eventsocket"
 	"github.com/Herrscherd/herrscher/core/internal/health"
-	"github.com/Herrscherd/herrscher/core/internal/manager"
 	"github.com/Herrscherd/herrscher/core/internal/obs"
 	"github.com/Herrscherd/herrscher/core/internal/runner"
 	"github.com/Herrscherd/herrscher/core/internal/runtimedir"
@@ -235,20 +234,6 @@ func hubBridgeEnv(specs []contracts.Spec, verbOf func(path []string) authz.Verb,
 		bridgeEnv = append(bridgeEnv, EnvStablePrefix+"=1")
 	}
 	return bridgeEnv
-}
-
-func wireCoordination(hubCore *hub, deps hostDeps, store *state.State, sessions *sessionTable) *coordinator {
-	coord := newCoordinator(hubCore.messages, hubCore, deps.agents, deps.wt, store, hubCore, sessions.SeedAttempt)
-	coord.refuse = sessions.RefuseSeed
-	coord.markDone = store.SetTaskDone
-	coord.posture = postureSetter(store, deps.handler.HookApprovals)
-	coord.workerMode = func(name, vendor, mode string) error {
-		return manager.CheckWorkerMode(GateFor, name, vendor, mode)
-	}
-	coord.daemonMode = func() string { return store.ExecutionDefaults().Mode }
-	hubCore.coordinator = coord
-	deps.seedCoord.coord = coord
-	return coord
 }
 
 func serveHubSockets(ctx context.Context, layout runtimedir.Layout, instID string, hubCore *hub) (<-chan struct{}, error) {

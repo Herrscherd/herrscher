@@ -1,7 +1,6 @@
 package host
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,18 +8,16 @@ import (
 
 	contracts "github.com/Herrscherd/herrscher-contracts"
 	"github.com/Herrscherd/herrscher/core/clitext"
-	"github.com/Herrscherd/herrscher/core/internal/session/backlog"
 	"github.com/Herrscherd/herrscher/core/internal/state"
 	"github.com/Herrscherd/herrscher/core/internal/worktree"
 
 	"github.com/Herrscherd/herrscher/core/gitenv"
 )
 
-func renamedCoordinator(t *testing.T, sessions []state.Session, cr *fakeCreator, seeded *[]string) *coordinator {
-	t.Helper()
-	seed := func(sess, task string, _ backlog.Handoff) bool { *seeded = append(*seeded, sess+"|"+task); return true }
-	wt := worktree.NewWorktreer(clitext.NewMessages(), "inst")
-	return newCoordinator(clitext.NewMessages(), cr, fakeAgents{known: map[string]bool{"scripter": true}}, wt, fakeSessions{list: sessions}, &fakeCloser{}, seed)
+func renamedWorld(lifecycle *fakeLifecycle, sessions ...state.Session) *coordinationWorld {
+	world := newCoordinationWorld(lifecycle, sessions...)
+	world.worktrees = coordinatedWorktrees{worktree.NewWorktreer(clitext.NewMessages(), "inst")}
+	return world
 }
 
 func sessionWorktree(t *testing.T, repo, name string) string {
@@ -47,15 +44,14 @@ func commitIn(t *testing.T, dir, file string) {
 func TestASpawnFromARenamedLeadStartsFromItsRealBranch(t *testing.T) {
 	repo := tempRepo(t)
 	lead := sessionWorktree(t, repo, "alpha")
-	cr := &fakeCreator{}
-	var seeded []string
-	c := renamedCoordinator(t, []state.Session{{Name: "beta", Worktree: lead}}, cr, &seeded)
+	lifecycle := &fakeLifecycle{}
+	c := renamedWorld(lifecycle, state.Session{Name: "beta", Worktree: lead}).coordinator()
 
-	if _, err := c.Handoff(context.Background(), contracts.HandoffRequest{FromSession: "beta", ToAgent: "scripter", Task: "go"}); err != nil {
+	if _, err := c.Handoff(t.Context(), contracts.HandoffRequest{FromSession: "beta", ToAgent: "scripter", Task: "go"}); err != nil {
 		t.Fatal(err)
 	}
-	if cr.spec.Base != "session/inst/alpha" {
-		t.Fatalf("base = %q, want the branch the lead has checked out, session/inst/alpha", cr.spec.Base)
+	if lifecycle.spec.Base != "session/inst/alpha" {
+		t.Fatalf("base = %q, want the branch the lead has checked out, session/inst/alpha", lifecycle.spec.Base)
 	}
 }
 
@@ -64,14 +60,13 @@ func TestMergingARenamedWorkerMergesItsRealBranch(t *testing.T) {
 	lead := sessionWorktree(t, repo, "lead")
 	worker := sessionWorktree(t, repo, "w1")
 	commitIn(t, worker, "feature.txt")
-	var seeded []string
-	c := renamedCoordinator(t, []state.Session{{Name: "lead", Worktree: lead}, {Name: "w2", Worktree: worker, Parent: "lead"}}, &fakeCreator{}, &seeded)
+	world := renamedWorld(&fakeLifecycle{}, state.Session{Name: "lead", Worktree: lead}, state.Session{Name: "w2", Worktree: worker, Parent: "lead"})
 
-	if _, err := c.Merge(context.Background(), contracts.MergeRequest{FromSession: "lead", Worker: "w2"}); err != nil {
+	if _, err := world.coordinator().Merge(t.Context(), contracts.MergeRequest{FromSession: "lead", Worker: "w2"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(lead, "feature.txt")); err != nil {
-		t.Fatalf("the lead did not get the work of the renamed worker: %v (seeded %q)", err, seeded)
+		t.Fatalf("the lead did not get the work of the renamed worker: %v (told %q)", err, world.journal.events)
 	}
 }
 
@@ -79,13 +74,12 @@ func TestAReportFromARenamedWorkerNamesItsRealBranch(t *testing.T) {
 	repo := tempRepo(t)
 	lead := sessionWorktree(t, repo, "lead")
 	worker := sessionWorktree(t, repo, "w1")
-	var seeded []string
-	c := renamedCoordinator(t, []state.Session{{Name: "lead", Worktree: lead}, {Name: "w2", Worktree: worker, Parent: "lead"}}, &fakeCreator{}, &seeded)
+	world := renamedWorld(&fakeLifecycle{}, state.Session{Name: "lead", Worktree: lead}, state.Session{Name: "w2", Worktree: worker, Parent: "lead"})
 
-	if _, err := c.Report(context.Background(), contracts.ReportRequest{FromSession: "w2", Summary: "done"}); err != nil {
+	if _, err := world.coordinator().Report(t.Context(), contracts.ReportRequest{FromSession: "w2", Summary: "done"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(seeded) != 1 || !strings.Contains(seeded[0], "session/inst/w1") {
-		t.Fatalf("report %q, want it to name session/inst/w1", seeded)
+	if told := world.journal.events; len(told) != 2 || !strings.Contains(told[0], "session/inst/w1") || told[1] != "done:w2:true" {
+		t.Fatalf("report %q, want it to name session/inst/w1, then the worker marked done", told)
 	}
 }

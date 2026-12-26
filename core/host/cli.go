@@ -68,10 +68,6 @@ type hostDeps struct {
 	uiRejected func() []healthcheck.RejectedInterface
 }
 
-type coordinatorSlot struct {
-	coord contracts.Coordinator
-}
-
 func applyUserBudget(agents *agent.Store) {
 	if n, ok := agent.UserBudgetFromEnv(os.Getenv); ok {
 		agents.SetUserBudget(n)

@@ -4378,11 +4378,6 @@
     "other": "a worker cannot run under a more permissive approval mode than the session that delegates to it"
   },
   {
-    "id": "cli.host.fault.seed_timed_out",
-    "description": "The seed of a coordinated session did not take in time and the session was rolled back",
-    "other": "the session seeding timed out"
-  },
-  {
     "id": "cli.host.fault.still_stopping",
     "description": "The previous bridge of a session is still stopping when a new start asks for it within the grace",
     "other": "the previous bridge of this session is still stopping"
@@ -13084,11 +13079,6 @@
     "other": "--expected must be a whole number of workers"
   },
   {
-    "id": "cli.host.fault.coordination_no_posture",
-    "description": "session delegate was given --approvals but the coordinator of this host cannot set the approval mode of a worker",
-    "other": "this host cannot set the approval mode of a worker, so --approvals is refused"
-  },
-  {
     "id": "cli.host.fault.posture_hook",
     "description": "The approval hook of a worker could not be written after its mode was set, so the worker is closed",
     "other": "the approval mode of the worker could not be applied, so the worker was closed"
@@ -14405,6 +14395,21 @@
     "id": "cli.resume.postponed",
     "description": "Status of a session whose resume after a restart did not happen in this run, Name is the session",
     "other": "session {{.Name}} was not resumed after the restart: it stays pending and resumes at the next start"
+  },
+  {
+    "id": "cli.coordination.report",
+    "description": "A worker tells its lead that its work is committed; Worker names the worker, Branch its branch, Done and Total say where the cohort stands, Summary is the worker's summary",
+    "other": "{{.Worker}} finished on {{.Branch}} ({{.Done}}/{{.Total}}): {{.Summary}}"
+  },
+  {
+    "id": "cli.coordination.report_all_delivered",
+    "description": "A worker tells its lead that its work is committed; Worker names the worker, Branch its branch, Done and Total say where the cohort stands, Summary is the worker's summary; the cohort is not sealed and all its present workers have delivered",
+    "other": "{{.Worker}} finished on {{.Branch}} ({{.Done}}/{{.Total}}): {{.Summary}}, every worker has delivered"
+  },
+  {
+    "id": "cli.coordination.report_complete",
+    "description": "A worker tells its lead that its work is committed; Worker names the worker, Branch its branch, Done and Total say where the cohort stands, Summary is the worker's summary; the cohort is sealed and this worker was the last one expected",
+    "other": "{{.Worker}} finished on {{.Branch}} ({{.Done}}/{{.Total}}): {{.Summary}}, cohort complete"
   },
   {
     "id": "cli.coordination.report_delivered",

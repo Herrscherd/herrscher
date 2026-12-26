@@ -58,7 +58,7 @@ func TestNotFoundKindsRouteToTheirDedicatedCodes(t *testing.T) {
 		{kindSession, contracts.CodeSessionNotFound},
 		{liveSessionKind, contracts.CodeSessionNotFound},
 		{kindAgent, contracts.CodeAgentNotFound},
-		{kindLead, contracts.CodeEntityNotFound},
+		{kindProject, contracts.CodeEntityNotFound},
 	}
 	for _, tc := range cases {
 		if got := (&NotFoundError{Kind: tc.kind, Name: "x"}).Notice().Code; got != tc.want {
@@ -85,7 +85,7 @@ func TestNotFoundAndUnknownNoticesCarryTheirArgsAndEnglishText(t *testing.T) {
 	}{
 		{"session", &NotFoundError{Kind: kindSession, Name: "revue"}, `no session named "revue"`, contracts.CodeSessionNotFound, []string{"Name/1=revue"}},
 		{"agent", &NotFoundError{Kind: kindAgent, Name: "revue"}, `no agent named "revue"`, contracts.CodeAgentNotFound, []string{"Name/1=revue"}},
-		{"generic", &NotFoundError{Kind: kindLead, Name: "x"}, `no lead named "x"`, contracts.CodeEntityNotFound, []string{"Kind/1=lead", "Name/1=x"}},
+		{"generic", &NotFoundError{Kind: kindProject, Name: "x"}, `no project named "x"`, contracts.CodeEntityNotFound, []string{"Kind/1=project", "Name/1=x"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -111,8 +111,8 @@ func TestUnknownNoticesCarryTheirArgsAndEnglishText(t *testing.T) {
 	if notice := agent.Notice(); notice.Code != contracts.CodeUnknownAgent || fmt.Sprint(describeNoticeArgs(notice.Args)) != fmt.Sprint([]string{"Name/1=revue"}) {
 		t.Fatalf("agent notice = %s %v", notice.Code.Key(), describeNoticeArgs(notice.Args))
 	}
-	other := &UnknownError{Kind: kindWorker, Name: "w1"}
-	if notice := other.Notice(); notice.Code != contracts.CodeEntityUnknown || fmt.Sprint(describeNoticeArgs(notice.Args)) != fmt.Sprint([]string{"Kind/1=worker", "Name/1=w1"}) {
+	other := &UnknownError{Kind: kindProject, Name: "w1"}
+	if notice := other.Notice(); notice.Code != contracts.CodeEntityUnknown || fmt.Sprint(describeNoticeArgs(notice.Args)) != fmt.Sprint([]string{"Kind/1=project", "Name/1=w1"}) {
 		t.Fatalf("generic notice = %s %v", notice.Code.Key(), describeNoticeArgs(notice.Args))
 	}
 }

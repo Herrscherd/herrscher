@@ -52,7 +52,7 @@ func (h *Handler) sessionSetModeRun(ctx context.Context, input contracts.Input) 
 func CheckSessionMode(store *state.State, resolve GateResolver, name, mode string) (state.Session, error) {
 	parsed, ok := approval.ParseMode(mode)
 	if !ok {
-		return state.Session{}, &UnknownApprovalModeError{Mode: mode}
+		return state.Session{}, &approval.UnknownModeError{Mode: mode}
 	}
 	sess, found := store.FindSession(name)
 	if !found {
@@ -70,7 +70,7 @@ func CheckSessionMode(store *state.State, resolve GateResolver, name, mode strin
 func CheckWorkerMode(resolve GateResolver, name, vendor, mode string) error {
 	parsed, ok := approval.ParseMode(mode)
 	if !ok {
-		return &UnknownApprovalModeError{Mode: mode}
+		return &approval.UnknownModeError{Mode: mode}
 	}
 	if parsed == approval.ModeBypass {
 		return nil

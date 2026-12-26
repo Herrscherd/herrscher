@@ -151,6 +151,7 @@ func table() []shelf {
 		{placement{layer: commands, context: "session"}, []string{
 			"core/internal/checkpoint/checkpointcmd",
 			"core/internal/schedule/schedulecmd", "core/internal/sessionmove/movecmd",
+			"core/internal/session/coordination/coordinationcmd",
 		}},
 		{placement{layer: commands, context: "settings"}, []string{"core/internal/settings/settingscmd"}},
 		{placement{layer: domain, context: "ui"}, []string{"core/internal/ui"}},
@@ -175,6 +176,7 @@ func table() []shelf {
 			"core/internal/session/bridgecall",
 			"core/internal/session/bridgelink",
 			"core/internal/session/compaction",
+			"core/internal/session/coordination",
 			"core/internal/session/delivery",
 			"core/internal/session/exchange",
 			"core/internal/session/live",

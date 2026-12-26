@@ -31,20 +31,22 @@ type Destination struct {
 // Order is a handover someone asks for. Caller is the session that asks, empty for a person. Account replaces the account of
 // the source when AccountChosen is set, even empty.
 type Order struct {
+	Destination
+
 	Caller        string
 	Source        string
 	Target        string
 	Account       string
 	AccountChosen bool
-	Destination
 }
 
 // Opening is the new session to open. Parent is the session it answers to, empty when it answers to nobody.
 type Opening struct {
+	Destination
+
 	Name    string
 	Account string
 	Parent  string
-	Destination
 }
 
 // Handover is a conversation handed over. Opened is what the host answered when it opened the session.

@@ -101,49 +101,51 @@ func TestAnOrderIsRefusedBeforeTheBrief(t *testing.T) {
 	}
 }
 
+type refusedAccount struct {
+	account   string
+	order     Order
+	refusal   error
+	inherited bool
+}
+
+func (r refusedAccount) check(t *testing.T, refuse func(w *world, refusal error)) {
+	t.Helper()
+	source := alpha()
+	source.Account = r.account
+	w := newWorld(source)
+	refuse(w, r.refusal)
+	order := r.order
+	order.Source, order.Target = "alpha", "beta"
+	_, err := w.desk().HandOver(t.Context(), order)
+	if !errors.Is(err, r.refusal) || len(w.opened) != 0 || len(w.sent) != 0 {
+		t.Fatalf("err = %v, opened %v, sent %v, want the refusal kept and nothing opened", err, w.opened, w.sent)
+	}
+	explained, inherited := errors.AsType[*InheritedAccountError](err)
+	if inherited != r.inherited {
+		t.Fatalf("err = %v, inherited = %v, want %v", err, inherited, r.inherited)
+	}
+	if inherited && (explained.Account != r.account || explained.Order != order) {
+		t.Fatalf("explained = %+v, want account %q and the order", explained, r.account)
+	}
+	if w.accountErr != nil {
+		w.untouched(t)
+	}
+}
+
 func TestARefusedAccountSaysItWasInherited(t *testing.T) {
-	for name, tc := range map[string]struct {
-		account   string
-		order     Order
-		refusal   error
-		inherited bool
-	}{
+	for name, refused := range map[string]refusedAccount{
 		"from the source":          {"work", Order{}, errAccount, true},
 		"asked by a session":       {"work", Order{Caller: "alpha"}, errAccount, true},
 		"chosen by the person":     {"work", Order{Account: "work", AccountChosen: true}, errAccount, false},
 		"no account to inherit":    {"", Order{}, errAccount, false},
 		"refused for another fact": {"work", Order{}, errDisk, false},
 	} {
-		for moment, refuse := range map[string]func(w *world){
-			"before the brief": func(w *world) { w.accountErr = tc.refusal },
-			"at the opening":   func(w *world) { w.openErr = tc.refusal },
-		} {
-			t.Run(name+" "+moment, func(t *testing.T) {
-				source := alpha()
-				source.Account = tc.account
-				w := newWorld(source)
-				refuse(w)
-				order := tc.order
-				order.Source, order.Target = "alpha", "beta"
-				_, err := w.desk().HandOver(t.Context(), order)
-				if !errors.Is(err, tc.refusal) {
-					t.Fatalf("err = %v, want the refusal kept", err)
-				}
-				explained, inherited := errors.AsType[*InheritedAccountError](err)
-				if inherited != tc.inherited {
-					t.Fatalf("err = %v, inherited = %v, want %v", err, inherited, tc.inherited)
-				}
-				if inherited && (explained.Account != "work" || explained.Order != order) {
-					t.Fatalf("explained = %+v, want account work and the order", explained)
-				}
-				if w.accountErr != nil {
-					w.untouched(t)
-				}
-				if len(w.opened) != 0 || len(w.sent) != 0 {
-					t.Fatalf("opened %v and sent %v, want nothing", w.opened, w.sent)
-				}
-			})
-		}
+		t.Run(name+" before the brief", func(t *testing.T) {
+			refused.check(t, func(w *world, refusal error) { w.accountErr = refusal })
+		})
+		t.Run(name+" at the opening", func(t *testing.T) {
+			refused.check(t, func(w *world, refusal error) { w.openErr = refusal })
+		})
 	}
 }
 

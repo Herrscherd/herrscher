@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -300,6 +301,32 @@ func TestADroppedConnectionClosesAfterItsLastBorrower(t *testing.T) {
 	}
 	if n := mem.closeCalls.Load(); n != 1 {
 		t.Fatalf("the connection was closed %d time(s) after its last borrower, want 1", n)
+	}
+}
+
+func TestTheDaemonClosesTheRemoteMemoryWhenItStops(t *testing.T) {
+	resetWebhookCapture(t)
+	t.Setenv("HERRSCHER_WEBHOOK_ADDR", "")
+	stateDir := t.TempDir()
+	statePath := filepath.Join(stateDir, "state.json")
+	if err := os.WriteFile(statePath, []byte("{corrupt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mem := newCloseGuardMemory()
+	remote := unreachableRemoteMemory(errors.New("unused"))
+	remote.link = newMemoryLink(mem)
+	options := Options{
+		Runtime:      testRuntime(t),
+		StatePath:    statePath,
+		ConfigPath:   filepath.Join(stateDir, "config.json"),
+		Warnings:     io.Discard,
+		RemoteMemory: remote,
+	}
+	if err := serveHub(t.Context(), clitext.NewMessages(), nil, nil, options, time.Now, time.Second); err == nil {
+		t.Fatal("the daemon served an unreadable state")
+	}
+	if !mem.closed.Load() {
+		t.Fatal("the daemon stopped without closing its connection to the remote memory")
 	}
 }
 
